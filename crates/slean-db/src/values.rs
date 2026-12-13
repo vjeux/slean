@@ -1369,15 +1369,42 @@ struct SegStart {
     block: usize,
 }
 
-/// One segment decoded: its objects as [`Decoded`] keeps them (offsets from the segment's
-/// start), and the objects whose first scalar word is derived (left zero) with their formula.
-struct SegOut {
-    tags: Vec<u8>,
-    kid_at: Vec<u64>,
-    kids: Vec<u64>,
-    data_at: Vec<u64>,
-    data: Vec<u8>,
-    derived: Vec<(u32, u8)>,
+/// Where one segment's objects go in the decoded arrays: its slices of them (decoded in place,
+/// the segments in parallel), and the offsets its children and data start at.
+struct SegSlices<'d> {
+    tags: &'d mut [u8],
+    /// After each object, where its children end (`Decoded::kid_at` past its first entry).
+    kid_at: &'d mut [u64],
+    kids: &'d mut [u64],
+    /// After each object, where its data ends.
+    data_at: &'d mut [u64],
+    data: &'d mut [u8],
+    kid_base: u64,
+    data_base: u64,
+}
+
+/// The data bytes [`Decoded`] keeps for an object of body `b` and formula `code`: a derived word
+/// (left zero until derived) and its scalars for a constructor; the element size and bytes of a
+/// scalar array; a string's bytes; a bignum's sign and limbs.
+fn data_len(b: &[u8], code: u8) -> Result<usize> {
+    let tag = *b.first().ok_or_else(|| corrupt("an empty body"))?;
+    Ok(match tag {
+        0..=TAG_MAX_CTOR => {
+            if b.len() < 2 {
+                return Err(corrupt("a constructor without its field count"));
+            }
+            usize::from(code != 0) * 8 + b.len() - 2
+        }
+        TAG_SCALAR_ARRAY => {
+            let mut c = Cursor {
+                b: b.get(2..).ok_or_else(|| corrupt("a scalar array"))?,
+                pos: 0,
+            };
+            1 + c.var()? as usize
+        }
+        TAG_STRING | TAG_MPZ => b.len() - 1,
+        _ => 0,
+    })
 }
 
 /// Decodes a value store as far as asked (spec 018 FR13: a module needs the objects up to its
@@ -1510,34 +1537,78 @@ impl<'a> Decoder<'a> {
         if need <= self.done {
             return Ok(());
         }
-        let outs: Vec<SegOut> = (self.done..need)
-            .into_par_iter()
-            .map(|k| self.segment(k))
+        let (enc, segs, blocks, total) = (self.enc, &self.segs[..], &self.blocks[..], self.total());
+        let ks: Vec<usize> = (self.done..need).collect();
+        // Each segment's objects, children and data bytes, then the arrays grown once and split
+        // into the segments' parts, which decode in parallel straight into them.
+        let sizes: Vec<(usize, usize, usize)> = ks
+            .par_iter()
+            .map(|&k| seg_sizes(enc, segs, blocks, total, k))
             .collect::<Result<_>>()?;
-        for out in outs {
-            let first = self.d.tags.len();
-            let (kid_base, data_base) = (self.d.kids.len() as u64, self.d.data.len() as u64);
-            self.d.tags.extend_from_slice(&out.tags);
-            self.d
-                .kid_at
-                .extend(out.kid_at[1..].iter().map(|&k| k + kid_base));
-            self.d.kids.extend_from_slice(&out.kids);
-            self.d
-                .data_at
-                .extend(out.data_at[1..].iter().map(|&k| k + data_base));
-            self.d.data.extend_from_slice(&out.data);
-            // The derived fields, in id order.
-            for &(rel, code) in &out.derived {
-                let i = first + rel as usize;
-                let fields: Vec<Child<u32>> =
-                    self.d.flat().kids(i).iter().map(|&w| unpack(w)).collect();
-                let w = derive(&self.d.flat(), code, &fields)
-                    .ok_or_else(|| corrupt("a derived field that does not derive"))?;
-                let at = self.d.data_at[i] as usize;
-                self.d.data[at..at + 8].copy_from_slice(&w.to_le_bytes());
-            }
-            self.done += 1;
+        let d = &mut self.d;
+        let (o0, k0, d0) = (d.tags.len(), d.kids.len(), d.data.len());
+        let no: usize = sizes.iter().map(|s| s.0).sum();
+        let nk: usize = sizes.iter().map(|s| s.1).sum();
+        let nd: usize = sizes.iter().map(|s| s.2).sum();
+        d.tags.resize(o0 + no, 0);
+        d.kid_at.resize(o0 + 1 + no, 0);
+        d.kids.resize(k0 + nk, 0);
+        d.data_at.resize(o0 + 1 + no, 0);
+        d.data.resize(d0 + nd, 0);
+        let (mut tags, mut kid_at, mut kids) = (
+            &mut d.tags[o0..],
+            &mut d.kid_at[o0 + 1..],
+            &mut d.kids[k0..],
+        );
+        let (mut data_at, mut data) = (&mut d.data_at[o0 + 1..], &mut d.data[d0..]);
+        let (mut kid_base, mut data_base) = (k0 as u64, d0 as u64);
+        let mut jobs = Vec::with_capacity(ks.len());
+        for (&k, &(o, kk, dd)) in ks.iter().zip(&sizes) {
+            let (t, rest) = std::mem::take(&mut tags).split_at_mut(o);
+            tags = rest;
+            let (ka, rest) = std::mem::take(&mut kid_at).split_at_mut(o);
+            kid_at = rest;
+            let (kd, rest) = std::mem::take(&mut kids).split_at_mut(kk);
+            kids = rest;
+            let (da, rest) = std::mem::take(&mut data_at).split_at_mut(o);
+            data_at = rest;
+            let (dt, rest) = std::mem::take(&mut data).split_at_mut(dd);
+            data = rest;
+            jobs.push((
+                k,
+                SegSlices {
+                    tags: t,
+                    kid_at: ka,
+                    kids: kd,
+                    data_at: da,
+                    data: dt,
+                    kid_base,
+                    data_base,
+                },
+            ));
+            kid_base += kk as u64;
+            data_base += dd as u64;
         }
+        let codes: Vec<Vec<u8>> = jobs
+            .into_par_iter()
+            .map(|(k, out)| segment_into(enc, segs, blocks, total, k, out))
+            .collect::<Result<_>>()?;
+        // The derived fields, in id order (an object's children come before it).
+        let mut i = o0;
+        for c in codes {
+            for code in c {
+                if code != 0 {
+                    let fields: Vec<Child<u32>> =
+                        self.d.flat().kids(i).iter().map(|&w| unpack(w)).collect();
+                    let w = derive(&self.d.flat(), code, &fields)
+                        .ok_or_else(|| corrupt("a derived field that does not derive"))?;
+                    let at = self.d.data_at[i] as usize;
+                    self.d.data[at..at + 8].copy_from_slice(&w.to_le_bytes());
+                }
+                i += 1;
+            }
+        }
+        self.done = need;
         Ok(())
     }
 
@@ -1551,179 +1622,228 @@ impl<'a> Decoder<'a> {
     fn total(&self) -> usize {
         self.first + self.enc.count as usize
     }
+}
 
-    /// Decodes segment `k` on its own: its references' blocks with their contexts, then its
-    /// objects, replaying the move-to-front list from its start (every earlier object at its id).
-    fn segment(&self, k: usize) -> Result<SegOut> {
-        let s = self.segs[k];
-        let end_id = self.segs.get(k + 1).map_or(self.total(), |t| t.id);
-        let end_refs = self
-            .segs
-            .get(k + 1)
-            .map_or_else(|| self.blocks.iter().map(|b| b.refs).sum(), |t| t.refs);
-        // The contexts of the segment's references.
-        let mut ctxs: Vec<RefCtx> = Vec::with_capacity(end_refs - s.refs);
-        let (mut lens, mut bodies) = (
-            Cursor {
-                b: &self.enc.lens,
-                pos: s.lens,
-            },
-            Cursor {
-                b: &self.enc.bodies,
-                pos: s.bodies,
-            },
-        );
-        for _ in s.id..end_id {
-            let len = (lens.var()? >> 5) as usize;
-            let b = bodies.take(len)?;
-            let k = kids_of(b)?;
-            for i in 0..k {
-                ctxs.push(RefCtx {
-                    tag: b[0],
-                    field: i.min(255) as u8,
-                });
-            }
-        }
-        let (end_lens, end_bodies) = self
-            .segs
-            .get(k + 1)
-            .map_or((self.enc.lens.len(), self.enc.bodies.len()), |t| {
-                (t.lens, t.bodies)
-            });
-        if ctxs.len() != end_refs - s.refs || lens.pos != end_lens || bodies.pos != end_bodies {
-            return Err(corrupt("a segment that does not end where the next starts"));
-        }
-        // Its blocks.
-        let mut refs: Vec<Ref> = Vec::with_capacity(ctxs.len());
-        let mut b = s.block;
-        while refs.len() < ctxs.len() {
-            let blk = self
-                .blocks
-                .get(b)
-                .ok_or_else(|| corrupt("too few references"))?;
-            let at = refs.len();
-            let part = ctxs
-                .get(at..at + blk.refs)
-                .ok_or_else(|| corrupt("a block across segments"))?;
-            refs.extend(refcode::decode_one(&self.enc.refs, blk, part)?);
-            b += 1;
-        }
-        // Its objects.
-        let ranks = refs.iter().filter(|r| matches!(r, Ref::Rank(_))).count();
-        let count = end_id - s.id;
-        let mut fen = Fenwick::with_prefix(end_id + ranks + 2, s.id);
-        let mut slot_obj: Vec<u32> = Vec::with_capacity(count + ranks);
-        let mut now = s.id;
-        let mut out = SegOut {
-            tags: Vec::with_capacity(count),
-            kid_at: Vec::with_capacity(count + 1),
-            kids: Vec::with_capacity(refs.len()),
-            data_at: Vec::with_capacity(count + 1),
-            data: Vec::new(),
-            derived: Vec::new(),
-        };
-        out.kid_at.push(0);
-        out.data_at.push(0);
-        let mut next = refs.into_iter();
-        let (mut lens, mut bodies) = (
-            Cursor {
-                b: &self.enc.lens,
-                pos: s.lens,
-            },
-            Cursor {
-                b: &self.enc.bodies,
-                pos: s.bodies,
-            },
-        );
-        let place = |fen: &mut Fenwick, slot_obj: &mut Vec<u32>, now: &mut usize, t: u32| {
-            fen.add(*now, 1);
-            slot_obj.push(t);
-            *now += 1;
-        };
-        for id in s.id..end_id {
-            let lc = lens.var()?;
-            let (len, code) = ((lc >> 5) as usize, (lc & 31) as u8);
-            let b = bodies.take(len)?;
-            let tag = b[0];
-            let nk = kids_of(b)?;
-            for _ in 0..nk {
-                let w = match next.next().ok_or_else(|| corrupt("too few references"))? {
-                    Ref::Scalar(v) => {
-                        if v & 1 == 0 {
-                            return Err(corrupt("a boxed scalar that is not odd"));
-                        }
-                        v
-                    }
-                    Ref::Rank(r) => {
-                        let rank =
-                            i64::try_from(r).map_err(|_| corrupt("a reference out of range"))?;
-                        // One active slot per object made so far.
-                        let active = id as i64;
-                        let slot = fen
-                            .find(active - rank)
-                            .filter(|_| rank < active)
-                            .ok_or_else(|| corrupt("a reference out of range"))?;
-                        let t = if slot < s.id {
-                            slot as u32
-                        } else {
-                            slot_obj[slot - s.id]
-                        };
-                        fen.add(slot, -1);
-                        place(&mut fen, &mut slot_obj, &mut now, t);
-                        u64::from(t) << 1
-                    }
-                };
-                out.kids.push(w);
-            }
-            match tag {
-                0..=TAG_MAX_CTOR => {
-                    if code != 0 {
-                        out.derived.push(((id - s.id) as u32, code));
-                        out.data.extend_from_slice(&[0; 8]);
-                    }
-                    out.data.extend_from_slice(&b[2..]);
-                }
-                TAG_ARRAY => {}
-                TAG_SCALAR_ARRAY => {
-                    let elem = *b.get(1).ok_or_else(|| corrupt("a scalar array"))?;
-                    let mut c = Cursor { b: &b[2..], pos: 0 };
-                    let len = c.var()? as usize;
-                    let bytes = c.take(len)?;
-                    if elem == 0 || len % usize::from(elem) != 0 {
-                        return Err(corrupt("a scalar array's element size"));
-                    }
-                    out.data.push(elem);
-                    out.data.extend_from_slice(bytes);
-                }
-                TAG_STRING => {
-                    std::str::from_utf8(&b[1..])
-                        .map_err(|_| corrupt("a string that is not UTF-8"))?;
-                    out.data.extend_from_slice(&b[1..]);
-                }
-                TAG_MPZ => {
-                    let neg = *b.get(1).ok_or_else(|| corrupt("a bignum"))?;
-                    if neg > 1 || (b.len() - 2) % 8 != 0 {
-                        return Err(corrupt("a bignum's sign or limbs"));
-                    }
-                    out.data.push(neg);
-                    out.data.extend_from_slice(&b[2..]);
-                }
-                TAG_THUNK => {}
-                t => return Err(corrupt(format!("an object of tag {t}"))),
-            }
-            if code != 0 && tag > TAG_MAX_CTOR {
-                return Err(corrupt("a formula on an object that is not a constructor"));
-            }
-            out.tags.push(tag);
-            out.kid_at.push(out.kids.len() as u64);
-            out.data_at.push(out.data.len() as u64);
-            place(&mut fen, &mut slot_obj, &mut now, id as u32);
-        }
-        if next.next().is_some() {
-            return Err(corrupt("more references than children"));
-        }
-        Ok(out)
+/// Segment `k`'s end: its last object + 1, its last reference + 1, and where its lens and bodies
+/// end (the next segment's starts, or the columns' ends).
+fn seg_end(
+    enc: &Encoded,
+    segs: &[SegStart],
+    blocks: &[refcode::Block],
+    total: usize,
+    k: usize,
+) -> (usize, usize, usize, usize) {
+    match segs.get(k + 1) {
+        Some(t) => (t.id, t.refs, t.lens, t.bodies),
+        None => (
+            total,
+            blocks.iter().map(|b| b.refs).sum(),
+            enc.lens.len(),
+            enc.bodies.len(),
+        ),
     }
+}
+
+/// Segment `k`'s objects, children and data bytes (read from its lens and bodies), checked to end
+/// where the next segment starts.
+fn seg_sizes(
+    enc: &Encoded,
+    segs: &[SegStart],
+    blocks: &[refcode::Block],
+    total: usize,
+    k: usize,
+) -> Result<(usize, usize, usize)> {
+    let s = segs[k];
+    let (end_id, end_refs, end_lens, end_bodies) = seg_end(enc, segs, blocks, total, k);
+    let (mut lens, mut bodies) = (
+        Cursor {
+            b: &enc.lens,
+            pos: s.lens,
+        },
+        Cursor {
+            b: &enc.bodies,
+            pos: s.bodies,
+        },
+    );
+    let (mut kids, mut data) = (0usize, 0usize);
+    for _ in s.id..end_id {
+        let lc = lens.var()?;
+        let b = bodies.take((lc >> 5) as usize)?;
+        kids += kids_of(b)? as usize;
+        data += data_len(b, (lc & 31) as u8)?;
+    }
+    if kids != end_refs - s.refs || lens.pos != end_lens || bodies.pos != end_bodies {
+        return Err(corrupt("a segment that does not end where the next starts"));
+    }
+    Ok((end_id - s.id, kids, data))
+}
+
+/// Decodes segment `k` on its own into `out`: its references' blocks with their contexts, then its
+/// objects, replaying the move-to-front list from its start (every earlier object at its id).
+/// Returns each object's formula (the derived fields are left zero).
+fn segment_into(
+    enc: &Encoded,
+    segs: &[SegStart],
+    blocks: &[refcode::Block],
+    total: usize,
+    k: usize,
+    out: SegSlices<'_>,
+) -> Result<Vec<u8>> {
+    let s = segs[k];
+    let (end_id, end_refs, _, _) = seg_end(enc, segs, blocks, total, k);
+    let cursors = || {
+        (
+            Cursor {
+                b: &enc.lens,
+                pos: s.lens,
+            },
+            Cursor {
+                b: &enc.bodies,
+                pos: s.bodies,
+            },
+        )
+    };
+    // The contexts of the segment's references.
+    let mut ctxs: Vec<RefCtx> = Vec::with_capacity(end_refs - s.refs);
+    let (mut lens, mut bodies) = cursors();
+    for _ in s.id..end_id {
+        let b = bodies.take((lens.var()? >> 5) as usize)?;
+        for i in 0..kids_of(b)? {
+            ctxs.push(RefCtx {
+                tag: b[0],
+                field: i.min(255) as u8,
+            });
+        }
+    }
+    // Its blocks.
+    let mut refs: Vec<Ref> = Vec::with_capacity(ctxs.len());
+    let mut bi = s.block;
+    while refs.len() < ctxs.len() {
+        let blk = blocks
+            .get(bi)
+            .ok_or_else(|| corrupt("too few references"))?;
+        let at = refs.len();
+        let part = ctxs
+            .get(at..at + blk.refs)
+            .ok_or_else(|| corrupt("a block across segments"))?;
+        refs.extend(refcode::decode_one(&enc.refs, blk, part)?);
+        bi += 1;
+    }
+    drop(ctxs);
+    // Its objects.
+    let ranks = refs.iter().filter(|r| matches!(r, Ref::Rank(_))).count();
+    let count = end_id - s.id;
+    let mut fen = Fenwick::with_prefix(end_id + ranks + 2, s.id);
+    let mut slot_obj: Vec<u32> = Vec::with_capacity(count + ranks);
+    let mut now = s.id;
+    let mut codes = Vec::with_capacity(count);
+    let mut next = refs.into_iter();
+    let (mut lens, mut bodies) = cursors();
+    let place = |fen: &mut Fenwick, slot_obj: &mut Vec<u32>, now: &mut usize, t: u32| {
+        fen.add(*now, 1);
+        slot_obj.push(t);
+        *now += 1;
+    };
+    let SegSlices {
+        tags,
+        kid_at,
+        kids,
+        data_at,
+        data,
+        kid_base,
+        data_base,
+    } = out;
+    let (mut nk, mut nd) = (0usize, 0usize);
+    // Appends to the segment's data (its size was counted from the same bodies).
+    let put = |data: &mut [u8], nd: &mut usize, bytes: &[u8]| -> Result<()> {
+        data.get_mut(*nd..*nd + bytes.len())
+            .ok_or_else(|| corrupt("a segment's data"))?
+            .copy_from_slice(bytes);
+        *nd += bytes.len();
+        Ok(())
+    };
+    for (j, id) in (s.id..end_id).enumerate() {
+        let lc = lens.var()?;
+        let (len, code) = ((lc >> 5) as usize, (lc & 31) as u8);
+        let b = bodies.take(len)?;
+        let tag = b[0];
+        for _ in 0..kids_of(b)? {
+            let w = match next.next().ok_or_else(|| corrupt("too few references"))? {
+                Ref::Scalar(v) => {
+                    if v & 1 == 0 {
+                        return Err(corrupt("a boxed scalar that is not odd"));
+                    }
+                    v
+                }
+                Ref::Rank(r) => {
+                    let rank = i64::try_from(r).map_err(|_| corrupt("a reference out of range"))?;
+                    // One active slot per object made so far.
+                    let active = id as i64;
+                    let slot = fen
+                        .find(active - rank)
+                        .filter(|_| rank < active)
+                        .ok_or_else(|| corrupt("a reference out of range"))?;
+                    let t = if slot < s.id {
+                        slot as u32
+                    } else {
+                        slot_obj[slot - s.id]
+                    };
+                    fen.add(slot, -1);
+                    place(&mut fen, &mut slot_obj, &mut now, t);
+                    u64::from(t) << 1
+                }
+            };
+            *kids
+                .get_mut(nk)
+                .ok_or_else(|| corrupt("a segment's children"))? = w;
+            nk += 1;
+        }
+        match tag {
+            0..=TAG_MAX_CTOR => {
+                if code != 0 {
+                    put(data, &mut nd, &[0; 8])?;
+                }
+                put(data, &mut nd, &b[2..])?;
+            }
+            TAG_ARRAY => {}
+            TAG_SCALAR_ARRAY => {
+                let elem = *b.get(1).ok_or_else(|| corrupt("a scalar array"))?;
+                let mut c = Cursor { b: &b[2..], pos: 0 };
+                let len = c.var()? as usize;
+                let bytes = c.take(len)?;
+                if elem == 0 || len % usize::from(elem) != 0 {
+                    return Err(corrupt("a scalar array's element size"));
+                }
+                put(data, &mut nd, &[elem])?;
+                put(data, &mut nd, bytes)?;
+            }
+            TAG_STRING => {
+                std::str::from_utf8(&b[1..]).map_err(|_| corrupt("a string that is not UTF-8"))?;
+                put(data, &mut nd, &b[1..])?;
+            }
+            TAG_MPZ => {
+                let neg = *b.get(1).ok_or_else(|| corrupt("a bignum"))?;
+                if neg > 1 || (b.len() - 2) % 8 != 0 {
+                    return Err(corrupt("a bignum's sign or limbs"));
+                }
+                put(data, &mut nd, &b[1..])?;
+            }
+            TAG_THUNK => {}
+            t => return Err(corrupt(format!("an object of tag {t}"))),
+        }
+        if code != 0 && tag > TAG_MAX_CTOR {
+            return Err(corrupt("a formula on an object that is not a constructor"));
+        }
+        tags[j] = tag;
+        kid_at[j] = kid_base + nk as u64;
+        data_at[j] = data_base + nd as u64;
+        codes.push(code);
+        place(&mut fen, &mut slot_obj, &mut now, id as u32);
+    }
+    if next.next().is_some() || nk != kids.len() || nd != data.len() {
+        return Err(corrupt("more references than children"));
+    }
+    Ok(codes)
 }
 
 /// Decodes a whole value store ([`Decoder`]), then checks that every column is used up.
