@@ -279,7 +279,12 @@ pub fn close_main_goal(
     let msg = m!(
         "attempting to close the goal using",
         indent_expr(&val),
-        "\nthis is often due to an occurs-check failure"
+        // v4.33/v4.34's wording (spec 036).
+        slean_version::if_else_ge_4_35!({
+            "\nthis is often due to an occurs-check failure"
+        } else {
+            "\nthis is often due occurs-check failure"
+        })
     );
     throw_tactic_ex(meta(t), tac_name, &g, Some(&msg))
 }
@@ -736,7 +741,9 @@ fn eval_tactic_body(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                 move |_, _| Ok(slean_data::vocab::message_format::of_syntax(stx_msg)),
                 |t| {
                     let term_ctx = t.inner().ctx().clone();
-                    if term_ctx.check_deprecated() {
+                    // v4.33/v4.34 check deprecated syntax unconditionally (spec 036).
+                    if slean_version::if_else_ge_4_35!({ term_ctx.check_deprecated() } else { true })
+                    {
                         let env = meta(t).env();
                         slean_elab::deprecated_syntax::check_deprecated_syntax_with(
                             env,
@@ -777,8 +784,12 @@ fn eval_tactic_body(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                         );
                     }
                     let s = t.save_state()?;
-                    let deprecated =
-                        slean_elab::deprecated_syntax::is_deprecated_syntax(meta(t).env(), &kind);
+                    // v4.33/v4.34 do not turn the check off under a deprecated tactic (spec 036).
+                    let deprecated = slean_version::if_else_ge_4_35!({
+                        slean_elab::deprecated_syntax::is_deprecated_syntax(meta(t).env(), &kind)
+                    } else {
+                        false
+                    });
                     if deprecated {
                         with_term_ctx(
                             t,

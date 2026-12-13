@@ -118,7 +118,9 @@ pub fn init_ports() {
         elab::tactic::discr_tree_key::init();
         elab::tactic::doc::init();
         elab::tactic::r#match::init();
-        elab::tactic::cbv::init();
+        slean_version::if_ge_4_35! {
+            elab::tactic::cbv::init();
+        }
         elab::deriving::ord::init();
         elab::deriving::repr::init();
         elab::deriving::beq::init();

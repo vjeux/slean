@@ -1045,7 +1045,19 @@ pub fn try_this_provider(
             .into_obj()
     });
     let tree = lean_calls::lean::server::snapshots::info_tree(snap);
-    lean_calls::lean::elab::info_tree::util::fold_info(f.into_obj(), lean_obj::LArray::new(), tree)
+    slean_version::if_else_ge_4_35!({
+        lean_calls::lean::elab::info_tree::util::fold_info(f.into_obj(), lean_obj::LArray::new(), tree)
+    } else {
+        fold_info_v433(f.into_obj(), lean_obj::LArray::new(), tree)
+    })
+}
+
+slean_version::if_lt_4_35! {
+    lean_obj::import! {
+        /// `Lean.Elab.InfoTree.foldInfo`: in `Lean.Server.InfoUtils` before v4.35 (lean-calls follows
+        /// v4.36's modules), spec 036.
+        fn fold_info_v433<T0: lean_obj::Value>(f1: lean_obj::Obj, init2: T0, a3: lean_types::lean::elab::info_tree::types::InfoTree) -> T0 = "l_Lean_Elab_InfoTree_foldInfo"(_, f1, init2, a3);
+    }
 }
 
 slean_sym::name! {

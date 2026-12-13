@@ -1232,9 +1232,23 @@ fn at<T: Clone>(xs: &[T], i: usize, d: impl FnOnce() -> T) -> T {
     }
 }
 
+slean_version::if_lt_4_35! {
+    lean_obj::import! {
+        /// `deriveInduction name isMutual` (private): v4.33/v4.34's compiled original (no strong variant
+        /// there), spec 036.
+        fn derive_induction_v433(m: &mut MetaM<'_>, name0: Name, is_mutual1: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_PreDefinition_PartialFixpoint_Induction_0__Lean_Elab_PartialFixpoint_deriveInduction"(name0, is_mutual1, m..4);
+    }
+}
+
 /// `deriveInduction name isMutual strong`: the (strong, mutual) fixpoint induction principle of a
 /// `partial_fixpoint`, `inductive_fixpoint` or `coinductive_fixpoint` definition, realized.
+#[allow(unreachable_code)]
 pub fn derive_induction(m: &mut MetaM<'_>, name: Name, is_mutual: bool, strong: bool) -> Res<()> {
+    // spec 036 FR4: held on <= v4.34 (it differs there): Rust callers reach the compiled original.
+    slean_version::if_lt_4_35! {
+        let _ = strong;
+        return derive_induction_v433(m, name, is_mutual).map(|_| ());
+    }
     use lean_obj::Value;
     let post_fix = get_induction_principle_postfix(m, &name, is_mutual, strong)?;
     let induct_name = lean_calls::init::prelude::name_append(name.clone(), post_fix);

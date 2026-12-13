@@ -69,7 +69,12 @@ pub fn init() {
     NAME_H.set(names::simple("h"));
     OPT_TRACE_ELAB_REUSE.set(dotted(&["trace", "Elab", "reuse"]));
     MSG_SPECIALIZE.set(calls::string_to_message_data(
-        "`specialize` requires a term of the form `h x_1 .. x_n` where `h` appears in the local context",
+        // v4.33/v4.34's wording (spec 036).
+        slean_version::if_else_ge_4_35!({
+            "`specialize` requires a term of the form `h x_1 .. x_n` where `h` appears in the local context"
+        } else {
+            "'specialize' requires a term of the form `h x_1 .. x_n` where `h` appears in the local context"
+        }),
     ));
 }
 
@@ -254,7 +259,12 @@ pub fn close_main_goal_using(
                     let msg = m!(
                         "attempting to close the goal using",
                         indent_expr(&val),
-                        "\nthis is often due to an occurs-check failure"
+                        // v4.33/v4.34's wording (spec 036).
+                        slean_version::if_else_ge_4_35!({
+                            "\nthis is often due to an occurs-check failure"
+                        } else {
+                            "\nthis is often due occurs-check failure"
+                        })
                     );
                     return throw_tactic_ex(meta(t), tac_name, &mvar_id, Some(&msg));
                 }

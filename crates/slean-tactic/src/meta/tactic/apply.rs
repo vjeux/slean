@@ -688,7 +688,7 @@ pub fn throw_apply_error<T>(
                 .get()
                 .cloned();
             let config = lean_types::lean::meta::basic::Config::cast_ref(&caps[4]).clone();
-            slean_meta::imports::with_config(m, config, move |m| {
+            let body = move |m: &mut MetaM<'_>| -> MetaResult<MessageData> {
                 let term_msg = || {
                     term.clone()
                         .unwrap_or_else(|| slean_core::rt::message::of_str("the term"))
@@ -724,7 +724,15 @@ pub fn throw_apply_error<T>(
                     note,
                     unfold
                 ))
-            })
+            };
+            // v4.33/v4.34's `throwApplyError` has no `withConfig` around the message (and no
+            // `approx`): it renders under the configuration it is reported with (spec 036).
+            slean_version::if_else_ge_4_35!({
+                slean_meta::imports::with_config(m, config, body)
+            } else {{
+                let _ = config;
+                body(m)
+            }})
             .map(|msg: MessageData| msg.into_obj())
             .map_err(|e: lean_types::lean::exception::Exception| e.into_obj())
         },
