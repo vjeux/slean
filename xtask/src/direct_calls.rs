@@ -261,7 +261,13 @@ struct Span {
 /// The errors `cargo check -p krate` reports: each one's spans, its children's included.
 fn errors(root: &Path, krate: &str) -> Result<Vec<Vec<Span>>, String> {
     let o = std::process::Command::new("cargo")
-        .args(["check", "-p", krate, "--message-format=json"])
+        .args([
+            "check",
+            "-p",
+            krate,
+            "--all-targets",
+            "--message-format=json",
+        ])
         .current_dir(root)
         .output()
         .map_err(|e| e.to_string())?;
