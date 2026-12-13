@@ -1870,7 +1870,7 @@ pub fn plan_draft(
     }
     let notes = with_sums(
         &format!(
-            "slean {t}: Lean v{l} with slean, at {commit}.\n\nInstall with elan: `elan toolchain install {repo}:{t}` (or `{repo}:stable` for the latest release).\n\nOr with the bootstrapper (spec 035 FR9): download `slean-install-<platform>` from this release and run it (`--tag {t}`). It checks the archive against `SHA256SUMS`, installs it where elan keeps its toolchains, and writes its Lean core into `lib/lean` once, which the first `lean` does otherwise.",
+            "slean {t}: Lean v{l} with slean, at {commit}.\n\nInstall with elan: `elan toolchain install {repo}:{t}`.\n\nOr with the bootstrapper (spec 035 FR9): download `slean-install-<platform>` from this release and run it (`--tag {t}`). It checks the archive against `SHA256SUMS` and installs it where elan keeps its toolchains.",
             t = tag.name(),
             l = tag.lean
         ),
@@ -2704,7 +2704,7 @@ mod tests {
         let mut remote = Remote::default();
         let acts = plan_draft(&remote, &t, DEFAULT_REPO, &c).unwrap();
         assert!(
-            matches!(&acts[..], [Action::CreateDraft { notes, .. }] if notes.contains("vjeux/slean:v4.36.0-slean.1.0.0"))
+            matches!(&acts[..], [Action::CreateDraft { notes, .. }] if notes.contains("vjeux/slean:v4.36.0-slean.1.0.0") && !notes.contains(":stable"))
         );
         apply(&mut remote, &t, &acts, "");
         let sums_file = PathBuf::from("/tmp/x/SHA256SUMS");
