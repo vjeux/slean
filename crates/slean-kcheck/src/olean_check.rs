@@ -10,7 +10,7 @@
 //! failures are reported. Exit codes as for exports: 0 accepted, 1 rejected, 2 declined.
 
 use slean_kernel::{Checker, Failure, check_decl, tc};
-use slean_olean::closure::{SearchPath, mod_name, open_closure};
+use slean_olean::closure::{mod_name, open_closure};
 use slean_olean::decls::closure_decls;
 use slean_term::Terms;
 use slean_term::decl::ExportDecl;
@@ -139,7 +139,7 @@ pub fn main(args: &[String]) -> i32 {
         if roots.is_empty() || dirs.is_empty() {
             return usage("--roots and at least one search directory, or --db, are required");
         }
-        closure = match open_closure(&SearchPath::new(dirs), &roots) {
+        closure = match open_closure(&slean_db::native::search_path(dirs), &roots) {
             Ok(c) => c,
             Err(e) => {
                 println!("rejected: {e}");

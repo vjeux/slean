@@ -77,8 +77,9 @@ fn opt<'a>(args: &'a [String], key: &str) -> Option<&'a str> {
     args.iter().find_map(|a| a.strip_prefix(key))
 }
 
+/// spec 038 FR3: the search directories, `.slean` modules found as `lean` finds them.
 fn search_path(args: &[String]) -> SearchPath {
-    SearchPath::new(
+    slean_db::native::search_path(
         args.iter()
             .filter(|a| !a.starts_with("--"))
             .map(PathBuf::from)
@@ -614,7 +615,7 @@ fn put_var(out: &mut Vec<u8>, mut v: u64) {
 /// raw and in zstd.
 fn cmd_values(args: &[String]) -> slean_db::Result<()> {
     use slean_olean::Ptr;
-    use slean_olean::closure::{SearchPath, mod_name, open_closure};
+    use slean_olean::closure::{mod_name, open_closure};
     use slean_olean::image::{TAG_ARRAY, TAG_MAX_CTOR, TAG_MPZ, TAG_STRING};
     let roots: Vec<_> = args
         .iter()
@@ -623,7 +624,7 @@ fn cmd_values(args: &[String]) -> slean_db::Result<()> {
         .split(',')
         .map(mod_name)
         .collect();
-    let search = SearchPath::new(
+    let search = slean_db::native::search_path(
         args.iter()
             .filter(|a| !a.starts_with("--"))
             .map(PathBuf::from)
