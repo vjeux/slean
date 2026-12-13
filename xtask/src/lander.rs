@@ -408,6 +408,48 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
         );
     }
     let tails = ports_tails(dir);
+    // spec 004 FR19: a union whose lean-patches differ from the lander's Lean build (a branch
+    // changing a patch, or main having moved past the build) rebuilds Lean first (incremental:
+    // minutes), so the regeneration reads the declarations the patches add.
+    let stage1 = dir.join("target/lean4/build/release/stage1");
+    let mut lean_fail: Option<String> = None;
+    if crate::lean_build::stale_build(&stage1, &dir.join("lean-patches")) {
+        set_phase(&set, "lean-build", 1800);
+        println!(
+            "lander: the union's lean-patches differ from the lander's Lean build: cargo xtask lean-build"
+        );
+        let jobs = std::thread::available_parallelism()
+            .map(|n| n.get().saturating_sub(2).max(1))
+            .unwrap_or(8)
+            .to_string();
+        let built = run_with_budget(
+            Command::new("cargo")
+                .args(["xtask", "lean-build", "--jobs", &jobs])
+                .current_dir(dir),
+            std::time::Duration::from_secs(1800),
+        );
+        match built {
+            Ok((o, true)) if o.status.success() => {}
+            Ok((o, _)) => {
+                let out = format!(
+                    "{}{}",
+                    String::from_utf8_lossy(&o.stdout),
+                    String::from_utf8_lossy(&o.stderr)
+                );
+                let tail: Vec<&str> = out.lines().rev().take(30).collect();
+                let tail: Vec<&str> = tail.into_iter().rev().collect();
+                lean_fail = Some(format!(
+                    "pre-push failed: the lander's Lean build for the union's lean-patches failed:\n{}",
+                    tail.join("\n")
+                ));
+            }
+            Err(e) => {
+                lean_fail = Some(format!(
+                    "pre-push failed: the lander's Lean build for the union's lean-patches did not run: {e}"
+                ))
+            }
+        }
+    }
     set_phase(&set, "regenerate", 1200);
     // A union changing generator code regenerates everything (`gen-check --all`): which outputs a
     // generator change affects is not knowable from the changed files (Dec 11: gen1's union
@@ -417,10 +459,14 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
     if set.iter().any(|b| touches_generator(dir, b)) {
         gen_args.push("--all");
     }
-    let regen = run_with_budget(
-        Command::new("cargo").args(&gen_args).current_dir(dir),
-        std::time::Duration::from_secs(1200),
-    )
+    let regen = if lean_fail.is_some() {
+        Err(std::io::Error::other("the Lean build failed"))
+    } else {
+        run_with_budget(
+            Command::new("cargo").args(&gen_args).current_dir(dir),
+            std::time::Duration::from_secs(1200),
+        )
+    }
     .map(|(o, in_time)| {
         if !in_time {
             println!("lander: the regeneration overran its 20-minute budget and was killed (spec 004 FR19)");
@@ -440,9 +486,9 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
     let gen_ok = regen.as_ref().is_ok_and(|o| o.status.success());
     let drift = gen_out.contains("differ from the commit once regenerated");
     let mut gen_checked = String::new();
-    let mut pre_fail: Option<String> = None;
+    let mut pre_fail: Option<String> = lean_fail;
     let dropped = dropped_tail_lines(dir, &tails);
-    if !dropped.is_empty() {
+    if pre_fail.is_none() && !dropped.is_empty() {
         let msg = format!(
             "pre-push failed: the regeneration would drop hand-written lines inside or after a generated block (move them above the block's header): {}",
             dropped.join("; ")

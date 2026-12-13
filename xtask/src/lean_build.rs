@@ -563,6 +563,16 @@ pub fn check_patch_record(dir: &Path) -> Result<(), String> {
     check_patch_record_against(dir, &patch_record(&set))
 }
 
+/// spec 004 FR19: whether the Lean build at `build` was made with another lean-patches set than
+/// the patches in `patches` (a tree's `lean-patches/`): the lander then rebuilds Lean before it
+/// regenerates (perf-daemon, Dec 13: a branch adding a declaration through lean-patches/0071
+/// bounced because the lander's build predated the patch).
+pub fn stale_build(build: &Path, patches: &Path) -> bool {
+    read_patch_set(patches)
+        .map(|set| check_patch_record_against(build, &patch_record(&set)).is_err())
+        .unwrap_or(false)
+}
+
 /// The patch set recorded by [`apply_patches`], if any.
 fn read_record(record: &Path) -> Result<Option<Vec<Patch>>, String> {
     let Ok(order) = std::fs::read_to_string(record.join("order")) else {
@@ -616,6 +626,27 @@ mod tests {
             assert_ne!(base, patch_record(&other));
         }
         assert!(base.ends_with("0001-a.patch\n0002-b.patch\n"));
+    }
+
+    /// spec 004 FR19: the lander rebuilds Lean when its build records another lean-patches set
+    /// than the union's files (a changed patch), and not when they agree (positive control).
+    #[test]
+    fn the_lander_rebuilds_lean_for_changed_patches() {
+        let base = std::env::temp_dir().join(format!("slean-stale-build-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let (build, patches) = (base.join("stage1"), base.join("lean-patches"));
+        std::fs::create_dir_all(&build).unwrap();
+        std::fs::create_dir_all(&patches).unwrap();
+        std::fs::write(patches.join("0071-lake.patch"), "old").unwrap();
+        std::fs::write(
+            build.join(PATCH_RECORD),
+            patch_record(&set(&[("0071-lake.patch", "old")])),
+        )
+        .unwrap();
+        assert!(!stale_build(&build, &patches));
+        std::fs::write(patches.join("0071-lake.patch"), "new: Workspace.sleanProbe").unwrap();
+        assert!(stale_build(&build, &patches));
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     /// spec 031 FR16: a Lean build or toolchain whose recorded set is not the tree's, or that
