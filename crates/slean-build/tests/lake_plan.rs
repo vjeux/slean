@@ -233,17 +233,44 @@ fn reservoir_builds_go_to_lake() {
 /// spec 031 FR15: a library with `precompileLibrary` (its shared library for importers,
 /// tests/lake/tests/precompileLink) and a module with an artifact archive (`.ltar`, which Lake
 /// unpacks when the artifacts are missing, tests/lake/tests/ltar) go to Lake.
+/// spec 015 FR21 (spec 031 DEC-6): a library Lake precompiles plans natively when its code is pure
+/// Lean, and goes to Lake when one of its modules declares an extern symbol slean cannot call
+/// (perf-jit's detector) or its package links native code; a module with an artifact archive goes
+/// to Lake (spec 031 FR15).
 #[test]
 fn precompiled_libraries_and_archives_go_to_lake() {
     let root = fresh("precompile");
+    let config = |extra: &str| {
+        format!(
+            "name = \"pre\"\n{extra}\n[[lean_lib]]\nname = \"Lib\"\nprecompileLibrary = true\n\n[[lean_lib]]\nname = \"Mods\"\nprecompileModules = true\n\n[[lean_lib]]\nname = \"Other\"\n"
+        )
+    };
+    write(&root.join("lakefile.toml"), &config(""));
+    write(&root.join("Lib.lean"), "def l := 1\n");
+    write(&root.join("Mods.lean"), "def n := 2\n");
+    write(&root.join("Other.lean"), "def o := 1\n");
+    assert!(plan(&root, &["Lib"]).is_ok());
+    assert!(plan(&root, &["Mods"]).is_ok());
+    write(
+        &root.join("Mods.lean"),
+        "@[extern \"my_c_function\"] opaque f : Nat -> Nat\n",
+    );
+    let err = plan(&root, &["Mods"]).err().expect("planned");
+    assert!(
+        err.contains("precompileModules") && err.contains("my_c_function"),
+        "{err}"
+    );
+    assert!(plan(&root, &["Lib"]).is_ok());
     write(
         &root.join("lakefile.toml"),
-        "name = \"pre\"\n\n[[lean_lib]]\nname = \"Lib\"\nprecompileLibrary = true\n\n[[lean_lib]]\nname = \"Other\"\n",
+        &config("moreLinkArgs = [\"-lfoo\"]\n"),
     );
-    write(&root.join("Lib.lean"), "def l := 1\n");
-    write(&root.join("Other.lean"), "def o := 1\n");
     let err = plan(&root, &["Lib"]).err().expect("planned");
-    assert!(err.contains("precompileLibrary"), "{err}");
+    assert!(
+        err.contains("precompileLibrary") && err.contains("moreLinkArgs"),
+        "{err}"
+    );
+    write(&root.join("lakefile.toml"), &config(""));
     assert!(plan(&root, &["Other"]).is_ok());
     write(&root.join(".lake/build/ir/Other.ltar"), "archive");
     let err = plan(&root, &["Other"]).err().expect("planned");
