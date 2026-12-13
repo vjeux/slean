@@ -394,7 +394,7 @@ pub(crate) fn meta_modify_env(
 ) {
     use slean_core::rt::CoreOps as _;
     m.inner_mut().modify_env(f);
-    let cache = lean_calls::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
+    let cache = slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
         .get()
         .clone();
     m.state().update(|s| s.with_cache(cache));
@@ -468,7 +468,10 @@ pub(crate) fn without_sorry_warning<T>(
     x: impl FnOnce(&mut TermM<'_>) -> T,
 ) -> T {
     use lean_types::lean::data::options::OptionApi;
-    let name = lean_calls::lean::add_decl::SORRY.get().name().clone();
+    let name = slean_env::lean_globals::lean::add_decl::SORRY
+        .get()
+        .name()
+        .clone();
     with_options(
         m,
         move |o| slean_data::data::options::set_bool(o, name, false),
@@ -542,7 +545,9 @@ pub(crate) fn command_throw_error<T>(
     let ctx = MessageDataContext::mk(
         env,
         empty_mctx(),
-        lean_calls::lean::local_context::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::local_context::EMPTY
+            .get()
+            .clone(),
         opts,
     );
     Err(Exception::error(

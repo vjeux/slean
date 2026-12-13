@@ -66,7 +66,7 @@ pub fn extension_state_add_entry(s: ExtensionState, e: Entry) -> ExtensionState 
         }
         EntryView::Ematch { thm } => {
             let inst =
-                lean_calls::lean::meta::tactic::grind::extension::INST_THEOREM_LIKE_E_MATCH_THEOREM
+                crate::lean_globals::lean::meta::tactic::grind::extension::INST_THEOREM_LIKE_E_MATCH_THEOREM
                     .get()
                     .clone();
             let thms = Theorems::<Obj>::from_obj(s.ematch().as_obj().clone());
@@ -78,7 +78,7 @@ pub fn extension_state_add_entry(s: ExtensionState, e: Entry) -> ExtensionState 
             s.with_ematch(Value::from_obj(thms.into_obj()))
         }
         EntryView::Inj { thm } => {
-            let inst = lean_calls::lean::meta::tactic::grind::extension::INST_THEOREM_LIKE_INJECTIVE_THEOREM.get().clone();
+            let inst = crate::lean_globals::lean::meta::tactic::grind::extension::INST_THEOREM_LIKE_INJECTIVE_THEOREM.get().clone();
             let thms = Theorems::<Obj>::from_obj(s.inj().as_obj().clone());
             let thms = crate::theorems::insert(
                 Value::from_obj(inst.into_obj()),
@@ -176,9 +176,6 @@ pub fn mk_extension_lam_1(s: &Obj) -> Obj {
 /// extension over `ExtensionState.addEntry` from the empty state, annotations on private
 /// declarations exported privately.
 pub fn mk_extension(name: Name) -> Result<Obj, lean_types::init::system::io_error::Error> {
-    use lean_types::lean::scoped_env_extension::{
-        SimpleScopedEnvExtensionDescr, SimpleScopedEnvExtensionDescrApi as _,
-    };
     let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<Entry, ExtensionState>(
         name,
         add_entry_closure().into_obj(),

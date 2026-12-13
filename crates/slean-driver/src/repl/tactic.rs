@@ -292,10 +292,11 @@ pub fn proof_status(p: &ProofSnapshot) -> Result<String, String> {
                 return Ok("Incomplete: contains metavariable(s)".to_string());
             }
             use lean_types::lean::util::collect_level_params::StateApi as _;
-            let empty = lean_calls::lean::util::collect_level_params::INST_INHABITED_STATE
-                .get()
-                .default()
-                .clone();
+            let empty =
+                slean_data::lean_globals::lean::util::collect_level_params::INST_INHABITED_STATE
+                    .get()
+                    .default()
+                    .clone();
             let used =
                 slean_data::util::collect_level_params::collect_level_params(empty, pft.clone());
             let used =

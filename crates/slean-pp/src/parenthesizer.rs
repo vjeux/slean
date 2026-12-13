@@ -161,7 +161,7 @@ fn is_backtrack(e: &Exception) -> bool {
     match e.view() {
         ExceptionView::Internal { id, .. } => {
             id.idx()
-                == lean_calls::lean::pretty_printer::basic::BACKTRACK_EXCEPTION_ID
+                == crate::lean_globals::lean::pretty_printer::basic::BACKTRACK_EXCEPTION_ID
                     .get()
                     .idx()
         }
@@ -770,7 +770,8 @@ pub fn category_parser_parenthesizer(
     use lean_types::lean::core_m::StateApi as _;
     let env = m.inner().with_state(|s| s.env().clone());
     let vals = slean_env::keyed_decls_attribute::get_values(
-        orig::CATEGORY_PARENTHESIZER_ATTRIBUTE.get(),
+        crate::lean_globals::lean::pretty_printer::parenthesizer::CATEGORY_PARENTHESIZER_ATTRIBUTE
+            .get(),
         env,
         cat,
     );
@@ -904,10 +905,12 @@ pub fn level_parenthesizer(m: &mut ParenthesizerM<'_>, prec: &Nat) -> PResult<Ob
 /// `throwBacktrack`.
 pub fn throw_backtrack<T>() -> PResult<T> {
     Err(Exception::internal(
-        lean_calls::lean::pretty_printer::basic::BACKTRACK_EXCEPTION_ID
+        crate::lean_globals::lean::pretty_printer::basic::BACKTRACK_EXCEPTION_ID
             .get()
             .clone(),
-        lean_calls::lean::data::kv_map::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::data::kv_map::EMPTY
+            .get()
+            .clone(),
     ))
 }
 
@@ -1081,7 +1084,7 @@ use slean_core::rt::monad_env::throw_error as throw_error_core;
 
 /// The backtrack exception's index.
 fn backtrack_idx() -> usize {
-    lean_calls::lean::pretty_printer::basic::BACKTRACK_EXCEPTION_ID
+    crate::lean_globals::lean::pretty_printer::basic::BACKTRACK_EXCEPTION_ID
         .get()
         .idx()
         .to_small()
@@ -1210,7 +1213,7 @@ pub fn register_alias(
     v: lean_types::lean::parser::extension::AliasValue<Obj>,
 ) -> Result<(), lean_types::init::system::io_error::Error> {
     slean_parser::safe::extension::alias_entries::register_alias_core(
-        lean_calls::lean::pretty_printer::parenthesizer::PARENTHESIZER_ALIASES_REF.get(),
+        crate::lean_globals::lean::pretty_printer::parenthesizer::PARENTHESIZER_ALIASES_REF.get(),
         alias_name,
         v,
     )
@@ -1311,7 +1314,7 @@ pub mod entries_quotation {
         let e = || Obj::boxed(0);
         // `MonadQuotation ParenthesizerM` lifted from `CoreM`'s through `StateRefT` and `ReaderT`:
         // the instance's `MonadRef`.
-        let core = lean_calls::lean::core_m::INST_MONAD_QUOTATION_CORE_M
+        let core = slean_env::lean_globals::lean::core_m::INST_MONAD_QUOTATION_CORE_M
             .get()
             .clone();
         let st_q = lean_calls::init::prelude::inst_monad_quotation_of_monad_functor_of_monad_lift::<
@@ -1328,9 +1331,12 @@ pub mod entries_quotation {
         );
         let to_monad_ref = rd_q.to_monad_ref().clone();
         // `pure default` in `ReaderT Context (StateRefT State CoreM)`
-        let st_monad =
-            st::inst_monad::<Obj>(lean_calls::lean::core_m::INST_MONAD_CORE_M.get().clone())
-                .into_obj();
+        let st_monad = st::inst_monad::<Obj>(
+            slean_env::lean_globals::lean::core_m::INST_MONAD_CORE_M
+                .get()
+                .clone(),
+        )
+        .into_obj();
         let get_curr = reader_t_pure_pap(e(), e(), st_monad.clone(), e(), Obj::boxed(0));
         let get_ctx = reader_t_pure_pap(e(), e(), st_monad, e(), Name::anonymous().into_obj());
         MonadQuotation::<Obj>::mk(

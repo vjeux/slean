@@ -9,7 +9,6 @@ use crate::lcnf::basic::{
     map_mono_m,
 };
 use crate::lcnf::compiler_m::CompilerTrace;
-use lean_calls::lean::compiler::lcnf::elim_dead_branches as lean_edb;
 use lean_containers::hash_map::HashMapExt;
 use lean_containers::key::Key;
 use lean_obj::{LArray, LString, Nat};
@@ -1204,7 +1203,7 @@ pub mod entries {
     /// `format i` (`Name`'s `ToFormat` instance).
     fn name_format(n: &Name) -> Format {
         use lean_types::init::data::format::basic::ToFormatApi;
-        let inst = lean_calls::lean::data::format::INST_TO_FORMAT_NAME_LEAN.get();
+        let inst = slean_data::lean_globals::lean::data::format::INST_TO_FORMAT_NAME_LEAN.get();
         Format::from_obj(
             lean_obj::closure::Closure::cast_ref(inst.format()).apply1(n.clone().into_obj()),
         )
@@ -1390,7 +1389,8 @@ pub mod entries {
 
     fn summaries_ext() -> PersistentEnvExtension<Obj, Prod<Name, Value>, Obj> {
         <PersistentEnvExtension<Obj, Prod<Name, Value>, Obj> as lean_obj::Value>::cast_ref(
-            lean_edb::FUNCTION_SUMMARIES_EXT.get(),
+            crate::lean_globals::lean::compiler::lcnf::elim_dead_branches::FUNCTION_SUMMARIES_EXT
+                .get(),
         )
         .clone()
     }

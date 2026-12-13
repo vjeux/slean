@@ -4,10 +4,6 @@
 
 use lean_calls::init::prelude::panic_core;
 use lean_calls::init::util::mk_panic_message_with_decl;
-use lean_calls::lean::aux_recursor::{
-    AUX_REC_EXT, BELOW_SUFFIX, BREC_ON_SUFFIX, CASES_ON_SUFFIX, DEFAULT, NO_CONFUSION_EXT,
-    REC_ON_SUFFIX, SPARSE_CASES_ON_EXT,
-};
 use lean_calls::lean::env_extension::{find_q, is_tagged, tag};
 use lean_obj::{LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::prelude::{Inhabited, Name, NameView};
@@ -41,22 +37,42 @@ pub fn below_suffix() -> LString {
 
 /// `mkCasesOnName indDeclName := Name.mkStr indDeclName casesOnSuffix`
 pub fn mk_cases_on_name(ind_decl_name: Name) -> Name {
-    Name::str(ind_decl_name, CASES_ON_SUFFIX.get().clone())
+    Name::str(
+        ind_decl_name,
+        crate::lean_globals::lean::aux_recursor::CASES_ON_SUFFIX
+            .get()
+            .clone(),
+    )
 }
 
 /// `mkRecOnName indDeclName := Name.mkStr indDeclName recOnSuffix`
 pub fn mk_rec_on_name(ind_decl_name: Name) -> Name {
-    Name::str(ind_decl_name, REC_ON_SUFFIX.get().clone())
+    Name::str(
+        ind_decl_name,
+        crate::lean_globals::lean::aux_recursor::REC_ON_SUFFIX
+            .get()
+            .clone(),
+    )
 }
 
 /// `mkBRecOnName indDeclName := Name.mkStr indDeclName brecOnSuffix`
 pub fn mk_b_rec_on_name(ind_decl_name: Name) -> Name {
-    Name::str(ind_decl_name, BREC_ON_SUFFIX.get().clone())
+    Name::str(
+        ind_decl_name,
+        crate::lean_globals::lean::aux_recursor::BREC_ON_SUFFIX
+            .get()
+            .clone(),
+    )
 }
 
 /// `mkBelowName indDeclName := Name.mkStr indDeclName belowSuffix`
 pub fn mk_below_name(ind_decl_name: Name) -> Name {
-    Name::str(ind_decl_name, BELOW_SUFFIX.get().clone())
+    Name::str(
+        ind_decl_name,
+        crate::lean_globals::lean::aux_recursor::BELOW_SUFFIX
+            .get()
+            .clone(),
+    )
 }
 
 /// `ext.toEnvExtension.asyncMode` of a tag extension (a `PersistentEnvExtension`).
@@ -68,7 +84,13 @@ fn tag_async_mode(ext: &'static Obj) -> &'static AsyncMode {
 
 /// `markAuxRecursor env declName := auxRecExt.tag env declName`
 pub fn mark_aux_recursor(env: LeanEnvironment, decl_name: Name) -> LeanEnvironment {
-    tag(AUX_REC_EXT.get().clone(), env, decl_name)
+    tag(
+        crate::lean_globals::lean::aux_recursor::AUX_REC_EXT
+            .get()
+            .clone(),
+        env,
+        decl_name,
+    )
 }
 
 fn eq_name(s: &str) -> Name {
@@ -84,7 +106,7 @@ static EQ_NDREC_ON: LeanLazy<Name> = LeanLazy::new(|| eq_name("ndrecOn"));
 
 /// `isAuxRecursor env declName`: tagged, or ``Eq.ndrec``, ``Eq.ndrec_symm``, ``Eq.ndrecOn``.
 pub fn is_aux_recursor(env: LeanEnvironment, decl_name: Name) -> bool {
-    let ext = AUX_REC_EXT.get();
+    let ext = crate::lean_globals::lean::aux_recursor::AUX_REC_EXT.get();
     is_tagged(ext, env, decl_name.clone(), tag_async_mode(ext))
         || decl_name == *EQ_NDREC.get()
         || decl_name == *EQ_NDREC_SYMM.get()
@@ -106,27 +128,51 @@ pub fn is_aux_recursor_with_suffix(env: LeanEnvironment, decl_name: Name, suffix
 
 /// `isCasesOnRecursor env declName := isAuxRecursorWithSuffix env declName casesOnSuffix`
 pub fn is_cases_on_recursor(env: LeanEnvironment, decl_name: Name) -> bool {
-    is_aux_recursor_with_suffix(env, decl_name, CASES_ON_SUFFIX.get().clone())
+    is_aux_recursor_with_suffix(
+        env,
+        decl_name,
+        crate::lean_globals::lean::aux_recursor::CASES_ON_SUFFIX
+            .get()
+            .clone(),
+    )
 }
 
 /// `isRecOnRecursor env declName := isAuxRecursorWithSuffix env declName recOnSuffix`
 pub fn is_rec_on_recursor(env: LeanEnvironment, decl_name: Name) -> bool {
-    is_aux_recursor_with_suffix(env, decl_name, REC_ON_SUFFIX.get().clone())
+    is_aux_recursor_with_suffix(
+        env,
+        decl_name,
+        crate::lean_globals::lean::aux_recursor::REC_ON_SUFFIX
+            .get()
+            .clone(),
+    )
 }
 
 /// `isBRecOnRecursor env declName := isAuxRecursorWithSuffix env declName brecOnSuffix`
 pub fn is_b_rec_on_recursor(env: LeanEnvironment, decl_name: Name) -> bool {
-    is_aux_recursor_with_suffix(env, decl_name, BREC_ON_SUFFIX.get().clone())
+    is_aux_recursor_with_suffix(
+        env,
+        decl_name,
+        crate::lean_globals::lean::aux_recursor::BREC_ON_SUFFIX
+            .get()
+            .clone(),
+    )
 }
 
 /// `markSparseCasesOn env declName := sparseCasesOnExt.tag env declName`
 pub fn mark_sparse_cases_on(env: LeanEnvironment, decl_name: Name) -> LeanEnvironment {
-    tag(SPARSE_CASES_ON_EXT.get().clone(), env, decl_name)
+    tag(
+        crate::lean_globals::lean::aux_recursor::SPARSE_CASES_ON_EXT
+            .get()
+            .clone(),
+        env,
+        decl_name,
+    )
 }
 
 /// `isSparseCasesOn env declName := sparseCasesOnExt.isTagged env declName`
 pub fn is_sparse_cases_on(env: LeanEnvironment, decl_name: Name) -> bool {
-    let ext = SPARSE_CASES_ON_EXT.get();
+    let ext = crate::lean_globals::lean::aux_recursor::SPARSE_CASES_ON_EXT.get();
     is_tagged(ext, env, decl_name, tag_async_mode(ext))
 }
 
@@ -153,14 +199,26 @@ fn no_confusion_async_mode(ext: &MapDeclarationExtension<NoConfusionInfo>) -> &A
 
 /// `markNoConfusion env n info := noConfusionExt.insert env n info`
 pub fn mark_no_confusion(env: LeanEnvironment, n: Name, info: NoConfusionInfo) -> LeanEnvironment {
-    crate::rt::compat::map_ext_insert(NO_CONFUSION_EXT.get().clone(), env, n, info, false)
+    crate::rt::compat::map_ext_insert(
+        crate::lean_globals::lean::aux_recursor::NO_CONFUSION_EXT
+            .get()
+            .clone(),
+        env,
+        n,
+        info,
+        false,
+    )
 }
 
 /// `isNoConfusion env n := noConfusionExt.contains env n`
 pub fn is_no_confusion(env: LeanEnvironment, n: Name) -> bool {
-    let ext = NO_CONFUSION_EXT.get();
+    let ext = crate::lean_globals::lean::aux_recursor::NO_CONFUSION_EXT.get();
     crate::rt::compat::map_ext_contains(
-        Inhabited::mk(DEFAULT.get().clone()),
+        Inhabited::mk(
+            crate::lean_globals::lean::aux_recursor::DEFAULT
+                .get()
+                .clone(),
+        ),
         ext,
         env,
         n,
@@ -170,8 +228,12 @@ pub fn is_no_confusion(env: LeanEnvironment, n: Name) -> bool {
 
 /// `getNoConfusionInfo env n := (noConfusionExt.find? env n).get!`
 pub fn get_no_confusion_info(env: LeanEnvironment, n: Name) -> NoConfusionInfo {
-    let ext = NO_CONFUSION_EXT.get();
-    let inhabited = Inhabited::mk(DEFAULT.get().clone());
+    let ext = crate::lean_globals::lean::aux_recursor::NO_CONFUSION_EXT.get();
+    let inhabited = Inhabited::mk(
+        crate::lean_globals::lean::aux_recursor::DEFAULT
+            .get()
+            .clone(),
+    );
     let found = find_q(
         inhabited.clone(),
         ext,

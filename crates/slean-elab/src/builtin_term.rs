@@ -114,7 +114,7 @@ fn term_with_erased_fvars<T>(
 /// (or popped), through `MetaM`'s `modifyEnv`.
 fn term_push_pop_scope(m: &mut TermM<'_>, push: bool) {
     let exts = lean_obj::monad::LeanRef::<lean_obj::LArray<lean_obj::Obj>>::new(
-        lean_calls::lean::scoped_env_extension::SCOPED_ENV_EXTENSIONS_REF
+        slean_env::lean_globals::lean::scoped_env_extension::SCOPED_ENV_EXTENSIONS_REF
             .get()
             .clone(),
     )
@@ -318,7 +318,8 @@ pub fn elab_by_tactic(
             let env = core.with_state(|s| s.env().clone());
             let delay = env.is_exporting() && {
                 let opts = slean_env::core_m_ops::checked_options(core.ctx());
-                let decl = lean_calls::lean::elab::synthetic_m_vars::PROOFS_IN_PUBLIC.get();
+                let decl =
+                    crate::lean_globals::lean::elab::synthetic_m_vars::PROOFS_IN_PUBLIC.get();
                 !crate::options::get_bool_option(&opts, decl.name(), decl.def_value().get())
             };
             tem::mk_tactic_mvar(m, expected_type.clone(), stx, TacticMVarKind::term(), delay)
@@ -1305,7 +1306,7 @@ pub fn resynth_inst_implicit_args(m: &mut TermM<'_>, ty: Expr) -> Result<Expr> {
             lean_calls::lean::elab::builtin_term::assign_at_elab_synthetic_hole(m, id, inst)?;
         } else {
             let a = args.get(i).cloned().unwrap_or_else(|| {
-                lean_calls::lean::expr::INST_INHABITED_EXPR
+                slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR
                     .get()
                     .default()
                     .clone()

@@ -486,7 +486,7 @@ fn elab_axiom_main(
     let ty = crate::term::term_elab_m::level_mvar_to_param(m, ty, never.into_obj())?;
     let empty = {
         use lean_types::init::prelude::InhabitedApi as _;
-        lean_calls::lean::util::collect_level_params::INST_INHABITED_STATE
+        slean_data::lean_globals::lean::util::collect_level_params::INST_INHABITED_STATE
             .get()
             .default()
             .clone()

@@ -28,7 +28,8 @@ fn quick_obj(a: &Obj, b: &Obj) -> Ordering {
 
 /// `triggerDenyListExt.getState env`: the constants never used as triggers.
 fn trigger_deny_list(env: &lean_types::lean::environment::LeanEnvironment) -> NameSet {
-    let ext = lean_calls::lean::library_suggestions::sine_qua_non::TRIGGER_DENY_LIST_EXT.get();
+    let ext =
+        crate::lean_globals::lean::library_suggestions::sine_qua_non::TRIGGER_DENY_LIST_EXT.get();
     Value::from_obj(super::basic::simple_ext_state(ext, env))
 }
 
@@ -214,7 +215,8 @@ pub fn prepare_triggers(c: &mut CoreM<'_>, max_tolerance: f64) -> R<TriggerMap> 
 pub fn sine_qua_non_trigger_map(c: &mut CoreM<'_>) -> R<TriggerMap> {
     super::symbol_frequency::get_or_compute(
         c,
-        lean_calls::lean::library_suggestions::sine_qua_non::SINE_QUA_NON_TRIGGERS_REF.get(),
+        crate::lean_globals::lean::library_suggestions::sine_qua_non::SINE_QUA_NON_TRIGGERS_REF
+            .get(),
         &|c| super::symbol_frequency::with_uncounted_heartbeats(c, |c| prepare_triggers(c, 3.0)),
     )
 }

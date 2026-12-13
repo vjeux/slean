@@ -13,7 +13,6 @@ use lean_calls::init::dynamic as dynamic_calls;
 use lean_calls::lean::elab::info_tree::main as info_main;
 use lean_calls::lean::linter::deprecated as deprecated_calls;
 use lean_calls::lean::linter::unused_variables as unused_calls;
-use lean_calls::lean::message as message_calls;
 use lean_obj::closure::{Closure, decode_est_out};
 use lean_obj::{Int, LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::data::format::basic::{FlattenBehavior, Format};
@@ -140,7 +139,7 @@ pub fn msg_to_interactive_aux_mk_context_info(
     let cci = CommandContextInfo::mk(
         ctx.env().clone(),
         LOption::none(),
-        lean_calls::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
+        slean_data::lean_globals::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
             .get()
             .clone(),
         ctx.mctx().clone(),
@@ -254,7 +253,7 @@ fn msg_to_interactive_aux_go(
 /// `TypeName MessageData` (`instTypeNameMessageData`).
 fn message_data_type_name() -> TypeName<MessageData> {
     TypeName::from_obj(
-        message_calls::INST_TYPE_NAME_MESSAGE_DATA
+        slean_data::lean_globals::lean::message::INST_TYPE_NAME_MESSAGE_DATA
             .get()
             .clone()
             .into_obj(),
@@ -311,7 +310,7 @@ fn msg_to_interactive_aux_go_trace(
                     MessageData::with_naming_context(n_ctx.clone(), c)
                 })
                 .collect();
-            let def = message_calls::MAX_TRACE_CHILDREN.get();
+            let def = slean_data::lean_globals::lean::message::MAX_TRACE_CHILDREN.get();
             let block_size = match ctx {
                 Some(c) => support::get_nat(c.opts(), def.name(), def.def_value()),
                 None => def.def_value().clone(),

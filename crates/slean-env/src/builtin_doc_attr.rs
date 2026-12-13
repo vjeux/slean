@@ -90,7 +90,7 @@ pub fn declare_builtin_doc_string_and_ranges(
     }
     let env = m.with_state(|s| s.env().clone());
     if let Some(ranges) = crate::declaration_range::find_declaration_ranges_env(env, &decl_name) {
-        let inst = lean_calls::lean::data::declaration_range::INST_TO_EXPR_DECLARATION_RANGES
+        let inst = slean_data::lean_globals::lean::data::declaration_range::INST_TO_EXPR_DECLARATION_RANGES
             .get()
             .clone();
         let to_expr = inst.obj().ctor().expect("ToExpr instance").field(0).clone();

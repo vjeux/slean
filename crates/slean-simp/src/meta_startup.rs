@@ -218,7 +218,7 @@ fn simproc_decl_ext_initial() -> lean_obj::Obj {
         BuiltinSimprocs, BuiltinSimprocsApi as _, SimprocDeclExtState, SimprocDeclExtStateApi as _,
     };
     let r = lean_obj::monad::LeanRef::<BuiltinSimprocs>::new(
-        lean_calls::lean::meta::tactic::simp::simproc::BUILTIN_SIMPROC_DECLS_REF
+        crate::lean_globals::lean::meta::tactic::simp::simproc::BUILTIN_SIMPROC_DECLS_REF
             .get()
             .clone(),
     )
@@ -244,7 +244,7 @@ pub fn init_fn_simproc_decl_ext() -> Result<lean_obj::Obj, lean_types::init::sys
     use lean_types::lean::environment::{
         AsyncMode, AsyncModeApi as _, OLeanEntries, OLeanEntriesApi as _,
         PersistentEnvExtensionDescr, PersistentEnvExtensionDescrApi as _,
-        PersistentEnvExtensionDescrCore, PersistentEnvExtensionDescrCoreApi as _,
+        PersistentEnvExtensionDescrCoreApi as _,
     };
     use lean_types::lean::meta::discr_tree::types::Key;
     use lean_types::lean::meta::tactic::simp::simproc::{
@@ -345,7 +345,7 @@ pub fn init_fn_simproc_extension()
     register_simproc_attr_with(
         "simprocAttr",
         "Simplification procedure",
-        lean_calls::lean::meta::tactic::simp::simproc::BUILTIN_SIMPROCS_REF.get(),
+        crate::lean_globals::lean::meta::tactic::simp::simproc::BUILTIN_SIMPROCS_REF.get(),
         "simprocExtension",
     )
 }
@@ -358,7 +358,7 @@ pub fn init_fn_simproc_s_eval_extension()
     register_simproc_attr_with(
         "sevalprocAttr",
         "Symbolic evaluator procedure",
-        lean_calls::lean::meta::tactic::simp::simproc::BUILTIN_S_EVALPROCS_REF.get(),
+        crate::lean_globals::lean::meta::tactic::simp::simproc::BUILTIN_S_EVALPROCS_REF.get(),
         "simprocSEvalExtension",
     )
 }

@@ -13,9 +13,7 @@ use lean_calls::init::prelude::{
 use lean_calls::init::system::io_error::to_string as io_error_to_string;
 use lean_calls::init::util::mk_panic_message_with_decl;
 use lean_calls::lean::compiler::mod_pkg_ext::set_module_package;
-use lean_calls::lean::core_m::IN_SERVER;
 use lean_calls::lean::data::name_map::basic::find_q as name_map_find_q;
-use lean_calls::lean::deprecated_module::MODULE as LINTER_DEPRECATED_MODULE;
 use lean_calls::lean::parser::module::parse_header;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::data::format::basic::Format;
@@ -119,7 +117,8 @@ fn import_modules_with_image(
         let flag =
             |g: &Obj| lean_obj::monad::LeanRef::<Obj>::new(g.clone()).expect("an IO.Ref Bool");
         let importing = flag(lean_calls::lean::importing_flag::IMPORTING_REF.get());
-        let run_init = flag(lean_calls::lean::importing_flag::RUN_INITIALIZERS_REF.get());
+        let run_init =
+            flag(slean_data::lean_globals::lean::importing_flag::RUN_INITIALIZERS_REF.get());
         importing.set(Obj::boxed(1));
         let r = (|| {
             use lean_types::lean::setup::PluginApi as _;
@@ -427,7 +426,10 @@ pub fn check_deprecated_imports(
         if module_tk.as_ref().is_some_and(trailing_ignores_deprecation) {
             opts = slean_data::data::options::set_bool(
                 opts,
-                LINTER_DEPRECATED_MODULE.get().name().clone(),
+                slean_env::lean_globals::lean::deprecated_module::MODULE
+                    .get()
+                    .name()
+                    .clone(),
                 false,
             );
         }
@@ -449,7 +451,7 @@ pub fn check_deprecated_imports(
             }
         }
     }
-    let linter = LINTER_DEPRECATED_MODULE.get();
+    let linter = slean_env::lean_globals::lean::deprecated_module::MODULE.get();
     if !slean_data::data::options::get_bool(&opts, linter.name(), linter.def_value().view()) {
         return messages;
     }
@@ -617,7 +619,7 @@ pub fn process_header_core(
 ) -> Result<Prod<LeanEnvironment, MessageLog>, IoError> {
     // `OLeanLevel`: `.exported`, `.server`, `.private`
     let level = if is_module {
-        let in_server = IN_SERVER.get();
+        let in_server = slean_env::lean_globals::lean::core_m::IN_SERVER.get();
         if slean_data::data::options::get_bool(
             &opts,
             in_server.name(),

@@ -71,7 +71,7 @@ pub fn get_const_unfold_eqn_for_q(
     let name = slean_meta::eqns::exports::mk_eq_like_name_for(
         m.inner().env().clone(),
         decl_name.clone(),
-        lean_calls::lean::meta::eqns::EQ_UNFOLD_THM_SUFFIX
+        slean_meta::lean_globals::lean::meta::eqns::EQ_UNFOLD_THM_SUFFIX
             .get()
             .clone(),
     );
@@ -131,10 +131,12 @@ fn const_unfold_act(
             &lean_types::init::prelude::Inhabited::mk(lean_obj::Obj::boxed(0)),
             msg,
         );
-        return Err(lean_calls::lean::exception::INST_INHABITED_EXCEPTION
-            .get()
-            .default()
-            .clone());
+        return Err(
+            slean_env::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
+                .get()
+                .default()
+                .clone(),
+        );
     };
     let info = {
         use slean_core::rt::CoreOps;

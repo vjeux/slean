@@ -3641,7 +3641,9 @@ fn try_app_unexpanders(m: &mut DelabM<'_>, fn_stx: &TSyntax, args: &[AppArg]) ->
     };
     let c = decl_name.clone();
     let env = crate::delab_basic::env(m);
-    let attr = lean_calls::lean::pretty_printer::delaborator::basic::APP_UNEXPANDER_ATTRIBUTE.get();
+    let attr =
+        crate::lean_globals::lean::pretty_printer::delaborator::basic::APP_UNEXPANDER_ATTRIBUTE
+            .get();
     let fs: Vec<Obj> = slean_env::keyed_decls_attribute::get_values(attr, env, &c)
         .iter()
         .cloned()
@@ -3986,7 +3988,7 @@ fn instantiate_struct_default_value_fn_q(
         );
         // `Inhabited` is a one-field structure: its default
         return Err(Exception::from_obj(
-            lean_calls::lean::exception::INST_INHABITED_EXCEPTION
+            slean_env::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
                 .get()
                 .clone()
                 .into_obj(),
@@ -4267,7 +4269,9 @@ pub fn delab_structure_instance(m: &mut DelabM<'_>) -> RS {
     if !opt(m, crate::delab_options::get_pp_structure_instances)? {
         return failure(m);
     }
-    let attr = lean_calls::lean::pretty_printer::delaborator::basic::APP_UNEXPANDER_ATTRIBUTE.get();
+    let attr =
+        crate::lean_globals::lean::pretty_printer::delaborator::basic::APP_UNEXPANDER_ATTRIBUTE
+            .get();
     let cval = s.to_constant_val().clone();
     if !lean_types::ListApi::is_nil(&slean_env::keyed_decls_attribute::get_values(
         attr,

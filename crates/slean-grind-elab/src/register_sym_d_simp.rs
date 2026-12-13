@@ -101,7 +101,7 @@ pub fn elab_register_sym_d_simp(c: &mut CommandM<'_>, stx: &Syntax) -> Res<()> {
         SymDSimpVariantEntry,
         Obj,
     >::from_obj(
-        lean_calls::lean::meta::sym::d_simp::variant::SYM_D_SIMP_VARIANT_EXTENSION
+        slean_sym::lean_globals::lean::meta::sym::d_simp::variant::SYM_D_SIMP_VARIANT_EXTENSION
             .get()
             .clone(),
     );

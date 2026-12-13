@@ -2201,7 +2201,9 @@ fn go_with_info_snapshot() -> lean_types::lean::language::basic::Snapshot {
     );
     Snapshot::mk(
         lean_calls::init::data::to_string::name::to_string(n, true),
-        lean_calls::lean::language::basic::EMPTY.get().clone(),
+        slean_elab::lean_globals::lean::language::basic::EMPTY
+            .get()
+            .clone(),
         lean_types::Option::none(),
         TraceState::mk(0, lean_calls::lean::data::persistent_array::empty()),
         false,
@@ -2329,10 +2331,10 @@ fn eval_alts_go_with_info(
             let null_alts = null_node_none(alt_stxs.clone());
             // `Inhabited` is a one-field structure: the instance object is its `default`.
             let finished_dflt =
-                lean_calls::lean::elab::term::term_elab_m::INST_INHABITED_TACTIC_FINISHED_SNAPSHOT
+                slean_elab::lean_globals::lean::elab::term::term_elab_m::INST_INHABITED_TACTIC_FINISHED_SNAPSHOT
                     .get()
                     .clone();
-            let parsed_dflt = lean_calls::lean::elab::term::term_elab_m::INST_INHABITED_TACTIC_PARSED_SNAPSHOT_DEFAULT
+            let parsed_dflt = slean_elab::lean_globals::lean::elab::term::term_elab_m::INST_INHABITED_TACTIC_PARSED_SNAPSHOT_DEFAULT
                 .get()
                 .clone();
             let finished_task = SnapshotTask::<TacticFinishedSnapshot>::mk(
@@ -2367,7 +2369,7 @@ fn eval_alts_go_with_info(
                 })
                 .collect();
             let transform = lean_types::lean::language::basic::SnapshotTreeTransform::from_obj(
-                lean_calls::lean::language::basic::INST_INHABITED_SNAPSHOT_TREE_TRANSFORM_DEFAULT
+                slean_elab::lean_globals::lean::language::basic::INST_INHABITED_SNAPSHOT_TREE_TRANSFORM_DEFAULT
                     .get()
                     .clone()
                     .into_obj(),
@@ -3001,7 +3003,7 @@ pub mod eval_alts_exports {
         crate::init_ports();
         let (no_alts, no_stx) = (None, Syntax::missing());
         let env = EvalAltsEnv {
-            elim_info: &lean_calls::lean::meta::tactic::elim_info::INST_INHABITED_ELIM_INFO_DEFAULT
+            elim_info: &crate::lean_globals::lean::meta::tactic::elim_info::INST_INHABITED_ELIM_INFO_DEFAULT
                 .get()
                 .clone(),
             opt_pre_tac,

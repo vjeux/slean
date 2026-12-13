@@ -29,7 +29,7 @@ pub fn init_fn_reserved_name_predicates_ext()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_obj::Value as _;
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
-    let r = lean_calls::lean::resolve_name::RESERVED_NAME_PREDICATES_REF
+    let r = crate::lean_globals::lean::resolve_name::RESERVED_NAME_PREDICATES_REF
         .get()
         .clone();
     crate::environment::register_env_extension(

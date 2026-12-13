@@ -28,8 +28,6 @@ use slean_meta::imports::MetaResult;
 use slean_tactic::calls;
 use slean_tactic::meta::tactic::util::throw_error;
 
-use lean_calls::lean::meta::tactic::cbv::cbv_eval_ext as orig;
-
 slean_sym::name! {
     CBV_EVAL_KIND = "_cbv_eval",
 }
@@ -38,7 +36,7 @@ type NameMap<V> = TreeMap<Name, V>;
 
 /// `{}` for `Theorems`.
 fn empty_theorems() -> Theorems {
-    lean_calls::lean::meta::sym::simp::theorems::INST_INHABITED_THEOREMS_DEFAULT
+    slean_sym::lean_globals::lean::meta::sym::simp::theorems::INST_INHABITED_THEOREMS_DEFAULT
         .get()
         .clone()
 }
@@ -212,9 +210,14 @@ pub fn cbv_eval_state_erase(s: &CbvEvalState, decl_name: &Name) -> Option<CbvEva
 /// `getCbvEvalLemmas target`: the `@[cbv_eval]` rules of `target`.
 pub fn get_cbv_eval_lemmas(c: &mut CoreM<'_>, target: &Name) -> CoreResult<Option<Theorems>> {
     let ext = crate::ext::scoped_ext::<CbvEvalEntry, CbvEvalEntry, CbvEvalState>(
-        orig::CBV_EVAL_EXT.get(),
+        crate::lean_globals::lean::meta::tactic::cbv::cbv_eval_ext::CBV_EVAL_EXT.get(),
     );
-    let s = crate::ext::scoped_get_state(orig::INST_INHABITED_CBV_EVAL_STATE.get(), &ext, c.env());
+    let s = crate::ext::scoped_get_state(
+        crate::lean_globals::lean::meta::tactic::cbv::cbv_eval_ext::INST_INHABITED_CBV_EVAL_STATE
+            .get(),
+        &ext,
+        c.env(),
+    );
     let lemmas = NameMap::<Theorems>::from_obj(s.lemmas().clone());
     Ok(lemmas.get(|a, b| quick_cmp(a, b), target).cloned())
 }

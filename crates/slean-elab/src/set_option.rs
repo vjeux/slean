@@ -97,7 +97,7 @@ pub fn validate_option_value<M: SetOptionM>(
 
 /// `toMessageData v` for a `DataValue` (through `instToFormatDataValue`).
 fn data_value_to_message_data(v: &DataValue) -> MessageData {
-    let inst = lean_calls::lean::data::format::INST_TO_FORMAT_DATA_VALUE.get();
+    let inst = slean_data::lean_globals::lean::data::format::INST_TO_FORMAT_DATA_VALUE.get();
     let f = Closure::cast_ref(inst.format()).apply1(v.clone().into_obj());
     of_format(Format::from_obj(f))
 }
@@ -114,7 +114,7 @@ fn validate_option_value_throw_mistyped_option_value<M: SetOptionM, T>(
             // `ctorType? found |>.get!`
             let found_type = ctor_type_q(found).unwrap_or_else(|| {
                 lean_calls::init::util::panic_with_pos_with_decl(
-                    lean_calls::lean::expr::INST_INHABITED_EXPR.get(),
+                    slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR.get(),
                     &lean_obj::LString::new("Init.Data.Option.BasicAux"),
                     &lean_obj::LString::new("Option.get!"),
                     lean_obj::Nat::small(22),

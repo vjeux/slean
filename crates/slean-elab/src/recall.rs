@@ -87,7 +87,9 @@ fn add_const_info(m: &mut CommandM<'_>, stx: &Syntax, n: &Name) -> R<()> {
     let expr = mk_const_with_level_params(m, n)?;
     let info = TermInfo::mk(
         ElabInfo::mk(Name::anonymous(), stx.clone()),
-        lean_calls::lean::local_context::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::local_context::EMPTY
+            .get()
+            .clone(),
         lean_types::Option::none(),
         expr,
         false,
@@ -205,7 +207,7 @@ pub fn elab_recall_q(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
                 LString::new("Try this:"),
                 lean_types::Option::none(),
                 4,
-                lean_calls::lean::message::NIL.get().clone(),
+                slean_data::lean_globals::lean::message::NIL.get().clone(),
             )
         })?;
         Ok(())
@@ -249,24 +251,35 @@ fn with_scope_opts<T>(
 /// `resolveGlobalConstNoOverload id` at `CommandElabM`: the generic declaration (Rust, in
 /// slean-env) run over `CommandElabM`'s instances.
 fn resolve_global_const_no_overload(m: &mut CommandM<'_>, id: Syntax) -> R<Name> {
-    use lean_calls::lean::elab::command as c;
     use lean_types::lean::exception::{MonadError, MonadErrorApi as _};
     let error = MonadError::mk(
-        c::INST_MONAD_EXCEPT_OF_EXCEPTION_COMMAND_ELAB_M
+        crate::lean_globals::lean::elab::command::INST_MONAD_EXCEPT_OF_EXCEPTION_COMMAND_ELAB_M
             .get()
             .clone(),
-        c::INST_MONAD_REF_COMMAND_ELAB_M.get().clone(),
-        c::INST_ADD_ERROR_MESSAGE_CONTEXT_COMMAND_ELAB_M
+        crate::lean_globals::lean::elab::command::INST_MONAD_REF_COMMAND_ELAB_M
+            .get()
+            .clone(),
+        crate::lean_globals::lean::elab::command::INST_ADD_ERROR_MESSAGE_CONTEXT_COMMAND_ELAB_M
             .get()
             .clone(),
     );
     let act = slean_env::resolve_name::const_stx::resolve_global_const_no_overload(
-        c::INST_MONAD_COMMAND_ELAB_M.get().clone(),
+        crate::lean_globals::lean::elab::command::INST_MONAD_COMMAND_ELAB_M
+            .get()
+            .clone(),
         crate::command::inst_monad_resolve_name_command_elab_m(),
-        c::INST_MONAD_ENV_COMMAND_ELAB_M.get().clone(),
-        c::INST_MONAD_OPTIONS_COMMAND_ELAB_M.get().clone(),
-        c::INST_MONAD_LOG_COMMAND_ELAB_M.get().clone(),
-        c::INST_ADD_MESSAGE_CONTEXT_COMMAND_ELAB_M.get().clone(),
+        crate::lean_globals::lean::elab::command::INST_MONAD_ENV_COMMAND_ELAB_M
+            .get()
+            .clone(),
+        crate::lean_globals::lean::elab::command::INST_MONAD_OPTIONS_COMMAND_ELAB_M
+            .get()
+            .clone(),
+        crate::lean_globals::lean::elab::command::INST_MONAD_LOG_COMMAND_ELAB_M
+            .get()
+            .clone(),
+        crate::lean_globals::lean::elab::command::INST_ADD_MESSAGE_CONTEXT_COMMAND_ELAB_M
+            .get()
+            .clone(),
         error,
         id,
     );
@@ -313,7 +326,7 @@ fn add_recall_suggestion(m: &mut MetaM<'_>, decl_name: &Name, stx_ref: &Syntax) 
         LString::new("Try this:"),
         lean_types::Option::none(),
         4,
-        lean_calls::lean::message::NIL.get().clone(),
+        slean_data::lean_globals::lean::message::NIL.get().clone(),
     )?;
     Ok(())
 }
@@ -388,7 +401,7 @@ fn check_recalled_value(
     {
         Some(v) => v,
         None => lean_calls::init::prelude::panic_core::<Expr>(
-            lean_calls::lean::expr::INST_INHABITED_EXPR.get(),
+            slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR.get(),
             lean_calls::init::util::mk_panic_message_with_decl(
                 &LString::new("Init.Data.Option.BasicAux"),
                 &LString::new("Option.get!"),

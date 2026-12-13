@@ -2,7 +2,6 @@
 //! base phase types to mono phase types (arrows and constants, no dependencies or universes).
 //! `erasedExpr`/`anyExpr` are Lean's own objects.
 
-use lean_calls::lean::compiler::lcnf::types::{ANY_EXPR, ERASED_EXPR};
 use lean_obj::LArray;
 use lean_types::List;
 use lean_types::init::prelude::{Name, NameView};
@@ -72,32 +71,56 @@ pub(crate) fn to_mono_type(m: &mut CoreM<'_>, ty: &Expr) -> Res<Expr> {
             body,
             binder_info,
         } => {
-            let mono_b = to_mono_type(m, &instantiate1(body, ANY_EXPR.get()))?;
+            let mono_b = to_mono_type(
+                m,
+                &instantiate1(
+                    body,
+                    crate::lean_globals::lean::compiler::lcnf::types::ANY_EXPR.get(),
+                ),
+            )?;
             if is_const_of(&mono_b, "lcErased") {
-                return Ok(ERASED_EXPR.get().clone());
+                return Ok(
+                    crate::lean_globals::lean::compiler::lcnf::types::ERASED_EXPR
+                        .get()
+                        .clone(),
+                );
             }
             let d = to_mono_type(m, binder_type)?;
             Ok(Expr::forall_e(binder_name.clone(), d, mono_b, binder_info))
         }
-        ExprView::Sort { .. } => Ok(ERASED_EXPR.get().clone()),
+        ExprView::Sort { .. } => Ok(
+            crate::lean_globals::lean::compiler::lcnf::types::ERASED_EXPR
+                .get()
+                .clone(),
+        ),
         ExprView::Mdata { data_0, expr } => {
             let b = to_mono_type(m, expr)?;
             Ok(Expr::mdata(data_0.clone(), b))
         }
-        _ => Ok(ANY_EXPR.get().clone()),
+        _ => Ok(crate::lean_globals::lean::compiler::lcnf::types::ANY_EXPR
+            .get()
+            .clone()),
     }
 }
 
 /// `toMonoType.visitApp`.
 fn visit_app(m: &mut CoreM<'_>, f: &Expr, args: &[Expr]) -> Res<Expr> {
     let ExprView::Const { decl_name, us } = f.view() else {
-        return Ok(ANY_EXPR.get().clone());
+        return Ok(crate::lean_globals::lean::compiler::lcnf::types::ANY_EXPR
+            .get()
+            .clone());
     };
     if name_is1(decl_name, "lcErased") {
-        return Ok(ERASED_EXPR.get().clone());
+        return Ok(
+            crate::lean_globals::lean::compiler::lcnf::types::ERASED_EXPR
+                .get()
+                .clone(),
+        );
     }
     if name_is1(decl_name, "lcAny") {
-        return Ok(ANY_EXPR.get().clone());
+        return Ok(crate::lean_globals::lean::compiler::lcnf::types::ANY_EXPR
+            .get()
+            .clone());
     }
     if let Some(info) = crate::lcnf::mono_types::has_trivial_structure_q(m, decl_name.clone())?
         .get()
@@ -128,7 +151,11 @@ fn visit_app(m: &mut CoreM<'_>, f: &Expr, args: &[Expr]) -> Res<Expr> {
         us.clone(),
     )?;
     if is_const_of(&ty, "lcErased") {
-        return Ok(ERASED_EXPR.get().clone());
+        return Ok(
+            crate::lean_globals::lean::compiler::lcnf::types::ERASED_EXPR
+                .get()
+                .clone(),
+        );
     }
     for arg in args {
         let ty_hb = head_beta(&ty);
@@ -144,7 +171,9 @@ fn visit_app(m: &mut CoreM<'_>, f: &Expr, args: &[Expr]) -> Res<Expr> {
         let new_arg = if is_const_of(d, "lcErased") || matches!(d.view(), ExprView::Sort { .. }) {
             to_mono_type(m, &arg)?
         } else {
-            ANY_EXPR.get().clone()
+            crate::lean_globals::lean::compiler::lcnf::types::ANY_EXPR
+                .get()
+                .clone()
         };
         result = Expr::app(result, new_arg);
         ty = instantiate1(b, &arg);
@@ -252,7 +281,7 @@ fn mono_type_find_q(
     );
     lean_calls::lean::env_extension::find_q(
         lean_types::init::prelude::Inhabited::from_obj(
-            lean_calls::lean::expr::INST_INHABITED_EXPR
+            slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR
                 .get()
                 .as_obj()
                 .clone(),

@@ -124,7 +124,6 @@ pub mod rest {
 
     type Blk = Block<ElabInline, ElabBlock>;
     type Prt = Part<ElabInline, ElabBlock, Obj>;
-    use lean_calls::lean::doc_string::extension as c;
 
     fn name_cmp(a: &Obj, b: &Obj) -> std::cmp::Ordering {
         lean_containers::name::quick_cmp(Name::cast_ref(a), Name::cast_ref(b))
@@ -147,27 +146,32 @@ pub mod rest {
         } else {
             lean_calls::init::data::string::extra::remove_leading_spaces(doc_string)
         });
-        io_ref(c::BUILTIN_DOC_STRINGS.get()).modify(|m| {
-            lean_containers::tree_map::raw::insert(
-                &name_cmp,
-                m,
-                decl_name.into_obj(),
-                doc_string.into_obj(),
-            )
-        });
+        io_ref(crate::lean_globals::lean::doc_string::extension::BUILTIN_DOC_STRINGS.get()).modify(
+            |m| {
+                lean_containers::tree_map::raw::insert(
+                    &name_cmp,
+                    m,
+                    decl_name.into_obj(),
+                    doc_string.into_obj(),
+                )
+            },
+        );
         Ok(())
     }
 
     /// `removeBuiltinDocString declName`.
     pub fn remove_builtin_doc_string(decl_name: &Name) -> Result<(), IoError> {
-        io_ref(c::BUILTIN_DOC_STRINGS.get())
+        io_ref(crate::lean_globals::lean::doc_string::extension::BUILTIN_DOC_STRINGS.get())
             .modify(|m| lean_containers::tree_map::raw::erase(&name_cmp, m, decl_name.as_obj()));
         Ok(())
     }
 
     /// `getBuiltinVersoDocStrings`.
     pub fn get_builtin_verso_doc_strings() -> Result<Obj, IoError> {
-        Ok(io_ref(c::BUILTIN_VERSO_DOC_STRINGS.get()).get())
+        Ok(io_ref(
+            crate::lean_globals::lean::doc_string::extension::BUILTIN_VERSO_DOC_STRINGS.get(),
+        )
+        .get())
     }
 
     /// `MapDeclarationExtension.find? (level := .server) env declName` with `inh` the default.
@@ -203,7 +207,7 @@ pub mod rest {
         loop {
             let target = map_decl_find(
                 Name::anonymous().into_obj(),
-                c::INHERIT_DOC_STRING_EXT.get(),
+                crate::lean_globals::lean::doc_string::extension::INHERIT_DOC_STRING_EXT.get(),
                 &env,
                 &decl_name,
             );
@@ -214,7 +218,7 @@ pub mod rest {
         }
         if let Some(md) = map_decl_find(
             LString::new("").into_obj(),
-            c::DOC_STRING_EXT.get(),
+            crate::lean_globals::lean::doc_string::extension::DOC_STRING_EXT.get(),
             &env,
             &decl_name,
         )
@@ -223,17 +227,27 @@ pub mod rest {
             return Ok(LOption::some(Sum::inl(md.clone())));
         }
         let empty_verso = VersoDocString::mk(LArray::new(), LArray::new()).into_obj();
-        if let Some(v) =
-            map_decl_find(empty_verso, c::VERSO_DOC_STRING_EXT.get(), &env, &decl_name).get()
+        if let Some(v) = map_decl_find(
+            empty_verso,
+            crate::lean_globals::lean::doc_string::extension::VERSO_DOC_STRING_EXT.get(),
+            &env,
+            &decl_name,
+        )
+        .get()
         {
             return Ok(LOption::some(Sum::inr(v.clone())));
         }
         if include_builtin {
-            let docs = io_ref(c::BUILTIN_DOC_STRINGS.get()).get();
+            let docs =
+                io_ref(crate::lean_globals::lean::doc_string::extension::BUILTIN_DOC_STRINGS.get())
+                    .get();
             if let Some(d) = name_map_find(&docs, &decl_name) {
                 return Ok(LOption::some(Sum::inl(LString::cast_ref(d).clone())));
             }
-            let verso = io_ref(c::BUILTIN_VERSO_DOC_STRINGS.get()).get();
+            let verso = io_ref(
+                crate::lean_globals::lean::doc_string::extension::BUILTIN_VERSO_DOC_STRINGS.get(),
+            )
+            .get();
             if let Some(d) = name_map_find(&verso, &decl_name) {
                 return Ok(LOption::some(Sum::inr(VersoDocString::cast_ref(d).clone())));
             }
@@ -401,7 +415,7 @@ pub mod rest {
     /// The module docs' extension (`moduleDocExt`) as its type.
     fn module_doc_ext() -> lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj> {
         lean_types::lean::environment::PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(
-            c::MODULE_DOC_EXT.get(),
+            crate::lean_globals::lean::doc_string::extension::MODULE_DOC_EXT.get(),
         )
         .clone()
     }
@@ -410,7 +424,7 @@ pub mod rest {
     fn verso_module_doc_ext() -> lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj>
     {
         lean_types::lean::environment::PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(
-            c::VERSO_MODULE_DOC_EXT.get(),
+            crate::lean_globals::lean::doc_string::extension::VERSO_MODULE_DOC_EXT.get(),
         )
         .clone()
     }
@@ -556,7 +570,7 @@ pub mod rest {
         };
         if !ok {
             return lean_calls::init::prelude::panic_core(
-                &Inhabited::mk(c::INST_INHABITED_VERSO_MODULE_DOCS_DEFAULT.get().clone()),
+                &Inhabited::mk(crate::lean_globals::lean::doc_string::extension::INST_INHABITED_VERSO_MODULE_DOCS_DEFAULT.get().clone()),
                 lean_calls::init::util::mk_panic_message_with_decl(
                     &LString::new("Lean.DocString.Extension"),
                     &LString::new("Lean.VersoModuleDocs.add!"),
@@ -574,7 +588,9 @@ pub mod rest {
         let ext = verso_module_doc_ext();
         let am = async_mode_of(&ext);
         lean_calls::lean::env_extension::get_state(
-            c::INST_INHABITED_VERSO_MODULE_DOCS.get().clone(),
+            crate::lean_globals::lean::doc_string::extension::INST_INHABITED_VERSO_MODULE_DOCS
+                .get()
+                .clone(),
             ext.as_obj(),
             env,
             &am,
@@ -599,7 +615,7 @@ pub mod rest {
                 lean_types::List::<Obj>::nil()
             }
             .into_obj(),
-            c::INST_INHABITED_VERSO_MODULE_DOCS_DEFAULT
+            crate::lean_globals::lean::doc_string::extension::INST_INHABITED_VERSO_MODULE_DOCS_DEFAULT
                 .get()
                 .clone()
                 .into_obj(),
@@ -781,15 +797,15 @@ pub mod writers {
     // not port (slean-env ports them), each named once (spec 016 FR55).
 
     fn doc_string_ext() -> &'static MapDeclarationExtension<LString> {
-        lean_calls::lean::doc_string::extension::DOC_STRING_EXT.get()
+        crate::lean_globals::lean::doc_string::extension::DOC_STRING_EXT.get()
     }
 
     fn verso_doc_string_ext() -> &'static MapDeclarationExtension<VersoDocString> {
-        lean_calls::lean::doc_string::extension::VERSO_DOC_STRING_EXT.get()
+        crate::lean_globals::lean::doc_string::extension::VERSO_DOC_STRING_EXT.get()
     }
 
     fn inherit_doc_string_ext() -> &'static MapDeclarationExtension<Name> {
-        lean_calls::lean::doc_string::extension::INHERIT_DOC_STRING_EXT.get()
+        crate::lean_globals::lean::doc_string::extension::INHERIT_DOC_STRING_EXT.get()
     }
 
     /// `isPrivateName n`.

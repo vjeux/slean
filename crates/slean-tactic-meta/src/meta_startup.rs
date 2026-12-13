@@ -73,7 +73,7 @@ pub fn init_fn_ext_extension() -> Result<lean_obj::Obj, lean_types::init::system
         |s, thm| {
             let s = ExtTheorems::from_obj(s);
             let t = ExtTheorem::cast_ref(&thm).clone();
-            let beq = lean_calls::lean::meta::tactic::ext::INST_B_EQ_EXT_THEOREM
+            let beq = crate::lean_globals::lean::meta::tactic::ext::INST_B_EQ_EXT_THEOREM
                 .get()
                 .clone();
             let tree = slean_meta::discr_tree::basic::insert_key_value(
@@ -251,7 +251,7 @@ pub fn cbv_opaque_attr_add(
     }
     scoped_add_core(
         c,
-        lean_calls::lean::meta::tactic::cbv::opaque::CBV_OPAQUE_EXT.get(),
+        crate::lean_globals::lean::meta::tactic::cbv::opaque::CBV_OPAQUE_EXT.get(),
         decl,
         kind,
     );
@@ -272,7 +272,7 @@ pub fn cbv_opaque_attr_erase(
         lean_types::init::prelude::Name,
         lean_types::init::prelude::Name,
         S,
-    >(lean_calls::lean::meta::tactic::cbv::opaque::CBV_OPAQUE_EXT.get());
+    >(crate::lean_globals::lean::meta::tactic::cbv::opaque::CBV_OPAQUE_EXT.get());
     let inst = {
         use lean_types::init::prelude::InhabitedApi as _;
         lean_types::init::prelude::Inhabited::mk(S::empty())
@@ -329,7 +329,7 @@ pub fn cbv_eval_attr_add(
     })?;
     scoped_add_core(
         c,
-        lean_calls::lean::meta::tactic::cbv::cbv_eval_ext::CBV_EVAL_EXT.get(),
+        crate::lean_globals::lean::meta::tactic::cbv::cbv_eval_ext::CBV_EVAL_EXT.get(),
         entry.into_obj(),
         kind,
     );
@@ -346,10 +346,11 @@ pub fn cbv_eval_attr_erase(
     use lean_types::lean::meta::tactic::cbv::cbv_eval_ext::{CbvEvalEntry, CbvEvalState};
     let name = lean_types::init::prelude::Name::from_obj(decl);
     let ext = crate::ext::scoped_ext::<CbvEvalEntry, CbvEvalEntry, CbvEvalState>(
-        lean_calls::lean::meta::tactic::cbv::cbv_eval_ext::CBV_EVAL_EXT.get(),
+        crate::lean_globals::lean::meta::tactic::cbv::cbv_eval_ext::CBV_EVAL_EXT.get(),
     );
     let inst =
-        lean_calls::lean::meta::tactic::cbv::cbv_eval_ext::INST_INHABITED_CBV_EVAL_STATE.get();
+        crate::lean_globals::lean::meta::tactic::cbv::cbv_eval_ext::INST_INHABITED_CBV_EVAL_STATE
+            .get();
     let env = slean_core::rt::core_m::CoreOps::env(c);
     let s = crate::ext::scoped_get_state(inst, &ext, env);
     match crate::meta::tactic::cbv::cbv_eval_ext::cbv_eval_state_erase(&s, &name) {
@@ -460,7 +461,7 @@ fn cbv_simproc_decl_ext_initial() -> lean_obj::Obj {
         CbvSimprocDeclExtStateApi as _,
     };
     let r = lean_obj::monad::LeanRef::<BuiltinCbvSimprocs>::new(
-        lean_calls::lean::meta::tactic::cbv::cbv_simproc::BUILTIN_CBV_SIMPROC_DECLS_REF
+        crate::lean_globals::lean::meta::tactic::cbv::cbv_simproc::BUILTIN_CBV_SIMPROC_DECLS_REF
             .get()
             .clone(),
     )
@@ -578,7 +579,7 @@ pub fn init_fn_cbv_simproc_extension()
 
     let mk_initial = Closure::from_fn(1, |_| {
         let r = lean_obj::monad::LeanRef::<lean_obj::Obj>::new(
-            lean_calls::lean::meta::tactic::cbv::cbv_simproc::BUILTIN_CBV_SIMPROCS_REF
+            crate::lean_globals::lean::meta::tactic::cbv::cbv_simproc::BUILTIN_CBV_SIMPROCS_REF
                 .get()
                 .clone(),
         )

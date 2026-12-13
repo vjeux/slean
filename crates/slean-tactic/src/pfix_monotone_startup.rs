@@ -139,7 +139,7 @@ pub fn partial_fixpoint_monotone_add(
                 })?;
                 let ext: lean_types::lean::scoped_env_extension::ScopedEnvExtension<Obj, Obj, Obj> =
                     lean_obj::Value::from_obj(
-                        lean_calls::lean::elab::tactic::monotonicity::MONOTONE_EXT
+                        crate::lean_globals::lean::elab::tactic::monotonicity::MONOTONE_EXT
                             .get()
                             .clone(),
                     );

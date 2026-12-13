@@ -322,10 +322,12 @@ fn of_format_line() -> MessageData {
 /// `MetaM.run' x` from `CoreM`, on Meta.Context/State `{}`.
 fn run_meta<T>(core: &mut CoreM<'_>, f: impl FnOnce(&mut MetaM<'_>) -> R<T>) -> CoreResult<T> {
     use lean_obj::monad::MonadHandle as _;
-    let ctx = lc::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+    let ctx = crate::lean_globals::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
         .get()
         .clone();
-    let st = lc::meta::basic::INST_INHABITED_STATE_DEFAULT.get().clone();
+    let st = crate::lean_globals::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
+        .get()
+        .clone();
     let (r, _) = lean_obj::monad::Layer::run(&ctx, st, core.reborrow(), |m2| {
         let mut m3 = m2.reborrow();
         f(&mut m3)
@@ -469,7 +471,7 @@ fn gen_specs_do_realize(m: &mut MetaM<'_>, inst_name: &Name) -> R<()> {
     let info = get_method_specs_info(m, inst_name)?;
     let private_specs = info.private_specs();
     let body = |m: &mut MetaM<'_>| -> R<()> {
-        let ext = lc::meta::method_specs::METHOD_SPECS_SIMP_EXTENSION
+        let ext = crate::lean_globals::lean::meta::method_specs::METHOD_SPECS_SIMP_EXTENSION
             .get()
             .clone();
         let mut s = lc::meta::tactic::simp::simp_theorems::get_theorems(m.core_mut(), &ext)?;
@@ -509,7 +511,9 @@ fn gen_specs_do_realize(m: &mut MetaM<'_>, inst_name: &Name) -> R<()> {
             config,
             LArray::from_vec(vec![s]),
             congr,
-            lc::data::options::EMPTY.get().clone(),
+            slean_data::lean_globals::lean::data::options::EMPTY
+                .get()
+                .clone(),
         )?;
         let simprocs = lc::meta::tactic::simp::simproc::simp_get_simprocs(m.core_mut())?;
         let env = m.env().clone();

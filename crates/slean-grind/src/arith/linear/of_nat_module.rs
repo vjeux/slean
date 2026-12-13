@@ -10,7 +10,6 @@ use super::linear_m::{get_prime, get_struct, modify_with, run};
 use crate::handles::{Res, meta, report_issue, sym, throw_error};
 use crate::meta_calls::is_def_eq_d;
 use lean_calls::lean::meta::sym::sym_m::share_common;
-use lean_calls::lean::meta::tactic::grind::arith::linear::types::LINEAR_EXT;
 use lean_containers::PersistentHashMapExt;
 use lean_obj::{LArray, Nat, Value};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
@@ -160,7 +159,11 @@ fn mk_of_nat_module_var(m: &mut OfNatModuleM<'_>, e: Expr) -> Res<(Expr, Expr)> 
     set_term_nat_struct_id(m, e.clone())?;
     crate::solver_ext::entry_mark_term(
         m.inner_mut(),
-        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(LINEAR_EXT.get().clone())),
+        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
+            crate::lean_globals::lean::meta::tactic::grind::arith::linear::types::LINEAR_EXT
+                .get()
+                .clone(),
+        )),
         e,
     )?;
     Ok((to_qe, h))

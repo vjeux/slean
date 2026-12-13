@@ -109,7 +109,7 @@ fn first_pre_def(pre_defs: &LArray<PreDefinition>) -> PreDefinition {
         Some(p) => p.clone(),
         None => lean_calls::init::prelude::panic_core(
             &lean_types::init::prelude::Inhabited::mk(
-                lean_calls::lean::elab::pre_definition::basic::DEFAULT
+                crate::lean_globals::lean::elab::pre_definition::basic::DEFAULT
                     .get()
                     .clone(),
             ),

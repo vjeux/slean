@@ -496,7 +496,7 @@ pub fn profileit_meta<T: Value>(
 
 /// `synthInstance.maxHeartbeats`'s name.
 pub fn synth_instance_max_heartbeats_name() -> Name {
-    lc::meta::synth_instance::MAX_HEARTBEATS
+    crate::lean_globals::lean::meta::synth_instance::MAX_HEARTBEATS
         .get()
         .name()
         .clone()
@@ -504,18 +504,18 @@ pub fn synth_instance_max_heartbeats_name() -> Name {
 
 /// `synthInstance.maxSize`'s name and default.
 pub fn synth_instance_max_size_option() -> (Name, usize) {
-    core_lean::nat_option(lc::meta::synth_instance::MAX_SIZE.get())
+    core_lean::nat_option(crate::lean_globals::lean::meta::synth_instance::MAX_SIZE.get())
 }
 
 /// `backward.synthInstance.canonInstances`'s name and default.
 pub fn canon_instances_option() -> (Name, bool) {
-    core_lean::bool_option(lc::meta::synth_instance::CANON_INSTANCES.get())
+    core_lean::bool_option(crate::lean_globals::lean::meta::synth_instance::CANON_INSTANCES.get())
 }
 
 /// `debug.synthInstance.checkCacheHits`'s name and default.
 pub fn check_cache_hits_option() -> (Name, bool) {
     slean_version::if_else_ge_4_36!({
-        core_lean::bool_option(lc::meta::synth_instance::CHECK_CACHE_HITS.get())
+        core_lean::bool_option(crate::lean_globals::lean::meta::synth_instance::CHECK_CACHE_HITS.get())
     } else {
         (
             slean_core::rt::names::name(&["debug", "synthInstance", "checkCacheHits"]),
@@ -526,19 +526,23 @@ pub fn check_cache_hits_option() -> (Name, bool) {
 
 /// `Lean.useDiagnosticMsg`.
 pub fn use_diagnostic_msg() -> MessageData {
-    lc::core_m::USE_DIAGNOSTIC_MSG.get().clone()
+    slean_env::lean_globals::lean::core_m::USE_DIAGNOSTIC_MSG
+        .get()
+        .clone()
 }
 
 /// `Lean.crossEmoji`.
 pub fn cross_emoji() -> LString {
-    lc::util::trace::CROSS_EMOJI.get().clone()
+    slean_data::lean_globals::lean::util::trace::CROSS_EMOJI
+        .get()
+        .clone()
 }
 
 /// `instanceExtension.ext.toEnvExtension`.
 pub fn instance_extension_env_extension() -> lean_types::lean::environment::EnvExtension<Obj> {
     use lean_types::lean::scoped_env_extension::ScopedEnvExtension;
     let se = ScopedEnvExtension::<Obj, Obj, Obj>::cast_ref(
-        lc::meta::instances::INSTANCE_EXTENSION.get(),
+        crate::lean_globals::lean::meta::instances::INSTANCE_EXTENSION.get(),
     );
     let ext = se.ext().to_env_extension();
     lean_types::lean::environment::EnvExtension::<Obj>::cast_ref(ext.as_obj()).clone()
@@ -552,7 +556,7 @@ pub fn synth_instance_config() -> MetaConfig {
 /// `isDefEqStuckExceptionId`'s index.
 pub fn is_def_eq_stuck_exception_id() -> usize {
     // `InternalExceptionId` has one field, its index, so it is represented by it.
-    lc::meta::basic::IS_DEF_EQ_STUCK_EXCEPTION_ID
+    crate::lean_globals::lean::meta::basic::IS_DEF_EQ_STUCK_EXCEPTION_ID
         .get()
         .as_obj()
         .unbox()
@@ -561,7 +565,7 @@ pub fn is_def_eq_stuck_exception_id() -> usize {
 
 /// `maxSynthPendingDepth`'s name and default.
 pub fn max_synth_pending_depth_option() -> (Name, usize) {
-    core_lean::nat_option(lc::meta::basic::MAX_SYNTH_PENDING_DEPTH.get())
+    core_lean::nat_option(crate::lean_globals::lean::meta::basic::MAX_SYNTH_PENDING_DEPTH.get())
 }
 
 /// `Lean.Meta.recordSynthPendingFailure type`.
@@ -1094,7 +1098,9 @@ pub fn meta_modify_env(m: &mut MetaM<'_>, f: impl FnOnce(Environment) -> Environ
     use lean_types::lean::meta::basic::StateApi as _;
     use slean_core::rt::core_m::CoreOps as _;
     m.inner_mut().modify_env(f);
-    let cache = lc::meta::basic::INST_INHABITED_CACHE_DEFAULT.get().clone();
+    let cache = crate::lean_globals::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
+        .get()
+        .clone();
     m.state().update(|s| s.with_cache(cache));
 }
 

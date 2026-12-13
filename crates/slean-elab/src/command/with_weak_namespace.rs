@@ -77,8 +77,11 @@ pub fn elab_with_weak_namespace(
     stx: lean_types::init::prelude::Syntax,
 ) -> Result<(), lean_types::lean::exception::Exception> {
     let stx = &stx;
-    use lean_calls::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID;
-    let unsupported = || crate::exception::internal(UNSUPPORTED_SYNTAX_EXCEPTION_ID.get());
+    let unsupported = || {
+        crate::exception::internal(
+            crate::lean_globals::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID.get(),
+        )
+    };
     if !crate::quot::is_of_kind(stx, WITH_WEAK_NAMESPACE.get()) {
         return Err(unsupported());
     }

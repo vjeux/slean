@@ -772,7 +772,7 @@ pub fn package_mk_lean_config(pkg: Obj) -> TSyntax {
         m.set(12, c.field(22).clone());
         m.set(14, c.field(23).clone());
     }
-    let mut default_targets = lean_calls::lean::data::name_map::basic::NAME_SET_EMPTY
+    let mut default_targets = slean_data::lean_globals::lean::data::name_map::basic::NAME_SET_EMPTY
         .get()
         .clone();
     for t in LArray::<Name>::cast_ref(c.field(17)).iter() {

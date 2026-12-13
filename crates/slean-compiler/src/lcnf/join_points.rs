@@ -1185,7 +1185,7 @@ pub mod entries {
             occurrence.into_obj(),
         );
         lean_calls::lean::compiler::lcnf::pass_manager::with_purity_check(
-            lean_calls::lean::compiler::lcnf::pass_manager::INST_INHABITED_PASS.get(),
+            crate::lean_globals::lean::compiler::lcnf::pass_manager::INST_INHABITED_PASS.get(),
             phase as u8,
             Purity::Pure as u8,
             k.into_obj(),

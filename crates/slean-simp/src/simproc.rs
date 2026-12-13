@@ -291,7 +291,7 @@ pub fn dsimproc_array_core(
 /// `simprocs.get (← getOptions)`.
 fn simprocs_enabled(m: &mut SimpM<'_>) -> bool {
     use lean_types::lean::data::options::OptionApi as _;
-    let opt = lc::meta::tactic::simp::simproc::SIMPROCS.get();
+    let opt = crate::lean_globals::lean::meta::tactic::simp::simproc::SIMPROCS.get();
     let opts = m.meta_m().options().clone();
     slean_data::data::options::get_bool(&opts, opt.name(), opt.def_value().get())
 }
@@ -373,7 +373,7 @@ fn scoped_state(
     use lean_types::lean::scoped_env_extension::ScopedEnvExtensionApi as _;
     let async_mode = ext.ext().to_env_extension().async_mode().clone();
     slean_core::rt::compat::scoped_ext_get_state(
-        lc::meta::tactic::simp::types::INST_INHABITED_SIMPROCS.get(),
+        crate::lean_globals::lean::meta::tactic::simp::types::INST_INHABITED_SIMPROCS.get(),
         ext,
         env,
         &async_mode,
@@ -406,13 +406,13 @@ pub fn is_builtin_simproc(
     use lean_containers::HashMapExt as _;
     use lean_types::lean::environment::EnvExtensionApi as _;
     use lean_types::lean::meta::tactic::simp::simproc::SimprocDeclExtStateApi as _;
-    let ext = lc::meta::tactic::simp::simproc::SIMPROC_DECL_EXT.get();
+    let ext = crate::lean_globals::lean::meta::tactic::simp::simproc::SIMPROC_DECL_EXT.get();
     let async_mode = {
         use lean_types::lean::environment::PersistentEnvExtensionApi as _;
         ext.to_env_extension().async_mode().clone()
     };
     let st = slean_core::rt::compat::persistent_ext_get_state(
-        lc::meta::tactic::simp::simproc::INST_INHABITED_SIMPROC_DECL_EXT_STATE
+        crate::lean_globals::lean::meta::tactic::simp::simproc::INST_INHABITED_SIMPROC_DECL_EXT_STATE
             .get()
             .clone(),
         ext,
@@ -444,14 +444,14 @@ pub mod exports {
     pub fn get_simprocs(m: &mut slean_core::rt::core_m::CoreM<'_>) -> R<super::Simprocs> {
         use slean_core::rt::core_m::CoreOps as _;
         Ok(super::scoped_state(
-            lc::meta::tactic::simp::simproc::SIMPROC_EXTENSION.get(),
+            crate::lean_globals::lean::meta::tactic::simp::simproc::SIMPROC_EXTENSION.get(),
             m.env(),
         ))
     }
     pub fn get_seval_simprocs(m: &mut slean_core::rt::core_m::CoreM<'_>) -> R<super::Simprocs> {
         use slean_core::rt::core_m::CoreOps as _;
         Ok(super::scoped_state(
-            lc::meta::tactic::simp::simproc::SIMPROC_S_EVAL_EXTENSION.get(),
+            crate::lean_globals::lean::meta::tactic::simp::simproc::SIMPROC_S_EVAL_EXTENSION.get(),
             m.env(),
         ))
     }
@@ -566,7 +566,7 @@ fn user_error<T>(msg: String) -> IoRes<T> {
 fn builtin_simproc_decls_ref()
 -> lean_obj::monad::LeanRef<lean_types::lean::meta::tactic::simp::simproc::BuiltinSimprocs> {
     lean_obj::monad::LeanRef::new(
-        lc::meta::tactic::simp::simproc::BUILTIN_SIMPROC_DECLS_REF
+        crate::lean_globals::lean::meta::tactic::simp::simproc::BUILTIN_SIMPROC_DECLS_REF
             .get()
             .clone(),
     )
@@ -590,7 +590,7 @@ pub fn simprocs_add_core(
         SimprocOLeanEntry::mk(decl_name.clone(), post, keys.clone()),
         proc,
     );
-    let beq = lc::meta::tactic::simp::simproc::INST_B_EQ_SIMPROC_ENTRY
+    let beq = crate::lean_globals::lean::meta::tactic::simp::simproc::INST_B_EQ_SIMPROC_ENTRY
         .get()
         .clone();
     let mut o = s.into_obj();
@@ -687,7 +687,7 @@ pub fn add_simproc_builtin_attr_core(
 /// `addSimprocBuiltinAttr declName post proc`: into `builtinSimprocsRef`.
 pub fn add_simproc_builtin_attr(decl_name: Name, post: bool, proc: Proc) -> IoRes<()> {
     add_simproc_builtin_attr_core(
-        lc::meta::tactic::simp::simproc::BUILTIN_SIMPROCS_REF.get(),
+        crate::lean_globals::lean::meta::tactic::simp::simproc::BUILTIN_SIMPROCS_REF.get(),
         decl_name,
         post,
         proc,
@@ -697,7 +697,7 @@ pub fn add_simproc_builtin_attr(decl_name: Name, post: bool, proc: Proc) -> IoRe
 /// `addSEvalprocBuiltinAttr declName post proc`: into `builtinSEvalprocsRef`.
 pub fn add_seval_proc_builtin_attr(decl_name: Name, post: bool, proc: Proc) -> IoRes<()> {
     add_simproc_builtin_attr_core(
-        lc::meta::tactic::simp::simproc::BUILTIN_S_EVALPROCS_REF.get(),
+        crate::lean_globals::lean::meta::tactic::simp::simproc::BUILTIN_S_EVALPROCS_REF.get(),
         decl_name,
         post,
         proc,
@@ -715,7 +715,7 @@ pub type SimprocExtension = lean_types::lean::scoped_env_extension::ScopedEnvExt
 fn simproc_decl_ext()
 -> &'static lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj> {
     lean_types::lean::environment::PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(
-        lc::meta::tactic::simp::simproc::SIMPROC_DECL_EXT
+        crate::lean_globals::lean::meta::tactic::simp::simproc::SIMPROC_DECL_EXT
             .get()
             .as_obj(),
     )
@@ -727,7 +727,7 @@ fn simproc_decl_state(
 ) -> lean_types::lean::meta::tactic::simp::simproc::SimprocDeclExtState {
     let ext = simproc_decl_ext();
     let inst = lean_types::init::prelude::Inhabited::mk(
-        lc::meta::tactic::simp::simproc::INST_INHABITED_SIMPROC_DECL_EXT_STATE_DEFAULT
+        crate::lean_globals::lean::meta::tactic::simp::simproc::INST_INHABITED_SIMPROC_DECL_EXT_STATE_DEFAULT
             .get()
             .clone()
             .into_obj(),
@@ -790,7 +790,7 @@ pub fn get_simproc_decl_keys_q(
     let keys = match slean_env::environment::get_module_idx_for_q(&env, decl_name).get() {
         Some(mod_idx) => {
             let inst = lean_types::init::prelude::Inhabited::mk(
-                lc::meta::tactic::simp::simproc::INST_INHABITED_SIMPROC_DECL_EXT_STATE_DEFAULT
+                crate::lean_globals::lean::meta::tactic::simp::simproc::INST_INHABITED_SIMPROC_DECL_EXT_STATE_DEFAULT
                     .get()
                     .clone()
                     .into_obj(),
@@ -1056,7 +1056,7 @@ pub fn get_simproc_extension_core_q(
     let r = lean_obj::monad::LeanRef::<
         lean_types::lean_std::data::hash_map::basic::HashMap<Name, SimprocExtension>,
     >::new(
-        lc::meta::tactic::simp::simproc::SIMPROC_EXTENSION_MAP_REF
+        crate::lean_globals::lean::meta::tactic::simp::simproc::SIMPROC_EXTENSION_MAP_REF
             .get()
             .clone(),
     )
@@ -1373,9 +1373,6 @@ lean_obj::import! {
 /// `mkSimprocExt name ref?`: the scoped extension of a simproc attribute, initially the builtin
 /// set `ref?` holds (or empty).
 pub fn mk_simproc_ext(name: Name, ref_q: lean_types::Option<Obj>) -> IoRes<SimprocExtension> {
-    use lean_types::lean::scoped_env_extension::{
-        ScopedEnvExtensionDescr, ScopedEnvExtensionDescrApi,
-    };
     let descr = lean_types::compat::scoped_env_ext_descr_mk::<Obj, Obj, Obj>(
         name,
         mk_simproc_ext_lam_4_pap(ref_q.into_obj()).into_obj(),
@@ -1430,7 +1427,7 @@ pub fn register_simproc_attr(
     lean_obj::monad::LeanRef::<
         lean_types::lean_std::data::hash_map::basic::HashMap<Name, SimprocExtension>,
     >::new(
-        lc::meta::tactic::simp::simproc::SIMPROC_EXTENSION_MAP_REF
+        crate::lean_globals::lean::meta::tactic::simp::simproc::SIMPROC_EXTENSION_MAP_REF
             .get()
             .clone(),
     )
@@ -1445,10 +1442,12 @@ fn run_meta_default<T>(
     f: impl FnOnce(&mut lean_types::monad::MetaM<'_>) -> R<T>,
 ) -> R<T> {
     use lean_obj::monad::MonadHandle as _;
-    let ctx = lc::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+    let ctx = slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
         .get()
         .clone();
-    let st = lc::meta::basic::INST_INHABITED_STATE_DEFAULT.get().clone();
+    let st = slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
+        .get()
+        .clone();
     let (r, _) = lean_obj::monad::Layer::run(&ctx, st, core.reborrow(), |m2| {
         let mut m3 = m2.reborrow();
         f(&mut m3)

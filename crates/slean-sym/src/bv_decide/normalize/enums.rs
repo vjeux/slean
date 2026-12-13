@@ -236,7 +236,9 @@ lean_obj::import! {
 
 /// `(default : Expr)` as its `Inhabited` instance.
 fn inhabited_expr() -> lean_types::init::prelude::Inhabited<Expr> {
-    lean_calls::lean::expr::INST_INHABITED_EXPR.get().clone()
+    slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR
+        .get()
+        .clone()
 }
 
 /// `(default : Name)` (`Name.anonymous`) as its `Inhabited` instance.

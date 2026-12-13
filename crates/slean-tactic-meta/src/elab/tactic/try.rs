@@ -31,8 +31,6 @@ use slean_meta::imports::MetaResult;
 use slean_tactic::runtime::{TacticOps, TacticResult};
 use slean_tactic::syntax;
 
-use lean_calls::lean::elab::tactic::r#try as orig;
-
 slean_sym::name! {
     TRY_RESULT = "Lean.Parser.Tactic.tryResult",
     FAIL = "Lean.Parser.Tactic.fail",
@@ -143,7 +141,7 @@ fn is_expr_accessible(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
     use lean_types::lean::util::collect_f_vars::StateApi;
     let e = m.instantiate_mvars(e.clone());
     let s0 = lean_types::lean::util::collect_f_vars::State::from_obj(
-        lean_calls::lean::util::collect_f_vars::INST_INHABITED_STATE
+        slean_data::lean_globals::lean::util::collect_f_vars::INST_INHABITED_STATE
             .get()
             .clone()
             .into_obj(),
@@ -612,7 +610,7 @@ fn config_has_suggestions_or_locals(config: &TSyntax) -> bool {
 /// `getEvalFns kind`: the `try?` handlers registered for `kind`.
 fn get_eval_fns(c: &mut CoreM<'_>, kind: &Name) -> List<AttributeEntry<lean_obj::Obj>> {
     slean_env::keyed_decls_attribute::get_entries(
-        orig::TRY_TACTIC_ELAB_ATTRIBUTE.get(),
+        crate::lean_globals::lean::elab::tactic::r#try::TRY_TACTIC_ELAB_ATTRIBUTE.get(),
         c.env(),
         kind,
     )
@@ -1211,7 +1209,7 @@ fn eval_suggest_simp_all_trace(
                 lean_obj::Value::into_obj(super::simp_trace::get_simp_theorems_pap()),
             )?;
             let g = slean_tactic::elab::tactic::basic::get_main_goal(t)?;
-            let empty = lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
+            let empty = slean_simp::lean_globals::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
                 .get()
                 .clone();
             let (result, stats) = slean_simp::simp_all::simp_all(
@@ -2434,7 +2432,7 @@ fn expand_user_tactic(
         .map(Value::into_obj)
         .map_err(Value::into_obj)
     });
-    let st = lean_calls::lean::elab::term::term_elab_m::INST_INHABITED_STATE_DEFAULT
+    let st = slean_elab::lean_globals::lean::elab::term::term_elab_m::INST_INHABITED_STATE_DEFAULT
         .get()
         .clone();
     let r: lean_types::Prod<LArray<TSyntax>, lean_types::lean::elab::term::term_elab_m::TermState> =
@@ -2465,7 +2463,11 @@ fn mk_try_eval_suggest_stx_unsafe(
         lean_types::lean::elab::tactic::r#try::TrySuggestionEntry,
         lean_types::lean::elab::tactic::r#try::TrySuggestionEntry,
         LArray<lean_types::lean::elab::tactic::r#try::TrySuggestionEntry>,
-    >::from_obj(orig::TRY_SUGGESTION_EXTENSION.get().clone());
+    >::from_obj(
+        crate::lean_globals::lean::elab::tactic::r#try::TRY_SUGGESTION_EXTENSION
+            .get()
+            .clone(),
+    );
     let env = m.inner().env().clone();
     let inst = lean_types::init::prelude::Inhabited::from_obj(lean_obj::Value::into_obj(LArray::<
         lean_types::lean::elab::tactic::r#try::TrySuggestionEntry,
@@ -2703,7 +2705,7 @@ fn throw_eval_and_suggest_failed<T>(t: &mut TacticM<'_>, config: &Config) -> Tac
 fn add_suggestions(t: &mut TacticM<'_>, tk: &Syntax, s: &[Suggestion]) -> TacticResult<()> {
     use slean_core::rt::core_m::CoreOps as _;
     let orig_span = lean_types::Option::some(meta(t).inner().ref_());
-    let none = lean_calls::lean::message::NIL.get().clone();
+    let none = slean_data::lean_globals::lean::message::NIL.get().clone();
     let c = meta(t).inner_mut();
     if s.len() == 1 {
         crate::meta::tactic::try_this::add_suggestion(
@@ -2984,7 +2986,7 @@ fn eval_try_trace(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         t,
         &tk,
         &config,
-        lean_calls::lean::message::NIL.get().clone(),
+        slean_data::lean_globals::lean::message::NIL.get().clone(),
     )
 }
 
@@ -3022,7 +3024,7 @@ fn eval_try_trace_with(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                         &tac,
                         &original,
                         &config,
-                        lean_calls::lean::message::NIL.get().clone(),
+                        slean_data::lean_globals::lean::message::NIL.get().clone(),
                     )
                 } else {
                     eval_and_suggest(t, &tk, &tac, &original, &config)

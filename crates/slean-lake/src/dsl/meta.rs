@@ -146,7 +146,9 @@ pub fn elab_run_io(
             };
             // `← mkFreshExprMVar <| mkSort <| .succ .zero` (made whether or not it is used)
             let sort = slean_data::vocab::expr::mk_sort(slean_data::vocab::level::mk_level_succ(
-                lean_calls::lean::level::LEVEL_ZERO.get().clone(),
+                slean_data::lean_globals::lean::level::LEVEL_ZERO
+                    .get()
+                    .clone(),
             ));
             let mvar = slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
                 m.inner_mut(),

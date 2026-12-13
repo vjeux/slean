@@ -752,7 +752,7 @@ pub fn run_interruptible(
         {
             lift_io(m, kill_and_wait(&cfg, &child))?;
             use lean_types::lean::data::kv_map::{KVMap, KVMapApi as _};
-            let id = lean_calls::lean::exception::INTERRUPT_EXCEPTION_ID
+            let id = slean_env::lean_globals::lean::exception::INTERRUPT_EXCEPTION_ID
                 .get()
                 .clone();
             return Err(Exception::internal(id, KVMap::mk(lean_types::List::nil())));

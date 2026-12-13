@@ -148,7 +148,7 @@ fn add_opaque_defn(
 /// `infos[0]!`.
 fn first_info(infos: &LArray<InductiveVal>) -> InductiveVal {
     get_bang(infos, 0, || {
-        lean_calls::lean::declaration::INST_INHABITED_INDUCTIVE_VAL_DEFAULT
+        slean_data::lean_globals::lean::declaration::INST_INHABITED_INDUCTIVE_VAL_DEFAULT
             .get()
             .clone()
     })
@@ -776,7 +776,7 @@ fn apply_cases_attributes(m: &mut MetaM<'_>, cases_on_name: Name) -> R<()> {
         m,
         k.into_obj(),
         term::default_term_context(),
-        lean_calls::lean::elab::term::term_elab_m::INST_INHABITED_STATE_DEFAULT
+        slean_elab::lean_globals::lean::elab::term::term_elab_m::INST_INHABITED_STATE_DEFAULT
             .get()
             .clone(),
     )?;

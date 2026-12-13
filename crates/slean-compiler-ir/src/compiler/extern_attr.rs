@@ -1,7 +1,6 @@
 //! Port of `Lean.Compiler.ExternAttr` (`src/Lean/Compiler/ExternAttr.lean`): `@[extern]` data, its
 //! syntax and its queries. The attribute's registration stays Lean's.
 
-use lean_calls::lean::compiler::extern_attr::EXTERN_ATTR;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, NameApi, NameView, Syntax};
 use lean_types::lean::attributes::ParametricAttribute;
@@ -69,7 +68,11 @@ pub fn syntax_to_extern_attr_data(
 
 /// `Lean.getExternAttrData?`: `externAttr.getParam? env n`.
 pub fn get_extern_attr_data_q(env: LeanEnvironment, n: Name) -> LOption<ExternAttrData> {
-    let attr = ParametricAttribute::<Obj>::cast_ref(EXTERN_ATTR.get().as_obj());
+    let attr = ParametricAttribute::<Obj>::cast_ref(
+        crate::lean_globals::lean::compiler::extern_attr::EXTERN_ATTR
+            .get()
+            .as_obj(),
+    );
     let r = slean_env::attributes::get_param_q(crate::unused_inhabited(), attr, env, n);
     LOption::from_obj(r.into_obj())
 }

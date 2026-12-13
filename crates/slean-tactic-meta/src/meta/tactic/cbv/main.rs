@@ -57,7 +57,7 @@ fn rfl() -> SResult {
 /// `cbv.maxSteps.get (← getOptions)`.
 fn max_steps(m: &MetaM<'_>) -> usize {
     use lean_types::lean::data::options::OptionApi;
-    let opt = lean_calls::lean::meta::tactic::cbv::main::MAX_STEPS.get();
+    let opt = crate::lean_globals::lean::meta::tactic::cbv::main::MAX_STEPS.get();
     let default = opt.def_value().to_small().unwrap_or(usize::MAX);
     slean_core::rt::options::get_nat(m.options(), opt.name(), default)
 }

@@ -31,8 +31,6 @@ use slean_meta::basic::{LocalDeclExt, MetaOps};
 use slean_meta::expr_match::safe::app_args_m;
 use slean_meta::imports::MetaResult;
 
-use lean_calls::lean::meta as lm;
-
 slean_sym::name! {
     TRACE_FUN_IND = "Meta.FunInd",
     ITE = "ite",
@@ -1563,7 +1561,7 @@ fn build_induction_body_core(
                 &on_alt,
                 &on_remaining,
             )?;
-            return Ok(lm::r#match::matcher_app::basic::to_expr(r));
+            return Ok(slean_meta_match::match_::matcher_app::basic::exports::to_expr(r));
         }
     }
 
@@ -2943,10 +2941,10 @@ fn derive_induction_structural_body(
         for (fun_idx, info) in infos.iter().enumerate() {
             let info_name = info.to_constant_val().name().clone();
             let found = map_decl_find(
-                lean_calls::lean::elab::pre_definition::structural::eqns::INST_INHABITED_EQN_INFO
+                slean_sym::lean_globals::lean::elab::pre_definition::structural::eqns::INST_INHABITED_EQN_INFO
                     .get()
                     .clone(),
-                lean_calls::lean::elab::pre_definition::structural::eqns::EQN_INFO_EXT.get(),
+                slean_sym::lean_globals::lean::elab::pre_definition::structural::eqns::EQN_INFO_EXT.get(),
                 m.env(),
                 &info_name,
             );
@@ -3746,10 +3744,10 @@ pub fn derive_induction(m: &mut MetaM<'_>, unfolding: bool, name: &Name) -> Meta
         m!("Cannot derive functional induction principle (please report this issue)"),
         |m| {
             let wf = map_decl_find(
-                lean_calls::lean::elab::pre_definition::wf::eqns::INST_INHABITED_EQN_INFO
+                slean_sym::lean_globals::lean::elab::pre_definition::wf::eqns::INST_INHABITED_EQN_INFO
                     .get()
                     .clone(),
-                lean_calls::lean::elab::pre_definition::wf::eqns::EQN_INFO_EXT.get(),
+                slean_sym::lean_globals::lean::elab::pre_definition::wf::eqns::EQN_INFO_EXT.get(),
                 m.env(),
                 name,
             );
@@ -3795,10 +3793,10 @@ pub fn derive_induction(m: &mut MetaM<'_>, unfolding: bool, name: &Name) -> Meta
                     unpack_mutual_induction(m, unfolding, &eqn_info).map(|_| ())
                 }
             } else if let Some(eqn_info) = map_decl_find(
-                lean_calls::lean::elab::pre_definition::structural::eqns::INST_INHABITED_EQN_INFO
+                slean_sym::lean_globals::lean::elab::pre_definition::structural::eqns::INST_INHABITED_EQN_INFO
                     .get()
                     .clone(),
-                lean_calls::lean::elab::pre_definition::structural::eqns::EQN_INFO_EXT.get(),
+                slean_sym::lean_globals::lean::elab::pre_definition::structural::eqns::EQN_INFO_EXT.get(),
                 m.env(),
                 name,
             ) {
@@ -3843,20 +3841,20 @@ pub fn is_fun_induct_name(
     };
     let wf = || {
         map_decl_find(
-            lean_calls::lean::elab::pre_definition::wf::eqns::INST_INHABITED_EQN_INFO
+            slean_sym::lean_globals::lean::elab::pre_definition::wf::eqns::INST_INHABITED_EQN_INFO
                 .get()
                 .clone(),
-            lean_calls::lean::elab::pre_definition::wf::eqns::EQN_INFO_EXT.get(),
+            slean_sym::lean_globals::lean::elab::pre_definition::wf::eqns::EQN_INFO_EXT.get(),
             env.clone(),
             p,
         )
     };
     let structural = || {
         map_decl_find(
-            lean_calls::lean::elab::pre_definition::structural::eqns::INST_INHABITED_EQN_INFO
+            slean_sym::lean_globals::lean::elab::pre_definition::structural::eqns::INST_INHABITED_EQN_INFO
                 .get()
                 .clone(),
-            lean_calls::lean::elab::pre_definition::structural::eqns::EQN_INFO_EXT.get(),
+            slean_sym::lean_globals::lean::elab::pre_definition::structural::eqns::EQN_INFO_EXT.get(),
             env.clone(),
             p,
         )

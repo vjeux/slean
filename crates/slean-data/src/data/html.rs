@@ -2767,7 +2767,7 @@ fn from_json_go(j: &lean_types::lean::data::json::basic::Json) -> Result<Html, L
                 let inst = lean_calls::lean::data::json::from_to_json::basic::inst_from_json_array::<
                     Json,
                 >(
-                    lean_calls::lean::data::json::from_to_json::basic::INST_FROM_JSON_JSON
+                    crate::lean_globals::lean::data::json::from_to_json::basic::INST_FROM_JSON_JSON
                         .get()
                         .clone(),
                 );

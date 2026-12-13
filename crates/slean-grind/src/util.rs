@@ -489,9 +489,10 @@ pub fn instantiate_lctx_mvars(
     let fvar_cmp = |a: &lean_types::lean::expr::FVarId, b: &lean_types::lean::expr::FVarId| {
         lean_containers::name::quick_cmp(a.name(), b.name())
     };
-    let mut out = lean_calls::lean::local_context::INST_INHABITED_LOCAL_CONTEXT_DEFAULT
-        .get()
-        .clone();
+    let mut out =
+        slean_data::lean_globals::lean::local_context::INST_INHABITED_LOCAL_CONTEXT_DEFAULT
+            .get()
+            .clone();
     let decls = lean_calls::lean::data::persistent_array::to_array(lctx.decls());
     for d in decls.iter().filter_map(|d| d.get().cloned()) {
         match d.view() {

@@ -326,7 +326,7 @@ pub fn log_at(
     d.bind_with(get_options, caps, move |c, o| {
         use lean_types::lean::data::options::OptionApi as _;
         let o = lean_types::lean::data::options::Options::from_obj(o);
-        let w = lean_calls::lean::log::WARNING_AS_ERROR.get();
+        let w = crate::lean_globals::lean::log::WARNING_AS_ERROR.get();
         let severity = if severity == S::Warning
             && slean_data::data::options::option_get_bool(o, w.name().clone(), w.def_value().get())
         {

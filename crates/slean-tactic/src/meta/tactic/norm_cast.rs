@@ -218,7 +218,7 @@ fn add_simp_thm(
 /// `addElim decl kind prio`: `decl` as an `elim` lemma (`normCastExt.up`).
 pub fn add_elim(m: &mut MetaM<'_>, decl: &Name, kind: u8, prio: &Nat) -> MetaResult<()> {
     use lean_types::lean::meta::tactic::norm_cast::NormCastExtensionApi as _;
-    let ext = lean_calls::lean::meta::tactic::norm_cast::NORM_CAST_EXT.get();
+    let ext = crate::lean_globals::lean::meta::tactic::norm_cast::NORM_CAST_EXT.get();
     add_simp_thm(m, ext.up(), decl, false, kind, prio)
 }
 
@@ -226,8 +226,8 @@ pub fn add_elim(m: &mut MetaM<'_>, decl: &Name, kind: u8, prio: &Nat) -> MetaRes
 /// `normCastExt.up`, then `normCastExt.down`).
 pub fn add_move(m: &mut MetaM<'_>, decl: &Name, kind: u8, prio: &Nat) -> MetaResult<()> {
     use lean_types::lean::meta::tactic::norm_cast::NormCastExtensionApi as _;
-    let ext = lean_calls::lean::meta::tactic::norm_cast::NORM_CAST_EXT.get();
-    let push = lean_calls::lean::meta::tactic::norm_cast::PUSH_CAST_EXT.get();
+    let ext = crate::lean_globals::lean::meta::tactic::norm_cast::NORM_CAST_EXT.get();
+    let push = crate::lean_globals::lean::meta::tactic::norm_cast::PUSH_CAST_EXT.get();
     add_simp_thm(m, push, decl, false, kind, prio)?;
     add_simp_thm(m, ext.up(), decl, true, kind, prio)?;
     add_simp_thm(m, ext.down(), decl, false, kind, prio)
@@ -237,8 +237,8 @@ pub fn add_move(m: &mut MetaM<'_>, decl: &Name, kind: u8, prio: &Nat) -> MetaRes
 /// `normCastExt.down`).
 pub fn add_squash(m: &mut MetaM<'_>, decl: &Name, kind: u8, prio: &Nat) -> MetaResult<()> {
     use lean_types::lean::meta::tactic::norm_cast::NormCastExtensionApi as _;
-    let ext = lean_calls::lean::meta::tactic::norm_cast::NORM_CAST_EXT.get();
-    let push = lean_calls::lean::meta::tactic::norm_cast::PUSH_CAST_EXT.get();
+    let ext = crate::lean_globals::lean::meta::tactic::norm_cast::NORM_CAST_EXT.get();
+    let push = crate::lean_globals::lean::meta::tactic::norm_cast::PUSH_CAST_EXT.get();
     add_simp_thm(m, push, decl, false, kind, prio)?;
     add_simp_thm(m, ext.squash(), decl, false, kind, prio)?;
     add_simp_thm(m, ext.down(), decl, false, kind, prio)

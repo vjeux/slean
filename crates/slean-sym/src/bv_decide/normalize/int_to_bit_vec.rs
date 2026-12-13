@@ -152,7 +152,7 @@ pub fn add_int_to_bit_vec_lemmas(
     use lean_types::monad::SimpFamily;
     let thms = crate::simp::theorems::sym_simp_extension_get_theorems(
         slean_core::rt::trace::MetaStack::meta_m_mut(m).inner_mut(),
-        lean_calls::lean::meta::tactic::bv_decide::attr::SYM_INT_TO_BIT_VEC_EXT.get(),
+        crate::lean_globals::lean::meta::tactic::bv_decide::attr::SYM_INT_TO_BIT_VEC_EXT.get(),
     )?;
     let num_bits_eq: lean_types::Option<lean_types::Prod<Nat, Expr>> =
         match find_num_bits_eq(m, goal)? {

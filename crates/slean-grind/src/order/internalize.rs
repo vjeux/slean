@@ -20,7 +20,6 @@ use super::order_m::{
 use crate::handles::{Res, grind, grind_ctx, meta, sym, trace};
 use crate::meta_calls::mk_eq_refl;
 use lean_calls::lean::meta::tactic::grind::arith::util::is_arith_term;
-use lean_calls::lean::meta::tactic::grind::order::types::ORDER_EXT;
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt};
 use lean_obj::monad::MonadHandle;
 use lean_obj::{Int, Nat, Value};
@@ -318,14 +317,22 @@ pub fn mk_node(m: &mut OrderM<'_>, e: Expr) -> Res<Nat> {
     if crate::goal_types::already_internalized(m.inner_mut(), &e)? {
         crate::solver_ext::entry_mark_term(
             m.inner_mut(),
-            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(ORDER_EXT.get().clone())),
+            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
+                crate::lean_globals::lean::meta::tactic::grind::order::types::ORDER_EXT
+                    .get()
+                    .clone(),
+            )),
             e.clone(),
         )?;
     }
     if let Some(e2) = get_original_q(m.inner_mut(), e)?.get().cloned() {
         crate::solver_ext::entry_mark_term(
             m.inner_mut(),
-            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(ORDER_EXT.get().clone())),
+            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
+                crate::lean_globals::lean::meta::tactic::grind::order::types::ORDER_EXT
+                    .get()
+                    .clone(),
+            )),
             e2,
         )?;
     }
@@ -590,7 +597,7 @@ pub fn mk_cnstr_norm0(
             let lt = match s.lt_inst_q().get() {
                 Some(e) => e.clone(),
                 None => lean_calls::init::prelude::panic::<Expr>(
-                    lean_calls::lean::expr::INST_INHABITED_EXPR.get(),
+                    slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR.get(),
                     lean_obj::LString::new(
                         "PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none",
                     ),

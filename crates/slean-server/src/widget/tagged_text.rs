@@ -9,7 +9,6 @@
 
 use lean_calls::init::control::{id as id_calls, state as state_calls};
 use lean_calls::init::data::format::basic as format_calls;
-use lean_calls::lean::data::json::from_to_json::basic as fj;
 use lean_calls::lean::widget::tagged_text as tt_calls;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
@@ -154,7 +153,10 @@ pub fn inst_rpc_encodable(inst: RpcEncodable<Obj>) -> RpcEncodable<Obj> {
         let (t, st) = map_state_m(&Closure::from_obj(enc), TT::cast_ref(&t), st);
         let j = crate::derived::lean_widget_inst_to_json_tagged_text_to_json(
             lean_types::lean::data::json::from_to_json::basic::ToJson::<Obj>::from_obj(
-                fj::INST_TO_JSON_JSON.get().clone().into_obj(),
+                slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_TO_JSON_JSON
+                    .get()
+                    .clone()
+                    .into_obj(),
             ),
             t,
         );
@@ -165,7 +167,7 @@ pub fn inst_rpc_encodable(inst: RpcEncodable<Obj>) -> RpcEncodable<Obj> {
         let (j, st) = (a.next().unwrap(), a.next().unwrap());
         let parsed = tt_calls::from_json::<Obj>(
             lean_types::lean::data::json::from_to_json::basic::FromJson::<Obj>::from_obj(
-                fj::INST_FROM_JSON_JSON.get().clone().into_obj(),
+                slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_FROM_JSON_JSON.get().clone().into_obj(),
             ),
             Json::from_obj(j),
         );
@@ -290,7 +292,7 @@ pub fn pretty_tagged(f: Format, indent: Nat, w: &Nat) -> TaggedText<Prod<Nat, Na
         w.clone(),
         indent,
         state_m_monad(),
-        tt_calls::INST_MONAD_PRETTY_FORMAT_STATE_M_TAGGED_STATE
+        crate::lean_globals::lean::widget::tagged_text::INST_MONAD_PRETTY_FORMAT_STATE_M_TAGGED_STATE
             .get()
             .clone(),
     );

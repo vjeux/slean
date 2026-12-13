@@ -141,7 +141,7 @@ pub fn counter_example_of_array(
             crate::sym_m::lean_panic(
                 "PANIC at Lean.Meta.Tactic.BVDecide.CegarM.CounterExample.ofArray Lean.Meta.Tactic.BVDecide.Prover.Cegar.Basic:239:48: unreachable code has been reached",
             );
-            return Err(lean_calls::lean::exception::INST_INHABITED_EXCEPTION
+            return Err(slean_env::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
                 .get()
                 .default()
                 .clone());

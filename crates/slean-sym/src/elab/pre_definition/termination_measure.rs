@@ -32,10 +32,12 @@ pub fn structural_arg(m: &mut MetaM<'_>, measure: &TerminationMeasure) -> Res<Na
                 crate::sym_m::lean_panic(&format!(
                     "{DECL}:93:8: TerminationMeasure.structuralArg: body not one of the parameters"
                 ));
-                Err(lean_calls::lean::exception::INST_INHABITED_EXCEPTION
-                    .get()
-                    .default()
-                    .clone())
+                Err(
+                    slean_env::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
+                        .get()
+                        .default()
+                        .clone(),
+                )
             }
         }
     })
@@ -138,7 +140,7 @@ fn parameters(n: usize) -> MessageData {
 }
 
 fn default_exception() -> Exception {
-    lean_calls::lean::exception::INST_INHABITED_EXCEPTION
+    slean_env::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
         .get()
         .default()
         .clone()
@@ -380,7 +382,7 @@ fn binders_body(
             crate::sym_m::lean_panic(
                 "PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none",
             );
-            lean_calls::lean::expr::INST_INHABITED_EXPR
+            slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR
                 .get()
                 .default()
                 .clone()

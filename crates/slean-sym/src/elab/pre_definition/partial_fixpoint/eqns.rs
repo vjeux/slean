@@ -41,10 +41,12 @@ fn unreachable_at<T>(decl: &str, pos: &str) -> Res<T> {
     crate::sym_m::lean_panic(&format!(
         "PANIC at {decl} {MODULE}:{pos}: unreachable code has been reached"
     ));
-    Err(lean_calls::lean::exception::INST_INHABITED_EXCEPTION
-        .get()
-        .default()
-        .clone())
+    Err(
+        slean_env::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
+            .get()
+            .default()
+            .clone(),
+    )
 }
 
 fn levels_of_head(e: &Expr) -> lean_types::List<lean_types::lean::level::Level> {
@@ -327,7 +329,7 @@ pub fn register_eqns_info(
     } else {
         lean_types::Option::none()
     };
-    let ext = lean_calls::lean::elab::pre_definition::partial_fixpoint::eqns::EQN_INFO_EXT
+    let ext = crate::lean_globals::lean::elab::pre_definition::partial_fixpoint::eqns::EQN_INFO_EXT
         .get()
         .clone();
     let infos: Vec<(Name, PfEqnInfo)> = pre_defs
@@ -387,11 +389,11 @@ pub fn get_unfold_for_q(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Option<Name>
     if slean_env::environment::contains(env.clone(), name.clone(), true) {
         return Ok(Some(name));
     }
-    let ext = lean_calls::lean::elab::pre_definition::partial_fixpoint::eqns::EQN_INFO_EXT
+    let ext = crate::lean_globals::lean::elab::pre_definition::partial_fixpoint::eqns::EQN_INFO_EXT
         .get()
         .clone();
     let inst =
-        lean_calls::lean::elab::pre_definition::partial_fixpoint::eqns::INST_INHABITED_EQN_INFO
+        crate::lean_globals::lean::elab::pre_definition::partial_fixpoint::eqns::INST_INHABITED_EQN_INFO
             .get()
             .clone();
     let mode = ext
@@ -727,11 +729,11 @@ pub(crate) fn eqn_info_find(
 ) -> Option<PfEqnInfo> {
     use lean_types::lean::env_extension::MapDeclarationExtensionApi;
     use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
-    let ext = lean_calls::lean::elab::pre_definition::partial_fixpoint::eqns::EQN_INFO_EXT
+    let ext = crate::lean_globals::lean::elab::pre_definition::partial_fixpoint::eqns::EQN_INFO_EXT
         .get()
         .clone();
     let inst =
-        lean_calls::lean::elab::pre_definition::partial_fixpoint::eqns::INST_INHABITED_EQN_INFO
+        crate::lean_globals::lean::elab::pre_definition::partial_fixpoint::eqns::INST_INHABITED_EQN_INFO
             .get()
             .clone();
     let mode = ext

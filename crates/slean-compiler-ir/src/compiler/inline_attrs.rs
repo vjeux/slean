@@ -2,7 +2,6 @@
 //! attributes' queries. The attributes' registration and its validation (`isValidMacroInline`,
 //! in `CoreM` with `Meta.isRecursiveDefinition`) stay Lean's.
 
-use lean_calls::lean::compiler::inline_attrs::INLINE_ATTRS;
 use lean_obj::{LString, Obj, Value};
 use lean_types::init::prelude::{Except, Name};
 use lean_types::lean::attributes::EnumAttributes;
@@ -28,7 +27,11 @@ pub fn set_inline_attribute(
     kind: InlineAttributeKind,
 ) -> Except<LString, LeanEnvironment> {
     slean_env::attributes::enum_set_value(
-        crate::recast(INLINE_ATTRS.get().clone()),
+        crate::recast(
+            crate::lean_globals::lean::compiler::inline_attrs::INLINE_ATTRS
+                .get()
+                .clone(),
+        ),
         env,
         decl_name,
         Boxed::new(kind).into_obj(),
@@ -37,7 +40,12 @@ pub fn set_inline_attribute(
 
 /// The attribute's value, unboxed.
 fn inline_value(env: LeanEnvironment, decl_name: Name) -> Option<InlineAttributeKind> {
-    let attr = EnumAttributes::<Obj>::from_obj(INLINE_ATTRS.get().as_obj().clone());
+    let attr = EnumAttributes::<Obj>::from_obj(
+        crate::lean_globals::lean::compiler::inline_attrs::INLINE_ATTRS
+            .get()
+            .as_obj()
+            .clone(),
+    );
     let r = slean_env::attributes::get_value(crate::unused_inhabited(), attr, env, decl_name);
     r.get()
         .and_then(|v| v.unbox())

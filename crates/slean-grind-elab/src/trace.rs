@@ -178,7 +178,7 @@ pub fn eval_finish_trace(
         crate::param::with_params(t, params, &ps_obj, only, move |t| {
             // `Action.mkFinish` (an `IO` action lifted into the tactic monad)
             let a = match slean_grind::finish::entry_mk_finish(
-                lean_calls::lean::meta::tactic::grind::finish::MAX_ITERATIONS_DEFAULT
+                slean_grind::lean_globals::lean::meta::tactic::grind::finish::MAX_ITERATIONS_DEFAULT
                     .get()
                     .clone(),
             ) {
@@ -278,7 +278,7 @@ pub fn eval_finish_trace(
                                     &lean_types::Option::none(),
                                     lean_types::Option::none(),
                                     4,
-                                    lean_calls::lean::message::NIL.get().clone(),
+                                    slean_data::lean_globals::lean::message::NIL.get().clone(),
                                 )?;
                             }
                             Ok(true)

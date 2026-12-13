@@ -5,9 +5,6 @@
 
 use crate::lcnf::impure::lcnf_m::{CompilerTrace, expr_is_possible_ref};
 use crate::to_ir_type::{ImpureType, impure_type, name1};
-use lean_calls::lean::compiler::lcnf::simple_ground_expr::{
-    INST_INHABITED_SIMPLE_GROUND_EXT_STATE, SIMPLE_GROUND_DECL_EXT,
-};
 use lean_containers::PersistentHashMapExt;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, NameApi, NameView};
@@ -47,7 +44,11 @@ fn in_order(l: &GList) -> Vec<GArg> {
 }
 
 fn ext() -> &'static EnvExtension<Obj> {
-    EnvExtension::<Obj>::cast_ref(SIMPLE_GROUND_DECL_EXT.get().as_obj())
+    EnvExtension::<Obj>::cast_ref(
+        crate::lean_globals::lean::compiler::lcnf::simple_ground_expr::SIMPLE_GROUND_DECL_EXT
+            .get()
+            .as_obj(),
+    )
 }
 
 /// `simpleGroundDeclExt.getState env`.
@@ -55,7 +56,7 @@ fn state(env: &LeanEnvironment) -> SimpleGroundExtState {
     let e = ext();
     let s = slean_env::environment::get_state_unsafe(
         &lean_types::init::prelude::Inhabited::cast_ref(
-            INST_INHABITED_SIMPLE_GROUND_EXT_STATE.get().as_obj(),
+            crate::lean_globals::lean::compiler::lcnf::simple_ground_expr::INST_INHABITED_SIMPLE_GROUND_EXT_STATE.get().as_obj(),
         )
         .clone(),
         e,
@@ -912,7 +913,7 @@ pub fn init_fn_ext_lam_0(old_state: &Obj, new_state: Obj, _new_entries: &Obj, s:
         let g = match new_map.find(n) {
             Some(g) => g.clone(),
             None => slean_compiler_ir::panic_at(
-                lean_calls::lean::compiler::lcnf::simple_ground_expr::INST_INHABITED_SIMPLE_GROUND_EXPR_DEFAULT
+                crate::lean_globals::lean::compiler::lcnf::simple_ground_expr::INST_INHABITED_SIMPLE_GROUND_EXPR_DEFAULT
                     .get()
                     .clone(),
                 "Lean.PersistentHashMap.find!",

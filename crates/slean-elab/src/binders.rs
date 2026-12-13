@@ -475,7 +475,7 @@ pub fn elab_binder_views_loop(
     if binder_view.bi() == lean_types::lean::expr::BinderInfo::InstImplicit {
         let core = m.inner().inner();
         let opts = slean_env::core_m_ops::checked_options(core.ctx());
-        let decl = lean_calls::lean::elab::binders::CHECK_BINDER_ANNOTATIONS.get();
+        let decl = crate::lean_globals::lean::elab::binders::CHECK_BINDER_ANNOTATIONS.get();
         use lean_types::lean::data::options::OptionApi as _;
         if crate::options::get_bool_option(&opts, decl.name(), decl.def_value().get()) {
             if slean_meta::basic_misc::exports::is_class_q(m.inner_mut(), r#type.clone())?

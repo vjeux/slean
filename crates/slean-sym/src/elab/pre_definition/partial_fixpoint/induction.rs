@@ -789,7 +789,7 @@ pub fn unfold_pred_rel_mutual(
             Some(t) => t.clone(),
             None => {
                 crate::sym_m::lean_panic("Error: index out of bounds");
-                lean_calls::lean::expr::INST_INHABITED_EXPR
+                slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR
                     .get()
                     .default()
                     .clone()
@@ -956,7 +956,7 @@ fn derive_partial_correctness_body(
         Some(i) => i.clone(),
         None => {
             crate::sym_m::lean_panic("Error: index out of bounds");
-            lean_calls::lean::declaration::INST_INHABITED_CONSTANT_VAL
+            slean_data::lean_globals::lean::declaration::INST_INHABITED_CONSTANT_VAL
                 .get()
                 .default()
                 .clone()
@@ -1084,7 +1084,7 @@ fn derive_partial_correctness_body(
     let e_typ = m.infer_type(e2.clone())?;
     let e_typ = slean_meta::injective::exports::elim_opt_param(m.inner_mut(), e_typ)?;
     let e_typ = slean_meta::transform::exports::beta_reduce(m.inner_mut(), e_typ)?;
-    let empty = lean_calls::lean::util::collect_level_params::INST_INHABITED_STATE
+    let empty = slean_data::lean_globals::lean::util::collect_level_params::INST_INHABITED_STATE
         .get()
         .default()
         .clone();

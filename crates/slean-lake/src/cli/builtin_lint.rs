@@ -20,7 +20,6 @@ use lean_types::init::prelude::{Name, NameApi};
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::core_m::StateApi;
-use lean_types::lean::environment::EnvironmentHeaderApi;
 use lean_types::monad::CoreM;
 
 use lean_calls::init::system::io as sio;
@@ -140,7 +139,7 @@ fn run_core(
     let x = Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(0, move |m, _| f(m));
     let ctx = crate::toml::load::core_context(
         LString::new("").into_obj(),
-        lean_calls::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
+        slean_data::lean_globals::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
             .get()
             .clone()
             .into_obj(),
@@ -440,7 +439,7 @@ fn scalar_entry(name: &Name, source: Obj, count: u64) -> Obj {
 
 /// `linter.doc.deferred`.
 fn deferred_option() -> &'static lean_types::lean::data::options::Option<lean_types::Boxed<bool>> {
-    lean_calls::lean::elab::doc_string::builtin::postponed::DEFERRED.get()
+    slean_doc::lean_globals::lean::elab::doc_string::builtin::postponed::DEFERRED.get()
 }
 
 /// `sp.findWithExt "lean" mod`.
@@ -474,8 +473,10 @@ fn run_action(m: &mut CoreM<'_>, act: Obj) -> Result<Obj, Obj> {
 
 /// `findDeclarationRanges? declName` at `CoreM`.
 fn find_declaration_ranges_q(m: &mut CoreM<'_>, decl: &Name) -> Result<Option<Obj>, Obj> {
-    let monad = lean_calls::lean::core_m::INST_MONAD_CORE_M.get().clone();
-    let menv = lean_calls::lean::core_m::INST_MONAD_ENV_CORE_M
+    let monad = slean_env::lean_globals::lean::core_m::INST_MONAD_CORE_M
+        .get()
+        .clone();
+    let menv = slean_env::lean_globals::lean::core_m::INST_MONAD_ENV_CORE_M
         .get()
         .clone();
     let env = lean_types::lean::environment::LeanEnvironment::from_obj(core_env(m));
@@ -499,7 +500,8 @@ fn find_declaration_ranges_q(m: &mut CoreM<'_>, decl: &Name) -> Result<Option<Ob
         return Ok(Some(r.clone()));
     }
     // `(← builtinDeclRanges.get).find? declName`
-    let builtin = ref_get(lean_calls::lean::declaration_range::BUILTIN_DECL_RANGES.get());
+    let builtin =
+        ref_get(slean_env::lean_globals::lean::declaration_range::BUILTIN_DECL_RANGES.get());
     Ok(
         slean_data::data::name_map::basic::name_map_find_q(&builtin, decl)
             .get()
@@ -709,8 +711,10 @@ pub fn run_deferred_checks(
         });
         // `fun c => return getLinterValue linter.doc.deferred (← c.options.toLinterOptions)`
         let should_check = Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(1, |m, a| {
-            let monad = lean_calls::lean::core_m::INST_MONAD_CORE_M.get().clone();
-            let menv = lean_calls::lean::core_m::INST_MONAD_ENV_CORE_M
+            let monad = slean_env::lean_globals::lean::core_m::INST_MONAD_CORE_M
+                .get()
+                .clone();
+            let menv = slean_env::lean_globals::lean::core_m::INST_MONAD_ENV_CORE_M
                 .get()
                 .clone();
             let opts = lean_types::lean::data::options::Options::cast_ref(field(&a[0], 6)).clone();
@@ -1064,14 +1068,15 @@ pub fn run(args: Obj) -> Result<u32, IoError> {
     let mut any_unlocated = false;
     let mut records: Vec<Obj> = Vec::new();
     let mut entries: Vec<Obj> = Vec::new();
-    let mut doc_checked = lean_calls::lean::data::name_map::basic::NAME_SET_EMPTY
+    let mut doc_checked = slean_data::lean_globals::lean::data::name_map::basic::NAME_SET_EMPTY
         .get()
         .clone()
         .into_obj();
-    let mut metrics_collected = lean_calls::lean::data::name_map::basic::NAME_SET_EMPTY
-        .get()
-        .clone()
-        .into_obj();
+    let mut metrics_collected =
+        slean_data::lean_globals::lean::data::name_map::basic::NAME_SET_EMPTY
+            .get()
+            .clone()
+            .into_obj();
     for m in &mods {
         drop(slean_data::util::importing_flag::enable_initializers_execution());
         // The `.olean` header tells whether `m` is a module-system module: import at the server
@@ -1114,7 +1119,9 @@ pub fn run(args: Obj) -> Result<u32, IoError> {
                     .map(lean_types::lean::setup::Import::from_obj)
                     .collect(),
             ),
-            lean_calls::lean::data::options::EMPTY.get().clone(),
+            slean_data::lean_globals::lean::data::options::EMPTY
+                .get()
+                .clone(),
             1024,
             LArray::new(),
             false,
@@ -1124,7 +1131,9 @@ pub fn run(args: Obj) -> Result<u32, IoError> {
         )?
         .into_obj();
         // The overrides as linter options, with the environment's linter sets.
-        let mut overrides = lean_calls::lean::data::options::EMPTY.get().clone();
+        let mut overrides = slean_data::lean_globals::lean::data::options::EMPTY
+            .get()
+            .clone();
         for p in LArray::<Obj>::cast_ref(field(&args, 0)).iter() {
             overrides = slean_data::data::options::set_bool(
                 overrides,
@@ -1134,8 +1143,10 @@ pub fn run(args: Obj) -> Result<u32, IoError> {
         }
         let overrides = lean_obj::Shared::new(overrides);
         let linter_opts = run_core(&env, move |cm| {
-            let monad = lean_calls::lean::core_m::INST_MONAD_CORE_M.get().clone();
-            let menv = lean_calls::lean::core_m::INST_MONAD_ENV_CORE_M
+            let monad = slean_env::lean_globals::lean::core_m::INST_MONAD_CORE_M
+                .get()
+                .clone();
+            let menv = slean_env::lean_globals::lean::core_m::INST_MONAD_ENV_CORE_M
                 .get()
                 .clone();
             run_action(

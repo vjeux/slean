@@ -109,7 +109,7 @@ fn mk_initial_used_fvars_map(
         used.insert(id.clone(), section_var_set.clone());
     }
     for to_lift in let_recs_to_lift {
-        let empty = lean_calls::lean::util::collect_f_vars::DEFAULT
+        let empty = slean_data::lean_globals::lean::util::collect_f_vars::DEFAULT
             .get()
             .clone();
         let mut state =
@@ -119,7 +119,7 @@ fn mk_initial_used_fvars_map(
         let mvars = slean_data::util::collect_mvars::collect_mvars(
             {
                 use lean_types::init::prelude::InhabitedApi;
-                lean_calls::lean::util::collect_m_vars::INST_INHABITED_STATE
+                slean_data::lean_globals::lean::util::collect_m_vars::INST_INHABITED_STATE
                     .get()
                     .default()
                     .clone()
@@ -313,7 +313,7 @@ fn push_local_decl(
     ));
     st.expr_args.push(slean_data::vocab::expr::mk_fvar(fvar_id));
     let s = slean_data::util::collect_fvars::collect_fvars(
-        lean_calls::lean::util::collect_f_vars::DEFAULT
+        slean_data::lean_globals::lean::util::collect_f_vars::DEFAULT
             .get()
             .clone(),
         ty,
@@ -436,7 +436,7 @@ fn mk_closure_for_aux(m: &mut TermM<'_>, st: &mut ClosureSt, to_process: LArray<
                         })
                         .collect();
                     let s = slean_data::util::collect_fvars::collect_fvars(
-                        lean_calls::lean::util::collect_f_vars::DEFAULT
+                        slean_data::lean_globals::lean::util::collect_f_vars::DEFAULT
                             .get()
                             .clone(),
                         t,
@@ -616,7 +616,7 @@ pub fn insert_replacement_for_main_fns(
     for (i, fv) in main_fvars.iter().enumerate() {
         let header = main_headers.get(i).cloned().unwrap_or_else(|| {
             use lean_types::init::prelude::InhabitedApi;
-            lean_calls::lean::elab::mutual_def::INST_INHABITED_DEF_VIEW_ELAB_HEADER
+            crate::lean_globals::lean::elab::mutual_def::INST_INHABITED_DEF_VIEW_ELAB_HEADER
                 .get()
                 .default()
                 .clone()
@@ -785,7 +785,7 @@ fn with_tracking_zeta_delta<T>(m: &mut TermM<'_>, x: impl FnOnce(&mut TermM<'_>)
     use lean_types::lean::meta::basic::{ContextApi as MetaContextApi, StateApi as MetaStateApi};
     // `withFreshCache`
     let cache_saved = m.inner().with_state(|s| s.cache().clone());
-    let empty_cache = lean_calls::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
+    let empty_cache = slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
         .get()
         .clone();
     m.inner_mut().state().update(|s| s.with_cache(empty_cache));

@@ -240,7 +240,7 @@ pub fn elab_simproc_rewrite_inline(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res
         return unsupported();
     }
     let mut thms = lean_types::lean::meta::sym::simp::theorems::Theorems::from_obj(
-        lean_calls::lean::meta::sym::simp::theorems::INST_INHABITED_THEOREMS
+        slean_sym::lean_globals::lean::meta::sym::simp::theorems::INST_INHABITED_THEOREMS
             .get()
             .clone()
             .into_obj(),

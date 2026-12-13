@@ -44,7 +44,7 @@ pub(super) fn from_expr(m: &mut SimpM<'_>, e: &Expr) -> R<Option<u32>> {
 
 /// `toExpr c` through the compiled `ToExpr Char`.
 pub(super) fn to_expr(c: u32) -> Expr {
-    let inst = lean_calls::lean::to_expr::INST_TO_EXPR_CHAR
+    let inst = slean_data::lean_globals::lean::to_expr::INST_TO_EXPR_CHAR
         .get()
         .to_expr()
         .clone();
@@ -53,7 +53,7 @@ pub(super) fn to_expr(c: u32) -> Expr {
 
 /// `toExpr s` through the compiled `ToExpr String`.
 pub(super) fn string_to_expr(s: &str) -> Expr {
-    let inst = lean_calls::lean::to_expr::INST_TO_EXPR_STRING
+    let inst = slean_data::lean_globals::lean::to_expr::INST_TO_EXPR_STRING
         .get()
         .to_expr()
         .clone();
@@ -61,7 +61,7 @@ pub(super) fn string_to_expr(s: &str) -> Expr {
 }
 
 fn to_expr_u32(v: u32) -> Expr {
-    let inst = lean_calls::lean::to_expr::INST_TO_EXPR_U_INT32
+    let inst = slean_data::lean_globals::lean::to_expr::INST_TO_EXPR_U_INT32
         .get()
         .to_expr()
         .clone();

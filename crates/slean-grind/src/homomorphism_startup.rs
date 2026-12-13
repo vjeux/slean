@@ -33,7 +33,7 @@ fn initial_state() -> Obj {
         Theorems::mk(DiscrTree::<Theorem>::from_obj(empty()))
     });
     let source_types = lean_types::lean_std::data::tree_set::basic::TreeSet::<Name>::from_obj(
-        lean_calls::lean::data::name_map::basic::NAME_SET_EMPTY
+        slean_data::lean_globals::lean::data::name_map::basic::NAME_SET_EMPTY
             .get()
             .clone()
             .into_obj(),
@@ -74,7 +74,7 @@ lean_obj::import! {
 pub fn init_fn_set_methods() -> Result<Obj, lean_types::init::system::io_error::Error> {
     use lean_types::lean::meta::tactic::grind::types::SolverExtension;
     let ext = SolverExtension::<Obj>::cast_ref(
-        lean_calls::lean::meta::tactic::grind::homomorphism::HOM_EXT
+        crate::lean_globals::lean::meta::tactic::grind::homomorphism::HOM_EXT
             .get()
             .as_obj(),
     );

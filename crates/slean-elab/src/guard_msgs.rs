@@ -361,7 +361,7 @@ pub fn run_and_collect_messages(
         crate::command::elab_command_top_level(m, cmd).map(|_| ())
     })?;
     let (messages, tasks) = m.with_state(|s| (s.messages().clone(), s.snapshot_tasks().clone()));
-    let mut snaps = lean_calls::lean::message::EMPTY.get().clone();
+    let mut snaps = slean_data::lean_globals::lean::message::EMPTY.get().clone();
     for t in tasks.iter() {
         let tree =
             lean_types::lean::language::basic::SnapshotTree::from_obj(crate::language::basic::get(
@@ -369,7 +369,7 @@ pub fn run_and_collect_messages(
                     lean_obj::Value::into_obj(t.clone()),
                 ),
             ));
-        let mut log = lean_calls::lean::message::EMPTY.get().clone();
+        let mut log = slean_data::lean_globals::lean::message::EMPTY.get().clone();
         for s in crate::language::basic::get_all(tree).iter() {
             log = slean_data::vocab::message::message_log_append(
                 log,
@@ -447,8 +447,8 @@ pub fn elab_guard_msgs(
         spec.substring(),
     );
     let msgs = run_and_collect_messages(m, cmd)?;
-    let mut to_check = lean_calls::lean::message::EMPTY.get().clone();
-    let mut to_passthrough = lean_calls::lean::message::EMPTY.get().clone();
+    let mut to_check = slean_data::lean_globals::lean::message::EMPTY.get().clone();
+    let mut to_passthrough = slean_data::lean_globals::lean::message::EMPTY.get().clone();
     for msg in slean_data::vocab::message::to_list(&msgs).iter() {
         if msg.is_silent() {
             continue;
@@ -562,7 +562,7 @@ pub fn elab_guard_panic(
         }
     }
     if found_panic {
-        let empty = lean_calls::lean::message::EMPTY.get().clone();
+        let empty = slean_data::lean_globals::lean::message::EMPTY.get().clone();
         m.state().update(|s| s.with_messages(empty));
     } else {
         m.state().update(|s| s.with_messages(msgs));

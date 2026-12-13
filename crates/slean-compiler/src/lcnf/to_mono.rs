@@ -9,7 +9,6 @@ use crate::lcnf::basic::{
 };
 
 use crate::lcnf::mono_types::{name_is1, to_mono_type};
-use lean_calls::lean::compiler::lcnf::types::ANY_EXPR;
 use lean_obj::{LArray, LString, Nat};
 use lean_types::List;
 use lean_types::init::prelude::{Name, NameView};
@@ -604,7 +603,14 @@ impl ToMono {
             vec![Arg::fvar(c.discr().clone())]
         };
         let value = LetValue::r#const(f, List::nil(), LArray::from_vec(args));
-        let decl = Self::let_from_param(m, &p, ANY_EXPR.get().clone(), value);
+        let decl = Self::let_from_param(
+            m,
+            &p,
+            crate::lean_globals::lean::compiler::lcnf::types::ANY_EXPR
+                .get()
+                .clone(),
+            value,
+        );
         let k = self.code(m, &k)?;
         Ok(Code::r#let(decl, k))
     }
@@ -624,7 +630,14 @@ impl ToMono {
             LArray::from_vec(vec![Arg::erased(), Arg::fvar(c.discr().clone())]),
         );
         let binder = crate::lcnf::compiler_m_ports::entries::mk_fresh_binder_name(m, x_name())?;
-        let let_decl = Self::mk_let_decl(m, binder, ANY_EXPR.get().clone(), let_value)?;
+        let let_decl = Self::mk_let_decl(
+            m,
+            binder,
+            crate::lean_globals::lean::compiler::lcnf::types::ANY_EXPR
+                .get()
+                .clone(),
+            let_value,
+        )?;
         let param_type = punit_type();
         let aux_param = crate::lcnf::compiler_m_ports::entries::mk_aux_param(
             m,
@@ -632,8 +645,13 @@ impl ToMono {
             param_type.clone(),
             false,
         )?;
-        let arrow =
-            slean_env::core_m_ops::mk_arrow(m.inner_mut(), param_type, ANY_EXPR.get().clone())?;
+        let arrow = slean_env::core_m_ops::mk_arrow(
+            m.inner_mut(),
+            param_type,
+            crate::lean_globals::lean::compiler::lcnf::types::ANY_EXPR
+                .get()
+                .clone(),
+        )?;
         let ret = Code::r#return(let_decl.fvar_id().clone());
         let decl = FunDecl::mk(
             p.fvar_id().clone(),

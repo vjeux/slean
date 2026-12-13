@@ -5,7 +5,6 @@
 //! `preprocessSyntaxAndResolve`) are slean-env's direct forms (`resolve_name::direct`), run on
 //! the `CoreM` handle.
 
-use lean_calls::lean::reserved_name_action::RESERVED_NAME_ACTIONS_REF;
 use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, LString, Obj, Value};
@@ -30,9 +29,13 @@ pub fn register_reserved_name_action(act: Obj) -> Result<(), IoError> {
             "failed to register reserved name action, this kind of extension can only be registered during initialization",
         )));
     }
-    LeanRef::<Obj>::new(RESERVED_NAME_ACTIONS_REF.get().clone())
-        .expect("reservedNameActionsRef: an IO.Ref")
-        .modify(|a| LArray::<Obj>::from_obj(a).push(act).into_obj());
+    LeanRef::<Obj>::new(
+        crate::lean_globals::lean::reserved_name_action::RESERVED_NAME_ACTIONS_REF
+            .get()
+            .clone(),
+    )
+    .expect("reservedNameActionsRef: an IO.Ref")
+    .modify(|a| LArray::<Obj>::from_obj(a).push(act).into_obj());
     Ok(())
 }
 
@@ -51,9 +54,13 @@ pub fn execute_reserved_name_action(core: &mut CoreM<'_>, name: Name) -> CoreRes
             ))
         },
         |core| {
-            let acts = LeanRef::<Obj>::new(RESERVED_NAME_ACTIONS_REF.get().clone())
-                .expect("reservedNameActionsRef: an IO.Ref")
-                .get();
+            let acts = LeanRef::<Obj>::new(
+                crate::lean_globals::lean::reserved_name_action::RESERVED_NAME_ACTIONS_REF
+                    .get()
+                    .clone(),
+            )
+            .expect("reservedNameActionsRef: an IO.Ref")
+            .get();
             for act in LArray::<Obj>::from_obj(acts).iter() {
                 let handled = Closure::cast_ref(act)
                     .call(core, vec![name.clone().into_obj()])

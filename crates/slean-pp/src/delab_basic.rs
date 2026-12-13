@@ -504,7 +504,7 @@ use lean_types::lean::pretty_printer::delaborator::basic::OmissionReasonApi;
 type R<T> = Result<T, Exception>;
 
 fn delab_failure_idx() -> usize {
-    lean_calls::lean::pretty_printer::delaborator::basic::DELAB_FAILURE_ID
+    crate::lean_globals::lean::pretty_printer::delaborator::basic::DELAB_FAILURE_ID
         .get()
         .idx()
         .to_small()
@@ -514,10 +514,12 @@ fn delab_failure_idx() -> usize {
 /// `failure`: `throw (Exception.internal delabFailureId)`.
 fn failure<T: Value>(_m: &mut DelabM<'_>) -> R<T> {
     Err(Exception::internal(
-        lean_calls::lean::pretty_printer::delaborator::basic::DELAB_FAILURE_ID
+        crate::lean_globals::lean::pretty_printer::delaborator::basic::DELAB_FAILURE_ID
             .get()
             .clone(),
-        lean_calls::lean::data::kv_map::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::data::kv_map::EMPTY
+            .get()
+            .clone(),
     ))
 }
 
@@ -601,7 +603,8 @@ pub fn delab_for(m: &mut DelabM<'_>, k: &Name) -> R<TSyntax> {
         m,
         |m| {
             let vals = slean_env::keyed_decls_attribute::get_values(
-                lean_calls::lean::pretty_printer::delaborator::basic::DELAB_ATTRIBUTE.get(),
+                crate::lean_globals::lean::pretty_printer::delaborator::basic::DELAB_ATTRIBUTE
+                    .get(),
                 env(m),
                 k,
             );
@@ -877,10 +880,11 @@ pub fn with_option_at_curr_pos(
     let ctx = m.ctx().clone();
     let per_pos: TreeMap<Nat, Options> = ctx.options_per_pos().clone();
     let cmp = |a: &Nat, b: &Nat| a.cmp(b);
-    let opts = per_pos
-        .get(cmp, &pos)
-        .cloned()
-        .unwrap_or_else(|| lean_calls::lean::data::options::EMPTY.get().clone());
+    let opts = per_pos.get(cmp, &pos).cloned().unwrap_or_else(|| {
+        slean_data::lean_globals::lean::data::options::EMPTY
+            .get()
+            .clone()
+    });
     let opts = slean_data::data::options::insert(opts, k, v);
     let ctx2 = ctx.with_options_per_pos(per_pos.insert(cmp, pos, opts));
     m.with_ctx(&ctx2, |m| x(m))
@@ -1085,10 +1089,11 @@ pub fn with_mdata_options<T>(m: &mut DelabM<'_>, x: impl FnOnce(&mut DelabM<'_>)
         use lean_types::ProdApi;
         let (k, v) = (kv.fst().clone(), kv.snd().clone());
         if slean_data::data::name::is_prefix_of(&pp, &k) {
-            let opts = per_pos
-                .get(cmp, &pos)
-                .cloned()
-                .unwrap_or_else(|| lean_calls::lean::data::options::EMPTY.get().clone());
+            let opts = per_pos.get(cmp, &pos).cloned().unwrap_or_else(|| {
+                slean_data::lean_globals::lean::data::options::EMPTY
+                    .get()
+                    .clone()
+            });
             per_pos = per_pos.insert(
                 cmp,
                 pos.clone(),

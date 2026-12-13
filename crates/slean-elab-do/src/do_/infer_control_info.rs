@@ -613,7 +613,8 @@ fn of_elem_default(m: &mut TermM<'_>, stx: TSyntax) -> R<ControlInfo> {
     let kind = lean_calls::init::prelude::get_kind(s.clone());
     let env = term_env(m);
     let handlers = slean_env::keyed_decls_attribute::get_entries(
-        lean_calls::lean::elab::r#do::infer_control_info::CONTROL_INFO_ELEM_ATTRIBUTE.get(),
+        crate::lean_globals::lean::elab::r#do::infer_control_info::CONTROL_INFO_ELEM_ATTRIBUTE
+            .get(),
         env,
         &kind,
     );

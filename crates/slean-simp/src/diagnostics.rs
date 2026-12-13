@@ -84,7 +84,9 @@ pub fn mk_simp_diag_summary(
     let threshold = threshold(m);
     let entries = collect_above_threshold(counters, threshold);
     if entries.is_empty() {
-        return Ok(lc::meta::diagnostics::DEFAULT.get().clone());
+        return Ok(slean_meta::lean_globals::lean::meta::diagnostics::DEFAULT
+            .get()
+            .clone());
     }
     let mut data = Vec::new();
     for (thm_id, counter) in &entries {
@@ -92,7 +94,12 @@ pub fn mk_simp_diag_summary(
         let used_msg = match used_counters {
             Some(u) => match PersistentHashMap::<Origin, Nat>::cast_ref(u).find(thm_id) {
                 Some(c) => format!(", succeeded: {c}"),
-                None => format!(" {}", lc::util::trace::CROSS_EMOJI.get().as_str()),
+                None => format!(
+                    " {}",
+                    slean_data::lean_globals::lean::util::trace::CROSS_EMOJI
+                        .get()
+                        .as_str()
+                ),
             },
             None => String::new(),
         };
@@ -108,7 +115,9 @@ pub fn mk_simp_diag_summary(
 /// `mkTheoremsWithBadKeySummary thms`.
 fn mk_theorems_with_bad_key_summary(m: &mut MetaM<'_>, thms: &[SimpTheorem]) -> R<DiagSummary> {
     if thms.is_empty() {
-        return Ok(lc::meta::diagnostics::DEFAULT.get().clone());
+        return Ok(slean_meta::lean_globals::lean::meta::diagnostics::DEFAULT
+            .get()
+            .clone());
     }
     let mut data = Vec::new();
     for thm in thms {

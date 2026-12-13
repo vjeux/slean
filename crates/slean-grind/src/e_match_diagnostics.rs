@@ -233,7 +233,7 @@ fn mk_cost_messages(
     }
     let limit = opt_nat(
         m,
-        lean_calls::lean::meta::tactic::grind::types::COST_THRESHOLD.get(),
+        crate::lean_globals::lean::meta::tactic::grind::types::COST_THRESHOLD.get(),
     ) as f64;
     let nodes: Vec<(EMatchDiagNode, usize)> = g
         .to_list()
@@ -281,7 +281,7 @@ fn mk_cost_messages(
 fn mk_branching_messages(m: &mut MetaM<'_>, g: &Graph, costs: &[f64]) -> Res<Option<MessageData>> {
     let limit = opt_nat(
         m,
-        lean_calls::lean::meta::tactic::grind::types::BRANCH_THRESHOLD.get(),
+        crate::lean_globals::lean::meta::tactic::grind::types::BRANCH_THRESHOLD.get(),
     );
     let nodes: Vec<(EMatchDiagNode, usize)> = g
         .to_list()

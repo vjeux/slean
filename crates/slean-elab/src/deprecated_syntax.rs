@@ -64,9 +64,7 @@ fn to_array(es: Obj) -> Obj {
 /// through `lean_obj::Shared`, as everything an initFn stores in a global table.
 pub fn init_fn_deprecated_syntax_ext() -> Result<Obj, lean_types::init::system::io_error::Error> {
     use lean_obj::closure::Closure;
-    use lean_types::lean::env_extension::{
-        SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
-    };
+    use lean_types::lean::env_extension::SimplePersistentEnvExtensionDescrApi as _;
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     let add_entry_fn = Closure::from_fn(2, |mut args| {
         let e = args.pop().expect("two arguments");
@@ -100,7 +98,7 @@ fn state(env: LeanEnvironment) -> Obj {
     use lean_types::lean::environment::{
         EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _,
     };
-    let ext = lean_calls::lean::elab::deprecated_syntax::DEPRECATED_SYNTAX_EXT.get();
+    let ext = crate::lean_globals::lean::elab::deprecated_syntax::DEPRECATED_SYNTAX_EXT.get();
     let mode = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext)
         .to_env_extension()
         .async_mode()

@@ -100,7 +100,7 @@ pub fn read_response_as(
             _ => {
                 let j = Json::from_obj(
                     lean_obj::closure::Closure::cast_ref(
-                        lean_calls::lean::data::json_rpc::INST_TO_JSON_MESSAGE
+                        crate::lean_globals::lean::data::json_rpc::INST_TO_JSON_MESSAGE
                             .get()
                             .as_obj(),
                     )
@@ -117,7 +117,7 @@ pub fn read_response_as(
 /// `Ipc.waitForExit`: the server's exit code.
 pub fn wait_for_exit(child: &Child) -> IoResult<u32> {
     lean_calls::init::system::io::child_wait(
-        lean_calls::lean::data::lsp::ipc::IPC_STDIO_CONFIG.get(),
+        crate::lean_globals::lean::data::lsp::ipc::IPC_STDIO_CONFIG.get(),
         child,
     )
 }
@@ -271,7 +271,7 @@ pub fn collect_diagnostics(
     child: &Child,
 ) -> IoResult<LOpt<Notification<PublishDiagnosticsParams>>> {
     write_typed_request(
-        lean_calls::lean::data::lsp::extra::INST_TO_JSON_WAIT_FOR_DIAGNOSTICS_PARAMS
+        crate::lean_globals::lean::data::lsp::extra::INST_TO_JSON_WAIT_FOR_DIAGNOSTICS_PARAMS
             .get()
             .clone()
             .into_obj(),
@@ -322,13 +322,13 @@ pub fn collect_diagnostics_loop(
                 };
                 // `fromJson? (toJson param)`.
                 let j = lean_obj::closure::Closure::cast_ref(
-                    lean_calls::lean::data::json::from_to_json::basic::INST_TO_JSON_STRUCTURED
+                    crate::lean_globals::lean::data::json::from_to_json::basic::INST_TO_JSON_STRUCTURED
                         .get()
                         .as_obj(),
                 )
                 .apply1(param.clone().into_obj());
                 let r = lean_obj::closure::Closure::cast_ref(
-                    lean_calls::lean::data::lsp::diagnostics::INST_FROM_JSON_PUBLISH_DIAGNOSTICS_PARAMS
+                    crate::lean_globals::lean::data::lsp::diagnostics::INST_FROM_JSON_PUBLISH_DIAGNOSTICS_PARAMS
                         .get()
                         .as_obj(),
                 )
@@ -381,7 +381,7 @@ pub fn wait_for_i_leans(
     child: &Child,
 ) -> IoResult<Obj> {
     write_typed_request(
-        lean_calls::lean::data::lsp::extra::INST_TO_JSON_WAIT_FOR_I_LEANS_PARAMS
+        crate::lean_globals::lean::data::lsp::extra::INST_TO_JSON_WAIT_FOR_I_LEANS_PARAMS
             .get()
             .clone()
             .into_obj(),
@@ -396,7 +396,7 @@ pub fn wait_for_i_leans(
 /// `Ipc.waitForWatchdogILeans waitForILeansId`.
 pub fn wait_for_watchdog_i_leans(wait_for_i_leans_id: RequestID, child: &Child) -> IoResult<Obj> {
     write_typed_request(
-        lean_calls::lean::data::lsp::extra::INST_TO_JSON_WAIT_FOR_I_LEANS_PARAMS
+        crate::lean_globals::lean::data::lsp::extra::INST_TO_JSON_WAIT_FOR_I_LEANS_PARAMS
             .get()
             .clone()
             .into_obj(),
@@ -415,9 +415,8 @@ fn prepare_call_hierarchy(
     pos: LspPosition,
     child: &Child,
 ) -> IoResult<LArray<CallHierarchyItem>> {
-    use lean_calls::lean::data::lsp::language_features as lf;
     write_typed_request(
-        lf::INST_TO_JSON_CALL_HIERARCHY_PREPARE_PARAMS
+        crate::lean_globals::lean::data::lsp::language_features::INST_TO_JSON_CALL_HIERARCHY_PREPARE_PARAMS
             .get()
             .clone()
             .into_obj(),
@@ -432,7 +431,7 @@ fn prepare_call_hierarchy(
     let r = read_response_as(
         num_id(request_no),
         option_array_inst(
-            lf::INST_FROM_JSON_CALL_HIERARCHY_ITEM
+            crate::lean_globals::lean::data::lsp::language_features::INST_FROM_JSON_CALL_HIERARCHY_ITEM
                 .get()
                 .clone()
                 .into_obj(),
@@ -478,7 +477,6 @@ pub fn expand_incoming_call_hierarchy_go(
     visited: TreeSet<LString>,
     child: &Child,
 ) -> IoResult<lean_types::Prod<CallHierarchy, Nat>> {
-    use lean_calls::lean::data::lsp::language_features as lf;
     if string_set_contains(&visited, item.name()) {
         return Ok(lean_types::Prod::new(
             CallHierarchy::mk(item, LArray::new(), LArray::new()),
@@ -486,7 +484,7 @@ pub fn expand_incoming_call_hierarchy_go(
         ));
     }
     write_typed_request(
-        lf::INST_TO_JSON_CALL_HIERARCHY_INCOMING_CALLS_PARAMS
+        crate::lean_globals::lean::data::lsp::language_features::INST_TO_JSON_CALL_HIERARCHY_INCOMING_CALLS_PARAMS
             .get()
             .clone()
             .into_obj(),
@@ -498,7 +496,7 @@ pub fn expand_incoming_call_hierarchy_go(
     let r = read_response_as(
         num_id(&request_no),
         option_array_inst(
-            lf::INST_FROM_JSON_CALL_HIERARCHY_INCOMING_CALL
+            crate::lean_globals::lean::data::lsp::language_features::INST_FROM_JSON_CALL_HIERARCHY_INCOMING_CALL
                 .get()
                 .clone()
                 .into_obj(),
@@ -561,7 +559,6 @@ pub fn expand_outgoing_call_hierarchy_go(
     visited: TreeSet<LString>,
     child: &Child,
 ) -> IoResult<lean_types::Prod<CallHierarchy, Nat>> {
-    use lean_calls::lean::data::lsp::language_features as lf;
     if string_set_contains(&visited, item.name()) {
         return Ok(lean_types::Prod::new(
             CallHierarchy::mk(item, LArray::new(), LArray::new()),
@@ -569,7 +566,7 @@ pub fn expand_outgoing_call_hierarchy_go(
         ));
     }
     write_typed_request(
-        lf::INST_TO_JSON_CALL_HIERARCHY_OUTGOING_CALLS_PARAMS
+        crate::lean_globals::lean::data::lsp::language_features::INST_TO_JSON_CALL_HIERARCHY_OUTGOING_CALLS_PARAMS
             .get()
             .clone()
             .into_obj(),
@@ -581,7 +578,7 @@ pub fn expand_outgoing_call_hierarchy_go(
     let r = read_response_as(
         num_id(&request_no),
         option_array_inst(
-            lf::INST_FROM_JSON_CALL_HIERARCHY_OUTGOING_CALL
+            crate::lean_globals::lean::data::lsp::language_features::INST_FROM_JSON_CALL_HIERARCHY_OUTGOING_CALL
                 .get()
                 .clone()
                 .into_obj(),
@@ -616,9 +613,8 @@ fn prepare_module_hierarchy(
     uri: LString,
     child: &Child,
 ) -> IoResult<Option<LeanImport>> {
-    use lean_calls::lean::data::lsp::extra as ex;
     write_typed_request(
-        ex::INST_TO_JSON_LEAN_PREPARE_MODULE_HIERARCHY_PARAMS
+        crate::lean_globals::lean::data::lsp::extra::INST_TO_JSON_LEAN_PREPARE_MODULE_HIERARCHY_PARAMS
             .get()
             .clone()
             .into_obj(),
@@ -628,7 +624,11 @@ fn prepare_module_hierarchy(
         child,
     )?;
     let inst = crate::data::json_from_to::inst_from_json_option(::lean_obj::Value::from_obj(
-        ::lean_obj::Value::into_obj(ex::INST_FROM_JSON_LEAN_MODULE.get().clone()),
+        ::lean_obj::Value::into_obj(
+            crate::lean_globals::lean::data::lsp::extra::INST_FROM_JSON_LEAN_MODULE
+                .get()
+                .clone(),
+        ),
     ));
     let r = read_response_as(
         num_id(request_no),
@@ -670,7 +670,7 @@ fn expand_module_hierarchy_go(
     )?;
     let inst = crate::data::json_from_to::inst_from_json_array(::lean_obj::Value::from_obj(
         ::lean_obj::Value::into_obj(
-            lean_calls::lean::data::lsp::extra::INST_FROM_JSON_LEAN_IMPORT
+            crate::lean_globals::lean::data::lsp::extra::INST_FROM_JSON_LEAN_IMPORT
                 .get()
                 .clone(),
         ),
@@ -720,7 +720,7 @@ pub fn expand_module_hierarchy_imports_go(
 ) -> IoResult<lean_types::Prod<ModuleHierarchy, Nat>> {
     expand_module_hierarchy_go(
         "$/lean/moduleHierarchy/imports",
-        lean_calls::lean::data::lsp::extra::INST_TO_JSON_LEAN_MODULE_HIERARCHY_IMPORTS_PARAMS
+        crate::lean_globals::lean::data::lsp::extra::INST_TO_JSON_LEAN_MODULE_HIERARCHY_IMPORTS_PARAMS
             .get()
             .clone()
             .into_obj(),
@@ -741,7 +741,7 @@ pub fn expand_module_hierarchy_imported_by_go(
 ) -> IoResult<lean_types::Prod<ModuleHierarchy, Nat>> {
     expand_module_hierarchy_go(
         "$/lean/moduleHierarchy/importedBy",
-        lean_calls::lean::data::lsp::extra::INST_TO_JSON_LEAN_MODULE_HIERARCHY_IMPORTED_BY_PARAMS
+        crate::lean_globals::lean::data::lsp::extra::INST_TO_JSON_LEAN_MODULE_HIERARCHY_IMPORTED_BY_PARAMS
             .get()
             .clone()
             .into_obj(),
@@ -793,7 +793,7 @@ pub fn expand_module_hierarchy_imported_by(
 pub fn run_with(lean: LString, args: LArray<LString>, test: Obj) -> IoResult<Obj> {
     use lean_types::init::system::io::{SpawnArgs, SpawnArgsApi as _};
     let spawn_args = SpawnArgs::mk(
-        lean_calls::lean::data::lsp::ipc::IPC_STDIO_CONFIG
+        crate::lean_globals::lean::data::lsp::ipc::IPC_STDIO_CONFIG
             .get()
             .clone(),
         lean,

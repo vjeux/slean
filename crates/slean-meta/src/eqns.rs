@@ -282,7 +282,7 @@ fn get_eqns_for_core(m: &mut MetaM<'_>, decl_name: &Name) -> R<Option<Vec<Name>>
             if let Some(eqs) = already_generated_q(m, decl_name)? {
                 return Ok(Some(eqs));
             }
-            for f in registered_fns(lc::meta::eqns::GET_EQNS_FNS_REF.get()) {
+            for f in registered_fns(crate::lean_globals::lean::meta::eqns::GET_EQNS_FNS_REF.get()) {
                 let r: lean_types::Option<LArray<Name>> =
                     Value::from_obj(call_getter(m, &f, decl_name)?);
                 if let Some(r) = r.get().cloned() {
@@ -348,7 +348,9 @@ pub fn get_unfold_eqn_for_q(m: &mut MetaM<'_>, decl_name: &Name, non_rec: bool) 
                         m.core_mut(),
                         decl_name.clone(),
                     )? {
-                        for f in registered_fns(lc::meta::eqns::GET_UNFOLD_EQN_FNS_REF.get()) {
+                        for f in registered_fns(
+                            crate::lean_globals::lean::meta::eqns::GET_UNFOLD_EQN_FNS_REF.get(),
+                        ) {
                             let r: lean_types::Option<Name> =
                                 Value::from_obj(call_getter(m, &f, decl_name)?);
                             if let Some(r) = r.get().cloned() {
@@ -390,9 +392,9 @@ use lean_types::lean::meta::eqns::EqnsExtState;
 use slean_core::rt::core_m::{CoreM, CoreOps as _, CoreResult};
 
 fn eqns_ext_state(env: &Environment) -> EqnsExtState {
-    let ext = lc::meta::eqns::EQNS_EXT.get();
+    let ext = crate::lean_globals::lean::meta::eqns::EQNS_EXT.get();
     slean_core::rt::compat::env_ext_get_state_unsafe(
-        lc::meta::eqns::INST_INHABITED_EQNS_EXT_STATE.get(),
+        crate::lean_globals::lean::meta::eqns::INST_INHABITED_EQNS_EXT_STATE.get(),
         ext,
         env.clone(),
         ext.async_mode(),
@@ -454,7 +456,9 @@ pub fn register_eqn_thms(core: &mut CoreM<'_>, decl_name: &Name, eq_thms: &[Name
         }
         EqnsExtState::mk(m.into_obj()).into_obj()
     });
-    let ext = lc::meta::eqns::EQNS_EXT.get().clone();
+    let ext = crate::lean_globals::lean::meta::eqns::EQNS_EXT
+        .get()
+        .clone();
     core.modify_env(|env| {
         slean_core::rt::compat::env_ext_modify_state(
             ext.clone(),
@@ -524,7 +528,7 @@ fn with_options_meta<T>(
 /// `eqnAffectingOptions`.
 fn eqn_affecting_options()
 -> &'static LArray<lean_types::lean::data::options::Option<lean_types::Boxed<bool>>> {
-    lc::meta::eqns::EQN_AFFECTING_OPTIONS.get()
+    crate::lean_globals::lean::meta::eqns::EQN_AFFECTING_OPTIONS.get()
 }
 
 /// `withEqnOptions declName act`: `act` with the equation-affecting options reset to their
@@ -537,7 +541,7 @@ pub fn with_eqn_options_ported<T>(
 ) -> R<T> {
     use lean_types::lean::env_extension::MapDeclarationExtensionApi as _;
     use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
-    let ext = lc::meta::eqns::EQN_OPTIONS_EXT.get();
+    let ext = crate::lean_globals::lean::meta::eqns::EQN_OPTIONS_EXT.get();
     let async_mode = ext
         .to_persistent_env_extension()
         .to_env_extension()
@@ -594,7 +598,9 @@ pub fn save_eqn_affecting_options(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> 
         let msg = slean_core::m!("saving equation-affecting options for ", decl_name.clone());
         slean_core::rt::trace::add_trace(m, C_ELAB_DEFINITION_EQNS.get(), msg)?;
     }
-    let ext = lc::meta::eqns::EQN_OPTIONS_EXT.get().clone();
+    let ext = crate::lean_globals::lean::meta::eqns::EQN_OPTIONS_EXT
+        .get()
+        .clone();
     let name = decl_name.clone();
     let values = LArray::from_vec(non_defaults);
     crate::imports::meta_modify_env(m, |env| {
@@ -628,14 +634,17 @@ pub mod exports {
     pub fn register_get_eqns_fn(
         f: lean_obj::Obj,
     ) -> Result<(), lean_types::init::system::io_error::Error> {
-        register_getter(lean_calls::lean::meta::eqns::GET_EQNS_FNS_REF.get(), f)
+        register_getter(
+            crate::lean_globals::lean::meta::eqns::GET_EQNS_FNS_REF.get(),
+            f,
+        )
     }
     /// `registerGetUnfoldEqnFn f`: as `registerGetEqnsFn`, for the unfold-theorem getters.
     pub fn register_get_unfold_eqn_fn(
         f: lean_obj::Obj,
     ) -> Result<(), lean_types::init::system::io_error::Error> {
         register_getter(
-            lean_calls::lean::meta::eqns::GET_UNFOLD_EQN_FNS_REF.get(),
+            crate::lean_globals::lean::meta::eqns::GET_UNFOLD_EQN_FNS_REF.get(),
             f,
         )
     }

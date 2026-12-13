@@ -145,7 +145,9 @@ pub fn get_simp_unfold_context(
         config,
         LArray::new(),
         congr,
-        lean_calls::lean::data::options::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::data::options::EMPTY
+            .get()
+            .clone(),
     )
 }
 
@@ -240,7 +242,7 @@ pub fn unfold(
                 Some(unfold_imports::pre_pap(unfold_thm.clone()).into_obj()),
                 None,
             );
-            let stats = lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
+            let stats = slean_simp::lean_globals::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
                 .get()
                 .clone();
             let r = slean_simp::main::exports::main(m, e, ctx, stats, methods)?;

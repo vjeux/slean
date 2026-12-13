@@ -204,7 +204,7 @@ type IoError = lean_types::init::system::io_error::Error;
 
 fn option_decls_ref() -> lean_obj::monad::LeanRef<Obj> {
     lean_obj::monad::LeanRef::new(
-        lean_calls::lean::data::options::OPTION_DECLS_REF
+        crate::lean_globals::lean::data::options::OPTION_DECLS_REF
             .get()
             .clone(),
     )
@@ -611,7 +611,7 @@ pub mod generic {
         let with_options = with_options.into_obj();
         static SET_IN_PATTERN: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
             in_pattern_lam_0_pap(
-                lean_calls::lean::data::kv_map::INST_VALUE_BOOL
+                crate::lean_globals::lean::data::kv_map::INST_VALUE_BOOL
                     .get()
                     .clone()
                     .into_obj(),

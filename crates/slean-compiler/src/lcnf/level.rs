@@ -233,7 +233,7 @@ fn empty_state() -> CState {
     // `instance : Inhabited State := ⟨{}⟩` (an `Inhabited` is its `default`).
     CState::from_obj(
         lean_obj::Value::as_obj(
-            lean_calls::lean::util::collect_level_params::INST_INHABITED_STATE.get(),
+            slean_data::lean_globals::lean::util::collect_level_params::INST_INHABITED_STATE.get(),
         )
         .clone(),
     )

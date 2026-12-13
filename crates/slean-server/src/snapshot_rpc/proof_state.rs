@@ -248,7 +248,9 @@ pub fn capture(
             let ci: ContextInfo = ci.with_to_command_context_info(cci);
             (
                 ci,
-                lean_calls::lean::local_context::EMPTY.get().clone(),
+                slean_data::lean_globals::lean::local_context::EMPTY
+                    .get()
+                    .clone(),
                 Target::Goals(Shared::new(goals)),
             )
         }
@@ -368,7 +370,7 @@ pub fn capture(
     let info = core_state.info_state().clone().with_enabled(false);
     let core_state = core_state
         .with_info_state(info)
-        .with_messages(lean_calls::lean::message::EMPTY.get().clone());
+        .with_messages(slean_data::lean_globals::lean::message::EMPTY.get().clone());
     let cold = c.core_ctx.get().to_cold().clone();
     let cold = cold
         .with_file_name(LString::new("<snapshot>"))
@@ -385,7 +387,7 @@ pub fn capture(
         meta_state: c.meta_state,
         term_ctx: Shared::new(term_ctx),
         term_state: Shared::new(
-            lean_calls::lean::elab::term::term_elab_m::INST_INHABITED_STATE_DEFAULT
+            slean_elab::lean_globals::lean::elab::term::term_elab_m::INST_INHABITED_STATE_DEFAULT
                 .get()
                 .clone(),
         ),
@@ -636,7 +638,7 @@ fn kernel_check(
         return Ok(None);
     }
     let s0 = lean_types::lean::util::collect_level_params::State::from_obj(
-        lean_calls::lean::util::collect_level_params::INST_INHABITED_STATE
+        slean_data::lean_globals::lean::util::collect_level_params::INST_INHABITED_STATE
             .get()
             .clone()
             .into_obj(),
@@ -1039,22 +1041,23 @@ pub fn run_candidate(
                 out.error = Some(reason);
             }
         } else if opts.keep_child {
-            child = Some(ProofState {
-                core_ctx: parent.core_ctx.clone(),
-                core_state: Shared::new(
-                    core_state.with_messages(lean_calls::lean::message::EMPTY.get().clone()),
-                ),
-                meta_ctx: parent.meta_ctx.clone(),
-                meta_state: Shared::new(meta_state),
-                term_ctx: parent.term_ctx.clone(),
-                term_state: Shared::new(term_state),
-                goals: Shared::new(remaining),
-                guard: parent.guard.clone(),
-                goals_pp: s.remaining_pp,
-                depth: parent.depth + 1,
-                version: parent.version,
-                hole_kind: parent.hole_kind,
-            });
+            child =
+                Some(ProofState {
+                    core_ctx: parent.core_ctx.clone(),
+                    core_state: Shared::new(core_state.with_messages(
+                        slean_data::lean_globals::lean::message::EMPTY.get().clone(),
+                    )),
+                    meta_ctx: parent.meta_ctx.clone(),
+                    meta_state: Shared::new(meta_state),
+                    term_ctx: parent.term_ctx.clone(),
+                    term_state: Shared::new(term_state),
+                    goals: Shared::new(remaining),
+                    guard: parent.guard.clone(),
+                    goals_pp: s.remaining_pp,
+                    depth: parent.depth + 1,
+                    version: parent.version,
+                    hole_kind: parent.hole_kind,
+                });
         }
     }
     out.elapsed_ms = ms(started.elapsed());

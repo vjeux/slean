@@ -100,7 +100,9 @@ fn app_n(f: Expr, args: &[Expr]) -> Expr {
 }
 
 fn rfl_true() -> Expr {
-    lean_calls::lean::expr::EAGER_REFL_BOOL_TRUE.get().clone()
+    slean_data::lean_globals::lean::expr::EAGER_REFL_BOOL_TRUE
+        .get()
+        .clone()
 }
 
 /// `toExpr (k : Int)`.
@@ -1450,7 +1452,7 @@ fn mk_context(m: &mut LinearProofM<'_>, h: Expr) -> Res<Expr> {
         .clone();
     let vars = vars_at(&all, &vars2)?;
     let vd = HashMap::<Nat, Expr>::cast_ref(&var_decls);
-    let default = lean_calls::lean::expr::INST_INHABITED_EXPR
+    let default = slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR
         .get()
         .default()
         .clone();

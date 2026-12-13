@@ -58,7 +58,8 @@ pub fn pp_struct_q(m: &mut MetaM<'_>, goal: &Goal, s: &Struct) -> Res<Option<Mes
 /// `pp? goal`: linarith's diagnostics, one node per structure with a model (alone, or under a
 /// `Linarith` node).
 pub fn pp_q(m: &mut MetaM<'_>, goal: &Goal) -> Res<Option<MessageData>> {
-    let ext = lean_calls::lean::meta::tactic::grind::arith::linear::types::LINEAR_EXT.get();
+    let ext =
+        crate::lean_globals::lean::meta::tactic::grind::arith::linear::types::LINEAR_EXT.get();
     // `linearExt.getStateCore goal`: `goal.sstates[ext.id]!`.
     let Some(st) = ext
         .id()

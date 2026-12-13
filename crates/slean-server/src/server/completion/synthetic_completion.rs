@@ -747,7 +747,9 @@ pub fn find_synthetic_field_completion_q(
     ) {
         return None;
     }
-    let lctx = lean_calls::lean::local_context::EMPTY.get().clone();
+    let lctx = slean_data::lean_globals::lean::local_context::EMPTY
+        .get()
+        .clone();
     Some(ContextualizedCompletionInfo::mk(
         HoverInfo::after(),
         ctx,

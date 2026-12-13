@@ -129,7 +129,7 @@ pub fn add_pre_defs_from_unary(
     let first_name = match pre_defs.get(0) {
         Some(p) => p.decl_name().clone(),
         None => {
-            let d = lean_calls::lean::elab::pre_definition::basic::DEFAULT
+            let d = crate::lean_globals::lean::elab::pre_definition::basic::DEFAULT
                 .get()
                 .clone();
             let none = lean_types::init::prelude::Inhabited::mk(d);

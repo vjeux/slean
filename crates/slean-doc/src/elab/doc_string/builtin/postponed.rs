@@ -4,7 +4,6 @@
 //! The handler extension, the `deferred_doc_check` attributes and `getHandler` (an `evalConst`)
 //! stay compiled.
 
-use lean_calls::lean::elab::doc_string::builtin::postponed as c;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
@@ -30,8 +29,12 @@ pub fn add_builtin_handler(
     key: Name,
     r#impl: Obj,
 ) -> Result<(), lean_types::init::system::io_error::Error> {
-    let r = lean_obj::monad::LeanRef::<Obj>::new(c::BUILTIN_HANDLERS.get().clone())
-        .expect("builtinHandlers is an IO.Ref");
+    let r = lean_obj::monad::LeanRef::<Obj>::new(
+        crate::lean_globals::lean::elab::doc_string::builtin::postponed::BUILTIN_HANDLERS
+            .get()
+            .clone(),
+    )
+    .expect("builtinHandlers is an IO.Ref");
     r.modify(|m| {
         lean_containers::tree_map::raw::insert(
             &|a: &Obj, b: &Obj| {
@@ -71,7 +74,7 @@ fn deferred_check_ext() -> &'static lean_types::lean::environment::PersistentEnv
     DeferredCheck,
     LArray<DeferredCheck>,
 > {
-    lean_calls::lean::doc_string::deferred_check::DEFERRED_CHECK_EXT.get()
+    crate::lean_globals::lean::doc_string::deferred_check::DEFERRED_CHECK_EXT.get()
 }
 
 /// `inPackage mod`.
@@ -137,7 +140,8 @@ pub fn run(
     // `handlerExt.getState env` (a `SimplePersistentEnvExtension`'s state, a `NameMap Name`).
     let handlers: Obj = {
         use lean_types::lean::environment::PersistentEnvExtension;
-        let ext = c::HANDLER_EXT.get();
+        let ext =
+            crate::lean_globals::lean::elab::doc_string::builtin::postponed::HANDLER_EXT.get();
         let async_mode = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext)
             .to_env_extension()
             .async_mode()
@@ -151,9 +155,13 @@ pub fn run(
             Name::anonymous(),
         )
     };
-    let builtins = lean_obj::monad::LeanRef::<Obj>::new(c::BUILTIN_HANDLERS.get().clone())
-        .expect("builtinHandlers is an IO.Ref")
-        .get();
+    let builtins = lean_obj::monad::LeanRef::<Obj>::new(
+        crate::lean_globals::lean::elab::doc_string::builtin::postponed::BUILTIN_HANDLERS
+            .get()
+            .clone(),
+    )
+    .expect("builtinHandlers is an IO.Ref")
+    .get();
     let header = slean_env::environment::header(&env);
     let mut module_names = lean_containers::tree_map::raw::empty();
     for n in lean_types::compat::env_header_module_names(&header).iter() {

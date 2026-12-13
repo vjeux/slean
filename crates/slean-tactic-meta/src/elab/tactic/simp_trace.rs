@@ -146,7 +146,7 @@ fn dsimp_location_prime_go(
         simprocs.clone(),
         simplify_target,
         LArray::from_vec(fvar_ids_to_simp.to_vec()),
-        lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
+        slean_simp::lean_globals::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
             .get()
             .clone(),
     )?;
@@ -437,7 +437,7 @@ fn add_suggestion_at(t: &mut TacticM<'_>, tk: &Syntax, stx: &TSyntax) -> TacticR
         &lean_obj::LString::new("Try this:"),
         lean_types::Option::none(),
         lean_types::lean::meta::hint::DiffGranularity::None,
-        lean_calls::lean::message::NIL.get().clone(),
+        slean_data::lean_globals::lean::message::NIL.get().clone(),
     )
 }
 
@@ -538,9 +538,10 @@ fn eval_simp_all_trace_body(
         r.ctx().clone()
     };
     let g = slean_tactic::elab::tactic::basic::get_main_goal(t)?;
-    let empty = lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
-        .get()
-        .clone();
+    let empty =
+        slean_simp::lean_globals::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
+            .get()
+            .clone();
     let (result, stats) =
         slean_simp::simp_all::simp_all(meta(t), g, ctx, r.simprocs().clone(), &empty)?;
     match result {

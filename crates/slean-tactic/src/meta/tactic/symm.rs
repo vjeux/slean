@@ -35,8 +35,11 @@ pub fn get_symm_lems(m: &mut MetaM<'_>, tgt: &Expr) -> MetaResult<Vec<Name>> {
         );
         return throw_error(m, msg);
     };
-    let ext: ScopedEnvExtension<lean_obj::Obj, lean_obj::Obj, Tree> =
-        ScopedEnvExtension::from_obj(lean_calls::lean::meta::tactic::symm::SYMM_EXT.get().clone());
+    let ext: ScopedEnvExtension<lean_obj::Obj, lean_obj::Obj, Tree> = ScopedEnvExtension::from_obj(
+        crate::lean_globals::lean::meta::tactic::symm::SYMM_EXT
+            .get()
+            .clone(),
+    );
     let inh = lean_calls::lean::meta::discr_tree::basic::inst_inhabited::<Name>();
     let async_mode = ext.ext().to_env_extension().async_mode();
     let tree: Tree =

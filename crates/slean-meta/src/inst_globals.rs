@@ -13,7 +13,6 @@
 
 use crate::basic::{MetaM, MetaOps as _};
 use crate::imports::MetaResult;
-use lean_calls::lean as lc;
 use lean_obj::closure::Closure;
 use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::init::data::format::basic::{Format, FormatApi as _};
@@ -521,7 +520,9 @@ mod meta_m_paps {
 /// `pure` and `bind` the exported `_lam_0`/`_lam_1`.
 pub fn inst_monad_meta_m() -> lean_types::init::prelude::Monad<Obj> {
     use lean_types::init::prelude::{Applicative, ApplicativeApi as _, Monad, MonadApi as _};
-    let core = lc::core_m::INST_MONAD_CORE_M.get().clone();
+    let core = slean_env::lean_globals::lean::core_m::INST_MONAD_CORE_M
+        .get()
+        .clone();
     let inner = lean_calls::init::control::state_ref::inst_monad(core);
     let i = lean_calls::init::prelude::reader_t_inst_monad(inner);
     let app: Applicative<Obj> = i.to_applicative().clone();
@@ -538,7 +539,9 @@ pub fn inst_monad_meta_m() -> lean_types::init::prelude::Monad<Obj> {
 /// (`instMonadOptionsOfMonadLift`) from CoreM's, through StateRefT's and ReaderT's `MonadLift`.
 pub fn monad_options_meta_m() -> lean_types::lean::data::options::MonadOptions<Obj> {
     let erased = || Obj::boxed(0);
-    let core = lc::core_m::INST_MONAD_OPTIONS_CORE_M.get().clone();
+    let core = slean_env::lean_globals::lean::core_m::INST_MONAD_OPTIONS_CORE_M
+        .get()
+        .clone();
     let lift1 = lean_types::init::prelude::MonadLift::from_obj(
         meta_m_paps::state_ref_t_lift(erased(), erased(), erased()).into_obj(),
     );
@@ -552,7 +555,9 @@ pub fn monad_options_meta_m() -> lean_types::lean::data::options::MonadOptions<O
 /// from CoreM's, through StateRefT's and ReaderT's `MonadLift`.
 pub fn monad_log_meta_m() -> lean_types::lean::log::MonadLog<Obj> {
     let erased = || Obj::boxed(0);
-    let core = lc::core_m::INST_MONAD_LOG_CORE_M.get().clone();
+    let core = slean_env::lean_globals::lean::core_m::INST_MONAD_LOG_CORE_M
+        .get()
+        .clone();
     let lift1 = lean_types::init::prelude::MonadLift::from_obj(
         meta_m_paps::state_ref_t_lift(erased(), erased(), erased()).into_obj(),
     );

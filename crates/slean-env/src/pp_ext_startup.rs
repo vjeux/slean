@@ -40,7 +40,9 @@ pub fn init_fn_pp_fns_ref() -> Result<lean_obj::Obj, lean_types::init::system::i
 pub fn init_fn_pp_ext() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_obj::Value as _;
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
-    let r = lean_calls::lean::util::pp_ext::PP_FNS_REF.get().clone();
+    let r = crate::lean_globals::lean::util::pp_ext::PP_FNS_REF
+        .get()
+        .clone();
     crate::environment::register_env_extension(
         lean_obj::Shared::new(pp_ext_mk_initial(r).into_obj()).into_inner(),
         <lean_types::Option<lean_obj::Obj> as lean_types::OptionApi<lean_obj::Obj>>::none(),

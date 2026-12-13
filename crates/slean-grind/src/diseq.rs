@@ -129,7 +129,7 @@ pub fn entry_get_diseq_for_q(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<lean_ty
 static DUMMY_EQ: lean_obj::LeanLazy<Expr> = lean_obj::LeanLazy::new(|| {
     use lean_types::init::prelude::InhabitedApi;
     use lean_types::lean::level::Level;
-    let default = lean_calls::lean::expr::INST_INHABITED_EXPR
+    let default = slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR
         .get()
         .default()
         .clone();

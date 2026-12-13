@@ -43,7 +43,7 @@ fn determine_solver(c: &mut CoreM<'_>) -> Res<FilePath> {
     let opts = slean_env::core_m_ops::checked_options(c.ctx());
     let option = sat_solver_option(
         &opts,
-        lean_calls::lean::meta::tactic::bv_decide::attr::SOLVER.get(),
+        crate::lean_globals::lean::meta::tactic::bv_decide::attr::SOLVER.get(),
     );
     if !option.as_str().is_empty() {
         return Ok(FilePath::mk(option));

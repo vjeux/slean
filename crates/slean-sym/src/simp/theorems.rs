@@ -605,7 +605,7 @@ pub fn sym_simp_extension_get_theorems(
     use lean_types::lean::scoped_env_extension::{ScopedEnvExtension, ScopedEnvExtensionApi as _};
     let ext: ScopedEnvExtension<Theorem, Theorem, Theorems> =
         ScopedEnvExtension::from_obj(ext.clone());
-    let inh = lean_calls::lean::meta::sym::simp::theorems::INST_INHABITED_THEOREMS
+    let inh = crate::lean_globals::lean::meta::sym::simp::theorems::INST_INHABITED_THEOREMS
         .get()
         .clone();
     let mode = ext.ext().to_env_extension().async_mode().clone();
@@ -628,7 +628,8 @@ pub fn get_sym_simp_extension_q(
     let map: lean_types::lean_std::data::hash_map::basic::HashMap<Name, Obj> =
         lean_obj::Value::from_obj(lean_calls::init::system::st::r_ref_get_::<Obj, Obj>(
             lean_types::init::system::st::Ref::cast_ref(
-                lean_calls::lean::meta::sym::simp::theorems::SYM_SIMP_EXTENSION_MAP_REF.get(),
+                crate::lean_globals::lean::meta::sym::simp::theorems::SYM_SIMP_EXTENSION_MAP_REF
+                    .get(),
             ),
         ));
     let Some(ext) = map.get(attr_name).cloned() else {
@@ -706,9 +707,10 @@ pub fn entry_mk_sym_simp_ext_lam_1(s: &Obj) -> Obj {
 /// (`Theorems.insert` adding, `{}` initially, private theorems exported privately).
 pub fn mk_sym_simp_ext(name: Name) -> Result<Obj, lean_types::init::system::io_error::Error> {
     use lean_obj::Value;
-    let initial = lean_calls::lean::meta::sym::simp::theorems::INST_INHABITED_THEOREMS_DEFAULT
-        .get()
-        .clone();
+    let initial =
+        crate::lean_globals::lean::meta::sym::simp::theorems::INST_INHABITED_THEOREMS_DEFAULT
+            .get()
+            .clone();
     let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
         name,
         insert_pap().into_obj(),

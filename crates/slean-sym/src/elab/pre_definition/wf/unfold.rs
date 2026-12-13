@@ -39,10 +39,12 @@ pub fn rw_fix_eq(m: &mut MetaM<'_>, mvar_id: &MVarId) -> Res<MVarId> {
             crate::sym_m::lean_panic(
                 "PANIC at _private.Lean.Elab.PreDefinition.WF.Unfold.0.Lean.Elab.WF.rwFixEq Lean.Elab.PreDefinition.WF.Unfold:34:41: unreachable code has been reached",
             );
-            return Err(lean_calls::lean::exception::INST_INHABITED_EXCEPTION
-                .get()
-                .default()
-                .clone());
+            return Err(
+                slean_env::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
+                    .get()
+                    .default()
+                    .clone(),
+            );
         };
         let all =
             lean_obj::closure::Closure::from_fn(1, |_| lean_types::Boxed::new(true).into_obj());
@@ -687,7 +689,7 @@ fn mk_match_arg_pusher_body(
                                                 crate::sym_m::lean_panic(&format!(
                                                     "PANIC at {MK_MATCH_ARG_PUSHER} Lean.Elab.PreDefinition.WF.Unfold:146:10: assertion violation: altBodyType.isForall\n          "
                                                 ));
-                                                return Err(lean_calls::lean::exception::INST_INHABITED_EXCEPTION
+                                                return Err(slean_env::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
                                                     .get()
                                                     .default()
                                                     .clone());
@@ -794,7 +796,7 @@ pub fn mk_unfold_proof(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) ->
             lean_calls::lean::meta::tactic::simp::simp_congr_theorems::INST_INHABITED_SIMP_CONGR_THEOREMS_DEFAULT
                 .get()
                 .clone(),
-            lean_calls::lean::data::options::EMPTY.get().clone(),
+            slean_data::lean_globals::lean::data::options::EMPTY.get().clone(),
         )?;
         let simprocs = lean_calls::lean::meta::tactic::simp::simproc::simprocs_array_add(
             m.inner_mut(),
@@ -917,7 +919,7 @@ pub mod simprocs {
             use lean_types::lean::exception::ExceptionApi as _;
             return Err(lean_types::lean::exception::Exception::error(
                 lean_types::init::prelude::Syntax::from_obj(lean_obj::Obj::boxed(0)),
-                lean_calls::lean::message::INST_INHABITED_MESSAGE_DATA_DEFAULT
+                slean_data::lean_globals::lean::message::INST_INHABITED_MESSAGE_DATA_DEFAULT
                     .get()
                     .clone(),
             ));

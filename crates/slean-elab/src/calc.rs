@@ -186,7 +186,9 @@ pub fn mk_calc_trans(
             let msg = compose_all([
                 text("invalid 'calc' step, failed to synthesize `Trans` instance"),
                 slean_data::vocab::message_format::indent_expr_port(self_type),
-                lean_calls::lean::core_m::USE_DIAGNOSTIC_MSG.get().clone(),
+                slean_env::lean_globals::lean::core_m::USE_DIAGNOSTIC_MSG
+                    .get()
+                    .clone(),
             ]);
             slean_core::rt::monad_env::throw_error::<_, Obj>(m, msg)?;
             unreachable!("throwError returns no value")
@@ -284,7 +286,7 @@ pub fn elab_calc_steps(
             lean_calls::init::prelude::panic_core::<lean_types::Prod<Expr, Expr>>(
                 &lean_types::init::prelude::Inhabited::mk({
                     use lean_types::init::prelude::InhabitedApi as _;
-                    let e = lean_calls::lean::expr::INST_INHABITED_EXPR
+                    let e = slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR
                         .get()
                         .default()
                         .clone();
@@ -362,7 +364,7 @@ pub fn throw_calc_failure(
                     steps.iter().last().cloned()
                 };
                 let step = step.unwrap_or_else(|| {
-                    lean_calls::lean::elab::calc::INST_INHABITED_CALC_STEP_VIEW
+                    crate::lean_globals::lean::elab::calc::INST_INHABITED_CALC_STEP_VIEW
                         .get()
                         .default()
                         .clone()

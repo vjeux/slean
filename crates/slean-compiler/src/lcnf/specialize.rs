@@ -61,7 +61,8 @@ fn inst_msg<T: Value>(inst: &lean_types::lean::message::ToMessageData<T>, x: &T)
 /// `toMessageData (paramsInfo : Array SpecParamInfo)` (`toMessageData as.toList`).
 fn params_info_msg(infos: &LArray<SpecParamInfo>) -> MessageData {
     let inst =
-        lean_calls::lean::compiler::lcnf::spec_info::INST_TO_MESSAGE_DATA_SPEC_PARAM_INFO.get();
+        crate::lean_globals::lean::compiler::lcnf::spec_info::INST_TO_MESSAGE_DATA_SPEC_PARAM_INFO
+            .get();
     let msgs: Vec<MessageData> = infos.iter().map(|i| inst_msg(inst, i)).collect();
     let list = msgs
         .into_iter()
@@ -477,7 +478,7 @@ impl Spec {
                 e.clone(),
             );
             let inst =
-                lean_calls::lean::compiler::lcnf::spec_info::INST_TO_MESSAGE_DATA_SPEC_ENTRY.get();
+                crate::lean_globals::lean::compiler::lcnf::spec_info::INST_TO_MESSAGE_DATA_SPEC_ENTRY.get();
             let msg = slean_core::m!(
                 slean_data::vocab::message_format::of_expr_port(ex),
                 ", ",
@@ -826,7 +827,8 @@ impl Spec {
                             SpecEntry,
                             lean_obj::Obj,
                         > as Value>::cast_ref(
-                            lean_calls::lean::compiler::lcnf::spec_info::SPEC_EXTENSION.get(),
+                            crate::lean_globals::lean::compiler::lcnf::spec_info::SPEC_EXTENSION
+                                .get(),
                         )
                         .clone();
                         let async_mode = ext.to_env_extension().async_mode().clone();
@@ -1041,7 +1043,7 @@ pub fn cache_spec(
     };
     use slean_core::rt::core_m::CoreOps as _;
     let ext = PersistentEnvExtension::<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>::cast_ref(
-        lean_calls::lean::compiler::lcnf::specialize::SPEC_CACHE_EXT.get(),
+        crate::lean_globals::lean::compiler::lcnf::specialize::SPEC_CACHE_EXT.get(),
     )
     .clone();
     let mode = ext.to_env_extension().async_mode().clone();
@@ -1069,7 +1071,7 @@ pub fn find_spec_cache_q(
     };
     use slean_core::rt::core_m::CoreOps as _;
     type Cache = lean_types::lean::data::s_map::SMap<lean_types::lean::expr::Expr, Name>;
-    let ext_obj = lean_calls::lean::compiler::lcnf::specialize::SPEC_CACHE_EXT.get();
+    let ext_obj = crate::lean_globals::lean::compiler::lcnf::specialize::SPEC_CACHE_EXT.get();
     let mode =
         PersistentEnvExtension::<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>::cast_ref(ext_obj)
             .to_env_extension()
@@ -1093,10 +1095,10 @@ fn run_meta<T>(
     f: impl FnOnce(&mut lean_types::monad::MetaM<'_>) -> Result<T, Exception>,
 ) -> Result<T, Exception> {
     use lean_obj::monad::MonadHandle as _;
-    let ctx = lean_calls::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+    let ctx = slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
         .get()
         .clone();
-    let st = lean_calls::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
+    let st = slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
         .get()
         .clone();
     let (r, _) = lean_obj::monad::Layer::run(&ctx, st, core.reborrow(), |m2| {
@@ -1213,9 +1215,7 @@ pub mod spec_cache_ext_startup {
         use lean_obj::Obj;
         use lean_obj::closure::Closure;
         use lean_types::lean::compiler::lcnf::specialize::CacheEntryApi as _;
-        use lean_types::lean::env_extension::{
-            SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
-        };
+        use lean_types::lean::env_extension::SimplePersistentEnvExtensionDescrApi as _;
         use lean_types::lean::environment::{
             AsyncMode, AsyncModeApi as _, OLeanEntries, OLeanEntriesApi as _,
         };

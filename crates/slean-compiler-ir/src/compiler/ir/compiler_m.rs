@@ -6,9 +6,6 @@
 
 use crate::compiler::ir::basic::decl_name_ref;
 use crate::compiler::ir::format::{format_decl_ref, pretty};
-use lean_calls::lean::compiler::init_attr::REGULAR_INIT_ATTR;
-use lean_calls::lean::compiler::ir::compiler_m::{DECL_MAP_EXT, TRACE_PREFIX_OPTION_NAME};
-use lean_calls::lean::compiler::mod_pkg_ext::MOD_PKG_EXT;
 use lean_containers::PersistentHashMapExt;
 use lean_containers::name::quick_cmp;
 use lean_obj::closure::Closure;
@@ -35,7 +32,7 @@ type Res<T> = Result<T, Exception>;
 
 /// `declMapExt` as a persistent extension.
 fn decl_map_ext() -> &'static Ext {
-    Ext::cast_ref(DECL_MAP_EXT.get())
+    Ext::cast_ref(crate::lean_globals::lean::compiler::ir::compiler_m::DECL_MAP_EXT.get())
 }
 
 fn async_mode(ext: &Ext) -> lean_types::lean::environment::AsyncMode {
@@ -106,13 +103,15 @@ pub fn is_log_enabled_for(opts: &Options, opt_name: &Name) -> bool {
             DataValueView::OfBool { v } => v,
             _ => slean_core::rt::imports::options_get_bool(
                 opts,
-                TRACE_PREFIX_OPTION_NAME.get(),
+                crate::lean_globals::lean::compiler::ir::compiler_m::TRACE_PREFIX_OPTION_NAME.get(),
                 false,
             ),
         },
-        None => {
-            slean_core::rt::imports::options_get_bool(opts, TRACE_PREFIX_OPTION_NAME.get(), false)
-        }
+        None => slean_core::rt::imports::options_get_bool(
+            opts,
+            crate::lean_globals::lean::compiler::ir::compiler_m::TRACE_PREFIX_OPTION_NAME.get(),
+            false,
+        ),
     }
 }
 
@@ -131,8 +130,12 @@ pub fn log_decls_aux(
 
 /// `Lean.IR.logDecls`: logs `decls` under `trace.compiler.ir.<cls>`.
 pub fn log_decls(m: &mut CoreM<'_>, cls: Name, decls: LArray<Decl>) -> Res<Obj> {
-    let opt =
-        lean_calls::init::prelude::name_append(TRACE_PREFIX_OPTION_NAME.get().clone(), cls.clone());
+    let opt = lean_calls::init::prelude::name_append(
+        crate::lean_globals::lean::compiler::ir::compiler_m::TRACE_PREFIX_OPTION_NAME
+            .get()
+            .clone(),
+        cls.clone(),
+    );
     log_decls_aux(m, &opt, cls, decls)
 }
 
@@ -187,7 +190,7 @@ fn module_entries(env: &LeanEnvironment, mod_idx: &Nat) -> LArray<Decl> {
 
 /// `declMapExt.getState env` (the `DeclMap` of the simple extension).
 fn decl_map(env: LeanEnvironment) -> PersistentHashMap<Name, Decl> {
-    let ext = DECL_MAP_EXT.get();
+    let ext = crate::lean_globals::lean::compiler::ir::compiler_m::DECL_MAP_EXT.get();
     let s = slean_env::env_extension::simple_get_state(
         crate::unused_inhabited(),
         ext,
@@ -204,7 +207,7 @@ pub fn export_ir_entries(env: LeanEnvironment) -> LArray<Prod<Name, LArray<Obj>>
     let dext = decl_map_ext();
     let entries = slean_env::env_extension::simple_get_entries(
         crate::unused_inhabited(),
-        DECL_MAP_EXT.get(),
+        crate::lean_globals::lean::compiler::ir::compiler_m::DECL_MAP_EXT.get(),
         env.clone(),
         &async_mode(dext),
     );
@@ -224,9 +227,15 @@ pub fn export_ir_entries(env: LeanEnvironment) -> LArray<Prod<Name, LArray<Obj>>
         let e = OLeanEntries::<LArray<Obj>>::from_obj(e);
         e.private().clone()
     };
-    let init_ext = Ext::cast_ref(REGULAR_INIT_ATTR.get().ext().as_obj());
+    let init_ext = Ext::cast_ref(
+        crate::lean_globals::lean::compiler::init_attr::REGULAR_INIT_ATTR
+            .get()
+            .ext()
+            .as_obj(),
+    );
     let init_decls = private_entries(init_ext);
-    let mod_ext = Ext::cast_ref(MOD_PKG_EXT.get());
+    let mod_ext =
+        Ext::cast_ref(crate::lean_globals::lean::compiler::mod_pkg_ext::MOD_PKG_EXT.get());
     let mod_pkg = private_entries(mod_ext);
     LArray::from_vec(vec![
         Prod::new(
@@ -352,7 +361,7 @@ pub fn find_local_decl(m: &mut CoreM<'_>, n: &Name) -> Res<LOption<Decl>> {
 pub fn get_decls(env: LeanEnvironment) -> List<Decl> {
     let entries = slean_env::env_extension::simple_get_entries(
         crate::unused_inhabited(),
-        DECL_MAP_EXT.get(),
+        crate::lean_globals::lean::compiler::ir::compiler_m::DECL_MAP_EXT.get(),
         env,
         &async_mode(decl_map_ext()),
     );
@@ -479,9 +488,7 @@ slean_core::static_name! {
 /// decl_name%`, `toArrayFn := fun es => es.toArray`, `logWrites := false`).
 pub fn init_fn() -> Result<Obj, lean_types::init::system::io_error::Error> {
     use lean_types::init::prelude::{Inhabited, InhabitedApi};
-    use lean_types::lean::env_extension::{
-        SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
-    };
+    use lean_types::lean::env_extension::SimplePersistentEnvExtensionDescrApi as _;
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     let replay = replay_of_filter(
         Obj::boxed(0),

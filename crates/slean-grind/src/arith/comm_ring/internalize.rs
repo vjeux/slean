@@ -24,10 +24,8 @@ use super::types::{
     non_comm_ring_m_run, non_comm_semiring_m_run, ring_m_run, semiring_m_run,
 };
 use crate::arith::util::is_int_module_virtual_parent;
-use crate::goal_types::push_new_fact_core;
 use crate::handles::{Res, config, meta, trace_goal};
 use crate::meta_calls::{mk_eq, mk_expected_prop_hint};
-use lean_calls::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT;
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt, PersistentHashSetExt};
 use lean_obj::{Int, Nat, Value};
 use lean_types::init::grind::ring::comm_solver::Expr as RingExpr;
@@ -247,7 +245,9 @@ pub fn process_inv(m: &mut RingM<'_>, e: Expr, inst: &Expr, a: Expr) -> Res<()> 
         if has_char(m)? {
             let ci = get_char_inst(m)?;
             let (char_inst, c) = (ci.fst().clone(), ci.snd().clone());
-            let refl = lean_calls::lean::expr::EAGER_REFL_BOOL_TRUE.get().clone();
+            let refl = slean_data::lean_globals::lean::expr::EAGER_REFL_BOOL_TRUE
+                .get()
+                .clone();
             if c.is_zero() {
                 let mul_fn =
                     slean_sym::arith::functions::get_mul_fn(&mut super::arith_insts::RingArith(m))?;
@@ -422,7 +422,7 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) -> Res<()>
             set_term_ring_id(m, e.clone())?;
             crate::solver_ext::entry_mark_term(
                 goal(m),
-                ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(RING_EXT.get().clone())),
+                ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(crate::lean_globals::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT.get().clone())),
                 e.clone(),
             )?;
             modify_comm_ring_state(m, move |s| {
@@ -454,7 +454,7 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) -> Res<()>
             set_term_semiring_id(s, e.clone())?;
             crate::solver_ext::entry_mark_term(
                 s.inner_mut(),
-                ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(RING_EXT.get().clone())),
+                ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(crate::lean_globals::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT.get().clone())),
                 e.clone(),
             )?;
             modify_semiring_state(s, move |st| {
@@ -483,7 +483,7 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) -> Res<()>
             set_term_non_comm_ring_id(n, e.clone())?;
             crate::solver_ext::entry_mark_term(
                 n.inner_mut(),
-                ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(RING_EXT.get().clone())),
+                ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(crate::lean_globals::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT.get().clone())),
                 e.clone(),
             )?;
             modify_nc_ring_state(n, move |st| {
@@ -507,7 +507,7 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) -> Res<()>
             set_term_non_comm_semiring_id(n, e.clone())?;
             crate::solver_ext::entry_mark_term(
                 n.inner_mut(),
-                ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(RING_EXT.get().clone())),
+                ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(crate::lean_globals::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT.get().clone())),
                 e.clone(),
             )?;
             modify_nc_semiring_state(n, move |st| {

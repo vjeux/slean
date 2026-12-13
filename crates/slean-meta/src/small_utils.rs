@@ -8,7 +8,6 @@
 
 use crate::basic::{MetaM, MetaOps};
 use crate::imports::MetaResult;
-use lean_calls::lean as lc;
 use lean_obj::{LArray, Nat};
 use slean_core::rt::views::*;
 use slean_leanobj::fx::FxHashSet;
@@ -102,7 +101,13 @@ pub fn refutable_has_not_bit_q(m: &mut MetaM<'_>, e: &Expr) -> R<Option<Expr>> {
     if m.is_def_eq(lhs.clone(), rhs.clone())? {
         Ok(Some(app_n(
             konst(N_NAT_EQ_OF_BEQ_EQ_TRUE.get(), &[]),
-            &[lhs, rhs, lc::expr::REFL_BOOL_TRUE.get().clone()],
+            &[
+                lhs,
+                rhs,
+                slean_data::lean_globals::lean::expr::REFL_BOOL_TRUE
+                    .get()
+                    .clone(),
+            ],
         )))
     } else {
         Ok(None)
@@ -281,10 +286,12 @@ fn with_shared_ctor_indices_go(
                         "PANIC at Lean.Meta.withSharedCtorIndices.go Lean.Meta.SameCtorUtils:91:8: assertion violation: t.isForall\n        ",
                     ),
                 );
-                return Err(lc::exception::INST_INHABITED_EXCEPTION
-                    .get()
-                    .default()
-                    .clone());
+                return Err(
+                    slean_env::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
+                        .get()
+                        .default()
+                        .clone(),
+                );
             };
             let n = lean_calls::init::meta::defs::append_after(
                 binder_name.clone(),

@@ -1,7 +1,6 @@
 //! Port of `Lean.Compiler.ExportAttr` (`src/Lean/Compiler/ExportAttr.lean`): `@[export]`
 //! names. The attribute's registration (its `initFn`) is Rust too.
 
-use lean_calls::lean::compiler::export_attr::EXPORT_ATTR;
 use lean_obj::{LString, Obj, Value};
 use lean_types::init::prelude::{Name, NameView};
 use lean_types::init::system::io_error::Error as IoError;
@@ -37,7 +36,11 @@ pub fn is_valid_cpp_name(n: &Name) -> bool {
 
 /// `Lean.getExportNameFor?`: `exportAttr.getParam? env n`.
 pub fn get_export_name_for_q(env: LeanEnvironment, n: Name) -> LOption<Name> {
-    let attr = ParametricAttribute::<Obj>::cast_ref(EXPORT_ATTR.get().as_obj());
+    let attr = ParametricAttribute::<Obj>::cast_ref(
+        crate::lean_globals::lean::compiler::export_attr::EXPORT_ATTR
+            .get()
+            .as_obj(),
+    );
     let r = slean_env::attributes::get_param_q(crate::unused_inhabited(), attr, env, n);
     LOption::from_obj(r.into_obj())
 }

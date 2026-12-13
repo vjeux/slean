@@ -53,7 +53,7 @@ fn empty_ord_set<T: Value>() -> OrdSet<T> {
 /// `{} : Result`.
 fn empty_result() -> CollectResult {
     let seen = lean_types::lean::meta::tactic::fun_ind_collect::SeenCalls::from_obj(
-        lean_calls::lean::meta::tactic::fun_ind_collect::INST_EMPTY_COLLECTION_SEEN_CALLS
+        slean_tactic::lean_globals::lean::meta::tactic::fun_ind_collect::INST_EMPTY_COLLECTION_SEEN_CALLS
             .get()
             .clone()
             .into_obj(),

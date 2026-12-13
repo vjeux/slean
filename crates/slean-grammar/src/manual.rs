@@ -139,7 +139,11 @@ pub fn skip_until_ws_or_delim() -> Parser {
 /// ", " >> "}")`.
 pub fn command_decl_id() -> Parser {
     let k = name(&["Lean", "Parser", "Command", "declId"]);
-    let ident = || lean_calls::lean::parser::extra::IDENT.get().clone();
+    let ident = || {
+        crate::lean_globals::lean::parser::extra::IDENT
+            .get()
+            .clone()
+    };
     // the compiled closure's fixed argument is `true`, the value of `c.isWhitespace ||` (4.36's
     // `declId._lam_0` keeps `[',', '}']` as a closed term of its own)
     let recover_to = skip_until(paps::decl_id_lam_0(Obj::boxed(1)).into_obj());
@@ -171,7 +175,7 @@ pub fn command_decl_id() -> Parser {
 /// The default `ParserInfo` (`{}`): identity collectors and unknown first tokens, as epsilonInfo's
 /// collectors.
 fn default_info() -> ParserInfo {
-    let eps = lean_calls::lean::parser::basic::EPSILON_INFO.get();
+    let eps = slean_parser::lean_globals::lean::parser::basic::EPSILON_INFO.get();
     ParserInfo::mk(
         eps.collect_tokens().clone(),
         eps.collect_kinds().clone(),
@@ -219,7 +223,7 @@ pub fn command_comment_body() -> Parser {
 /// `Doc.parseFailureKind` too (compiled Lean's lambda over documentInfo's collectKinds).
 pub fn command_verso_comment_body() -> Parser {
     let doc = slean_version::if_else_ge_4_36!({
-        lean_calls::lean::doc_string::parser::DOCUMENT_INFO
+        slean_parser::lean_globals::lean::doc_string::parser::DOCUMENT_INFO
             .get()
             .clone()
     } else {
@@ -277,7 +281,7 @@ pub mod aux_lams {
         use lean_obj::Value as _;
         let s = lean_obj::closure::Closure::from_obj(collect_kinds).apply1(x);
         let parse_failure = slean_version::if_else_ge_4_36!({
-            lean_calls::lean::doc_string::syntax::PARSE_FAILURE_KIND
+            slean_parser::lean_globals::lean::doc_string::syntax::PARSE_FAILURE_KIND
                 .get()
                 .clone()
         } else {

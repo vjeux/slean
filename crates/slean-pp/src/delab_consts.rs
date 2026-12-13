@@ -54,7 +54,7 @@ static INHABITED_DELAB: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
             use lean_types::init::prelude::SyntaxApi as _;
             lean_types::init::prelude::Syntax::missing()
         },
-        lean_calls::lean::message::INST_INHABITED_MESSAGE_DATA_DEFAULT
+        slean_data::lean_globals::lean::message::INST_INHABITED_MESSAGE_DATA_DEFAULT
             .get()
             .clone(),
     );
@@ -227,10 +227,11 @@ pub fn options_per_pos_insert_at(
     use lean_containers::tree_map::TreeMapExt as _;
     // `SubExpr.Pos` is a `Nat`, ordered by `compare`
     let cmp = |a: &lean_obj::Nat, b: &lean_obj::Nat| a.cmp(b);
-    let opts = options_per_pos
-        .get(cmp, &pos)
-        .cloned()
-        .unwrap_or_else(|| lean_calls::lean::data::options::EMPTY.get().clone());
+    let opts = options_per_pos.get(cmp, &pos).cloned().unwrap_or_else(|| {
+        slean_data::lean_globals::lean::data::options::EMPTY
+            .get()
+            .clone()
+    });
     let opts = slean_data::data::options::insert(opts, name, value);
     options_per_pos.insert(cmp, pos, opts)
 }

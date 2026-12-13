@@ -42,7 +42,7 @@ pub fn is_interrupt(ex: &Exception) -> bool {
     match ex.view() {
         ExceptionView::Internal { id, .. } => {
             id.idx()
-                == lean_calls::lean::exception::INTERRUPT_EXCEPTION_ID
+                == crate::lean_globals::lean::exception::INTERRUPT_EXCEPTION_ID
                     .get()
                     .idx()
         }
@@ -131,7 +131,7 @@ pub fn throw_interrupt_exception(
     use lean_obj::Value;
     use lean_types::lean::exception::ExceptionApi;
     let ex = lean_types::lean::exception::Exception::internal(
-        lean_calls::lean::exception::INTERRUPT_EXCEPTION_ID
+        crate::lean_globals::lean::exception::INTERRUPT_EXCEPTION_ID
             .get()
             .clone(),
         // `{}`: an empty `KVMap` (its entry list `[]`)

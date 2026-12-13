@@ -66,22 +66,33 @@ impl Ty {
     }
     /// `toExpr v` through the compiled `ToExpr` instance of the type.
     fn to_expr(self, v: u64) -> Expr {
-        use lean_calls::lean::to_expr as te;
         let (inst, arg) = match self.bits {
             8 => (
-                te::INST_TO_EXPR_U_INT8.get().to_expr().clone(),
+                slean_data::lean_globals::lean::to_expr::INST_TO_EXPR_U_INT8
+                    .get()
+                    .to_expr()
+                    .clone(),
                 lean_types::Boxed::new(v as u8).into_obj(),
             ),
             16 => (
-                te::INST_TO_EXPR_U_INT16.get().to_expr().clone(),
+                slean_data::lean_globals::lean::to_expr::INST_TO_EXPR_U_INT16
+                    .get()
+                    .to_expr()
+                    .clone(),
                 lean_types::Boxed::new(v as u16).into_obj(),
             ),
             32 => (
-                te::INST_TO_EXPR_U_INT32.get().to_expr().clone(),
+                slean_data::lean_globals::lean::to_expr::INST_TO_EXPR_U_INT32
+                    .get()
+                    .to_expr()
+                    .clone(),
                 lean_types::Boxed::new(v as u32).into_obj(),
             ),
             _ => (
-                te::INST_TO_EXPR_U_INT64.get().to_expr().clone(),
+                slean_data::lean_globals::lean::to_expr::INST_TO_EXPR_U_INT64
+                    .get()
+                    .to_expr()
+                    .clone(),
                 lean_types::Boxed::new(v).into_obj(),
             ),
         };

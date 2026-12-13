@@ -8,7 +8,6 @@
 
 use crate::basic::{MetaM, MetaOps};
 use crate::imports::MetaResult;
-use lean_calls::lean as lc;
 use lean_obj::{LArray, Nat};
 use lean_types::init::meta_types::{NameGenerator, NameGeneratorApi as _};
 use lean_types::lean::core_m::StateApi as _;
@@ -209,16 +208,16 @@ impl State {
     fn of_lean(s: &LeanState) -> State {
         use lean_types::lean::meta::abstract_m_vars::StateApi as _;
         let lmap = lean_calls::lean_std::data::hash_map::basic::to_list(
-            lc::level::INST_B_EQ_LEVEL_M_VAR_ID.get(),
-            lc::level::INST_HASHABLE_LEVEL_M_VAR_ID.get(),
+            slean_data::lean_globals::lean::level::INST_B_EQ_LEVEL_M_VAR_ID.get(),
+            slean_data::lean_globals::lean::level::INST_HASHABLE_LEVEL_M_VAR_ID.get(),
             s.lmap().clone(),
         )
         .iter()
         .map(|p| (p.fst().clone(), p.snd().clone()))
         .collect();
         let emap = lean_calls::lean_std::data::hash_map::basic::to_list(
-            lc::expr::INST_B_EQ_M_VAR_ID.get(),
-            lc::expr::INST_HASHABLE_M_VAR_ID.get(),
+            slean_data::lean_globals::lean::expr::INST_B_EQ_M_VAR_ID.get(),
+            slean_data::lean_globals::lean::expr::INST_HASHABLE_M_VAR_ID.get(),
             s.emap().clone(),
         )
         .iter()
@@ -249,8 +248,12 @@ impl State {
             .into_iter()
             .fold(orig.lmap().clone(), |m, (k, v)| {
                 lean_calls::lean_std::data::hash_map::basic::insert(
-                    lc::level::INST_B_EQ_LEVEL_M_VAR_ID.get().clone(),
-                    lc::level::INST_HASHABLE_LEVEL_M_VAR_ID.get().clone(),
+                    slean_data::lean_globals::lean::level::INST_B_EQ_LEVEL_M_VAR_ID
+                        .get()
+                        .clone(),
+                    slean_data::lean_globals::lean::level::INST_HASHABLE_LEVEL_M_VAR_ID
+                        .get()
+                        .clone(),
                     m,
                     k,
                     v,
@@ -261,8 +264,12 @@ impl State {
             .into_iter()
             .fold(orig.emap().clone(), |m, (k, v)| {
                 lean_calls::lean_std::data::hash_map::basic::insert(
-                    lc::expr::INST_B_EQ_M_VAR_ID.get().clone(),
-                    lc::expr::INST_HASHABLE_M_VAR_ID.get().clone(),
+                    slean_data::lean_globals::lean::expr::INST_B_EQ_M_VAR_ID
+                        .get()
+                        .clone(),
+                    slean_data::lean_globals::lean::expr::INST_HASHABLE_M_VAR_ID
+                        .get()
+                        .clone(),
                     m,
                     k,
                     v,

@@ -223,7 +223,7 @@ pub(crate) fn mk_config_fields_s(
                     use lean_types::containers::OptionApi;
                     lean_types::Option::some(field_name.clone()).into_obj()
                 },
-                lean_calls::lean::local_context::EMPTY
+                slean_data::lean_globals::lean::local_context::EMPTY
                     .get()
                     .clone()
                     .into_obj(),
@@ -646,11 +646,13 @@ fn log_warning_at(m: &mut CommandM<'_>, r: &Syntax, msg: MessageData) -> Result<
 /// `Elab.Term.mkFreshIdent ref canonical` in `CommandElabM`: the generic declaration over
 /// `CommandElabM`'s `Monad` and `MonadQuotation` instances.
 fn mk_fresh_ident(m: &mut CommandM<'_>, r: &Syntax, canonical: bool) -> Result<Syntax, Exception> {
-    use lean_calls::lean::elab::command as c;
     use lean_obj::Value as _;
     let act = mk_fresh_ident_generic(
-        c::INST_MONAD_COMMAND_ELAB_M.get().clone().into_obj(),
-        c::INST_MONAD_QUOTATION_COMMAND_ELAB_M
+        slean_elab::lean_globals::lean::elab::command::INST_MONAD_COMMAND_ELAB_M
+            .get()
+            .clone()
+            .into_obj(),
+        slean_elab::lean_globals::lean::elab::command::INST_MONAD_QUOTATION_COMMAND_ELAB_M
             .get()
             .clone()
             .into_obj(),

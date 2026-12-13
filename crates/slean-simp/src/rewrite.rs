@@ -129,8 +129,16 @@ pub fn discharge_q_prime(m: &mut SimpM<'_>, thm_id: Origin, x: Expr, ty: Expr) -
         default_trace_result,
         |_, r: &R<DischargeResult>| {
             let o = pp_origin(&thm_id);
-            let check = of_text_string(lc::util::trace::CHECK_EMOJI.get().clone());
-            let cross = of_text_string(lc::util::trace::CROSS_EMOJI.get().clone());
+            let check = of_text_string(
+                slean_data::lean_globals::lean::util::trace::CHECK_EMOJI
+                    .get()
+                    .clone(),
+            );
+            let cross = of_text_string(
+                slean_data::lean_globals::lean::util::trace::CROSS_EMOJI
+                    .get()
+                    .clone(),
+            );
             Ok(match r {
                 Ok(DischargeResult::Proved) => m!(o, " discharge ", check, indent_expr(&ty2)),
                 Ok(DischargeResult::NotProved) => m!(o, " discharge ", cross, indent_expr(&ty2)),
@@ -273,7 +281,13 @@ fn synthesize_instance(m: &mut SimpM<'_>, thm_id: &Origin, x: &Expr, ty: &Expr) 
 
 /// `useImplicitDefEqProof thm`.
 fn use_implicit_def_eq_proof(m: &mut SimpM<'_>, thm: &SimpTheorem) -> bool {
-    if thm.rfl() || (thm.backward_rfl() && option_bool(m, lc::def_eq_attrib::USE_BACKWARD.get())) {
+    if thm.rfl()
+        || (thm.backward_rfl()
+            && option_bool(
+                m,
+                slean_meta::lean_globals::lean::def_eq_attrib::USE_BACKWARD.get(),
+            ))
+    {
         m.simp_ctx().config().implicit_def_eq_proofs()
     } else {
         false
@@ -626,7 +640,10 @@ fn rewrite_using_index_q(
         .map(|p| (p.fst().clone(), p.snd().to_small().unwrap_or(usize::MAX)))
         .collect();
     sort_by_priority(&mut candidates, |c| c.0.priority().clone());
-    let use_backward = option_bool(m, lc::def_eq_attrib::USE_BACKWARD.get());
+    let use_backward = option_bool(
+        m,
+        slean_meta::lean_globals::lean::def_eq_attrib::USE_BACKWARD.get(),
+    );
     for (thm, num_extra_args) in candidates {
         m.meta_m().check_system("simp")?;
         if exports::in_erased_set(erased, &thm) {
@@ -635,10 +652,11 @@ fn rewrite_using_index_q(
         if rfl_only && !(thm.rfl() || (use_backward && thm.backward_rfl())) {
             if option_bool(
                 m,
-                lc::meta::tactic::simp::simp_theorems::CHECK_DEF_EQ_ATTR.get(),
+                crate::lean_globals::lean::meta::tactic::simp::simp_theorems::CHECK_DEF_EQ_ATTR
+                    .get(),
             ) && option_bool(
                 m,
-                lc::meta::tactic::simp::simp_theorems::USE_DEF_EQ_ATTR.get(),
+                crate::lean_globals::lean::meta::tactic::simp::simp_theorems::USE_DEF_EQ_ATTR.get(),
             ) {
                 check_def_eq_attr(m, &thm)?;
             }
@@ -668,7 +686,7 @@ fn rewrite_using_index_q(
 /// `backward.dsimp.useDefEqAttr`.
 fn check_def_eq_attr(m: &mut SimpM<'_>, thm: &SimpTheorem) -> R<()> {
     use lean_types::lean::data::options::OptionApi as _;
-    let opt = lc::meta::tactic::simp::simp_theorems::USE_DEF_EQ_ATTR.get();
+    let opt = crate::lean_globals::lean::meta::tactic::simp::simp_theorems::USE_DEF_EQ_ATTR.get();
     let name = opt.name().clone();
     let proof = thm.proof().clone();
     // `withOptions f x`: `f` is `reportViolation` inside a computation recording its
@@ -713,7 +731,10 @@ fn rewrite_no_index_q(
     }
     let mut candidates: Vec<SimpTheorem> = candidates.iter().cloned().collect();
     sort_by_priority(&mut candidates, |c| c.priority().clone());
-    let use_backward = option_bool(m, lc::def_eq_attrib::USE_BACKWARD.get());
+    let use_backward = option_bool(
+        m,
+        slean_meta::lean_globals::lean::def_eq_attrib::USE_BACKWARD.get(),
+    );
     for thm in candidates {
         m.meta_m().check_system("simp")?;
         if exports::in_erased_set(erased, &thm)
@@ -1590,10 +1611,12 @@ pub fn discharge_eqn_thm_hypothesis_q(m: &mut MetaM<'_>, e: Expr) -> R<Option<Ex
             &lean_types::init::prelude::Inhabited::mk(Nat::small(0)),
             msg,
         );
-        return Err(lc::exception::INST_INHABITED_EXCEPTION
-            .get()
-            .default()
-            .clone());
+        return Err(
+            slean_env::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
+                .get()
+                .default()
+                .clone(),
+        );
     }
     let mvar =
         lc::meta::tactic::util::mk_fresh_expr_synthetic_opaque_m_var(m, e, Name::anonymous())?;
@@ -1662,8 +1685,9 @@ pub fn mk_default_methods(
     m: &mut slean_core::rt::core_m::CoreM<'_>,
 ) -> R<lean_types::lean::meta::tactic::simp::types::Methods> {
     use slean_core::rt::core_m::CoreOps as _;
-    let (name, default) =
-        slean_core::rt::imports::bool_option(lc::meta::tactic::simp::simproc::SIMPROCS.get());
+    let (name, default) = slean_core::rt::imports::bool_option(
+        crate::lean_globals::lean::meta::tactic::simp::simproc::SIMPROCS.get(),
+    );
     if slean_data::data::options::get_bool(m.options(), &name, default) {
         let s = crate::simproc::exports::get_simprocs(m)?;
         Ok(mk_default_methods_core(LArray::new().push(s)))
@@ -1707,7 +1731,9 @@ pub fn mk_seval_context(
         config,
         thms,
         c,
-        lean_calls::lean::data::options::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::data::options::EMPTY
+            .get()
+            .clone(),
     ))
 }
 

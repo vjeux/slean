@@ -10,7 +10,6 @@
 use lean_calls::init::dynamic as dynamic_calls;
 use lean_calls::lean::data::json::from_to_json::basic as fj;
 use lean_calls::lean::data::persistent_hash_map as phm;
-use lean_calls::lean::server::rpc::basic as rpc_calls;
 use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
@@ -32,8 +31,12 @@ type RefsById = PersistentHashMap<Boxed<usize>, Boxed<usize>>;
 /// `Lean.Lsp.instBEqRpcRef` and `instHashableRpcRef`: the derived instances, as compiled.
 fn rpc_ref_instances() -> (BEq<Boxed<usize>>, Hashable<Boxed<usize>>) {
     (
-        rpc_calls::INST_B_EQ_RPC_REF.get().clone(),
-        rpc_calls::INST_HASHABLE_RPC_REF.get().clone(),
+        crate::lean_globals::lean::server::rpc::basic::INST_B_EQ_RPC_REF
+            .get()
+            .clone(),
+        crate::lean_globals::lean::server::rpc::basic::INST_HASHABLE_RPC_REF
+            .get()
+            .clone(),
     )
 }
 
@@ -106,8 +109,12 @@ pub fn rpc_wire_format_ref_field_name(f: RpcWireFormat) -> LString {
 
 /// `Lean.Server.WithRpcRef.mk val` (BaseIO): `val` with a fresh id from `freshWithRpcRefId`.
 pub fn with_rpc_ref_mk(val: Obj) -> WithRpcRef<Obj> {
-    let r = LeanRef::<Boxed<usize>>::new(rpc_calls::FRESH_WITH_RPC_REF_ID.get().clone())
-        .expect("freshWithRpcRefId is an IO.Ref");
+    let r = LeanRef::<Boxed<usize>>::new(
+        crate::lean_globals::lean::server::rpc::basic::FRESH_WITH_RPC_REF_ID
+            .get()
+            .clone(),
+    )
+    .expect("freshWithRpcRefId is an IO.Ref");
     let mut id = 0usize;
     r.modify(|v| {
         id = v.get();
@@ -273,7 +280,7 @@ pub fn inst_rpc_encodable_option(inst: RpcEncodable<Obj>) -> RpcEncodable<Obj> {
         // `fromJson? j : Except String (Option Json)` (`Option.fromJson?`).
         let jo = slean_data::data::json_from_to::option_from_json_q(
             ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
-                fj::INST_FROM_JSON_JSON.get().clone(),
+                slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_FROM_JSON_JSON.get().clone(),
             )),
             Json::from_obj(j),
         );
@@ -324,7 +331,7 @@ pub fn inst_rpc_encodable_array(inst: RpcEncodable<Obj>) -> RpcEncodable<Obj> {
         // `fromJson? b : Except String (Array Json)` (`Array.fromJson?`).
         let elems = match slean_data::data::json_from_to::array_from_json_q(
             ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
-                fj::INST_FROM_JSON_JSON.get().clone(),
+                slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_FROM_JSON_JSON.get().clone(),
             )),
             Json::from_obj(j),
         )

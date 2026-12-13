@@ -301,8 +301,11 @@ pub fn symm_attr_add(
             use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
             m.inner().ctx().to_cold().curr_namespace().clone()
         };
-        let ext =
-            lean_obj::Value::from_obj(lean_calls::lean::meta::tactic::symm::SYMM_EXT.get().clone());
+        let ext = lean_obj::Value::from_obj(
+            crate::lean_globals::lean::meta::tactic::symm::SYMM_EXT
+                .get()
+                .clone(),
+        );
         slean_meta::imports::meta_modify_env(m, |env| {
             slean_env::scoped_env_extension::add_core(env, ext, entry.into_obj(), kind, ns)
         });
@@ -477,10 +480,12 @@ fn norm_cast_unreachable<T>(line: usize, col: usize) -> CoreR<T> {
         &lean_types::init::prelude::Inhabited::mk(lean_obj::Nat::small(0)),
         lean_obj::LString::new(&text),
     );
-    Err(lean_calls::lean::exception::INST_INHABITED_EXCEPTION
-        .get()
-        .default()
-        .clone())
+    Err(
+        slean_env::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
+            .get()
+            .default()
+            .clone(),
+    )
 }
 
 /// NormCast's `norm_cast` attribute's `add` (`_lam_1`; five hoisted constants first), at

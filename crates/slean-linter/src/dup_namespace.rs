@@ -33,11 +33,10 @@ fn run_command_action<T: lean_obj::Value>(m: &mut CommandM<'_>, act: Obj) -> R<T
 
 /// `getLinterOptions` at `CommandElabM` (the generic function over CommandElabM's instances).
 fn get_linter_options(m: &mut CommandM<'_>) -> R<LinterOptions> {
-    use lean_calls::lean::elab::command as cmd;
     let act = crate::init::get_linter_options_generic(
-        cmd::INST_MONAD_COMMAND_ELAB_M.get(),
-        cmd::INST_MONAD_OPTIONS_COMMAND_ELAB_M.get(),
-        cmd::INST_MONAD_ENV_COMMAND_ELAB_M.get(),
+        slean_elab::lean_globals::lean::elab::command::INST_MONAD_COMMAND_ELAB_M.get(),
+        slean_elab::lean_globals::lean::elab::command::INST_MONAD_OPTIONS_COMMAND_ELAB_M.get(),
+        slean_elab::lean_globals::lean::elab::command::INST_MONAD_ENV_COMMAND_ELAB_M.get(),
     );
     run_command_action(m, act)
 }
@@ -45,12 +44,11 @@ fn get_linter_options(m: &mut CommandM<'_>) -> R<LinterOptions> {
 /// `logLint linterOption stx msg` at `CommandElabM` (the generic function over CommandElabM's
 /// instances).
 fn log_lint(m: &mut CommandM<'_>, opt: Obj, stx: Syntax, msg: MessageData) -> R<Obj> {
-    use lean_calls::lean::elab::command as cmd;
     let act = crate::init::log_lint_generic(
-        cmd::INST_MONAD_COMMAND_ELAB_M.get().clone(),
-        cmd::INST_MONAD_LOG_COMMAND_ELAB_M.get().clone(),
-        cmd::INST_ADD_MESSAGE_CONTEXT_COMMAND_ELAB_M.get().clone(),
-        cmd::INST_MONAD_OPTIONS_COMMAND_ELAB_M.get().clone(),
+        slean_elab::lean_globals::lean::elab::command::INST_MONAD_COMMAND_ELAB_M.get().clone(),
+        slean_elab::lean_globals::lean::elab::command::INST_MONAD_LOG_COMMAND_ELAB_M.get().clone(),
+        slean_elab::lean_globals::lean::elab::command::INST_ADD_MESSAGE_CONTEXT_COMMAND_ELAB_M.get().clone(),
+        slean_elab::lean_globals::lean::elab::command::INST_MONAD_OPTIONS_COMMAND_ELAB_M.get().clone(),
         <lean_types::lean::data::options::Option<lean_types::Boxed<bool>> as lean_obj::Value>::cast_ref(&opt),
         stx,
         msg,

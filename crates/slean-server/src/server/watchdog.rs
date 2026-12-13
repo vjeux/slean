@@ -750,9 +750,10 @@ pub fn handle_ilean_info_final(
         r.set(rd);
         for w in pending {
             if w.uri().as_bytes() == uri.as_bytes() && w.version() <= params.version() {
-                let to_json = lean_calls::lean::data::lsp::extra::INST_TO_JSON_WAIT_FOR_I_LEANS
-                    .get()
-                    .clone();
+                let to_json =
+                    slean_data::lean_globals::lean::data::lsp::extra::INST_TO_JSON_WAIT_FOR_I_LEANS
+                        .get()
+                        .clone();
                 let j = Json::from_obj(Closure::from_obj(to_json.into_obj()).apply1(Obj::boxed(0)));
                 write_message(Message::response(w.id().clone(), j), ctx)?;
             }
@@ -988,7 +989,7 @@ fn parse_message(s: LString) -> Result<Message, LString> {
         _ => unreachable!(),
     };
     let inst = FromJson::from_obj(
-        lean_calls::lean::data::json_rpc::INST_FROM_JSON_MESSAGE
+        slean_data::lean_globals::lean::data::json_rpc::INST_FROM_JSON_MESSAGE
             .get()
             .clone()
             .into_obj(),
@@ -1126,7 +1127,7 @@ pub fn bend_location_links(
         }
     }
     let to_json = Closure::from_obj(
-        lean_calls::lean::data::lsp::basic::INST_TO_JSON_LOCATION_LINK
+        slean_data::lean_globals::lean::data::lsp::basic::INST_TO_JSON_LOCATION_LINK
             .get()
             .clone()
             .into_obj(),
@@ -1326,7 +1327,7 @@ pub fn forward_messages_handle_message(
             MessageMetaDataView::Request { id, method } => {
                 if method.as_str() == "$/lean/queryModule" {
                     let inst = FromJson::from_obj(
-                        lean_calls::lean::data::lsp::internal::INST_FROM_JSON_LEAN_QUERY_MODULE_PARAMS.get().clone().into_obj(),
+                        slean_data::lean_globals::lean::data::lsp::internal::INST_FROM_JSON_LEAN_QUERY_MODULE_PARAMS.get().clone().into_obj(),
                     );
                     if let ExceptView::Ok { a0: params } =
                         parse_request_params_q(inst, msg.clone()).view()
@@ -1403,7 +1404,7 @@ pub fn forward_messages_handle_message(
                         }
                     }
                     "$/lean/ileanInfoFinal" => {
-                        let inst = lean_calls::lean::data::lsp::internal::INST_FROM_JSON_LEAN_ILEAN_INFO_PARAMS.get().clone().into_obj();
+                        let inst = slean_data::lean_globals::lean::data::lsp::internal::INST_FROM_JSON_LEAN_ILEAN_INFO_PARAMS.get().clone().into_obj();
                         if let ExceptView::Ok { a0 } = parse(inst).view() {
                             handle_ilean_info_final(
                                 fw.clone(),
@@ -1413,7 +1414,7 @@ pub fn forward_messages_handle_message(
                         }
                     }
                     "$/lean/importClosure" => {
-                        let inst = lean_calls::lean::data::lsp::internal::INST_FROM_JSON_LEAN_IMPORT_CLOSURE_PARAMS.get().clone().into_obj();
+                        let inst = slean_data::lean_globals::lean::data::lsp::internal::INST_FROM_JSON_LEAN_IMPORT_CLOSURE_PARAMS.get().clone().into_obj();
                         if let ExceptView::Ok { a0 } = parse(inst).view() {
                             handle_import_closure(
                                 fw.clone(),
@@ -1532,7 +1533,7 @@ pub fn handle_query_module(
             let response = lean_obj::LArray::from_vec(query_results);
             emit_server_request_response(
                 Value::from_obj(
-                    lean_calls::lean::data::lsp::internal::INST_TO_JSON_LEAN_QUERY_MODULE_RESPONSE
+                    slean_data::lean_globals::lean::data::lsp::internal::INST_TO_JSON_LEAN_QUERY_MODULE_RESPONSE
                         .get()
                         .clone()
                         .into_obj(),
@@ -1564,9 +1565,10 @@ use lean_types::lean::server::utils::DocumentMeta;
 /// `(toStructured? j).toOption`: the JSON as structured parameters, when it is an object or an
 /// array.
 fn to_structured_q(j: Json) -> LOption<lean_types::lean::data::json::basic::Structured> {
-    let inst = lean_calls::lean::data::json::from_to_json::basic::INST_FROM_JSON_STRUCTURED
-        .get()
-        .clone();
+    let inst =
+        slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_FROM_JSON_STRUCTURED
+            .get()
+            .clone();
     match Except::<LString, Obj>::from_obj(Closure::from_obj(inst.into_obj()).apply1(j.into_obj()))
         .view()
     {
@@ -1605,7 +1607,7 @@ pub fn start_file_worker(m: DocumentMeta, ctx: &ServerContext) -> Result<Obj, Io
         LeanFileProgressKind::Processing,
     );
     let progress_json = to_json_at(
-        lean_calls::lean::data::lsp::extra::INST_TO_JSON_LEAN_FILE_PROGRESS_PARAMS
+        slean_data::lean_globals::lean::data::lsp::extra::INST_TO_JSON_LEAN_FILE_PROGRESS_PARAMS
             .get()
             .clone()
             .into_obj(),
@@ -1653,7 +1655,7 @@ pub fn start_file_worker(m: DocumentMeta, ctx: &ServerContext) -> Result<Obj, Io
     let comm_task = forward_messages(fw.clone(), ctx)?;
     let fw = fw.with_comm_task_q(LOption::some(comm_task));
     let init_json = to_json_at(
-        lean_calls::lean::data::lsp::init_shutdown::INST_TO_JSON_INITIALIZE_PARAMS
+        slean_data::lean_globals::lean::data::lsp::init_shutdown::INST_TO_JSON_INITIALIZE_PARAMS
             .get()
             .clone()
             .into_obj(),
@@ -1676,7 +1678,7 @@ pub fn start_file_worker(m: DocumentMeta, ctx: &ServerContext) -> Result<Obj, Io
         LOption::some(lean_types::Boxed::new(initial_mode)),
     );
     let did_open_json = to_json_at(
-        lean_calls::lean::data::lsp::extra::INST_TO_JSON_LEAN_DID_OPEN_TEXT_DOCUMENT_PARAMS
+        slean_data::lean_globals::lean::data::lsp::extra::INST_TO_JSON_LEAN_DID_OPEN_TEXT_DOCUMENT_PARAMS
             .get()
             .clone()
             .into_obj(),
@@ -1728,7 +1730,7 @@ pub fn terminate_file_worker(uri: LString, ctx: &ServerContext) -> Result<Obj, I
             LOption::none(),
         );
         let j = to_json_at(
-            lean_calls::lean::data::lsp::diagnostics::INST_TO_JSON_PUBLISH_DIAGNOSTICS_PARAMS
+            slean_data::lean_globals::lean::data::lsp::diagnostics::INST_TO_JSON_PUBLISH_DIAGNOSTICS_PARAMS
                 .get()
                 .clone()
                 .into_obj(),
@@ -1789,7 +1791,7 @@ pub fn notify_about_stale_dependency(
     let params =
         lean_types::lean::data::lsp::internal::LeanStaleDependencyParams::mk(stale_dependency);
     let j = to_json_at(
-        lean_calls::lean::data::lsp::internal::INST_TO_JSON_LEAN_STALE_DEPENDENCY_PARAMS
+        slean_data::lean_globals::lean::data::lsp::internal::INST_TO_JSON_LEAN_STALE_DEPENDENCY_PARAMS
             .get()
             .clone()
             .into_obj(),
@@ -1852,7 +1854,7 @@ pub fn call_hierarchy_item_data_from_item_q(
     let Some(data) = item.data_q().get() else {
         return LOption::none();
     };
-    let inst = lean_calls::lean::server::watchdog::INST_FROM_JSON_CALL_HIERARCHY_ITEM_DATA
+    let inst = crate::lean_globals::lean::server::watchdog::INST_FROM_JSON_CALL_HIERARCHY_ITEM_DATA
         .get()
         .clone();
     match Except::<LString, Obj>::from_obj(
@@ -1867,7 +1869,7 @@ pub fn call_hierarchy_item_data_from_item_q(
 
 fn call_hierarchy_data_json(module: Name, name: Name) -> Json {
     to_json_at(
-        lean_calls::lean::server::watchdog::INST_TO_JSON_CALL_HIERARCHY_ITEM_DATA
+        crate::lean_globals::lean::server::watchdog::INST_TO_JSON_CALL_HIERARCHY_ITEM_DATA
             .get()
             .clone()
             .into_obj(),
@@ -2104,7 +2106,7 @@ pub fn handle_did_change(
     let new_doc = old_doc.with_version(new_version).with_text(new_text);
     update_file_workers(fw.with_doc(new_doc), ctx)?;
     let j = to_json_at(
-        lean_calls::lean::data::lsp::text_sync::INST_TO_JSON_DID_CHANGE_TEXT_DOCUMENT_PARAMS
+        slean_data::lean_globals::lean::data::lsp::text_sync::INST_TO_JSON_DID_CHANGE_TEXT_DOCUMENT_PARAMS
             .get()
             .clone()
             .into_obj(),
@@ -2171,7 +2173,7 @@ pub fn handle_cancel_request(
         return Ok(Obj::boxed(0));
     };
     let j = to_json_at(
-        lean_calls::lean::data::lsp::cancel_params::INST_TO_JSON_CANCEL_PARAMS
+        slean_data::lean_globals::lean::data::lsp::cancel_params::INST_TO_JSON_CANCEL_PARAMS
             .get()
             .clone()
             .into_obj(),
@@ -2216,13 +2218,15 @@ pub fn forward_request_to_worker(
     let file_id = if method.as_str() == "$/lean/rpc/connect" {
         let ps = parse_params(
             from_json_inst(
-                lean_calls::lean::data::lsp::extra::INST_FROM_JSON_RPC_CONNECT_PARAMS.get(),
+                slean_data::lean_globals::lean::data::lsp::extra::INST_FROM_JSON_RPC_CONNECT_PARAMS
+                    .get(),
             ),
             params.clone(),
         )?;
-        let fs = lean_calls::lean::server::file_source::INST_FILE_SOURCE_RPC_CONNECT_PARAMS
-            .get()
-            .clone();
+        let fs =
+            crate::lean_globals::lean::server::file_source::INST_FILE_SOURCE_RPC_CONNECT_PARAMS
+                .get()
+                .clone();
         LString::from_obj(Closure::from_obj(fs.into_obj()).apply1(ps))
     } else if crate::snapshot_rpc::is_snapshot_method(method.as_str()) {
         // slean's proof-state snapshot RPC (spec 032 FR6): routed by its `textDocument.uri`.
@@ -2281,12 +2285,11 @@ pub fn handle_notification(
     params: Json,
     ctx: &ServerContext,
 ) -> Result<Obj, IoError> {
-    use lean_calls::lean::data::lsp as lsp_calls;
     let parse = |inst: Obj| parse_params(FromJson::from_obj(inst), params.clone());
     match method.as_str() {
         "textDocument/didOpen" => {
             let p = parse(
-                lsp_calls::extra::INST_FROM_JSON_LEAN_DID_OPEN_TEXT_DOCUMENT_PARAMS
+                slean_data::lean_globals::lean::data::lsp::extra::INST_FROM_JSON_LEAN_DID_OPEN_TEXT_DOCUMENT_PARAMS
                     .get()
                     .clone()
                     .into_obj(),
@@ -2295,7 +2298,7 @@ pub fn handle_notification(
         }
         "textDocument/didChange" => {
             let p = parse(
-                lsp_calls::text_sync::INST_FROM_JSON_DID_CHANGE_TEXT_DOCUMENT_PARAMS
+                slean_data::lean_globals::lean::data::lsp::text_sync::INST_FROM_JSON_DID_CHANGE_TEXT_DOCUMENT_PARAMS
                     .get()
                     .clone()
                     .into_obj(),
@@ -2304,7 +2307,7 @@ pub fn handle_notification(
         }
         "textDocument/didClose" => {
             let p = parse(
-                lsp_calls::text_sync::INST_FROM_JSON_DID_CLOSE_TEXT_DOCUMENT_PARAMS
+                slean_data::lean_globals::lean::data::lsp::text_sync::INST_FROM_JSON_DID_CLOSE_TEXT_DOCUMENT_PARAMS
                     .get()
                     .clone()
                     .into_obj(),
@@ -2313,7 +2316,7 @@ pub fn handle_notification(
         }
         "textDocument/didSave" => {
             let p = parse(
-                lsp_calls::text_sync::INST_FROM_JSON_DID_SAVE_TEXT_DOCUMENT_PARAMS
+                slean_data::lean_globals::lean::data::lsp::text_sync::INST_FROM_JSON_DID_SAVE_TEXT_DOCUMENT_PARAMS
                     .get()
                     .clone()
                     .into_obj(),
@@ -2322,7 +2325,7 @@ pub fn handle_notification(
         }
         "workspace/didChangeWatchedFiles" => {
             let p = parse(
-                lsp_calls::workspace::INST_FROM_JSON_DID_CHANGE_WATCHED_FILES_PARAMS
+                slean_data::lean_globals::lean::data::lsp::workspace::INST_FROM_JSON_DID_CHANGE_WATCHED_FILES_PARAMS
                     .get()
                     .clone()
                     .into_obj(),
@@ -2331,7 +2334,7 @@ pub fn handle_notification(
         }
         "$/cancelRequest" => {
             let p = parse(
-                lsp_calls::cancel_params::INST_FROM_JSON_CANCEL_PARAMS
+                slean_data::lean_globals::lean::data::lsp::cancel_params::INST_FROM_JSON_CANCEL_PARAMS
                     .get()
                     .clone()
                     .into_obj(),
@@ -2340,20 +2343,20 @@ pub fn handle_notification(
         }
         "$/lean/rpc/release" => {
             let p = parse(
-                lsp_calls::extra::INST_FROM_JSON_RPC_RELEASE_PARAMS
+                slean_data::lean_globals::lean::data::lsp::extra::INST_FROM_JSON_RPC_RELEASE_PARAMS
                     .get()
                     .clone()
                     .into_obj(),
             )?;
             forward_notification(
                 Value::from_obj(
-                    lsp_calls::extra::INST_TO_JSON_RPC_RELEASE_PARAMS
+                    slean_data::lean_globals::lean::data::lsp::extra::INST_TO_JSON_RPC_RELEASE_PARAMS
                         .get()
                         .clone()
                         .into_obj(),
                 ),
                 Value::from_obj(
-                    lean_calls::lean::server::file_source::INST_FILE_SOURCE_RPC_RELEASE_PARAMS
+                    crate::lean_globals::lean::server::file_source::INST_FILE_SOURCE_RPC_RELEASE_PARAMS
                         .get()
                         .clone()
                         .into_obj(),
@@ -2365,20 +2368,20 @@ pub fn handle_notification(
         }
         "$/lean/rpc/keepAlive" => {
             let p = parse(
-                lsp_calls::extra::INST_FROM_JSON_RPC_KEEP_ALIVE_PARAMS
+                slean_data::lean_globals::lean::data::lsp::extra::INST_FROM_JSON_RPC_KEEP_ALIVE_PARAMS
                     .get()
                     .clone()
                     .into_obj(),
             )?;
             forward_notification(
                 Value::from_obj(
-                    lsp_calls::extra::INST_TO_JSON_RPC_KEEP_ALIVE_PARAMS
+                    slean_data::lean_globals::lean::data::lsp::extra::INST_TO_JSON_RPC_KEEP_ALIVE_PARAMS
                         .get()
                         .clone()
                         .into_obj(),
                 ),
                 Value::from_obj(
-                    lean_calls::lean::server::file_source::INST_FILE_SOURCE_RPC_KEEP_ALIVE_PARAMS
+                    crate::lean_globals::lean::server::file_source::INST_FILE_SOURCE_RPC_KEEP_ALIVE_PARAMS
                         .get()
                         .clone()
                         .into_obj(),
@@ -2546,7 +2549,7 @@ pub fn main_loop(
                         return server_error("Got invalid JSON-RPC message".into());
                     };
                     let j = to_json_at(
-                        lean_calls::lean::data::json::from_to_json::basic::INST_TO_JSON_STRUCTURED
+                        slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_TO_JSON_STRUCTURED
                             .get()
                             .clone()
                             .into_obj(),
@@ -2576,7 +2579,7 @@ pub fn main_loop(
                         return server_error("Got invalid JSON-RPC message".into());
                     };
                     let j = to_json_at(
-                        lean_calls::lean::data::json::from_to_json::basic::INST_TO_JSON_STRUCTURED
+                        slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_TO_JSON_STRUCTURED
                             .get()
                             .clone()
                             .into_obj(),
@@ -2625,7 +2628,7 @@ pub fn main_loop(
                             LeanFileProgressKind::FatalError,
                         );
                         let j = to_json_at(
-                            lean_calls::lean::data::lsp::extra::INST_TO_JSON_LEAN_FILE_PROGRESS_PARAMS.get().clone().into_obj(),
+                            slean_data::lean_globals::lean::data::lsp::extra::INST_TO_JSON_LEAN_FILE_PROGRESS_PARAMS.get().clone().into_obj(),
                             n.param().clone().into_obj(),
                         );
                         write_message(notification_message(n.method().clone(), j), ctx)?;
@@ -2807,7 +2810,9 @@ pub fn handle_did_change_watched_files(
     if !ilean_changes.is_empty() {
         let olean_search_path = lean_types::List::<FilePath>::from_obj(
             lean_obj::monad::LeanRef::<Obj>::new(
-                lean_calls::lean::util::path::SEARCH_PATH_REF.get().clone(),
+                slean_data::lean_globals::lean::util::path::SEARCH_PATH_REF
+                    .get()
+                    .clone(),
             )
             .expect("searchPathRef is an IO.Ref")
             .get(),
@@ -2874,7 +2879,9 @@ pub fn start_loading_references(
             let olean_search_path =
                 lean_types::List::<lean_types::init::system::file_path::FilePath>::from_obj(
                     lean_obj::monad::LeanRef::<Obj>::new(
-                        lean_calls::lean::util::path::SEARCH_PATH_REF.get().clone(),
+                        slean_data::lean_globals::lean::util::path::SEARCH_PATH_REF
+                            .get()
+                            .clone(),
                     )
                     .expect("searchPathRef is an IO.Ref")
                     .get(),
@@ -3018,7 +3025,6 @@ pub fn handle_request(
     params: Json,
     ctx: &ServerContext,
 ) -> Result<Obj, IoError> {
-    use lean_calls::lean::data::lsp as lsp_calls;
     use lean_types::lean::data::json::from_to_json::basic::ToJson;
     let fj = |inst: Obj| FromJson::<Obj>::from_obj(inst);
     let arr = |inst: Obj| {
@@ -3037,12 +3043,12 @@ pub fn handle_request(
     match method.as_str() {
         "textDocument/references" => handle(
             fj(
-                lsp_calls::language_features::INST_FROM_JSON_REFERENCE_PARAMS
+                slean_data::lean_globals::lean::data::lsp::language_features::INST_FROM_JSON_REFERENCE_PARAMS
                     .get()
                     .clone()
                     .into_obj(),
             ),
-            arr(lsp_calls::basic::INST_TO_JSON_LOCATION
+            arr(slean_data::lean_globals::lean::data::lsp::basic::INST_TO_JSON_LOCATION
                 .get()
                 .clone()
                 .into_obj()),
@@ -3050,13 +3056,13 @@ pub fn handle_request(
         ),
         "workspace/symbol" => handle(
             fj(
-                lsp_calls::language_features::INST_FROM_JSON_WORKSPACE_SYMBOL_PARAMS
+                slean_data::lean_globals::lean::data::lsp::language_features::INST_FROM_JSON_WORKSPACE_SYMBOL_PARAMS
                     .get()
                     .clone()
                     .into_obj(),
             ),
             arr(
-                lsp_calls::language_features::INST_TO_JSON_SYMBOL_INFORMATION
+                slean_data::lean_globals::lean::data::lsp::language_features::INST_TO_JSON_SYMBOL_INFORMATION
                     .get()
                     .clone()
                     .into_obj(),
@@ -3065,13 +3071,13 @@ pub fn handle_request(
         ),
         "textDocument/prepareCallHierarchy" => handle(
             fj(
-                lsp_calls::language_features::INST_FROM_JSON_CALL_HIERARCHY_PREPARE_PARAMS
+                slean_data::lean_globals::lean::data::lsp::language_features::INST_FROM_JSON_CALL_HIERARCHY_PREPARE_PARAMS
                     .get()
                     .clone()
                     .into_obj(),
             ),
             arr(
-                lsp_calls::language_features::INST_TO_JSON_CALL_HIERARCHY_ITEM
+                slean_data::lean_globals::lean::data::lsp::language_features::INST_TO_JSON_CALL_HIERARCHY_ITEM
                     .get()
                     .clone()
                     .into_obj(),
@@ -3082,13 +3088,13 @@ pub fn handle_request(
         ),
         "callHierarchy/incomingCalls" => handle(
             fj(
-                lsp_calls::language_features::INST_FROM_JSON_CALL_HIERARCHY_INCOMING_CALLS_PARAMS
+                slean_data::lean_globals::lean::data::lsp::language_features::INST_FROM_JSON_CALL_HIERARCHY_INCOMING_CALLS_PARAMS
                     .get()
                     .clone()
                     .into_obj(),
             ),
             arr(
-                lsp_calls::language_features::INST_TO_JSON_CALL_HIERARCHY_INCOMING_CALL
+                slean_data::lean_globals::lean::data::lsp::language_features::INST_TO_JSON_CALL_HIERARCHY_INCOMING_CALL
                     .get()
                     .clone()
                     .into_obj(),
@@ -3103,13 +3109,13 @@ pub fn handle_request(
         ),
         "callHierarchy/outgoingCalls" => handle(
             fj(
-                lsp_calls::language_features::INST_FROM_JSON_CALL_HIERARCHY_OUTGOING_CALLS_PARAMS
+                slean_data::lean_globals::lean::data::lsp::language_features::INST_FROM_JSON_CALL_HIERARCHY_OUTGOING_CALLS_PARAMS
                     .get()
                     .clone()
                     .into_obj(),
             ),
             arr(
-                lsp_calls::language_features::INST_TO_JSON_CALL_HIERARCHY_OUTGOING_CALL
+                slean_data::lean_globals::lean::data::lsp::language_features::INST_TO_JSON_CALL_HIERARCHY_OUTGOING_CALL
                     .get()
                     .clone()
                     .into_obj(),
@@ -3124,12 +3130,12 @@ pub fn handle_request(
         ),
         "$/lean/prepareModuleHierarchy" => handle(
             fj(
-                lsp_calls::extra::INST_FROM_JSON_LEAN_PREPARE_MODULE_HIERARCHY_PARAMS
+                slean_data::lean_globals::lean::data::lsp::extra::INST_FROM_JSON_LEAN_PREPARE_MODULE_HIERARCHY_PARAMS
                     .get()
                     .clone()
                     .into_obj(),
             ),
-            opt(lsp_calls::extra::INST_TO_JSON_LEAN_MODULE
+            opt(slean_data::lean_globals::lean::data::lsp::extra::INST_TO_JSON_LEAN_MODULE
                 .get()
                 .clone()
                 .into_obj()),
@@ -3139,12 +3145,12 @@ pub fn handle_request(
         ),
         "$/lean/moduleHierarchy/imports" => handle(
             fj(
-                lsp_calls::extra::INST_FROM_JSON_LEAN_MODULE_HIERARCHY_IMPORTS_PARAMS
+                slean_data::lean_globals::lean::data::lsp::extra::INST_FROM_JSON_LEAN_MODULE_HIERARCHY_IMPORTS_PARAMS
                     .get()
                     .clone()
                     .into_obj(),
             ),
-            arr(lsp_calls::extra::INST_TO_JSON_LEAN_IMPORT
+            arr(slean_data::lean_globals::lean::data::lsp::extra::INST_TO_JSON_LEAN_IMPORT
                 .get()
                 .clone()
                 .into_obj()),
@@ -3158,12 +3164,12 @@ pub fn handle_request(
         ),
         "$/lean/moduleHierarchy/importedBy" => handle(
             fj(
-                lsp_calls::extra::INST_FROM_JSON_LEAN_MODULE_HIERARCHY_IMPORTED_BY_PARAMS
+                slean_data::lean_globals::lean::data::lsp::extra::INST_FROM_JSON_LEAN_MODULE_HIERARCHY_IMPORTED_BY_PARAMS
                     .get()
                     .clone()
                     .into_obj(),
             ),
-            arr(lsp_calls::extra::INST_TO_JSON_LEAN_IMPORT
+            arr(slean_data::lean_globals::lean::data::lsp::extra::INST_TO_JSON_LEAN_IMPORT
                 .get()
                 .clone()
                 .into_obj()),
@@ -3173,24 +3179,24 @@ pub fn handle_request(
         ),
         "textDocument/prepareRename" => handle(
             fj(
-                lsp_calls::language_features::INST_FROM_JSON_PREPARE_RENAME_PARAMS
+                slean_data::lean_globals::lean::data::lsp::language_features::INST_FROM_JSON_PREPARE_RENAME_PARAMS
                     .get()
                     .clone()
                     .into_obj(),
             ),
-            opt(lsp_calls::basic_aux::INST_TO_JSON_RANGE
+            opt(slean_data::lean_globals::lean::data::lsp::basic_aux::INST_TO_JSON_RANGE
                 .get()
                 .clone()
                 .into_obj()),
             ref_handler(|p, c| handle_prepare_rename(&Value::from_obj(p), c).map(Value::into_obj)),
         ),
         "textDocument/rename" => handle(
-            fj(lsp_calls::language_features::INST_FROM_JSON_RENAME_PARAMS
+            fj(slean_data::lean_globals::lean::data::lsp::language_features::INST_FROM_JSON_RENAME_PARAMS
                 .get()
                 .clone()
                 .into_obj()),
             ToJson::from_obj(
-                lsp_calls::basic::INST_TO_JSON_WORKSPACE_EDIT
+                slean_data::lean_globals::lean::data::lsp::basic::INST_TO_JSON_WORKSPACE_EDIT
                     .get()
                     .clone()
                     .into_obj(),
@@ -3204,7 +3210,7 @@ pub fn handle_request(
             let rd = atomically(ctx.reference_data(), |r| r.get());
             let _ = crate::server::server_task::wait(rd.loading_task().clone());
             let p = parse_params(
-                fj(lsp_calls::extra::INST_FROM_JSON_WAIT_FOR_I_LEANS_PARAMS
+                fj(slean_data::lean_globals::lean::data::lsp::extra::INST_FROM_JSON_WAIT_FOR_I_LEANS_PARAMS
                     .get()
                     .clone()
                     .into_obj()),
@@ -3212,7 +3218,7 @@ pub fn handle_request(
             )?;
             let p = lean_types::lean::data::lsp::extra::WaitForILeansParams::from_obj(p);
             let wait_response = |ctx: &ServerContext| {
-                let to_json = lsp_calls::extra::INST_TO_JSON_WAIT_FOR_I_LEANS
+                let to_json = slean_data::lean_globals::lean::data::lsp::extra::INST_TO_JSON_WAIT_FOR_I_LEANS
                     .get()
                     .clone();
                 let j = to_json_at(to_json.into_obj(), Obj::boxed(0));
@@ -3307,14 +3313,14 @@ pub fn init_and_run_watchdog(
         i.clone(),
         LString::new("initialize"),
         FromJson::from_obj(
-            lean_calls::lean::data::lsp::init_shutdown::INST_FROM_JSON_INITIALIZE_PARAMS
+            slean_data::lean_globals::lean::data::lsp::init_shutdown::INST_FROM_JSON_INITIALIZE_PARAMS
                 .get()
                 .clone()
                 .into_obj(),
         ),
     )?;
     let result = lean_types::lean::data::lsp::init_shutdown::InitializeResult::mk(
-        lean_calls::lean::server::watchdog::MK_LEAN_SERVER_CAPABILITIES
+        crate::lean_globals::lean::server::watchdog::MK_LEAN_SERVER_CAPABILITIES
             .get()
             .clone(),
         LOption::some(lean_types::lean::data::lsp::init_shutdown::ServerInfo::mk(
@@ -3325,7 +3331,7 @@ pub fn init_and_run_watchdog(
     // spec 032 FR1: the proof-state snapshot methods advertised in `capabilities.experimental`.
     slean_data::data::stream_io::write_lsp_response(
         ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
-            lean_calls::lean::data::json::from_to_json::basic::INST_TO_JSON_JSON
+            slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_TO_JSON_JSON
                 .get()
                 .clone(),
         )),
@@ -3398,7 +3404,7 @@ pub fn init_and_run_watchdog_aux(ctx: &ServerContext) -> Result<Obj, IoError> {
             ctx.h_in().clone(),
             LString::new("initialized"),
             FromJson::from_obj(
-                lean_calls::lean::data::lsp::init_shutdown::INST_FROM_JSON_INITIALIZED_PARAMS
+                slean_data::lean_globals::lean::data::lsp::init_shutdown::INST_FROM_JSON_INITIALIZED_PARAMS
                     .get()
                     .clone()
                     .into_obj(),
@@ -3410,7 +3416,7 @@ pub fn init_and_run_watchdog_aux(ctx: &ServerContext) -> Result<Obj, IoError> {
                 FileSystemWatcher::mk(LString::new("**/*.ilean"), LOption::none()),
             ]));
         let options = to_json_at(
-            lean_calls::lean::data::lsp::workspace::INST_TO_JSON_DID_CHANGE_WATCHED_FILES_REGISTRATION_OPTIONS.get().clone().into_obj(),
+            slean_data::lean_globals::lean::data::lsp::workspace::INST_TO_JSON_DID_CHANGE_WATCHED_FILES_REGISTRATION_OPTIONS.get().clone().into_obj(),
             watchers.into_obj(),
         );
         let params = RegistrationParams::mk(lean_obj::LArray::from_vec(vec![Registration::mk(
@@ -3420,7 +3426,7 @@ pub fn init_and_run_watchdog_aux(ctx: &ServerContext) -> Result<Obj, IoError> {
         )]));
         // `toJson (some params)`.
         let param_json = to_json_at(
-            lean_calls::lean::data::lsp::client::INST_TO_JSON_REGISTRATION_PARAMS
+            slean_data::lean_globals::lean::data::lsp::client::INST_TO_JSON_REGISTRATION_PARAMS
                 .get()
                 .clone()
                 .into_obj(),
@@ -3504,11 +3510,11 @@ pub fn run_message_logging_task(
             // `FS.Mode.append`.
             let log_file = io_calls::mk(log_data.cfg().log_file(), 4)?;
             let mut pending = raw::empty(lean_containers::hash_map::DEFAULT_CAPACITY);
-            let beq = lean_calls::lean::data::json_rpc::INST_B_EQ_REQUEST_ID
+            let beq = slean_data::lean_globals::lean::data::json_rpc::INST_B_EQ_REQUEST_ID
                 .get()
                 .clone()
                 .into_obj();
-            let hash = lean_calls::lean::data::json_rpc::INST_HASHABLE_REQUEST_ID
+            let hash = slean_data::lean_globals::lean::data::json_rpc::INST_HASHABLE_REQUEST_ID
                 .get()
                 .clone()
                 .into_obj();
@@ -3518,7 +3524,7 @@ pub fn run_message_logging_task(
             };
             loop {
                 let task = channel_recv(
-                    lean_calls::lean::server::watchdog::INST_INHABITED_LOG_MSG
+                    crate::lean_globals::lean::server::watchdog::INST_INHABITED_LOG_MSG
                         .get()
                         .clone(),
                     ch.clone(),
@@ -3532,7 +3538,7 @@ pub fn run_message_logging_task(
                             Some(m) => m,
                             None => {
                                 option_get_panic(&lean_types::init::prelude::Inhabited::from_obj(
-                                    lean_calls::lean::data::json_rpc::INST_INHABITED_MESSAGE
+                                    slean_data::lean_globals::lean::data::json_rpc::INST_INHABITED_MESSAGE
                                         .get()
                                         .clone()
                                         .into_obj(),
@@ -3557,7 +3563,7 @@ pub fn run_message_logging_task(
                         let method = match crate::server::logging::message_method_q(msg.clone()).get() {
                             Some(m) => m.clone(),
                             None => option_get_panic(&lean_types::init::prelude::Inhabited::from_obj(
-                                lean_calls::lean::server::logging::INST_INHABITED_MESSAGE_METHOD.get().clone().into_obj(),
+                                crate::lean_globals::lean::server::logging::INST_INHABITED_MESSAGE_METHOD.get().clone().into_obj(),
                             )),
                         };
                         pending = raw::insert(
@@ -3645,10 +3651,10 @@ pub fn mk_lean_server_capabilities() -> lean_types::lean::data::lsp::capabilitie
     let completion = CompletionOptions::mk(LOption::some(strs(&["."])), LOption::none(), true);
     let semantic_tokens = SemanticTokensOptions::mk(
         SemanticTokensLegend::mk(
-            lean_calls::lean::data::lsp::language_features::SEMANTIC_TOKEN_TYPE_NAMES
+            slean_data::lean_globals::lean::data::lsp::language_features::SEMANTIC_TOKEN_TYPE_NAMES
                 .get()
                 .clone(),
-            lean_calls::lean::data::lsp::language_features::SEMANTIC_TOKEN_MODIFIER_NAMES
+            slean_data::lean_globals::lean::data::lsp::language_features::SEMANTIC_TOKEN_MODIFIER_NAMES
                 .get()
                 .clone(),
         ),
@@ -3831,13 +3837,12 @@ pub mod hashed {
         xs: LArray<T>,
         key: Closure,
     ) -> Vec<(Obj, LArray<T>)> {
-        use lean_calls::lean::data::lsp::language_features as lf;
         let grouped = lean_calls::lean_std::data::hash_map::basic::array_group_by_key::<
             CallHierarchyItem,
             T,
         >(
-            lf::INST_B_EQ_CALL_HIERARCHY_ITEM.get().clone(),
-            lf::INST_HASHABLE_CALL_HIERARCHY_ITEM.get().clone(),
+            slean_data::lean_globals::lean::data::lsp::language_features::INST_B_EQ_CALL_HIERARCHY_ITEM.get().clone(),
+            slean_data::lean_globals::lean::data::lsp::language_features::INST_HASHABLE_CALL_HIERARCHY_ITEM.get().clone(),
             key.into_obj(),
             xs,
         );
@@ -4109,7 +4114,7 @@ pub mod hashed {
                 match r.get() {
                     Some(i) => i.clone(),
                     None => option_get_panic(
-                        lean_calls::lean::server::references::INST_INHABITED_MODULE_IMPORT_DEFAULT
+                        crate::lean_globals::lean::server::references::INST_INHABITED_MODULE_IMPORT_DEFAULT
                             .get()
                             .clone(),
                     ),

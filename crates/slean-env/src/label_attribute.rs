@@ -5,8 +5,6 @@
 use crate::attributes::register_builtin_attribute;
 use crate::core_m_ops::core_modify_env;
 use crate::scoped_env_extension as sx;
-use lean_calls::lean::core_m as cm;
-use lean_calls::lean::label_attribute::LABEL_EXTENSION_MAP_REF;
 use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, LString, LeanLazy, Obj, Value};
@@ -18,9 +16,7 @@ use lean_types::lean::attributes::{
 };
 use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi};
 use lean_types::lean::exception::{Exception, MonadError};
-use lean_types::lean::scoped_env_extension::{
-    SimpleScopedEnvExtensionDescr, SimpleScopedEnvExtensionDescrApi,
-};
+use lean_types::lean::scoped_env_extension::SimpleScopedEnvExtensionDescrApi;
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;
 
@@ -170,13 +166,17 @@ pub fn register_label_attr(
     use lean_containers::HashMapExt;
     let ext = mk_label_ext(r#ref.clone())?;
     mk_label_attr(attr_name.clone(), attr_descr, ext.clone(), r#ref)?;
-    LeanRef::<Obj>::new(LABEL_EXTENSION_MAP_REF.get().clone())
-        .expect("labelExtensionMapRef: an IO.Ref")
-        .modify(|m| {
-            LabelExtensionMap::from_obj(m)
-                .insert(attr_name, ext.clone())
-                .into_obj()
-        });
+    LeanRef::<Obj>::new(
+        crate::lean_globals::lean::label_attribute::LABEL_EXTENSION_MAP_REF
+            .get()
+            .clone(),
+    )
+    .expect("labelExtensionMapRef: an IO.Ref")
+    .modify(|m| {
+        LabelExtensionMap::from_obj(m)
+            .insert(attr_name, ext.clone())
+            .into_obj()
+    });
     Ok(ext)
 }
 
@@ -184,13 +184,21 @@ pub fn register_label_attr(
 pub(crate) static CORE_MONAD_ERROR: LeanLazy<MonadError<Obj>> = LeanLazy::new(|| {
     use lean_types::lean::exception::MonadErrorApi as _;
     MonadError::mk(
-        cm::INST_MONAD_EXCEPT_OF_EXCEPTION_CORE_M.get().clone(),
-        cm::INST_MONAD_REF_CORE_M.get().clone(),
+        crate::lean_globals::lean::core_m::INST_MONAD_EXCEPT_OF_EXCEPTION_CORE_M
+            .get()
+            .clone(),
+        crate::lean_globals::lean::core_m::INST_MONAD_REF_CORE_M
+            .get()
+            .clone(),
         lean_calls::lean::exception::inst_add_error_message_context_of_add_message_context_of_monad::<
             Obj,
         >(
-            cm::INST_ADD_MESSAGE_CONTEXT_CORE_M.get().clone(),
-            cm::INST_MONAD_CORE_M.get().clone(),
+            crate::lean_globals::lean::core_m::INST_ADD_MESSAGE_CONTEXT_CORE_M
+                .get()
+                .clone(),
+            crate::lean_globals::lean::core_m::INST_MONAD_CORE_M
+                .get()
+                .clone(),
         ),
     )
 });
@@ -199,9 +207,13 @@ pub(crate) static CORE_MONAD_ERROR: LeanLazy<MonadError<Obj>> = LeanLazy::new(||
 pub fn labelled(m: &mut CoreM<'_>, attr_name: Name) -> Result<LArray<Name>, Exception> {
     use lean_containers::HashMapExt;
     use lean_types::lean::core_m::StateApi;
-    let map = LeanRef::<Obj>::new(LABEL_EXTENSION_MAP_REF.get().clone())
-        .expect("labelExtensionMapRef: an IO.Ref")
-        .get();
+    let map = LeanRef::<Obj>::new(
+        crate::lean_globals::lean::label_attribute::LABEL_EXTENSION_MAP_REF
+            .get()
+            .clone(),
+    )
+    .expect("labelExtensionMapRef: an IO.Ref")
+    .get();
     let Some(ext) = LabelExtensionMap::from_obj(map).get(&attr_name).cloned() else {
         let msg = lean_types::lean::message::MessageData::compose(
             slean_data::vocab::message_format::string_to_message_data_port(LString::new(

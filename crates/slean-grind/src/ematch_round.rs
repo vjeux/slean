@@ -31,8 +31,9 @@ type InstanceMap = HashMap<Name, EMatchTheorem>;
 
 /// `profiler.get (← getOptions)`.
 fn profiler_on(g: &mut GoalM<'_>) -> bool {
-    let (name, default) =
-        slean_core::rt::imports::bool_option(lean_calls::lean::util::profile::PROFILER.get());
+    let (name, default) = slean_core::rt::imports::bool_option(
+        slean_data::lean_globals::lean::util::profile::PROFILER.get(),
+    );
     let opts = crate::handles::meta(g)
         .inner()
         .ctx()
@@ -46,11 +47,11 @@ fn profiler_on(g: &mut GoalM<'_>) -> bool {
 fn default_ctx() -> Context {
     Context::mk(
         true,
-        lean_calls::lean::meta::tactic::grind::extension::INST_INHABITED_E_MATCH_THEOREM
+        crate::lean_globals::lean::meta::tactic::grind::extension::INST_INHABITED_E_MATCH_THEOREM
             .get()
             .default()
             .clone(),
-        lean_calls::lean::expr::INST_INHABITED_EXPR
+        slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR
             .get()
             .default()
             .clone(),

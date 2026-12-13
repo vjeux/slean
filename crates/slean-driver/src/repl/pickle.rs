@@ -34,7 +34,7 @@ fn name(parts: &[&str]) -> Name {
 pub fn default_command_context() -> CommandContext {
     CommandContext::mk(
         LString::new(""),
-        lean_calls::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
+        slean_data::lean_globals::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
             .get()
             .clone(),
         Nat::small(0),
@@ -98,7 +98,9 @@ fn import_modules(
     slean_data::util::importing_flag::enable_initializers_execution();
     slean_env::module_data::import_modules(
         imports,
-        lean_calls::lean::data::options::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::data::options::EMPTY
+            .get()
+            .clone(),
         0,
         LArray::new(),
         false,
@@ -195,8 +197,10 @@ pub fn unpickle_command(path: &str) -> Result<CommandSnapshot, IoError> {
     let compact = parts[2].ctor().expect("CompactableCommandSnapshot");
     let state = slean_elab::command::mk_state(
         env,
-        lean_calls::lean::message::EMPTY.get().clone(),
-        lean_calls::lean::data::options::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::message::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::data::options::EMPTY
+            .get()
+            .clone(),
     )
     .with_scopes(lean_types::List::from_obj(compact.field(0).clone()))
     .with_next_macro_scope(Nat::from_obj(compact.field(1).clone()))
@@ -216,7 +220,7 @@ pub fn unpickle_command(path: &str) -> Result<CommandSnapshot, IoError> {
 fn activate_scoped_env(env: LeanEnvironment, ns: &Name) -> LeanEnvironment {
     type AnyScopedExt = lean_types::lean::scoped_env_extension::ScopedEnvExtension<Obj, Obj, Obj>;
     let r = lean_obj::monad::LeanRef::<LArray<Obj>>::new(
-        lean_calls::lean::scoped_env_extension::SCOPED_ENV_EXTENSIONS_REF
+        slean_env::lean_globals::lean::scoped_env_extension::SCOPED_ENV_EXTENSIONS_REF
             .get()
             .clone(),
     )
@@ -266,7 +270,7 @@ fn core_state_with(
         lean_types::lean::data::persistent_array::PersistentArray::empty(),
     );
     let cache = lean_types::lean::core_m::Cache::mk(empty_cache_map(), empty_cache_map());
-    let messages = lean_calls::lean::message::EMPTY.get().clone();
+    let messages = slean_data::lean_globals::lean::message::EMPTY.get().clone();
     let info = <lean_types::lean::elab::info_tree::types::InfoState as lean_types::lean::elab::info_tree::types::InfoStateApi>::mk(
         true,
         lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
@@ -285,7 +289,7 @@ fn core_state_with(
                 cache,
                 lean_types::lean::core_m::RecordedDeps::mk(
                     LArray::new(),
-                    lean_calls::lean::data::options::EMPTY.get().clone(),
+                    slean_data::lean_globals::lean::data::options::EMPTY.get().clone(),
                     LArray::new(),
                     Nat::small(0),
                     Nat::small(0),
@@ -430,7 +434,7 @@ pub fn unpickle_proof(
         lean_types::init::meta_types::NameGenerator::from_obj(core.field(1).clone()),
     );
     let meta = parts[5].ctor().expect("CompactableMetaContext");
-    let meta_context = lean_calls::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+    let meta_context = slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
         .get()
         .clone()
         .with_lctx(lean_types::lean::local_context::LocalContext::from_obj(

@@ -174,7 +174,7 @@ pub fn elim_mutual_recursion(
         Some(r) => r.clone(),
         None => {
             crate::sym_m::lean_panic("Error: index out of bounds");
-            lean_calls::lean::elab::pre_definition::structural::rec_arg_info::INST_INHABITED_REC_ARG_INFO.get().default().clone()
+            crate::lean_globals::lean::elab::pre_definition::structural::rec_arg_info::INST_INHABITED_REC_ARG_INFO.get().default().clone()
         }
     };
     let ind_name0 = match info0.ind_group_inst().to_ind_group_info().all().get(0) {
@@ -906,7 +906,7 @@ pub fn report_term_measure(m: &mut MetaM<'_>, pre_def: PreDefinition, rec_arg_po
         lean_obj::LString::new("Try this:"),
         lean_types::Option::none(),
         4,
-        lean_calls::lean::message::NIL.get().clone(),
+        slean_data::lean_globals::lean::message::NIL.get().clone(),
     )?;
     Ok(())
 }

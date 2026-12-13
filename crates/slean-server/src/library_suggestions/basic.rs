@@ -304,7 +304,7 @@ pub fn relevant_constants_of_each_unsafe(
         {
             // `throwInterruptException`.
             use lean_types::lean::exception::ExceptionApi as _;
-            let id = lean_calls::lean::exception::INTERRUPT_EXCEPTION_ID
+            let id = slean_env::lean_globals::lean::exception::INTERRUPT_EXCEPTION_ID
                 .get()
                 .clone();
             return Err(Exception::internal(id, Value::from_obj(Obj::boxed(0))));
@@ -721,7 +721,7 @@ pub fn is_denied_module(
     module_name: Name,
 ) -> bool {
     let st = simple_ext_state(
-        lean_calls::lean::library_suggestions::basic::MODULE_DENY_LIST_EXT.get(),
+        crate::lean_globals::lean::library_suggestions::basic::MODULE_DENY_LIST_EXT.get(),
         &env,
     );
     string_list(st)
@@ -752,7 +752,7 @@ pub fn is_denied_premise(
         return true;
     }
     let names = simple_ext_state(
-        lean_calls::lean::library_suggestions::basic::NAME_DENY_LIST_EXT.get(),
+        crate::lean_globals::lean::library_suggestions::basic::NAME_DENY_LIST_EXT.get(),
         &env,
     );
     if string_list(names)
@@ -786,7 +786,7 @@ pub fn is_denied_premise(
     let head = slean_data::vocab::expr::get_app_fn(&slean_data::vocab::expr::get_forall_body(&ty));
     if let ExprView::Const { decl_name, .. } = head.view() {
         let prefixes = lean_types::List::<Name>::from_obj(simple_ext_state(
-            lean_calls::lean::library_suggestions::basic::TYPE_PREFIX_DENY_LIST_EXT.get(),
+            crate::lean_globals::lean::library_suggestions::basic::TYPE_PREFIX_DENY_LIST_EXT.get(),
             &env,
         ));
         if prefixes
@@ -899,7 +899,7 @@ pub fn current_file(
 pub fn get_selector_impl(m: &mut MetaM<'_>) -> R<lean_types::Option<Closure>> {
     let env = m.env();
     let st = simple_ext_state(
-        lean_calls::lean::library_suggestions::basic::LIBRARY_SUGGESTIONS_EXT.get(),
+        crate::lean_globals::lean::library_suggestions::basic::LIBRARY_SUGGESTIONS_EXT.get(),
         &env,
     );
     let Some(decl_name) = lean_types::Option::<Name>::from_obj(st).get().cloned() else {

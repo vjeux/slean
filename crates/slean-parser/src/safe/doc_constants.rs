@@ -7,7 +7,6 @@
 use super::basic::{
     andthen, atomic, mk_antiquot, mk_parser, node_with_antiquot, orelse, symbol, with_antiquot,
 };
-use lean_calls::lean::doc_string::syntax as syn;
 use lean_calls::lean::parser::extra;
 use lean_obj::closure::Closure;
 use lean_obj::{LString, LeanLazy, Obj, Value};
@@ -187,7 +186,7 @@ pub fn arg_val_num() -> Parser {
 static ARG_VAL: LeanLazy<Parser> = LeanLazy::new(|| {
     with_antiquot(
         &mk_antiquot(&s("argVal"), &n("argVal"), true, true),
-        &orelse(syn::STR.get(), &orelse(syn::IDENT.get(), syn::NUM.get())),
+        &orelse(crate::lean_globals::lean::doc_string::syntax::STR.get(), &orelse(crate::lean_globals::lean::doc_string::syntax::IDENT.get(), crate::lean_globals::lean::doc_string::syntax::NUM.get())),
     )
 });
 /// `argVal`.
@@ -196,7 +195,7 @@ pub fn arg_val() -> Parser {
 }
 
 static ARG_ANON: LeanLazy<Parser> =
-    LeanLazy::new(|| node_with_antiquot(&s("anon"), &n("Arg.anon"), syn::ARG_VAL.get(), false));
+    LeanLazy::new(|| node_with_antiquot(&s("anon"), &n("Arg.anon"), crate::lean_globals::lean::doc_string::syntax::ARG_VAL.get(), false));
 /// Anonymous positional argument
 #[lean_obj::builtin_doc(
     decl = "Lean.Doc.Parser.Arg.anon",
@@ -215,7 +214,7 @@ static ARG_NAMED: LeanLazy<Parser> = LeanLazy::new(|| {
             sym("("),
             extra::IDENT.get().clone(),
             sym(" := "),
-            syn::ARG_VAL.get().clone(),
+            crate::lean_globals::lean::doc_string::syntax::ARG_VAL.get().clone(),
             sym(")"),
         ]),
         false,
@@ -238,7 +237,7 @@ static ARG_NAMED_NO_PAREN: LeanLazy<Parser> = LeanLazy::new(|| {
         &seq(&[
             extra::IDENT.get().clone(),
             sym(" := "),
-            syn::ARG_VAL.get().clone(),
+            crate::lean_globals::lean::doc_string::syntax::ARG_VAL.get().clone(),
         ]),
         false,
     )
@@ -293,11 +292,11 @@ static ARG: LeanLazy<Parser> = LeanLazy::new(|| {
     with_antiquot(
         &mk_antiquot(&s("arg"), &n("arg"), true, true),
         &alts(&[
-            syn::NAMED.get().clone(),
-            syn::FLAG_ON.get().clone(),
-            syn::FLAG_OFF.get().clone(),
-            atomic(syn::NAMED_NO_PAREN.get().clone()),
-            syn::ANON.get().clone(),
+            crate::lean_globals::lean::doc_string::syntax::NAMED.get().clone(),
+            crate::lean_globals::lean::doc_string::syntax::FLAG_ON.get().clone(),
+            crate::lean_globals::lean::doc_string::syntax::FLAG_OFF.get().clone(),
+            atomic(crate::lean_globals::lean::doc_string::syntax::NAMED_NO_PAREN.get().clone()),
+            crate::lean_globals::lean::doc_string::syntax::ANON.get().clone(),
         ]),
     )
 });
@@ -310,7 +309,7 @@ static LINK_TARGET_URL: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("url"),
         &n("LinkTarget.url"),
-        &seq(&[sym("("), syn::VERSO_LINK_URL.get().clone(), sym(")")]),
+        &seq(&[sym("("), crate::lean_globals::lean::doc_string::syntax::VERSO_LINK_URL.get().clone(), sym(")")]),
         false,
     )
 });
@@ -328,7 +327,7 @@ static LINK_TARGET_REF: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("ref"),
         &n("LinkTarget.ref"),
-        &seq(&[sym("["), syn::VERSO_REF.get().clone(), sym("]")]),
+        &seq(&[sym("["), crate::lean_globals::lean::doc_string::syntax::VERSO_REF.get().clone(), sym("]")]),
         false,
     )
 });
@@ -443,7 +442,7 @@ pub mod lam_entries {
 static LINK_TARGET: LeanLazy<Parser> = LeanLazy::new(|| {
     with_antiquot(
         &mk_antiquot(&s("linkTarget"), &n("linkTarget"), true, true),
-        &orelse(syn::URL.get(), syn::R_REF.get()),
+        &orelse(crate::lean_globals::lean::doc_string::syntax::URL.get(), crate::lean_globals::lean::doc_string::syntax::R_REF.get()),
     )
 });
 /// `linkTarget`: `withAntiquot (mkAntiquot "linkTarget" decl_name% (isPseudoKind := true)) <|

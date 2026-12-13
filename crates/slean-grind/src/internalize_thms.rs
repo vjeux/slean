@@ -13,9 +13,6 @@ use crate::theorems::{
     array_insert, array_is_erased, array_retrieve_finds, array_retrieve_q, key as origin_key,
     pp as origin_pp,
 };
-use lean_calls::lean::meta::tactic::grind::extension::{
-    INST_THEOREM_LIKE_E_MATCH_THEOREM, INST_THEOREM_LIKE_INJECTIVE_THEOREM,
-};
 use lean_containers::key::KeyOps;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
@@ -241,7 +238,7 @@ fn activate_theorem_patterns(g: &mut GoalM<'_>, decl_name: &Name, generation: &N
                 crate::goal_types::em_field::THM_MAP,
                 <EMatchState as EMatchStateApi>::thm_map,
                 |map| {
-                    let inst = INST_THEOREM_LIKE_E_MATCH_THEOREM.get().clone().into_obj();
+                    let inst = crate::lean_globals::lean::meta::tactic::grind::extension::INST_THEOREM_LIKE_E_MATCH_THEOREM.get().clone().into_obj();
                     let map = array_insert(
                         lean_types::lean::meta::tactic::grind::theorems::TheoremLike::from_obj(
                             inst,
@@ -391,7 +388,7 @@ fn activate_injective_theorems(g: &mut GoalM<'_>, decl_name: &Name, generation: 
                     |inj| {
                         let map = inj.thms().clone();
                         let inj = inj.with_thms(Obj::boxed(0));
-                        let inst = INST_THEOREM_LIKE_INJECTIVE_THEOREM.get().clone().into_obj();
+                        let inst = crate::lean_globals::lean::meta::tactic::grind::extension::INST_THEOREM_LIKE_INJECTIVE_THEOREM.get().clone().into_obj();
                         let map = array_insert(
                             lean_types::lean::meta::tactic::grind::theorems::TheoremLike::from_obj(
                                 inst,

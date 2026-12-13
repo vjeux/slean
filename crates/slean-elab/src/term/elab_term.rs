@@ -57,7 +57,7 @@ pub fn add_builtin_incremental_elab(
     decl: Name,
 ) -> Result<(), lean_types::init::system::io_error::Error> {
     let r = lean_obj::monad::LeanRef::<Obj>::new(
-        lean_calls::lean::elab::term::BUILTIN_INCREMENTAL_ELABS
+        crate::lean_globals::lean::elab::term::BUILTIN_INCREMENTAL_ELABS
             .get()
             .clone(),
     )
@@ -97,7 +97,7 @@ pub fn is_incremental_elab_contains(decl: &Obj, to_pure: Obj, s: &Obj) -> Obj {
 /// `isIncrementalElab`'s `return incrementalAttr.hasTag env decl` (its `_lam_2`).
 pub fn is_incremental_elab_has_tag(decl: Obj, to_pure: Obj, env: Obj) -> Obj {
     let b = slean_env::attributes::has_tag(
-        lean_calls::lean::elab::term::INCREMENTAL_ATTR.get(),
+        crate::lean_globals::lean::elab::term::INCREMENTAL_ATTR.get(),
         Value::from_obj(env),
         Name::from_obj(decl),
     );
@@ -135,7 +135,7 @@ pub fn is_incremental_elab_red_arg(
         m.to_applicative().to_pure().clone().into_obj(),
     );
     let read = incremental_paps::read_builtins(
-        lean_calls::lean::elab::term::BUILTIN_INCREMENTAL_ELABS
+        crate::lean_globals::lean::elab::term::BUILTIN_INCREMENTAL_ELABS
             .get()
             .clone(),
     );

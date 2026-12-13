@@ -84,9 +84,6 @@ lean_obj::import! {
 /// defaults spelled out (`name := decl_name%`, `asyncMode := .mainOnly`, no `exportEntriesFnEx?`,
 /// no `replay?`, `logWrites := false`).
 pub fn init_fn_error_explanation_ext() -> Result<Obj, IoError> {
-    use lean_types::lean::env_extension::{
-        SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
-    };
     let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
         lean_name("errorExplanationExt"),
         error_explanation_ext_add_entry_pap().into_obj(),
@@ -174,9 +171,6 @@ fn simple_descr(
     export_ex: Option<Closure>,
     replay: Option<Obj>,
 ) -> Obj {
-    use lean_types::lean::env_extension::{
-        SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
-    };
     lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
         name,
         add_entry.into_obj(),
@@ -410,7 +404,7 @@ pub fn init_fn_namespaces_ext() -> Result<Obj, IoError> {
     use lean_containers::SMapExt as _;
     use lean_types::lean::environment::{
         PersistentEnvExtensionDescr, PersistentEnvExtensionDescrApi as _,
-        PersistentEnvExtensionDescrCore, PersistentEnvExtensionDescrCoreApi as _,
+        PersistentEnvExtensionDescrCoreApi as _,
     };
     let name = ["_private", "Lean", "Namespace"]
         .iter()
@@ -538,9 +532,6 @@ lean_obj::import! {
 /// registerSimplePersistentEnvExtension {…}`: its `initFn`, the defaults spelled out
 /// (`asyncMode := .mainOnly`, no `exportEntriesFnEx?`, no `replay?`; `logWrites := true`).
 pub fn init_fn_class_extension() -> Result<Obj, IoError> {
-    use lean_types::lean::env_extension::{
-        SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
-    };
     let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
         lean_name("classExtension"),
         class_state_add_entry_pap().into_obj(),
@@ -820,7 +811,7 @@ pub fn univ_out_params_add(
         .unwrap_or_else(LArray::new);
     let entry = ClassEntry::mk(decl.clone(), out_params, out_level_params);
     let ext = lean_types::lean::environment::PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(
-        lean_calls::lean::class::CLASS_EXTENSION.get(),
+        crate::lean_globals::lean::class::CLASS_EXTENSION.get(),
     )
     .clone();
     let mode = ext.to_env_extension().async_mode().clone();

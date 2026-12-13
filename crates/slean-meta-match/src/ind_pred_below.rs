@@ -1107,11 +1107,16 @@ pub mod exports {
 
 /// `mkAuxDeclName kind` (`Lean/CoreM.lean`), run at `CoreM`'s instances (`MetaM`'s lift them).
 pub fn mk_aux_decl_name(m: &mut MetaM<'_>, kind: &Name) -> R<Name> {
-    use lean_calls::lean::core_m as c;
     let act = slean_env::core_m_ops::mk_aux_decl_name(
-        c::INST_MONAD_CORE_M.get().clone(),
-        c::INST_MONAD_ENV_CORE_M.get().clone(),
-        c::INST_MONAD_DECL_NAME_GENERATOR_CORE_M.get().clone(),
+        slean_env::lean_globals::lean::core_m::INST_MONAD_CORE_M
+            .get()
+            .clone(),
+        slean_env::lean_globals::lean::core_m::INST_MONAD_ENV_CORE_M
+            .get()
+            .clone(),
+        slean_env::lean_globals::lean::core_m::INST_MONAD_DECL_NAME_GENERATOR_CORE_M
+            .get()
+            .clone(),
         kind.clone(),
     );
     lean_obj::closure::Closure::from_obj(act)

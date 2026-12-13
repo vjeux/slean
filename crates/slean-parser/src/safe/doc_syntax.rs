@@ -4,7 +4,6 @@
 
 #![forbid(unsafe_code)]
 
-use lean_calls::lean::doc_string::syntax as dsyn;
 use lean_obj::{LArray, LString, Nat};
 use lean_types::init::prelude::{Name, Syntax, SyntaxView, TSyntax, TSyntaxApi};
 
@@ -87,28 +86,28 @@ fn str_lit_kind() -> Name {
 }
 
 pub(crate) fn verso_text_kind() -> Name {
-    slean_version::if_else_ge_4_36!({ dsyn::VERSO_TEXT_KIND.get().clone() } else { str_lit_kind() })
+    slean_version::if_else_ge_4_36!({ crate::lean_globals::lean::doc_string::syntax::VERSO_TEXT_KIND.get().clone() } else { str_lit_kind() })
 }
 pub(crate) fn verso_code_kind() -> Name {
-    slean_version::if_else_ge_4_36!({ dsyn::VERSO_CODE_KIND.get().clone() } else { str_lit_kind() })
+    slean_version::if_else_ge_4_36!({ crate::lean_globals::lean::doc_string::syntax::VERSO_CODE_KIND.get().clone() } else { str_lit_kind() })
 }
 pub(crate) fn verso_code_line_kind() -> Name {
-    slean_version::if_else_ge_4_36!({ dsyn::VERSO_CODE_LINE_KIND.get().clone() } else { str_lit_kind() })
+    slean_version::if_else_ge_4_36!({ crate::lean_globals::lean::doc_string::syntax::VERSO_CODE_LINE_KIND.get().clone() } else { str_lit_kind() })
 }
 pub(crate) fn verso_code_block_kind() -> Name {
-    slean_version::if_else_ge_4_36!({ dsyn::VERSO_CODE_BLOCK_KIND.get().clone() } else { str_lit_kind() })
+    slean_version::if_else_ge_4_36!({ crate::lean_globals::lean::doc_string::syntax::VERSO_CODE_BLOCK_KIND.get().clone() } else { str_lit_kind() })
 }
 pub(crate) fn verso_ref_kind() -> Name {
-    slean_version::if_else_ge_4_36!({ dsyn::VERSO_REF_KIND.get().clone() } else { str_lit_kind() })
+    slean_version::if_else_ge_4_36!({ crate::lean_globals::lean::doc_string::syntax::VERSO_REF_KIND.get().clone() } else { str_lit_kind() })
 }
 pub(crate) fn verso_link_url_kind() -> Name {
-    slean_version::if_else_ge_4_36!({ dsyn::VERSO_LINK_URL_KIND.get().clone() } else { str_lit_kind() })
+    slean_version::if_else_ge_4_36!({ crate::lean_globals::lean::doc_string::syntax::VERSO_LINK_URL_KIND.get().clone() } else { str_lit_kind() })
 }
 pub(crate) fn verso_link_ref_url_kind() -> Name {
-    slean_version::if_else_ge_4_36!({ dsyn::VERSO_LINK_REF_URL_KIND.get().clone() } else { str_lit_kind() })
+    slean_version::if_else_ge_4_36!({ crate::lean_globals::lean::doc_string::syntax::VERSO_LINK_REF_URL_KIND.get().clone() } else { str_lit_kind() })
 }
 pub(crate) fn verso_image_alt_kind() -> Name {
-    slean_version::if_else_ge_4_36!({ dsyn::VERSO_IMAGE_ALT_KIND.get().clone() } else { str_lit_kind() })
+    slean_version::if_else_ge_4_36!({ crate::lean_globals::lean::doc_string::syntax::VERSO_IMAGE_ALT_KIND.get().clone() } else { str_lit_kind() })
 }
 
 fn lit(kind: &Name, s: &TSyntax) -> String {

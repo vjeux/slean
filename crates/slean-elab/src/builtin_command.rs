@@ -500,7 +500,7 @@ pub fn elab_set_option(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> 
     // `maxRecDepth.get options`.
     let depth = {
         use lean_types::lean::data::options::OptionApi as _;
-        let o = lean_calls::lean::util::rec_depth::MAX_REC_DEPTH.get();
+        let o = slean_data::lean_globals::lean::util::rec_depth::MAX_REC_DEPTH.get();
         lean_calls::lean::data::options::options_get(
             lean_calls::lean::data::kv_map::INST_VALUE_NAT.get().clone(),
             &options,
@@ -533,11 +533,17 @@ pub fn elab_unlock_limits(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<
             zero(),
         )
     };
-    let opts = set(opts, lean_calls::lean::core_m::MAX_HEARTBEATS.get());
-    let opts = set(opts, lean_calls::lean::util::rec_depth::MAX_REC_DEPTH.get());
     let opts = set(
         opts,
-        lean_calls::lean::meta::synth_instance::MAX_HEARTBEATS.get(),
+        slean_env::lean_globals::lean::core_m::MAX_HEARTBEATS.get(),
+    );
+    let opts = set(
+        opts,
+        slean_data::lean_globals::lean::util::rec_depth::MAX_REC_DEPTH.get(),
+    );
+    let opts = set(
+        opts,
+        slean_meta::lean_globals::lean::meta::synth_instance::MAX_HEARTBEATS.get(),
     );
     modify_scope_r(m, move |scope| scope.with_opts(opts));
     m.state().update(|s| s.with_max_rec_depth(zero()));
@@ -615,7 +621,7 @@ pub fn elab_choice_aux(m: &mut CommandM<'_>, choice_stx: Syntax, i: Nat) -> Comm
         Err(ex) => {
             let unsupported = !slean_env::exception::is_interrupt(&ex)
                 && matches!(ex.view(), ExceptionView::Internal { id, .. }
-                    if lean_obj::Value::as_obj(id).unbox() == lean_obj::Value::as_obj(lean_calls::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID.get()).unbox());
+                    if lean_obj::Value::as_obj(id).unbox() == lean_obj::Value::as_obj(crate::lean_globals::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID.get()).unbox());
             if unsupported {
                 elab_choice_aux(m, choice_stx, i.add(&Nat::from_u64(1)))
             } else {
@@ -945,7 +951,9 @@ pub fn elab_check_core(
                                 term.clone(),
                                 lean_calls::init::prelude::get_id(&term),
                                 false,
-                                lean_calls::lean::local_context::EMPTY.get().clone(),
+                                slean_data::lean_globals::lean::local_context::EMPTY
+                                    .get()
+                                    .clone(),
                                 LOption::none(),
                             );
                             crate::info_tree::main::add_completion_info(m, info);
@@ -1623,7 +1631,7 @@ pub fn throw_scope_name_mismatch(
                 sm("`"),
             )));
         }
-        Ok(lean_calls::lean::message::NIL.get().clone())
+        Ok(slean_data::lean_globals::lean::message::NIL.get().clone())
     })?;
     let msg = compose(
         compose(
@@ -1710,7 +1718,7 @@ pub fn fail_if_succeeds(m: &mut CommandM<'_>, x: Obj) -> CommandResult<()> {
     // `resetMessages`
     let prev_messages = m.with_state(|s| s.messages().clone());
     m.state()
-        .update(|s| s.with_messages(lean_calls::lean::message::EMPTY.get().clone()));
+        .update(|s| s.with_messages(slean_data::lean_globals::lean::message::EMPTY.get().clone()));
     let restore = |m: &mut CommandM<'_>, prev: lean_types::lean::message::MessageLog| {
         m.state().update(move |s| {
             let msgs = slean_data::vocab::message::message_log_append(
@@ -1926,7 +1934,7 @@ pub fn elab_deprecated_syntax(m: &mut CommandM<'_>, stx: Syntax) -> CommandResul
     let entry = SyntaxDeprecationEntry::mk(kind, text_q, since_q);
     m.state().update(move |s| {
         let ext = <lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj> as lean_obj::Value>::cast_ref(
-            lean_calls::lean::elab::deprecated_syntax::DEPRECATED_SYNTAX_EXT.get(),
+            crate::lean_globals::lean::elab::deprecated_syntax::DEPRECATED_SYNTAX_EXT.get(),
         )
         .clone();
         let am = ext.to_env_extension().async_mode().clone();
@@ -2039,7 +2047,7 @@ pub fn elab_show_deprecated_modules(m: &mut CommandM<'_>, _stx: &Syntax) -> Comm
             let data = match header.module_data().iter().nth(idx) {
                 Some(d) => d.clone(),
                 None => lean_calls::init::prelude::panic_core(
-                    lean_calls::lean::environment::INST_INHABITED_MODULE_DATA.get(),
+                    slean_env::lean_globals::lean::environment::INST_INHABITED_MODULE_DATA.get(),
                     LString::new("Error: index out of bounds"),
                 ),
             };
@@ -2051,7 +2059,7 @@ pub fn elab_show_deprecated_modules(m: &mut CommandM<'_>, _stx: &Syntax) -> Comm
         }
     }
     let ext = <lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj> as lean_obj::Value>::cast_ref(
-        lean_calls::lean::deprecated_module::DEPRECATED_MODULE_EXT.get(),
+        slean_env::lean_globals::lean::deprecated_module::DEPRECATED_MODULE_EXT.get(),
     )
     .clone();
     let am = ext.to_env_extension().async_mode().clone();
@@ -2116,7 +2124,7 @@ pub fn elab_deprecated_module(m: &mut CommandM<'_>, stx: Syntax) -> CommandResul
     let since_q = LOption::from_option(since_stx_q.map(get_string));
     let env = m.with_state(|s| s.env().clone());
     let ext = <lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj> as lean_obj::Value>::cast_ref(
-        lean_calls::lean::deprecated_module::DEPRECATED_MODULE_EXT.get(),
+        slean_env::lean_globals::lean::deprecated_module::DEPRECATED_MODULE_EXT.get(),
     )
     .clone();
     let am = ext.to_env_extension().async_mode().clone();
@@ -2329,18 +2337,18 @@ pub fn throw_if_has_doc_string(m: &mut CommandM<'_>, decl_name: &Name) -> Comman
     let local = AsyncMode::local();
     let has = slean_core::rt::compat::map_ext_contains(
         Inhabited::mk(lean_obj::LString::new("")),
-        lean_calls::lean::doc_string::extension::DOC_STRING_EXT.get(),
+        slean_parser::lean_globals::lean::doc_string::extension::DOC_STRING_EXT.get(),
         env.clone(),
         decl_name.clone(),
         &local,
     ) || slean_env::env_extension::map_contains(
         Inhabited::mk(::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
-            lean_calls::lean::doc_string::extension::INST_INHABITED_VERSO_DOC_STRING_DEFAULT
+            slean_parser::lean_globals::lean::doc_string::extension::INST_INHABITED_VERSO_DOC_STRING_DEFAULT
                 .get()
                 .clone(),
         ))),
         ::lean_obj::Value::cast_ref(::lean_obj::Value::as_obj(
-            lean_calls::lean::doc_string::extension::VERSO_DOC_STRING_EXT.get(),
+            slean_parser::lean_globals::lean::doc_string::extension::VERSO_DOC_STRING_EXT.get(),
         )),
         env,
         decl_name.clone(),

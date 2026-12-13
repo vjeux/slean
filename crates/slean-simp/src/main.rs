@@ -197,7 +197,10 @@ fn reduce_proj_fn_q(m: &mut SimpM<'_>, e: &Expr) -> R<Option<Expr>> {
                 return Ok(None);
             }
             let opts = m.meta_m().options().clone();
-            if option_bool(&opts, lc::meta::whnf::REDUCIBLE_CLASS_FIELD.get()) {
+            if option_bool(
+                &opts,
+                slean_meta::lean_globals::lean::meta::whnf::REDUCIBLE_CLASS_FIELD.get(),
+            ) {
                 unfold_definition_any_q(m.meta_m(), e)
             } else {
                 let u = unfold_definition_any_q(m.meta_m(), e)?;
@@ -318,7 +321,10 @@ fn unfold_q(m: &mut SimpM<'_>, e: &Expr) -> R<Option<Expr>> {
     } else if crate::types::exports::context_is_decl_to_unfold(&ctx, &f_name) {
         // `unfoldDeclToUnfold?`.
         let opts = m.meta_m().options().clone();
-        let smart = option_bool(&opts, lc::meta::whnf::SMART_UNFOLDING.get());
+        let smart = option_bool(
+            &opts,
+            slean_meta::lean_globals::lean::meta::whnf::SMART_UNFOLDING.get(),
+        );
         if ctx.config().unfold_partial_app()
             || (smart
                 && m.meta_m().with_env_ref(|env| {
@@ -991,7 +997,7 @@ fn simp_let_body(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
 
 /// `throwCongrHypothesisFailed`.
 fn throw_congr_hypothesis_failed<T>() -> R<T> {
-    let id = lc::meta::tactic::simp::main::CONGR_HYPOTHESIS_EXCEPTION_ID
+    let id = crate::lean_globals::lean::meta::tactic::simp::main::CONGR_HYPOTHESIS_EXCEPTION_ID
         .get()
         .clone();
     {
@@ -2213,7 +2219,7 @@ pub fn dsimp_goal(
             let decl = slean_meta::imports::fvar_id_get_decl(m, fvar_id.clone())?;
             let ty = m.instantiate_mvars(decl.type_().clone());
             let empty_stats =
-                lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
+                crate::lean_globals::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
                     .get()
                     .clone();
             let (type_new, stats2) =

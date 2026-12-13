@@ -205,16 +205,16 @@ fn is_rfl_theorem_core(
     use slean_core::rt::core_m::CoreOps as _;
     if option_bool(
         m.options(),
-        lc::meta::tactic::simp::simp_theorems::USE_DEF_EQ_ATTR.get(),
+        crate::lean_globals::lean::meta::tactic::simp::simp_theorems::USE_DEF_EQ_ATTR.get(),
     ) {
         let env = m.env().clone();
         return Ok(slean_env::attributes::has_tag(
-            lc::def_eq_attrib::DEFEQ_ATTR.get(),
+            slean_meta::lean_globals::lean::def_eq_attrib::DEFEQ_ATTR.get(),
             env.clone(),
             decl_name.clone(),
         ) || (include_backward
             && slean_env::attributes::has_tag(
-                lc::def_eq_attrib::BACKWARD_DEFEQ_ATTR.get(),
+                slean_meta::lean_globals::lean::def_eq_attrib::BACKWARD_DEFEQ_ATTR.get(),
                 env,
                 decl_name.clone(),
             )));
@@ -725,12 +725,12 @@ fn mk_simp_theorem_keys(
         if check_lhs {
             use slean_core::rt::core_m::CoreOps as _;
             let opts = m.inner().options().clone();
-            if option_bool(&opts, lc::meta::tactic::simp::simp_theorems::VAR_HEAD.get())
+            if option_bool(&opts, crate::lean_globals::lean::meta::tactic::simp::simp_theorems::VAR_HEAD.get())
                 && keys.get(0).is_some_and(is_key_star)
             {
                 log_warning(m, m!("Left-hand side of simp theorem has a variable as head symbol. This means the theorem will be tried on every simp step, which can be expensive. This may be acceptable for `local` or `scoped` simp lemmas.\nUse `set_option warning.simp.varHead false` to disable this warning."))?;
             }
-            if option_bool(&opts, lc::meta::tactic::simp::simp_theorems::OTHER_HEAD.get())
+            if option_bool(&opts, crate::lean_globals::lean::meta::tactic::simp::simp_theorems::OTHER_HEAD.get())
                 && keys.get(0).is_some_and(is_key_other)
             {
                 log_warning(m, m!("Left-hand side of simp theorem is headed by a `.other` key in the discrimination tree (e.g. because it is a lambda expression). This theorem will be tried against all expressions that also have a `.other` key as head, which can cause slowdowns. This may be acceptable for `local` or `scoped` simp lemmas.\nUse `set_option warning.simp.otherHead false` to disable this warning."))?;
@@ -819,7 +819,7 @@ fn mk_simp_theorem_core(
         use slean_core::rt::core_m::CoreOps as _;
         option_bool(
             m.inner().options(),
-            lc::meta::tactic::simp::simp_theorems::CHECK_TRANSPARENCY.get(),
+            crate::lean_globals::lean::meta::tactic::simp::simp_theorems::CHECK_TRANSPARENCY.get(),
         )
     };
     if rfl && check {
@@ -852,7 +852,8 @@ pub fn get_simp_extension_q(
             lean_obj::Obj,
             lean_obj::Obj,
         >(lean_types::init::system::st::Ref::cast_ref(
-            lc::meta::tactic::simp::simp_theorems::SIMP_EXTENSION_MAP_REF.get(),
+            crate::lean_globals::lean::meta::tactic::simp::simp_theorems::SIMP_EXTENSION_MAP_REF
+                .get(),
         )));
     let Some(ext) = map.get(attr_name).cloned() else {
         return Ok(None);
@@ -924,7 +925,7 @@ pub fn mk_simp_theorem_from_const(
                 let defeq = inv && {
                     let env = m.env().clone();
                     slean_env::attributes::has_tag(
-                        lc::def_eq_attrib::DEFEQ_ATTR.get(),
+                        slean_meta::lean_globals::lean::def_eq_attrib::DEFEQ_ATTR.get(),
                         env,
                         decl_name.clone(),
                     )
@@ -1162,7 +1163,7 @@ fn to_unfold_thms(d: &SimpTheorems) -> &PersistentHashMap<Name, LArray<Name>> {
 
 /// The shared empty `SimpTheorems` (`default`), whose fields stand in for a field moved out.
 fn placeholder() -> &'static SimpTheorems {
-    lc::meta::tactic::simp::simp_theorems::INST_INHABITED_SIMP_THEOREMS_DEFAULT.get()
+    crate::lean_globals::lean::meta::tactic::simp::simp_theorems::INST_INHABITED_SIMP_THEOREMS_DEFAULT.get()
 }
 
 // Moving a field out of `d` before updating it: an exclusive `d` then hands over an exclusive
@@ -1366,17 +1367,24 @@ pub(crate) fn erase_attr_m(
             return Ok(erase_core(d, &o));
         }
     }
-    use lean_calls::lean::core_m as cm;
     let msg = m!(
         "`",
         of_name(&origin_key(thm_id)),
         "` does not have the `[simp]` attribute"
     );
     let act = slean_env::log::log_warning(
-        cm::INST_MONAD_CORE_M.get().clone(),
-        cm::INST_MONAD_LOG_CORE_M.get().clone(),
-        cm::INST_ADD_MESSAGE_CONTEXT_CORE_M.get().clone(),
-        cm::INST_MONAD_OPTIONS_CORE_M.get().clone(),
+        slean_env::lean_globals::lean::core_m::INST_MONAD_CORE_M
+            .get()
+            .clone(),
+        slean_env::lean_globals::lean::core_m::INST_MONAD_LOG_CORE_M
+            .get()
+            .clone(),
+        slean_env::lean_globals::lean::core_m::INST_ADD_MESSAGE_CONTEXT_CORE_M
+            .get()
+            .clone(),
+        slean_env::lean_globals::lean::core_m::INST_MONAD_OPTIONS_CORE_M
+            .get()
+            .clone(),
         msg,
     );
     lean_obj::closure::Closure::from_obj(act)
@@ -1441,7 +1449,7 @@ pub fn add(
 
 /// `{}` for `SimpTheorems`.
 fn empty_simp_theorems() -> SimpTheorems {
-    lc::meta::tactic::simp::simp_theorems::INST_INHABITED_SIMP_THEOREMS_DEFAULT
+    crate::lean_globals::lean::meta::tactic::simp::simp_theorems::INST_INHABITED_SIMP_THEOREMS_DEFAULT
         .get()
         .clone()
 }
@@ -1554,7 +1562,8 @@ pub fn simp_extension_state(
     >::cast_ref(ext);
     let async_mode = ext.ext().to_env_extension().async_mode().clone();
     slean_core::rt::compat::scoped_ext_get_state(
-        lc::meta::tactic::simp::simp_theorems::INST_INHABITED_SIMP_THEOREMS.get(),
+        crate::lean_globals::lean::meta::tactic::simp::simp_theorems::INST_INHABITED_SIMP_THEOREMS
+            .get(),
         ext,
         env,
         &async_mode,
@@ -1566,7 +1575,7 @@ pub fn simp_extension_state(
 /// (`withConfigWithKey simpGlobalConfig`).
 pub fn with_simp_global_config_closure(m: &mut MetaM<'_>, x: lean_obj::Obj) -> R<lean_obj::Obj> {
     let ctx = slean_core::rt::core_m::copy_of(m.context()).with_keyed_config(
-        lean_calls::lean::meta::tactic::simp::simp_theorems::SIMP_GLOBAL_CONFIG
+        crate::lean_globals::lean::meta::tactic::simp::simp_theorems::SIMP_GLOBAL_CONFIG
             .get()
             .clone(),
     );
@@ -1677,11 +1686,9 @@ pub mod exports {
         name: Name,
     ) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
         use lean_obj::Value as _;
-        use lean_types::lean::scoped_env_extension::{
-            SimpleScopedEnvExtensionDescr, SimpleScopedEnvExtensionDescrApi as _,
-        };
+
         let initial: SimpTheorems =
-            lc::meta::tactic::simp::simp_theorems::INST_INHABITED_SIMP_THEOREMS_DEFAULT
+            crate::lean_globals::lean::meta::tactic::simp::simp_theorems::INST_INHABITED_SIMP_THEOREMS_DEFAULT
                 .get()
                 .clone();
         let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<lean_obj::Obj, SimpTheorems>(
@@ -2065,7 +2072,7 @@ pub mod exports {
 
 /// `simpGlobalConfig` (its generated constant).
 pub fn simp_global_config() -> lean_types::lean::meta::basic::ConfigWithKey {
-    lc::meta::tactic::simp::simp_theorems::SIMP_GLOBAL_CONFIG
+    crate::lean_globals::lean::meta::tactic::simp::simp_theorems::SIMP_GLOBAL_CONFIG
         .get()
         .clone()
 }

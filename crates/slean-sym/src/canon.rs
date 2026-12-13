@@ -87,13 +87,17 @@ pub fn norm_of_nat_args_q(m: &mut MetaM<'_>, args: &[Expr]) -> Res<Option<Vec<Ex
     if slean_meta::inst_testers::exports::nat_s_is_inst_of_nat_nat(m, inst.clone())?
         && !is_const_of(&args[0], NAT.get())
     {
-        args[0] = lean_calls::lean::expr::NAT_MK_TYPE.get().clone();
+        args[0] = slean_data::lean_globals::lean::expr::NAT_MK_TYPE
+            .get()
+            .clone();
         return Ok(Some(args));
     }
     if slean_meta::inst_testers::exports::int_s_is_inst_of_nat_int(m, inst)?
         && !is_const_of(&args[0], INT.get())
     {
-        args[0] = lean_calls::lean::expr::INT_MK_TYPE.get().clone();
+        args[0] = slean_data::lean_globals::lean::expr::INT_MK_TYPE
+            .get()
+            .clone();
         return Ok(Some(args));
     }
     if modified {

@@ -14,8 +14,7 @@ use lean_types::lean::environment::{
     AsyncMode, AsyncModeApi as _, EnvExtensionApi as _, LeanEnvironment, OLeanEntries,
     OLeanEntriesApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _,
     PersistentEnvExtensionDescr, PersistentEnvExtensionDescrApi as _,
-    PersistentEnvExtensionDescrCore, PersistentEnvExtensionDescrCoreApi as _,
-    PersistentEnvExtensionStateApi as _,
+    PersistentEnvExtensionDescrCoreApi as _, PersistentEnvExtensionStateApi as _,
 };
 use lean_types::lean::exception::Exception;
 use lean_types::monad::CoreM;
@@ -493,7 +492,7 @@ pub fn throw_unknown_name_with_suggestions_typed(
         None => m.inner().inner().ctx().r#ref().clone(),
     };
     let hint = if suggestions.is_empty() {
-        lean_calls::lean::message::NIL.get().clone()
+        slean_data::lean_globals::lean::message::NIL.get().clone()
     } else {
         let raw_id = lean_calls::init::prelude::get_id(&r#ref);
         let env = m.inner().inner().with_state(|s| s.env().clone());
@@ -509,7 +508,7 @@ pub fn throw_unknown_name_with_suggestions_typed(
             raw_id.view(),
             lean_types::init::prelude::NameView::Anonymous
         ) {
-            lean_calls::lean::message::NIL.get().clone()
+            slean_data::lean_globals::lean::message::NIL.get().clone()
         } else {
             compose(
                 compose(
@@ -612,7 +611,7 @@ pub fn hint_auto_implicit_failure(
     use lean_types::lean::elab::auto_bound::AutoBoundImplicitContextApi as _;
     use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
     use lean_types::lean::expr::ExprView;
-    let nil = lean_calls::lean::message::NIL.get().clone();
+    let nil = slean_data::lean_globals::lean::message::NIL.get().clone();
     let auto_bound = m.ctx().auto_bound_implicit_context().clone();
     let Some(ab) = auto_bound.get() else {
         return Ok(nil);

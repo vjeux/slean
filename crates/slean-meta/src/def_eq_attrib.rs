@@ -4,8 +4,6 @@
 
 use crate::basic::{MetaM, MetaOps};
 use crate::imports::MetaResult;
-use lean_calls::lean as lc;
-use lean_calls::lean::def_eq_attrib::{BACKWARD_DEFEQ_ATTR, DEFEQ_ATTR};
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LeanLazy, Nat, Obj, Value};
 use lean_types::init::meta_types::TransparencyMode;
@@ -106,10 +104,12 @@ fn run_meta<T>(
     f: impl FnOnce(&mut MetaM<'_>) -> MetaResult<T>,
 ) -> CoreResult<T> {
     use lean_obj::monad::MonadHandle as _;
-    let ctx = lc::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+    let ctx = crate::lean_globals::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
         .get()
         .clone();
-    let st = lc::meta::basic::INST_INHABITED_STATE_DEFAULT.get().clone();
+    let st = crate::lean_globals::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
+        .get()
+        .clone();
     let (r, _) = lean_obj::monad::Layer::run(&ctx, st, core.reborrow(), |m2| {
         let mut m3 = m2.reborrow();
         f(&mut m3)
@@ -164,8 +164,12 @@ fn explanation(lhs: Expr, rhs: Expr, config: Obj) -> MessageData {
 /// definitionally equal (`isDefEqCareful`), else the lazily explained error.
 pub fn validate_def_eq_attr(core: &mut CoreM<'_>, decl_name: Name) -> CoreResult<()> {
     let act = slean_env::monad_env::get_const_val(
-        lc::core_m::INST_MONAD_CORE_M.get().clone(),
-        lc::core_m::INST_MONAD_ENV_CORE_M.get().clone(),
+        slean_env::lean_globals::lean::core_m::INST_MONAD_CORE_M
+            .get()
+            .clone(),
+        slean_env::lean_globals::lean::core_m::INST_MONAD_ENV_CORE_M
+            .get()
+            .clone(),
         CORE_MONAD_ERROR.get().clone(),
         decl_name,
     );
@@ -218,7 +222,15 @@ fn is_rfl_proof(env: &LeanEnvironment, ty: &Expr, proof: &Expr) -> bool {
         return false;
     }
     let c = ex::const_name(&f);
-    has_tag(DEFEQ_ATTR.get(), env, c.clone()) || has_tag(BACKWARD_DEFEQ_ATTR.get(), env, c)
+    has_tag(
+        crate::lean_globals::lean::def_eq_attrib::DEFEQ_ATTR.get(),
+        env,
+        c.clone(),
+    ) || has_tag(
+        crate::lean_globals::lean::def_eq_attrib::BACKWARD_DEFEQ_ATTR.get(),
+        env,
+        c,
+    )
 }
 
 /// `isRflProofCore type proof` (the export).
@@ -229,14 +241,18 @@ pub fn is_rfl_proof_core(core: &mut CoreM<'_>, ty: &Expr, proof: Expr) -> CoreRe
 /// `CoreM`'s `MonadError` (a class abbreviation over three instances), built once.
 static CORE_MONAD_ERROR: LeanLazy<MonadError<Obj>> = LeanLazy::new(|| {
     use lean_types::lean::exception::MonadErrorApi as _;
-    let cm = &lc::core_m::INST_MONAD_CORE_M;
+    let cm = &slean_env::lean_globals::lean::core_m::INST_MONAD_CORE_M;
     MonadError::mk(
-        lc::core_m::INST_MONAD_EXCEPT_OF_EXCEPTION_CORE_M
+        slean_env::lean_globals::lean::core_m::INST_MONAD_EXCEPT_OF_EXCEPTION_CORE_M
             .get()
             .clone(),
-        lc::core_m::INST_MONAD_REF_CORE_M.get().clone(),
+        slean_env::lean_globals::lean::core_m::INST_MONAD_REF_CORE_M
+            .get()
+            .clone(),
         slean_env::exception::inst_add_error_message_context(
-            lc::core_m::INST_ADD_MESSAGE_CONTEXT_CORE_M.get().clone(),
+            slean_env::lean_globals::lean::core_m::INST_ADD_MESSAGE_CONTEXT_CORE_M
+                .get()
+                .clone(),
             cm.get().clone(),
         ),
     )
@@ -251,7 +267,9 @@ fn set_tag(m: &mut MetaM<'_>, attr: &TagAttribute, decl: Name) -> MetaResult<()>
     slean_env::attributes::tag_attribute_set_tag_check(m.inner_mut(), attr, &decl)?;
     m.inner_mut()
         .modify_env(|env| slean_env::attributes::tag_attribute_set_tag_entry(attr, env, &decl));
-    let cache = lc::meta::basic::INST_INHABITED_CACHE_DEFAULT.get().clone();
+    let cache = crate::lean_globals::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
+        .get()
+        .clone();
     m.state().update(|s| s.with_cache(cache));
     Ok(())
 }
@@ -298,9 +316,17 @@ pub fn infer_def_eq_attr(m: &mut MetaM<'_>, decl_name: Name) -> MetaResult<()> {
             },
         )?;
         if strict {
-            set_tag(m, DEFEQ_ATTR.get(), decl_name.clone())?;
+            set_tag(
+                m,
+                crate::lean_globals::lean::def_eq_attrib::DEFEQ_ATTR.get(),
+                decl_name.clone(),
+            )?;
         }
-        set_tag(m, BACKWARD_DEFEQ_ATTR.get(), decl_name.clone())
+        set_tag(
+            m,
+            crate::lean_globals::lean::def_eq_attrib::BACKWARD_DEFEQ_ATTR.get(),
+            decl_name.clone(),
+        )
     })
 }
 

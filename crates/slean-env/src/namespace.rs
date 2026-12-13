@@ -41,7 +41,7 @@ static STATE_DEFAULT: LeanLazy<Obj> = LeanLazy::new(|| State::empty().into_obj()
 
 fn with_state<R>(env: &LeanEnvironment, f: impl FnOnce(&State) -> R) -> R {
     let ext: &PersistentEnvExtension<Name, Name, State> =
-        lean_calls::lean::namespace::NAMESPACES_EXT.get();
+        crate::lean_globals::lean::namespace::NAMESPACES_EXT.get();
     let ext = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext.as_obj());
     let mode = ext.to_env_extension().async_mode().clone();
     let s = crate::environment::persistent_state_ref(
@@ -80,7 +80,7 @@ pub fn register_namespace(env: LeanEnvironment, n: Name) -> LeanEnvironment {
         return env;
     }
     let ext: &PersistentEnvExtension<Name, Name, State> =
-        lean_calls::lean::namespace::NAMESPACES_EXT.get();
+        crate::lean_globals::lean::namespace::NAMESPACES_EXT.get();
     let ext = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext.as_obj()).clone();
     let mode = ext.to_env_extension().async_mode().clone();
     crate::environment::add_entry(

@@ -41,7 +41,7 @@ pub fn init_fn_builtin_incremental() -> Result<Obj, IoError> {
     use lean_types::lean::attributes::{
         AttributeImplApi as _, AttributeImplCoreApi as _, TagAttributeApi as _,
     };
-    let incremental = lean_calls::lean::elab::term::INCREMENTAL_ATTR.get();
+    let incremental = crate::lean_globals::lean::elab::term::INCREMENTAL_ATTR.get();
     let descr = format!(
         "(builtin) {}",
         incremental.attr().to_attribute_impl_core().descr().as_str()
@@ -463,7 +463,7 @@ pub fn deprecated_arg_add(
         };
         let ext: PersistentEnvExtension<DeprecatedArgEntry, DeprecatedArgEntry, Obj> =
             lean_obj::Value::from_obj(
-                lean_calls::lean::elab::deprecated_arg::DEPRECATED_ARG_EXT
+                crate::lean_globals::lean::elab::deprecated_arg::DEPRECATED_ARG_EXT
                     .get()
                     .clone(),
             );

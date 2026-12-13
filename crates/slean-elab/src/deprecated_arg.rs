@@ -28,7 +28,7 @@ pub fn find_deprecated_arg_q(
 ) -> lean_types::Option<DeprecatedArgEntry> {
     use lean_types::lean::environment::EnvExtensionApi as _;
     let cmp = lean_containers::name::quick_cmp;
-    let ext = lean_calls::lean::elab::deprecated_arg::DEPRECATED_ARG_EXT.get();
+    let ext = crate::lean_globals::lean::elab::deprecated_arg::DEPRECATED_ARG_EXT.get();
     let to_env_ext = lean_types::lean::environment::EnvExtension::<Obj>::cast_ref(
         ext.ctor()
             .expect("PersistentEnvExtension: a constructor")

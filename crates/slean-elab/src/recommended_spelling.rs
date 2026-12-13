@@ -124,7 +124,7 @@ pub fn all_recommended_spellings(
         use lean_types::lean::core_m::StateApi as _;
         m.inner().with_state(|s| s.env().clone())
     };
-    let ext = lean_calls::lean::parser::term::doc::RECOMMENDED_SPELLING_EXT.get();
+    let ext = slean_parser::lean_globals::lean::parser::term::doc::RECOMMENDED_SPELLING_EXT.get();
     let mode = ext.to_env_extension().async_mode().clone();
     let dflt = || lean_types::init::prelude::Inhabited::<Arr>::from_obj(Arr::new().into_obj());
     let inst = lean_calls::lean::environment::inst_inhabited_persistent_env_extension_state::<

@@ -1975,13 +1975,14 @@ fn get_frame_procs(
     use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
     use lean_types::lean::scoped_env_extension::ScopedEnvExtensionApi as _;
     use slean_core::rt::core_m::CoreOps as _;
-    let ext = lean_calls::lean::elab::tactic::vc_gen::frame_proc_attr::FRAME_PROC_EXT
+    let ext = crate::lean_globals::lean::elab::tactic::vc_gen::frame_proc_attr::FRAME_PROC_EXT
         .get()
         .clone();
     let async_mode = ext.ext().to_env_extension().async_mode().clone();
     let env = m.inner().inner().env();
     slean_core::rt::compat::scoped_ext_get_state(
-        lean_calls::lean::elab::tactic::vc_gen::frame_proc::INST_INHABITED_FRAME_PROCS.get(),
+        crate::lean_globals::lean::elab::tactic::vc_gen::frame_proc::INST_INHABITED_FRAME_PROCS
+            .get(),
         &ext,
         env,
         &async_mode,

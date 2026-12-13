@@ -259,7 +259,7 @@ pub(crate) fn meta_modify_env(
     use lean_types::lean::meta::basic::StateApi as MetaStateApi;
     use slean_core::rt::CoreOps;
     m.inner_mut().modify_env(f);
-    let empty = lean_calls::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
+    let empty = slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
         .get()
         .clone();
     m.state().update(|s| s.with_cache(empty));

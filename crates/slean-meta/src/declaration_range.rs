@@ -110,9 +110,9 @@ pub fn add_declaration_ranges<M: DeclRangeM>(
         return;
     }
     let env = m.decl_range_env();
-    let ext = lean_calls::lean::declaration_range::DECL_RANGE_EXT.get();
+    let ext = slean_env::lean_globals::lean::declaration_range::DECL_RANGE_EXT.get();
     let default = lean_types::init::prelude::Inhabited::from_obj(
-        lean_calls::lean::data::declaration_range::INST_INHABITED_DECLARATION_RANGES_DEFAULT
+        slean_data::lean_globals::lean::data::declaration_range::INST_INHABITED_DECLARATION_RANGES_DEFAULT
             .get()
             .clone()
             .into_obj(),

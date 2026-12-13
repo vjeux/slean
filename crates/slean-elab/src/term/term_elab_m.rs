@@ -929,7 +929,7 @@ pub fn extra_msg_to_msg(extra_error_msg_q: &LOption<MessageData>) -> MessageData
             slean_data::vocab::message_format::string_to_message_data_port(LString::new("\n")),
             msg.clone(),
         ),
-        None => lean_calls::lean::message::NIL.get().clone(),
+        None => slean_data::lean_globals::lean::message::NIL.get().clone(),
     }
 }
 
@@ -1443,7 +1443,7 @@ pub fn elab_using_elab_fns(
     let s = crate::term::term_elab_m::save_state(m)?;
     let k = lean_calls::init::prelude::get_kind(stx.clone());
     let env = m.inner().inner().with_state(|st| st.env().clone());
-    let attr = lean_calls::lean::elab::term::term_elab_m::TERM_ELAB_ATTRIBUTE
+    let attr = crate::lean_globals::lean::elab::term::term_elab_m::TERM_ELAB_ATTRIBUTE
         .get()
         .clone();
     let elab_fns = slean_env::keyed_decls_attribute::get_entries(&attr, env, &k);
@@ -4122,7 +4122,7 @@ pub fn mk_coe(
     use lean_types::lean::message::{MessageData, MessageDataApi};
     let (et, e1) = (expected_type.clone(), e.clone());
     let msg = move |m: &mut TermM<'_>, _r: &TermResult<Expr>| -> TermResult<MessageData> {
-        let ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), e1.clone())?;
+        let ty = slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), e1.clone())?;
         Ok([
             slean_data::vocab::message_format::string_to_message_data_port(LString::new(
                 "adding coercion for ",
@@ -4763,7 +4763,7 @@ pub fn elab_term_aux(
                         |r, msg| {
                             slean_core::rt::log::log_lint_if(
                                 m,
-                                lean_calls::lean::elab::deprecated_syntax::SYNTAX.get(),
+                                crate::lean_globals::lean::elab::deprecated_syntax::SYNTAX.get(),
                                 r,
                                 msg,
                             )
@@ -5107,7 +5107,7 @@ type NameSet = lean_types::lean_std::data::tree_set::basic::TreeSet<Name>;
 
 fn derivable_ref() -> lean_obj::monad::LeanRef<NameSet> {
     lean_obj::monad::LeanRef::<NameSet>::new(
-        lean_calls::lean::elab::term::term_elab_m::DERIVABLE_REF
+        crate::lean_globals::lean::elab::term::term_elab_m::DERIVABLE_REF
             .get()
             .clone(),
     )
@@ -5271,7 +5271,7 @@ pub fn inst_to_string_lval_levels_to_string(
         return LString::new("");
     }
     // `levels.map toString` (`Level.instToString`)
-    let to_string = lean_calls::lean::level::INST_TO_STRING
+    let to_string = slean_data::lean_globals::lean::level::INST_TO_STRING
         .get()
         .clone()
         .into_obj();
@@ -5660,7 +5660,7 @@ pub fn meta_throw_error_spec(m: &mut lean_types::monad::MetaM<'_>, msg: Obj) -> 
 /// `panic msg` in `TermElabM`: the message reported, then `default`, which is `throw default`.
 pub(crate) fn term_panic<T>(msg: LString) -> TermResult<T> {
     Err(lean_calls::init::prelude::panic_core::<Exception>(
-        lean_calls::lean::exception::INST_INHABITED_EXCEPTION.get(),
+        slean_env::lean_globals::lean::exception::INST_INHABITED_EXCEPTION.get(),
         msg,
     ))
 }
@@ -6215,7 +6215,7 @@ pub fn mk_unknown_identifier_message(
     let env = m.inner().inner().with_state(|s| s.env().clone());
     let msg = slean_core::rt::monad_env::mk_unknown_identifier_message_core(&env, msg, decl_hint);
     MessageData::tagged(
-        lean_calls::lean::exception::UNKNOWN_IDENTIFIER_MESSAGE_TAG
+        slean_env::lean_globals::lean::exception::UNKNOWN_IDENTIFIER_MESSAGE_TAG
             .get()
             .clone(),
         msg,
@@ -6543,7 +6543,10 @@ pub fn use_trace_synth_msg_lam_2(ctx: &Obj) -> Obj {
     let ctx = lean_types::lean::data::pp_context::PPContext::cast_ref(ctx);
     let name = crate::options::name_of(&["trace", "Meta", "synthInstance"]);
     if slean_core::rt::options::get_bool(ctx.opts(), &name, false) {
-        return lean_calls::lean::message::NIL.get().clone().into_obj();
+        return slean_data::lean_globals::lean::message::NIL
+            .get()
+            .clone()
+            .into_obj();
     }
     let s = format!(
         "Type class instance resolution failures can be inspected with the `set_option {} true` command.",
@@ -6687,7 +6690,7 @@ mod term_monad_paps {
 /// (Init's compiled builders), its `pure` and `bind` the exported `_lam_0`/`_lam_1`.
 pub fn inst_monad_term_elab_m() -> lean_types::init::prelude::Monad<Obj> {
     use lean_types::init::prelude::{Applicative, ApplicativeApi as _, Monad, MonadApi as _};
-    let meta = lean_calls::lean::meta::basic::INST_MONAD_META_M
+    let meta = slean_meta::lean_globals::lean::meta::basic::INST_MONAD_META_M
         .get()
         .clone();
     let inner = lean_calls::init::control::state_ref::inst_monad(meta);
@@ -6890,7 +6893,7 @@ pub fn with_restore_or_save_full<A: Clone>(
                             "PANIC at Lean.Core.withRestoreOrSaveFull Lean.CoreM:559:4: assertion violation: !( __do_lift._@.Lean.CoreM.805701171._hygCtx._hyg.57.0 ).isRecordingDeps\n    ",
                         ),
                     );
-                    return Err(lean_calls::lean::exception::INST_INHABITED_EXCEPTION
+                    return Err(slean_env::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
                         .get()
                         .default()
                         .clone());
@@ -7003,7 +7006,7 @@ pub fn inst_inhabited_term_elab_m_red_arg() -> Obj {
         0,
         [
             Obj::boxed(0),
-            lean_calls::lean::message::INST_INHABITED_MESSAGE_DATA_DEFAULT
+            slean_data::lean_globals::lean::message::INST_INHABITED_MESSAGE_DATA_DEFAULT
                 .get()
                 .clone()
                 .into_obj(),

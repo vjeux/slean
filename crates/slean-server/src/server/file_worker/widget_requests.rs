@@ -1080,7 +1080,7 @@ pub fn rpc_encode_highlighted_subexpr_info(
         // `.subexpr info`: `rpcEncode info`.
         Some(c) => {
             let info = c.field(0).clone();
-            let inst = lean_calls::lean::widget::interactive_code::INST_RPC_ENCODABLE_SUBEXPR_INFO
+            let inst = crate::lean_globals::lean::widget::interactive_code::INST_RPC_ENCODABLE_SUBEXPR_INFO
                 .get()
                 .clone()
                 .into_obj();
@@ -1111,7 +1111,7 @@ pub fn rpc_decode_highlighted_subexpr_info(
     {
         return Except::<lean_obj::LString, lean_obj::Obj>::ok(lean_obj::Obj::boxed(1)).into_obj();
     }
-    let inst = lean_calls::lean::widget::interactive_code::INST_RPC_ENCODABLE_SUBEXPR_INFO
+    let inst = crate::lean_globals::lean::widget::interactive_code::INST_RPC_ENCODABLE_SUBEXPR_INFO
         .get()
         .clone()
         .into_obj();

@@ -117,7 +117,7 @@ pub fn inst_has_plural_defaults_message_data() -> HasPluralDefaults<MessageData>
         plural_message_data(MessageData::from_obj(args.pop().expect("one argument"))).into_obj()
     });
     HasPluralDefaults::mk(
-        lean_calls::lean::message::NIL.get().clone(),
+        slean_data::lean_globals::lean::message::NIL.get().clone(),
         plural.into_obj(),
     )
 }

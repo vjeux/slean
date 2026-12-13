@@ -438,8 +438,12 @@ fn winnow_visit_core(
         }
         ExprView::Sort { u } => {
             let l = match u.view() {
-                LevelView::Zero => lean_calls::lean::level::LEVEL_ZERO.get().clone(),
-                LevelView::Succ { .. } => lean_calls::lean::level::LEVEL_ONE.get().clone(),
+                LevelView::Zero => slean_data::lean_globals::lean::level::LEVEL_ZERO
+                    .get()
+                    .clone(),
+                LevelView::Succ { .. } => slean_data::lean_globals::lean::level::LEVEL_ONE
+                    .get()
+                    .clone(),
                 _ => slean_data::vocab::level::mk_level_param(Name::str(
                     Name::anonymous(),
                     LString::new("u"),

@@ -104,7 +104,7 @@ pub fn get_run(opts: ShellOptions) -> bool {
 
 /// `profiler.get opts.leanOpts` (`lean_shell_options_get_profiler`).
 pub fn get_profiler(opts: ShellOptions) -> bool {
-    let p = lean_calls::lean::util::profile::PROFILER.get();
+    let p = slean_data::lean_globals::lean::util::profile::PROFILER.get();
     opts_api::get_bool(opts.lean_opts(), p.name(), p.def_value().get())
 }
 
@@ -497,7 +497,7 @@ fn process_core(
         'W' => return Ok(opts.with_component(ShellComponent::Worker)),
         'P' => {
             let lean_opts = set_bool_option(
-                lean_calls::lean::util::profile::PROFILER.get(),
+                slean_data::lean_globals::lean::util::profile::PROFILER.get(),
                 opts.lean_opts().clone(),
                 true,
             );
@@ -599,7 +599,7 @@ fn core_context(file_name: LString) -> lean_types::lean::core_m::Context {
     let option_flags = slean_env::core_m::option_flags_of_options(&options);
     let cold = Cold::mk(
         file_name,
-        lean_calls::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
+        slean_data::lean_globals::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
             .get()
             .clone(),
         options,
@@ -662,14 +662,14 @@ fn core_state(
     let info_state = InfoState::mk(
         true,
         Value::from_obj(
-            lean_calls::lean::core_m::INST_INHABITED_CACHE_DEFAULT
+            slean_env::lean_globals::lean::core_m::INST_INHABITED_CACHE_DEFAULT
                 .get()
                 .inst_level_type()
                 .clone()
                 .into_obj(),
         ),
         Value::from_obj(
-            lean_calls::lean::core_m::INST_INHABITED_CACHE_DEFAULT
+            slean_env::lean_globals::lean::core_m::INST_INHABITED_CACHE_DEFAULT
                 .get()
                 .inst_level_type()
                 .clone()
@@ -683,11 +683,11 @@ fn core_state(
         ngen,
         aux_decl_ngen,
         trace_state,
-        lean_calls::lean::core_m::INST_INHABITED_CACHE_DEFAULT
+        slean_env::lean_globals::lean::core_m::INST_INHABITED_CACHE_DEFAULT
             .get()
             .clone(),
         recorded_deps,
-        lean_calls::lean::message::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::message::EMPTY.get().clone(),
         info_state,
         LArray::new(),
     )

@@ -301,7 +301,7 @@ pub fn is_global_split(m: &mut CoreM<'_>, decl_name: &Name) -> Res<bool> {
     use lean_types::lean::meta::tactic::grind::extension::ExtensionStateApi as _;
     let s = state(
         m,
-        lean_calls::lean::meta::tactic::grind::attr::GRIND_EXT.get(),
+        crate::lean_globals::lean::meta::tactic::grind::attr::GRIND_EXT.get(),
     );
     Ok(crate::cases::cases_types_is_split(
         s.cases_types(),
@@ -453,7 +453,7 @@ fn modify_ext_state_meta(
     modify_ext_state(m.inner_mut(), ext, v, with);
     m.state().update(|ms| {
         ms.with_cache(
-            lean_calls::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
+            slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
                 .get()
                 .clone(),
         )
@@ -513,7 +513,7 @@ pub fn get_extension_q(
     let map = lean_obj::monad::LeanRef::<
         lean_types::lean_std::data::hash_map::basic::HashMap<Name, lean_obj::Obj>,
     >::new(
-        lean_calls::lean::meta::tactic::grind::attr::EXTENSION_MAP_REF
+        crate::lean_globals::lean::meta::tactic::grind::attr::EXTENSION_MAP_REF
             .get()
             .clone(),
     )
@@ -588,7 +588,7 @@ pub fn entry_lam_add(
             only_default(m, "normalizer")?;
             lean_calls::lean::meta::tactic::simp::simp_theorems::meta_add_simp_theorem(
                 m,
-                lean_calls::lean::meta::tactic::grind::attr::NORM_EXT
+                crate::lean_globals::lean::meta::tactic::grind::attr::NORM_EXT
                     .get()
                     .clone(),
                 decl_name,
@@ -603,7 +603,7 @@ pub fn entry_lam_add(
             only_default(m, "declaration to unfold")?;
             let ok = lean_calls::lean::meta::tactic::simp::attr::add_decl_to_unfold(
                 m,
-                lean_calls::lean::meta::tactic::grind::attr::NORM_EXT
+                crate::lean_globals::lean::meta::tactic::grind::attr::NORM_EXT
                     .get()
                     .clone(),
                 decl_name,
@@ -781,10 +781,10 @@ fn meta_run_prime<T>(
     x: impl FnOnce(&mut lean_types::monad::MetaM<'_>) -> Res<T>,
 ) -> Res<T> {
     use lean_obj::monad::MonadHandle as _;
-    let ctx = lean_calls::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+    let ctx = slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
         .get()
         .clone();
-    let st = lean_calls::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
+    let st = slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
         .get()
         .clone();
     let (r, _) = lean_obj::monad::Layer::run(&ctx, st, c.reborrow(), |m2| {
@@ -986,7 +986,7 @@ pub fn register_attr(
     }
     type Map = lean_types::lean_std::data::hash_map::basic::HashMap<Name, lean_obj::Obj>;
     let r = lean_obj::monad::LeanRef::<Map>::new(
-        lean_calls::lean::meta::tactic::grind::attr::EXTENSION_MAP_REF
+        crate::lean_globals::lean::meta::tactic::grind::attr::EXTENSION_MAP_REF
             .get()
             .clone(),
     )

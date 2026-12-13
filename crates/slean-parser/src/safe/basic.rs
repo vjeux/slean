@@ -118,7 +118,9 @@ pub fn choice_kind() -> Name {
 
 /// `epsilonInfo`.
 pub fn epsilon_info() -> ParserInfo {
-    lean_calls::lean::parser::basic::EPSILON_INFO.get().clone()
+    crate::lean_globals::lean::parser::basic::EPSILON_INFO
+        .get()
+        .clone()
 }
 
 /// The identity collectors of `epsilonInfo` (`id`, as compiled Lean's static closures).
@@ -2849,7 +2851,7 @@ pub fn indexed(
 /// `categoryParserFn catName ctx s`: the function registered in `categoryParserFnExtension`.
 pub fn category_parser_fn(cat_name: &Name, c: &ParserContext, s: ParserState) -> ParserState {
     use lean_types::lean::environment::EnvExtensionApi;
-    let ext = lean_calls::lean::parser::basic::CATEGORY_PARSER_FN_EXTENSION.get();
+    let ext = crate::lean_globals::lean::parser::basic::CATEGORY_PARSER_FN_EXTENSION.get();
     let env = c
         .to_parser_context_core()
         .to_parser_module_context()
@@ -2937,7 +2939,9 @@ pub fn push_none_fn(s: ParserState) -> ParserState {
 
 /// The `antiquotExpr` parser.
 fn antiquot_expr() -> Parser {
-    lean_calls::lean::parser::basic::ANTIQUOT_EXPR.get().clone()
+    crate::lean_globals::lean::parser::basic::ANTIQUOT_EXPR
+        .get()
+        .clone()
 }
 
 /// `checkNoWsBefore >> symbolNoAntiquot "%" >> symbolNoAntiquot "$" >> checkNoWsBefore >> antiquotExpr`.
@@ -3018,10 +3022,12 @@ pub fn mk_antiquot(nm: &LString, kind: &Name, anonymous: bool, is_pseudo_kind: b
     // if parsing the kind fails and `anonymous` is true, check that we're not ignoring a different
     // antiquotation kind via `noImmediateColon`
     let name_p = if anonymous {
-        let cnic = lean_calls::lean::parser::basic::CHECK_NO_IMMEDIATE_COLON
+        let cnic = crate::lean_globals::lean::parser::basic::CHECK_NO_IMMEDIATE_COLON
             .get()
             .clone();
-        let push_none = lean_calls::lean::parser::basic::PUSH_NONE.get().clone();
+        let push_none = crate::lean_globals::lean::parser::basic::PUSH_NONE
+            .get()
+            .clone();
         orelse(&name_p, &andthen(&cnic, &push_none))
     } else {
         name_p

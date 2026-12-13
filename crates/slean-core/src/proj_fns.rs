@@ -5,10 +5,6 @@
 
 use lean_calls::lean::env_extension::find_q;
 use lean_calls::lean::environment::environment_find_q_;
-use lean_calls::lean::proj_fns::{
-    AUX_PARENT_PROJ_INFO_EXT, INST_INHABITED_AUX_PARENT_PROJECTION_INFO_DEFAULT,
-    INST_INHABITED_PROJECTION_FUNCTION_INFO_DEFAULT, PROJECTION_FN_INFO_EXT,
-};
 use lean_obj::{Nat, Value};
 use lean_types::Option as LOption;
 use lean_types::init::prelude::{Inhabited, Name};
@@ -39,7 +35,9 @@ pub fn add_projection_fn_info(
 ) -> LeanEnvironment {
     let info = ProjectionFunctionInfo::mk(ctor_name, num_params, i, from_class);
     crate::rt::compat::map_ext_insert(
-        PROJECTION_FN_INFO_EXT.get().clone(),
+        crate::lean_globals::lean::proj_fns::PROJECTION_FN_INFO_EXT
+            .get()
+            .clone(),
         env,
         proj_name,
         info,
@@ -52,10 +50,11 @@ pub fn get_projection_fn_info_q(
     env: LeanEnvironment,
     proj_name: Name,
 ) -> LOption<ProjectionFunctionInfo> {
-    let ext = PROJECTION_FN_INFO_EXT.get();
-    let default = INST_INHABITED_PROJECTION_FUNCTION_INFO_DEFAULT
-        .get()
-        .clone();
+    let ext = crate::lean_globals::lean::proj_fns::PROJECTION_FN_INFO_EXT.get();
+    let default =
+        crate::lean_globals::lean::proj_fns::INST_INHABITED_PROJECTION_FUNCTION_INFO_DEFAULT
+            .get()
+            .clone();
     find_q(
         Inhabited::mk(default),
         ext,
@@ -68,10 +67,11 @@ pub fn get_projection_fn_info_q(
 
 /// `Environment.isProjectionFn env declName := projectionFnInfoExt.contains env declName`
 pub fn is_projection_fn(env: LeanEnvironment, decl_name: Name) -> bool {
-    let ext = PROJECTION_FN_INFO_EXT.get();
-    let default = INST_INHABITED_PROJECTION_FUNCTION_INFO_DEFAULT
-        .get()
-        .clone();
+    let ext = crate::lean_globals::lean::proj_fns::PROJECTION_FN_INFO_EXT.get();
+    let default =
+        crate::lean_globals::lean::proj_fns::INST_INHABITED_PROJECTION_FUNCTION_INFO_DEFAULT
+            .get()
+            .clone();
     crate::rt::compat::map_ext_contains(
         Inhabited::mk(default),
         ext,
@@ -104,7 +104,9 @@ pub fn add_aux_parent_projection_info(
 ) -> LeanEnvironment {
     let info = AuxParentProjectionInfo::mk(num_params, from_class);
     crate::rt::compat::map_ext_insert(
-        AUX_PARENT_PROJ_INFO_EXT.get().clone(),
+        crate::lean_globals::lean::proj_fns::AUX_PARENT_PROJ_INFO_EXT
+            .get()
+            .clone(),
         env,
         proj_name,
         info,
@@ -118,10 +120,11 @@ pub fn get_aux_parent_projection_info_q(
     env: LeanEnvironment,
     proj_name: Name,
 ) -> LOption<AuxParentProjectionInfo> {
-    let ext = AUX_PARENT_PROJ_INFO_EXT.get();
-    let default = INST_INHABITED_AUX_PARENT_PROJECTION_INFO_DEFAULT
-        .get()
-        .clone();
+    let ext = crate::lean_globals::lean::proj_fns::AUX_PARENT_PROJ_INFO_EXT.get();
+    let default =
+        crate::lean_globals::lean::proj_fns::INST_INHABITED_AUX_PARENT_PROJECTION_INFO_DEFAULT
+            .get()
+            .clone();
     find_q(
         Inhabited::mk(default),
         ext,

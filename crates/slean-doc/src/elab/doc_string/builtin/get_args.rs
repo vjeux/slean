@@ -49,7 +49,7 @@ static DATA_VALUE: LeanLazy<FromDocArg<Obj>> =
 
 fn doc_scope_inst() -> FromDocArg<Obj> {
     erase(
-        lean_calls::lean::elab::doc_string::builtin::scopes::INST_FROM_DOC_ARG_DOC_SCOPE
+        crate::lean_globals::lean::elab::doc_string::builtin::scopes::INST_FROM_DOC_ARG_DOC_SCOPE
             .get()
             .clone(),
     )

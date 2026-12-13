@@ -11,7 +11,6 @@ use crate::lcnf::compiler_m::{
     norm_arg_imp,
 };
 use crate::lcnf::overlay::OverlayMap;
-use lean_calls::lean::compiler::lcnf::types::{ANY_EXPR, ERASED_EXPR};
 use lean_containers::hash_map::HashMapExt;
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::{Name, NameView};
@@ -128,10 +127,16 @@ impl Internalize<'_, '_> {
                         if find_param(self.m, self.pu, f).is_some() {
                             Expr::fvar(f.clone())
                         } else {
-                            ANY_EXPR.get().clone()
+                            crate::lean_globals::lean::compiler::lcnf::types::ANY_EXPR
+                                .get()
+                                .clone()
                         }
                     }
-                    ArgView::Erased => ERASED_EXPR.get().clone(),
+                    ArgView::Erased => {
+                        crate::lean_globals::lean::compiler::lcnf::types::ERASED_EXPR
+                            .get()
+                            .clone()
+                    }
                     ArgView::Type { expr } => expr.clone(),
                 },
                 None => e.clone(),

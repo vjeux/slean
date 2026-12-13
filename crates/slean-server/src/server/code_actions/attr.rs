@@ -6,7 +6,6 @@
 
 #![forbid(unsafe_code)]
 
-use lean_calls::lean::server::code_actions::attr as attr_calls;
 use lean_containers::TreeMapExt as _;
 use lean_containers::name::quick_cmp;
 use lean_obj::monad::LeanRef;
@@ -98,9 +97,12 @@ pub fn insert(
 
 /// `insertBuiltin args proc`.
 pub fn insert_builtin(args: &LArray<Name>, proc_: Obj) -> Result<(), IoError> {
-    let r: LeanRef<CommandCodeActions> =
-        LeanRef::new(attr_calls::BUILTIN_CMD_CODE_ACTIONS.get().clone())
-            .expect("builtinCmdCodeActions is an IO.Ref");
+    let r: LeanRef<CommandCodeActions> = LeanRef::new(
+        crate::lean_globals::lean::server::code_actions::attr::BUILTIN_CMD_CODE_ACTIONS
+            .get()
+            .clone(),
+    )
+    .expect("builtinCmdCodeActions is an IO.Ref");
     r.modify(|this| insert(this, args, proc_));
     Ok(())
 }

@@ -1286,10 +1286,12 @@ fn panic_assert<T>(line: usize, col: usize, msg: &str) -> MetaResult<T> {
         LString::new(&text),
     );
     use lean_types::init::prelude::InhabitedApi as _;
-    Err(lc::exception::INST_INHABITED_EXCEPTION
-        .get()
-        .default()
-        .clone())
+    Err(
+        slean_env::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
+            .get()
+            .default()
+            .clone(),
+    )
 }
 
 /// `mkPure monad e`.

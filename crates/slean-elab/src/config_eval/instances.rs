@@ -111,7 +111,9 @@ fn pair<T: Value>(r: (T, Expr)) -> Prod<T, Expr> {
 /// `evalBoolStx stx`: `true`/`false` (bare or `Bool.`-qualified) or `.true`/`.false`.
 pub fn eval_bool_stx(m: &mut TermM<'_>, stx: &Syntax) -> R<(bool, Expr)> {
     use lean_types::BoxedApi as _;
-    let inst = lean_calls::lean::to_expr::INST_TO_EXPR_BOOL.get().clone();
+    let inst = slean_data::lean_globals::lean::to_expr::INST_TO_EXPR_BOOL
+        .get()
+        .clone();
     let r = eval_term_with_info_prime(m, &inst, stx, |_, s| {
         let id = lean_calls::init::prelude::erase_macro_scopes(&crate::quot::get_id(&s));
         let b = |v| lean_types::Boxed::new(v);
@@ -134,7 +136,9 @@ pub fn eval_bool_stx(m: &mut TermM<'_>, stx: &Syntax) -> R<(bool, Expr)> {
 
 /// `evalNatStx stx`: a numeral.
 pub fn eval_nat_stx(m: &mut TermM<'_>, stx: &Syntax) -> R<(Nat, Expr)> {
-    let inst = lean_calls::lean::to_expr::INST_TO_EXPR_NAT.get().clone();
+    let inst = slean_data::lean_globals::lean::to_expr::INST_TO_EXPR_NAT
+        .get()
+        .clone();
     eval_term_with_info_prime(m, &inst, stx, |_, s| {
         if is_of_kind(&s, &root("num")) {
             return Ok(lean_calls::init::meta::defs::get_nat(&tsyntax(s)));
@@ -149,7 +153,9 @@ fn tsyntax(s: Syntax) -> lean_types::init::prelude::TSyntax {
 
 /// `evalIntStx stx`: a numeral or a negated numeral.
 pub fn eval_int_stx(m: &mut TermM<'_>, stx: &Syntax) -> R<(lean_obj::Int, Expr)> {
-    let inst = lean_calls::lean::to_expr::INST_TO_EXPR_INT.get().clone();
+    let inst = slean_data::lean_globals::lean::to_expr::INST_TO_EXPR_INT
+        .get()
+        .clone();
     eval_term_with_info_prime(m, &inst, stx, |_, s| {
         if is_of_kind(&s, &root("num")) {
             let n = lean_calls::init::meta::defs::get_nat(&tsyntax(s));
@@ -165,7 +171,9 @@ pub fn eval_int_stx(m: &mut TermM<'_>, stx: &Syntax) -> R<(lean_obj::Int, Expr)>
 
 /// `evalStringStx stx`: a string literal.
 pub fn eval_string_stx(m: &mut TermM<'_>, stx: &Syntax) -> R<(LString, Expr)> {
-    let inst = lean_calls::lean::to_expr::INST_TO_EXPR_STRING.get().clone();
+    let inst = slean_data::lean_globals::lean::to_expr::INST_TO_EXPR_STRING
+        .get()
+        .clone();
     eval_term_with_info_prime(m, &inst, stx, |_, s| {
         if is_of_kind(&s, &root("str")) {
             return Ok(lean_calls::init::meta::defs::get_string(&tsyntax(s)));
@@ -869,7 +877,11 @@ fn container_expected_type(
         Some(t) => {
             let k = slean_data::vocab::expr::mk_const(
                 Name::str(Name::anonymous(), LString::new(c)),
-                List::from_vec(vec![lean_calls::lean::level::LEVEL_ZERO.get().clone()]),
+                List::from_vec(vec![
+                    slean_data::lean_globals::lean::level::LEVEL_ZERO
+                        .get()
+                        .clone(),
+                ]),
             );
             lean_types::Option::some(slean_data::vocab::expr::mk_app(k, t.clone()))
         }
@@ -937,7 +949,11 @@ mod inst_values {
     fn app0(c: &str, t: Expr) -> Expr {
         let k = slean_data::vocab::expr::mk_const(
             Name::str(Name::anonymous(), LString::new(c)),
-            List::from_vec(vec![lean_calls::lean::level::LEVEL_ZERO.get().clone()]),
+            List::from_vec(vec![
+                slean_data::lean_globals::lean::level::LEVEL_ZERO
+                    .get()
+                    .clone(),
+            ]),
         );
         slean_data::vocab::expr::mk_app(k, t)
     }
@@ -1060,8 +1076,12 @@ mod inst_values {
         let k = slean_data::vocab::expr::mk_const(
             Name::str(Name::anonymous(), LString::new("Prod")),
             List::from_vec(vec![
-                lean_calls::lean::level::LEVEL_ZERO.get().clone(),
-                lean_calls::lean::level::LEVEL_ZERO.get().clone(),
+                slean_data::lean_globals::lean::level::LEVEL_ZERO
+                    .get()
+                    .clone(),
+                slean_data::lean_globals::lean::level::LEVEL_ZERO
+                    .get()
+                    .clone(),
             ]),
         );
         let ty = slean_data::vocab::expr::mk_app(slean_data::vocab::expr::mk_app(k, ta), tb);

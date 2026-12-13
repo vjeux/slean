@@ -116,10 +116,10 @@ pub fn run_package_checks(
             .apply1(ctx.clone().into_obj());
         let act = lean_obj::Shared::new(act);
         let thunk = Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(1, move |c, _| {
-            let mctx = lean_calls::lean::elab::command::MK_META_CONTEXT
+            let mctx = slean_elab::lean_globals::lean::elab::command::MK_META_CONTEXT
                 .get()
                 .clone();
-            let st = lean_calls::lean::meta::basic::INST_INHABITED_STATE
+            let st = slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_STATE
                 .get()
                 .default()
                 .clone();
@@ -191,9 +191,7 @@ pub fn init_fn_package_check_ext()
     use lean_obj::closure::Closure;
     use lean_obj::{LArray, Obj, Value};
     use lean_types::init::prelude::{Inhabited, Name};
-    use lean_types::lean::env_extension::{
-        SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
-    };
+
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     use lean_types::prelude::*;
     // `addEntryFn := Array.push`

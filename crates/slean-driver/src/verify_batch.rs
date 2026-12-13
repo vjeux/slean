@@ -704,13 +704,15 @@ fn worker_main(_args: Obj) -> Result<Obj, Obj> {
     // The options `lean` runs a file with (`runFrontend`): trimmed command-line snapshots, and
     // asynchronous elaboration of proofs.
     let bool_value = || {
-        lean_calls::lean::data::kv_map::INST_VALUE_BOOL
+        slean_data::lean_globals::lean::data::kv_map::INST_VALUE_BOOL
             .get()
             .clone()
     };
     let opts = lean_calls::lean::data::options::set_if_not_set(
         bool_value(),
-        lean_calls::lean::data::options::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::data::options::EMPTY
+            .get()
+            .clone(),
         lean_calls::lean::core_m::CMDLINE_SNAPSHOTS.get().clone(),
         lean_types::Boxed::new(true),
     );

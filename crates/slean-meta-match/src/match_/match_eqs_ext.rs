@@ -36,9 +36,9 @@ pub fn is_match_eqn_theorem(env: &LeanEnvironment, decl_name: &Name) -> bool {
     if !slean_meta::eqns::exports::is_eqn_like_suffix(str.clone()) {
         return false;
     }
-    let ext = lean_calls::lean::meta::r#match::match_eqs_ext::MATCH_EQNS_EXT.get();
+    let ext = crate::lean_globals::lean::meta::r#match::match_eqs_ext::MATCH_EQNS_EXT.get();
     let inst =
-        lean_calls::lean::meta::r#match::match_eqs_ext::INST_INHABITED_MATCH_EQNS_EXT_STATE.get();
+        crate::lean_globals::lean::meta::r#match::match_eqs_ext::INST_INHABITED_MATCH_EQNS_EXT_STATE.get();
     let mode = AsyncMode::r#async(AsyncBranch::AsyncEnv);
     let s: MatchEqnsExtState = slean_core::rt::compat::env_ext_get_state_unsafe(
         inst,
@@ -74,7 +74,7 @@ pub mod exports {
         // async extension may run it on another thread, where only a Lean closure's captures
         // are marked shared.
         let f = register_lam_0_pap(match_eqns.into_obj(), match_decl_name.into_obj());
-        let ext = lean_calls::lean::meta::r#match::match_eqs_ext::MATCH_EQNS_EXT
+        let ext = crate::lean_globals::lean::meta::r#match::match_eqs_ext::MATCH_EQNS_EXT
             .get()
             .clone();
         use slean_core::rt::core_m::CoreOps as _;

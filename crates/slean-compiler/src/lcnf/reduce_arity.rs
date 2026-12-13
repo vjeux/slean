@@ -8,7 +8,6 @@ use crate::lcnf::basic::{
 };
 use crate::lcnf::compiler_m::CompilerTrace;
 use crate::lcnf::internalize::Internalize;
-use lean_calls::lean::compiler::lcnf::types;
 use lean_containers::hash_map::HashMapExt;
 use lean_containers::hash_set::HashSetExt;
 use lean_containers::key::Key;
@@ -344,7 +343,9 @@ pub fn decl_reduce_arity(m: &mut CompilerM<'_>, decl: Decl) -> Res<LArray<Decl>>
                 m,
                 lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
                 dummy,
-                types::VOID.get().clone(),
+                crate::lean_globals::lean::compiler::lcnf::types::VOID
+                    .get()
+                    .clone(),
                 false,
             )?;
             LArray::from_vec(vec![p])

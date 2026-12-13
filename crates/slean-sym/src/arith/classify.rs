@@ -729,7 +729,6 @@ fn get_bang<T: Value + Clone>(xs: &LArray<T>, i: &Nat, default: impl FnOnce() ->
 
 /// `tryOrder? type` (private): the order structure of `type`.
 fn try_order_q(s: &mut SymM<'_>, ty: &Expr) -> Res<Option<Nat>> {
-    use lean_calls::lean::meta::sym::arith::types as dflt;
     let Some(u) = get_dec_level_q(s, ty)? else {
         return Ok(None);
     };
@@ -776,7 +775,7 @@ fn try_order_q(s: &mut SymM<'_>, ty: &Expr) -> Res<Option<Nat>> {
                     let id = id.clone();
                     let st = get_arith_state(s)?;
                     let ring = get_bang(st.rings(), &id, || {
-                        dflt::INST_INHABITED_COMM_RING_DEFAULT.get().clone()
+                        crate::lean_globals::lean::meta::sym::arith::types::INST_INHABITED_COMM_RING_DEFAULT.get().clone()
                     });
                     let sr_inst = ring.to_ring().semiring_inst().clone();
                     let lt = lt_get(&lt_inst);
@@ -804,7 +803,7 @@ fn try_order_q(s: &mut SymM<'_>, ty: &Expr) -> Res<Option<Nat>> {
                     let id = id.clone();
                     let st = get_arith_state(s)?;
                     let ring = get_bang(st.nc_rings(), &id, || {
-                        dflt::INST_INHABITED_RING_DEFAULT.get().clone()
+                        crate::lean_globals::lean::meta::sym::arith::types::INST_INHABITED_RING_DEFAULT.get().clone()
                     });
                     let sr_inst = ring.semiring_inst().clone();
                     let lt = lt_get(&lt_inst);
@@ -832,7 +831,7 @@ fn try_order_q(s: &mut SymM<'_>, ty: &Expr) -> Res<Option<Nat>> {
                     let id = id.clone();
                     let st = get_arith_state(s)?;
                     let sr = get_bang(st.semirings(), &id, || {
-                        dflt::INST_INHABITED_COMM_SEMIRING_DEFAULT.get().clone()
+                        crate::lean_globals::lean::meta::sym::arith::types::INST_INHABITED_COMM_SEMIRING_DEFAULT.get().clone()
                     });
                     let sr_inst = sr.to_semiring().semiring_inst().clone();
                     let lt = lt_get(&lt_inst);
@@ -853,7 +852,7 @@ fn try_order_q(s: &mut SymM<'_>, ty: &Expr) -> Res<Option<Nat>> {
                     let id = id.clone();
                     let st = get_arith_state(s)?;
                     let sr = get_bang(st.nc_semirings(), &id, || {
-                        dflt::INST_INHABITED_SEMIRING_DEFAULT.get().clone()
+                        crate::lean_globals::lean::meta::sym::arith::types::INST_INHABITED_SEMIRING_DEFAULT.get().clone()
                     });
                     let sr_inst = sr.semiring_inst().clone();
                     let lt = lt_get(&lt_inst);

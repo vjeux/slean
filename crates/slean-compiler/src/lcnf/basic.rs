@@ -1,7 +1,6 @@
 //! Port of `Lean.Compiler.LCNF.Basic` (`src/Lean/Compiler/LCNF/Basic.lean`): code size measures,
 //! used free variables, recursion marks and argument instantiation.
 
-use lean_calls::lean::compiler::lcnf::types::ERASED_EXPR;
 use lean_containers::hash_set::HashSetExt;
 use lean_containers::key::Key;
 use lean_obj::{LArray, Nat};
@@ -608,7 +607,9 @@ pub fn arg_to_expr(_pu: Purity, arg: Arg) -> Expr {
 
 fn arg_expr(arg: &Arg) -> Expr {
     match arg.view() {
-        ArgView::Erased => ERASED_EXPR.get().clone(),
+        ArgView::Erased => crate::lean_globals::lean::compiler::lcnf::types::ERASED_EXPR
+            .get()
+            .clone(),
         ArgView::Fvar { fvar_id } => Expr::fvar(fvar_id.clone()),
         ArgView::Type { expr } => expr.clone(),
     }

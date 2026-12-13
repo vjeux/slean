@@ -513,7 +513,7 @@ fn is_constructor_transition(m: &mut MetaM<'_>, p: &Problem, st: &State) -> R<bo
     }
     if p.alts().is_nil() {
         let (name, default) = slean_core::rt::imports::nat_option(
-            lean_calls::lean::meta::r#match::r#match::MAX_COUNTER_EXAMPLES.get(),
+            crate::lean_globals::lean::meta::r#match::r#match::MAX_COUNTER_EXAMPLES.get(),
         );
         let max_cex = get_nat(m.options(), &name, default);
         Ok(st.counter_examples.len() < max_cex)
@@ -990,7 +990,7 @@ fn process_constructor(m: &mut MetaM<'_>, p: &Problem) -> R<Vec<Problem>> {
     trace(m, MATCH_MATCH.get(), || m!("constructor step"))?;
     let (x, xs) = split_vars(p);
     let interesting = if opt_bool(
-        lean_calls::lean::meta::r#match::r#match::SPARSE_CASES.get(),
+        crate::lean_globals::lean::meta::r#match::r#match::SPARSE_CASES.get(),
         m,
     ) && has_inaccessible_pattern(p)
     {
@@ -1802,7 +1802,10 @@ fn process(m: &mut MetaM<'_>, p: Problem, st: &mut State) -> R<()> {
             p = process_first_var_done(p);
             continue;
         }
-        if opt_bool(lean_calls::lean::meta::r#match::r#match::ROW_MAJOR.get(), m) {
+        if opt_bool(
+            crate::lean_globals::lean::meta::r#match::r#match::ROW_MAJOR.get(),
+            m,
+        ) {
             match first_refutable_pattern(&p) {
                 Some(i) => {
                     if i > 0 {
@@ -1953,7 +1956,7 @@ fn collect_local_decl(m: &mut MetaM<'_>, s: CollectState, d: &LocalDecl) -> Coll
 
 /// `input.collectDependencies`: the free variables `input` depends on.
 pub fn collect_dependencies(m: &mut MetaM<'_>, input: &MkMatcherInput) -> R<TreeSet<FVarId>> {
-    let mut s = lean_calls::lean::util::collect_f_vars::DEFAULT
+    let mut s = slean_data::lean_globals::lean::util::collect_f_vars::DEFAULT
         .get()
         .clone();
     s = collect_expr(m, s, input.match_type());
@@ -2001,7 +2004,7 @@ type MatcherCache = lean_types::lean::data::persistent_hash_map::PersistentHashM
 fn matcher_cache_state(env: &lean_types::lean::environment::LeanEnvironment) -> MatcherCache {
     use lean_calls::lean::meta::r#match::r#match as mm;
     use lean_types::lean::environment::EnvExtensionApi;
-    let ext = mm::MATCHER_EXT.get();
+    let ext = crate::lean_globals::lean::meta::r#match::r#match::MATCHER_EXT.get();
     let empty: MatcherCache = lean_calls::lean::data::persistent_hash_map::empty(
         mm::INST_B_EQ_MATCHER_KEY.get(),
         mm::INST_HASHABLE_MATCHER_KEY.get(),
@@ -2047,7 +2050,7 @@ pub fn mk_matcher_aux_definition(
     use lean_types::lean::meta::r#match::r#match::{MatcherKey, MatcherKeyApi};
     trace(m, MATCH_DEBUG.get(), || m!(name, " : ", ty, " := ", value))?;
     let compile = opt_bool(
-        lean_calls::lean::meta::r#match::r#match::GEN_MATCHER_CODE.get(),
+        crate::lean_globals::lean::meta::r#match::r#match::GEN_MATCHER_CODE.get(),
         m,
     );
     let result =
@@ -2129,7 +2132,9 @@ pub fn mk_matcher_aux_definition(
                             .into_obj()
                         },
                     );
-                    let ext = mm::MATCHER_EXT.get().clone();
+                    let ext = crate::lean_globals::lean::meta::r#match::r#match::MATCHER_EXT
+                        .get()
+                        .clone();
                     crate::constructions::modify_env(m, |env| {
                         let mode = ext.async_mode().clone();
                         slean_env::environment::env_ext_modify_state(

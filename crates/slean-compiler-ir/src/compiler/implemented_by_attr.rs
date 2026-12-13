@@ -2,7 +2,6 @@
 //! `@[implemented_by]` queries and the attribute's registration (its `initFn`). The
 //! monad-generic `Lean.setImplementedBy` stays Lean's.
 
-use lean_calls::lean::compiler::implemented_by_attr::IMPLEMENTED_BY_ATTR;
 use lean_obj::{LString, Obj, Value};
 use lean_types::Option as LOption;
 use lean_types::init::prelude::{Except, Name, Syntax};
@@ -16,7 +15,11 @@ use lean_types::monad::CoreM;
 
 /// `Lean.Compiler.getImplementedBy?`: `implementedByAttr.getParam? env declName`.
 pub fn get_implemented_by_q(env: LeanEnvironment, decl_name: Name) -> LOption<Name> {
-    let attr = ParametricAttribute::<Obj>::cast_ref(IMPLEMENTED_BY_ATTR.get().as_obj());
+    let attr = ParametricAttribute::<Obj>::cast_ref(
+        crate::lean_globals::lean::compiler::implemented_by_attr::IMPLEMENTED_BY_ATTR
+            .get()
+            .as_obj(),
+    );
     let r = slean_env::attributes::get_param_q(crate::unused_inhabited(), attr, env, decl_name);
     LOption::from_obj(r.into_obj())
 }
@@ -28,7 +31,11 @@ pub fn set_implemented_by(
     imp_name: Name,
 ) -> Except<LString, LeanEnvironment> {
     slean_env::attributes::set_param(
-        crate::recast(IMPLEMENTED_BY_ATTR.get().clone()),
+        crate::recast(
+            crate::lean_globals::lean::compiler::implemented_by_attr::IMPLEMENTED_BY_ATTR
+                .get()
+                .clone(),
+        ),
         env,
         decl_name,
         imp_name.into_obj(),

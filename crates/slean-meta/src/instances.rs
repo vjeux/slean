@@ -128,7 +128,7 @@ pub fn compute_synth_order(
                 }
             }
             let check = {
-                let opt = lc::meta::instances::CHECK_SYNTH_ORDER.get();
+                let opt = crate::lean_globals::lean::meta::instances::CHECK_SYNTH_ORDER.get();
                 let opts = m.options().clone();
                 slean_data::data::options::get_bool(&opts, opt.name(), opt.def_value().get())
             };
@@ -382,7 +382,11 @@ fn instance_ext_add(
         lean_obj::Obj,
         lean_types::lean::meta::instances::InstanceEntry,
         lean_obj::Obj,
-    > = lean_obj::Value::from_obj(lc::meta::instances::INSTANCE_EXTENSION.get().clone());
+    > = lean_obj::Value::from_obj(
+        crate::lean_globals::lean::meta::instances::INSTANCE_EXTENSION
+            .get()
+            .clone(),
+    );
     scoped_ext_add(m, ext, entry, attr_kind)
 }
 
@@ -499,14 +503,14 @@ fn erased_set(d: &Instances) -> PersistentHashSet<Name> {
 pub fn instances_state(env: &lean_types::lean::environment::LeanEnvironment) -> Instances {
     use lean_types::lean::scoped_env_extension::{ScopedEnvExtension, ScopedEnvExtensionApi as _};
     let ext = ScopedEnvExtension::<lean_obj::Obj, Entry, Instances>::cast_ref(
-        lc::meta::instances::INSTANCE_EXTENSION.get(),
+        crate::lean_globals::lean::meta::instances::INSTANCE_EXTENSION.get(),
     );
     let async_mode = {
         use lean_types::lean::environment::EnvExtensionApi as _;
         ext.ext().to_env_extension().async_mode().clone()
     };
     slean_core::rt::compat::scoped_ext_get_state(
-        lc::meta::instances::INST_INHABITED_INSTANCES.get(),
+        crate::lean_globals::lean::meta::instances::INST_INHABITED_INSTANCES.get(),
         ext,
         env.clone(),
         &async_mode,
@@ -659,7 +663,7 @@ pub fn add_default_instance(m: &mut MetaM<'_>, decl_name: &Name, prio: Nat) -> M
             lean_obj::Obj,
             lean_obj::Obj,
         > as lean_obj::Value>::cast_ref(
-            lc::meta::instances::DEFAULT_INSTANCE_EXTENSION.get()
+            crate::lean_globals::lean::meta::instances::DEFAULT_INSTANCE_EXTENSION.get(),
         )
         .clone();
         let am = ext.to_env_extension().async_mode().clone();

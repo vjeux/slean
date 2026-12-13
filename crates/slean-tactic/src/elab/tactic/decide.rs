@@ -127,7 +127,9 @@ fn do_elab(t: &mut TacticM<'_>, tactic_name: &Name, expected: &Expr) -> TacticRe
             ],
         );
         let refl = slean_meta::app_builder::exports::mk_expected_prop_hint_e(
-            lean_calls::lean::expr::REFL_BOOL_TRUE.get().clone(),
+            slean_data::lean_globals::lean::expr::REFL_BOOL_TRUE
+                .get()
+                .clone(),
             eq,
         );
         return Ok(crate::expr_util::mk_app_n(
@@ -481,7 +483,7 @@ fn diagnose(
             |opts| slean_data::data::options::set_bool(opts, dname("diagnostics"), true),
             |m| {
                 slean_meta::basic_state::modify_diag(m, |_| {
-                    lean_calls::lean::meta::basic::INST_INHABITED_DIAGNOSTICS_DEFAULT
+                    slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_DIAGNOSTICS_DEFAULT
                         .get()
                         .clone()
                 });
@@ -570,7 +572,7 @@ fn diagnose(
             "`."
         ))
     } else {
-        lean_calls::lean::message::NIL.get().clone()
+        slean_data::lean_globals::lean::message::NIL.get().clone()
     };
     Ok(m!(
         "Tactic `",
@@ -599,7 +601,7 @@ fn do_kernel(t: &mut TacticM<'_>, tactic_name: &Name, expected: &Expr) -> Tactic
     let levels_in_type = {
         use lean_types::lean::util::collect_level_params::StateApi as _;
         let st = slean_data::util::collect_level_params::collect_level_params(
-            lean_calls::lean::util::collect_level_params::INST_INHABITED_STATE
+            slean_data::lean_globals::lean::util::collect_level_params::INST_INHABITED_STATE
                 .get()
                 .default()
                 .clone(),

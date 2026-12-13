@@ -435,7 +435,7 @@ fn unreachable_cegar<T>(line: usize, col: usize) -> Res<T> {
     );
     let none = lean_types::init::prelude::Inhabited::mk(Obj::boxed(0));
     let _ = lean_calls::init::prelude::panic::<Obj>(&none, msg);
-    Err(lean_calls::lean::exception::INST_INHABITED_EXCEPTION
+    Err(slean_env::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
         .get()
         .default()
         .clone())

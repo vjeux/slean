@@ -185,7 +185,7 @@ fn denote_as_ring_expr_go(
             {
                 Some(v) => v,
                 None => lean_calls::init::prelude::panic::<Expr>(
-                    lean_calls::lean::expr::INST_INHABITED_EXPR.get(),
+                    slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR.get(),
                     lean_obj::LString::new(
                         "PANIC at outOfBounds Init.GetElem:18:2: index out of bounds",
                     ),

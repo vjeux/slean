@@ -21,7 +21,7 @@ pub fn get_sym_d_simp_variant_q(
     name: &Name,
 ) -> lean_types::Option<SymDSimpVariant> {
     let ext: ScopedEnvExtension<Obj, Obj, VariantMap> = ScopedEnvExtension::from_obj(
-        lean_calls::lean::meta::sym::d_simp::variant::SYM_D_SIMP_VARIANT_EXTENSION
+        crate::lean_globals::lean::meta::sym::d_simp::variant::SYM_D_SIMP_VARIANT_EXTENSION
             .get()
             .clone(),
     );

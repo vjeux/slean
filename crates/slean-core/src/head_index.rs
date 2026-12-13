@@ -4,7 +4,6 @@
 
 use lean_calls::init::prelude::panic_core;
 use lean_calls::init::util::mk_panic_message_with_decl;
-use lean_calls::lean::head_index::DEFAULT;
 use lean_obj::{HashEq, LString, Lean, Nat, Value};
 use lean_types::Option as LOption;
 use lean_types::init::prelude::Inhabited;
@@ -154,7 +153,10 @@ pub fn to_head_index_slow(e: Expr) -> HeadIndex {
                     Nat::from_u64(31),
                     &LString::new("unexpected expression kind"),
                 );
-                return panic_core(&Inhabited::mk(DEFAULT.get().clone()), msg);
+                return panic_core(
+                    &Inhabited::mk(crate::lean_globals::lean::head_index::DEFAULT.get().clone()),
+                    msg,
+                );
             }
         };
         e = next;

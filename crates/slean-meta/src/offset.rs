@@ -4,7 +4,6 @@
 
 use crate::basic::{MetaM, MetaOps, TransparencyMode};
 use crate::imports::MetaResult;
-use lean_calls::lean as lc;
 use lean_obj::Nat;
 use slean_core::rt::views::*;
 
@@ -387,13 +386,21 @@ pub fn is_offset_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<(Expr, Nat)
         return add(m, &args[0], &args[1]);
     }
     if n == 4 && *c == *N_ADD.get() {
-        if !matches_instance(m, &args[1], lc::expr::NAT_MK_INST_ADD.get())? {
+        if !matches_instance(
+            m,
+            &args[1],
+            slean_data::lean_globals::lean::expr::NAT_MK_INST_ADD.get(),
+        )? {
             return Ok(None);
         }
         return add(m, &args[2], &args[3]);
     }
     if n == 6 && *c == *N_HADD.get() {
-        if !matches_instance(m, &args[3], lc::expr::NAT_MK_INST_H_ADD.get())? {
+        if !matches_instance(
+            m,
+            &args[3],
+            slean_data::lean_globals::lean::expr::NAT_MK_INST_H_ADD.get(),
+        )? {
             return Ok(None);
         }
         return add(m, &args[4], &args[5]);

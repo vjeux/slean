@@ -8,7 +8,6 @@
 use super::basic::{get_main_goal, replace_main_goal, with_main_context};
 use crate::calls;
 use crate::syntax;
-use lean_calls::lean::elab::tactic::simp as orig;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LeanStatic, Obj, Value};
 use lean_types::List;
@@ -226,7 +225,7 @@ pub fn simp_location_go(
             lean_types::Option::from_option(discharge),
             simplify_target,
             fvar_ids.clone(),
-            lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
+            slean_simp::lean_globals::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
                 .get()
                 .clone(),
         )?;
@@ -276,7 +275,7 @@ pub fn dsimp_location_go(
                 simprocs.clone(),
                 simplify_target,
                 fvar_ids.clone(),
-                lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
+                slean_simp::lean_globals::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
                     .get()
                     .clone(),
             )?;
@@ -636,7 +635,9 @@ pub fn elab_simp_config(
         DSimpConfigWithOptions, DSimpConfigWithOptionsApi as _, SimpConfigWithOptions,
         SimpConfigWithOptionsApi as _,
     };
-    let empty = lean_calls::lean::data::options::EMPTY.get().clone();
+    let empty = slean_data::lean_globals::lean::data::options::EMPTY
+        .get()
+        .clone();
     match kind {
         SimpKind::Simp => crate::elab::tactic::simp::exports::elab_simp_config_core(
             t,
@@ -1144,7 +1145,7 @@ fn elab_simp_args_body(
     }
     let mut thms_array: Vec<st::SimpTheorems> = ctx.simp_theorems().iter().cloned().collect();
     let mut thms = thms_array.first().cloned().unwrap_or_else(|| {
-        lean_calls::lean::meta::tactic::simp::simp_theorems::INST_INHABITED_SIMP_THEOREMS_DEFAULT
+        slean_simp::lean_globals::lean::meta::tactic::simp::simp_theorems::INST_INHABITED_SIMP_THEOREMS_DEFAULT
             .get()
             .clone()
     });
@@ -1386,7 +1387,7 @@ pub fn mk_simp_context_full(
     let discharge_wrapper = mk_discharge_wrapper(t, &syntax::arg(stx, 2))?;
     let simp_only = !syntax::is_none(&syntax::arg(stx, SIMP_ONLY_POS));
     let mut simp_theorems = if simp_only {
-        let mut s = lean_calls::lean::meta::tactic::simp::simp_theorems::INST_INHABITED_SIMP_THEOREMS_DEFAULT.get().clone();
+        let mut s = slean_simp::lean_globals::lean::meta::tactic::simp::simp_theorems::INST_INHABITED_SIMP_THEOREMS_DEFAULT.get().clone();
         for n in simp_only_builtins() {
             s = slean_simp::simp_theorems::exports::add_const(
                 meta(t),
@@ -1406,7 +1407,7 @@ pub fn mk_simp_context_full(
         lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems::from_obj(r)
     };
     let simprocs = if simp_only {
-        lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_SIMPROCS_DEFAULT
+        slean_simp::lean_globals::lean::meta::tactic::simp::types::INST_INHABITED_SIMPROCS_DEFAULT
             .get()
             .clone()
     } else {
@@ -1838,7 +1839,10 @@ fn after_simp(
         let core = meta(t).inner();
         slean_linter::sets::to_linter_options(&core.env(), core.options().clone())
     };
-    if slean_linter::entries::get_linter_value(orig::UNUSED_SIMP_ARGS.get(), &lopts) {
+    if slean_linter::entries::get_linter_value(
+        crate::lean_globals::lean::elab::tactic::simp::UNUSED_SIMP_ARGS.get(),
+        &lopts,
+    ) {
         t.with_ref_tactic(stx, |t| {
             warn_unused_simp_args(meta(t), simp_args, stats.used_theorems())
         })?;
@@ -1880,7 +1884,7 @@ pub fn eval_simp_all(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                 let (result, stats) = with_loop_checking(t, &r, |t| {
                     let g = get_main_goal(t)?;
                     let empty =
-                        lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
+                        slean_simp::lean_globals::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
                             .get()
                             .clone();
                     slean_simp::simp_all::simp_all(meta(t), g, ctx, simprocs, &empty)
@@ -2555,7 +2559,7 @@ fn with_tracking_zeta_delta_set<T>(
         None
     } else {
         let c = meta(t).with_state(|st| st.cache().clone());
-        let fresh = lean_calls::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
+        let fresh = slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
             .get()
             .clone();
         meta(t).state().update(|st| st.with_cache(fresh));

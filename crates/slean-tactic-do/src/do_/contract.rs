@@ -179,7 +179,9 @@ pub fn simp_only_with(
             .clone(),
         LArray::from_vec(vec![thms]),
         congr,
-        lean_calls::lean::data::options::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::data::options::EMPTY
+            .get()
+            .clone(),
     )?;
     let r = lean_calls::lean::meta::tactic::simp::main::simp(
         m.inner_mut(),

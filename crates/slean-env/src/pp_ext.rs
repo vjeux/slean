@@ -68,12 +68,12 @@ pub fn format_raw_goal(mvar_id: MVarId) -> Format {
 }
 /// The extension's printers in the context's environment.
 fn pp_fns(ctx: &PPContext) -> PPFns {
-    let ext = lean_calls::lean::util::pp_ext::PP_EXT.get();
+    let ext = crate::lean_globals::lean::util::pp_ext::PP_EXT.get();
     let ext = EnvExtension::<Obj>::cast_ref(ext.as_obj());
     let mode = ext.async_mode().clone();
     let s = crate::environment::env_state_ref(
         || {
-            lean_calls::lean::util::pp_ext::INST_INHABITED_PP_FNS
+            crate::lean_globals::lean::util::pp_ext::INST_INHABITED_PP_FNS
                 .get()
                 .default()
                 .clone()

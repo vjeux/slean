@@ -143,10 +143,15 @@ pub fn lazy_discr_tree_tmp_star() -> Expr {
 /// backward.defeqAttrib.useBackward]`, the option objects themselves.
 pub fn eqn_affecting_options()
 -> lean_obj::LArray<lean_types::lean::data::options::Option<lean_types::Boxed<bool>>> {
-    use lean_calls::lean as lc;
     lean_obj::LArray::from_vec(vec![
-        lc::meta::eqns::NONRECURSIVE.get().clone(),
-        lc::meta::eqns::DEEP_RECURSIVE_SPLIT.get().clone(),
-        lc::def_eq_attrib::USE_BACKWARD.get().clone(),
+        crate::lean_globals::lean::meta::eqns::NONRECURSIVE
+            .get()
+            .clone(),
+        crate::lean_globals::lean::meta::eqns::DEEP_RECURSIVE_SPLIT
+            .get()
+            .clone(),
+        crate::lean_globals::lean::def_eq_attrib::USE_BACKWARD
+            .get()
+            .clone(),
     ])
 }

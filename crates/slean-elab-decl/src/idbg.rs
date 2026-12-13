@@ -679,7 +679,9 @@ pub fn elab_idbg_core(
     let opts = slean_env::core_m_ops::checked_options(m.inner().inner().ctx());
     let in_server = {
         use lean_types::lean::data::options::OptionApi;
-        let o = lean_calls::lean::core_m::IN_SERVER.get().clone();
+        let o = slean_env::lean_globals::lean::core_m::IN_SERVER
+            .get()
+            .clone();
         slean_data::data::options::get_bool(&opts, o.name(), o.def_value().get())
     };
     if in_server && !slean_data::util::sorry::has_sorry(&abstracted_value) {
@@ -953,7 +955,9 @@ pub fn idbg_load_env(
     let load = |imports: LArray<lean_types::lean::setup::Import>| {
         slean_env::module_data::import_modules(
             imports,
-            lean_calls::lean::data::options::EMPTY.get().clone(),
+            slean_data::lean_globals::lean::data::options::EMPTY
+                .get()
+                .clone(),
             0,
             LArray::new(),
             false,
@@ -1235,30 +1239,33 @@ fn idbg_run_core(
             Nat::small(1),
         ),
         DeclNameGenerator::mk(Name::anonymous(), Nat::small(1), List::nil()),
-        lean_calls::lean::util::trace::INST_INHABITED_TRACE_STATE_DEFAULT
+        slean_data::lean_globals::lean::util::trace::INST_INHABITED_TRACE_STATE_DEFAULT
             .get()
             .clone(),
-        lean_calls::lean::core_m::INST_INHABITED_CACHE_DEFAULT
+        slean_env::lean_globals::lean::core_m::INST_INHABITED_CACHE_DEFAULT
             .get()
             .clone(),
         slean_version::if_else_ge_4_36!({
-            lean_calls::lean::core_m::INST_INHABITED_RECORDED_DEPS_DEFAULT
+            slean_env::lean_globals::lean::core_m::INST_INHABITED_RECORDED_DEPS_DEFAULT
                 .get()
                 .clone()
                 .into_obj()
         } else {
             Obj::boxed(0)
         }),
-        lean_calls::lean::message::EMPTY.get().clone(),
-        lean_calls::lean::elab::info_tree::types::INST_INHABITED_INFO_STATE_DEFAULT
+        slean_data::lean_globals::lean::message::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::elab::info_tree::types::INST_INHABITED_INFO_STATE_DEFAULT
             .get()
             .clone(),
         LArray::new(),
     );
     let init_heartbeats = lean_calls::init::system::io::get_num_heartbeats();
     let st = lean_obj::monad::LeanRef::<Obj>::alloc(state.into_obj());
-    let inherited = st_ref_get_c(lean_calls::lean::util::trace::INHERITED_TRACE_OPTIONS.get());
-    let empty = lean_calls::lean::data::options::EMPTY.get().clone();
+    let inherited =
+        st_ref_get_c(slean_data::lean_globals::lean::util::trace::INHERITED_TRACE_OPTIONS.get());
+    let empty = slean_data::lean_globals::lean::data::options::EMPTY
+        .get()
+        .clone();
     let flags = slean_env::core_m::option_flags_of_options(&empty);
     // `CoreM.run`'s prologue: the kernel's diagnostics as the (empty) options ask
     let diag = flags & 512 != 0;
@@ -1269,7 +1276,7 @@ fn idbg_run_core(
             st.set(
                 s.with_env(env)
                     .with_cache(
-                        lean_calls::lean::core_m::INST_INHABITED_CACHE_DEFAULT
+                        slean_env::lean_globals::lean::core_m::INST_INHABITED_CACHE_DEFAULT
                             .get()
                             .clone(),
                     )
@@ -1277,7 +1284,7 @@ fn idbg_run_core(
             );
         }
     }
-    let rec_decl = lean_calls::lean::util::rec_depth::MAX_REC_DEPTH.get();
+    let rec_decl = slean_data::lean_globals::lean::util::rec_depth::MAX_REC_DEPTH.get();
     let max_rec = slean_data::data::options::get_nat(
         &empty,
         rec_decl.name(),
@@ -1285,7 +1292,7 @@ fn idbg_run_core(
     );
     let cold = Cold::mk(
         LString::new("<idbg>"),
-        lean_calls::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
+        slean_data::lean_globals::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
             .get()
             .clone(),
         empty.clone(),
@@ -1348,7 +1355,7 @@ pub fn idbg_compile_and_eval(
     let (_, env) = idbg_run_core(&x.into_obj(), env)?;
     let r = slean_env::environment::eval_const(
         &env,
-        lean_calls::lean::data::options::EMPTY.get(),
+        slean_data::lean_globals::lean::data::options::EMPTY.get(),
         &name,
         false,
     );

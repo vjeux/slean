@@ -44,7 +44,7 @@ impl<'a> ErrorContext<'a> for lean_types::monad::MetaM<'a> {
 impl<'a> ErrorContext<'a> for lean_types::monad::TermM<'a> {
     fn add_error_context(&mut self, r: Syntax, msg: MessageData) -> Res<(Syntax, MessageData)> {
         let inst =
-            lean_calls::lean::elab::term::term_elab_m::INST_ADD_ERROR_MESSAGE_CONTEXT_TERM_ELAB_M
+            slean_elab::lean_globals::lean::elab::term::term_elab_m::INST_ADD_ERROR_MESSAGE_CONTEXT_TERM_ELAB_M
                 .get();
         let p = lean_obj::closure::Closure::cast_ref(inst.as_obj())
             .call(self, vec![r.into_obj(), msg.into_obj()])

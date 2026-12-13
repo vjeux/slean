@@ -255,7 +255,9 @@ pub fn with_macro_expansion_info<A>(
 
 /// `LocalContext.empty`, a constant of Lean.LocalContext.
 fn empty_lctx() -> LocalContext {
-    lean_calls::lean::local_context::EMPTY.get().clone()
+    slean_data::lean_globals::lean::local_context::EMPTY
+        .get()
+        .clone()
 }
 
 /// `mkConstWithLevelParams n` at `CoreM` (Lean/MonadEnv.lean): `getConstVal`, then the constant
@@ -832,7 +834,9 @@ pub fn context_info_pp_goals(
             Ok(out.expect("goals are nonempty").into_obj())
         },
     );
-    let lctx = lean_calls::lean::local_context::EMPTY.get().clone();
+    let lctx = slean_data::lean_globals::lean::local_context::EMPTY
+        .get()
+        .clone();
     lean_calls::lean::elab::info_tree::main::context_info_run_meta_m::<Format>(
         ctx,
         lctx,
@@ -1243,7 +1247,7 @@ pub(crate) fn meta_state_with_mctx(
         mctx,
         Cache::mk(empty(), empty(), empty(), empty(), empty(), empty()),
         lean_types::lean_std::data::tree_set::basic::TreeSet::from_obj(
-            lean_calls::lean::expr::INST_EMPTY_COLLECTION_F_VAR_ID_SET
+            slean_data::lean_globals::lean::expr::INST_EMPTY_COLLECTION_F_VAR_ID_SET
                 .get()
                 .clone()
                 .into_obj(),
@@ -1611,7 +1615,9 @@ pub fn context_info_run_core_m(
     let cci = info.to_command_context_info();
     let env = slean_env::environment::set_exporting(cci.env().clone(), false);
     // `{}`: the context's options before `withOptions`, and every field derived from them.
-    let empty_opts = lean_calls::lean::data::options::EMPTY.get().clone();
+    let empty_opts = slean_data::lean_globals::lean::data::options::EMPTY
+        .get()
+        .clone();
     let inherited = lean_calls::lean_std::data::hash_set::basic::empty_with_capacity::<Name>(
         lean_calls::init::prelude::INST_B_EQ.get(),
         lean_calls::init::prelude::INST_HASHABLE_NAME.get(),
@@ -1619,7 +1625,7 @@ pub fn context_info_run_core_m(
     );
     let cold = lean_types::lean::core_m::Cold::mk(
         lean_obj::LString::new("<InfoTree>"),
-        lean_calls::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
+        slean_data::lean_globals::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
             .get()
             .clone(),
         empty_opts.clone(),
@@ -1650,7 +1656,7 @@ pub fn context_info_run_core_m(
             use lean_types::lean::core_m::{RecordedDeps, RecordedDepsApi as _};
             RecordedDeps::mk(
                 lean_obj::LArray::new(),
-                lean_calls::lean::data::options::EMPTY.get().clone(),
+                slean_data::lean_globals::lean::data::options::EMPTY.get().clone(),
                 lean_obj::LArray::new(),
                 Nat::from_u64(0),
                 Nat::from_u64(0),
@@ -1672,7 +1678,7 @@ pub fn context_info_run_core_m(
         ),
         lean_types::lean::core_m::Cache::mk(empty_cache_map(), empty_cache_map()),
         recorded_deps,
-        lean_calls::lean::message::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::message::EMPTY.get().clone(),
         <lean_types::lean::elab::info_tree::types::InfoState as lean_types::lean::elab::info_tree::types::InfoStateApi>::mk(
             true,
             lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
@@ -2043,7 +2049,9 @@ pub fn add_const_info_push(
             Name::anonymous(),
             lean_types::init::prelude::Syntax::from_obj(stx),
         ),
-        lean_calls::lean::local_context::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::local_context::EMPTY
+            .get()
+            .clone(),
         lean_types::Option::from_obj(expected_type_q),
         lean_types::lean::expr::Expr::from_obj(e),
         false,
@@ -2622,7 +2630,7 @@ pub fn save_no_file_map_finish(
     let ctx = CommandContextInfo::mk(
         lean_obj::Value::from_obj(env),
         lean_types::Option::none(),
-        lean_calls::lean::data::position::INST_INHABITED_FILE_MAP
+        slean_data::lean_globals::lean::data::position::INST_INHABITED_FILE_MAP
             .get()
             .default()
             .clone(),
@@ -3434,10 +3442,11 @@ pub fn with_info_hole_red_arg(
     let (to_bind, _, get_info_state, modify_info_state) =
         info_tree_ops(&inst_monad, &inst_info_tree);
     let (beq, hash) = mvar_id_instances();
-    let dflt = lean_calls::lean::elab::info_tree::types::INST_INHABITED_INFO_TREE_DEFAULT
-        .get()
-        .clone()
-        .into_obj();
+    let dflt =
+        slean_data::lean_globals::lean::elab::info_tree::types::INST_INHABITED_INFO_TREE_DEFAULT
+            .get()
+            .clone()
+            .into_obj();
     let run = info_hole_paps::run(
         to_functor,
         dflt,

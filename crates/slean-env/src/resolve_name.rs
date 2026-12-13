@@ -7,9 +7,7 @@ use crate::env_extension::{is_tagged, simple_state_ref};
 use crate::environment::{contains, contains_off_branch, contains_on_branch};
 use lean_calls::init::meta::defs::replace_prefix;
 use lean_calls::init::prelude::{extract_macro_scopes, name_append, review};
-use lean_calls::lean::modifiers::PROTECTED_EXT;
 
-use lean_calls::lean::resolve_name::{ALIAS_EXTENSION, RESERVED_NAME_PREDICATES_EXT};
 use lean_containers::SMapExt;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, LeanLazy, Obj, Value};
@@ -45,7 +43,11 @@ pub fn is_reserved_name(env: LeanEnvironment, n: Name) -> bool {
 }
 /// `reservedNamePredicatesExt.getState env`: the registered predicates.
 fn reserved_name_predicates(env: &LeanEnvironment) -> Obj {
-    let ext = EnvExtension::<Obj>::cast_ref(RESERVED_NAME_PREDICATES_EXT.get().as_obj());
+    let ext = EnvExtension::<Obj>::cast_ref(
+        crate::lean_globals::lean::resolve_name::RESERVED_NAME_PREDICATES_EXT
+            .get()
+            .as_obj(),
+    );
     let mode = ext.async_mode().clone();
     crate::environment::env_state_ref(
         || PREDICATES_DEFAULT.get().clone(),
@@ -157,7 +159,7 @@ pub fn add_alias_entry(s: AliasState, e: Prod<Name, Name>) -> AliasState {
     }
 }
 fn alias_state(env: &LeanEnvironment) -> AliasState {
-    let ext = ALIAS_EXTENSION.get();
+    let ext = crate::lean_globals::lean::resolve_name::ALIAS_EXTENSION.get();
     let mode = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext)
         .to_env_extension()
         .async_mode()
@@ -170,7 +172,7 @@ pub fn get_alias_state(env: LeanEnvironment) -> AliasState {
     alias_state(&env)
 }
 fn is_protected(env: &LeanEnvironment, n: &Name) -> bool {
-    let ext = PROTECTED_EXT.get();
+    let ext = slean_core::lean_globals::lean::modifiers::PROTECTED_EXT.get();
     let mode = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext)
         .to_env_extension()
         .async_mode()
@@ -642,7 +644,7 @@ pub fn register_reserved_name_predicate(
         )));
     }
     let r = lean_obj::monad::LeanRef::new(
-        lean_calls::lean::resolve_name::RESERVED_NAME_PREDICATES_REF
+        crate::lean_globals::lean::resolve_name::RESERVED_NAME_PREDICATES_REF
             .get()
             .clone(),
     )
@@ -656,7 +658,9 @@ pub fn register_reserved_name_predicate(
 /// write log).
 pub fn add_alias(env: LeanEnvironment, a: Name, e: Name) -> LeanEnvironment {
     let _ = ();
-    let ext = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ALIAS_EXTENSION.get());
+    let ext = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(
+        crate::lean_globals::lean::resolve_name::ALIAS_EXTENSION.get(),
+    );
     let mode = ext.to_env_extension().async_mode().clone();
     crate::environment::add_entry(
         ext.clone(),
@@ -2133,7 +2137,7 @@ pub mod inaccessible {
                 MonadOptions::from_obj(mopts),
                 Value::from_obj(inst_bool),
                 Value::from_obj(
-                    lean_calls::lean::resolve_name::PRIVATE_IN_PUBLIC
+                    crate::lean_globals::lean::resolve_name::PRIVATE_IN_PUBLIC
                         .get()
                         .clone()
                         .into_obj(),

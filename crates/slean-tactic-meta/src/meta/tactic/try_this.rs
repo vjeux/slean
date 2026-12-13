@@ -642,7 +642,7 @@ pub fn add_have_suggestion(
         &LString::new("Try this:"),
         lean_types::Option::none(),
         lean_types::lean::meta::hint::DiffGranularity::None,
-        lean_calls::lean::message::NIL.get().clone(),
+        slean_data::lean_globals::lean::message::NIL.get().clone(),
     )
 }
 
@@ -791,7 +791,7 @@ pub fn add_rewrite_suggestion(
         &LString::new("Try this:"),
         lean_types::Option::none(),
         lean_types::lean::meta::hint::DiffGranularity::None,
-        lean_calls::lean::message::NIL.get().clone(),
+        slean_data::lean_globals::lean::message::NIL.get().clone(),
     )
 }
 
@@ -834,7 +834,7 @@ pub fn add_exact_suggestion(
             &LString::new("Try this:"),
             code_action_prefix,
             DiffGranularity::None,
-            lean_calls::lean::message::NIL.get().clone(),
+            slean_data::lean_globals::lean::message::NIL.get().clone(),
         ),
         SumView::Inr { val: message } => {
             if tactic_error_as_info {
@@ -890,7 +890,7 @@ pub fn add_exact_suggestions(
         &LString::new("Try these:"),
         code_action_prefix,
         DiffGranularity::None,
-        lean_calls::lean::message::NIL.get().clone(),
+        slean_data::lean_globals::lean::message::NIL.get().clone(),
     )?;
     for message in messages {
         slean_core::rt::log::log_info(meta(t), message)?;
@@ -916,7 +916,7 @@ pub fn add_term_suggestion(
         header,
         code_action_prefix,
         DiffGranularity::None,
-        lean_calls::lean::message::NIL.get().clone(),
+        slean_data::lean_globals::lean::message::NIL.get().clone(),
     )
 }
 
@@ -941,7 +941,7 @@ pub fn add_term_suggestions(
         header,
         code_action_prefix,
         DiffGranularity::None,
-        lean_calls::lean::message::NIL.get().clone(),
+        slean_data::lean_globals::lean::message::NIL.get().clone(),
     )
 }
 

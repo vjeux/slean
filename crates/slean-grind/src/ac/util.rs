@@ -9,7 +9,6 @@
 use crate::handles::{Res, config, grind_ctx, meta, sym, throw_error, trace};
 use crate::meta_calls::get_level;
 use crate::meta_calls::{infer_type, is_def_eq, whnf};
-use lean_calls::lean::meta::tactic::grind::ac::types::AC_EXT;
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt};
 use lean_obj::closure::Closure;
 use lean_obj::monad::MonadHandle;
@@ -53,7 +52,11 @@ name! {
 }
 
 fn ext_id() -> usize {
-    AC_EXT.get().id().to_small().unwrap_or(usize::MAX)
+    crate::lean_globals::lean::meta::tactic::grind::ac::types::AC_EXT
+        .get()
+        .id()
+        .to_small()
+        .unwrap_or(usize::MAX)
 }
 
 /// `get'`: the AC solver's state in the goal (`acExt.getState`).
@@ -308,7 +311,11 @@ pub fn mk_var(m: &mut ACM<'_>, e: Expr) -> Res<Nat> {
     add_term_op_id(m, e.clone())?;
     crate::solver_ext::entry_mark_term(
         m.inner_mut(),
-        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(AC_EXT.get().clone())),
+        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
+            crate::lean_globals::lean::meta::tactic::grind::ac::types::AC_EXT
+                .get()
+                .clone(),
+        )),
         e,
     )?;
     Ok(var)
@@ -576,7 +583,7 @@ static STRUCT_TEMPLATE: lean_obj::LeanLazy<
     use lean_types::init::prelude::InhabitedApi;
     use lean_types::lean::meta::tactic::grind::ac::types::{EqCnstr, Struct, StructApi};
     let expr_default = || {
-        lean_calls::lean::expr::INST_INHABITED_EXPR
+        slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR
             .get()
             .default()
             .clone()
@@ -595,7 +602,7 @@ static STRUCT_TEMPLATE: lean_obj::LeanLazy<
     Struct::mk(
             Nat::small(0),
             expr_default(),
-            lean_calls::lean::level::INST_INHABITED_LEVEL.get().default().clone(),
+            slean_data::lean_globals::lean::level::INST_INHABITED_LEVEL.get().default().clone(),
             expr_default(),
             LOption::none(),
             expr_default(),

@@ -9,7 +9,6 @@ use crate::server::request_cancellation::request_cancellation_token_cancellation
 use crate::server::requests::{request_m_check_cancelled, request_m_map_task_costly};
 use crate::server::snapshots::{snapshot_end_pos, snapshot_info_tree};
 use crate::support;
-use lean_calls::lean::server::file_worker::semantic_highlighting as sh_calls;
 use lean_obj::closure::est_out;
 use lean_obj::{LArray, Nat, Obj, Shared, Value};
 use lean_types::init::prelude::PosRaw;
@@ -467,14 +466,18 @@ pub fn collect_syntax_based_semantic_tokens(
         return tokens.push(semantic_token(arg(&stx, 2), SemanticTokenType::Property));
     }
     let kind = p::get_kind(stx.clone());
-    if sh_calls::NO_HIGHLIGHT_KINDS
+    if crate::lean_globals::lean::server::file_worker::semantic_highlighting::NO_HIGHLIGHT_KINDS
         .get()
         .iter()
         .any(|k| *k == kind)
     {
         return LArray::new();
     }
-    if sh_calls::DOC_KINDS.get().iter().any(|k| *k == kind) {
+    if crate::lean_globals::lean::server::file_worker::semantic_highlighting::DOC_KINDS
+        .get()
+        .iter()
+        .any(|k| *k == kind)
+    {
         // Docs are only highlighted in Verso format.
         let body = arg(&stx, 1);
         if p::is_of_kind(
@@ -521,7 +524,7 @@ pub fn collect_syntax_based_semantic_tokens(
     if !is_regular_keyword && !is_hash_keyword {
         return tokens;
     }
-    let ty = sh_calls::KEYWORD_SEMANTIC_TOKEN_MAP
+    let ty = crate::lean_globals::lean::server::file_worker::semantic_highlighting::KEYWORD_SEMANTIC_TOKEN_MAP
         .get()
         .get(
             |a: &lean_obj::LString, b: &lean_obj::LString| a.as_bytes().cmp(b.as_bytes()),

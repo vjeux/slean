@@ -1090,7 +1090,7 @@ pub mod m_entries {
         let opts =
             slean_env::core_m_ops::checked_options(lean_types::lean::core_m::Context::cast_ref(cc));
         // `{}` : `MetavarContext`.
-        let mctx = lean_calls::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
+        let mctx = slean_data::lean_globals::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
             .get()
             .as_obj()
             .clone();

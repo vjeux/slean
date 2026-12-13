@@ -404,7 +404,7 @@ pub fn add_custom_eliminator(
         CustomEliminator,
         lean_obj::Obj,
     >::from_obj(
-        lean_calls::lean::meta::tactic::elim_info::CUSTOM_ELIMINATOR_EXT
+        crate::lean_globals::lean::meta::tactic::elim_info::CUSTOM_ELIMINATOR_EXT
             .get()
             .clone(),
     );
@@ -554,13 +554,13 @@ pub mod exports {
 
 /// `customEliminatorExt.getState env`.
 fn custom_eliminators_state(env: lean_obj::Obj) -> lean_obj::Obj {
-    let ext = lean_calls::lean::meta::tactic::elim_info::CUSTOM_ELIMINATOR_EXT
+    let ext = crate::lean_globals::lean::meta::tactic::elim_info::CUSTOM_ELIMINATOR_EXT
         .get()
         .clone();
     // `ext.ext.toEnvExtension.asyncMode`
     let field = |o: &lean_obj::Obj, i: usize| o.ctor().expect("a structure").field(i).clone();
     let async_mode = field(&field(&field(&ext, 1), 0), 2);
-    let inst = lean_calls::lean::meta::tactic::elim_info::INST_INHABITED_CUSTOM_ELIMINATORS_DEFAULT
+    let inst = crate::lean_globals::lean::meta::tactic::elim_info::INST_INHABITED_CUSTOM_ELIMINATORS_DEFAULT
         .get()
         .clone()
         .into_obj();
