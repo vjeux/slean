@@ -1043,10 +1043,19 @@ fn read_ports_compat(
 /// to the target version's exact hygiene suffix, and returns `(v436_c_sym, target_c_sym)` alias
 /// pairs so `lean_obj::import!` paps referencing `v4.36`'s hash resolve at link time via
 /// `PROVIDE_HIDDEN(v436 = target)`.
+///
+/// A release can number an initFn's lambdas differently: v4.34.1's `univ_out_params` initFn has
+/// its `add` at `_lam_0` and its "not a class" error at `_lam_1`, where v4.36's `add` is `_lam_1`.
+/// A renamed port (or alias) whose target declaration takes another number of parameters than the
+/// v4.36 one is therefore no rename: the port keeps its v4.36 name, which the target lacks, so no
+/// export is generated and the compiled original runs; no alias is made. A `ports-compat.txt`
+/// entry naming the renamed declaration (which routes it to a Rust function of the target's
+/// shape) still renames it.
 fn rewrite_init_fn_hashes(
     v36_exports: &std::path::Path,
     search: &[PathBuf],
     env: &slean_ir::fileenv::FileEnv,
+    compat: &std::collections::HashMap<String, String>,
     ports: &mut [lean_abi_gen::calls::exports::Port],
 ) -> Vec<(String, String)> {
     use lean_abi_gen::calls::Step;
@@ -1062,6 +1071,7 @@ fn rewrite_init_fn_hashes(
     let mut v36_unnamed_by_mod: BTreeMap<String, Vec<String>> = BTreeMap::new();
     let mut v36_lean_by_csym: BTreeMap<String, String> = BTreeMap::new();
     let mut v36_csym_by_lean: BTreeMap<String, String> = BTreeMap::new();
+    let mut v36_arity_by_lean: BTreeMap<String, usize> = BTreeMap::new();
     let mut pending_port_lean: Option<String> = None;
 
     for line in text.lines() {
@@ -1109,7 +1119,20 @@ fn rewrite_init_fn_hashes(
             }
         } else if let Some(lean_name) = pending_port_lean.take() {
             if let Some(rest) = t.strip_prefix("fn ") {
-                if let Some((csym, _)) = rest.split_once('(') {
+                if let Some((csym, params)) = rest.split_once('(') {
+                    // the compiled parameters, `x0: …, x1: …` up to the closing parenthesis
+                    let params = params.split(')').next().unwrap_or("");
+                    let arity = params
+                        .split(", ")
+                        .filter(|p| {
+                            p.strip_prefix('x')
+                                .and_then(|r| r.split_once(':'))
+                                .is_some_and(|(n, _)| {
+                                    !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())
+                                })
+                        })
+                        .count();
+                    v36_arity_by_lean.insert(lean_name.clone(), arity);
                     v36_lean_by_csym.insert(csym.to_string(), lean_name.clone());
                     v36_csym_by_lean.insert(lean_name, csym.to_string());
                 }
@@ -1190,6 +1213,21 @@ fn rewrite_init_fn_hashes(
             if let Some((new_suf, c36_suf, ct_suf)) = suffix_map.get(suf) {
                 let old_lean = p.lean.clone();
                 let new_lean = format!("{}{}", &p.lean[..idx], new_suf);
+                // the target declaration must take as many parameters as the v4.36 one
+                let target_arity = env
+                    .decl(&slean_ir::name::Name::parse_escaped(&new_lean))
+                    .and_then(Result::ok)
+                    .map(|d| d.params().len());
+                if let (Some(a36), Some(at)) = (v36_arity_by_lean.get(&old_lean), target_arity)
+                    && *a36 != at
+                    && !compat.contains_key(&new_lean)
+                {
+                    eprintln!(
+                        "abi-gen: {new_lean} takes {at} parameters, {old_lean} {a36}: its port is \
+                         not renamed (the compiled original runs)"
+                    );
+                    continue;
+                }
                 if let Some(old_c) = v36_csym_by_lean.get(&old_lean) {
                     let new_c = old_c.replace(c36_suf.as_str(), ct_suf.as_str());
                     if *old_c != new_c {
@@ -1528,8 +1566,14 @@ fn write_exports(
         };
         let mut ports = lean_abi_gen::calls::exports::read_ports(&ports_text)?;
         if !is_default {
-            let init_aliases =
-                rewrite_init_fn_hashes(&dir.join("src/gen/exports.rs"), &search, &env, &mut ports);
+            let compat = read_ports_compat(&dir, minor)?;
+            let init_aliases = rewrite_init_fn_hashes(
+                &dir.join("src/gen/exports.rs"),
+                &search,
+                &env,
+                &compat,
+                &mut ports,
+            );
             if !constants {
                 let alias_dir = abi_out_dir(minor).join("init-aliases");
                 std::fs::create_dir_all(&alias_dir)
@@ -1541,7 +1585,6 @@ fn write_exports(
                 std::fs::write(alias_dir.join(format!("{krate}.txt")), &alias_text)
                     .map_err(|e| e.to_string())?;
             }
-            let compat = read_ports_compat(&dir, minor)?;
             if !compat.is_empty() {
                 ports.retain(|p| compat.get(&p.lean).map(String::as_str) != Some("hold"));
                 for p in &mut ports {
