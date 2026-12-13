@@ -1086,6 +1086,18 @@ fn call_body(
     })
 }
 
+/// Whether module `module`'s compiled original can be in a build, so that its ports keep
+/// `slean_orig_<symbol>` and typed originals and its initializers share globals with it: only
+/// Init's and Std's, linked by design (spec 002 FR28: since `--hybrid` went, no build links the
+/// compiled code of Lean, Lake or LeanExport).
+fn keeps_originals(module: &str) -> bool {
+    ["Init", "Std"].iter().any(|root| {
+        module
+            .strip_prefix(root)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
+    })
+}
+
 /// `slean_orig_<symbol>`: the compiled original of a port's full form, with the full form's C
 /// signature, for check mode's Lean side and the typed `originals`. With a `_redArg` form, it
 /// calls the original `_redArg` body with the kept arguments, reconciling ownership as the
@@ -1446,7 +1458,7 @@ fn expand_pending(port: &Port, index: usize) -> syn::Result<Tokens> {
 
 /// One ported function's items: its slot, entry, original and boxed forms, with the symbols they
 /// define and the slot's registration.
-fn expand_port(port: &Port) -> syn::Result<(Tokens, Vec<Ident>, Option<Tokens>)> {
+fn expand_port(port: &Port, keep: bool) -> syn::Result<(Tokens, Vec<Ident>, Option<Tokens>)> {
     let mut out = Tokens::new();
     let mut symbols = Vec::new();
     let reg = slot(port).map(|(def, reg)| {
@@ -1490,7 +1502,8 @@ fn expand_port(port: &Port) -> syn::Result<(Tokens, Vec<Ident>, Option<Tokens>)>
         &borrows,
     )?;
     out.extend(entry(port, &port.symbol, &cps, body)?);
-    if port.hook.is_none() {
+    // `slean_orig_<symbol>` only where the compiled original can be linked (`keeps_originals`).
+    if port.hook.is_none() && keep {
         out.extend(original_fn(port, &cps)?);
     }
     symbols.push(port.symbol.clone());
@@ -1664,6 +1677,7 @@ fn original_item(port: &Port) -> syn::Result<Tokens> {
 fn expand_module(m: &Module) -> syn::Result<Tokens> {
     let ident = &m.ident;
     let name = &m.name;
+    let keep = keeps_originals(&name.value());
     let (rt, mt, legacy) = &m.initializers;
     let forwards: Vec<Tokens> = m
         .forwards
@@ -1705,11 +1719,13 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
     let mut originals = Vec::new();
     let mut slot_regs = Vec::new();
     for p in &m.ports {
-        let (t, s, reg) = expand_port(p)?;
+        let (t, s, reg) = expand_port(p, keep)?;
         ports.extend(t);
         port_symbols.extend(s);
         slot_regs.extend(reg);
-        originals.push(original_item(p)?);
+        if keep {
+            originals.push(original_item(p)?);
+        }
     }
     // spec 016 FR35: the boxed forms of `@[extern]` declarations, over their C symbols.
     for eb in &m.extern_boxed {
@@ -1824,7 +1840,7 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                 let v: #sgp_types = #sgp_paths();
                 #sgp_syms = v;
                 // spec 040 FR36: the all-Rust binary has no original to store into.
-                if let Some(p) = ::slean_leanobj::port::original_addr_if_linked(#sgp_names) {
+                if let Some(p) = __original_addr(#sgp_names) {
                     *(p as *mut #sgp_types) = v;
                 }
             })*
@@ -1871,7 +1887,7 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                                 let v = lean_io_result_get_value(res);
                                 lean_mark_persistent(v);
                                 #g = v;
-                                ::slean_leanobj::port::set_original_global(#g_s, v);
+                                __share_global(#g_s, v);
                             },
                             Some(c) => {
                                 let t = c.tokens();
@@ -1887,7 +1903,7 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                                     let v: #t = #unbox;
                                     #g = v;
                                     // spec 040 FR36: the all-Rust binary has no original to store into.
-                                    if let Some(p) = ::slean_leanobj::port::original_addr_if_linked(#g_s) {
+                                    if let Some(p) = __original_addr(#g_s) {
                                         *(p as *mut #t) = v;
                                     }
                                 }
@@ -1960,7 +1976,7 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                         );
                         lean_mark_persistent(v);
                         #sym = v;
-                        ::slean_leanobj::port::set_original_global(#sym_s, v);
+                        __share_global(#sym_s, v);
                     }
                 }
                 InitStep::Constant {
@@ -1977,7 +1993,7 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                             let v: #t = #path();
                             #sym = v;
                             // spec 040 FR36: the all-Rust binary has no original to store into.
-                            if let Some(p) = ::slean_leanobj::port::original_addr_if_linked(#sym_s) {
+                            if let Some(p) = __original_addr(#sym_s) {
                                 *(p as *mut #t) = v;
                             }
                         },
@@ -1992,7 +2008,7 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                                 let v: #t = #value;
                                 #sym = v;
                                 // spec 040 FR36: the all-Rust binary has no original to store into.
-                                if let Some(p) = ::slean_leanobj::port::original_addr_if_linked(#sym_s) {
+                                if let Some(p) = __original_addr(#sym_s) {
                                     *(p as *mut #t) = v;
                                 }
                             }
@@ -2012,7 +2028,7 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                         let v = #value;
                         lean_mark_persistent(v);
                         #sym = v;
-                        ::slean_leanobj::port::set_original_global(#sym_s, v);
+                        __share_global(#sym_s, v);
                     }
                 }
             });
@@ -2081,13 +2097,13 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                     )*
                     #({
                         #rest_forcers();
-                        ::slean_leanobj::port::set_original_global(#rest_names, #rest_syms);
+                        __share_global(#rest_names, #rest_syms);
                     })*
                     #({
                         let v: #srest_types = #srest_paths();
                         #srest_syms = v;
                         // spec 040 FR36: the all-Rust binary has no original to store into.
-                        if let Some(p) = ::slean_leanobj::port::original_addr_if_linked(#srest_names) {
+                        if let Some(p) = __original_addr(#srest_names) {
                             *(p as *mut #srest_types) = v;
                         }
                     })*
@@ -2103,6 +2119,27 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
             #![allow(non_upper_case_globals, clippy::missing_safety_doc)]
             use ::slean_rt::lean::*;
             const MODULE: &str = #name;
+            /// Whether this module's compiled original can be linked, so its globals are shared
+            /// with it (`keeps_originals`: not for Lean.*, whose originals no build links).
+            const KEEPS_ORIGINALS: bool = #keep;
+            /// `set_original_global` for a module that keeps its original; nothing otherwise.
+            #[inline(always)]
+            #[allow(dead_code)]
+            fn __share_global(symbol: &str, value: O) {
+                if KEEPS_ORIGINALS {
+                    ::slean_leanobj::port::set_original_global(symbol, value);
+                }
+            }
+            /// `original_addr_if_linked` for a module that keeps its original; `None` otherwise.
+            #[inline(always)]
+            #[allow(dead_code)]
+            fn __original_addr(symbol: &str) -> Option<usize> {
+                if KEEPS_ORIGINALS {
+                    ::slean_leanobj::port::original_addr_if_linked(symbol)
+                } else {
+                    None
+                }
+            }
             type O = *mut lean_object;
             /// Whether the constants defined in Rust are stored (by the first initializer to run).
             static __GLOBAL_PORTS_SET: ::core::sync::atomic::AtomicBool =
@@ -2284,7 +2321,7 @@ pub(crate) fn expand(e: &Export) -> syn::Result<Tokens> {
                 }
             }
             for h in hooks {
-                let (t, s, _) = expand_port(h)?;
+                let (t, s, _) = expand_port(h, true)?;
                 out.extend(t);
                 syms.extend(s);
             }
@@ -2317,9 +2354,35 @@ pub(crate) fn expand(e: &Export) -> syn::Result<Tokens> {
 mod tests {
     use super::*;
 
+    /// spec 002 FR28: a module whose compiled original no build links (all but Init's and Std's)
+    /// gets no `slean_orig_<symbol>` and no typed original, and its initializers share no global
+    /// with an original (`KEEPS_ORIGINALS` false).
+    #[test]
+    fn only_modules_with_originals_keep_original_glue() {
+        assert!(!keeps_originals("Lean"));
+        assert!(!keeps_originals("Lean.Meta.Basic"));
+        assert!(!keeps_originals("Lake.Config.Package"));
+        assert!(!keeps_originals("LeanExport"));
+        assert!(keeps_originals("Init"));
+        assert!(keeps_originals("Init.Data.List.Basic"));
+        assert!(keeps_originals("Std.Tactic.BVDecide.LRAT.Internal.Checker"));
+        assert!(
+            !keeps_originals("Initialize.Foo"),
+            "only the Init namespace"
+        );
+        let port = r#"port "Lean.Meta.k" = crate::k {
+                fn l_k(x0: lean_obj::Obj) -> lean_obj::Obj;
+            }"#;
+        let p: Port = syn::parse_str(port).expect("a port item");
+        let kept = expand_port(&p, true).expect("expands").0.to_string();
+        let cut = expand_port(&p, false).expect("expands").0.to_string();
+        assert!(kept.contains("slean_orig_l_k"), "{kept}");
+        assert!(!cut.contains("slean_orig_l_k"), "{cut}");
+    }
+
     fn expanded(port: &str) -> String {
         let p: Port = syn::parse_str(port).expect("a port item");
-        let (t, _, _) = expand_port(&p).expect("expands");
+        let (t, _, _) = expand_port(&p, true).expect("expands");
         t.to_string()
     }
 
