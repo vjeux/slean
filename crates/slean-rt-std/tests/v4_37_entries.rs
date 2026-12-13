@@ -545,3 +545,17 @@ fn priorities_refuse_ids_and_values_out_of_range() {
         }
     }
 }
+
+/// spec 036 FR3: v4.37's `UInt64.mulMod` (lean.h's `lean_uint64_mul_mod`): the product's high half
+/// counts, a modulus of 0 wraps, and of 1 gives 0.
+#[test]
+fn uint64_mul_mod_keeps_the_high_half() {
+    use slean_rt::lean::lean_uint64_mul_mod as mul_mod;
+    assert_eq!(mul_mod(6, 7, 5), 2);
+    assert_eq!(mul_mod(u64::MAX, 2, 0), u64::MAX - 1, "wrapped");
+    assert_eq!(mul_mod(12345, 678, 1), 0);
+    // (2^64 - 1)^2 = 2^128 - 2^65 + 1, and 2^64 = 1 (mod 2^64 - 1), so the product is 1 - 2 + 1 = 0
+    assert_eq!(mul_mod(u64::MAX, u64::MAX, u64::MAX), 0);
+    // (2^63)^2 = 2^126 = 2^(2*63) mod (2^64 - 1) = 2^(126 - 64) = 2^62
+    assert_eq!(mul_mod(1 << 63, 1 << 63, u64::MAX), 1 << 62);
+}

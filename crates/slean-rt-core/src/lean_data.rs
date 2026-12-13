@@ -1112,6 +1112,17 @@ pub fn lean_get_usize_size(_unit: lean_obj_arg) -> lean_obj_res {
 pub fn lean_get_max_ctor_tag(_unit: lean_obj_arg) -> lean_obj_res {
     lean_box(LeanMaxCtorTag as usize)
 }
+/// `lean_uint64_mul_mod` (lean.h, Lean v4.37's `UInt64.mulMod`; spec 036 FR3): `a * b % modulus`
+/// without losing the product's high half; a `modulus` of 0 gives the wrapped product.
+#[inline(always)]
+pub fn lean_uint64_mul_mod(a: u64, b: u64, modulus: u64) -> u64 {
+    match modulus {
+        0 => a.wrapping_mul(b),
+        1 => 0,
+        _ => ((a as u128 * b as u128) % modulus as u128) as u64,
+    }
+}
+
 /// `lean_uint32_mix_hash` (lean.h, Lean v4.37): `mixHash32`, the block step of MurmurHash3_x86_32 with
 /// `k ^= k >> 15` in place of its rotation.
 #[inline(always)]
