@@ -76,7 +76,7 @@ pub fn throw_wrong_arg_count(m: &mut M<'_>, ctx: Context, too_many: bool) -> R<l
         "Invalid pattern: ",
         text(discrepancy_kind),
         " arguments to `",
-        lean_calls::lean::message::of_syntax(ctx.fun_id().raw().clone()),
+        slean_data::vocab::message_format::of_syntax(ctx.fun_id().raw().clone()),
         "`; expected ",
         num_expected_args,
         " ",
@@ -86,7 +86,7 @@ pub fn throw_wrong_arg_count(m: &mut M<'_>, ctx: Context, too_many: bool) -> R<l
     if !too_many {
         msg = cat(
             msg,
-            lean_calls::lean::message::hint_prime(text(
+            slean_data::vocab::message::message_hint_prime(text(
                 "To ignore all remaining arguments, use the ellipsis notation `..`",
             )),
         );
@@ -149,15 +149,14 @@ pub fn process_var(m: &mut M<'_>, id_stx: Syntax) -> R<Syntax> {
     if !is_ident(&id_stx) {
         let msg = cat(
             text("Invalid pattern variable: Identifier expected, but found"),
-            lean_calls::lean::message::indent_d(lean_calls::lean::message::of_syntax(
+            slean_data::vocab::message::indent_d(slean_data::vocab::message_format::of_syntax(
                 id_stx.clone(),
             )),
         );
         return throw_error_at(m, &id_stx, msg);
     }
     let id = get_id(&id_stx);
-    if !lean_calls::lean::data::name::is_atomic(&lean_calls::init::prelude::erase_macro_scopes(&id))
-    {
+    if !slean_data::data::name::is_atomic(&lean_calls::init::prelude::erase_macro_scopes(&id)) {
         let msg = slean_core::m!(
             "Invalid pattern variable: Variable name must be atomic, but `",
             id,
@@ -205,7 +204,7 @@ pub fn process_ctor(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
 
 /// `collect.processId stx`: an identifier is a constructor-like constant or a pattern variable.
 pub fn process_id(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
-    let f = lean_calls::lean::elab::term::term_elab_m::resolve_id_q(
+    let f = slean_elab::term::term_elab_m::resolve_id_q(
         m.inner_mut(),
         stx.clone(),
         LString::new("pattern"),
@@ -327,11 +326,11 @@ pub fn process_ctor_app_core(
     } else {
         let msg = cat(
             text("Invalid pattern: Expected an identifier in function position, but found"),
-            lean_calls::lean::message::indent_d(lean_calls::lean::message::of_syntax(f)),
+            slean_data::vocab::message::indent_d(slean_data::vocab::message_format::of_syntax(f)),
         );
         return throw_error(m, msg);
     };
-    let r = lean_calls::lean::elab::term::term_elab_m::resolve_id_q(
+    let r = slean_elab::term::term_elab_m::resolve_id_q(
         m.inner_mut(),
         f_id.clone(),
         LString::new("pattern"),
@@ -400,7 +399,7 @@ pub fn main(m: &mut M<'_>, k: &List<Name>, alt: MatchAltView) -> R<MatchAltView>
         trace(m, ELAB_MATCH.get(), || {
             cat(
                 text("collecting variables at pattern: "),
-                lean_calls::lean::message::of_syntax(p.clone()),
+                slean_data::vocab::message_format::of_syntax(p.clone()),
             )
         })?;
         patterns.push(compiled::collect(m, p.clone())?);
@@ -669,7 +668,7 @@ fn collect_core(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
         ));
     }
     if is(K_BINOP.get()) {
-        let f = lean_calls::lean::elab::term::term_elab_m::resolve_id_q(
+        let f = slean_elab::term::term_elab_m::resolve_id_q(
             m.inner_mut(),
             arg(&stx, 1),
             LString::new("pattern"),
@@ -911,7 +910,7 @@ fn collect_struct_inst_field(m: &mut M<'_>, field: Syntax) -> R<Syntax> {
 /// `collect.processCtorApp stx`: an application; with a `.c` head, its arguments collected as
 /// written, else completed against the constructor's parameters.
 fn process_ctor_app(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
-    let r = lean_calls::lean::elab::arg::expand_app(m.inner_mut().inner_mut(), &stx)?;
+    let r = slean_elab::arg::expand_app(m.inner_mut().inner_mut(), &stx)?;
     let (f, rest) = (r.fst().clone(), r.snd().clone());
     let (named_args, rest) = (rest.fst().clone(), rest.snd().clone());
     let (args, ellipsis) = (rest.fst().clone(), rest.snd().get());
@@ -1051,7 +1050,7 @@ pub(crate) fn throw_ctor_expected_t<T>(m: &mut M<'_>, ident: LOption<Syntax>) ->
     };
     use lean_types::lean::meta::try_this::{SuggestionText, SuggestionTextApi};
     let message = || {
-        lean_calls::lean::message::of_format(Format::text(LString::new(
+        slean_data::vocab::message::message_of_format(Format::text(LString::new(
             "Invalid pattern: Expected a constructor or constant marked with `[match_pattern]`",
         )))
     };
@@ -1069,10 +1068,10 @@ pub(crate) fn throw_ctor_expected_t<T>(m: &mut M<'_>, ident: LOption<Syntax>) ->
         if lean_calls::lean::private_name::is_private_name(c) {
             return;
         }
-        if !lean_calls::lean::data::name::is_suffix_of(&name, c) {
+        if !slean_data::data::name::is_suffix_of(&name, c) {
             return;
         }
-        if lean_calls::lean::environment::is_constructor(env.clone(), c.clone())
+        if slean_env::environment::is_constructor(env.clone(), c.clone())
             || lean_calls::lean::meta::r#match::match_pattern_attr::has_match_pattern_attribute(
                 env.clone(),
                 c.clone(),
@@ -1119,7 +1118,7 @@ pub(crate) fn throw_ctor_expected_t<T>(m: &mut M<'_>, ident: LOption<Syntax>) ->
                 LOption::none(),
                 LOption::some(slean_core::m!(
                     "`",
-                    lean_calls::lean::message::of_const_name(c.clone(), false),
+                    slean_data::vocab::message_format::of_const_name_port(c.clone(), false),
                     "`"
                 )),
                 LOption::some(title.into_obj()),
@@ -1127,7 +1126,7 @@ pub(crate) fn throw_ctor_expected_t<T>(m: &mut M<'_>, ident: LOption<Syntax>) ->
             Suggestion::mk(s, LOption::none(), LOption::none(), DiffGranularity::Auto)
         })
         .collect();
-    let hint = lean_calls::lean::meta::hint::hint(
+    let hint = slean_meta::hint::exports::message_data_hint(
         m.inner_mut().inner_mut().inner_mut(),
         slean_core::m!("Using ", one_of_these, " would be valid:"),
         &LArray::from_vec(suggestions),
@@ -1233,7 +1232,7 @@ pub(crate) fn throw_invalid_named_args_t<T>(
             first.name().clone(),
             "` with one of the following parameter names:"
         );
-        lean_calls::lean::meta::hint::hint(
+        slean_meta::hint::exports::message_data_hint(
             m.inner_mut(),
             hint_msg,
             &LArray::from_vec(suggestions),
@@ -1247,8 +1246,8 @@ pub(crate) fn throw_invalid_named_args_t<T>(
             .map(|n| slean_core::m!("`", n.clone(), "`"))
             .collect();
         let valid_names_msg =
-            lean_calls::lean::message::or_list(lean_types::ListApi::from_vec(msgs));
-        lean_calls::lean::message::hint_prime(slean_core::m!(
+            slean_data::vocab::message::message_or_list(lean_types::ListApi::from_vec(msgs));
+        slean_data::vocab::message::message_hint_prime(slean_core::m!(
             "Perhaps you meant one of the following parameter names: ",
             valid_names_msg
         ))
@@ -1257,9 +1256,9 @@ pub(crate) fn throw_invalid_named_args_t<T>(
         "Invalid argument ",
         text(name_str),
         " ",
-        lean_calls::lean::message::and_list(lean_types::ListApi::from_vec(names)),
+        slean_data::vocab::message::message_and_list(lean_types::ListApi::from_vec(names)),
         " for function `",
-        lean_calls::lean::message::of_syntax(ctx.fun_id().raw().clone()),
+        slean_data::vocab::message_format::of_syntax(ctx.fun_id().raw().clone()),
         "`"
     );
     throw_error(m, cat(msg, hint))

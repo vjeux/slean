@@ -39,7 +39,7 @@ pub fn init_fn_inductive_elab_attr() -> Result<Obj, IoError> {
         lean_obj::Value::into_obj(inductive_elab_eval_key()),
         lean_obj::Value::into_obj(inductive_elab_on_added()),
     );
-    lean_calls::lean::keyed_decls_attribute::init(
+    slean_env::keyed_decls_attribute::init(
         lean_obj::Shared::new(def).into_inner(),
         s(&["Lean", "Elab", "Command", "inductiveElabAttr"]),
     )

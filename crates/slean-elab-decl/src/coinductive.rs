@@ -34,10 +34,10 @@ pub fn remove_functor_postfix(n: Name) -> Name {
     use lean_types::init::prelude::MacroScopesViewApi;
     if lean_calls::init::prelude::has_macro_scopes(&n) {
         let view = lean_calls::init::prelude::extract_macro_scopes(n);
-        let base = lean_calls::lean::data::name::get_prefix(view.name());
+        let base = slean_data::data::name::get_prefix(view.name());
         lean_calls::init::prelude::review(view.with_name(base))
     } else {
-        lean_calls::lean::data::name::get_prefix(&n)
+        slean_data::data::name::get_prefix(&n)
     }
 }
 
@@ -106,8 +106,8 @@ fn mk_definition_val_inferring_unsafe(
     use lean_types::lean::declaration::{ConstantVal, DefinitionSafety, DefinitionValApi};
     use slean_core::rt::CoreOps;
     let env = m.inner().env().clone();
-    let is_unsafe = lean_calls::lean::environment::has_unsafe(env.clone(), &ty)
-        || lean_calls::lean::environment::has_unsafe(env, &value);
+    let is_unsafe = slean_env::environment::has_unsafe(env.clone(), &ty)
+        || slean_env::environment::has_unsafe(env, &value);
     let safety = if is_unsafe {
         DefinitionSafety::Unsafe
     } else {
@@ -141,7 +141,7 @@ fn add_opaque_defn(
         value,
         ReducibilityHints::opaque(),
     );
-    lean_calls::lean::add_decl::lean_add_decl(m.inner_mut(), Declaration::defn_decl(val), false)?;
+    slean_env::add_decl::add_decl(m.inner_mut(), Declaration::defn_decl(val), false)?;
     Ok(())
 }
 
@@ -213,7 +213,7 @@ fn assign(m: &mut MetaM<'_>, mvar_id: MVarId, val: Expr) {
     use lean_types::lean::meta::basic::StateApi as MetaStateApi;
     m.state().update(|st| {
         let mctx = st.mctx().clone();
-        st.with_mctx(lean_calls::lean::metavar_context::assign_exp(
+        st.with_mctx(slean_data::vocab::metavar_context::assign_exp(
             mctx, mvar_id, val,
         ))
     });
@@ -288,10 +288,10 @@ pub fn generate_eq_lemmas(m: &mut MetaM<'_>, infos: LArray<InductiveVal>) -> R<(
             rhs_args.extend(calls);
             rhs_args.extend(args.iter().cloned());
             let rhs = app_n(rhs, &rhs_args);
-            let goal_type = lean_calls::lean::meta::app_builder::mk_eq(m, lhs, rhs)?;
+            let goal_type = slean_meta::app_builder::exports::mk_eq(m, lhs, rhs)?;
             let goal = fresh_mvar(m, goal_type)?;
             let goal_mvar_id = lean_calls::lean::expr::mvar_id_bang(&goal);
-            let eqns = lean_calls::lean::meta::eqns::get_eqns_for_q(m, pred_name.clone())?;
+            let eqns = slean_meta::eqns::exports::get_eqns_for_q(m, pred_name.clone())?;
             let fix_eq = match eqns.get() {
                 Some(a) if a.len() == 1 => a.get(0).cloned().expect("one equation"),
                 _ => return throw_error(m, text("did not generate unfolding theorem")),
@@ -308,7 +308,7 @@ pub fn generate_eq_lemmas(m: &mut MetaM<'_>, infos: LArray<InductiveVal>) -> R<(
                 &params,
             );
             for arg in args.iter() {
-                fix_eq = lean_calls::lean::meta::app_builder::mk_congr_fun(m, fix_eq, arg.clone())?;
+                fix_eq = slean_meta::app_builder::exports::mk_congr_fun(m, fix_eq, arg.clone())?;
             }
             let new_goal = rewrite_goal_using_eq(m, goal_mvar_id, existential_equiv, false)?;
             assign(m, new_goal, fix_eq);
@@ -319,7 +319,10 @@ pub fn generate_eq_lemmas(m: &mut MetaM<'_>, infos: LArray<InductiveVal>) -> R<(
         };
         let res2 = res.clone();
         trace_coind(m, || {
-            cat(text("res: "), lean_calls::lean::message::of_expr(res2))
+            cat(
+                text("res: "),
+                slean_data::vocab::message_format::of_expr_port(res2),
+            )
         })?;
         let ty = infer_type(m, res.clone())?;
         add_opaque_defn(
@@ -354,7 +357,7 @@ pub fn generate_coinductive_constructor(
         trace_coind(m.inner_mut(), || {
             cat(
                 text("Generating constructor: "),
-                lean_calls::lean::message::of_name(remove_functor_postfix_in_ctor(n)),
+                slean_data::vocab::message::message_of_name(remove_functor_postfix_in_ctor(n)),
             )
         })?;
     }
@@ -383,7 +386,7 @@ pub fn generate_coinductive_constructor(
                 )
             })
             .collect();
-        let body = lean_calls::lean::expr::replace_f_vars(
+        let body = slean_data::vocab::expr2::replace_fvars(
             &body,
             &LArray::from_vec(pred_fvars),
             &LArray::from_vec(predicates.clone()),
@@ -391,7 +394,7 @@ pub fn generate_coinductive_constructor(
         let (ctx2, fields, body_expr) = term::forall_telescope_ctx(m.inner_mut(), body, false)?;
         term::with_meta_ctx(m, &ctx2, |m| -> R<Expr> {
             let m = m.inner_mut();
-            let body_app_args = lean_calls::lean::expr::get_app_args(body_expr.clone());
+            let body_app_args = slean_data::vocab::expr::get_app_args(body_expr.clone());
             let body_app_args = slice(
                 &body_app_args,
                 num_params + infos.len(),
@@ -410,9 +413,9 @@ pub fn generate_coinductive_constructor(
                 trace_coind(m, || {
                     slean_core::m!(
                         "The conclusion of the constructor ",
-                        lean_calls::lean::message::of_name(cn),
+                        slean_data::vocab::message::message_of_name(cn),
                         " is ",
-                        lean_calls::lean::message::of_expr(gt)
+                        slean_data::vocab::message_format::of_expr_port(gt)
                     )
                 })?;
             }
@@ -445,7 +448,7 @@ pub fn generate_coinductive_constructor(
         trace_coind(m.inner_mut(), || {
             cat(
                 text("The elaborated constructor is of the type: "),
-                lean_calls::lean::message::of_expr(t),
+                slean_data::vocab::message_format::of_expr_port(t),
             )
         })?;
     }
@@ -456,7 +459,7 @@ pub fn generate_coinductive_constructor(
         ty,
         res.clone(),
     )?;
-    lean_calls::lean::elab::term::term_elab_m::add_term_info_prime(
+    slean_elab::term::term_elab_m::add_term_info_prime(
         m,
         ctor_syntax.clone(),
         res,
@@ -558,7 +561,7 @@ pub fn mk_cases_on_coinductive(m: &mut MetaM<'_>, infos: LArray<InductiveVal>) -
             let (f, _scope_f) = slean_elab::scoped::scoped_fn(1, move |args| {
                 let e = Expr::from_obj(args.into_iter().next().expect("an expression"));
                 let r: LOption<Expr> = if lean_calls::lean::expr::is_app(&e) {
-                    let app_args = lean_calls::lean::expr::get_app_args(e.clone());
+                    let app_args = slean_data::vocab::expr::get_app_args(e.clone());
                     let body_args = slice(&app_args, num_params, app_args.len());
                     let mut xs = params.clone();
                     xs.extend(body_args);
@@ -592,7 +595,7 @@ pub fn mk_cases_on_coinductive(m: &mut MetaM<'_>, infos: LArray<InductiveVal>) -
                 };
                 r.into_obj()
             });
-            lean_calls::lean::util::replace_expr::replace(&f.into_obj(), &goal_type_with_params)
+            slean_data::util::replace_expr::expr_replace(&f.into_obj(), &goal_type_with_params)
         };
         let original_type = infer_type(m, original_cases_on.clone())?;
         let eq_proof = lean_calls::lean::expr::mk_const(
@@ -634,7 +637,7 @@ pub fn mk_cases_on_coinductive(m: &mut MetaM<'_>, infos: LArray<InductiveVal>) -
         let (fvars, subgoal) = (p.fst().clone(), p.snd().clone());
         let sub_ctx = {
             use lean_types::lean::metavar_context::MetavarDeclApi;
-            let decl = lean_calls::lean::meta::basic::m_var_id_get_decl(m, subgoal.clone())?;
+            let decl = slean_meta::meta_basic::exports::mvar_id_get_decl(m, subgoal.clone())?;
             m.ctx()
                 .clone()
                 .with_lctx(decl.lctx().clone())
@@ -791,11 +794,11 @@ pub fn elab_coinductive(m: &mut TermM<'_>, data: LArray<CoinductiveElabData>) ->
         trace_coind(m.inner_mut(), || {
             let names: Vec<MessageData> = d
                 .iter()
-                .map(|x| lean_calls::lean::message::of_name(x.decl_name().clone()))
+                .map(|x| slean_data::vocab::message::message_of_name(x.decl_name().clone()))
                 .collect();
             cat(
                 text("Elaborating: "),
-                lean_calls::lean::message::of_list(List::from_vec(names)),
+                slean_data::vocab::message::message_of_list(List::from_vec(names)),
             )
         })?;
     }
@@ -852,7 +855,7 @@ pub fn elab_coinductive(m: &mut TermM<'_>, data: LArray<CoinductiveElabData>) ->
                 ),
                 level_params.clone(),
             );
-            let functor = lean_calls::lean::meta::whnf::unfold_definition(m, functor)?;
+            let functor = slean_meta::whnf::exports::unfold_definition(m, functor)?;
             let mut xs = params.clone();
             xs.extend(consts.iter().map(|c| app_n(c.clone(), &params)));
             let functor = app_n(functor, &xs);
@@ -879,22 +882,20 @@ pub fn elab_coinductive(m: &mut TermM<'_>, data: LArray<CoinductiveElabData>) ->
             let attr = lean_types::lean::elab::attributes::Attribute::from_obj(
                 args.into_iter().next().expect("an attribute"),
             );
-            let keep = match lean_calls::lean::attributes::get_attribute_impl(
-                env2.clone(),
-                attr.name().clone(),
-            )
-            .view()
-            {
-                lean_types::init::prelude::ExceptView::Ok { a0 } => {
-                    a0.to_attribute_impl_core().application_time()
-                        != lean_types::lean::attributes::AttributeApplicationTime::AfterCompilation
-                }
-                lean_types::init::prelude::ExceptView::Error { .. } => true,
-            };
+            let keep =
+                match slean_env::attributes::get_attribute_impl(env2.clone(), attr.name().clone())
+                    .view()
+                {
+                    lean_types::init::prelude::ExceptView::Ok { a0 } => a0
+                        .to_attribute_impl_core()
+                        .application_time()
+                        != lean_types::lean::attributes::AttributeApplicationTime::AfterCompilation,
+                    lean_types::init::prelude::ExceptView::Error { .. } => true,
+                };
             Obj::boxed(keep as usize)
         });
         let modifiers =
-            lean_calls::lean::elab::decl_modifiers::filter_attrs(modifiers, keep.into_obj());
+            slean_elab::decl_modifiers::modifiers_filter_attrs(modifiers, keep.into_obj());
         let (decl_name, ty) = names_and_types[idx].clone();
         pre_defs.push(mk_coinductive_pre_def(
             &d, &info0, modifiers, decl_name, ty, defn,

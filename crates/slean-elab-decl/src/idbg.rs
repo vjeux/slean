@@ -37,12 +37,12 @@ fn obj(kvs: Vec<(&str, Json)>) -> Json {
         .into_iter()
         .map(|(k, v)| Prod::new(LString::new(k), v))
         .collect();
-    lean_calls::lean::data::json::basic::mk_obj(&List::from_vec(l))
+    slean_data::data::json::mk_obj(&List::from_vec(l))
 }
 
 /// `(n : Json)` for a natural number.
 fn json_nat(n: Nat) -> Json {
-    Json::num(lean_calls::lean::data::json::basic::from_nat(n))
+    Json::num(slean_data::data::json::from_nat(n))
 }
 
 /// `(s : Json)`.
@@ -52,14 +52,14 @@ fn json_str(s: &str) -> Json {
 
 /// `toString j` (`Json.pretty j`, width 80).
 fn json_to_string(j: &Json) -> String {
-    lean_calls::lean::data::json::printer::pretty(j.clone(), &nat(80))
+    slean_data::data::json::pretty(j.clone(), &nat(80))
         .as_str()
         .to_string()
 }
 
 /// `(j.getObjVal? k).toOption`.
 fn field_q(j: &Json, k: &str) -> Option<Json> {
-    res(lean_calls::lean::data::json::basic::get_obj_val_q(
+    res(slean_data::data::json::get_obj_val_q(
         j.clone(),
         &LString::new(k),
     ))
@@ -68,7 +68,7 @@ fn field_q(j: &Json, k: &str) -> Option<Json> {
 
 /// `← j.getObjVal? k` (its error propagated).
 fn field(j: &Json, k: &str) -> Result<Json, LString> {
-    res(lean_calls::lean::data::json::basic::get_obj_val_q(
+    res(slean_data::data::json::get_obj_val_q(
         j.clone(),
         &LString::new(k),
     ))
@@ -99,12 +99,12 @@ fn pair_from_json(j: &Json, msg: &str) -> Result<(Json, Json), LString> {
 
 /// `(← fromJson? j : Nat)`.
 fn nat_from_json(j: &Json) -> Result<Nat, LString> {
-    res(lean_calls::lean::data::json::basic::get_nat_q(j.clone()))
+    res(slean_data::data::json::get_nat_q(j.clone()))
 }
 
 /// `(← fromJson? j : String)`.
 fn str_from_json(j: &Json) -> Result<LString, LString> {
-    res(lean_calls::lean::data::json::basic::get_str_q(j.clone()))
+    res(slean_data::data::json::get_str_q(j.clone()))
 }
 
 /// `nameToJson n`: a `Name` serialized with its exact structure (`ToJson Name` goes through
@@ -130,7 +130,7 @@ pub fn name_to_json(n: Name) -> Json {
 }
 
 fn name_from_json(j: &Json) -> Result<Name, LString> {
-    if lean_calls::lean::data::json::basic::is_null(j) {
+    if slean_data::data::json::is_null(j) {
         return Ok(Name::anonymous());
     }
     if let Some(arr) = field_q(j, "str") {
@@ -402,10 +402,7 @@ fn expr_from_json(j: &Json) -> Result<Expr, LString> {
         let b = expr_from_json(&field(&o, "body")?)?;
         let nd = {
             use lean_types::BoxedApi;
-            res(lean_calls::lean::data::json::basic::get_bool_q(&field(
-                &o, "nondep",
-            )?))?
-            .get()
+            res(slean_data::data::json::get_bool_q(&field(&o, "nondep")?))?.get()
         };
         return Ok(Expr::let_e(n, ty, v, b, nd));
     }
@@ -458,7 +455,7 @@ fn io_err(
 ) -> lean_types::lean::exception::Exception {
     use lean_types::init::data::format::basic::{Format, FormatApi};
     use lean_types::lean::core_m::ContextApi as _;
-    let msg = lean_calls::lean::message::of_format(Format::text(
+    let msg = slean_data::vocab::message::message_of_format(Format::text(
         lean_calls::init::system::io_error::to_string(e),
     ));
     lean_types::lean::exception::Exception::error(m.inner().inner().ctx().r#ref().clone(), msg)
@@ -550,7 +547,7 @@ pub fn elab_do_idbg(
         });
     let r = lean_calls::lean::elab::r#do::basic::do_elab_to_syntax::<Expr>(
         m,
-        lean_calls::lean::message::of_format(<lean_types::init::data::format::basic::Format as lean_types::init::data::format::basic::FormatApi>::text(LString::new("idbg body"))),
+        slean_data::vocab::message::message_of_format(<lean_types::init::data::format::basic::Format as lean_types::init::data::format::basic::FormatApi>::text(LString::new("idbg body"))),
         continue_with_unit.into_obj(),
         k.into_obj(),
         &Syntax::missing(),
@@ -615,21 +612,20 @@ pub fn elab_idbg_core(
         .iter()
         .map(|d| lean_calls::lean::expr::mk_f_var(lean_calls::lean::local_context::fvar_id(d)))
         .collect();
-    let e_expr =
-        lean_calls::lean::elab::term::term_elab_m::elab_term(m, e, LOption::none(), true, true)?;
-    lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars_no_postponing(m, false)?;
+    let e_expr = slean_elab::term::term_elab_m::elab_term(m, e, LOption::none(), true, true)?;
+    slean_elab::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(m, false)?;
     let e_expr = crate::term::term_instantiate_mvars(m, e_expr)?;
-    let repr_expr = lean_calls::lean::meta::app_builder::mk_app_m(
+    let repr_expr = slean_meta::app_builder::exports::mk_app_m(
         m.inner_mut(),
         name_of("repr"),
         LArray::from_vec(vec![e_expr]),
     )?;
-    let repr_str = lean_calls::lean::meta::app_builder::mk_app_m(
+    let repr_str = slean_meta::app_builder::exports::mk_app_m(
         m.inner_mut(),
         name_of("ToString.toString"),
         LArray::from_vec(vec![repr_expr]),
     )?;
-    lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars_no_postponing(m, false)?;
+    slean_elab::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(m, false)?;
     let repr_str = crate::term::term_instantiate_mvars(m, repr_str)?;
     // the locals made non-dependent, so that the abstraction makes lambdas of them all
     let (set_nondep, _scope_set_nondep) = slean_elab::scoped::scoped_fn(1, |args| {
@@ -640,7 +636,7 @@ pub fn elab_idbg_core(
     });
     let mut lctx2 = m.inner().ctx().lctx().clone();
     for d in local_decls.iter() {
-        lctx2 = lean_calls::lean::local_context::modify_local_decl(
+        lctx2 = slean_data::vocab::local_context::odb_entries::modify_local_decl(
             lctx2,
             lean_calls::lean::local_context::fvar_id(d),
             set_nondep.clone().into_obj(),
@@ -680,13 +676,13 @@ pub fn elab_idbg_core(
         );
     }
     // the server's side, in a background snapshot task (not on partial input)
-    let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+    let opts = slean_env::core_m_ops::checked_options(m.inner().inner().ctx());
     let in_server = {
         use lean_types::lean::data::options::OptionApi;
         let o = lean_calls::lean::core_m::IN_SERVER.get().clone();
-        lean_calls::lean::data::options::options_get_bool(&opts, o.name(), o.def_value().get())
+        slean_data::data::options::get_bool(&opts, o.name(), o.def_value().get())
     };
-    if in_server && !lean_calls::lean::util::sorry::expr_has_sorry(&abstracted_value) {
+    if in_server && !slean_data::util::sorry::has_sorry(&abstracted_value) {
         let json = obj(vec![
             ("type", expr_to_json(abstracted_type.clone())),
             ("value", expr_to_json(abstracted_value.clone())),
@@ -708,11 +704,11 @@ pub fn elab_idbg_core(
                 let res = idbg_server(site_sh.get(), json_sh.get().clone()).map_err(|e| {
                     lean_types::lean::exception::Exception::error(
                         core_ref,
-                        lean_calls::lean::message::of_format(<lean_types::init::data::format::basic::Format as lean_types::init::data::format::basic::FormatApi>::text(lean_calls::init::system::io_error::to_string(e))),
+                        slean_data::vocab::message::message_of_format(<lean_types::init::data::format::basic::Format as lean_types::init::data::format::basic::FormatApi>::text(lean_calls::init::system::io_error::to_string(e))),
                     )
                 })?;
                 if let Some(result) = res.get() {
-                    let msg = cat(text("idbg: "), lean_calls::lean::message::string_to_message_data(result.clone()));
+                    let msg = cat(text("idbg: "), slean_data::vocab::message_format::string_to_message_data_port(result.clone()));
                     slean_core::rt::log::log_at(
                         m,
                         ref_sh.get(),
@@ -733,7 +729,7 @@ pub fn elab_idbg_core(
             ),
             true,
         );
-        let f = lean_calls::lean::core_m::wrap_async_as_snapshot(
+        let f = slean_env::core_m_ops::wrap_async_as_snapshot(
             m.inner_mut().inner_mut(),
             act.into_obj(),
             LOption::some(cancel_tk.clone()),
@@ -744,7 +740,7 @@ pub fn elab_idbg_core(
             lean_types::lean::language::basic::SnapshotTree,
         >(task_act, nat(0));
         let stx_q = LOption::some(r.clone());
-        let range = lean_calls::lean::language::basic::default_reporting_range(&stx_q);
+        let range = slean_elab::language::basic::default_reporting_range(&stx_q);
         let snap = <lean_types::lean::language::basic::SnapshotTask<
             lean_types::lean::language::basic::SnapshotTree,
         > as lean_types::lean::language::basic::SnapshotTaskApi<_>>::mk(
@@ -753,7 +749,7 @@ pub fn elab_idbg_core(
             LOption::some(cancel_tk),
             task,
         );
-        lean_calls::lean::core_m::log_snapshot_task(m.inner_mut().inner_mut(), snap)?;
+        slean_env::core_m_ops::log_snapshot_task(m.inner_mut().inner_mut(), snap)?;
     }
     // the program's side: `Lean.Idbg.idbgClientLoop siteId imports apply >>= fun _ => body`
     let site_lit = lean_calls::init::meta::defs::mk_str_lit(
@@ -1180,10 +1176,7 @@ pub fn idbg_server_port(
     let client = lean_types::lean_std::r#async::tcp::Client::from_obj(await_promise(
         uv_tcp_accept(&server),
     )?);
-    send_msg(
-        &client,
-        lean_calls::lean::data::json::printer::compress(expr_json),
-    )?;
+    send_msg(&client, slean_data::data::json::compress(expr_json))?;
     let result = recv_msg(&client)?;
     await_promise(uv_tcp_shutdown(client.as_obj()))?;
     Ok(LOption::some(result))
@@ -1198,12 +1191,12 @@ fn core_exception_io_error(e: lean_types::lean::exception::Exception) -> IoErr {
     use lean_types::lean::exception::ExceptionView;
     let msg = match e.view() {
         ExceptionView::Error { msg, .. } => {
-            lean_calls::lean::message::message_data_to_string(msg.clone())
+            slean_data::vocab::message_format::message_to_string(msg.clone())
                 .as_str()
                 .to_string()
         }
         ExceptionView::Internal { id, .. } => {
-            match lean_calls::lean::internal_exception_id::get_name(id) {
+            match slean_env::internal_exception_id::get_name(id) {
                 Ok(n) => format!(
                     "internal exception {}",
                     lean_calls::init::data::to_string::name::to_string(n, true).as_str()
@@ -1266,8 +1259,8 @@ fn idbg_run_core(
     let diag = flags & 512 != 0;
     {
         let s = State::from_obj(st.get());
-        if lean_calls::lean::environment::kernel_is_diagnostics_enabled(s.env()) != diag {
-            let env = lean_calls::lean::environment::kernel_enable_diag(s.env().clone(), diag);
+        if slean_env::environment::kernel_is_diagnostics_enabled(s.env()) != diag {
+            let env = slean_env::environment::kernel_enable_diag(s.env().clone(), diag);
             st.set(
                 s.with_env(env)
                     .with_cache(
@@ -1375,9 +1368,9 @@ fn idbg_client_exchange(
     await_promise(uv_tcp_connect(&s, addr))?;
     let client = lean_types::lean_std::r#async::tcp::Client::from_obj(s);
     let msg = recv_msg(&client)?;
-    let json = of_except(lean_calls::lean::data::json::parser::parse(msg))?;
+    let json = of_except(slean_data::data::json_parse::parse(msg))?;
     let get = |k: &str| {
-        of_except(lean_calls::lean::data::json::basic::get_obj_val_q(
+        of_except(slean_data::data::json::get_obj_val_q(
             json.clone(),
             &LString::new(k),
         ))

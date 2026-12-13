@@ -81,7 +81,7 @@ pub fn replace_arrow_binder_names_go(new_names: &LArray<Name>, ty: Expr, i: &Nat
 pub fn reorder_ctor_args(m: &mut MetaM<'_>, ctor_type: Expr) -> R<Expr> {
     let (ctx, as_, ty) = term::forall_telescope_reducing_ctx(m, ctor_type.clone(), false, false)?;
     m.with_ctx(&ctx, |m| {
-        let bs = lean_calls::lean::expr::get_app_args(ty.clone());
+        let bs = slean_data::vocab::expr::get_app_args(ty.clone());
         let mut as_: Vec<Expr> = as_.iter().cloned().collect();
         let mut bs_prefix: Vec<Expr> = Vec::new();
         for b in bs.iter() {
@@ -263,11 +263,10 @@ fn elab_ctor_body(
                     );
                     return throw_error(m, msg);
                 }
-                lean_calls::lean::expr::mk_app_n(ind_f_var.clone(), params)
+                slean_data::vocab::expr::mk_app_n(ind_f_var.clone(), params)
             }
             Some(ctor_type) => {
-                let ty =
-                    lean_calls::lean::elab::term::term_elab_m::elab_type(m, ctor_type.clone())?;
+                let ty = slean_elab::term::term_elab_m::elab_type(m, ctor_type.clone())?;
                 let (dn, t2) = (decl_name.clone(), ty.clone());
                 trace(m, ELAB_INDUCTIVE.get(), move || {
                     slean_core::m!("elabType ", dn, " : ", t2)
@@ -294,7 +293,7 @@ fn elab_ctor_body(
                             &ctor_type,
                         )?;
                     }
-                    if !lean_calls::lean::meta::infer_type::is_type(
+                    if !slean_meta::infer_type::exports::is_type(
                         m.inner_mut(),
                         resulting_type.clone(),
                     )? {
@@ -310,15 +309,10 @@ fn elab_ctor_body(
                 ty
             }
         };
-        lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars_no_postponing(
-            m, false,
-        )?;
+        slean_elab::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(m, false)?;
         let pos = lean_calls::init::prelude::syntax_get_tail_pos_q(ctor_view.decl_id(), true);
-        let ctor_params = lean_calls::lean::elab::term::term_elab_m::add_auto_bound_implicits(
-            m,
-            &ctor_params,
-            pos,
-        )?;
+        let ctor_params =
+            slean_elab::term::term_elab_m::add_auto_bound_implicits(m, &ctor_params, pos)?;
         let cps = ctor_params.clone();
         let (except, _scope_except) = slean_elab::scoped::scoped_fn(1, move |args| {
             let id = lean_types::lean::expr::MVarId::from_obj(
@@ -331,22 +325,21 @@ fn elab_ctor_body(
             Obj::boxed(r as usize)
         });
         let ty2 = term::instantiate_mvars(m.inner_mut(), ty.clone());
-        let extra_ctor_params =
-            lean_calls::lean::elab::term::term_elab_m::collect_unassigned_m_vars(
-                m,
-                ty2,
-                LArray::new(),
-                except.into_obj(),
-            )?;
+        let extra_ctor_params = slean_elab::term::term_elab_m::collect_unassigned_mvars(
+            m,
+            ty2,
+            LArray::new(),
+            except.into_obj(),
+        )?;
         let ecp = extra_ctor_params.clone();
         trace(m, ELAB_INDUCTIVE.get(), move || {
             let ms: Vec<lean_types::lean::message::MessageData> = ecp
                 .iter()
-                .map(|x| lean_calls::lean::message::of_expr(x.clone()))
+                .map(|x| slean_data::vocab::message_format::of_expr_port(x.clone()))
                 .collect();
             cat(
                 text("extraCtorParams: "),
-                lean_calls::lean::message::of_list(lean_types::ListApi::from_vec(ms)),
+                slean_data::vocab::message::message_of_list(lean_types::ListApi::from_vec(ms)),
             )
         })?;
         let all: Vec<Expr> = extra_ctor_params
@@ -388,7 +381,7 @@ fn elab_ctor_body(
                     None => lean_types::Option::none(),
                 })
                 .collect();
-        let ty = lean_calls::lean::expr::update_forall_binder_infos(
+        let ty = slean_data::vocab::expr2::update_forall_binder_infos(
             ty,
             &lean_types::ListApi::from_vec(infos),
         );
@@ -409,7 +402,7 @@ static_names! {
 /// A coerced string literal as a message (`MessageData.ofFormat (.text s)`).
 fn fmt_msg(s: &str) -> lean_types::lean::message::MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi};
-    lean_calls::lean::message::of_format(Format::text(lean_obj::LString::new(s)))
+    slean_data::vocab::message::message_of_format(Format::text(lean_obj::LString::new(s)))
 }
 
 /// `inductiveSyntaxToView modifiers decl isCoinductive`: the view of an `inductive` (or
@@ -427,7 +420,7 @@ pub fn inductive_syntax_to_view(
     use lean_types::lean::elab::mutual_inductive::{InductiveView, InductiveViewApi};
     let is_class = is_of_kind(&decl, PARSER_COMMAND_CLASS_INDUCTIVE.get());
     let modifiers = if is_class {
-        lean_calls::lean::elab::decl_modifiers::add_first_attr(
+        slean_elab::decl_modifiers::modifiers_add_first_attr(
             modifiers,
             Attribute::mk(
                 lean_types::lean::attributes::AttributeKind::Global,
@@ -438,12 +431,12 @@ pub fn inductive_syntax_to_view(
     } else {
         modifiers
     };
-    let p = lean_calls::lean::elab::decl_util::expand_opt_decl_sig(&arg(&decl, 2));
+    let p = slean_elab::decl_util::expand_opt_decl_sig(&arg(&decl, 2));
     let (binders, type_q) = (p.fst().clone(), p.snd().clone());
     let decl_id = arg(&decl, 1);
     let ns = m.inner().inner().ctx().to_cold().curr_namespace().clone();
-    let level_names = lean_calls::lean::elab::term::term_elab_m::get_level_names(m)?;
-    let r = lean_calls::lean::elab::term::expand_decl_id(m, ns, level_names, &decl_id, &modifiers)?;
+    let level_names = slean_elab::term::term_elab_m::get_level_names(m)?;
+    let r = slean_elab::term::elab_term::expand_decl_id(m, ns, level_names, &decl_id, &modifiers)?;
     let (name, decl_name, level_names, doc_string_q) = (
         r.short_name().clone(),
         r.decl_name().clone(),
@@ -460,7 +453,7 @@ pub fn inductive_syntax_to_view(
             level_names.clone(),
             doc_string_q.clone(),
         );
-        let is_meta = lean_calls::lean::elab::decl_modifiers::is_meta(&modifiers);
+        let is_meta = slean_elab::decl_modifiers::modifiers_is_meta(&modifiers);
         if is_meta {
             let dn = decl_name.clone();
             term::meta_modify_env(m.inner_mut(), move |env| {
@@ -625,13 +618,13 @@ fn inductive_ctor_view(
             ),
         );
     }
-    if lean_calls::lean::elab::decl_modifiers::is_noncomputable(&ctor_modifiers) {
+    if slean_elab::decl_modifiers::modifiers_is_noncomputable(&ctor_modifiers) {
         return throw_error(
             m,
             text("Invalid modifier: Constructors cannot be marked as `noncomputable`"),
         );
     }
-    if lean_calls::lean::elab::decl_modifiers::is_partial(&ctor_modifiers) {
+    if slean_elab::decl_modifiers::modifiers_is_partial(&ctor_modifiers) {
         return throw_error(
             m,
             text("Invalid modifier: Constructors cannot be marked as `partial`"),
@@ -643,7 +636,7 @@ fn inductive_ctor_view(
             text("Invalid modifier: Constructors cannot be marked as `unsafe`"),
         );
     }
-    let ctor_name = lean_calls::lean::syntax::syntax_get_id_at(&ctor, &Nat::from_u64(3));
+    let ctor_name = slean_data::vocab::syntax::get_id_at(&ctor, &Nat::from_u64(3));
     if lean_calls::init::prelude::has_macro_scopes(&ctor_name) && is_coinductive {
         return throw_error(
             m,
@@ -655,7 +648,7 @@ fn inductive_ctor_view(
     let ctor_name = term::with_ref(m, &arg(&ctor, 3), move |m| {
         slean_elab::decl_checks::apply_visibility(m.inner_mut(), &cm, ctor_name)
     })?;
-    let p = lean_calls::lean::elab::decl_util::expand_opt_decl_sig(&arg(&ctor, 4));
+    let p = slean_elab::decl_util::expand_opt_decl_sig(&arg(&ctor, 4));
     let (binders, type_q) = (p.fst().clone(), p.snd().clone());
     slean_meta::dicts::add_declaration_ranges_from_syntax_meta(
         m.inner_mut(),
@@ -698,7 +691,7 @@ fn private_ctor_hint(
         return Ok(lean_calls::lean::message::NIL.get().clone());
     }
     let Some(range) =
-        lean_calls::lean::syntax::syntax_get_range_with_trailing_q(&arg(modifiers_stx, 2), false)
+        slean_data::vocab::syntax::get_range_with_trailing_q(&arg(modifiers_stx, 2), false)
             .get()
             .cloned()
     else {
@@ -713,11 +706,11 @@ fn private_ctor_hint(
                 let ys = LArray::<Syntax>::from_obj(b.into_iter().next().expect("the arguments"));
                 LArray::from_vec(ys.iter().skip(1).cloned().collect::<Vec<_>>()).into_obj()
             });
-            v[0] = lean_calls::lean::syntax::syntax_modify_args(first, g.into_obj());
+            v[0] = slean_data::vocab::syntax::node_entries::modify_args(first, g.into_obj());
         }
         LArray::from_vec(v).into_obj()
     });
-    let preview = lean_calls::lean::syntax::syntax_modify_args(ctor.clone(), f.into_obj());
+    let preview = slean_data::vocab::syntax::node_entries::modify_args(ctor.clone(), f.into_obj());
     // kept in the suggestion, run when a client asks: no capture (spec 003 FR13)
     let title = Closure::from_fn_with(Vec::new(), 1, |_caps, _| {
         lean_obj::LString::new("Delete `private` modifier").into_obj()
@@ -731,11 +724,11 @@ fn private_ctor_hint(
             lean_types::Option::none(),
             lean_types::Option::some(title.into_obj()),
         ),
-        lean_types::Option::some(lean_calls::lean::syntax::of_range(range, true)),
+        lean_types::Option::some(slean_data::vocab::syntax::of_range(range, true)),
         lean_types::Option::some(preview),
         DiffGranularity::Auto,
     );
-    lean_calls::lean::meta::hint::hint(
+    slean_meta::hint::exports::message_data_hint(
         m.inner_mut().inner_mut(),
         fmt_msg("Remove `private` modifier from constructor"),
         &LArray::from_vec(vec![s]),
@@ -771,34 +764,33 @@ pub fn check_param_occs(
             stack.borrow_mut().push(e.clone());
             return Ok(Step::Continue(None));
         }
-        let mut args: Vec<Expr> = lean_calls::lean::expr::get_app_args(e.clone())
+        let mut args: Vec<Expr> = slean_data::vocab::expr::get_app_args(e.clone())
             .iter()
             .cloned()
             .collect();
         for i in 0..args.len().min(params.len()) {
             let param = params.get(i).cloned().expect("a parameter");
             let arg = args[i].clone();
-            if !lean_calls::lean::meta::basic::is_expr_def_eq(m, param.clone(), arg.clone())? {
-                let p =
-                    lean_calls::lean::meta::check::add_pp_explicit_to_expose_diff(m, arg, param)?;
+            if !slean_meta::meta_basic::exports::is_expr_def_eq(m, param.clone(), arg.clone())? {
+                let p = slean_meta::check::exports::add_pp_explicit_to_expose_diff(m, arg, param)?;
                 let (arg, param) = (p.fst().clone(), p.snd().clone());
                 let msg = slean_core::m!(
                     "Mismatched inductive type parameter in",
-                    lean_calls::lean::message::indent_expr(e.clone()),
+                    slean_data::vocab::message_format::indent_expr_port(e.clone()),
                     "\nThe provided argument",
-                    lean_calls::lean::message::indent_expr(arg),
+                    slean_data::vocab::message_format::indent_expr_port(arg),
                     "\nis not definitionally equal to the expected parameter",
-                    lean_calls::lean::message::indent_expr(param.clone())
+                    slean_data::vocab::message_format::indent_expr_port(param.clone())
                 );
                 let note = slean_core::m!(
                     "The value of parameter `",
                     param,
                     "` must be fixed throughout the inductive declaration. Consider making this parameter an index if it must vary."
                 );
-                let msg = cat(msg, lean_calls::lean::message::note(note));
+                let msg = cat(msg, slean_data::vocab::message::message_note(note));
                 return throw_error(
                     m,
-                    lean_calls::lean::message::tag_with_error_name(
+                    slean_data::vocab::message::tag_with_error_name(
                         msg,
                         ERR_INDUCTIVE_PARAM_MISMATCH.get().clone(),
                     ),
@@ -807,32 +799,32 @@ pub fn check_param_occs(
             args[i] = param;
         }
         if args.len() < params.len() {
-            let expected = lean_calls::lean::expr::mk_app_n(f.clone(), &params);
+            let expected = slean_data::vocab::expr::mk_app_n(f.clone(), &params);
             let containing = match stack.borrow().last() {
-                Some(c) => lean_calls::lean::message::of_expr(c.clone()),
+                Some(c) => slean_data::vocab::message_format::of_expr_port(c.clone()),
                 None => text("<missing>"),
             };
             let msg = slean_core::m!(
                 "Missing parameter(s) in occurrence of inductive type: In the expression",
-                lean_calls::lean::message::indent_d(containing),
+                slean_data::vocab::message::indent_d(containing),
                 "\nfound",
-                lean_calls::lean::message::indent_expr(e.clone()),
+                slean_data::vocab::message_format::indent_expr_port(e.clone()),
                 "\nbut expected all parameters to be specified:",
-                lean_calls::lean::message::indent_expr(expected)
+                slean_data::vocab::message_format::indent_expr_port(expected)
             );
             let note = text(
                 "All occurrences of an inductive type in the types of its constructors must specify its fixed parameters. Only indices can be omitted in a partial application of the type constructor.",
             );
-            let msg = cat(msg, lean_calls::lean::message::note(note));
+            let msg = cat(msg, slean_data::vocab::message::message_note(note));
             return throw_error(
                 m,
-                lean_calls::lean::message::tag_with_error_name(
+                slean_data::vocab::message::tag_with_error_name(
                     msg,
                     ERR_INDUCTIVE_PARAM_MISSING.get().clone(),
                 ),
             );
         }
-        Ok(Step::Done(lean_calls::lean::expr::mk_app_n(
+        Ok(Step::Done(slean_data::vocab::expr::mk_app_n(
             f,
             &LArray::from_vec(args),
         )))
@@ -858,7 +850,7 @@ fn throw_named_error_at<T>(
     name: &Name,
     msg: lean_types::lean::message::MessageData,
 ) -> R<T> {
-    let tagged = lean_calls::lean::message::tag_with_error_name(msg, name.clone());
+    let tagged = slean_data::vocab::message::tag_with_error_name(msg, name.clone());
     throw_error_at(m, r, tagged)
 }
 
@@ -882,7 +874,7 @@ pub fn throw_unexpected_resulting_type_mismatch(
                     if let Some(decl) =
                         lean_calls::lean::local_context::find_q(lctx, fvar_id.clone()).get()
                     {
-                        let t = lean_calls::lean::meta::basic::whnf_d(
+                        let t = slean_meta::meta_basic::exports::whnf_d(
                             m,
                             lean_calls::lean::local_context::r_type(decl),
                         )?;
@@ -896,15 +888,16 @@ pub fn throw_unexpected_resulting_type_mismatch(
             r.map(|v| v.into_obj()).map_err(|e| e.into_obj())
         },
     );
-    let lazy_app_msg = lean_calls::lean::meta::basic::of_lazy_m(lazy.into_obj(), LArray::new());
+    let lazy_app_msg =
+        slean_meta::basic_misc::exports::message_data_of_lazy_m(lazy.into_obj(), LArray::new());
     let msg = slean_core::m!(
         "Unexpected resulting type for constructor `",
         decl_name,
         "`: Expected",
         lazy_app_msg,
-        lean_calls::lean::message::indent_expr(ind_f_var),
+        slean_data::vocab::message_format::indent_expr_port(ind_f_var),
         "\nbut found",
-        lean_calls::lean::message::indent_expr(resulting_type)
+        slean_data::vocab::message_format::indent_expr_port(resulting_type)
     );
     throw_named_error_at(m, &ctor_type, ERR_CTOR_RESULTING_TYPE_MISMATCH.get(), msg)
 }
@@ -922,16 +915,17 @@ pub fn throw_unexpected_resulting_type_not_type(
         0,
         |m, caps, _| {
             lean_calls::lean::meta::basic::infer_type(m, Expr::cast_ref(&caps[0]).clone())
-                .map(|t| lean_calls::lean::message::indent_expr(t).into_obj())
+                .map(|t| slean_data::vocab::message_format::indent_expr_port(t).into_obj())
                 .map_err(|e| e.into_obj())
         },
     );
-    let lazy_msg = lean_calls::lean::meta::basic::of_lazy_m(lazy.into_obj(), LArray::new());
+    let lazy_msg =
+        slean_meta::basic_misc::exports::message_data_of_lazy_m(lazy.into_obj(), LArray::new());
     let msg = slean_core::m!(
         "Unexpected resulting type for constructor `",
         decl_name,
         "`: Expected a type, but found",
-        lean_calls::lean::message::indent_expr(resulting_type),
+        slean_data::vocab::message_format::indent_expr_port(resulting_type),
         "\nof type",
         lazy_msg
     );

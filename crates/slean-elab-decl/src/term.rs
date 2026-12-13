@@ -139,7 +139,7 @@ pub(crate) fn get_fvar_local_decl(m: &mut MetaM<'_>, x: &Expr) -> R<LocalDecl> {
 
 /// `fvarId.getDecl`.
 pub(crate) fn get_local_decl(m: &mut MetaM<'_>, fvar_id: FVarId) -> R<LocalDecl> {
-    lean_calls::lean::meta::basic::f_var_id_get_decl(m, fvar_id)
+    slean_meta::meta_basic::exports::fvar_id_get_decl(m, fvar_id)
 }
 
 /// `withNewFVar fvar fvarType k` (`Lean/Meta/Basic.lean`): `k` with the variable registered as a
@@ -150,7 +150,7 @@ fn with_new_fvar<T>(
     fvar_type: Expr,
     k: impl FnOnce(&mut TermM<'_>, Expr) -> R<T>,
 ) -> R<T> {
-    let c = lean_calls::lean::meta::basic::is_class_q(m.inner_mut(), fvar_type)?;
+    let c = slean_meta::basic_misc::exports::is_class_q(m.inner_mut(), fvar_type)?;
     let Some(c) = c.get().cloned() else {
         return k(m, fvar);
     };
@@ -225,7 +225,7 @@ pub(crate) fn instantiate_mvars(m: &mut MetaM<'_>, e: Expr) -> Expr {
         return e;
     }
     let mctx = m.with_state(|s| s.mctx().clone());
-    let p = lean_calls::lean::metavar_context::instantiate_m_vars_core(mctx, e);
+    let p = slean_data::vocab::metavar_context::instantiate::instantiate_mvars_core(mctx, e);
     let (r, mctx) = (p.fst().clone(), p.snd().clone());
     drop(p);
     m.state().update(|s| s.with_mctx(mctx));
@@ -371,7 +371,7 @@ pub(crate) fn assign_level_mvar(
     val: lean_types::lean::level::Level,
 ) {
     m.state().update(|s| {
-        let mctx = lean_calls::lean::metavar_context::assign_level_m_var_exp(
+        let mctx = slean_data::vocab::metavar_context::assign_level_mvar_exp(
             s.mctx().clone(),
             mvar_id,
             val,
@@ -467,7 +467,7 @@ pub(crate) fn without_sorry_warning<T>(
     let name = lean_calls::lean::add_decl::SORRY.get().name().clone();
     with_options(
         m,
-        move |o| lean_calls::lean::data::options::set_bool(o, name, false),
+        move |o| slean_data::data::options::set_bool(o, name, false),
         x,
     )
 }

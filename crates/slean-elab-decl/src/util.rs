@@ -182,7 +182,7 @@ pub(crate) fn mk_node(k: &Name, args: LArray<Syntax>) -> Syntax {
 
 /// `toMessageData (s : String)`: `stringToMessageData`.
 pub(crate) fn text(s: &str) -> MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(s))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 /// `m₁ ++ m₂` (`MessageData.compose`).
@@ -302,7 +302,7 @@ fn const_info_of<'a, M: TraceM<'a>, T>(
     }
     let msg = slean_core::m!(
         "`",
-        lean_calls::lean::message::of_const_name(c, false),
+        slean_data::vocab::message_format::of_const_name_port(c, false),
         what
     );
     throw_error(m, msg)

@@ -17,7 +17,7 @@ static_names! {
 
 /// `mkUnsafeCastTo expectedType e`: `unsafeCast (β := expectedType) e`.
 pub fn mk_unsafe_cast_to(m: &mut MetaM<'_>, expected_type: Expr, e: Expr) -> R<Expr> {
-    lean_calls::lean::meta::app_builder::mk_app_opt_m(
+    slean_meta::app_builder::exports::mk_app_opt_m(
         m,
         UNSAFE_CAST.get().clone(),
         LArray::from_vec(vec![
@@ -40,23 +40,23 @@ pub fn validate_computed_fields(m: &mut ComputedFieldsM<'_>) -> R<()> {
     let val_id = lean_calls::lean::expr::fvar_id_bang(ctx.val());
     for cf in ctx.comp_field_vars().iter() {
         let ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), cf.clone())?;
-        if lean_calls::lean::expr::contains_f_var(&ty, &val_id) {
+        if slean_data::vocab::expr2::contains_fvar(&ty, &val_id) {
             let msg = slean_core::m!(
                 "computed field ",
                 cf.clone(),
                 "'s type must not depend on value",
-                lean_calls::lean::message::indent_expr(ty)
+                slean_data::vocab::message_format::indent_expr_port(ty)
             );
             return throw_error(m, msg);
         }
         if ctx.indices().iter().any(|i| {
-            lean_calls::lean::expr::contains_f_var(&ty, &lean_calls::lean::expr::fvar_id_bang(i))
+            slean_data::vocab::expr2::contains_fvar(&ty, &lean_calls::lean::expr::fvar_id_bang(i))
         }) {
             let msg = slean_core::m!(
                 "computed field ",
                 cf.clone(),
                 "'s type must not depend on indices",
-                lean_calls::lean::message::indent_expr(ty)
+                slean_data::vocab::message_format::indent_expr_port(ty)
             );
             return throw_error(m, msg);
         }
@@ -85,7 +85,7 @@ pub fn get_computed_field_value(
     let mut xs: Vec<lean_types::Option<Expr>> =
         (0..n).map(|_| lean_types::Option::none()).collect();
     xs.push(lean_types::Option::some(ctor_term.clone()));
-    let val = lean_calls::lean::meta::app_builder::mk_app_opt_m(
+    let val = slean_meta::app_builder::exports::mk_app_opt_m(
         m,
         computed_field.clone(),
         LArray::from_vec(xs),
@@ -110,14 +110,14 @@ pub fn get_computed_field_value(
     let val = match wf.get() {
         Some(wf_eqn) => {
             let f = lean_calls::lean::expr::get_app_fn(&val);
-            let value = lean_calls::lean::util::instantiate_level_params::instantiate_level_params(
+            let value = slean_meta::level_params::exports::instantiate_level_params(
                 wf_eqn.value(),
                 wf_eqn.level_params().clone(),
                 lean_calls::lean::expr::const_levels_bang(&f),
             );
-            lean_calls::lean::expr::mk_app_n(value, &lean_calls::lean::expr::get_app_args(val))
+            slean_data::vocab::expr::mk_app_n(value, &slean_data::vocab::expr::get_app_args(val))
         }
-        None => lean_calls::lean::meta::whnf::unfold_definition(m, val)?,
+        None => slean_meta::whnf::exports::unfold_definition(m, val)?,
     };
     let ct = ctor_term.clone();
     let (pred, _scope_pred) = slean_elab::scoped::scoped_monadic_fn::<lean_types::monad::MetaFamily>(
@@ -125,12 +125,12 @@ pub fn get_computed_field_value(
         move |_, args| {
             let e = Expr::from_obj(args.into_iter().next().expect("an expression"));
             Ok(Obj::boxed(
-                lean_calls::lean::util::find_expr::occurs(ct.clone(), &e) as usize,
+                slean_data::util::find_expr::occurs(ct.clone(), &e) as usize,
             ))
         },
     );
-    let val = lean_calls::lean::meta::whnf::whnf_head_pred(m, val, pred.into_obj())?;
-    if !lean_calls::lean::util::find_expr::occurs(ctor_term.clone(), &val) {
+    let val = slean_meta::whnf::exports::whnf_head_pred(m, val, pred.into_obj())?;
+    if !slean_data::util::find_expr::occurs(ctor_term.clone(), &val) {
         return Ok(val);
     }
     let msg = slean_core::m!(
@@ -170,7 +170,7 @@ pub fn mk_impl_type(m: &mut ComputedFieldsM<'_>) -> R<Name> {
         let mm = m.inner_mut();
         let ty = lean_calls::lean::meta::basic::infer_type(
             mm,
-            lean_calls::lean::expr::mk_app_n(
+            slean_data::vocab::expr::mk_app_n(
                 lean_calls::lean::expr::mk_const(ctor.clone(), lparams.clone()),
                 &params,
             ),
@@ -184,9 +184,9 @@ pub fn mk_impl_type(m: &mut ComputedFieldsM<'_>) -> R<Name> {
             ctor.clone(),
         );
         let ty = mm.with_ctx(&tctx, move |mm| -> R<Expr> {
-            let ret_ty = lean_calls::lean::expr::mk_app_n(
+            let ret_ty = slean_data::vocab::expr::mk_app_n(
                 lean_calls::lean::expr::mk_const(name2, lp2),
-                &lean_calls::lean::expr::get_app_args(ret_ty),
+                &slean_data::vocab::expr::get_app_args(ret_ty),
             );
             let scalar = is_scalar_field(mm.inner_mut(), ctor2)?;
             let mut xs: Vec<Expr> = ps2.iter().cloned().collect();
@@ -217,7 +217,7 @@ pub fn mk_impl_type(m: &mut ComputedFieldsM<'_>) -> R<Name> {
         lean_types::ListApi::from_vec(vec![ind_type]),
         ind.is_unsafe(),
     );
-    lean_calls::lean::add_decl::lean_add_decl(m.inner_mut().inner_mut(), decl, false)?;
+    slean_env::add_decl::add_decl(m.inner_mut().inner_mut(), decl, false)?;
     Ok(name)
 }
 
@@ -246,7 +246,7 @@ fn set_implemented_by(m: &mut MetaM<'_>, decl_name: Name, imp_name: Name) -> R<(
         }
         ExceptView::Error { a0 } => {
             use lean_types::init::data::format::basic::{Format, FormatApi};
-            let msg = lean_calls::lean::message::of_format(Format::text(a0.clone()));
+            let msg = slean_data::vocab::message::message_of_format(Format::text(a0.clone()));
             throw_error(m, msg)
         }
         _ => unreachable!(),
@@ -294,7 +294,7 @@ pub fn override_constructors(m: &mut ComputedFieldsM<'_>) -> R<()> {
         let mm = m.inner_mut();
         let ty = lean_calls::lean::meta::basic::infer_type(
             mm,
-            lean_calls::lean::expr::mk_app_n(
+            slean_data::vocab::expr::mk_app_n(
                 lean_calls::lean::expr::mk_const(ctor.clone(), lparams.clone()),
                 &params,
             ),
@@ -309,7 +309,7 @@ pub fn override_constructors(m: &mut ComputedFieldsM<'_>) -> R<()> {
         );
         mm.with_ctx(&tctx, move |mm| -> R<()> {
             let all_args: Vec<Expr> = ps.iter().cloned().chain(fields.iter().cloned()).collect();
-            let ctor_term = lean_calls::lean::expr::mk_app_n(
+            let ctor_term = slean_data::vocab::expr::mk_app_n(
                 lean_calls::lean::expr::mk_const(ctor2.clone(), lp.clone()),
                 &LArray::from_vec(all_args.clone()),
             );
@@ -335,7 +335,7 @@ pub fn override_constructors(m: &mut ComputedFieldsM<'_>) -> R<()> {
                 .chain(vals)
                 .chain(fields.iter().cloned())
                 .collect();
-            let impl_app = lean_calls::lean::expr::mk_app_n(
+            let impl_app = slean_data::vocab::expr::mk_app_n(
                 lean_calls::lean::expr::mk_const(suffix(&ctor2, IMPL.get()), lp.clone()),
                 &LArray::from_vec(impl_args),
             );
@@ -358,11 +358,7 @@ pub fn override_constructors(m: &mut ComputedFieldsM<'_>) -> R<()> {
                 lean_types::lean::declaration::DefinitionSafety::Unsafe,
                 all,
             );
-            lean_calls::lean::add_decl::lean_add_decl(
-                mm.inner_mut(),
-                Declaration::defn_decl(dval),
-                false,
-            )?;
+            slean_env::add_decl::add_decl(mm.inner_mut(), Declaration::defn_decl(dval), false)?;
             set_implemented_by(mm, ctor2.clone(), name.clone())?;
             if is_scalar_field(mm.inner_mut(), ctor2.clone())? {
                 lean_calls::lean::meta::basic::set_inline_attribute(mm, name, 0)?;
@@ -416,7 +412,7 @@ pub fn override_cases_on(m: &mut ComputedFieldsM<'_>) -> R<()> {
     let impl_name = suffix(&name, IMPL.get());
     lean_calls::lean::meta::constructions::cases_on::mk_cases_on(m.inner_mut(), impl_name.clone())?;
     let mm = m.inner_mut();
-    let ty = lean_calls::lean::meta::basic::instantiate_forall(
+    let ty = slean_meta::basic_misc::exports::instantiate_forall(
         mm,
         cases_on.to_constant_val().r#type().clone(),
         &params,
@@ -439,7 +435,7 @@ pub fn override_cases_on(m: &mut ComputedFieldsM<'_>) -> R<()> {
             .cloned()
             .chain(indices.iter().cloned())
             .collect();
-        let major_impl_ty = lean_calls::lean::expr::mk_app_n(
+        let major_impl_ty = slean_data::vocab::expr::mk_app_n(
             lean_calls::lean::expr::mk_const(impl_name.clone(), lparams.clone()),
             &LArray::from_vec(impl_args),
         );
@@ -482,7 +478,7 @@ pub fn override_cases_on(m: &mut ComputedFieldsM<'_>) -> R<()> {
                     cfv.iter().cloned().collect()
                 };
                 xs.extend(margs.iter().cloned());
-                let app = lean_calls::lean::expr::mk_app_n(minor, &margs);
+                let app = slean_data::vocab::expr::mk_app_n(minor, &margs);
                 let cast = mk_unsafe_cast_to(mm, cm, app)?;
                 lambda_f_vars(mm, xs, cast)
             })?;
@@ -497,7 +493,7 @@ pub fn override_cases_on(m: &mut ComputedFieldsM<'_>) -> R<()> {
         args.extend(indices.iter().cloned());
         args.push(major_cast);
         args.extend(minors2);
-        let body = lean_calls::lean::expr::mk_app_n(
+        let body = slean_data::vocab::expr::mk_app_n(
             lean_calls::lean::expr::mk_const(
                 lean_calls::lean::aux_recursor::mk_cases_on_name(impl_name.clone()),
                 ListApi::from_vec(levels),
@@ -519,7 +515,7 @@ pub fn override_cases_on(m: &mut ComputedFieldsM<'_>) -> R<()> {
         .with_value(value)
         .with_hints(lean_types::lean::declaration::ReducibilityHints::opaque())
         .with_safety(lean_types::lean::declaration::DefinitionSafety::Unsafe);
-    lean_calls::lean::add_decl::lean_add_decl(
+    slean_env::add_decl::add_decl(
         m.inner_mut().inner_mut(),
         Declaration::defn_decl(dval),
         false,
@@ -555,7 +551,7 @@ pub fn override_computed_fields(m: &mut ComputedFieldsM<'_>) -> R<()> {
         ctx.val().clone(),
     );
     let impl_name = suffix(&name, IMPL.get());
-    let x_ty = lean_calls::lean::expr::mk_app_n(
+    let x_ty = slean_data::vocab::expr::mk_app_n(
         lean_calls::lean::expr::mk_const(impl_name.clone(), lparams.clone()),
         &LArray::from_vec(
             params
@@ -576,7 +572,7 @@ pub fn override_computed_fields(m: &mut ComputedFieldsM<'_>) -> R<()> {
     mm.with_ctx(&xctx, move |mm| -> R<()> {
         for (cfn, cf) in comp_fields.iter().zip(comp_field_vars.iter()) {
             if lean_calls::lean::compiler::extern_attr::is_extern(mm.inner().env(), cfn.clone()) {
-                lean_calls::lean::core_m::compile_decls(
+                slean_env::core_m_ops::compile_decls(
                     mm.inner_mut(),
                     LArray::from_vec(vec![cfn.clone()]),
                     true,
@@ -596,7 +592,7 @@ pub fn override_computed_fields(m: &mut ComputedFieldsM<'_>) -> R<()> {
                 for ctor in ctors2.iter() {
                     let ty = lean_calls::lean::meta::basic::infer_type(
                         mm,
-                        lean_calls::lean::expr::mk_app_n(
+                        slean_data::vocab::expr::mk_app_n(
                             lean_calls::lean::expr::mk_const(ctor.clone(), lp.clone()),
                             &ps,
                         ),
@@ -614,7 +610,7 @@ pub fn override_computed_fields(m: &mut ComputedFieldsM<'_>) -> R<()> {
                         if is_scalar_field(mm.inner_mut(), ctor.clone())? {
                             let all: Vec<Expr> =
                                 ps.iter().cloned().chain(fields.iter().cloned()).collect();
-                            let term = lean_calls::lean::expr::mk_app_n(
+                            let term = slean_data::vocab::expr::mk_app_n(
                                 lean_calls::lean::expr::mk_const(ctor, lp),
                                 &LArray::from_vec(all),
                             );
@@ -660,7 +656,7 @@ pub fn override_computed_fields(m: &mut ComputedFieldsM<'_>) -> R<()> {
             opt_args.extend(cases);
             let opt_args: Vec<lean_types::Option<Expr>> =
                 opt_args.into_iter().map(lean_types::Option::some).collect();
-            let app = lean_calls::lean::meta::app_builder::mk_app_opt_m(
+            let app = slean_meta::app_builder::exports::mk_app_opt_m(
                 mm,
                 lean_calls::lean::aux_recursor::mk_cases_on_name(impl_name.clone()),
                 LArray::from_vec(opt_args),
@@ -674,11 +670,7 @@ pub fn override_computed_fields(m: &mut ComputedFieldsM<'_>) -> R<()> {
                 lean_types::lean::declaration::DefinitionSafety::Unsafe,
                 all,
             );
-            lean_calls::lean::add_decl::lean_add_decl(
-                mm.inner_mut(),
-                Declaration::defn_decl(dval),
-                false,
-            )?;
+            slean_env::add_decl::add_decl(mm.inner_mut(), Declaration::defn_decl(dval), false)?;
             if let Some(attr) = lean_calls::lean::compiler::inline_attrs::get_inline_attribute_q(
                 mm.inner().env(),
                 cfn.clone(),
@@ -723,7 +715,7 @@ pub fn mk_computed_field_overrides(
     let (tctx, params_indices, _) =
         crate::term::forall_telescope_ctx(m, cval.r#type().clone(), false)?;
     m.with_ctx(&tctx, move |m| -> R<()> {
-        let val_ty = lean_calls::lean::expr::mk_app_n(
+        let val_ty = slean_data::vocab::expr::mk_app_n(
             lean_calls::lean::expr::mk_const(cval.name().clone(), lparams.clone()),
             &params_indices,
         );
@@ -761,16 +753,16 @@ pub fn mk_computed_field_overrides(
                         val.clone(),
                     );
                     let mut cm = lean_obj::monad::ReaderLayer::new(&ctx, m.reborrow());
-                    lean_calls::lean::elab::computed_fields::validate_computed_fields(&mut cm)?;
-                    let ty = lean_calls::lean::elab::computed_fields::mk_impl_type(&mut cm)?;
-                    lean_calls::lean::core_m::compile_decls(
+                    crate::computed_fields::validate_computed_fields(&mut cm)?;
+                    let ty = crate::computed_fields::mk_impl_type(&mut cm)?;
+                    slean_env::core_m_ops::compile_decls(
                         cm.inner_mut().inner_mut(),
                         LArray::from_vec(vec![ty]),
                         true,
                     )?;
-                    lean_calls::lean::elab::computed_fields::override_cases_on(&mut cm)?;
-                    lean_calls::lean::elab::computed_fields::override_constructors(&mut cm)?;
-                    lean_calls::lean::elab::computed_fields::override_computed_fields(&mut cm)?;
+                    crate::computed_fields::override_cases_on(&mut cm)?;
+                    crate::computed_fields::override_constructors(&mut cm)?;
+                    crate::computed_fields::override_computed_fields(&mut cm)?;
                     Ok(())
                 },
             )
@@ -794,10 +786,10 @@ fn with_comp_field_vars(
     };
     let n = {
         use lean_types::prelude::*;
-        lean_calls::lean::data::name::update_prefix(field.clone(), Name::anonymous())
+        slean_data::data::name::update_prefix(field.clone(), Name::anonymous())
     };
     let app =
-        lean_calls::lean::meta::app_builder::mk_app_m(m, field, LArray::from_vec(args.to_vec()))?;
+        slean_meta::app_builder::exports::mk_app_m(m, field, LArray::from_vec(args.to_vec()))?;
     let ty = lean_calls::lean::meta::basic::infer_type(m, app)?;
     let (ctx, x) = crate::term::local_decl_ctx(
         m,
@@ -826,7 +818,7 @@ pub fn set_computed_fields(
         let (ind_name, names) = (p.fst().clone(), p.snd().clone());
         for n in names.iter() {
             let env = m.inner().env();
-            if !lean_calls::lean::attributes::has_tag(
+            if !slean_env::attributes::has_tag(
                 lean_calls::lean::elab::computed_fields::COMPUTED_FIELD_ATTR.get(),
                 env,
                 n.clone(),
@@ -835,7 +827,7 @@ pub fn set_computed_fields(
                 slean_core::rt::log::log_error(m, msg)?;
             }
         }
-        lean_calls::lean::elab::computed_fields::mk_computed_field_overrides(m, ind_name, names)?;
+        crate::computed_fields::mk_computed_field_overrides(m, ind_name, names)?;
     }
     let cases: Vec<Name> = computed_fields
         .iter()
@@ -846,7 +838,7 @@ pub fn set_computed_fields(
             )
         })
         .collect();
-    lean_calls::lean::core_m::compile_decls(m.inner_mut(), LArray::from_vec(cases), true)?;
+    slean_env::core_m_ops::compile_decls(m.inner_mut(), LArray::from_vec(cases), true)?;
     let mut to_compile = Vec::new();
     for p in computed_fields.iter() {
         let ind = get_const_info_induct(m, p.fst().clone())?;
@@ -862,6 +854,6 @@ pub fn set_computed_fields(
             }
         }
     }
-    lean_calls::lean::core_m::compile_decls(m.inner_mut(), LArray::from_vec(to_compile), true)?;
+    slean_env::core_m_ops::compile_decls(m.inner_mut(), LArray::from_vec(to_compile), true)?;
     Ok(())
 }
