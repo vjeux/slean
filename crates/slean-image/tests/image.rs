@@ -355,6 +355,33 @@ fn import_cache_hits_only_identical_keys() {
         let hit = io_value(slean_import_image_load(imports, opts, 5, 3, names, regions));
         assert_eq!(lean_obj_tag(hit), 1);
 
+        // spec 011 FR13: an environment that cannot be an image (here an external object) leaves
+        // its key unsaveable, and the next save of that key does not compact it again
+        let log = dir.join("unsaveable.log");
+        std::env::set_var("SLEAN_IMAGE_LOG", &log);
+        unsafe extern "C-unwind" fn fin(_: *mut c_void) {}
+        unsafe extern "C-unwind" fn each(_: *mut c_void, _: b_lean_obj_arg) {}
+        let cls = lean_register_external_class(Some(fin), Some(each));
+        let bad = mk_array(vec![lean_alloc_external(cls, std::ptr::null_mut())]);
+        for _ in 0..2 {
+            slean_image::forget_imports();
+            let saved = io_value(slean_import_image_save(
+                imports, opts, 6, 3, names, regions, bad,
+            ));
+            assert_eq!(saved, lean_box(0));
+        }
+        let events = std::fs::read_to_string(&log).unwrap();
+        let kinds: Vec<&str> = events.lines().filter_map(|l| l.split(' ').next()).collect();
+        assert_eq!(kinds, ["save-failed", "unsaveable"], "{events}");
+        assert!(std::fs::read_dir(&dir).unwrap().any(|e| {
+            e.unwrap()
+                .path()
+                .extension()
+                .is_some_and(|x| x == "unsaveable")
+        }));
+        lean_dec(bad);
+        std::env::remove_var("SLEAN_IMAGE_LOG");
+
         std::env::set_var("SLEAN_IMAGES", "0");
         let off = io_value(slean_import_image_load(imports, opts, 0, 3, names, regions));
         assert!(lean_is_scalar(off));

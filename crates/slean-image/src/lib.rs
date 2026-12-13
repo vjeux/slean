@@ -1358,6 +1358,12 @@ pub unsafe extern "C" fn slean_import_image_save(
                 return None;
             }
             // the first miss of a key only leaves a marker (unless `SLEAN_IMAGES=always`)
+            // spec 011 FR13: a key whose environment cannot be an image is not compacted again
+            let unsaveable = path.with_extension("unsaveable");
+            if unsaveable.exists() {
+                log_event("unsaveable", &fp);
+                return None;
+            }
             let seen = path.with_extension("seen");
             let always = std::env::var_os("SLEAN_IMAGES").is_some_and(|v| v == "always");
             if !always {
@@ -1395,6 +1401,12 @@ pub unsafe extern "C" fn slean_import_image_save(
             let t = std::time::Instant::now();
             if let Err(e) = save_image(&path, &fp, env, dep_regions(regions)) {
                 log_event("save-failed", &fp);
+                // not a failure to write the file (`<path>: <error>`): the environment itself
+                // cannot be an image, and will not be at the next import of this key either
+                if !e.starts_with(&path.display().to_string()) {
+                    let _ = std::fs::write(&unsaveable, e.as_bytes());
+                    let _ = std::fs::remove_file(&seen);
+                }
                 if std::env::var_os("SLEAN_IMAGE_STATS").is_some() {
                     eprintln!("slean-image: not saved: {e}");
                 }
