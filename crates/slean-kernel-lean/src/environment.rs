@@ -14,7 +14,6 @@ lean_obj::import! {
     fn lean_environment_add(env: Obj, info: Obj) -> Obj = "lean_environment_add";
     fn lean_environment_find(env: Obj, n: Obj) -> Obj = "lean_environment_find";
     fn lean_environment_mark_quot_init(env: Obj) -> Obj = "lean_environment_mark_quot_init";
-    fn lean_environment_quot_init(env: Obj) -> u8 = "lean_environment_quot_init";
     fn lean_kernel_record_unfold(d: Obj, n: Obj) -> Obj = "lean_kernel_record_unfold";
     fn lean_kernel_get_diag(env: Obj) -> Obj = "lean_kernel_get_diag";
     fn lean_kernel_set_diag(env: Obj, d: Obj) -> Obj = "lean_kernel_set_diag";
@@ -91,9 +90,16 @@ impl Environment {
         self.get_diag().is_enabled()
     }
 
-    /// `is_quot_initialized`.
+    /// `is_quot_initialized`: the environment's `quotInit` field, read in place. Through
+    /// `lean_environment_quot_init` (owned) it took and dropped a reference to the multi-threaded
+    /// environment, two atomic updates, at every recursor reduction (`reduce_recursor` asks it
+    /// first): 0.6% of lean-bench core/grind's instructions.
     pub fn is_quot_initialized(&self) -> bool {
-        let b = lean_environment_quot_init(self.0.clone()) != 0;
+        use lean_types::lean::environment::KernelEnvironmentApi as _;
+        let b = <lean_types::lean::environment::KernelEnvironment as lean_obj::Value>::cast_ref(
+            &self.0,
+        )
+        .quot_init();
         if crate::spec::recording() {
             crate::spec::record_quot(b);
         }
