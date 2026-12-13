@@ -110,7 +110,7 @@ pub fn init_fn_1563126128_2() -> Result<(), lean_types::init::system::io_error::
             P::N(2),
         ]),
     )?;
-    lean_calls::lean::parser::extension::register_builtin_dynamic_parser_attribute(
+    slean_parser::safe::extension::register_builtin_dynamic_parser_attribute(
         name(&[P::S("tactic_parser")]),
         name(&[P::S("tactic")]),
         name(&[
@@ -139,7 +139,7 @@ pub fn init_fn_1563126128_2() -> Result<(), lean_types::init::system::io_error::
 
 /// `_private.Lean.Parser.Term.Basic.0.Lean.Parser.Tactic.initFn._@.Lean.Parser.Term.Basic.1911936479._hygCtx._hyg.2`
 pub fn init_fn_1911936479_2() -> Result<(), lean_types::init::system::io_error::Error> {
-    lean_calls::lean::parser::extension::register_alias(
+    slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("sepByIndentSemicolon")]),
         name(&[
             P::S("Lean"),
@@ -160,19 +160,19 @@ pub fn init_fn_1911936479_2() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    lean_calls::lean::pretty_printer::formatter::register_alias(
+    slean_pp::formatter::entries7::register_alias(
         name(&[P::S("sepByIndentSemicolon")]),
         AliasValue::unary(
             lean_parser_tactic_sep_by_indent_semicolon_formatter_closure().into_obj(),
         ),
     )?;
-    lean_calls::lean::pretty_printer::parenthesizer::register_alias(
+    slean_pp::parenthesizer::entries6::register_alias(
         name(&[P::S("sepByIndentSemicolon")]),
         AliasValue::unary(
             lean_parser_tactic_sep_by_indent_semicolon_parenthesizer_closure().into_obj(),
         ),
     )?;
-    lean_calls::lean::parser::extension::register_alias(
+    slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("sepBy1IndentSemicolon")]),
         name(&[
             P::S("Lean"),
@@ -193,13 +193,13 @@ pub fn init_fn_1911936479_2() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    lean_calls::lean::pretty_printer::formatter::register_alias(
+    slean_pp::formatter::entries7::register_alias(
         name(&[P::S("sepBy1IndentSemicolon")]),
         AliasValue::unary(
             lean_parser_tactic_sep_by1_indent_semicolon_formatter_closure().into_obj(),
         ),
     )?;
-    lean_calls::lean::pretty_printer::parenthesizer::register_alias(
+    slean_pp::parenthesizer::entries6::register_alias(
         name(&[P::S("sepBy1IndentSemicolon")]),
         AliasValue::unary(
             lean_parser_tactic_sep_by1_indent_semicolon_parenthesizer_closure().into_obj(),

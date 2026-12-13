@@ -44,7 +44,7 @@ lean_obj::import! {
 
 /// `_private.Lean.Parser.Tactic.0.Lean.Parser.Tactic.initFn._@.Lean.Parser.Tactic.255552617._hygCtx._hyg.2`
 pub fn init_fn_255552617_2() -> Result<(), lean_types::init::system::io_error::Error> {
-    lean_calls::lean::parser::extension::register_alias(
+    slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("tacticSeq")]),
         name(&[
             P::S("Lean"),
@@ -69,15 +69,15 @@ pub fn init_fn_255552617_2() -> Result<(), lean_types::init::system::io_error::E
             true,
         ),
     )?;
-    lean_calls::lean::pretty_printer::formatter::register_alias(
+    slean_pp::formatter::entries7::register_alias(
         name(&[P::S("tacticSeq")]),
         AliasValue::r#const(lean_parser_tactic_tactic_seq_formatter_closure().into_obj()),
     )?;
-    lean_calls::lean::pretty_printer::parenthesizer::register_alias(
+    slean_pp::parenthesizer::entries6::register_alias(
         name(&[P::S("tacticSeq")]),
         AliasValue::r#const(lean_parser_tactic_tactic_seq_parenthesizer_closure().into_obj()),
     )?;
-    lean_calls::lean::parser::extension::register_alias(
+    slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("tacticSeqIndentGt")]),
         name(&[
             P::S("Lean"),
@@ -102,11 +102,11 @@ pub fn init_fn_255552617_2() -> Result<(), lean_types::init::system::io_error::E
             true,
         ),
     )?;
-    lean_calls::lean::pretty_printer::formatter::register_alias(
+    slean_pp::formatter::entries7::register_alias(
         name(&[P::S("tacticSeqIndentGt")]),
         AliasValue::r#const(lean_parser_tactic_tactic_seq_indent_gt_formatter_closure().into_obj()),
     )?;
-    lean_calls::lean::pretty_printer::parenthesizer::register_alias(
+    slean_pp::parenthesizer::entries6::register_alias(
         name(&[P::S("tacticSeqIndentGt")]),
         AliasValue::r#const(
             lean_parser_tactic_tactic_seq_indent_gt_parenthesizer_closure().into_obj(),
@@ -117,7 +117,7 @@ pub fn init_fn_255552617_2() -> Result<(), lean_types::init::system::io_error::E
 
 /// `_private.Lean.Parser.Tactic.0.Lean.Parser.Tactic.initFn._@.Lean.Parser.Tactic.2276592124._hygCtx._hyg.2`
 pub fn init_fn_2276592124_2() -> Result<(), lean_types::init::system::io_error::Error> {
-    lean_calls::lean::parser::extension::register_alias(
+    slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("matchRhsTacticSeq")]),
         name(&[
             P::S("Lean"),
@@ -138,11 +138,11 @@ pub fn init_fn_2276592124_2() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    lean_calls::lean::pretty_printer::formatter::register_alias(
+    slean_pp::formatter::entries7::register_alias(
         name(&[P::S("matchRhsTacticSeq")]),
         AliasValue::r#const(lean_parser_tactic_match_rhs_formatter_closure().into_obj()),
     )?;
-    lean_calls::lean::pretty_printer::parenthesizer::register_alias(
+    slean_pp::parenthesizer::entries6::register_alias(
         name(&[P::S("matchRhsTacticSeq")]),
         AliasValue::r#const(lean_parser_tactic_match_rhs_parenthesizer_closure().into_obj()),
     )?;

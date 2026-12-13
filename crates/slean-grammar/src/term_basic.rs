@@ -19,7 +19,7 @@ fn name(parts: &[&str]) -> Name {
 
 /// `Lean.Parser.Term.structInstFields`
 pub fn term_struct_inst_fields(p: Parser) -> Parser {
-    lean_calls::lean::parser::basic::node(
+    slean_parser::safe::entries::node(
         name(&["Lean", "Parser", "Term", "structInstFields"]),
         p.clone(),
     )
@@ -27,26 +27,26 @@ pub fn term_struct_inst_fields(p: Parser) -> Parser {
 
 /// `Lean.Parser.Term.strictImplicitLeftBracket`
 pub fn term_strict_implicit_left_bracket() -> Parser {
-    lean_calls::lean::parser::basic::orelse(
-        lean_calls::lean::parser::basic::atomic(lean_calls::lean::parser::extra::group(
-            lean_calls::lean::parser::basic::andthen(
-                lean_calls::lean::parser::basic::symbol(LString::new("{")),
-                lean_calls::lean::parser::basic::symbol(LString::new("{")),
+    slean_parser::safe::entries::orelse(
+        slean_parser::safe::entries::atomic(crate::extra::group(
+            slean_parser::safe::entries::andthen(
+                slean_parser::safe::entries::symbol(LString::new("{")),
+                slean_parser::safe::entries::symbol(LString::new("{")),
             ),
         )),
-        lean_calls::lean::parser::basic::symbol(LString::new("⦃")),
+        slean_parser::safe::entries::symbol(LString::new("⦃")),
     )
 }
 
 /// `Lean.Parser.Term.optTypeForStructInst`
 pub fn term_opt_type_for_struct_inst() -> Parser {
-    lean_calls::lean::parser::extra::optional(lean_calls::lean::parser::basic::atomic(
-        lean_calls::lean::parser::basic::andthen(
+    crate::extra::optional(slean_parser::safe::entries::atomic(
+        slean_parser::safe::entries::andthen(
             lean_calls::lean::parser::term::basic::TYPE_SPEC
                 .get()
                 .clone(),
-            lean_calls::lean::parser::basic::not_followed_by(
-                lean_calls::lean::parser::basic::symbol(LString::new("}")),
+            slean_parser::safe::entries::not_followed_by(
+                slean_parser::safe::entries::symbol(LString::new("}")),
                 LString::new("}"),
             ),
         ),
@@ -55,21 +55,21 @@ pub fn term_opt_type_for_struct_inst() -> Parser {
 
 /// `Lean.Parser.Term.binderDefault`
 pub fn term_binder_default() -> Parser {
-    lean_calls::lean::parser::types::with_cache(
+    slean_parser::safe::entries::with_cache(
         name(&["Lean", "Parser", "Term", "binderDefault"]),
-        lean_calls::lean::parser::basic::with_antiquot(
-            lean_calls::lean::parser::basic::mk_antiquot(
+        slean_parser::safe::entries::with_antiquot(
+            slean_parser::safe::entries::mk_antiquot(
                 LString::new("binderDefault"),
                 name(&["Lean", "Parser", "Term", "binderDefault"]),
                 true,
                 false,
             ),
-            lean_calls::lean::parser::basic::leading_node(
+            slean_parser::safe::entries::leading_node(
                 name(&["Lean", "Parser", "Term", "binderDefault"]),
                 Nat::small(1024),
-                lean_calls::lean::parser::basic::andthen(
-                    lean_calls::lean::parser::basic::symbol(LString::new(" := ")),
-                    lean_calls::lean::parser::basic::term_parser(Nat::small(0)),
+                slean_parser::safe::entries::andthen(
+                    slean_parser::safe::entries::symbol(LString::new(" := ")),
+                    slean_parser::safe::entries::term_parser(Nat::small(0)),
                 ),
             ),
         ),
@@ -78,22 +78,22 @@ pub fn term_binder_default() -> Parser {
 
 /// `Lean.Parser.convParser`
 pub fn conv_parser(rbp: Nat) -> Parser {
-    lean_calls::lean::parser::basic::category_parser(name(&["conv"]), rbp.clone())
+    slean_parser::safe::entries::category_parser(name(&["conv"]), rbp.clone())
 }
 
 /// `Lean.Parser.Term.structInstFieldDeclParser`
 pub fn term_struct_inst_field_decl_parser(rbp: Nat) -> Parser {
-    lean_calls::lean::parser::basic::category_parser(name(&["structInstFieldDecl"]), rbp.clone())
+    slean_parser::safe::entries::category_parser(name(&["structInstFieldDecl"]), rbp.clone())
 }
 
 /// `Lean.Parser.tacticParser`
 pub fn tactic_parser(rbp: Nat) -> Parser {
-    lean_calls::lean::parser::basic::category_parser(name(&["tactic"]), rbp.clone())
+    slean_parser::safe::entries::category_parser(name(&["tactic"]), rbp.clone())
 }
 
 /// `Lean.Parser.Term.optType`
 pub fn term_opt_type() -> Parser {
-    lean_calls::lean::parser::extra::optional(
+    crate::extra::optional(
         lean_calls::lean::parser::term::basic::TYPE_SPEC
             .get()
             .clone(),
@@ -111,34 +111,32 @@ pub fn term_opt_type() -> Parser {
     doc
 )]
 pub fn term_inst_binder() -> Parser {
-    lean_calls::lean::parser::types::with_cache(
+    slean_parser::safe::entries::with_cache(
         name(&["Lean", "Parser", "Term", "instBinder"]),
-        lean_calls::lean::parser::basic::with_antiquot(
-            lean_calls::lean::parser::basic::mk_antiquot(
+        slean_parser::safe::entries::with_antiquot(
+            slean_parser::safe::entries::mk_antiquot(
                 LString::new("instBinder"),
                 name(&["Lean", "Parser", "Term", "instBinder"]),
                 true,
                 false,
             ),
-            lean_calls::lean::parser::basic::leading_node(
+            slean_parser::safe::entries::leading_node(
                 name(&["Lean", "Parser", "Term", "instBinder"]),
                 Nat::small(1024),
-                lean_calls::lean::parser::extra::pp_group(
-                    &lean_calls::lean::parser::basic::andthen(
-                        lean_calls::lean::parser::basic::symbol(LString::new("[")),
-                        lean_calls::lean::parser::basic::andthen(
-                            lean_calls::lean::parser::basic::without_position(
-                                lean_calls::lean::parser::basic::andthen(
-                                    lean_calls::lean::parser::term::basic::OPT_IDENT
-                                        .get()
-                                        .clone(),
-                                    lean_calls::lean::parser::basic::term_parser(Nat::small(0)),
-                                ),
+                crate::extra::pp_group_entry(&slean_parser::safe::entries::andthen(
+                    slean_parser::safe::entries::symbol(LString::new("[")),
+                    slean_parser::safe::entries::andthen(
+                        slean_parser::safe::entries::without_position(
+                            slean_parser::safe::entries::andthen(
+                                lean_calls::lean::parser::term::basic::OPT_IDENT
+                                    .get()
+                                    .clone(),
+                                slean_parser::safe::entries::term_parser(Nat::small(0)),
                             ),
-                            lean_calls::lean::parser::basic::symbol(LString::new("]")),
                         ),
+                        slean_parser::safe::entries::symbol(LString::new("]")),
                     ),
-                ),
+                )),
             ),
         ),
     )
@@ -157,22 +155,22 @@ pub fn term_inst_binder() -> Parser {
     doc
 )]
 pub fn term_implicit_binder(require_type: bool) -> Parser {
-    lean_calls::lean::parser::basic::with_antiquot(
-        lean_calls::lean::parser::basic::mk_antiquot(
+    slean_parser::safe::entries::with_antiquot(
+        slean_parser::safe::entries::mk_antiquot(
             LString::new("implicitBinder"),
             name(&["Lean", "Parser", "Term", "implicitBinder"]),
             true,
             false,
         ),
-        lean_calls::lean::parser::basic::leading_node(
+        slean_parser::safe::entries::leading_node(
             name(&["Lean", "Parser", "Term", "implicitBinder"]),
             Nat::small(1024),
-            lean_calls::lean::parser::extra::pp_group(&lean_calls::lean::parser::basic::andthen(
-                lean_calls::lean::parser::basic::symbol(LString::new("{")),
-                lean_calls::lean::parser::basic::andthen(
-                    lean_calls::lean::parser::basic::without_position(
-                        lean_calls::lean::parser::basic::andthen(
-                            lean_calls::lean::parser::extra::many1(
+            crate::extra::pp_group_entry(&slean_parser::safe::entries::andthen(
+                slean_parser::safe::entries::symbol(LString::new("{")),
+                slean_parser::safe::entries::andthen(
+                    slean_parser::safe::entries::without_position(
+                        slean_parser::safe::entries::andthen(
+                            crate::extra::many1(
                                 lean_calls::lean::parser::term::basic::BINDER_IDENT
                                     .get()
                                     .clone(),
@@ -180,7 +178,7 @@ pub fn term_implicit_binder(require_type: bool) -> Parser {
                             term_binder_type(require_type.clone()),
                         ),
                     ),
-                    lean_calls::lean::parser::basic::symbol(LString::new("}")),
+                    slean_parser::safe::entries::symbol(LString::new("}")),
                 ),
             )),
         ),
@@ -210,19 +208,19 @@ pub fn term_implicit_binder(require_type: bool) -> Parser {
     selection = "143:27-143:31"
 )]
 pub fn term_hole() -> Parser {
-    lean_calls::lean::parser::types::with_cache(
+    slean_parser::safe::entries::with_cache(
         name(&["Lean", "Parser", "Term", "hole"]),
-        lean_calls::lean::parser::basic::with_antiquot(
-            lean_calls::lean::parser::basic::mk_antiquot(
+        slean_parser::safe::entries::with_antiquot(
+            slean_parser::safe::entries::mk_antiquot(
                 LString::new("hole"),
                 name(&["Lean", "Parser", "Term", "hole"]),
                 true,
                 false,
             ),
-            lean_calls::lean::parser::basic::leading_node(
+            slean_parser::safe::entries::leading_node(
                 name(&["Lean", "Parser", "Term", "hole"]),
                 Nat::small(1024),
-                lean_calls::lean::parser::basic::symbol(LString::new("_")),
+                slean_parser::safe::entries::symbol(LString::new("_")),
             ),
         ),
     )
@@ -230,14 +228,14 @@ pub fn term_hole() -> Parser {
 
 /// `Lean.Parser.Term.structInstFieldBinder`
 pub fn term_struct_inst_field_binder() -> Parser {
-    lean_calls::lean::parser::basic::with_antiquot(
-        lean_calls::lean::parser::basic::mk_antiquot(
+    slean_parser::safe::entries::with_antiquot(
+        slean_parser::safe::entries::mk_antiquot(
             LString::new("structInstFieldBinder"),
             name(&["Lean", "Parser", "Term", "structInstFieldBinder"]),
             true,
             true,
         ),
-        lean_calls::lean::parser::basic::orelse(
+        slean_parser::safe::entries::orelse(
             lean_calls::lean::parser::term::basic::BINDER_IDENT
                 .get()
                 .clone(),
@@ -248,25 +246,25 @@ pub fn term_struct_inst_field_binder() -> Parser {
 
 /// `Lean.Parser.Term.structInstArrayRef`
 pub fn term_struct_inst_array_ref() -> Parser {
-    lean_calls::lean::parser::types::with_cache(
+    slean_parser::safe::entries::with_cache(
         name(&["Lean", "Parser", "Term", "structInstArrayRef"]),
-        lean_calls::lean::parser::basic::with_antiquot(
-            lean_calls::lean::parser::basic::mk_antiquot(
+        slean_parser::safe::entries::with_antiquot(
+            slean_parser::safe::entries::mk_antiquot(
                 LString::new("structInstArrayRef"),
                 name(&["Lean", "Parser", "Term", "structInstArrayRef"]),
                 true,
                 false,
             ),
-            lean_calls::lean::parser::basic::leading_node(
+            slean_parser::safe::entries::leading_node(
                 name(&["Lean", "Parser", "Term", "structInstArrayRef"]),
                 Nat::small(1024),
-                lean_calls::lean::parser::basic::andthen(
-                    lean_calls::lean::parser::basic::symbol(LString::new("[")),
-                    lean_calls::lean::parser::basic::andthen(
-                        lean_calls::lean::parser::basic::without_position(
-                            lean_calls::lean::parser::basic::term_parser(Nat::small(0)),
+                slean_parser::safe::entries::andthen(
+                    slean_parser::safe::entries::symbol(LString::new("[")),
+                    slean_parser::safe::entries::andthen(
+                        slean_parser::safe::entries::without_position(
+                            slean_parser::safe::entries::term_parser(Nat::small(0)),
                         ),
-                        lean_calls::lean::parser::basic::symbol(LString::new("]")),
+                        slean_parser::safe::entries::symbol(LString::new("]")),
                     ),
                 ),
             ),
@@ -289,17 +287,17 @@ pub fn term_struct_inst_array_ref() -> Parser {
     doc
 )]
 pub fn tactic_sep_by_indent_semicolon(p: Parser) -> Parser {
-    lean_calls::lean::parser::extra::sep_by_indent(
+    crate::extra::sep_by_indent(
         p.clone(),
         LString::new("; "),
-        lean_calls::lean::parser::basic::symbol(LString::new("; ")),
+        slean_parser::safe::entries::symbol(LString::new("; ")),
         true,
     )
 }
 
 /// `Lean.Parser.Term.binderIdent`
 pub fn term_binder_ident() -> Parser {
-    lean_calls::lean::parser::basic::orelse(
+    slean_parser::safe::entries::orelse(
         lean_calls::lean::parser::extra::IDENT.get().clone(),
         lean_calls::lean::parser::term::basic::HOLE.get().clone(),
     )
@@ -307,21 +305,19 @@ pub fn term_binder_ident() -> Parser {
 
 /// `Lean.Parser.Term.optEllipsis`
 pub fn term_opt_ellipsis() -> Parser {
-    lean_calls::lean::parser::types::with_cache(
+    slean_parser::safe::entries::with_cache(
         name(&["Lean", "Parser", "Term", "optEllipsis"]),
-        lean_calls::lean::parser::basic::with_antiquot(
-            lean_calls::lean::parser::basic::mk_antiquot(
+        slean_parser::safe::entries::with_antiquot(
+            slean_parser::safe::entries::mk_antiquot(
                 LString::new("optEllipsis"),
                 name(&["Lean", "Parser", "Term", "optEllipsis"]),
                 true,
                 false,
             ),
-            lean_calls::lean::parser::basic::leading_node(
+            slean_parser::safe::entries::leading_node(
                 name(&["Lean", "Parser", "Term", "optEllipsis"]),
                 Nat::small(1024),
-                lean_calls::lean::parser::extra::optional(lean_calls::lean::parser::basic::symbol(
-                    LString::new(" .."),
-                )),
+                crate::extra::optional(slean_parser::safe::entries::symbol(LString::new(" .."))),
             ),
         ),
     )
@@ -329,21 +325,21 @@ pub fn term_opt_ellipsis() -> Parser {
 
 /// `Lean.Parser.Term.typeSpec`
 pub fn term_type_spec() -> Parser {
-    lean_calls::lean::parser::types::with_cache(
+    slean_parser::safe::entries::with_cache(
         name(&["Lean", "Parser", "Term", "typeSpec"]),
-        lean_calls::lean::parser::basic::with_antiquot(
-            lean_calls::lean::parser::basic::mk_antiquot(
+        slean_parser::safe::entries::with_antiquot(
+            slean_parser::safe::entries::mk_antiquot(
                 LString::new("typeSpec"),
                 name(&["Lean", "Parser", "Term", "typeSpec"]),
                 true,
                 false,
             ),
-            lean_calls::lean::parser::basic::leading_node(
+            slean_parser::safe::entries::leading_node(
                 name(&["Lean", "Parser", "Term", "typeSpec"]),
                 Nat::small(1024),
-                lean_calls::lean::parser::basic::andthen(
-                    lean_calls::lean::parser::basic::symbol(LString::new(" : ")),
-                    lean_calls::lean::parser::basic::term_parser(Nat::small(0)),
+                slean_parser::safe::entries::andthen(
+                    slean_parser::safe::entries::symbol(LString::new(" : ")),
+                    slean_parser::safe::entries::term_parser(Nat::small(0)),
                 ),
             ),
         ),
@@ -361,18 +357,18 @@ pub fn term_type_spec() -> Parser {
     doc
 )]
 pub fn term_bracketed_binder(require_type: bool) -> Parser {
-    lean_calls::lean::parser::basic::with_antiquot(
-        lean_calls::lean::parser::basic::mk_antiquot(
+    slean_parser::safe::entries::with_antiquot(
+        slean_parser::safe::entries::mk_antiquot(
             LString::new("bracketedBinder"),
             name(&["Lean", "Parser", "Term", "bracketedBinder"]),
             true,
             true,
         ),
-        lean_calls::lean::parser::basic::orelse(
+        slean_parser::safe::entries::orelse(
             term_explicit_binder(require_type.clone()),
-            lean_calls::lean::parser::basic::orelse(
+            slean_parser::safe::entries::orelse(
                 term_strict_implicit_binder(require_type.clone()),
-                lean_calls::lean::parser::basic::orelse(
+                slean_parser::safe::entries::orelse(
                     term_implicit_binder(require_type.clone()),
                     lean_calls::lean::parser::term::basic::INST_BINDER
                         .get()
@@ -391,27 +387,27 @@ pub fn term_bracketed_binder(require_type: bool) -> Parser {
     doc
 )]
 pub fn tactic_tactic_seq_bracketed() -> Parser {
-    lean_calls::lean::parser::types::with_cache(
+    slean_parser::safe::entries::with_cache(
         name(&["Lean", "Parser", "Tactic", "tacticSeqBracketed"]),
-        lean_calls::lean::parser::basic::with_antiquot(
-            lean_calls::lean::parser::basic::mk_antiquot(
+        slean_parser::safe::entries::with_antiquot(
+            slean_parser::safe::entries::mk_antiquot(
                 LString::new("tacticSeqBracketed"),
                 name(&["Lean", "Parser", "Tactic", "tacticSeqBracketed"]),
                 true,
                 false,
             ),
-            lean_calls::lean::parser::basic::leading_node(
+            slean_parser::safe::entries::leading_node(
                 name(&["Lean", "Parser", "Tactic", "tacticSeqBracketed"]),
                 Nat::small(1024),
-                lean_calls::lean::parser::basic::andthen(
-                    lean_calls::lean::parser::basic::symbol(LString::new("{ ")),
-                    lean_calls::lean::parser::basic::andthen(
+                slean_parser::safe::entries::andthen(
+                    slean_parser::safe::entries::symbol(LString::new("{ ")),
+                    slean_parser::safe::entries::andthen(
                         tactic_sep_by_indent_semicolon(tactic_parser(Nat::small(0))),
-                        lean_calls::lean::parser::basic::andthen(
-                            lean_calls::lean::parser::extra::pp_dedent(
+                        slean_parser::safe::entries::andthen(
+                            crate::extra::pp_dedent_entry(
                                 &lean_calls::lean::parser::extra::PP_LINE.get().clone(),
                             ),
-                            lean_calls::lean::parser::basic::symbol(LString::new("}")),
+                            slean_parser::safe::entries::symbol(LString::new("}")),
                         ),
                     ),
                 ),
@@ -422,25 +418,23 @@ pub fn tactic_tactic_seq_bracketed() -> Parser {
 
 /// `Lean.Parser.Term.binderTactic`
 pub fn term_binder_tactic() -> Parser {
-    lean_calls::lean::parser::types::with_cache(
+    slean_parser::safe::entries::with_cache(
         name(&["Lean", "Parser", "Term", "binderTactic"]),
-        lean_calls::lean::parser::basic::with_antiquot(
-            lean_calls::lean::parser::basic::mk_antiquot(
+        slean_parser::safe::entries::with_antiquot(
+            slean_parser::safe::entries::mk_antiquot(
                 LString::new("binderTactic"),
                 name(&["Lean", "Parser", "Term", "binderTactic"]),
                 true,
                 false,
             ),
-            lean_calls::lean::parser::basic::leading_node(
+            slean_parser::safe::entries::leading_node(
                 name(&["Lean", "Parser", "Term", "binderTactic"]),
                 Nat::small(1024),
-                lean_calls::lean::parser::basic::andthen(
-                    lean_calls::lean::parser::basic::atomic(
-                        lean_calls::lean::parser::basic::andthen(
-                            lean_calls::lean::parser::basic::symbol(LString::new(" := ")),
-                            lean_calls::lean::parser::basic::symbol(LString::new(" by ")),
-                        ),
-                    ),
+                slean_parser::safe::entries::andthen(
+                    slean_parser::safe::entries::atomic(slean_parser::safe::entries::andthen(
+                        slean_parser::safe::entries::symbol(LString::new(" := ")),
+                        slean_parser::safe::entries::symbol(LString::new(" by ")),
+                    )),
                     lean_calls::lean::parser::term::basic::TACTIC_SEQ
                         .get()
                         .clone(),
@@ -458,42 +452,40 @@ pub fn term_binder_tactic() -> Parser {
     doc
 )]
 pub fn term_explicit_binder(require_type: bool) -> Parser {
-    lean_calls::lean::parser::basic::with_antiquot(
-        lean_calls::lean::parser::basic::mk_antiquot(
+    slean_parser::safe::entries::with_antiquot(
+        slean_parser::safe::entries::mk_antiquot(
             LString::new("explicitBinder"),
             name(&["Lean", "Parser", "Term", "explicitBinder"]),
             true,
             false,
         ),
-        lean_calls::lean::parser::basic::leading_node(
+        slean_parser::safe::entries::leading_node(
             name(&["Lean", "Parser", "Term", "explicitBinder"]),
             Nat::small(1024),
-            lean_calls::lean::parser::extra::pp_group(&lean_calls::lean::parser::basic::andthen(
-                lean_calls::lean::parser::basic::symbol(LString::new("(")),
-                lean_calls::lean::parser::basic::andthen(
-                    lean_calls::lean::parser::basic::without_position(
-                        lean_calls::lean::parser::basic::andthen(
-                            lean_calls::lean::parser::extra::many1(
+            crate::extra::pp_group_entry(&slean_parser::safe::entries::andthen(
+                slean_parser::safe::entries::symbol(LString::new("(")),
+                slean_parser::safe::entries::andthen(
+                    slean_parser::safe::entries::without_position(
+                        slean_parser::safe::entries::andthen(
+                            crate::extra::many1(
                                 lean_calls::lean::parser::term::basic::BINDER_IDENT
                                     .get()
                                     .clone(),
                             ),
-                            lean_calls::lean::parser::basic::andthen(
+                            slean_parser::safe::entries::andthen(
                                 term_binder_type(require_type.clone()),
-                                lean_calls::lean::parser::extra::optional(
-                                    lean_calls::lean::parser::basic::orelse(
-                                        lean_calls::lean::parser::term::basic::BINDER_TACTIC
-                                            .get()
-                                            .clone(),
-                                        lean_calls::lean::parser::term::basic::BINDER_DEFAULT
-                                            .get()
-                                            .clone(),
-                                    ),
-                                ),
+                                crate::extra::optional(slean_parser::safe::entries::orelse(
+                                    lean_calls::lean::parser::term::basic::BINDER_TACTIC
+                                        .get()
+                                        .clone(),
+                                    lean_calls::lean::parser::term::basic::BINDER_DEFAULT
+                                        .get()
+                                        .clone(),
+                                )),
                             ),
                         ),
                     ),
-                    lean_calls::lean::parser::basic::symbol(LString::new(")")),
+                    slean_parser::safe::entries::symbol(LString::new(")")),
                 ),
             )),
         ),
@@ -503,29 +495,29 @@ pub fn term_explicit_binder(require_type: bool) -> Parser {
 /// `Lean.Parser.Term.binderType`
 pub fn term_binder_type(require_type: bool) -> Parser {
     if require_type.clone() {
-        lean_calls::lean::parser::basic::node(
+        slean_parser::safe::entries::node(
             lean_calls::init::prelude::NULL_KIND.get().clone(),
-            lean_calls::lean::parser::basic::andthen(
-                lean_calls::lean::parser::basic::symbol(LString::new(" : ")),
-                lean_calls::lean::parser::basic::term_parser(Nat::small(0)),
+            slean_parser::safe::entries::andthen(
+                slean_parser::safe::entries::symbol(LString::new(" : ")),
+                slean_parser::safe::entries::term_parser(Nat::small(0)),
             ),
         )
     } else {
-        lean_calls::lean::parser::extra::optional(lean_calls::lean::parser::basic::andthen(
-            lean_calls::lean::parser::basic::symbol(LString::new(" : ")),
-            lean_calls::lean::parser::basic::term_parser(Nat::small(0)),
+        crate::extra::optional(slean_parser::safe::entries::andthen(
+            slean_parser::safe::entries::symbol(LString::new(" : ")),
+            slean_parser::safe::entries::term_parser(Nat::small(0)),
         ))
     }
 }
 
 /// `Lean.Parser.Tactic.seq1`
 pub fn tactic_seq1() -> Parser {
-    lean_calls::lean::parser::basic::node(
+    slean_parser::safe::entries::node(
         name(&["Lean", "Parser", "Tactic", "seq1"]),
-        lean_calls::lean::parser::basic::sep_by1(
+        slean_parser::safe::entries::sep_by1(
             tactic_parser(Nat::small(0)),
             LString::new(";\n"),
-            lean_calls::lean::parser::basic::symbol(LString::new(";\n")),
+            slean_parser::safe::entries::symbol(LString::new(";\n")),
             true,
         ),
     )
@@ -533,7 +525,45 @@ pub fn tactic_seq1() -> Parser {
 
 /// `Lean.Parser.Term.structInstField`
 pub fn term_struct_inst_field() -> Parser {
-    lean_calls::lean::parser::extra::pp_group(&lean_calls::lean::parser::types::with_cache(name(&["Lean", "Parser", "Term", "structInstField"]), lean_calls::lean::parser::basic::with_antiquot(lean_calls::lean::parser::basic::mk_antiquot(LString::new("structInstField"), name(&["Lean", "Parser", "Term", "structInstField"]), true, false), lean_calls::lean::parser::basic::leading_node(name(&["Lean", "Parser", "Term", "structInstField"]), Nat::small(1024), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::term::basic::STRUCT_INST_L_VAL.get().clone(), lean_calls::lean::parser::extra::optional(lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::many(lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::basic::check_col_gt(LString::new("checkColGt")), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::PP_SPACE.get().clone(), lean_calls::lean::parser::term::basic::STRUCT_INST_FIELD_BINDER.get().clone()))), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::term::basic::OPT_TYPE_FOR_STRUCT_INST.get().clone(), lean_calls::lean::parser::extra::pp_dedent(&term_struct_inst_field_decl_parser(Nat::small(0)))))))))))
+    crate::extra::pp_group_entry(&slean_parser::safe::entries::with_cache(
+        name(&["Lean", "Parser", "Term", "structInstField"]),
+        slean_parser::safe::entries::with_antiquot(
+            slean_parser::safe::entries::mk_antiquot(
+                LString::new("structInstField"),
+                name(&["Lean", "Parser", "Term", "structInstField"]),
+                true,
+                false,
+            ),
+            slean_parser::safe::entries::leading_node(
+                name(&["Lean", "Parser", "Term", "structInstField"]),
+                Nat::small(1024),
+                slean_parser::safe::entries::andthen(
+                    lean_calls::lean::parser::term::basic::STRUCT_INST_L_VAL
+                        .get()
+                        .clone(),
+                    crate::extra::optional(slean_parser::safe::entries::andthen(
+                        crate::extra::many(slean_parser::safe::entries::andthen(
+                            slean_parser::safe::entries::check_col_gt(LString::new("checkColGt")),
+                            slean_parser::safe::entries::andthen(
+                                lean_calls::lean::parser::extra::PP_SPACE.get().clone(),
+                                lean_calls::lean::parser::term::basic::STRUCT_INST_FIELD_BINDER
+                                    .get()
+                                    .clone(),
+                            ),
+                        )),
+                        slean_parser::safe::entries::andthen(
+                            lean_calls::lean::parser::term::basic::OPT_TYPE_FOR_STRUCT_INST
+                                .get()
+                                .clone(),
+                            crate::extra::pp_dedent_entry(&term_struct_inst_field_decl_parser(
+                                Nat::small(0),
+                            )),
+                        ),
+                    )),
+                ),
+            ),
+        ),
+    ))
 }
 
 /// A sequence of tactics in brackets, or a delimiter-free indented sequence of tactics.
@@ -544,19 +574,19 @@ pub fn term_struct_inst_field() -> Parser {
     doc
 )]
 pub fn tactic_tactic_seq() -> Parser {
-    lean_calls::lean::parser::types::with_cache(
+    slean_parser::safe::entries::with_cache(
         name(&["Lean", "Parser", "Tactic", "tacticSeq"]),
-        lean_calls::lean::parser::basic::with_antiquot(
-            lean_calls::lean::parser::basic::mk_antiquot(
+        slean_parser::safe::entries::with_antiquot(
+            slean_parser::safe::entries::mk_antiquot(
                 LString::new("tacticSeq"),
                 name(&["Lean", "Parser", "Tactic", "tacticSeq"]),
                 true,
                 false,
             ),
-            lean_calls::lean::parser::basic::leading_node(
+            slean_parser::safe::entries::leading_node(
                 name(&["Lean", "Parser", "Tactic", "tacticSeq"]),
                 Nat::small(1024),
-                lean_calls::lean::parser::basic::orelse(
+                slean_parser::safe::entries::orelse(
                     lean_calls::lean::parser::term::basic::TACTIC_SEQ_BRACKETED
                         .get()
                         .clone(),
@@ -578,29 +608,29 @@ pub fn tactic_tactic_seq() -> Parser {
     doc
 )]
 pub fn tactic_tactic_seq_indent_gt() -> Parser {
-    lean_calls::lean::parser::basic::with_antiquot(
-        lean_calls::lean::parser::basic::mk_antiquot(
+    slean_parser::safe::entries::with_antiquot(
+        slean_parser::safe::entries::mk_antiquot(
             LString::new("tacticSeq"),
             name(&["Lean", "Parser", "Tactic", "tacticSeq"]),
             true,
             false,
         ),
-        lean_calls::lean::parser::basic::node(
+        slean_parser::safe::entries::node(
             name(&["Lean", "Parser", "Tactic", "tacticSeq"]),
-            lean_calls::lean::parser::basic::orelse(
+            slean_parser::safe::entries::orelse(
                 lean_calls::lean::parser::term::basic::TACTIC_SEQ_BRACKETED
                     .get()
                     .clone(),
-                lean_calls::lean::parser::basic::orelse(
-                    lean_calls::lean::parser::basic::andthen(
-                        lean_calls::lean::parser::basic::check_col_gt(LString::new(
+                slean_parser::safe::entries::orelse(
+                    slean_parser::safe::entries::andthen(
+                        slean_parser::safe::entries::check_col_gt(LString::new(
                             "indented tactic sequence",
                         )),
                         lean_calls::lean::parser::term::basic::TACTIC_SEQ1_INDENTED
                             .get()
                             .clone(),
                     ),
-                    lean_calls::lean::parser::basic::node(
+                    slean_parser::safe::entries::node(
                         name(&["Lean", "Parser", "Tactic", "tacticSeq1Indented"]),
                         lean_calls::lean::parser::basic::PUSH_NONE.get().clone(),
                     ),
@@ -612,10 +642,10 @@ pub fn tactic_tactic_seq_indent_gt() -> Parser {
 
 /// `Lean.Parser.Term.optIdent`
 pub fn term_opt_ident() -> Parser {
-    lean_calls::lean::parser::extra::optional(lean_calls::lean::parser::basic::atomic(
-        lean_calls::lean::parser::basic::andthen(
+    crate::extra::optional(slean_parser::safe::entries::atomic(
+        slean_parser::safe::entries::andthen(
             lean_calls::lean::parser::extra::IDENT.get().clone(),
-            lean_calls::lean::parser::basic::symbol(LString::new(" : ")),
+            slean_parser::safe::entries::symbol(LString::new(" : ")),
         ),
     ))
 }
@@ -635,19 +665,19 @@ pub fn term_opt_ident() -> Parser {
     selection = "157:27-157:35"
 )]
 pub fn term_omission() -> Parser {
-    lean_calls::lean::parser::types::with_cache(
+    slean_parser::safe::entries::with_cache(
         name(&["Lean", "Parser", "Term", "omission"]),
-        lean_calls::lean::parser::basic::with_antiquot(
-            lean_calls::lean::parser::basic::mk_antiquot(
+        slean_parser::safe::entries::with_antiquot(
+            slean_parser::safe::entries::mk_antiquot(
                 LString::new("omission"),
                 name(&["Lean", "Parser", "Term", "omission"]),
                 true,
                 false,
             ),
-            lean_calls::lean::parser::basic::leading_node(
+            slean_parser::safe::entries::leading_node(
                 name(&["Lean", "Parser", "Term", "omission"]),
                 Nat::small(1024),
-                lean_calls::lean::parser::basic::symbol(LString::new("⋯")),
+                slean_parser::safe::entries::symbol(LString::new("⋯")),
             ),
         ),
     )
@@ -655,51 +685,49 @@ pub fn term_omission() -> Parser {
 
 /// `Lean.Parser.Term.strictImplicitRightBracket`
 pub fn term_strict_implicit_right_bracket() -> Parser {
-    lean_calls::lean::parser::basic::orelse(
-        lean_calls::lean::parser::basic::atomic(lean_calls::lean::parser::extra::group(
-            lean_calls::lean::parser::basic::andthen(
-                lean_calls::lean::parser::basic::symbol(LString::new("}")),
-                lean_calls::lean::parser::basic::symbol(LString::new("}")),
+    slean_parser::safe::entries::orelse(
+        slean_parser::safe::entries::atomic(crate::extra::group(
+            slean_parser::safe::entries::andthen(
+                slean_parser::safe::entries::symbol(LString::new("}")),
+                slean_parser::safe::entries::symbol(LString::new("}")),
             ),
         )),
-        lean_calls::lean::parser::basic::symbol(LString::new("⦄")),
+        slean_parser::safe::entries::symbol(LString::new("⦄")),
     )
 }
 
 /// `Lean.Parser.Term.structInstLVal`
 pub fn term_struct_inst_l_val() -> Parser {
-    lean_calls::lean::parser::types::with_cache(
+    slean_parser::safe::entries::with_cache(
         name(&["Lean", "Parser", "Term", "structInstLVal"]),
-        lean_calls::lean::parser::basic::with_antiquot(
-            lean_calls::lean::parser::basic::mk_antiquot(
+        slean_parser::safe::entries::with_antiquot(
+            slean_parser::safe::entries::mk_antiquot(
                 LString::new("structInstLVal"),
                 name(&["Lean", "Parser", "Term", "structInstLVal"]),
                 true,
                 false,
             ),
-            lean_calls::lean::parser::basic::leading_node(
+            slean_parser::safe::entries::leading_node(
                 name(&["Lean", "Parser", "Term", "structInstLVal"]),
                 Nat::small(1024),
-                lean_calls::lean::parser::basic::andthen(
-                    lean_calls::lean::parser::basic::orelse(
+                slean_parser::safe::entries::andthen(
+                    slean_parser::safe::entries::orelse(
                         lean_calls::lean::parser::extra::IDENT.get().clone(),
-                        lean_calls::lean::parser::basic::orelse(
+                        slean_parser::safe::entries::orelse(
                             lean_calls::lean::parser::basic::FIELD_IDX.get().clone(),
                             lean_calls::lean::parser::term::basic::STRUCT_INST_ARRAY_REF
                                 .get()
                                 .clone(),
                         ),
                     ),
-                    lean_calls::lean::parser::extra::many(lean_calls::lean::parser::basic::orelse(
-                        lean_calls::lean::parser::extra::group(
-                            lean_calls::lean::parser::basic::andthen(
-                                lean_calls::lean::parser::basic::symbol(LString::new(".")),
-                                lean_calls::lean::parser::basic::orelse(
-                                    lean_calls::lean::parser::extra::IDENT.get().clone(),
-                                    lean_calls::lean::parser::basic::FIELD_IDX.get().clone(),
-                                ),
+                    crate::extra::many(slean_parser::safe::entries::orelse(
+                        crate::extra::group(slean_parser::safe::entries::andthen(
+                            slean_parser::safe::entries::symbol(LString::new(".")),
+                            slean_parser::safe::entries::orelse(
+                                lean_calls::lean::parser::extra::IDENT.get().clone(),
+                                lean_calls::lean::parser::basic::FIELD_IDX.get().clone(),
                             ),
-                        ),
+                        )),
                         lean_calls::lean::parser::term::basic::STRUCT_INST_ARRAY_REF
                             .get()
                             .clone(),
@@ -761,23 +789,23 @@ pub fn term_struct_inst_l_val() -> Parser {
     selection = "147:27-147:40"
 )]
 pub fn term_synthetic_hole() -> Parser {
-    lean_calls::lean::parser::types::with_cache(
+    slean_parser::safe::entries::with_cache(
         name(&["Lean", "Parser", "Term", "syntheticHole"]),
-        lean_calls::lean::parser::basic::with_antiquot(
-            lean_calls::lean::parser::basic::mk_antiquot(
+        slean_parser::safe::entries::with_antiquot(
+            slean_parser::safe::entries::mk_antiquot(
                 LString::new("syntheticHole"),
                 name(&["Lean", "Parser", "Term", "syntheticHole"]),
                 true,
                 false,
             ),
-            lean_calls::lean::parser::basic::leading_node(
+            slean_parser::safe::entries::leading_node(
                 name(&["Lean", "Parser", "Term", "syntheticHole"]),
                 Nat::small(1024),
-                lean_calls::lean::parser::basic::andthen(
-                    lean_calls::lean::parser::basic::symbol(LString::new("?")),
-                    lean_calls::lean::parser::basic::orelse(
+                slean_parser::safe::entries::andthen(
+                    slean_parser::safe::entries::symbol(LString::new("?")),
+                    slean_parser::safe::entries::orelse(
                         lean_calls::lean::parser::extra::IDENT.get().clone(),
-                        lean_calls::lean::parser::basic::symbol(LString::new("_")),
+                        slean_parser::safe::entries::symbol(LString::new("_")),
                     ),
                 ),
             ),
@@ -802,27 +830,27 @@ pub fn term_synthetic_hole() -> Parser {
     doc
 )]
 pub fn term_strict_implicit_binder(require_type: bool) -> Parser {
-    lean_calls::lean::parser::basic::with_antiquot(
-        lean_calls::lean::parser::basic::mk_antiquot(
+    slean_parser::safe::entries::with_antiquot(
+        slean_parser::safe::entries::mk_antiquot(
             LString::new("strictImplicitBinder"),
             name(&["Lean", "Parser", "Term", "strictImplicitBinder"]),
             true,
             false,
         ),
-        lean_calls::lean::parser::basic::leading_node(
+        slean_parser::safe::entries::leading_node(
             name(&["Lean", "Parser", "Term", "strictImplicitBinder"]),
             Nat::small(1024),
-            lean_calls::lean::parser::extra::pp_group(&lean_calls::lean::parser::basic::andthen(
+            crate::extra::pp_group_entry(&slean_parser::safe::entries::andthen(
                 lean_calls::lean::parser::term::basic::STRICT_IMPLICIT_LEFT_BRACKET
                     .get()
                     .clone(),
-                lean_calls::lean::parser::basic::andthen(
-                    lean_calls::lean::parser::extra::many1(
+                slean_parser::safe::entries::andthen(
+                    crate::extra::many1(
                         lean_calls::lean::parser::term::basic::BINDER_IDENT
                             .get()
                             .clone(),
                     ),
-                    lean_calls::lean::parser::basic::andthen(
+                    slean_parser::safe::entries::andthen(
                         term_binder_type(require_type.clone()),
                         lean_calls::lean::parser::term::basic::STRICT_IMPLICIT_RIGHT_BRACKET
                             .get()
@@ -849,26 +877,26 @@ pub fn term_strict_implicit_binder(require_type: bool) -> Parser {
     doc
 )]
 pub fn tactic_sep_by1_indent_semicolon(p: Parser) -> Parser {
-    lean_calls::lean::parser::extra::sep_by1_indent(
+    crate::extra::sep_by1_indent(
         p.clone(),
         LString::new("; "),
-        lean_calls::lean::parser::basic::symbol(LString::new("; ")),
+        slean_parser::safe::entries::symbol(LString::new("; ")),
         true,
     )
 }
 
 /// `Lean.Parser.Tactic.tacticSeq1Indented`
 pub fn tactic_tactic_seq1_indented() -> Parser {
-    lean_calls::lean::parser::types::with_cache(
+    slean_parser::safe::entries::with_cache(
         name(&["Lean", "Parser", "Tactic", "tacticSeq1Indented"]),
-        lean_calls::lean::parser::basic::with_antiquot(
-            lean_calls::lean::parser::basic::mk_antiquot(
+        slean_parser::safe::entries::with_antiquot(
+            slean_parser::safe::entries::mk_antiquot(
                 LString::new("tacticSeq1Indented"),
                 name(&["Lean", "Parser", "Tactic", "tacticSeq1Indented"]),
                 true,
                 false,
             ),
-            lean_calls::lean::parser::basic::leading_node(
+            slean_parser::safe::entries::leading_node(
                 name(&["Lean", "Parser", "Tactic", "tacticSeq1Indented"]),
                 Nat::small(1024),
                 tactic_sep_by1_indent_semicolon(tactic_parser(Nat::small(0))),

@@ -19,19 +19,19 @@ fn name(parts: &[&str]) -> Name {
 
 /// `Lean.Parser.Module.moduleTk`
 pub fn module_module_tk() -> Parser {
-    lean_calls::lean::parser::types::with_cache(
+    slean_parser::safe::entries::with_cache(
         name(&["Lean", "Parser", "Module", "moduleTk"]),
-        lean_calls::lean::parser::basic::with_antiquot(
-            lean_calls::lean::parser::basic::mk_antiquot(
+        slean_parser::safe::entries::with_antiquot(
+            slean_parser::safe::entries::mk_antiquot(
                 LString::new("moduleTk"),
                 name(&["Lean", "Parser", "Module", "moduleTk"]),
                 true,
                 false,
             ),
-            lean_calls::lean::parser::basic::leading_node(
+            slean_parser::safe::entries::leading_node(
                 name(&["Lean", "Parser", "Module", "moduleTk"]),
                 Nat::small(1024),
-                lean_calls::lean::parser::basic::symbol(LString::new("module")),
+                slean_parser::safe::entries::symbol(LString::new("module")),
             ),
         ),
     )
@@ -39,19 +39,19 @@ pub fn module_module_tk() -> Parser {
 
 /// `Lean.Parser.Module.public`
 pub fn module_public() -> Parser {
-    lean_calls::lean::parser::types::with_cache(
+    slean_parser::safe::entries::with_cache(
         name(&["Lean", "Parser", "Module", "public"]),
-        lean_calls::lean::parser::basic::with_antiquot(
-            lean_calls::lean::parser::basic::mk_antiquot(
+        slean_parser::safe::entries::with_antiquot(
+            slean_parser::safe::entries::mk_antiquot(
                 LString::new("public"),
                 name(&["Lean", "Parser", "Module", "public"]),
                 false,
                 false,
             ),
-            lean_calls::lean::parser::basic::leading_node(
+            slean_parser::safe::entries::leading_node(
                 name(&["Lean", "Parser", "Module", "public"]),
                 Nat::small(1024),
-                lean_calls::lean::parser::basic::symbol(LString::new("public")),
+                slean_parser::safe::entries::symbol(LString::new("public")),
             ),
         ),
     )
@@ -59,48 +59,42 @@ pub fn module_public() -> Parser {
 
 /// `Lean.Parser.Module.header`
 pub fn module_header() -> Parser {
-    lean_calls::lean::parser::types::with_cache(
+    slean_parser::safe::entries::with_cache(
         name(&["Lean", "Parser", "Module", "header"]),
-        lean_calls::lean::parser::basic::with_antiquot(
-            lean_calls::lean::parser::basic::mk_antiquot(
+        slean_parser::safe::entries::with_antiquot(
+            slean_parser::safe::entries::mk_antiquot(
                 LString::new("header"),
                 name(&["Lean", "Parser", "Module", "header"]),
                 true,
                 false,
             ),
-            lean_calls::lean::parser::basic::leading_node(
+            slean_parser::safe::entries::leading_node(
                 name(&["Lean", "Parser", "Module", "header"]),
                 Nat::small(1024),
-                lean_calls::lean::parser::basic::andthen(
-                    lean_calls::lean::parser::extra::optional(
-                        lean_calls::lean::parser::basic::andthen(
-                            lean_calls::lean::parser::module::syntax::MODULE_TK
+                slean_parser::safe::entries::andthen(
+                    crate::extra::optional(slean_parser::safe::entries::andthen(
+                        lean_calls::lean::parser::module::syntax::MODULE_TK
+                            .get()
+                            .clone(),
+                        slean_parser::safe::entries::andthen(
+                            lean_calls::lean::parser::extra::PP_LINE.get().clone(),
+                            lean_calls::lean::parser::extra::PP_LINE.get().clone(),
+                        ),
+                    )),
+                    slean_parser::safe::entries::andthen(
+                        crate::extra::optional(slean_parser::safe::entries::andthen(
+                            lean_calls::lean::parser::module::syntax::PRELUDE
                                 .get()
                                 .clone(),
-                            lean_calls::lean::parser::basic::andthen(
-                                lean_calls::lean::parser::extra::PP_LINE.get().clone(),
-                                lean_calls::lean::parser::extra::PP_LINE.get().clone(),
-                            ),
-                        ),
-                    ),
-                    lean_calls::lean::parser::basic::andthen(
-                        lean_calls::lean::parser::extra::optional(
-                            lean_calls::lean::parser::basic::andthen(
-                                lean_calls::lean::parser::module::syntax::PRELUDE
+                            lean_calls::lean::parser::extra::PP_LINE.get().clone(),
+                        )),
+                        slean_parser::safe::entries::andthen(
+                            crate::extra::many(slean_parser::safe::entries::andthen(
+                                lean_calls::lean::parser::module::syntax::IMPORT
                                     .get()
                                     .clone(),
                                 lean_calls::lean::parser::extra::PP_LINE.get().clone(),
-                            ),
-                        ),
-                        lean_calls::lean::parser::basic::andthen(
-                            lean_calls::lean::parser::extra::many(
-                                lean_calls::lean::parser::basic::andthen(
-                                    lean_calls::lean::parser::module::syntax::IMPORT
-                                        .get()
-                                        .clone(),
-                                    lean_calls::lean::parser::extra::PP_LINE.get().clone(),
-                                ),
-                            ),
+                            )),
                             lean_calls::lean::parser::extra::PP_LINE.get().clone(),
                         ),
                     ),
@@ -112,19 +106,19 @@ pub fn module_header() -> Parser {
 
 /// `Lean.Parser.Module.all`
 pub fn module_all() -> Parser {
-    lean_calls::lean::parser::types::with_cache(
+    slean_parser::safe::entries::with_cache(
         name(&["Lean", "Parser", "Module", "all"]),
-        lean_calls::lean::parser::basic::with_antiquot(
-            lean_calls::lean::parser::basic::mk_antiquot(
+        slean_parser::safe::entries::with_antiquot(
+            slean_parser::safe::entries::mk_antiquot(
                 LString::new("all"),
                 name(&["Lean", "Parser", "Module", "all"]),
                 false,
                 false,
             ),
-            lean_calls::lean::parser::basic::leading_node(
+            slean_parser::safe::entries::leading_node(
                 name(&["Lean", "Parser", "Module", "all"]),
                 Nat::small(1024),
-                lean_calls::lean::parser::basic::symbol(LString::new("all")),
+                slean_parser::safe::entries::symbol(LString::new("all")),
             ),
         ),
     )
@@ -132,36 +126,34 @@ pub fn module_all() -> Parser {
 
 /// `Lean.Parser.Module.import`
 pub fn module_import() -> Parser {
-    lean_calls::lean::parser::types::with_cache(
+    slean_parser::safe::entries::with_cache(
         name(&["Lean", "Parser", "Module", "import"]),
-        lean_calls::lean::parser::basic::with_antiquot(
-            lean_calls::lean::parser::basic::mk_antiquot(
+        slean_parser::safe::entries::with_antiquot(
+            slean_parser::safe::entries::mk_antiquot(
                 LString::new("import"),
                 name(&["Lean", "Parser", "Module", "import"]),
                 true,
                 false,
             ),
-            lean_calls::lean::parser::basic::leading_node(
+            slean_parser::safe::entries::leading_node(
                 name(&["Lean", "Parser", "Module", "import"]),
                 Nat::small(1024),
-                lean_calls::lean::parser::basic::andthen(
-                    lean_calls::lean::parser::basic::atomic(
-                        lean_calls::lean::parser::basic::andthen(
-                            lean_calls::lean::parser::extra::optional(
-                                lean_calls::lean::parser::module::syntax::PUBLIC
-                                    .get()
-                                    .clone(),
-                            ),
-                            lean_calls::lean::parser::basic::andthen(
-                                lean_calls::lean::parser::extra::optional(
-                                    lean_calls::lean::parser::module::syntax::META.get().clone(),
-                                ),
-                                lean_calls::lean::parser::basic::symbol(LString::new("import ")),
-                            ),
+                slean_parser::safe::entries::andthen(
+                    slean_parser::safe::entries::atomic(slean_parser::safe::entries::andthen(
+                        crate::extra::optional(
+                            lean_calls::lean::parser::module::syntax::PUBLIC
+                                .get()
+                                .clone(),
                         ),
-                    ),
-                    lean_calls::lean::parser::basic::andthen(
-                        lean_calls::lean::parser::extra::optional(
+                        slean_parser::safe::entries::andthen(
+                            crate::extra::optional(
+                                lean_calls::lean::parser::module::syntax::META.get().clone(),
+                            ),
+                            slean_parser::safe::entries::symbol(LString::new("import ")),
+                        ),
+                    )),
+                    slean_parser::safe::entries::andthen(
+                        crate::extra::optional(
                             lean_calls::lean::parser::module::syntax::ALL.get().clone(),
                         ),
                         lean_calls::lean::parser::extra::IDENT_WITH_PARTIAL_TRAILING_DOT
@@ -176,19 +168,19 @@ pub fn module_import() -> Parser {
 
 /// `Lean.Parser.Module.prelude`
 pub fn module_prelude() -> Parser {
-    lean_calls::lean::parser::types::with_cache(
+    slean_parser::safe::entries::with_cache(
         name(&["Lean", "Parser", "Module", "prelude"]),
-        lean_calls::lean::parser::basic::with_antiquot(
-            lean_calls::lean::parser::basic::mk_antiquot(
+        slean_parser::safe::entries::with_antiquot(
+            slean_parser::safe::entries::mk_antiquot(
                 LString::new("prelude"),
                 name(&["Lean", "Parser", "Module", "prelude"]),
                 true,
                 false,
             ),
-            lean_calls::lean::parser::basic::leading_node(
+            slean_parser::safe::entries::leading_node(
                 name(&["Lean", "Parser", "Module", "prelude"]),
                 Nat::small(1024),
-                lean_calls::lean::parser::basic::symbol(LString::new("prelude")),
+                slean_parser::safe::entries::symbol(LString::new("prelude")),
             ),
         ),
     )
@@ -196,19 +188,19 @@ pub fn module_prelude() -> Parser {
 
 /// `Lean.Parser.Module.meta`
 pub fn module_meta() -> Parser {
-    lean_calls::lean::parser::types::with_cache(
+    slean_parser::safe::entries::with_cache(
         name(&["Lean", "Parser", "Module", "meta"]),
-        lean_calls::lean::parser::basic::with_antiquot(
-            lean_calls::lean::parser::basic::mk_antiquot(
+        slean_parser::safe::entries::with_antiquot(
+            slean_parser::safe::entries::mk_antiquot(
                 LString::new("meta"),
                 name(&["Lean", "Parser", "Module", "meta"]),
                 false,
                 false,
             ),
-            lean_calls::lean::parser::basic::leading_node(
+            slean_parser::safe::entries::leading_node(
                 name(&["Lean", "Parser", "Module", "meta"]),
                 Nat::small(1024),
-                lean_calls::lean::parser::basic::symbol(LString::new("meta")),
+                slean_parser::safe::entries::symbol(LString::new("meta")),
             ),
         ),
     )
@@ -216,31 +208,29 @@ pub fn module_meta() -> Parser {
 
 /// `Lean.Parser.Module.module`
 pub fn module_module() -> Parser {
-    lean_calls::lean::parser::types::with_cache(
+    slean_parser::safe::entries::with_cache(
         name(&["Lean", "Parser", "Module", "module"]),
-        lean_calls::lean::parser::basic::with_antiquot(
-            lean_calls::lean::parser::basic::mk_antiquot(
+        slean_parser::safe::entries::with_antiquot(
+            slean_parser::safe::entries::mk_antiquot(
                 LString::new("module"),
                 name(&["Lean", "Parser", "Module", "module"]),
                 true,
                 false,
             ),
-            lean_calls::lean::parser::basic::leading_node(
+            slean_parser::safe::entries::leading_node(
                 name(&["Lean", "Parser", "Module", "module"]),
                 Nat::small(1024),
-                lean_calls::lean::parser::basic::andthen(
+                slean_parser::safe::entries::andthen(
                     lean_calls::lean::parser::module::syntax::HEADER
                         .get()
                         .clone(),
-                    lean_calls::lean::parser::extra::many(
-                        lean_calls::lean::parser::basic::andthen(
-                            lean_calls::lean::parser::extension::command_parser(Nat::small(0)),
-                            lean_calls::lean::parser::basic::andthen(
-                                lean_calls::lean::parser::extra::PP_LINE.get().clone(),
-                                lean_calls::lean::parser::extra::PP_LINE.get().clone(),
-                            ),
+                    crate::extra::many(slean_parser::safe::entries::andthen(
+                        slean_parser::safe::extension::wrap_entries::command_parser(Nat::small(0)),
+                        slean_parser::safe::entries::andthen(
+                            lean_calls::lean::parser::extra::PP_LINE.get().clone(),
+                            lean_calls::lean::parser::extra::PP_LINE.get().clone(),
                         ),
-                    ),
+                    )),
                 ),
             ),
         ),

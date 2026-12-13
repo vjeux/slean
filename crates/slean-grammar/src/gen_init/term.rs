@@ -84,7 +84,7 @@ lean_obj::import! {
 
 /// `_private.Lean.Parser.Term.0.Lean.Parser.initFn._@.Lean.Parser.Term.1815602713._hygCtx._hyg.8`
 pub fn init_fn_1815602713_8() -> Result<(), lean_types::init::system::io_error::Error> {
-    lean_calls::lean::parser::extension::register_alias(
+    slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("letDecl")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("Term"), P::S("letDecl")]),
         AliasValue::r#const(lean_calls::lean::parser::term::LET_DECL.get().clone()),
@@ -100,15 +100,15 @@ pub fn init_fn_1815602713_8() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    lean_calls::lean::pretty_printer::formatter::register_alias(
+    slean_pp::formatter::entries7::register_alias(
         name(&[P::S("letDecl")]),
         AliasValue::r#const(lean_parser_term_let_decl_formatter_closure().into_obj()),
     )?;
-    lean_calls::lean::pretty_printer::parenthesizer::register_alias(
+    slean_pp::parenthesizer::entries6::register_alias(
         name(&[P::S("letDecl")]),
         AliasValue::r#const(lean_parser_term_let_decl_parenthesizer_closure().into_obj()),
     )?;
-    lean_calls::lean::parser::extension::register_alias(
+    slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("letConfig")]),
         name(&[
             P::S("Lean"),
@@ -129,15 +129,15 @@ pub fn init_fn_1815602713_8() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    lean_calls::lean::pretty_printer::formatter::register_alias(
+    slean_pp::formatter::entries7::register_alias(
         name(&[P::S("letConfig")]),
         AliasValue::r#const(lean_parser_term_let_config_formatter_closure().into_obj()),
     )?;
-    lean_calls::lean::pretty_printer::parenthesizer::register_alias(
+    slean_pp::parenthesizer::entries6::register_alias(
         name(&[P::S("letConfig")]),
         AliasValue::r#const(lean_parser_term_let_config_parenthesizer_closure().into_obj()),
     )?;
-    lean_calls::lean::parser::extension::register_alias(
+    slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("sufficesDecl")]),
         name(&[
             P::S("Lean"),
@@ -158,15 +158,15 @@ pub fn init_fn_1815602713_8() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    lean_calls::lean::pretty_printer::formatter::register_alias(
+    slean_pp::formatter::entries7::register_alias(
         name(&[P::S("sufficesDecl")]),
         AliasValue::r#const(lean_parser_term_suffices_decl_formatter_closure().into_obj()),
     )?;
-    lean_calls::lean::pretty_printer::parenthesizer::register_alias(
+    slean_pp::parenthesizer::entries6::register_alias(
         name(&[P::S("sufficesDecl")]),
         AliasValue::r#const(lean_parser_term_suffices_decl_parenthesizer_closure().into_obj()),
     )?;
-    lean_calls::lean::parser::extension::register_alias(
+    slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("letRecDecls")]),
         name(&[
             P::S("Lean"),
@@ -187,15 +187,15 @@ pub fn init_fn_1815602713_8() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    lean_calls::lean::pretty_printer::formatter::register_alias(
+    slean_pp::formatter::entries7::register_alias(
         name(&[P::S("letRecDecls")]),
         AliasValue::r#const(lean_parser_term_let_rec_decls_formatter_closure().into_obj()),
     )?;
-    lean_calls::lean::pretty_printer::parenthesizer::register_alias(
+    slean_pp::parenthesizer::entries6::register_alias(
         name(&[P::S("letRecDecls")]),
         AliasValue::r#const(lean_parser_term_let_rec_decls_parenthesizer_closure().into_obj()),
     )?;
-    lean_calls::lean::parser::extension::register_alias(
+    slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("hole")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("Term"), P::S("hole")]),
         AliasValue::r#const(lean_calls::lean::parser::term::basic::HOLE.get().clone()),
@@ -211,15 +211,15 @@ pub fn init_fn_1815602713_8() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    lean_calls::lean::pretty_printer::formatter::register_alias(
+    slean_pp::formatter::entries7::register_alias(
         name(&[P::S("hole")]),
         AliasValue::r#const(lean_parser_term_hole_formatter_closure().into_obj()),
     )?;
-    lean_calls::lean::pretty_printer::parenthesizer::register_alias(
+    slean_pp::parenthesizer::entries6::register_alias(
         name(&[P::S("hole")]),
         AliasValue::r#const(lean_parser_term_hole_parenthesizer_closure().into_obj()),
     )?;
-    lean_calls::lean::parser::extension::register_alias(
+    slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("syntheticHole")]),
         name(&[
             P::S("Lean"),
@@ -244,15 +244,15 @@ pub fn init_fn_1815602713_8() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    lean_calls::lean::pretty_printer::formatter::register_alias(
+    slean_pp::formatter::entries7::register_alias(
         name(&[P::S("syntheticHole")]),
         AliasValue::r#const(lean_parser_term_synthetic_hole_formatter_closure().into_obj()),
     )?;
-    lean_calls::lean::pretty_printer::parenthesizer::register_alias(
+    slean_pp::parenthesizer::entries6::register_alias(
         name(&[P::S("syntheticHole")]),
         AliasValue::r#const(lean_parser_term_synthetic_hole_parenthesizer_closure().into_obj()),
     )?;
-    lean_calls::lean::parser::extension::register_alias(
+    slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("matchDiscr")]),
         name(&[
             P::S("Lean"),
@@ -273,15 +273,15 @@ pub fn init_fn_1815602713_8() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    lean_calls::lean::pretty_printer::formatter::register_alias(
+    slean_pp::formatter::entries7::register_alias(
         name(&[P::S("matchDiscr")]),
         AliasValue::r#const(lean_parser_term_match_discr_formatter_closure().into_obj()),
     )?;
-    lean_calls::lean::pretty_printer::parenthesizer::register_alias(
+    slean_pp::parenthesizer::entries6::register_alias(
         name(&[P::S("matchDiscr")]),
         AliasValue::r#const(lean_parser_term_match_discr_parenthesizer_closure().into_obj()),
     )?;
-    lean_calls::lean::parser::extension::register_alias(
+    slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("bracketedBinder")]),
         name(&[
             P::S("Lean"),
@@ -289,9 +289,7 @@ pub fn init_fn_1815602713_8() -> Result<(), lean_types::init::system::io_error::
             P::S("Term"),
             P::S("bracketedBinder"),
         ]),
-        AliasValue::r#const(lean_calls::lean::parser::term::basic::bracketed_binder(
-            false,
-        )),
+        AliasValue::r#const(crate::term_basic::term_bracketed_binder(false)),
         lean_types::Option::some(name(&[
             P::S("Lean"),
             P::S("Parser"),
@@ -304,20 +302,20 @@ pub fn init_fn_1815602713_8() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    lean_calls::lean::pretty_printer::formatter::register_alias(
+    slean_pp::formatter::entries7::register_alias(
         name(&[P::S("bracketedBinder")]),
         AliasValue::r#const(
             lean_parser_term_bracketed_binder_formatter_closure(lean_obj::Obj::boxed(0)).into_obj(),
         ),
     )?;
-    lean_calls::lean::pretty_printer::parenthesizer::register_alias(
+    slean_pp::parenthesizer::entries6::register_alias(
         name(&[P::S("bracketedBinder")]),
         AliasValue::r#const(
             lean_parser_term_bracketed_binder_parenthesizer_closure(lean_obj::Obj::boxed(0))
                 .into_obj(),
         ),
     )?;
-    lean_calls::lean::parser::extension::register_alias(
+    slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("attrKind")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("Term"), P::S("attrKind")]),
         AliasValue::r#const(lean_calls::lean::parser::term::ATTR_KIND.get().clone()),
@@ -333,15 +331,15 @@ pub fn init_fn_1815602713_8() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    lean_calls::lean::pretty_printer::formatter::register_alias(
+    slean_pp::formatter::entries7::register_alias(
         name(&[P::S("attrKind")]),
         AliasValue::r#const(lean_parser_term_attr_kind_formatter_closure().into_obj()),
     )?;
-    lean_calls::lean::pretty_printer::parenthesizer::register_alias(
+    slean_pp::parenthesizer::entries6::register_alias(
         name(&[P::S("attrKind")]),
         AliasValue::r#const(lean_parser_term_attr_kind_parenthesizer_closure().into_obj()),
     )?;
-    lean_calls::lean::parser::extension::register_alias(
+    slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("optSemicolon")]),
         name(&[
             P::S("Lean"),
@@ -362,15 +360,15 @@ pub fn init_fn_1815602713_8() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    lean_calls::lean::pretty_printer::formatter::register_alias(
+    slean_pp::formatter::entries7::register_alias(
         name(&[P::S("optSemicolon")]),
         AliasValue::unary(lean_parser_term_opt_semicolon_formatter_closure().into_obj()),
     )?;
-    lean_calls::lean::pretty_printer::parenthesizer::register_alias(
+    slean_pp::parenthesizer::entries6::register_alias(
         name(&[P::S("optSemicolon")]),
         AliasValue::unary(lean_parser_term_opt_semicolon_parenthesizer_closure().into_obj()),
     )?;
-    lean_calls::lean::parser::extension::register_alias(
+    slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("structInstFields")]),
         name(&[
             P::S("Lean"),
@@ -391,15 +389,15 @@ pub fn init_fn_1815602713_8() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    lean_calls::lean::pretty_printer::formatter::register_alias(
+    slean_pp::formatter::entries7::register_alias(
         name(&[P::S("structInstFields")]),
         AliasValue::unary(lean_parser_term_struct_inst_fields_formatter_closure().into_obj()),
     )?;
-    lean_calls::lean::pretty_printer::parenthesizer::register_alias(
+    slean_pp::parenthesizer::entries6::register_alias(
         name(&[P::S("structInstFields")]),
         AliasValue::unary(lean_parser_term_struct_inst_fields_parenthesizer_closure().into_obj()),
     )?;
-    lean_calls::lean::parser::extension::register_alias(
+    slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("optConfig")]),
         name(&[
             P::S("Lean"),
@@ -420,11 +418,11 @@ pub fn init_fn_1815602713_8() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    lean_calls::lean::pretty_printer::formatter::register_alias(
+    slean_pp::formatter::entries7::register_alias(
         name(&[P::S("optConfig")]),
         AliasValue::r#const(lean_parser_term_opt_config_formatter_closure().into_obj()),
     )?;
-    lean_calls::lean::pretty_printer::parenthesizer::register_alias(
+    slean_pp::parenthesizer::entries6::register_alias(
         name(&[P::S("optConfig")]),
         AliasValue::r#const(lean_parser_term_opt_config_parenthesizer_closure().into_obj()),
     )?;

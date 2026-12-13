@@ -26,26 +26,24 @@ fn name(parts: &[&str]) -> Name {
     selection = "44:27-44:37"
 )]
 pub fn attr_instance() -> Parser {
-    lean_calls::lean::parser::types::with_cache(
+    slean_parser::safe::entries::with_cache(
         name(&["Lean", "Parser", "Attr", "instance"]),
-        lean_calls::lean::parser::basic::with_antiquot(
-            lean_calls::lean::parser::basic::mk_antiquot(
+        slean_parser::safe::entries::with_antiquot(
+            slean_parser::safe::entries::mk_antiquot(
                 LString::new("instance"),
                 name(&["Lean", "Parser", "Attr", "instance"]),
                 true,
                 false,
             ),
-            lean_calls::lean::parser::basic::leading_node(
+            slean_parser::safe::entries::leading_node(
                 name(&["Lean", "Parser", "Attr", "instance"]),
                 Nat::small(1024),
-                lean_calls::lean::parser::basic::andthen(
-                    lean_calls::lean::parser::basic::symbol(LString::new("instance")),
-                    lean_calls::lean::parser::extra::optional(
-                        lean_calls::lean::parser::basic::andthen(
-                            lean_calls::lean::parser::extra::PP_SPACE.get().clone(),
-                            priority_parser(Nat::small(0)),
-                        ),
-                    ),
+                slean_parser::safe::entries::andthen(
+                    slean_parser::safe::entries::symbol(LString::new("instance")),
+                    crate::extra::optional(slean_parser::safe::entries::andthen(
+                        lean_calls::lean::parser::extra::PP_SPACE.get().clone(),
+                        priority_parser(Nat::small(0)),
+                    )),
                 ),
             ),
         ),
@@ -54,7 +52,7 @@ pub fn attr_instance() -> Parser {
 
 /// `Lean.Parser.attrParser`
 pub fn attr_parser(rbp: Nat) -> Parser {
-    lean_calls::lean::parser::basic::category_parser(name(&["attr"]), rbp.clone())
+    slean_parser::safe::entries::category_parser(name(&["attr"]), rbp.clone())
 }
 
 /// `Lean.Parser.Attr.default_instance`
@@ -66,29 +64,27 @@ pub fn attr_parser(rbp: Nat) -> Parser {
     selection = "45:27-45:43"
 )]
 pub fn attr_default_instance() -> Parser {
-    lean_calls::lean::parser::types::with_cache(
+    slean_parser::safe::entries::with_cache(
         name(&["Lean", "Parser", "Attr", "default_instance"]),
-        lean_calls::lean::parser::basic::with_antiquot(
-            lean_calls::lean::parser::basic::mk_antiquot(
+        slean_parser::safe::entries::with_antiquot(
+            slean_parser::safe::entries::mk_antiquot(
                 LString::new("default_instance"),
                 name(&["Lean", "Parser", "Attr", "default_instance"]),
                 true,
                 false,
             ),
-            lean_calls::lean::parser::basic::leading_node(
+            slean_parser::safe::entries::leading_node(
                 name(&["Lean", "Parser", "Attr", "default_instance"]),
                 Nat::small(1024),
-                lean_calls::lean::parser::basic::andthen(
-                    lean_calls::lean::parser::basic::non_reserved_symbol(
+                slean_parser::safe::entries::andthen(
+                    slean_parser::safe::entries::non_reserved_symbol(
                         LString::new("default_instance"),
                         false,
                     ),
-                    lean_calls::lean::parser::extra::optional(
-                        lean_calls::lean::parser::basic::andthen(
-                            lean_calls::lean::parser::extra::PP_SPACE.get().clone(),
-                            priority_parser(Nat::small(0)),
-                        ),
-                    ),
+                    crate::extra::optional(slean_parser::safe::entries::andthen(
+                        lean_calls::lean::parser::extra::PP_SPACE.get().clone(),
+                        priority_parser(Nat::small(0)),
+                    )),
                 ),
             ),
         ),
@@ -104,32 +100,30 @@ pub fn attr_default_instance() -> Parser {
     selection = "46:27-46:39"
 )]
 pub fn attr_specialize() -> Parser {
-    lean_calls::lean::parser::types::with_cache(
+    slean_parser::safe::entries::with_cache(
         name(&["Lean", "Parser", "Attr", "specialize"]),
-        lean_calls::lean::parser::basic::with_antiquot(
-            lean_calls::lean::parser::basic::mk_antiquot(
+        slean_parser::safe::entries::with_antiquot(
+            slean_parser::safe::entries::mk_antiquot(
                 LString::new("specialize"),
                 name(&["Lean", "Parser", "Attr", "specialize"]),
                 true,
                 false,
             ),
-            lean_calls::lean::parser::basic::leading_node(
+            slean_parser::safe::entries::leading_node(
                 name(&["Lean", "Parser", "Attr", "specialize"]),
                 Nat::small(1024),
-                lean_calls::lean::parser::basic::andthen(
-                    lean_calls::lean::parser::basic::non_reserved_symbol(
+                slean_parser::safe::entries::andthen(
+                    slean_parser::safe::entries::non_reserved_symbol(
                         LString::new("specialize"),
                         false,
                     ),
-                    lean_calls::lean::parser::extra::many(
-                        lean_calls::lean::parser::basic::andthen(
-                            lean_calls::lean::parser::extra::PP_SPACE.get().clone(),
-                            lean_calls::lean::parser::basic::orelse(
-                                lean_calls::lean::parser::extra::IDENT.get().clone(),
-                                lean_calls::lean::parser::extra::NUM_LIT.get().clone(),
-                            ),
+                    crate::extra::many(slean_parser::safe::entries::andthen(
+                        lean_calls::lean::parser::extra::PP_SPACE.get().clone(),
+                        slean_parser::safe::entries::orelse(
+                            lean_calls::lean::parser::extra::IDENT.get().clone(),
+                            lean_calls::lean::parser::extra::NUM_LIT.get().clone(),
                         ),
-                    ),
+                    )),
                 ),
             ),
         ),
@@ -138,7 +132,7 @@ pub fn attr_specialize() -> Parser {
 
 /// `Lean.Parser.priorityParser`
 pub fn priority_parser(rbp: Nat) -> Parser {
-    lean_calls::lean::parser::basic::category_parser(name(&["prio"]), rbp.clone())
+    slean_parser::safe::entries::category_parser(name(&["prio"]), rbp.clone())
 }
 
 /// `Lean.Parser.Attr.simple`
@@ -150,29 +144,27 @@ pub fn priority_parser(rbp: Nat) -> Parser {
     selection = "36:27-36:33"
 )]
 pub fn attr_simple() -> Parser {
-    lean_calls::lean::parser::types::with_cache(
+    slean_parser::safe::entries::with_cache(
         name(&["Lean", "Parser", "Attr", "simple"]),
-        lean_calls::lean::parser::basic::with_antiquot(
-            lean_calls::lean::parser::basic::mk_antiquot(
+        slean_parser::safe::entries::with_antiquot(
+            slean_parser::safe::entries::mk_antiquot(
                 LString::new("simple"),
                 name(&["Lean", "Parser", "Attr", "simple"]),
                 true,
                 false,
             ),
-            lean_calls::lean::parser::basic::leading_node(
+            slean_parser::safe::entries::leading_node(
                 name(&["Lean", "Parser", "Attr", "simple"]),
                 Nat::small(1024),
-                lean_calls::lean::parser::basic::andthen(
+                slean_parser::safe::entries::andthen(
                     lean_calls::lean::parser::extra::IDENT.get().clone(),
-                    lean_calls::lean::parser::extra::optional(
-                        lean_calls::lean::parser::basic::andthen(
-                            lean_calls::lean::parser::extra::PP_SPACE.get().clone(),
-                            lean_calls::lean::parser::basic::orelse(
-                                priority_parser(Nat::small(0)),
-                                lean_calls::lean::parser::extra::IDENT.get().clone(),
-                            ),
+                    crate::extra::optional(slean_parser::safe::entries::andthen(
+                        lean_calls::lean::parser::extra::PP_SPACE.get().clone(),
+                        slean_parser::safe::entries::orelse(
+                            priority_parser(Nat::small(0)),
+                            lean_calls::lean::parser::extra::IDENT.get().clone(),
                         ),
-                    ),
+                    )),
                 ),
             ),
         ),
@@ -188,20 +180,20 @@ pub fn attr_simple() -> Parser {
     selection = "39:27-39:35"
 )]
 pub fn attr_export() -> Parser {
-    lean_calls::lean::parser::types::with_cache(
+    slean_parser::safe::entries::with_cache(
         name(&["Lean", "Parser", "Attr", "export"]),
-        lean_calls::lean::parser::basic::with_antiquot(
-            lean_calls::lean::parser::basic::mk_antiquot(
+        slean_parser::safe::entries::with_antiquot(
+            slean_parser::safe::entries::mk_antiquot(
                 LString::new("export"),
                 name(&["Lean", "Parser", "Attr", "export"]),
                 true,
                 false,
             ),
-            lean_calls::lean::parser::basic::leading_node(
+            slean_parser::safe::entries::leading_node(
                 name(&["Lean", "Parser", "Attr", "export"]),
                 Nat::small(1024),
-                lean_calls::lean::parser::basic::andthen(
-                    lean_calls::lean::parser::basic::symbol(LString::new("export ")),
+                slean_parser::safe::entries::andthen(
+                    slean_parser::safe::entries::symbol(LString::new("export ")),
                     lean_calls::lean::parser::extra::IDENT.get().clone(),
                 ),
             ),
@@ -218,29 +210,24 @@ pub fn attr_export() -> Parser {
     selection = "50:27-50:33"
 )]
 pub fn attr_extern() -> Parser {
-    lean_calls::lean::parser::types::with_cache(
+    slean_parser::safe::entries::with_cache(
         name(&["Lean", "Parser", "Attr", "extern"]),
-        lean_calls::lean::parser::basic::with_antiquot(
-            lean_calls::lean::parser::basic::mk_antiquot(
+        slean_parser::safe::entries::with_antiquot(
+            slean_parser::safe::entries::mk_antiquot(
                 LString::new("extern"),
                 name(&["Lean", "Parser", "Attr", "extern"]),
                 true,
                 false,
             ),
-            lean_calls::lean::parser::basic::leading_node(
+            slean_parser::safe::entries::leading_node(
                 name(&["Lean", "Parser", "Attr", "extern"]),
                 Nat::small(1024),
-                lean_calls::lean::parser::basic::andthen(
-                    lean_calls::lean::parser::basic::non_reserved_symbol(
-                        LString::new("extern"),
-                        false,
-                    ),
-                    lean_calls::lean::parser::extra::many(
-                        lean_calls::lean::parser::basic::andthen(
-                            lean_calls::lean::parser::extra::PP_SPACE.get().clone(),
-                            lean_calls::lean::parser::attr::EXTERN_ENTRY.get().clone(),
-                        ),
-                    ),
+                slean_parser::safe::entries::andthen(
+                    slean_parser::safe::entries::non_reserved_symbol(LString::new("extern"), false),
+                    crate::extra::many(slean_parser::safe::entries::andthen(
+                        lean_calls::lean::parser::extra::PP_SPACE.get().clone(),
+                        lean_calls::lean::parser::attr::EXTERN_ENTRY.get().clone(),
+                    )),
                 ),
             ),
         ),
@@ -256,20 +243,20 @@ pub fn attr_extern() -> Parser {
     selection = "38:27-38:34"
 )]
 pub fn attr_macro() -> Parser {
-    lean_calls::lean::parser::types::with_cache(
+    slean_parser::safe::entries::with_cache(
         name(&["Lean", "Parser", "Attr", "macro"]),
-        lean_calls::lean::parser::basic::with_antiquot(
-            lean_calls::lean::parser::basic::mk_antiquot(
+        slean_parser::safe::entries::with_antiquot(
+            slean_parser::safe::entries::mk_antiquot(
                 LString::new("macro"),
                 name(&["Lean", "Parser", "Attr", "macro"]),
                 true,
                 false,
             ),
-            lean_calls::lean::parser::basic::leading_node(
+            slean_parser::safe::entries::leading_node(
                 name(&["Lean", "Parser", "Attr", "macro"]),
                 Nat::small(1024),
-                lean_calls::lean::parser::basic::andthen(
-                    lean_calls::lean::parser::basic::symbol(LString::new("macro ")),
+                slean_parser::safe::entries::andthen(
+                    slean_parser::safe::entries::symbol(LString::new("macro ")),
                     lean_calls::lean::parser::extra::IDENT.get().clone(),
                 ),
             ),
@@ -289,26 +276,24 @@ pub fn attr_macro() -> Parser {
     selection = "68:27-68:39"
 )]
 pub fn attr_tactic_tag() -> Parser {
-    lean_calls::lean::parser::types::with_cache(
+    slean_parser::safe::entries::with_cache(
         name(&["Lean", "Parser", "Attr", "tactic_tag"]),
-        lean_calls::lean::parser::basic::with_antiquot(
-            lean_calls::lean::parser::basic::mk_antiquot(
+        slean_parser::safe::entries::with_antiquot(
+            slean_parser::safe::entries::mk_antiquot(
                 LString::new("tactic_tag"),
                 name(&["Lean", "Parser", "Attr", "tactic_tag"]),
                 true,
                 false,
             ),
-            lean_calls::lean::parser::basic::leading_node(
+            slean_parser::safe::entries::leading_node(
                 name(&["Lean", "Parser", "Attr", "tactic_tag"]),
                 Nat::small(1024),
-                lean_calls::lean::parser::basic::andthen(
-                    lean_calls::lean::parser::basic::symbol(LString::new("tactic_tag")),
-                    lean_calls::lean::parser::extra::many1(
-                        lean_calls::lean::parser::basic::andthen(
-                            lean_calls::lean::parser::extra::PP_SPACE.get().clone(),
-                            lean_calls::lean::parser::extra::IDENT.get().clone(),
-                        ),
-                    ),
+                slean_parser::safe::entries::andthen(
+                    slean_parser::safe::entries::symbol(LString::new("tactic_tag")),
+                    crate::extra::many1(slean_parser::safe::entries::andthen(
+                        lean_calls::lean::parser::extra::PP_SPACE.get().clone(),
+                        lean_calls::lean::parser::extra::IDENT.get().clone(),
+                    )),
                 ),
             ),
         ),
@@ -317,32 +302,28 @@ pub fn attr_tactic_tag() -> Parser {
 
 /// `Lean.Parser.Attr.externEntry`
 pub fn attr_extern_entry() -> Parser {
-    lean_calls::lean::parser::types::with_cache(
+    slean_parser::safe::entries::with_cache(
         name(&["Lean", "Parser", "Attr", "externEntry"]),
-        lean_calls::lean::parser::basic::with_antiquot(
-            lean_calls::lean::parser::basic::mk_antiquot(
+        slean_parser::safe::entries::with_antiquot(
+            slean_parser::safe::entries::mk_antiquot(
                 LString::new("externEntry"),
                 name(&["Lean", "Parser", "Attr", "externEntry"]),
                 true,
                 false,
             ),
-            lean_calls::lean::parser::basic::leading_node(
+            slean_parser::safe::entries::leading_node(
                 name(&["Lean", "Parser", "Attr", "externEntry"]),
                 Nat::small(1024),
-                lean_calls::lean::parser::basic::andthen(
-                    lean_calls::lean::parser::extra::optional(
-                        lean_calls::lean::parser::basic::andthen(
-                            lean_calls::lean::parser::extra::IDENT.get().clone(),
-                            lean_calls::lean::parser::extra::PP_SPACE.get().clone(),
-                        ),
-                    ),
-                    lean_calls::lean::parser::basic::andthen(
-                        lean_calls::lean::parser::extra::optional(
-                            lean_calls::lean::parser::basic::non_reserved_symbol(
-                                LString::new("inline "),
-                                false,
-                            ),
-                        ),
+                slean_parser::safe::entries::andthen(
+                    crate::extra::optional(slean_parser::safe::entries::andthen(
+                        lean_calls::lean::parser::extra::IDENT.get().clone(),
+                        lean_calls::lean::parser::extra::PP_SPACE.get().clone(),
+                    )),
+                    slean_parser::safe::entries::andthen(
+                        crate::extra::optional(slean_parser::safe::entries::non_reserved_symbol(
+                            LString::new("inline "),
+                            false,
+                        )),
                         lean_calls::lean::parser::extra::STR_LIT.get().clone(),
                     ),
                 ),
@@ -360,19 +341,19 @@ pub fn attr_extern_entry() -> Parser {
     selection = "43:27-43:34"
 )]
 pub fn attr_class() -> Parser {
-    lean_calls::lean::parser::types::with_cache(
+    slean_parser::safe::entries::with_cache(
         name(&["Lean", "Parser", "Attr", "class"]),
-        lean_calls::lean::parser::basic::with_antiquot(
-            lean_calls::lean::parser::basic::mk_antiquot(
+        slean_parser::safe::entries::with_antiquot(
+            slean_parser::safe::entries::mk_antiquot(
                 LString::new("class"),
                 name(&["Lean", "Parser", "Attr", "class"]),
                 true,
                 false,
             ),
-            lean_calls::lean::parser::basic::leading_node(
+            slean_parser::safe::entries::leading_node(
                 name(&["Lean", "Parser", "Attr", "class"]),
                 Nat::small(1024),
-                lean_calls::lean::parser::basic::symbol(LString::new("class")),
+                slean_parser::safe::entries::symbol(LString::new("class")),
             ),
         ),
     )
@@ -393,23 +374,23 @@ pub fn attr_class() -> Parser {
     doc
 )]
 pub fn attr_tactic_name() -> Parser {
-    lean_calls::lean::parser::types::with_cache(
+    slean_parser::safe::entries::with_cache(
         name(&["Lean", "Parser", "Attr", "tactic_name"]),
-        lean_calls::lean::parser::basic::with_antiquot(
-            lean_calls::lean::parser::basic::mk_antiquot(
+        slean_parser::safe::entries::with_antiquot(
+            slean_parser::safe::entries::mk_antiquot(
                 LString::new("tactic_name"),
                 name(&["Lean", "Parser", "Attr", "tactic_name"]),
                 true,
                 false,
             ),
-            lean_calls::lean::parser::basic::leading_node(
+            slean_parser::safe::entries::leading_node(
                 name(&["Lean", "Parser", "Attr", "tactic_name"]),
                 Nat::small(1024),
-                lean_calls::lean::parser::basic::andthen(
-                    lean_calls::lean::parser::basic::symbol(LString::new("tactic_name")),
-                    lean_calls::lean::parser::basic::andthen(
+                slean_parser::safe::entries::andthen(
+                    slean_parser::safe::entries::symbol(LString::new("tactic_name")),
+                    slean_parser::safe::entries::andthen(
                         lean_calls::lean::parser::extra::PP_SPACE.get().clone(),
-                        lean_calls::lean::parser::basic::orelse(
+                        slean_parser::safe::entries::orelse(
                             lean_calls::lean::parser::extra::IDENT.get().clone(),
                             lean_calls::lean::parser::extra::STR_LIT.get().clone(),
                         ),
@@ -429,20 +410,20 @@ pub fn attr_tactic_name() -> Parser {
     selection = "42:27-42:35"
 )]
 pub fn attr_recursor() -> Parser {
-    lean_calls::lean::parser::types::with_cache(
+    slean_parser::safe::entries::with_cache(
         name(&["Lean", "Parser", "Attr", "recursor"]),
-        lean_calls::lean::parser::basic::with_antiquot(
-            lean_calls::lean::parser::basic::mk_antiquot(
+        slean_parser::safe::entries::with_antiquot(
+            slean_parser::safe::entries::mk_antiquot(
                 LString::new("recursor"),
                 name(&["Lean", "Parser", "Attr", "recursor"]),
                 true,
                 false,
             ),
-            lean_calls::lean::parser::basic::leading_node(
+            slean_parser::safe::entries::leading_node(
                 name(&["Lean", "Parser", "Attr", "recursor"]),
                 Nat::small(1024),
-                lean_calls::lean::parser::basic::andthen(
-                    lean_calls::lean::parser::basic::non_reserved_symbol(
+                slean_parser::safe::entries::andthen(
+                    slean_parser::safe::entries::non_reserved_symbol(
                         LString::new("recursor "),
                         false,
                     ),
@@ -467,21 +448,21 @@ pub fn attr_recursor() -> Parser {
     selection = "60:27-60:39"
 )]
 pub fn attr_tactic_alt() -> Parser {
-    lean_calls::lean::parser::types::with_cache(
+    slean_parser::safe::entries::with_cache(
         name(&["Lean", "Parser", "Attr", "tactic_alt"]),
-        lean_calls::lean::parser::basic::with_antiquot(
-            lean_calls::lean::parser::basic::mk_antiquot(
+        slean_parser::safe::entries::with_antiquot(
+            slean_parser::safe::entries::mk_antiquot(
                 LString::new("tactic_alt"),
                 name(&["Lean", "Parser", "Attr", "tactic_alt"]),
                 true,
                 false,
             ),
-            lean_calls::lean::parser::basic::leading_node(
+            slean_parser::safe::entries::leading_node(
                 name(&["Lean", "Parser", "Attr", "tactic_alt"]),
                 Nat::small(1024),
-                lean_calls::lean::parser::basic::andthen(
-                    lean_calls::lean::parser::basic::symbol(LString::new("tactic_alt")),
-                    lean_calls::lean::parser::basic::andthen(
+                slean_parser::safe::entries::andthen(
+                    slean_parser::safe::entries::symbol(LString::new("tactic_alt")),
+                    slean_parser::safe::entries::andthen(
                         lean_calls::lean::parser::extra::PP_SPACE.get().clone(),
                         lean_calls::lean::parser::extra::IDENT.get().clone(),
                     ),
@@ -500,8 +481,8 @@ pub fn attr_tactic_alt() -> Parser {
     selection = "30:27-30:34"
 )]
 pub fn priority_num_prio() -> Parser {
-    lean_calls::lean::parser::basic::andthen(
-        lean_calls::lean::parser::basic::check_prec(
+    slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::check_prec(
             lean_calls::lean::parser::types::MAX_PREC.get().clone(),
         ),
         lean_calls::lean::parser::extra::NUM_LIT.get().clone(),

@@ -145,7 +145,7 @@ pub fn command_decl_id() -> Parser {
         ),
     );
     let body = pb::andthen(ident(), px::optional(univs));
-    lean_calls::lean::parser::types::with_cache(
+    slean_parser::safe::entries::with_cache(
         k.clone(),
         pb::with_antiquot(
             pb::mk_antiquot(s("declId"), k.clone(), true, false),
@@ -231,7 +231,7 @@ pub mod aux_lams {
     ) -> lean_obj::Obj {
         use lean_obj::Value as _;
         let s = lean_obj::closure::Closure::from_obj(collect_kinds).apply1(x);
-        lean_calls::lean::parser::types::insert(
+        slean_parser::safe::entries::syntax_node_kind_set_insert(
             lean_obj::Value::from_obj(s),
             lean_calls::lean::doc_string::syntax::PARSE_FAILURE_KIND
                 .get()

@@ -38,40 +38,40 @@ fn name(parts: &[&str]) -> Name {
     selection = "45:29-45:36"
 )]
 pub fn tactic_match() -> Parser {
-    lean_calls::lean::parser::types::with_cache(
+    slean_parser::safe::entries::with_cache(
         name(&["Lean", "Parser", "Tactic", "match"]),
-        lean_calls::lean::parser::basic::with_antiquot(
-            lean_calls::lean::parser::basic::mk_antiquot(
+        slean_parser::safe::entries::with_antiquot(
+            slean_parser::safe::entries::mk_antiquot(
                 LString::new("match"),
                 name(&["Lean", "Parser", "Tactic", "match"]),
                 true,
                 false,
             ),
-            lean_calls::lean::parser::basic::leading_node(
+            slean_parser::safe::entries::leading_node(
                 name(&["Lean", "Parser", "Tactic", "match"]),
                 lean_calls::lean::parser::types::LEAD_PREC.get().clone(),
-                lean_calls::lean::parser::basic::andthen(
-                    lean_calls::lean::parser::basic::symbol(LString::new("match ")),
-                    lean_calls::lean::parser::basic::andthen(
-                        lean_calls::lean::parser::extra::optional(
+                slean_parser::safe::entries::andthen(
+                    slean_parser::safe::entries::symbol(LString::new("match ")),
+                    slean_parser::safe::entries::andthen(
+                        crate::extra::optional(
                             lean_calls::lean::parser::term::GENERALIZING_PARAM
                                 .get()
                                 .clone(),
                         ),
-                        lean_calls::lean::parser::basic::andthen(
-                            lean_calls::lean::parser::extra::optional(
+                        slean_parser::safe::entries::andthen(
+                            crate::extra::optional(
                                 lean_calls::lean::parser::term::MOTIVE.get().clone(),
                             ),
-                            lean_calls::lean::parser::basic::andthen(
-                                lean_calls::lean::parser::basic::sep_by1(
+                            slean_parser::safe::entries::andthen(
+                                slean_parser::safe::entries::sep_by1(
                                     lean_calls::lean::parser::term::MATCH_DISCR.get().clone(),
                                     LString::new(", "),
-                                    lean_calls::lean::parser::basic::symbol(LString::new(", ")),
+                                    slean_parser::safe::entries::symbol(LString::new(", ")),
                                     false,
                                 ),
-                                lean_calls::lean::parser::basic::andthen(
-                                    lean_calls::lean::parser::basic::symbol(LString::new(" with ")),
-                                    lean_calls::lean::parser::extra::pp_dedent(
+                                slean_parser::safe::entries::andthen(
+                                    slean_parser::safe::entries::symbol(LString::new(" with ")),
+                                    crate::extra::pp_dedent_entry(
                                         &lean_calls::lean::parser::tactic::MATCH_ALTS.get().clone(),
                                     ),
                                 ),
@@ -86,9 +86,9 @@ pub fn tactic_match() -> Parser {
 
 /// `Lean.Parser.Tactic.matchRhs`
 pub fn tactic_match_rhs() -> Parser {
-    lean_calls::lean::parser::basic::orelse(
+    slean_parser::safe::entries::orelse(
         lean_calls::lean::parser::term::basic::HOLE.get().clone(),
-        lean_calls::lean::parser::basic::orelse(
+        slean_parser::safe::entries::orelse(
             lean_calls::lean::parser::term::basic::SYNTHETIC_HOLE
                 .get()
                 .clone(),
@@ -101,9 +101,7 @@ pub fn tactic_match_rhs() -> Parser {
 
 /// `Lean.Parser.Tactic.matchAlts`
 pub fn tactic_match_alts() -> Parser {
-    lean_calls::lean::parser::term::match_alts(
-        lean_calls::lean::parser::tactic::MATCH_RHS.get().clone(),
-    )
+    crate::term::term_match_alts(lean_calls::lean::parser::tactic::MATCH_RHS.get().clone())
 }
 
 /// `Lean.Parser.Tactic.nestedTactic`
@@ -130,27 +128,25 @@ pub fn tactic_nested_tactic() -> Parser {
     selection = "24:29-24:38"
 )]
 pub fn tactic_unknown() -> Parser {
-    lean_calls::lean::parser::types::with_cache(
+    slean_parser::safe::entries::with_cache(
         name(&["Lean", "Parser", "Tactic", "unknown"]),
-        lean_calls::lean::parser::basic::with_antiquot(
-            lean_calls::lean::parser::basic::mk_antiquot(
+        slean_parser::safe::entries::with_antiquot(
+            slean_parser::safe::entries::mk_antiquot(
                 LString::new("unknown"),
                 name(&["Lean", "Parser", "Tactic", "unknown"]),
                 true,
                 false,
             ),
-            lean_calls::lean::parser::basic::leading_node(
+            slean_parser::safe::entries::leading_node(
                 name(&["Lean", "Parser", "Tactic", "unknown"]),
                 Nat::small(1024),
-                lean_calls::lean::parser::basic::with_position(
-                    lean_calls::lean::parser::basic::andthen(
-                        lean_calls::lean::parser::extra::IDENT.get().clone(),
-                        lean_calls::lean::parser::basic::error_at_saved_pos(
-                            LString::new("unknown tactic"),
-                            true,
-                        ),
+                slean_parser::safe::entries::with_position(slean_parser::safe::entries::andthen(
+                    lean_calls::lean::parser::extra::IDENT.get().clone(),
+                    slean_parser::safe::entries::error_at_saved_pos(
+                        LString::new("unknown tactic"),
+                        true,
                     ),
-                ),
+                )),
             ),
         ),
     )
@@ -165,23 +161,20 @@ pub fn tactic_unknown() -> Parser {
     selection = "67:29-67:39"
 )]
 pub fn tactic_intro_match() -> Parser {
-    lean_calls::lean::parser::types::with_cache(
+    slean_parser::safe::entries::with_cache(
         name(&["Lean", "Parser", "Tactic", "introMatch"]),
-        lean_calls::lean::parser::basic::with_antiquot(
-            lean_calls::lean::parser::basic::mk_antiquot(
+        slean_parser::safe::entries::with_antiquot(
+            slean_parser::safe::entries::mk_antiquot(
                 LString::new("introMatch"),
                 name(&["Lean", "Parser", "Tactic", "introMatch"]),
                 true,
                 false,
             ),
-            lean_calls::lean::parser::basic::leading_node(
+            slean_parser::safe::entries::leading_node(
                 name(&["Lean", "Parser", "Tactic", "introMatch"]),
                 Nat::small(1024),
-                lean_calls::lean::parser::basic::andthen(
-                    lean_calls::lean::parser::basic::non_reserved_symbol(
-                        LString::new("intro"),
-                        false,
-                    ),
+                slean_parser::safe::entries::andthen(
+                    slean_parser::safe::entries::non_reserved_symbol(LString::new("intro"), false),
                     lean_calls::lean::parser::tactic::MATCH_ALTS.get().clone(),
                 ),
             ),

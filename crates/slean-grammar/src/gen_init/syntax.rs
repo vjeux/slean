@@ -52,7 +52,7 @@ pub fn init_fn_3213497322_2() -> Result<(), lean_types::init::system::io_error::
             P::N(2),
         ]),
     )?;
-    lean_calls::lean::parser::extension::register_builtin_dynamic_parser_attribute(
+    slean_parser::safe::extension::register_builtin_dynamic_parser_attribute(
         name(&[P::S("stx_parser")]),
         name(&[P::S("stx")]),
         name(&[
@@ -102,7 +102,7 @@ pub fn init_fn_1451715088_2() -> Result<(), lean_types::init::system::io_error::
             P::N(2),
         ]),
     )?;
-    lean_calls::lean::parser::extension::register_builtin_dynamic_parser_attribute(
+    slean_parser::safe::extension::register_builtin_dynamic_parser_attribute(
         name(&[P::S("prec_parser")]),
         name(&[P::S("prec")]),
         name(&[

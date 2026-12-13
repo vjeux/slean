@@ -77,14 +77,14 @@ pub fn pp_allow_ungrouped() -> Parser {
 
 /// `Lean.Parser.identWithPartialTrailingDot`
 pub fn ident_with_partial_trailing_dot() -> Parser {
-    lean_calls::lean::parser::basic::andthen(
+    slean_parser::safe::entries::andthen(
         lean_calls::lean::parser::extra::IDENT.get().clone(),
-        optional(lean_calls::lean::parser::basic::andthen(
-            lean_calls::lean::parser::basic::check_no_ws_before(LString::new("no space before")),
-            lean_calls::lean::parser::basic::andthen(
-                lean_calls::lean::parser::basic::symbol(LString::new(".")),
-                lean_calls::lean::parser::basic::andthen(
-                    lean_calls::lean::parser::basic::check_no_ws_before(LString::new(
+        optional(slean_parser::safe::entries::andthen(
+            slean_parser::safe::entries::check_no_ws_before(LString::new("no space before")),
+            slean_parser::safe::entries::andthen(
+                slean_parser::safe::entries::symbol(LString::new(".")),
+                slean_parser::safe::entries::andthen(
+                    slean_parser::safe::entries::check_no_ws_before(LString::new(
                         "no space before",
                     )),
                     lean_calls::lean::parser::extra::IDENT.get().clone(),
@@ -118,7 +118,7 @@ pub fn pp_dedent_if_grouped_entry(p0: &Parser) -> Parser {
     doc
 )]
 pub fn pattern_ignore(p0: Parser) -> Parser {
-    lean_calls::lean::parser::basic::node(name(&["patternIgnore"]), p0.clone())
+    slean_parser::safe::entries::node(name(&["patternIgnore"]), p0.clone())
 }
 
 /// No-op parser combinator that prints a line break.
@@ -135,24 +135,22 @@ pub fn pp_hard_line_unless_ungrouped() -> Parser {
 
 /// `Lean.Parser.sepBy1Indent`
 pub fn sep_by1_indent(p: Parser, sep: LString, psep: Parser, allow_trailing_sep: bool) -> Parser {
-    lean_calls::lean::parser::basic::with_position(lean_calls::lean::parser::basic::sep_by1(
-        lean_calls::lean::parser::basic::andthen(
-            lean_calls::lean::parser::basic::check_col_ge(LString::new("irrelevant")),
-            lean_calls::lean::parser::basic::with_antiquot_splice_and_suffix(
+    slean_parser::safe::entries::with_position(slean_parser::safe::entries::sep_by1(
+        slean_parser::safe::entries::andthen(
+            slean_parser::safe::entries::check_col_ge(LString::new("irrelevant")),
+            slean_parser::safe::entries::with_antiquot_splice_and_suffix(
                 name(&["sepBy"]),
                 p.clone(),
-                lean_calls::lean::parser::basic::symbol(LString::new("*")),
+                slean_parser::safe::entries::symbol(LString::new("*")),
             ),
         ),
         sep.clone(),
-        lean_calls::lean::parser::basic::orelse(
+        slean_parser::safe::entries::orelse(
             psep.clone(),
-            lean_calls::lean::parser::basic::andthen(
-                lean_calls::lean::parser::basic::check_col_eq(LString::new("irrelevant")),
-                lean_calls::lean::parser::basic::andthen(
-                    lean_calls::lean::parser::basic::check_linebreak_before(LString::new(
-                        "line break",
-                    )),
+            slean_parser::safe::entries::andthen(
+                slean_parser::safe::entries::check_col_eq(LString::new("irrelevant")),
+                slean_parser::safe::entries::andthen(
+                    slean_parser::safe::entries::check_linebreak_before(LString::new("line break")),
                     lean_calls::lean::parser::basic::PUSH_NONE.get().clone(),
                 ),
             ),
@@ -175,8 +173,8 @@ pub fn sep_by1_indent(p: Parser, sep: LString, psep: Parser, allow_trailing_sep:
     doc
 )]
 pub fn char_lit() -> Parser {
-    lean_calls::lean::parser::basic::with_antiquot(
-        lean_calls::lean::parser::basic::mk_antiquot(
+    slean_parser::safe::entries::with_antiquot(
+        slean_parser::safe::entries::mk_antiquot(
             LString::new("char"),
             lean_calls::init::prelude::CHAR_LIT_KIND.get().clone(),
             true,
@@ -214,8 +212,8 @@ pub fn pp_real_group_entry(p0: &Parser) -> Parser {
     doc
 )]
 pub fn scientific_lit() -> Parser {
-    lean_calls::lean::parser::basic::with_antiquot(
-        lean_calls::lean::parser::basic::mk_antiquot(
+    slean_parser::safe::entries::with_antiquot(
+        slean_parser::safe::entries::mk_antiquot(
             LString::new("scientific"),
             lean_calls::init::prelude::SCIENTIFIC_LIT_KIND.get().clone(),
             true,
@@ -236,11 +234,11 @@ pub fn scientific_lit() -> Parser {
 /// invocation of `p` (or `group(p)`).
 #[lean_obj::builtin_doc(decl = "Lean.Parser.many", lean_src = "Lean/Parser/Extra.lean:0", doc)]
 pub fn many(p: Parser) -> Parser {
-    lean_calls::lean::parser::basic::many_no_antiquot(
-        lean_calls::lean::parser::basic::with_antiquot_splice_and_suffix(
+    slean_parser::safe::entries::many_no_antiquot(
+        slean_parser::safe::entries::with_antiquot_splice_and_suffix(
             name(&["many"]),
             p.clone(),
-            lean_calls::lean::parser::basic::symbol(LString::new("*")),
+            slean_parser::safe::entries::symbol(LString::new("*")),
         ),
     )
 }
@@ -260,11 +258,11 @@ pub fn many(p: Parser) -> Parser {
     doc
 )]
 pub fn optional(p: Parser) -> Parser {
-    lean_calls::lean::parser::basic::optional_no_antiquot(
-        lean_calls::lean::parser::basic::with_antiquot_splice_and_suffix(
+    slean_parser::safe::entries::optional_no_antiquot(
+        slean_parser::safe::entries::with_antiquot_splice_and_suffix(
             name(&["optional"]),
             p.clone(),
-            lean_calls::lean::parser::basic::symbol(LString::new("?")),
+            slean_parser::safe::entries::symbol(LString::new("?")),
         ),
     )
 }
@@ -287,8 +285,8 @@ pub fn pp_dedent_entry(p0: &Parser) -> Parser {
 
 /// `Lean.Parser.notSymbol`
 pub fn not_symbol(s: LString) -> Parser {
-    lean_calls::lean::parser::basic::not_followed_by(
-        lean_calls::lean::parser::basic::symbol(s.clone()),
+    slean_parser::safe::entries::not_followed_by(
+        slean_parser::safe::entries::symbol(s.clone()),
         s.clone(),
     )
 }
@@ -314,8 +312,8 @@ pub fn not_symbol(s: LString) -> Parser {
     doc
 )]
 pub fn hygiene_info() -> Parser {
-    lean_calls::lean::parser::basic::with_antiquot_accept_lhs(
-        lean_calls::lean::parser::basic::mk_antiquot(
+    slean_parser::safe::entries::with_antiquot_accept_lhs(
+        slean_parser::safe::entries::mk_antiquot(
             LString::new("hygieneInfo"),
             lean_calls::init::prelude::HYGIENE_INFO_KIND.get().clone(),
             false,
@@ -335,7 +333,7 @@ pub fn hygiene_info() -> Parser {
 /// of `p` can be differentiated.
 #[lean_obj::builtin_doc(decl = "Lean.Parser.group", lean_src = "Lean/Parser/Extra.lean:0", doc)]
 pub fn group(p: Parser) -> Parser {
-    lean_calls::lean::parser::basic::node(
+    slean_parser::safe::entries::node(
         lean_calls::init::prelude::GROUP_KIND.get().clone(),
         p.clone(),
     )
@@ -355,11 +353,11 @@ pub fn group(p: Parser) -> Parser {
 /// invocation of `p` (or `group(p)`).
 #[lean_obj::builtin_doc(decl = "Lean.Parser.many1", lean_src = "Lean/Parser/Extra.lean:0", doc)]
 pub fn many1(p: Parser) -> Parser {
-    lean_calls::lean::parser::basic::many1_no_antiquot(
-        lean_calls::lean::parser::basic::with_antiquot_splice_and_suffix(
+    slean_parser::safe::entries::many1_no_antiquot(
+        slean_parser::safe::entries::with_antiquot_splice_and_suffix(
             name(&["many"]),
             p.clone(),
-            lean_calls::lean::parser::basic::symbol(LString::new("*")),
+            slean_parser::safe::entries::symbol(LString::new("*")),
         ),
     )
 }
@@ -376,8 +374,8 @@ pub fn many1(p: Parser) -> Parser {
     doc
 )]
 pub fn many_indent(p: Parser) -> Parser {
-    lean_calls::lean::parser::basic::with_position(many(lean_calls::lean::parser::basic::andthen(
-        lean_calls::lean::parser::basic::check_col_ge(LString::new("irrelevant")),
+    slean_parser::safe::entries::with_position(many(slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::check_col_ge(LString::new("irrelevant")),
         p.clone(),
     )))
 }
@@ -394,8 +392,8 @@ pub fn many_indent(p: Parser) -> Parser {
     doc
 )]
 pub fn name_lit() -> Parser {
-    lean_calls::lean::parser::basic::with_antiquot(
-        lean_calls::lean::parser::basic::mk_antiquot(
+    slean_parser::safe::entries::with_antiquot(
+        slean_parser::safe::entries::mk_antiquot(
             LString::new("name"),
             lean_calls::init::prelude::NAME_LIT_KIND.get().clone(),
             true,
@@ -420,8 +418,8 @@ pub fn name_lit() -> Parser {
     doc
 )]
 pub fn hexnum() -> Parser {
-    lean_calls::lean::parser::basic::with_antiquot(
-        lean_calls::lean::parser::basic::mk_antiquot(
+    slean_parser::safe::entries::with_antiquot(
+        slean_parser::safe::entries::mk_antiquot(
             LString::new("hexnum"),
             lean_calls::init::prelude::HEXNUM_KIND.get().clone(),
             true,
@@ -445,8 +443,8 @@ pub fn hexnum() -> Parser {
     doc
 )]
 pub fn many1_indent(p: Parser) -> Parser {
-    lean_calls::lean::parser::basic::with_position(many1(lean_calls::lean::parser::basic::andthen(
-        lean_calls::lean::parser::basic::check_col_ge(LString::new("irrelevant")),
+    slean_parser::safe::entries::with_position(many1(slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::check_col_ge(LString::new("irrelevant")),
         p.clone(),
     )))
 }
@@ -467,8 +465,8 @@ pub fn many1_indent(p: Parser) -> Parser {
     doc
 )]
 pub fn num_lit() -> Parser {
-    lean_calls::lean::parser::basic::with_antiquot(
-        lean_calls::lean::parser::basic::mk_antiquot(
+    slean_parser::safe::entries::with_antiquot(
+        slean_parser::safe::entries::mk_antiquot(
             LString::new("num"),
             lean_calls::init::prelude::NUM_LIT_KIND.get().clone(),
             true,
@@ -493,8 +491,8 @@ pub fn num_lit() -> Parser {
 /// You can use `TSyntax.getId` to extract the name from the resulting syntax object.
 #[lean_obj::builtin_doc(decl = "Lean.Parser.ident", lean_src = "Lean/Parser/Extra.lean:0", doc)]
 pub fn ident() -> Parser {
-    lean_calls::lean::parser::basic::with_antiquot(
-        lean_calls::lean::parser::basic::mk_antiquot(
+    slean_parser::safe::entries::with_antiquot(
+        slean_parser::safe::entries::mk_antiquot(
             LString::new("ident"),
             lean_calls::init::prelude::IDENT_KIND.get().clone(),
             true,
@@ -543,8 +541,8 @@ pub fn pp_indent_entry(p0: &Parser) -> Parser {
 
 /// `Lean.Parser.rawIdent`
 pub fn raw_ident() -> Parser {
-    lean_calls::lean::parser::basic::with_antiquot(
-        lean_calls::lean::parser::basic::mk_antiquot(
+    slean_parser::safe::entries::with_antiquot(
+        slean_parser::safe::entries::mk_antiquot(
             LString::new("ident"),
             lean_calls::init::prelude::IDENT_KIND.get().clone(),
             true,
@@ -558,24 +556,22 @@ pub fn raw_ident() -> Parser {
 
 /// `Lean.Parser.sepByIndent`
 pub fn sep_by_indent(p: Parser, sep: LString, psep: Parser, allow_trailing_sep: bool) -> Parser {
-    lean_calls::lean::parser::basic::with_position(lean_calls::lean::parser::basic::sep_by(
-        lean_calls::lean::parser::basic::andthen(
-            lean_calls::lean::parser::basic::check_col_ge(LString::new("irrelevant")),
-            lean_calls::lean::parser::basic::with_antiquot_splice_and_suffix(
+    slean_parser::safe::entries::with_position(slean_parser::safe::entries::sep_by(
+        slean_parser::safe::entries::andthen(
+            slean_parser::safe::entries::check_col_ge(LString::new("irrelevant")),
+            slean_parser::safe::entries::with_antiquot_splice_and_suffix(
                 name(&["sepBy"]),
                 p.clone(),
-                lean_calls::lean::parser::basic::symbol(LString::new("*")),
+                slean_parser::safe::entries::symbol(LString::new("*")),
             ),
         ),
         sep.clone(),
-        lean_calls::lean::parser::basic::orelse(
+        slean_parser::safe::entries::orelse(
             psep.clone(),
-            lean_calls::lean::parser::basic::andthen(
-                lean_calls::lean::parser::basic::check_col_eq(LString::new("irrelevant")),
-                lean_calls::lean::parser::basic::andthen(
-                    lean_calls::lean::parser::basic::check_linebreak_before(LString::new(
-                        "line break",
-                    )),
+            slean_parser::safe::entries::andthen(
+                slean_parser::safe::entries::check_col_eq(LString::new("irrelevant")),
+                slean_parser::safe::entries::andthen(
+                    slean_parser::safe::entries::check_linebreak_before(LString::new("line break")),
                     lean_calls::lean::parser::basic::PUSH_NONE.get().clone(),
                 ),
             ),
@@ -597,8 +593,8 @@ pub fn sep_by_indent(p: Parser, sep: LString, psep: Parser, allow_trailing_sep: 
     doc
 )]
 pub fn str_lit() -> Parser {
-    lean_calls::lean::parser::basic::with_antiquot(
-        lean_calls::lean::parser::basic::mk_antiquot(
+    slean_parser::safe::entries::with_antiquot(
+        slean_parser::safe::entries::mk_antiquot(
             LString::new("str"),
             lean_calls::init::prelude::STR_LIT_KIND.get().clone(),
             true,

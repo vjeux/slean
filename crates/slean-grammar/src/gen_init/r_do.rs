@@ -73,7 +73,7 @@ pub fn init_fn_3778045372_2() -> Result<(), lean_types::init::system::io_error::
 
 /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.initFn._@.Lean.Parser.Do.3210983095._hygCtx._hyg.2`
 pub fn init_fn_3210983095_2() -> Result<(), lean_types::init::system::io_error::Error> {
-    lean_calls::lean::parser::extension::register_alias(
+    slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("doSeq")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("Term"), P::S("doSeq")]),
         AliasValue::r#const(lean_calls::lean::parser::r#do::DO_SEQ.get().clone()),
@@ -89,15 +89,15 @@ pub fn init_fn_3210983095_2() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    lean_calls::lean::pretty_printer::formatter::register_alias(
+    slean_pp::formatter::entries7::register_alias(
         name(&[P::S("doSeq")]),
         AliasValue::r#const(lean_parser_term_do_seq_formatter_closure().into_obj()),
     )?;
-    lean_calls::lean::pretty_printer::parenthesizer::register_alias(
+    slean_pp::parenthesizer::entries6::register_alias(
         name(&[P::S("doSeq")]),
         AliasValue::r#const(lean_parser_term_do_seq_parenthesizer_closure().into_obj()),
     )?;
-    lean_calls::lean::parser::extension::register_alias(
+    slean_parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("termBeforeDo")]),
         name(&[
             P::S("Lean"),
@@ -118,11 +118,11 @@ pub fn init_fn_3210983095_2() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    lean_calls::lean::pretty_printer::formatter::register_alias(
+    slean_pp::formatter::entries7::register_alias(
         name(&[P::S("termBeforeDo")]),
         AliasValue::r#const(lean_parser_term_term_before_do_formatter_closure().into_obj()),
     )?;
-    lean_calls::lean::pretty_printer::parenthesizer::register_alias(
+    slean_pp::parenthesizer::entries6::register_alias(
         name(&[P::S("termBeforeDo")]),
         AliasValue::r#const(lean_parser_term_term_before_do_parenthesizer_closure().into_obj()),
     )?;
@@ -131,7 +131,7 @@ pub fn init_fn_3210983095_2() -> Result<(), lean_types::init::system::io_error::
 
 /// `_private.Lean.Parser.Do.0.Lean.Parser.initFn._@.Lean.Parser.Do.1779894534._hygCtx._hyg.2`
 pub fn init_fn_1779894534_2() -> Result<(), lean_types::init::system::io_error::Error> {
-    lean_calls::lean::parser::extension::register_builtin_dynamic_parser_attribute(
+    slean_parser::safe::extension::register_builtin_dynamic_parser_attribute(
         name(&[P::S("doElem_parser")]),
         name(&[P::S("doElem")]),
         name(&[
