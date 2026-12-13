@@ -29,6 +29,7 @@ The runtime also has a debug mode (`cargo xtask slean --memcheck`) that turns me
 - **FR9 — No false reports.** In the debug mode, reference counting live objects MUST never be reported, quarantined blocks MUST come back to the allocator, and Lean's smoke tests MUST pass.
 - **FR10 — Free when off.** *(review)* Without the debug mode, the runtime MUST NOT pay for it. slean-rt compiles the checks only with its `memcheck` feature, and `lean.h`'s check is an empty inline function unless `SLEAN_MEMCHECK` is defined.
 - **FR11 — Lean's strings.** String operations MUST return Lean's results at every position: valid ones, positions inside a character, past the end, and positions too big for a machine word. That covers get, get?, next, prev, isValid, extract, set, push, append, comparisons, hashing and UTF-8 conversion. slean-rt-std implements them on lean-obj's safe API and exports them under the runtime's C names ([plan.md](plan.md)). Their results at those positions are recorded and MUST stay the same.
+- **FR12 — Runtime messages through Lean's stderr stream.** A message the runtime prints (a panic's, an uncaught error's, a deadlock report) MUST be written as `IO.eprintln` writes it: the line and a newline through the `putStr` of the thread's current stderr stream (`IO.getStderr`), so that a redirected stream (`IO.setStderr`, `withIsolatedStreams`) receives it, without calling Lean's `Init` (unit tests link without it); when the runtime's streams are not set up, to the process's stderr.
 
 ## Verification plan
 
@@ -45,6 +46,7 @@ The runtime also has a debug mode (`cargo xtask slean --memcheck`) that turns me
 | FR9 | `live_objects_pass_and_freed_blocks_are_reused_after_the_quarantine`; `checks_configured_from_the_environment` (slean-rt-core, run with --features memcheck); `oracle lean-tests-smoke` (run with the toolchain of cargo xtask slean --memcheck) | unit, integration |
 | FR10 | `review: the memcheck code in slean-rt, slean-ir and lean.h is behind the memcheck feature or SLEAN_MEMCHECK` | review |
 | FR11 | `strings_match_the_recorded_results` (tests/golden/strings.txt); `set_writes_in_place_when_exclusive` (slean-rt-std) | unit |
+| FR12 | `runtime_messages_go_to_the_current_stderr_stream` (slean-rt-core's tests/eprintln.rs, linked without Init); `oracle lean-tests` (panics inside evaluated commands and the language server's isolated streams, compared with the reference) | unit, integration |
 
 ## Decision log
 

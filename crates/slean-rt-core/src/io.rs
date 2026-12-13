@@ -23,7 +23,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 unsafe extern "C-unwind" {
     // Defined in Lean's `Init` (`@[export]`); the runtime builds IO errors and streams with them.
     fn lean_stream_of_handle(h: lean_obj_arg) -> lean_obj_res;
-    fn lean_io_eprintln(s: lean_obj_arg) -> lean_obj_res;
     fn lean_io_error_to_string(err: lean_obj_arg) -> lean_obj_res;
     fn lean_mk_io_error_already_exists(e: u32, d: lean_obj_arg) -> lean_obj_res;
     fn lean_mk_io_error_already_exists_file(
@@ -378,8 +377,9 @@ thread_local! {
 }
 
 unsafe fn get_stream(i: usize) -> lean_obj_res {
-    // SAFETY: IO1: the defaults are read-only after initialization; a thread's own stream (set by
-    // `get_set_stream`) is kept alive by the reference its slot owns; the caller gets a new one.
+    // SAFETY: IO1: the defaults are read-only after initialization (null before it: then the
+    // result is null); a thread's own stream (set by `get_set_stream`) is kept alive by the
+    // reference its slot owns; the caller gets a new one.
     unsafe {
         let o = CUR_STREAMS
             .with(|c| c.borrow()[i])
@@ -389,7 +389,9 @@ unsafe fn get_stream(i: usize) -> lean_obj_res {
                 1 => STREAM_STDOUT,
                 _ => STREAM_STDERR,
             });
-        lean_inc(o);
+        if !o.is_null() {
+            lean_inc(o);
+        }
         o
     }
 }
@@ -407,7 +409,9 @@ unsafe fn get_set_stream(i: usize, h: lean_obj_arg) -> lean_obj_res {
                     1 => STREAM_STDOUT,
                     _ => STREAM_STDERR,
                 };
-                lean_inc(d);
+                if !d.is_null() {
+                    lean_inc(d);
+                }
                 d
             }
         }
@@ -445,12 +449,37 @@ pub unsafe extern "C-unwind" fn lean_get_set_stderr(h: lean_obj_arg) -> lean_obj
     unsafe { get_set_stream(2, h) }
 }
 
-/// Prints `s` and a newline on Lean's current stderr stream (consumes `s`).
+/// Prints `s` and a newline on Lean's current stderr stream (consumes `s`): `IO.eprintln s`
+/// (Init/System/IO.lean: `getStderr`, then its `putStr` of `s.push '\n'`), here rather than through
+/// Init's exported `eprintlnAux` so that the runtime needs no `Init` to print (spec 010 FR12). When
+/// the runtime's streams are not set up (a unit test linked without `Init`), the process's stderr.
 pub unsafe fn io_eprintln(s: lean_obj_arg) {
-    // SAFETY: O2: the owned string passes on owned to `IO.eprintln`; its result is released.
+    // `IO.FS.Stream.putStr`'s field: flush, read, write, getLine, putStr, isTty.
+    const PUT_STR: u32 = 4;
+    // SAFETY: IO1, O2: the owned string is read within its size and released; the line built from
+    // it (`s.push '\n'`, a new string: `String.push` lives in slean-rt-std) passes on owned to the
+    // stream's `putStr` (applied to it and the world, the result released); `get_stream` returns an
+    // owned stream, a constructor whose `putStr` field is a closure, retained before the stream is
+    // released; the defaults are read-only after initialization (null before it).
     unsafe {
-        let r = lean_io_eprintln(s);
-        lean_dec(r);
+        let n = lean_string_size(s) - 1;
+        let mut line = Vec::with_capacity(n + 1);
+        line.extend_from_slice(std::slice::from_raw_parts(
+            lean_string_cstr(s) as *const u8,
+            n,
+        ));
+        line.push(b'\n');
+        lean_dec(s);
+        let out = get_stream(2);
+        if out.is_null() {
+            crate::object::raw_stderr(&line);
+            return;
+        }
+        let put_str = lean_ctor_get(out, PUT_STR);
+        lean_inc(put_str);
+        lean_dec(out);
+        let line = crate::string::mk_string_from_bytes(&line);
+        lean_dec(lean_apply_2(put_str, line, lean_box(0)));
     }
 }
 
@@ -1394,7 +1423,6 @@ mod init_for_tests {
     }
     absent!(
         lean_stream_of_handle,
-        lean_io_eprintln,
         lean_io_error_to_string,
         lean_mk_io_error_already_exists,
         lean_mk_io_error_already_exists_file,
