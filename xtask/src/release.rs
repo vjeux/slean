@@ -15,7 +15,7 @@ use std::collections::BTreeSet;
 use std::ffi::OsStr;
 use std::io::{BufReader, BufWriter, Read, Seek, SeekFrom, Write};
 use std::os::unix::fs::PermissionsExt;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
@@ -205,41 +205,9 @@ pub fn parse_archive_name(name: &str) -> Option<(Tag, Platform)> {
     (tag.archive(p) == name).then_some((tag, p))
 }
 
-/// elan 4.5.0's `is_plain_name`: one normal component not ending with `.` or ` `.
-pub fn is_plain_name(c: Component<'_>) -> bool {
-    match c {
-        Component::Normal(name) => {
-            let mut parsed = Path::new(name).components();
-            matches!(parsed.next(), Some(Component::Normal(_)))
-                && parsed.next().is_none()
-                && !name.to_string_lossy().ends_with(['.', ' '])
-        }
-        _ => false,
-    }
-}
-
-/// elan 4.5.0's `strip_first_dir`.
-pub fn strip_first_dir(path: &Path) -> Result<PathBuf, String> {
-    let mut components = path.components();
-    components.next();
-    let mut rel = PathBuf::new();
-    for c in components {
-        match c {
-            Component::CurDir => {}
-            c if is_plain_name(c) => rel.push(c),
-            _ => return Err(format!("invalid path in archive: '{}'", path.display())),
-        }
-    }
-    Ok(rel)
-}
-
-/// elan 4.5.0's symlink rule: a target of plain names (and `.`) only, so the link's own
-/// directory or below.
-pub fn symlink_is_contained(target: &Path) -> bool {
-    target
-        .components()
-        .all(|c| c == Component::CurDir || is_plain_name(c))
-}
+// elan 4.5.0's path and symlink rules and its unpacking, shared with the bootstrapper (spec 037
+// FR7), so that `release verify` checks the code users run.
+pub use slean_install::{is_plain_name, strip_first_dir, symlink_is_contained, unpack_like_elan};
 
 /// The asset elan on `p` downloads: the first whose name contains `<informal target>.`.
 pub fn elan_pick(assets: &[String], p: Platform) -> Option<&str> {
@@ -433,68 +401,6 @@ pub fn write_tar<W: Write>(w: W, stage: &Path, stem: &str, mtime: u64) -> Result
     let mut b = tar::Builder::new(w);
     add(&mut b, stage, Path::new(stem), mtime)?;
     b.into_inner().map_err(|e| format!("tar: {e}"))
-}
-
-#[derive(Debug, Default)]
-pub struct Unpacked {
-    pub files: u64,
-    pub dirs: u64,
-    pub symlinks: u64,
-    pub bytes: u64,
-}
-
-/// Unpacks a tar stream into `dest` the way elan 4.5.0's `unpack_without_first_dir` does, and
-/// checks what elan does not: every entry under the one directory `top`, only files,
-/// directories and symlinks (FR3).
-pub fn unpack_like_elan<R: Read>(r: R, dest: &Path, top: &str) -> Result<Unpacked, String> {
-    let mut archive = tar::Archive::new(r);
-    let mut u = Unpacked::default();
-    let e = |e: std::io::Error| format!("tar: {e}");
-    for entry in archive.entries().map_err(e)? {
-        let mut entry = entry.map_err(e)?;
-        let rel = entry.path().map_err(e)?.into_owned();
-        if rel.components().next() != Some(Component::Normal(OsStr::new(top))) {
-            return Err(format!(
-                "'{}' is outside the archive's top-level directory {top} (spec 035 FR3)",
-                rel.display()
-            ));
-        }
-        let stripped = strip_first_dir(&rel)?;
-        let kind = entry.header().entry_type();
-        if stripped.as_os_str().is_empty() && !kind.is_dir() {
-            return Err(format!("invalid path in archive: '{}'", rel.display()));
-        }
-        if kind.is_hard_link() {
-            return Err(format!(
-                "unsupported hard link in archive: '{}'",
-                rel.display()
-            ));
-        }
-        if kind.is_symlink() {
-            let target = entry.link_name().map_err(e)?;
-            if !target.as_ref().is_some_and(|t| symlink_is_contained(t)) {
-                return Err(format!("invalid symlink in archive: '{}'", rel.display()));
-            }
-            u.symlinks += 1;
-        } else if kind.is_dir() {
-            u.dirs += 1;
-        } else if kind.is_file() {
-            u.files += 1;
-            u.bytes += entry.header().size().map_err(e)?;
-        } else {
-            return Err(format!("'{}': an entry of type {kind:?}", rel.display()));
-        }
-        let full = dest.join(&stripped);
-        if let Some(parent) = full.parent()
-            && !parent.exists()
-        {
-            std::fs::create_dir_all(parent).map_err(e)?;
-        }
-        entry
-            .unpack(&full)
-            .map_err(|err| format!("{}: {err}", rel.display()))?;
-    }
-    Ok(u)
 }
 
 pub fn sha256_file(path: &Path) -> Result<String, String> {

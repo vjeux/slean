@@ -1332,6 +1332,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "slean-install"
+version = "0.0.0"
+dependencies = [
+ "ruzstd",
+ "serde_json",
+ "sha2",
+ "slean-cdn",
+ "tar",
+]
+
+[[package]]
 name = "slean-ir"
 version = "0.0.0"
 dependencies = [
@@ -2189,6 +2200,7 @@ dependencies = [
  "sha2",
  "slean-cdn",
  "slean-db",
+ "slean-install",
  "slean-ir",
  "slean-olean",
  "slean-oracle",

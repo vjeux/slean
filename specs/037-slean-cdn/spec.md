@@ -39,7 +39,7 @@ Building Mathlib's `.olean` files takes hours. Mathlib has its own cache (`lake 
 | FR4 | `fetched_objects_are_verified_and_reused`; `interrupted_downloads_resume`; `lake_files_are_fetched_and_checked_as_objects_are`; `lake_files_are_every_file_but_the_stores`; TODO lake's use, offline when nothing is to be built | unit, integration |
 | FR5 | `notes_go_to_the_named_log_only`; TODO lake's fallback to .olean files | unit, integration |
 | FR6 | `cdn_publish_adds_objects_and_never_changes_a_project`; TODO building the objects and the Lake files with the release toolchain | unit |
-| FR7 | TODO | integration |
+| FR7 | `the_bootstrapper_installs_a_checked_release_for_elan`, `names_follow_releases_and_elan` (slean-install); by hand on Dec 13: v4.36.0-slean.1.0.0 installed from GitHub in 24 s, then listed and run by elan 4.5.0, and the v4.36.0-slean.1.1.0 prototype (spec 035 FR8) installed from a local copy, its Lean core written before the first run (`lean --version` 0.11 s after) | unit, integration |
 | FR8 | TODO | unit, integration |
 
 ## Decision log
@@ -54,7 +54,7 @@ perf-db, Dec 13: the fetch (FR4), the publisher and the bootstrapper download wi
 
 ### DEC-3 — The bootstrapper is not the multi-call binary
 
-perf-daemon, Dec 13: slean's multi-call binary is 618 MB stripped and 139 MB compressed, so it can never fit FR7's 50 MB. The bootstrapper is a separate small binary (an estimated 5–10 MB) owned with the release tooling, which installs the multi-call toolchain. Its checks: a build that fails over 50 MB, and an install from a local copy of a release, run through elan.
+perf-daemon, Dec 13: slean's multi-call binary is 618 MB stripped and 139 MB compressed, so it can never fit FR7's 50 MB. The bootstrapper is a separate small binary (an estimated 5–10 MB) owned with the release tooling, which installs the multi-call toolchain. Its checks: a build that fails over 50 MB, and an install from a local copy of a release, run through elan. Built (`crates/slean-install`, Dec 13), it is 1.7 MB (1.3 MB stripped) on Linux, with Rust zstd decoding (no `zstd` needed) and the Lean core hydration of spec 035 FR8; `xtask release verify` unpacks with its code.
 
 ### DEC-4 — Lake is served as `lake exe cache get` serves it
 

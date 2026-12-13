@@ -20,6 +20,7 @@ wait4 = "0.2"
 slean-db = { path = "../crates/slean-db" }
 # `cargo xtask cdn` (spec 037): the CDN index and its entries.
 slean-cdn = { path = "../crates/slean-cdn" }
+slean-install = { path = "../crates/slean-install" }
 slean-olean = { path = "../crates/slean-olean" }
 slean-term = { path = "../crates/slean-term" }
 slean-version = { path = "../crates/slean-version" }

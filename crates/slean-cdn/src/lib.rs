@@ -341,26 +341,32 @@ impl Fetcher {
     }
 
     fn download(&self, url: &str, to: &Path, resume: bool) -> Result<(), String> {
-        let mut cmd = Command::new(&self.curl);
-        cmd.args(["-fsSL", "--retry", "3", "--proto", "=https,file"]);
-        if resume && to.exists() {
-            cmd.args(["-C", "-"]);
-        }
-        let out = cmd
-            .arg("-o")
-            .arg(to)
-            .arg(url)
-            .output()
-            .map_err(|e| format!("{}: {e} (spec 037 DEC-2)", self.curl.display()))?;
-        if !out.status.success() {
-            return Err(format!(
-                "curl {url}: {}: {}",
-                out.status,
-                String::from_utf8_lossy(&out.stderr).trim()
-            ));
-        }
-        Ok(())
+        curl(&self.curl, url, to, resume)
     }
+}
+
+/// Downloads `url` (https or file) to `to` with the system's curl (DEC-2), resuming a partial
+/// file when `resume` is set.
+pub fn curl(curl: &Path, url: &str, to: &Path, resume: bool) -> Result<(), String> {
+    let mut cmd = Command::new(curl);
+    cmd.args(["-fsSL", "--retry", "3", "--proto", "=https,file"]);
+    if resume && to.exists() {
+        cmd.args(["-C", "-"]);
+    }
+    let out = cmd
+        .arg("-o")
+        .arg(to)
+        .arg(url)
+        .output()
+        .map_err(|e| format!("{}: {e} (spec 037 DEC-2)", curl.display()))?;
+    if !out.status.success() {
+        return Err(format!(
+            "curl {url}: {}: {}",
+            out.status,
+            String::from_utf8_lossy(&out.stderr).trim()
+        ));
+    }
+    Ok(())
 }
 
 /// `$XDG_CACHE_HOME/slean/cdn`, else `~/.cache/slean/cdn` (FR4).
