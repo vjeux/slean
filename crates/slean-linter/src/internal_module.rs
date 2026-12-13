@@ -50,7 +50,7 @@ pub fn is_internal_module(module: &Name) -> bool {
 
 /// `isInternalDecl declName`.
 pub fn is_internal_decl(decl_name: &Name) -> bool {
-    lean_calls::lean::private_name::is_private_name(decl_name)
+    slean_core::private_name::is_private_name(decl_name)
         || [name(&["Lean"]), name(&["Lake"])]
             .iter()
             .any(|p| slean_data::data::name::is_prefix_of(p, decl_name))

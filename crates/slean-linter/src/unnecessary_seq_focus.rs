@@ -33,7 +33,7 @@ fn run_command_action<T: lean_obj::Value>(m: &mut CommandM<'_>, act: Obj) -> R<T
 /// `getLinterOptions` at `CommandElabM`.
 fn get_linter_options(m: &mut CommandM<'_>) -> R<LinterOptions> {
     use lean_calls::lean::elab::command as cmd;
-    let act = lean_calls::lean::linter::init::get_linter_options::<Obj>(
+    let act = crate::init::generic_entries::get_linter_options(
         cmd::INST_MONAD_COMMAND_ELAB_M.get().clone(),
         cmd::INST_MONAD_OPTIONS_COMMAND_ELAB_M.get().clone(),
         cmd::INST_MONAD_ENV_COMMAND_ELAB_M.get().clone(),
@@ -44,7 +44,7 @@ fn get_linter_options(m: &mut CommandM<'_>) -> R<LinterOptions> {
 /// `getInfoTrees` at `CommandElabM`.
 fn get_info_trees(m: &mut CommandM<'_>) -> R<PersistentArray<InfoTree>> {
     use lean_calls::lean::elab::command as cmd;
-    let act = lean_calls::lean::elab::info_tree::main::get_info_trees::<Obj>(
+    let act = slean_elab::info_tree::main::get_info_trees_entry(
         cmd::INST_MONAD_INFO_TREE_COMMAND_ELAB_M.get().clone(),
         cmd::INST_MONAD_COMMAND_ELAB_M.get().clone(),
     );
@@ -54,7 +54,7 @@ fn get_info_trees(m: &mut CommandM<'_>) -> R<PersistentArray<InfoTree>> {
 /// `logLintIf linterOption stx msg` at `CommandElabM`.
 fn log_lint_if(m: &mut CommandM<'_>, opt: Obj, stx: Syntax, msg: MessageData) -> R<Obj> {
     use lean_calls::lean::elab::command as cmd;
-    let act = lean_calls::lean::linter::init::log_lint_if::<Obj>(
+    let act = crate::init::generic_entries::log_lint_if(
         cmd::INST_MONAD_COMMAND_ELAB_M.get().clone(),
         cmd::INST_MONAD_LOG_COMMAND_ELAB_M.get().clone(),
         cmd::INST_ADD_MESSAGE_CONTEXT_COMMAND_ELAB_M.get().clone(),

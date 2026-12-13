@@ -239,7 +239,7 @@ pub fn init_fn_env_linter_snapshot_ext()
 -> Result<lean_types::lean::env_extension::MapDeclarationExtension<Obj>, IoError> {
     use lean_obj::Value as _;
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
-    lean_calls::lean::env_extension::mk_map_declaration_extension::<Obj>(
+    slean_env::env_extension::mk_map_declaration_extension(
         lean_obj::Shared::new(slean_core::rt::names::name(&["envLinterSnapshotExt"])).into_inner(),
         lean_obj::Shared::new(AsyncMode::sync()).into_inner(),
         false,

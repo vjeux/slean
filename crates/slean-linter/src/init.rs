@@ -348,7 +348,7 @@ pub fn log_lint_generic(
 ) -> lean_obj::Obj {
     use lean_types::lean::data::options::OptionApi as _;
     let msg = lint_message(opt.name().clone(), stx.clone(), msg);
-    lean_calls::lean::log::log_warning_at::<lean_obj::Obj>(monad, mlog, amc, mopts, stx, msg)
+    slean_env::log::log_warning_at(monad, mlog, amc, mopts, stx, msg)
 }
 
 /// `logLint`'s warning: `msg` with the note on disabling the option, tagged with the linter tag

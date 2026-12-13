@@ -196,7 +196,7 @@ pub fn run(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
             &lean_types::init::prelude::TSyntax::from_obj(id.clone().into_obj()),
         );
         if lean_calls::init::prelude::has_macro_scopes(&decl_name)
-            || lean_calls::lean::private_name::is_private_name(&decl_name)
+            || slean_core::private_name::is_private_name(&decl_name)
         {
             continue;
         }

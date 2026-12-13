@@ -1123,8 +1123,7 @@ pub fn mk_ignore_fn_impl(
             shown().as_str()
         )));
     }
-    let r =
-        lean_calls::lean::environment::eval_const::<Obj>(ctx.env(), ctx.opts(), &const_name, true);
+    let r = slean_env::environment::eval_const(ctx.env(), ctx.opts(), &const_name, true);
     match r.view() {
         ExceptView::Ok { a0 } => Ok(a0.clone()),
         ExceptView::Error { a0 } => Err(lean_types::init::system::io_error::Error::user_error(

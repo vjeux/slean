@@ -151,13 +151,9 @@ pub fn check_deprecated(m: &mut MetaM<'_>, decl_name: Name, allow_suggestion: bo
                                 s("."),
                             ])),
                         );
-                    } else if !lean_calls::lean::modifiers::is_protected(
-                        env.clone(),
-                        decl_name.clone(),
-                    ) && lean_calls::lean::modifiers::is_protected(
-                        env.clone(),
-                        new_name.clone(),
-                    ) {
+                    } else if !slean_core::modifiers::is_protected(env.clone(), decl_name.clone())
+                        && slean_core::modifiers::is_protected(env.clone(), new_name.clone())
+                    {
                         let comps: Vec<Name> =
                             slean_data::data::name::components_rev(new_pfx.clone())
                                 .iter()

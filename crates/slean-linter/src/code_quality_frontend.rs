@@ -123,13 +123,8 @@ pub fn run_package_checks(
                 .get()
                 .default()
                 .clone();
-            lean_calls::lean::meta::basic::run_prime::<lean_obj::Obj>(
-                c,
-                act.get().clone(),
-                mctx,
-                st,
-            )
-            .map_err(|e| e.into_obj())
+            slean_meta::basic_misc::exports::meta_m_run_prime(c, act.get().clone(), mctx, st)
+                .map_err(|e| e.into_obj())
         });
         let f = slean_env::core_m_ops::wrap_async(m, thunk.into_obj(), lean_types::Option::none())?;
         let eio = Closure::from_obj(f).apply1(lean_obj::Obj::boxed(0));
@@ -283,7 +278,7 @@ pub mod package_code_quality_check_attr {
             );
         }
         let env = c.with_state(|st| st.env().clone());
-        let is_public = !lean_calls::lean::private_name::is_private_name(&decl);
+        let is_public = !slean_core::private_name::is_private_name(&decl);
         let is_meta = lean_calls::lean::compiler::meta_attr::is_marked_meta(env, decl.clone());
         if !(is_public && is_meta) {
             return throw_core(

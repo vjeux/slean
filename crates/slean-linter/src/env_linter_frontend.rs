@@ -172,8 +172,8 @@ fn find_declaration_ranges_q(m: &CoreM<'_>, decl: &Name) -> Option<DeclarationRa
     use lean_types::init::prelude::{NameApi as _, NameView};
     use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
     let env = core_env(m);
-    let target = if lean_calls::lean::aux_recursor::is_aux_recursor(env.clone(), decl.clone())
-        || lean_calls::lean::aux_recursor::is_no_confusion(env.clone(), decl.clone())
+    let target = if slean_core::aux_recursor::is_aux_recursor(env.clone(), decl.clone())
+        || slean_core::aux_recursor::is_no_confusion(env.clone(), decl.clone())
         || slean_env::monad_env::is_rec_core(env.clone(), decl.clone())
     {
         match decl.view() {
@@ -647,13 +647,8 @@ pub fn lint_core(
                         .get()
                         .default()
                         .clone();
-                    lean_calls::lean::meta::basic::run_prime::<lean_obj::Obj>(
-                        c,
-                        act.get().clone(),
-                        ctx,
-                        st,
-                    )
-                    .map_err(|e| e.into_obj())
+                    slean_meta::basic_misc::exports::meta_m_run_prime(c, act.get().clone(), ctx, st)
+                        .map_err(|e| e.into_obj())
                 });
             let f =
                 slean_env::core_m_ops::wrap_async(m, thunk.into_obj(), lean_types::Option::none())?;
@@ -1069,7 +1064,7 @@ pub mod builtin_env_linter_attr {
                 ]),
             );
         }
-        let is_public = !lean_calls::lean::private_name::is_private_name(&decl);
+        let is_public = !slean_core::private_name::is_private_name(&decl);
         let is_meta =
             lean_calls::lean::compiler::meta_attr::is_marked_meta(env.clone(), decl.clone());
         if !(is_public && is_meta) {

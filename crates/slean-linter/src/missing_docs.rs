@@ -1061,7 +1061,7 @@ pub fn mk_handler_unsafe(
     let simple = name(&["Lean", "Linter", "MissingDocs", "SimpleHandler"]);
     let handler = name(&["Lean", "Linter", "MissingDocs", "Handler"]);
     let eval = || -> Result<Obj, IoError> {
-        let r = lean_calls::lean::environment::eval_const::<Obj>(&env, &opts, &const_name, true);
+        let r = slean_env::environment::eval_const(&env, &opts, &const_name, true);
         match r.view() {
             ExceptView::Error { a0 } => Err(IoError::user_error(a0.clone())),
             ExceptView::Ok { a0 } => Ok(a0.clone()),

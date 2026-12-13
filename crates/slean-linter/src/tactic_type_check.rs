@@ -256,7 +256,7 @@ fn run_check(
             .map(|r| lean_types::Option::from_option(r).into_obj())
             .map_err(Value::into_obj)
     });
-    let r = lean_calls::lean::elab::info_tree::main::context_info_run_meta_m::<Obj>(
+    let r = slean_elab::info_tree::main::context_info_run_meta_m(
         ctx,
         slean_core::rt::imports::local_context_empty(),
         x.into_obj(),

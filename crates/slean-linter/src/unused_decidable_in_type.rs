@@ -43,7 +43,7 @@ fn run_action<H: lean_obj::monad::MonadHandle, T: Value>(m: &mut H, act: Obj) ->
 /// `getLinterOptions` at `CommandElabM`.
 fn get_linter_options(m: &mut CommandM<'_>) -> R<LinterOptions> {
     use lean_calls::lean::elab::command as cmd;
-    let act = lean_calls::lean::linter::init::get_linter_options::<Obj>(
+    let act = crate::init::generic_entries::get_linter_options(
         cmd::INST_MONAD_COMMAND_ELAB_M.get().clone(),
         cmd::INST_MONAD_OPTIONS_COMMAND_ELAB_M.get().clone(),
         cmd::INST_MONAD_ENV_COMMAND_ELAB_M.get().clone(),
@@ -54,7 +54,7 @@ fn get_linter_options(m: &mut CommandM<'_>) -> R<LinterOptions> {
 /// `getInfoTrees` at `CommandElabM`.
 fn get_info_trees(m: &mut CommandM<'_>) -> R<PersistentArray<InfoTree>> {
     use lean_calls::lean::elab::command as cmd;
-    let act = lean_calls::lean::elab::info_tree::main::get_info_trees::<Obj>(
+    let act = slean_elab::info_tree::main::get_info_trees_entry(
         cmd::INST_MONAD_INFO_TREE_COMMAND_ELAB_M.get().clone(),
         cmd::INST_MONAD_COMMAND_ELAB_M.get().clone(),
     );
@@ -454,7 +454,7 @@ pub fn run(m: &mut CommandM<'_>) -> R<()> {
             .filter(|thm| {
                 !slean_data::data::name::is_prefix_of(
                     &decidable,
-                    &lean_calls::lean::private_name::private_to_user_name(thm.name().clone()),
+                    &slean_core::private_name::private_to_user_name(thm.name().clone()),
                 ) && has_instance_binder_of(&is_decidable_variant, thm.r#type())
             })
             .collect();
