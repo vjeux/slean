@@ -52,7 +52,7 @@ It verifies the release archive against `SHA256SUMS` and installs the toolchain 
 - **Compact `.slean` CDN (`SLEAN_CDN=1 lake build`):** downloads compact, pointer-free `.slean` Mathlib delta stores from [vjeux/slean-cdn](https://github.com/vjeux/slean-cdn) instead of `lake exe cache get`.
 - **Bulk NbE kernel checker (`SLEAN_KERNEL=nbe lake env leanchecker --fresh <Module>`):** parallel Normalization-by-Evaluation checker reading `.olean`/`.slean` files directly (no `lean4export` / NDJSON step), verifying all 789,565 declarations of `Mathlib` in **17.6 s** vs. stock `leanchecker`'s **2,010 s (33.5 min)**.
 - **Opt-in sound proof-term cache (`SLEAN_PROOF_CACHE=<dir> lake build`):** content-addressed proof-term replay verified through the Lean kernel on every hit (silently falls back to normal elaboration on any mismatch or deprecation).
-- **Zero-ACE disk loading:** structural validation of `.olean` regions (pointer bounds, alignment, tags, bignums), pointer-free `.slean` module stores, and Cranelift JIT/AOT execution for pure-Lean `precompileModules` libraries without downloading or `dlopen`-ing untrusted `.so` plugins.
+- **Safe disk loading (no arbitrary code execution):** structural validation of `.olean` regions (pointer bounds, alignment, tags, bignums), pointer-free `.slean` module stores, and Cranelift JIT/AOT execution for pure-Lean `precompileModules` libraries without downloading or `dlopen`-ing untrusted `.so` plugins.
 
 ## Performance
 
