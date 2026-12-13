@@ -327,6 +327,9 @@ pub(crate) const PENDING_BUDGETS: &[(&str, usize)] = &[];
 /// (spec 003 FR1).
 pub(crate) const FORBID: &[&str] = &[
     "slean-leanchecker-bin",
+    // perf-db: the CDN fetcher and the bootstrapper (spec 037).
+    "slean-cdn",
+    "slean-install",
     "slean-elab",
     "slean-doc",
     "lean-types",

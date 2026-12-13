@@ -207,7 +207,9 @@ pub fn parse_archive_name(name: &str) -> Option<(Tag, Platform)> {
 
 // elan 4.5.0's path and symlink rules and its unpacking, shared with the bootstrapper (spec 037
 // FR7), so that `release verify` checks the code users run.
-pub use slean_install::{is_plain_name, strip_first_dir, symlink_is_contained, unpack_like_elan};
+#[cfg(test)]
+use slean_install::strip_first_dir;
+pub use slean_install::{is_plain_name, symlink_is_contained, unpack_like_elan};
 
 /// The asset elan on `p` downloads: the first whose name contains `<informal target>.`.
 pub fn elan_pick(assets: &[String], p: Platform) -> Option<&str> {
