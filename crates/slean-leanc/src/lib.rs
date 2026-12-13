@@ -12,27 +12,44 @@
 const LEANC_CC: &str = "ROOT/bin/clang";
 
 /// `LEANC_EXTRA_CC_FLAGS`: C compiler flags for code including `lean.h` (`getCFlags'`).
+#[cfg(not(target_os = "macos"))]
 const LEANC_EXTRA_CC_FLAGS: &str = "-fstack-clash-protection -ffp-contract=off -fdata-sections -ffunction-sections -fPIC -fvisibility=hidden";
+/// (macOS: the stock darwin_aarch64 toolchain's value, spec 035 FR7.)
+#[cfg(target_os = "macos")]
+const LEANC_EXTRA_CC_FLAGS: &str = "-fstack-clash-protection -ffp-contract=off -fdata-sections -ffunction-sections -fvisibility=hidden";
 
 /// Flags for the C compiler bundled with the toolchain (`getInternalCFlags`; `ROOT` is the
 /// toolchain directory).
 const LEANC_INTERNAL_FLAGS: &str = "--sysroot ROOT -nostdinc -isystem ROOT/include/clang";
 
 /// Linker flags for linking against Lean's static libraries (`getLinkerFlags' true`).
+#[cfg(not(target_os = "macos"))]
 const LEANC_STATIC_LINKER_FLAGS: &str = "-Wl,--start-group -lleancpp -lLean -Wl,--end-group -lStd \
      -Wl,--start-group -lInit -lleanrt -Wl,--end-group -lcadical -Wl,-Bstatic -lc++ -lc++abi -Wl,-Bdynamic \
      -lLake -lLeanExport -Wl,--as-needed -lgmp -luv -lssl -lcrypto -lpthread -ldl -lrt -Wl,--no-as-needed \
      -Wl,--gc-sections -lm -ldl -pthread";
+/// (macOS: the stock darwin_aarch64 toolchain's value, spec 035 FR7.)
+#[cfg(target_os = "macos")]
+const LEANC_STATIC_LINKER_FLAGS: &str = "-lleancpp -lInit -lStd -lLean -lleanrt -lcadical -lc++ -lLake -lLeanExport -lgmp -luv -lssl -lcrypto -Wl,-dead_strip";
 
 /// Linker flags for linking against Lean's shared libraries (`getLinkerFlags' false`).
+#[cfg(not(target_os = "macos"))]
 const LEANC_SHARED_LINKER_FLAGS: &str = "-lcadical -Wl,-Bstatic -lc++ -lc++abi -Wl,-Bdynamic \
      -Wl,--as-needed -lLake_shared -Wl,--no-as-needed -Wl,-Bsymbolic -Wl,--as-needed -lgmp -luv -lssl \
      -lcrypto -lpthread -ldl -lrt -Wl,--no-as-needed -Wl,--gc-sections -lm -ldl -pthread";
+/// (macOS: the stock darwin_aarch64 toolchain's value, spec 035 FR7.)
+#[cfg(target_os = "macos")]
+const LEANC_SHARED_LINKER_FLAGS: &str = "-lcadical -lc++ -lLake_shared -Wl,-undefined,dynamic_lookup -Wl,-no_fixup_chains -lgmp -luv -lssl -lcrypto -Wl,-dead_strip";
 
 /// Flags for the linker bundled with the toolchain (`getInternalLinkerFlags`).
+#[cfg(not(target_os = "macos"))]
 const LEANC_INTERNAL_LINKER_FLAGS: &str = "--sysroot ROOT -L ROOT/lib -L ROOT/lib/glibc -lc -lc_nonshared \
      -Wl,--as-needed -l:ld.so -Wl,--no-as-needed -lpthread_nonshared -Wl,--as-needed -Wl,-Bstatic -lgmp \
      -lunwind -luv -lssl -lcrypto -Wl,-Bdynamic -Wl,--no-as-needed -fuse-ld=lld";
+/// (macOS: the stock darwin_aarch64 toolchain's value, spec 035 FR7.)
+#[cfg(target_os = "macos")]
+const LEANC_INTERNAL_LINKER_FLAGS: &str =
+    "--sysroot ROOT -L ROOT/lib -L ROOT/lib/libc -fuse-ld=lld";
 
 /// `flagsStringToArray`: the flags split at single spaces, empty ones dropped.
 fn flags(s: &str) -> Vec<String> {
