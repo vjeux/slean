@@ -44,6 +44,8 @@ lean-containers = { path = "../lean-containers" }
 slean-elab = { path = "../slean-elab" }
 # `slean verify-batch`'s axiom report (collectAxioms over a file's constants).
 slean-env = { path = "../slean-env" }
+# `.slean` pickles: the value store's file magic (spec 038 FR3).
+slean-db = { path = "../slean-db" }
 slean-meta-match = { path = "../slean-meta-match" }
 # `slean repl`: the proof status of a proof state (`MetaOps`).
 slean-meta = { path = "../slean-meta" }
