@@ -294,7 +294,7 @@ pub fn compare_at(
                 ));
             }
             let (cc, sc) = (const_val(c), const_val(s));
-            if !lean_calls::lean::declaration::inst_b_eq_constant_val_beq(
+            if !slean_data::derived::lean_inst_beq_constant_val_beq(
                 lean_types::lean::declaration::ConstantVal::cast_ref(cc),
                 lean_types::lean::declaration::ConstantVal::cast_ref(sc),
             ) {
@@ -367,7 +367,7 @@ fn compare_loop(
                 }
             }
         } else {
-            if !lean_calls::lean::declaration::inst_b_eq_constant_info_beq(
+            if !slean_data::derived::lean_inst_beq_constant_info_beq(
                 ConstantInfo::cast_ref(c),
                 ConstantInfo::cast_ref(s),
             ) {

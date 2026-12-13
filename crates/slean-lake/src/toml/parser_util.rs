@@ -601,8 +601,8 @@ pub fn lit_with_antiquot(
     trailing_fn: Obj,
     anonymous: bool,
 ) -> Parser {
-    lean_calls::lean::parser::basic::with_antiquot(
-        lean_calls::lean::parser::basic::mk_antiquot(name, kind.clone(), anonymous, false),
+    slean_parser::safe::entries::with_antiquot(
+        slean_parser::safe::entries::mk_antiquot(name, kind.clone(), anonymous, false),
         lit(kind, p, trailing_fn),
     )
 }
@@ -717,10 +717,10 @@ pub fn rec_node(f: Obj) -> Parser {
 
 /// `withCache kind $ withAntiquot (mkAntiquot name kind anonymous true) p`.
 fn cached_with_antiquot(name: LString, kind: Name, anonymous: bool, p: Parser) -> Parser {
-    lean_calls::lean::parser::types::with_cache(
+    slean_parser::safe::entries::with_cache(
         kind.clone(),
-        lean_calls::lean::parser::basic::with_antiquot(
-            lean_calls::lean::parser::basic::mk_antiquot(name, kind, anonymous, true),
+        slean_parser::safe::entries::with_antiquot(
+            slean_parser::safe::entries::mk_antiquot(name, kind, anonymous, true),
             p,
         ),
     )
@@ -751,24 +751,24 @@ pub fn rec_node_with_antiquot_go(
 
 /// `withAntiquotSpliceAndSuffix `sepBy p (symbol "*")`.
 fn sep_by_splice(p: Parser) -> Parser {
-    lean_calls::lean::parser::basic::with_antiquot_splice_and_suffix(
+    slean_parser::safe::entries::with_antiquot_splice_and_suffix(
         b::name(&["sepBy"]),
         p,
-        lean_calls::lean::parser::basic::symbol(LString::new("*")),
+        slean_parser::safe::entries::symbol(LString::new("*")),
     )
 }
 
 /// `checkLinebreakBefore >> pushNone`.
 fn linebreak_sep() -> Parser {
-    lean_calls::lean::parser::basic::andthen(
-        lean_calls::lean::parser::basic::check_linebreak_before(LString::new("line break")),
+    slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::check_linebreak_before(LString::new("line break")),
         lean_calls::lean::parser::basic::PUSH_NONE.get().clone(),
     )
 }
 
 /// `Lake.Toml.sepByLinebreak p allowTrailingLinebreak`: `p`s separated by line breaks.
 pub fn sep_by_linebreak(p: Parser, allow_trailing_linebreak: bool) -> Parser {
-    lean_calls::lean::parser::basic::sep_by_no_antiquot(
+    slean_parser::safe::entries::sep_by_no_antiquot(
         sep_by_splice(p),
         linebreak_sep(),
         allow_trailing_linebreak,
@@ -778,7 +778,7 @@ pub fn sep_by_linebreak(p: Parser, allow_trailing_linebreak: bool) -> Parser {
 /// `Lake.Toml.sepBy1Linebreak p allowTrailingLinebreak`: one or more `p`s separated by line
 /// breaks.
 pub fn sep_by1_linebreak(p: Parser, allow_trailing_linebreak: bool) -> Parser {
-    lean_calls::lean::parser::basic::sep_by1_no_antiquot(
+    slean_parser::safe::entries::sep_by1_no_antiquot(
         sep_by_splice(p),
         linebreak_sep(),
         allow_trailing_linebreak,

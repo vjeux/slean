@@ -48,7 +48,7 @@ fn except<T: Value + Clone>(e: Except<LString, T>) -> Result<T, String> {
 
 /// `toString j` (`Json.pretty` at width 80).
 fn json_string(j: &Json) -> String {
-    lean_calls::lean::data::json::printer::pretty(j.clone(), &Nat::from_u64(80))
+    slean_data::data::json::pretty(j.clone(), &Nat::from_u64(80))
         .as_str()
         .to_string()
 }
@@ -103,7 +103,7 @@ fn arr(v: Vec<Json>) -> Json {
 
 /// `toJson n` of a natural number.
 fn nat_json(n: Nat) -> Json {
-    Json::num(lean_calls::lean::data::json::basic::from_nat(n))
+    Json::num(slean_data::data::json::from_nat(n))
 }
 
 /// `Lake.Samply.requireCmd cmd installHint` (private): whether a command is on `PATH`.
@@ -497,9 +497,7 @@ fn run_in(
             vec!["-dc".to_string(), raw_profile.as_str().to_string()],
             None,
         )?;
-        let profile = of_except(except(lean_calls::lean::data::json::parser::parse(
-            raw_json,
-        )))?;
+        let profile = of_except(except(slean_data::data::json_parse::parse(raw_json)))?;
         let req = build_symbolication_request(profile.clone())?;
         let (symb_req, func_maps) = (req.fst(), req.snd());
         let symb_resp = run_proc(
@@ -515,19 +513,12 @@ fn run_in(
                 "--data-binary".to_string(),
                 "@-".to_string(),
             ],
-            Some(lean_calls::lean::data::json::printer::compress(
-                symb_req.clone(),
-            )),
+            Some(slean_data::data::json::compress(symb_req.clone())),
         )?;
-        let response = of_except(except(lean_calls::lean::data::json::parser::parse(
-            symb_resp,
-        )))?;
+        let response = of_except(except(slean_data::data::json_parse::parse(symb_resp)))?;
         let result = apply_symbols(profile, response, func_maps)?;
         let tmp_json = join("demangled.json");
-        sio::write_file(
-            &tmp_json,
-            &lean_calls::lean::data::json::printer::compress(result),
-        )?;
+        sio::write_file(&tmp_json, &slean_data::data::json::compress(result))?;
         run_proc(
             "gzip",
             vec![tmp_json.to_string().as_str().to_string()],

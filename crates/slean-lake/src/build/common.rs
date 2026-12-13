@@ -83,7 +83,7 @@ fn jarr(v: Vec<Json>) -> Json {
 }
 
 fn pretty(j: &Json) -> String {
-    lean_calls::lean::data::json::printer::pretty(j.clone(), &Nat::from_u64(80))
+    slean_data::data::json::pretty(j.clone(), &Nat::from_u64(80))
         .as_str()
         .to_string()
 }
@@ -376,7 +376,7 @@ pub fn from_json_q(j: &Json) -> Except<LString, Obj> {
 }
 
 fn parse_metadata(contents: LString) -> Decoded<Obj> {
-    match lean_calls::lean::data::json::parser::parse(contents).view() {
+    match slean_data::data::json_parse::parse(contents).view() {
         ExceptView::Ok { a0 } => from_json(a0.obj()),
         ExceptView::Error { a0 } => Err(a0.as_str().to_string()),
     }
@@ -1309,7 +1309,7 @@ pub fn resolve_artifact_output(
             resolve_artifact_in(&mut m, a0.clone(), &service, &scope, exe)
         }
         ExceptView::Error { a0 } => {
-            let fmt = lean_calls::lean::data::json::printer::render(data);
+            let fmt = slean_data::data::json::render(data);
             let text = lean_calls::init::data::format::basic::pretty(
                 fmt,
                 &Nat::from_u64(80),

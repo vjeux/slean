@@ -31,7 +31,7 @@ fn kind(s: &str) -> Name {
 }
 
 fn msg(s: &str) -> MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(s))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 fn is_of_kind(x: &Syntax, k: &str) -> bool {
@@ -526,7 +526,7 @@ pub fn decode_float(s: LString) -> f64 {
 fn redefine_msg(k: &Name) -> MessageData {
     let parts = vec![
         msg("cannot redefine key `"),
-        lean_calls::lean::message::of_name(k.clone()),
+        slean_data::vocab::message::message_of_name(k.clone()),
         msg("`"),
     ];
     use lean_types::prelude::*;

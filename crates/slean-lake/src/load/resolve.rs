@@ -984,10 +984,8 @@ pub(crate) fn opts_json(opts: &Obj) -> String {
             Prod::new(LString::new(&k), Json::from_obj(v))
         })
         .collect();
-    let j = lean_calls::lean::data::json::basic::mk_obj(&List::from_vec(fields));
-    lean_calls::lean::data::json::printer::compress(j)
-        .as_str()
-        .to_string()
+    let j = slean_data::data::json::mk_obj(&List::from_vec(fields));
+    slean_data::data::json::compress(j).as_str().to_string()
 }
 
 /// `Lake.Workspace.updateAndMaterializeCore ws toUpdate leanOpts updateToolchain`.

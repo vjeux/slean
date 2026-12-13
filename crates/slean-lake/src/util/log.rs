@@ -359,7 +359,7 @@ pub fn entry_of_serial_message(msg: lean_types::lean::message::SerialMessage) ->
 pub fn entry_of_message(
     msg: lean_types::lean::message::BaseMessage<lean_types::lean::message::MessageData>,
 ) -> Obj {
-    entry_of_serial_message(lean_calls::lean::message::serialize(msg))
+    entry_of_serial_message(slean_data::vocab::message_format::message_serialize(msg))
 }
 
 #[cfg(test)]

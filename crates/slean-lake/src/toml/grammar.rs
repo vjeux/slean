@@ -1310,7 +1310,7 @@ pub fn expression() -> Parser {
 
 /// `Lake.Toml.toml`.
 pub fn toml() -> Parser {
-    lean_calls::lean::parser::types::with_cache(kind("toml"), toml_core(VAL.get().clone()))
+    slean_parser::safe::entries::with_cache(kind("toml"), toml_core(VAL.get().clone()))
 }
 
 #[cfg(test)]

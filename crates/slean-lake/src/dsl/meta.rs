@@ -109,7 +109,7 @@ fn text_msg(s: lean_obj::LString) -> lean_types::lean::message::MessageData {
     let fmt = lean_types::init::data::format::basic::Format::from_obj(
         Obj::new_ctor(3, [s.into_obj()], 0).finish(),
     );
-    lean_calls::lean::message::of_format(fmt)
+    slean_data::vocab::message::message_of_format(fmt)
 }
 
 /// `_private.Lake.DSL.Meta.0.Lake.DSL.elabRunIO` (`@[builtin_term_elab runIO]`): `run_io $t`
@@ -171,7 +171,7 @@ pub fn elab_run_io(
                     t.clone(),
                 ]),
             );
-            let v = lean_calls::lean::elab::term::term_elab_m::elab_term_ensuring_type(
+            let v = slean_elab::term::term_elab_m::elab_term_ensuring_type(
                 m,
                 do_stx,
                 lean_types::Option::some(expected_type),
@@ -179,13 +179,11 @@ pub fn elab_run_io(
                 true,
                 lean_types::Option::none(),
             )?;
-            lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars_no_postponing(
-                m, false,
-            )?;
+            slean_elab::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(m, false)?;
             let v = instantiate_mvars(m.inner_mut(), v);
             let mvars =
                 lean_calls::lean::meta::collect_m_vars::get_m_vars(m.inner_mut(), v.clone())?;
-            if lean_calls::lean::elab::term::term_elab_m::log_unassigned_using_error_infos(
+            if slean_elab::term::term_elab_m::log_unassigned_using_error_infos(
                 m,
                 &mvars,
                 lean_types::Option::none(),
@@ -250,7 +248,10 @@ fn instantiate_mvars(
     }
     let mut out = None;
     m.state().update(|s| {
-        let r = lean_calls::lean::metavar_context::instantiate_m_vars_core(s.mctx().clone(), e);
+        let r = slean_data::vocab::metavar_context::instantiate::instantiate_mvars_core(
+            s.mctx().clone(),
+            e,
+        );
         out = Some(r.fst().clone());
         s.with_mctx(r.snd().clone())
     });

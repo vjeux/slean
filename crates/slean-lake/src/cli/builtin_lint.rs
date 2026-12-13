@@ -125,7 +125,9 @@ fn error_exception(msg: Obj) -> Obj {
 fn core_io<T>(r: Result<T, IoError>) -> Result<T, Obj> {
     r.map_err(|e| {
         let s = lean_calls::init::system::io_error::to_string(e);
-        error_exception(lean_calls::lean::message::string_to_message_data(s).into_obj())
+        error_exception(
+            slean_data::vocab::message_format::string_to_message_data_port(s).into_obj(),
+        )
     })
 }
 
@@ -192,7 +194,7 @@ pub fn collect_text_lints(env: &Obj, pkg_root: &Name) -> LArray<Obj> {
     let mut acc = Vec::new();
     for p in LArray::<Obj>::cast_ref(&get_all_lints(env)).iter() {
         let m = Name::cast_ref(field(p, 0));
-        if lean_calls::lean::data::name::is_prefix_of(pkg_root, m)
+        if slean_data::data::name::is_prefix_of(pkg_root, m)
             && !LArray::<Obj>::cast_ref(field(p, 1)).is_empty()
         {
             acc.push(p.clone());
@@ -217,12 +219,12 @@ pub fn collect_recorded_code_quality(
     let mut acc = Vec::new();
     for p in LArray::<Obj>::cast_ref(&get_all_code_quality_entries(env)).iter() {
         let n = Name::cast_ref(field(p, 0));
-        if !(lean_calls::lean::data::name::is_prefix_of(&root, n)
-            && !lean_calls::lean::data::name_map::basic::name_set_contains(&collected, n))
+        if !(slean_data::data::name::is_prefix_of(&root, n)
+            && !slean_data::data::name_map::basic::name_set_contains(&collected, n))
         {
             continue;
         }
-        collected = lean_calls::lean::data::name_map::basic::name_set_insert(collected, n.clone());
+        collected = slean_data::data::name_map::basic::name_set_insert(collected, n.clone());
         for e in LArray::<Obj>::cast_ref(field(p, 1)).iter() {
             // `e.linter?.all (isLinterEnabledByOptions · linterOpts)` under `--lint-only`
             if lint_only(args) {
@@ -443,7 +445,7 @@ fn deferred_option() -> &'static lean_types::lean::data::options::Option<lean_ty
 
 /// `sp.findWithExt "lean" mod`.
 fn find_lean(sp: &Obj, m: &Name) -> Result<Option<FilePath>, IoError> {
-    let r = lean_calls::lean::util::path::find_with_ext(
+    let r = slean_data::util::path::find_with_ext(
         lean_types::List::from_obj(sp.clone()),
         &LString::new("lean"),
         m.clone(),
@@ -453,7 +455,7 @@ fn find_lean(sp: &Obj, m: &Name) -> Result<Option<FilePath>, IoError> {
 
 /// `msg.toString`.
 fn msg_string(msg: &Obj) -> String {
-    lean_calls::lean::message::message_data_to_string(
+    slean_data::vocab::message_format::message_to_string(
         lean_types::lean::message::MessageData::cast_ref(msg).clone(),
     )
     .as_str()
@@ -479,19 +481,19 @@ fn find_declaration_ranges_q(m: &mut CoreM<'_>, decl: &Name) -> Result<Option<Ob
     let env = lean_types::lean::environment::LeanEnvironment::from_obj(core_env(m));
     let is_rec = run_action(
         m,
-        lean_calls::lean::monad_env::is_rec(monad.clone(), menv.clone(), decl.clone()),
+        slean_env::monad_env::is_rec(monad.clone(), menv.clone(), decl.clone()),
     )?;
     let target = if lean_calls::lean::aux_recursor::is_aux_recursor(env.clone(), decl.clone())
         || lean_calls::lean::aux_recursor::is_no_confusion(env, decl.clone())
         || is_rec.unbox() == Some(1)
     {
-        lean_calls::lean::data::name::get_prefix(decl)
+        slean_data::data::name::get_prefix(decl)
     } else {
         decl.clone()
     };
     let ranges = run_action(
         m,
-        lean_calls::lean::declaration_range::find_declaration_ranges_core_q(monad, menv, target),
+        slean_env::declaration_range::find_declaration_ranges_core_q(monad, menv, target),
     )?;
     if let Some(r) = LOption::<Obj>::cast_ref(&ranges).get() {
         return Ok(Some(r.clone()));
@@ -510,10 +512,9 @@ fn find_module_of_q(m: &mut CoreM<'_>, decl: &Name) -> Result<Option<Name>, Obj>
     let env = lean_types::lean::environment::LeanEnvironment::from_obj(core_env(m));
     // `discard <| getConstInfo declName`: the declaration exists.
     if !lean_calls::lean::environment::contains(env.clone(), decl.clone(), false) {
-        let msg = lean_calls::lean::message::string_to_message_data(LString::new(&format!(
-            "unknown constant '{}'",
-            name_string(decl)
-        )));
+        let msg = slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+            &format!("unknown constant '{}'", name_string(decl)),
+        ));
         return Err(error_exception(msg.into_obj()));
     }
     Ok(
@@ -577,7 +578,8 @@ pub fn run_text_linters(
                     let msg =
                         lean_types::lean::message::SerialMessage::cast_ref(field(e, 1)).clone();
                     print(
-                        lean_calls::lean::message::serial_message_to_string(msg, false).as_str(),
+                        slean_data::vocab::message_format::serial_message_to_string(msg, false)
+                            .as_str(),
                     )?;
                 }
             }
@@ -648,7 +650,7 @@ pub fn deferred_site_pos_q(
     } else {
         let env = lean_types::lean::environment::LeanEnvironment::from_obj(core_env(m));
         let Some(snippets) =
-            lean_calls::lean::doc_string::extension::get_verso_module_doc_q(&env, fail_mod)
+            slean_parser::safe::doc_extension::rest::get_verso_module_doc_q(&env, fail_mod)
                 .get()
                 .cloned()
         else {
@@ -703,8 +705,8 @@ pub fn run_deferred_checks(
             let set = lean_types::lean_std::data::tree_set::basic::TreeSet::<Name>::cast_ref(
                 checked2.get(),
             );
-            let b = lean_calls::lean::data::name::is_prefix_of(root2.get(), n)
-                && !lean_calls::lean::data::name_map::basic::name_set_contains(set, n);
+            let b = slean_data::data::name::is_prefix_of(root2.get(), n)
+                && !slean_data::data::name_map::basic::name_set_contains(set, n);
             Obj::boxed(usize::from(b))
         });
         // `fun c => return getLinterValue linter.doc.deferred (← c.options.toLinterOptions)`
@@ -799,8 +801,8 @@ pub fn run_deferred_checks(
         .module_names()
         .iter()
     {
-        if lean_calls::lean::data::name::is_prefix_of(&pkg_root, n) {
-            checked = lean_calls::lean::data::name_map::basic::name_set_insert(checked, n.clone());
+        if slean_data::data::name::is_prefix_of(&pkg_root, n) {
+            checked = slean_data::data::name_map::basic::name_set_insert(checked, n.clone());
         }
     }
     Ok(Obj::new_ctor(0, [outcome, checked.into_obj()], 0).finish())
@@ -1057,7 +1059,7 @@ pub fn run(args: Obj) -> Result<u32, IoError> {
         .cloned()
         .collect();
     sp.extend(
-        lean_calls::lean::util::path::get_src_search_path()?
+        slean_data::util::path::get_src_search_path()?
             .iter()
             .cloned(),
     );
@@ -1075,11 +1077,11 @@ pub fn run(args: Obj) -> Result<u32, IoError> {
         .clone()
         .into_obj();
     for m in &mods {
-        drop(lean_calls::lean::importing_flag::enable_initializers_execution());
+        drop(slean_data::util::importing_flag::enable_initializers_execution());
         // The `.olean` header tells whether `m` is a module-system module: import at the server
         // level then, as `processHeaderCore` does, exposing `lintLogExt`'s state.
         let mod_file = find_olean(m.clone())?;
-        let data = lean_calls::lean::environment::read_module_data(&mod_file)?;
+        let data = slean_env::module_data::read_module_data(&mod_file)?;
         let is_module = get_is_module(data.fst().as_obj());
         // `OLeanLevel.server` (1) or `.private` (2)
         let level = if is_module { 1 } else { 2 };
@@ -1105,7 +1107,7 @@ pub fn run(args: Obj) -> Result<u32, IoError> {
         // The overrides as linter options, with the environment's linter sets.
         let mut overrides = lean_calls::lean::data::options::EMPTY.get().clone();
         for p in LArray::<Obj>::cast_ref(field(&args, 0)).iter() {
-            overrides = lean_calls::lean::data::options::set_bool(
+            overrides = slean_data::data::options::set_bool(
                 overrides,
                 Name::cast_ref(field(p, 0)).clone(),
                 field(p, 1).unbox() == Some(1),
@@ -1184,9 +1186,7 @@ pub fn run(args: Obj) -> Result<u32, IoError> {
         _ => {
             for e in entries {
                 let j = entry_to_json(e);
-                println(
-                    lean_calls::lean::data::json::printer::pretty(j, &Nat::from_u64(80)).as_str(),
-                )?;
+                println(slean_data::data::json::pretty(j, &Nat::from_u64(80)).as_str())?;
             }
             Ok(u32::from(any_failed))
         }

@@ -20,7 +20,7 @@ fn closure(f: fn(u8, Obj) -> LString) -> Closure {
 }
 
 fn compress(j: Obj) -> LString {
-    lean_calls::lean::data::json::printer::compress(Json::from_obj(j))
+    slean_data::data::json::compress(Json::from_obj(j))
 }
 
 /// `Json.str s`.
@@ -152,7 +152,7 @@ pub(crate) fn header() -> Closure {
             LString::new("")
         } else {
             compress(
-                lean_calls::lean::setup::inst_to_json_module_header_to_json(Value::from_obj(a))
+                slean_env::derived::lean_inst_to_json_module_header_to_json(Value::from_obj(a))
                     .into_obj(),
             )
         }
@@ -166,7 +166,7 @@ pub(crate) fn setup() -> Closure {
             LString::new("")
         } else {
             compress(
-                lean_calls::lean::setup::inst_to_json_module_setup_to_json(Value::from_obj(a))
+                slean_env::derived::lean_inst_to_json_module_setup_to_json(Value::from_obj(a))
                     .into_obj(),
             )
         }

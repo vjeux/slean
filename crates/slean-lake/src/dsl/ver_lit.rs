@@ -123,7 +123,7 @@ fn text_msg(s: LString) -> lean_types::lean::message::MessageData {
     let fmt = lean_types::init::data::format::basic::Format::from_obj(
         Obj::new_ctor(3, [s.into_obj()], 0).finish(),
     );
-    lean_calls::lean::message::of_format(fmt)
+    slean_data::vocab::message::message_of_format(fmt)
 }
 
 /// `_private.Lake.DSL.VerLit.0.Lake.DSL.evalDecodeVersion stx expectedType`: the version
@@ -149,7 +149,7 @@ pub fn eval_decode_version(
     );
     let stx = lean_types::init::prelude::Syntax::from_obj(stx.into_obj());
     let app = q.node(&name("Lean.Parser.Term.app"), vec![f, q.null(vec![stx])]);
-    let of_ver_e = lean_calls::lean::elab::term::term_elab_m::elab_term_ensuring_type(
+    let of_ver_e = slean_elab::term::term_elab_m::elab_term_ensuring_type(
         m,
         app,
         lean_types::Option::some(of_ver_t),

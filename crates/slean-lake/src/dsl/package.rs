@@ -65,7 +65,7 @@ pub(crate) fn name_ext_state_of(
         0,
     )
     .finish();
-    let st: Obj = lean_calls::lean::environment::get_state_unsafe(
+    let st: Obj = slean_env::environment::get_state_unsafe(
         lean_types::init::prelude::Inhabited::cast_ref(&default),
         lean_types::lean::environment::EnvExtension::cast_ref(&ext),
         env,
@@ -318,7 +318,7 @@ pub fn elab_package_command(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
                 abbrev(&q, name_id, None, name_const),
             ],
         );
-        lean_calls::lean::elab::command::elab_command(m, cmd).map(drop)
+        slean_elab::command::elab_command(m, cmd).map(drop)
     })
 }
 

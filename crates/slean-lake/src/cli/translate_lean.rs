@@ -722,7 +722,7 @@ fn target_commands(
                 return None;
             }
             let n = Name::cast_ref(c.field(1)).clone();
-            let default = lean_calls::lean::data::name_map::basic::name_set_contains(
+            let default = slean_data::data::name_map::basic::name_set_contains(
                 NameSet::cast_ref(default_targets),
                 &n,
             );
@@ -749,8 +749,7 @@ pub fn package_mk_target_commands(
             continue;
         }
         let n = Name::cast_ref(c.field(1)).clone();
-        let default =
-            lean_calls::lean::data::name_map::basic::name_set_contains(&default_targets, &n);
+        let default = slean_data::data::name_map::basic::name_set_contains(&default_targets, &n);
         let cmd = lean_obj::closure::Closure::cast_ref(&mk_command).apply3(
             n.into_obj(),
             c.field(3).clone(),
@@ -777,7 +776,7 @@ pub fn package_mk_lean_config(pkg: Obj) -> TSyntax {
         .clone();
     for t in LArray::<Name>::cast_ref(c.field(17)).iter() {
         default_targets =
-            lean_calls::lean::data::name_map::basic::name_set_insert(default_targets, t.clone());
+            slean_data::data::name_map::basic::name_set_insert(default_targets, t.clone());
     }
     let default_targets = default_targets.into_obj();
     let import = node(

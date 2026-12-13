@@ -266,11 +266,11 @@ pub fn rota_lam_8(
     let f = rota_lam_7_pap(ext, decl).into_obj();
     m.modify_env(|env| {
         let env = if ee.log_writes() {
-            lean_calls::lean::environment::panic_unlogged_write(ee.clone(), &env)
+            slean_env::environment::panic_unlogged_write(ee.clone(), &env)
         } else {
             env
         };
-        lean_calls::lean::environment::modify_state_core(
+        slean_env::environment::modify_state_core(
             ee.clone(),
             env,
             f,

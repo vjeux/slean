@@ -64,7 +64,7 @@ fn mk_obj(fields: Vec<(&str, Obj)>) -> Obj {
         .into_iter()
         .map(|(k, v)| Prod::new(LString::new(k), Json::from_obj(v)))
         .collect();
-    lean_calls::lean::data::json::basic::mk_obj(&List::from_vec(fields)).into_obj()
+    slean_data::data::json::mk_obj(&List::from_vec(fields)).into_obj()
 }
 
 fn entry_json(e: &Obj) -> Obj {
@@ -128,7 +128,7 @@ pub fn manifest_to_json(m: Obj) -> Json {
 
 /// `Json.pretty j` and a final newline, written to `file`.
 fn write_json(file: &FilePath, j: Obj) -> Result<(), IoError> {
-    let s = lean_calls::lean::data::json::printer::pretty(Json::from_obj(j), &Nat::from_u64(80));
+    let s = slean_data::data::json::pretty(Json::from_obj(j), &Nat::from_u64(80));
     let s = LString::new(&format!("{}\n", s.as_str()));
     lean_calls::init::system::io::write_file(file, &s).map(|_| ())
 }
@@ -164,10 +164,7 @@ type Decoded<T> = Result<T, String>;
 
 /// `toString` of a `Json` (`Json.pretty` at width 80).
 fn pretty(j: &Obj) -> String {
-    let s = lean_calls::lean::data::json::printer::pretty(
-        Json::from_obj(j.clone()),
-        &Nat::from_u64(80),
-    );
+    let s = slean_data::data::json::pretty(Json::from_obj(j.clone()), &Nat::from_u64(80));
     s.as_str().to_string()
 }
 
@@ -176,7 +173,7 @@ fn is_null(j: &Obj) -> bool {
 }
 
 fn str_of(j: &Obj) -> Decoded<LString> {
-    let r = lean_calls::lean::data::json::basic::get_str_q(Json::from_obj(j.clone()));
+    let r = slean_data::data::json::get_str_q(Json::from_obj(j.clone()));
     match r.view() {
         ExceptView::Ok { a0 } => Ok(a0.clone()),
         ExceptView::Error { a0 } => Err(a0.as_str().to_string()),
@@ -377,7 +374,7 @@ use lean_types::init::system::io_error::{ErrorApi, ErrorView as IoErrorView};
 
 /// `Json.parse data`, its error as `invalid JSON: …`.
 fn parse_json(data: LString) -> Decoded<Obj> {
-    match lean_calls::lean::data::json::parser::parse(data).view() {
+    match slean_data::data::json_parse::parse(data).view() {
         ExceptView::Ok { a0 } => Ok(a0.obj().clone()),
         ExceptView::Error { a0 } => Err(format!("invalid JSON: {}", a0.as_str())),
     }

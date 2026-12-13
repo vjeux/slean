@@ -43,7 +43,7 @@ fn field(o: &Obj, i: usize) -> &Obj {
 
 /// `MessageLog.empty.add msg`.
 fn single(msg: Obj) -> MessageLog {
-    lean_calls::lean::message::add(
+    slean_data::vocab::message::add(
         lean_types::lean::message::BaseMessage::from_obj(msg),
         lean_calls::lean::message::EMPTY.get().clone(),
     )
@@ -179,15 +179,15 @@ pub(crate) fn core_context(file_name: Obj, file_map: Obj) -> Obj {
 /// elaboration errors.
 pub fn load_toml(ictx: InputContext) -> Result<Obj, MessageLog> {
     let ictx_obj = ictx.as_obj().clone();
-    let env = match lean_calls::lean::environment::mk_empty_environment(0) {
+    let env = match slean_env::environment::mk_empty_environment(0) {
         Ok(env) => env,
         Err(e) => {
             // `m!"failed to initialize TOML environment: {e}"`
-            let head = lean_calls::lean::message::string_to_message_data(LString::new(
-                "failed to initialize TOML environment: ",
-            ));
+            let head = slean_data::vocab::message_format::string_to_message_data_port(
+                LString::new("failed to initialize TOML environment: "),
+            );
             let text = lean_calls::init::system::io_error::to_string(e);
-            let body = lean_calls::lean::message::of_format(
+            let body = slean_data::vocab::message::message_of_format(
                 lean_types::init::data::format::basic::Format::from_obj(
                     Obj::new_ctor(3, [text.into_obj()], 0).finish(),
                 ),
@@ -204,7 +204,7 @@ pub fn load_toml(ictx: InputContext) -> Result<Obj, MessageLog> {
     );
     let p = field(TOML.get(), 1).clone();
     let input = LString::cast_ref(field(&ictx_obj, 0)).clone();
-    let s0 = lean_calls::lean::parser::extension::mk_parser_state(&input);
+    let s0 = slean_parser::safe::entries2::mk_parser_state(&input);
     let s = lean_calls::lean::parser::types::run(
         p,
         ictx.clone(),
@@ -221,7 +221,7 @@ pub fn load_toml(ictx: InputContext) -> Result<Obj, MessageLog> {
         )));
     }
     let pos = lean_types::init::prelude::PosRaw::cast_ref(field(&s_obj, 2));
-    if !lean_calls::lean::parser::types::at_end(&ictx, pos) {
+    if !slean_parser::safe::entries::input_context_at_end(&ictx, pos) {
         // `{ expected := ["end of input"] }`
         let e = Obj::new_ctor(
             0,
@@ -235,7 +235,7 @@ pub fn load_toml(ictx: InputContext) -> Result<Obj, MessageLog> {
         .finish();
         return Err(single(mk_parser_error_message(&ictx_obj, &s_obj, e)));
     }
-    let stx = lean_calls::lean::parser::types::back(
+    let stx = slean_parser::safe::entries::syntax_stack_back(
         lean_types::lean::parser::types::SyntaxStack::cast_ref(field(&s_obj, 0)),
     );
     let sref = mk_ref(core_state(env.into_obj()));
@@ -245,8 +245,8 @@ pub fn load_toml(ictx: InputContext) -> Result<Obj, MessageLog> {
         != 0;
     let st = ref_get(&sref);
     let st_env = lean_types::lean::environment::LeanEnvironment::cast_ref(field(&st, 0)).clone();
-    if lean_calls::lean::environment::kernel_is_diagnostics_enabled(&st_env) != diag {
-        let env = lean_calls::lean::environment::kernel_enable_diag(st_env, diag);
+    if slean_env::environment::kernel_is_diagnostics_enabled(&st_env) != diag {
+        let env = slean_env::environment::kernel_enable_diag(st_env, diag);
         let mut c = st.clone();
         let mut cc = c.make_mut().expect("a Core.State");
         cc.set(0, env.into_obj());
@@ -264,7 +264,7 @@ pub fn load_toml(ictx: InputContext) -> Result<Obj, MessageLog> {
         Ok(t) => {
             let st = ref_get(&sref);
             let messages = MessageLog::cast_ref(field(&st, 7)).clone();
-            if lean_calls::lean::message::has_errors(&messages) {
+            if slean_data::vocab::message::has_errors(&messages) {
                 Err(messages)
             } else {
                 Ok(t)

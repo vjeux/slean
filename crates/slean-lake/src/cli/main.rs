@@ -2334,7 +2334,7 @@ fn lake_reservoir_config_cmd(c: &mut Cli) -> R<()> {
         .u8(0, byte(config, crate::cli::main::pcb::RESERVOIR))
         .finish();
         let json = reservoir_config_to_json(rc);
-        let s = lean_calls::lean::data::json::printer::pretty(json, &Nat::from_u64(80));
+        let s = slean_data::data::json::pretty(json, &Nat::from_u64(80));
         println(s.as_str())
     })
 }

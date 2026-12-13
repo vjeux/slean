@@ -86,7 +86,7 @@ pub fn elab_name_const(m: &mut TermM<'_>, stx: Syntax, expected: Opt<Expr>) -> R
     let expected = expected.into_obj();
     let env = term_env(m);
     if !lean_calls::lean::environment::contains(env.clone(), package_decl_name(), true) {
-        let msg = lean_calls::lean::message::string_to_message_data(LString::new(
+        let msg = slean_data::vocab::message_format::string_to_message_data_port(LString::new(
             "`__name__` can only be used after the `package` declaration",
         ));
         return lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
@@ -133,7 +133,7 @@ pub fn elab_dir_const(m: &mut TermM<'_>, stx: Syntax, expected: Opt<Expr>) -> R<
 fn ext_state_or_none(ext: &Obj, env: lean_types::lean::environment::LeanEnvironment) -> Obj {
     let mode = ext.ctor().expect("an EnvExtension").field(2).clone();
     let none = Obj::boxed(0);
-    lean_calls::lean::environment::get_state_unsafe(
+    slean_env::environment::get_state_unsafe(
         lean_types::init::prelude::Inhabited::cast_ref(&none),
         lean_types::lean::environment::EnvExtension::cast_ref(ext),
         env,

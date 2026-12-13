@@ -547,8 +547,8 @@ pub fn elab_toml(m: &mut CoreM<'_>, x: TSyntax) -> CoreResult<Obj> {
                 // `StateT`'s `tryCatch`: the handler runs from the state before the `try`.
                 *st.borrow_mut() = saved;
                 recovering.set(true);
-                let r = lean_calls::lean::exception::get_ref(&e);
-                log_error_at(m, r, lean_calls::lean::exception::to_message_data(e))
+                let r = slean_env::exception::get_ref(&e);
+                log_error_at(m, r, slean_env::exception::to_message_data(e))
             },
         )?;
     }

@@ -2039,7 +2039,7 @@ fn ill_formed(
     data: &Obj,
     e: &LString,
 ) -> crate::util::elog::Failed {
-    let fmt = lean_calls::lean::data::json::printer::render(
+    let fmt = slean_data::data::json::render(
         lean_types::lean::data::json::basic::Json::cast_ref(data).clone(),
     );
     let text = lean_calls::init::data::format::basic::pretty(
@@ -2716,11 +2716,10 @@ fn unpack_ltar_in(
     input_hash: u64,
 ) -> Result<(), crate::util::elog::Failed> {
     use crate::config::module as md;
-    let file = lean_calls::lean::data::json::printer::compress(
-        lean_types::lean::data::json::basic::Json::from_obj(
+    let file =
+        slean_data::data::json::compress(lean_types::lean::data::json::basic::Json::from_obj(
             Obj::new_ctor(3, [LString::new(&path_s(ltar)).into_obj()], 0).finish(),
-        ),
-    );
+        ));
     let hash = crate::build::trace::to_string_port(input_hash);
     // `Json.arr #[Json.mkObj [("file", _), ("hash", _)]]` compressed: keys in order.
     let input = format!(
@@ -3465,7 +3464,7 @@ pub fn module_rec_build_ir_arts(
                         Store::cast_ref(&sto),
                     )?;
                     let j = module_setup_to_json_m(setup);
-                    let text = lean_calls::lean::data::json::printer::pretty(j, &Nat::from_u64(80));
+                    let text = slean_data::data::json::pretty(j, &Nat::from_u64(80));
                     jm.log
                         .io(lean_calls::init::system::io::write_file(&setup_file, &text)
                             .map(|_| ()))?;
@@ -4122,12 +4121,12 @@ pub fn module_rec_fetch_input(
                 mtime.into_obj(),
             );
             jm.set_trace(trace.clone());
-            let header = jm.log.io(
-                lean_calls::lean::elab::parse_imports_fast::parse_imports_prime(
+            let header = jm
+                .log
+                .io(slean_elab::parse_imports_fast::parse_imports_prime(
                     contents,
                     path.to_string().clone(),
-                ),
-            )?;
+                ))?;
             let ws = field(jm.ctx, 1).clone();
             let mut imports = Vec::new();
             for imp in LArray::<Obj>::cast_ref(field(header.as_obj(), 0)).iter() {
@@ -4723,12 +4722,10 @@ pub fn setup_server_module(
                 let r = l
                     .io(lean_calls::init::system::io::read_file(&path))
                     .and_then(|contents| {
-                        l.io(
-                            lean_calls::lean::elab::parse_imports_fast::parse_imports_prime(
-                                contents,
-                                file_name.clone(),
-                            ),
-                        )
+                        l.io(slean_elab::parse_imports_fast::parse_imports_prime(
+                            contents,
+                            file_name.clone(),
+                        ))
                     });
                 match r {
                     Ok(h) => h.into_obj(),
@@ -4795,7 +4792,7 @@ fn lean_spawn_args(
         field(tmp.as_obj(), 0).clone(),
         lean_types::init::system::file_path::FilePath::cast_ref(field(tmp.as_obj(), 1)).clone(),
     );
-    let contents = lean_calls::lean::data::json::printer::compress(module_setup_to_json_m(setup));
+    let contents = slean_data::data::json::compress(module_setup_to_json_m(setup));
     jm.log
         .push(0, &format!("module setup: {}", contents.as_str()));
     jm.log
@@ -4885,12 +4882,10 @@ pub fn prepare_lean_command(
                     let r = l
                         .io(lean_calls::init::system::io::read_file(&path))
                         .and_then(|contents| {
-                            l.io(
-                                lean_calls::lean::elab::parse_imports_fast::parse_imports_prime(
-                                    contents,
-                                    file_s.clone(),
-                                ),
-                            )
+                            l.io(slean_elab::parse_imports_fast::parse_imports_prime(
+                                contents,
+                                file_s.clone(),
+                            ))
                         });
                     let header = match r {
                         Ok(h) => h,

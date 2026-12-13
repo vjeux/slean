@@ -358,7 +358,7 @@ fn last_string(n: &Name) -> Option<String> {
 pub fn is_decl_meta_prime(env: &LeanEnvironment, decl: &Name) -> bool {
     let infer_for = match last_string(decl) {
         Some(s) if s.starts_with("match_") || s == "_unsafe_rec" => {
-            lean_calls::lean::data::name::get_prefix(decl)
+            slean_data::data::name::get_prefix(decl)
         }
         _ => decl.clone(),
     };
@@ -507,7 +507,7 @@ pub fn get_dep_const_name_q(s: &State, r: &Name) -> Option<Name> {
         return None;
     }
     match last_string(r) {
-        Some(st) if st.starts_with("_simp_") => Some(lean_calls::lean::data::name::get_prefix(r)),
+        Some(st) if st.starts_with("_simp_") => Some(slean_data::data::name::get_prefix(r)),
         _ => Some(r.clone()),
     }
 }
@@ -571,7 +571,7 @@ fn module_constants(
 
 /// The extra uses recorded for module `i`: `(module index, kind)`.
 fn extra_uses(s: &State, i: usize) -> Vec<(usize, NeedsKind)> {
-    lean_calls::lean::extra_mod_uses::get_extra_mod_uses(&s.env, &Nat::from_u64(i as u64))
+    slean_env::extra_mod_uses::get_extra_mod_uses(&s.env, &Nat::from_u64(i as u64))
         .iter()
         .map(|u| {
             let o = u.as_obj();
@@ -614,7 +614,7 @@ fn calc_needs_visit_expr(
     deps: Needs,
 ) -> Needs {
     let mut deps = deps;
-    for c in lean_calls::lean::util::fold_consts::get_used_constants(e).iter() {
+    for c in slean_data::util::fold_consts::get_used_constants(e).iter() {
         let Some(c) = get_dep_const_name_q(s, c) else {
             continue;
         };
@@ -662,7 +662,7 @@ fn explanations_visit_expr(
     e: lean_types::lean::expr::Expr,
     deps: &mut Explanations,
 ) {
-    for c in lean_calls::lean::util::fold_consts::get_used_constants(e).iter() {
+    for c in slean_data::util::fold_consts::get_used_constants(e).iter() {
         let Some(c) = get_dep_const_name_q(s, c) else {
             continue;
         };
@@ -798,20 +798,23 @@ fn user_error<T>(msg: &str) -> Result<T, IoError> {
 /// where to insert imports; a file with parse errors prints them and fails.
 pub fn parse_header_from_string(text: LString, path: LString) -> Result<ParsedHeader, IoError> {
     let len = text.as_str().len();
-    let input_ctx = lean_calls::lean::parser::extension::mk_input_context(
+    let input_ctx = slean_parser::safe::extension::ext_entries3::mk_input_context(
         text,
         path.clone(),
         true,
         lean_types::init::prelude::PosRaw::from_obj(Nat::from_u64(len as u64).into_obj()),
     );
-    let r = lean_calls::lean::parser::module::parse_header(input_ctx.clone())?;
+    let r = slean_parser::safe::module::parse_header(input_ctx.clone())?;
     let header = r.fst().as_obj().clone();
     let parser_state = r.snd().fst().as_obj().clone();
     let msgs = r.snd().snd().clone();
-    let list = lean_calls::lean::message::to_list(&msgs);
+    let list = slean_data::vocab::message::to_list(&msgs);
     if !list.is_nil() {
         for m in list.iter() {
-            println(lean_calls::lean::message::message_to_string(m.clone(), false).as_str())?;
+            println(
+                slean_data::vocab::message_format::message_to_string_full(m.clone(), false)
+                    .as_str(),
+            )?;
         }
         return user_error("parse errors in file");
     }
@@ -842,7 +845,7 @@ pub fn parse_header_from_string(text: LString, path: LString) -> Result<ParsedHe
 
 /// `Lake.Shake.parseHeader srcSearchPath mod` (private): the header of a module's source file.
 pub fn parse_header(src_search_path: &Obj, m: &Name) -> Result<ParsedHeader, IoError> {
-    let found = lean_calls::lean::util::path::find_module_with_ext(
+    let found = slean_data::util::path::find_module_with_ext(
         lean_types::List::from_obj(src_search_path.clone()),
         &LString::new("lean"),
         m.clone(),
@@ -1092,7 +1095,7 @@ pub fn visit_module(
     use NeedsKind as K;
     let mod_name = s.mod_names[i].clone();
     let preserve_kind = if args.add_public { K::PUB } else { K::PRIV };
-    if lean_calls::lean::extra_mod_uses::is_extra_rev_mod_use(&s.env, &Nat::from_u64(i as u64)) {
+    if slean_env::extra_mod_uses::is_extra_rev_mod_use(&s.env, &Nat::from_u64(i as u64)) {
         s.preserve = std::mem::take(&mut s.preserve).union(preserve_kind, &Bitset::single(i));
         if args.trace {
             eprintln(&format!(
@@ -1104,7 +1107,7 @@ pub fn visit_module(
     // Only modules in the selected packages are processed.
     if !pkgs
         .iter()
-        .any(|p| lean_calls::lean::data::name::is_prefix_of(p, &mod_name))
+        .any(|p| slean_data::data::name::is_prefix_of(p, &mod_name))
     {
         return Ok(());
     }
@@ -1137,7 +1140,7 @@ pub fn visit_module(
             Some("`shake: keep`".to_string())
         } else if args.keep_public
             && imp.is_exported
-            && !lean_calls::lean::data::name::is_prefix_of(&init_name, &mod_name)
+            && !slean_data::data::name::is_prefix_of(&init_name, &mod_name)
         {
             Some("`--keep-public`".to_string())
         } else if add_only {
@@ -1242,7 +1245,7 @@ pub fn visit_module(
             if !was_in_deps && imp.import_all {
                 reasons.insert((j, k), "`import all` always being preserved".to_string());
             }
-        } else if lean_calls::lean::data::name::is_prefix_of(&mod_name, &imp.module) {
+        } else if slean_data::data::name::is_prefix_of(&mod_name, &imp.module) {
             // Folder-nested `public (meta)? import`s are kept, without `meta`.
             let imp2 = Import {
                 is_meta: false,
@@ -1426,7 +1429,7 @@ pub fn visit_module(
         edits_remove(&mut s.edits, &mod_name, imp.clone());
     }
     if !to_add.is_empty() || !to_remove.is_empty() || args.explain {
-        match lean_calls::lean::util::path::find_module_with_ext(
+        match slean_data::util::path::find_module_with_ext(
             lean_types::List::from_obj(src_search_path.clone()),
             &LString::new("lean"),
             s.mod_names[i].clone(),
@@ -1488,7 +1491,7 @@ pub fn visit_module(
                     0,
                 )
                 .finish();
-                let r = lean_calls::lean::hygiene::sanitize_name(
+                let r = slean_env::hygiene::sanitize_name(
                     n.clone(),
                     lean_types::lean::hygiene::NameSanitizerState::from_obj(st),
                 );
@@ -1604,7 +1607,7 @@ fn github_warnings(
                 .get()
                 .cloned()
                 .expect("a position");
-            let pos = lean_calls::lean::data::position::to_position(h.file_map(), &p);
+            let pos = slean_data::data::position::to_position(h.file_map(), &p);
             let (line, col) = position_parts(pos.as_obj());
             println(&format!(
                 "{}:{line}:{}: warning: unused import (use `lake shake --fix` to fix this, or `lake shake --update` to ignore)",
@@ -1618,7 +1621,7 @@ fn github_warnings(
         let p = lean_types::init::prelude::PosRaw::from_obj(
             Nat::from_u64(h.insertion as u64).into_obj(),
         );
-        let pos = lean_calls::lean::data::position::to_position(h.file_map(), &p);
+        let pos = slean_data::data::position::to_position(h.file_map(), &p);
         let (line, _) = position_parts(pos.as_obj());
         println(&format!(
             "{}:{}:1: warning: add {} instead",
@@ -1676,7 +1679,7 @@ pub fn run(args_obj: Obj, src_search_path: Obj) -> Result<u32, IoError> {
     // `OLeanLevel.private` (2), no artifacts, exported, no IR signatures
     lean_calls::lean::environment::import_modules_core(&imps, 2, Obj::boxed(1), true, false, &st)?;
     let s = lean_types::lean::environment::ImportState::from_obj(ref_get(st.as_obj()));
-    let s = lean_calls::lean::environment::mark_all_exported(s);
+    let s = slean_env::module_data::mark_all_exported(s);
     let env = lean_calls::lean::environment::finalize_import(
         &s,
         imps,
@@ -1718,7 +1721,7 @@ pub fn run(args_obj: Obj, src_search_path: Obj) -> Result<u32, IoError> {
     for i in 0..n {
         if !pkgs
             .iter()
-            .any(|p| lean_calls::lean::data::name::is_prefix_of(p, &s.mod_names[i]))
+            .any(|p| slean_data::data::name::is_prefix_of(p, &s.mod_names[i]))
         {
             headers.push(Ok(None));
         } else {
@@ -1853,7 +1856,7 @@ fn init_indirect_mod_uses(env: LeanEnvironment) -> Result<(LeanEnvironment, Obj)
         lean_calls::lean::environment::inst_inhabited_persistent_env_extension_state::<Obj, Obj>(
             lean_types::init::prelude::Inhabited::from_obj(default_state),
         );
-    let is: Obj = lean_calls::lean::environment::get_state_unsafe(
+    let is: Obj = slean_env::environment::get_state_unsafe(
         &lean_types::init::prelude::Inhabited::from_obj(inst.into_obj()),
         &env_ext,
         env.clone(),
@@ -1888,13 +1891,13 @@ fn init_indirect_mod_uses(env: LeanEnvironment) -> Result<(LeanEnvironment, Obj)
     let full = lean_obj::Shared::new(Obj::new_ctor(0, [imported, new_state.clone()], 0).finish());
     let f = lean_obj::closure::Closure::from_fn(1, move |_| full.get().clone());
     let env = if unlogged {
-        lean_calls::lean::environment::panic_unlogged_write(env_ext.clone(), &env)
+        slean_env::environment::panic_unlogged_write(env_ext.clone(), &env)
     } else {
         env
     };
     // `AsyncMode.sync`
     let sync = lean_types::lean::environment::AsyncMode::from_obj(Obj::boxed(0));
-    let env = lean_calls::lean::environment::modify_state_core(
+    let env = slean_env::environment::modify_state_core(
         env_ext,
         env,
         f.into_obj(),

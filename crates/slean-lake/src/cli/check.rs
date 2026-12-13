@@ -914,9 +914,9 @@ pub fn run_external_kernel(
         ];
         let obj = {
             use lean_types::containers::ListApi;
-            lean_calls::lean::data::json::basic::mk_obj(&lean_types::List::from_vec(fields))
+            slean_data::data::json::mk_obj(&lean_types::List::from_vec(fields))
         };
-        let text = lean_calls::lean::data::json::printer::compress(obj);
+        let text = slean_data::data::json::compress(obj);
         lean_calls::init::system::io::put_str(config_handle, &text)?;
         lean_calls::init::system::io::flush(config_handle)?;
         let cmd: Vec<String> = kernel_command

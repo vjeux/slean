@@ -419,7 +419,7 @@ pub(crate) fn elab_config_s(
         vec![modifiers, def],
     );
     let elab = elab_command_pap(cmd.clone());
-    lean_calls::lean::elab::command::with_macro_expansion(m, config, cmd, elab.into_obj())
+    slean_elab::command::with_macro_expansion(m, config, cmd, elab.into_obj())
 }
 
 lean_obj::import! {

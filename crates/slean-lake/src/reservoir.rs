@@ -119,7 +119,7 @@ fn decode_resp(
             );
         })
     };
-    let json = lean_calls::lean::data::json::parser::parse(LString::new(out)).into_obj();
+    let json = slean_data::data::json_parse::parse(LString::new(out)).into_obj();
     let jc = json.ctor().expect("an Except");
     if jc.tag() == 0 {
         return fail(log, "invalid JSON", LString::cast_ref(jc.field(0)).as_str());
