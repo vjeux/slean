@@ -1013,6 +1013,8 @@ dependencies = [
  "nix",
  "rayon",
  "serde_json",
+ "slean-cdn",
+ "slean-db",
  "slean-ir",
  "slean-olean",
  "slean-panic",

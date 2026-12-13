@@ -138,6 +138,9 @@ pub fn plan_described(
     inv.process_options().map_err(|_| "arguments")?;
     let desc = super::offer::parse_description(description)?;
     let (ws, toolchain) = described_workspace(&desc)?;
+    if !inv.opts.no_build {
+        super::cdn::fill_workspace(&ws, &toolchain);
+    }
     let mut plan = Plan::new(ws, toolchain, &inv.args).map_err(|e| format!("plan: {e}"))?;
     probe_plan(&mut plan, &mut |libs| {
         super::offer::parse_probes(&probe(libs))
@@ -230,6 +233,9 @@ fn try_native(args: &[String]) -> Result<i32, Delegated> {
         return build_through_lake(&inv, args);
     }
     let (ws, toolchain, manifest_missing) = load_toml_workspace(&dir)?;
+    if !inv.opts.no_build {
+        super::cdn::fill_workspace(&ws, &toolchain);
+    }
     let plan = Plan::new(ws, toolchain, &inv.args).map_err(|e| format!("plan: {e}"))?;
     if manifest_missing {
         create_manifest(&dir, plan.ws.root())?;
@@ -240,6 +246,11 @@ fn try_native(args: &[String]) -> Result<i32, Delegated> {
 
 /// Builds `plan` as `lake build` does: its exit code.
 fn run_build(plan: &Plan, inv: &Invocation) -> i32 {
+    // spec 037 FR4: dependencies never built here come from the CDN when `SLEAN_CDN` names a
+    // channel (a `--no-build` run fetches nothing).
+    if !inv.opts.no_build {
+        super::cdn::fill(plan);
+    }
     let opts = BuildOptions {
         jobs: std::thread::available_parallelism().map_or(4, |n| n.get()),
         rehash: inv.opts.rehash,
@@ -660,7 +671,12 @@ fn build_through_lake(inv: &Invocation, args: &[String]) -> Result<i32, Delegate
         super::offer::Offer::Described(p) => p,
     };
     let planned = described_workspace(&pending.description)
-        .and_then(|(ws, tc)| Plan::new(ws, tc, &inv.args).map_err(|e| format!("plan: {e}")))
+        .and_then(|(ws, tc)| {
+            if !inv.opts.no_build {
+                super::cdn::fill_workspace(&ws, &tc);
+            }
+            Plan::new(ws, tc, &inv.args).map_err(|e| format!("plan: {e}"))
+        })
         .and_then(|mut plan| {
             probe_plan(&mut plan, &mut |libs| pending.probe(libs))?;
             Ok(plan)
