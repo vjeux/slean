@@ -953,6 +953,23 @@ pub fn lean_calls_paths(root: &Path) -> Result<BTreeMap<String, Callee>, String>
     Ok(out)
 }
 
+/// `calls` with slean-grammar's recorded direct calls (spec 016 FR54,
+/// crates/slean-grammar/direct-calls.txt): a function the record names is called by its Rust
+/// path, not through lean-calls. Statics keep their lean-calls path.
+pub fn with_direct_calls(
+    mut calls: BTreeMap<String, Callee>,
+    root: &Path,
+) -> BTreeMap<String, Callee> {
+    for (decl, path) in crate::direct_calls::read_record(root, "slean-grammar") {
+        if let Some(c) = calls.get_mut(&decl)
+            && !c.is_static
+        {
+            c.path = path;
+        }
+    }
+    calls
+}
+
 /// The Rust name of a grammar definition of the generated module (its last component, snake
 /// case, `_formatter`/`_parenthesizer` kept).
 pub fn rust_fn_name(lean: &str, module_prefix: &str) -> String {
@@ -1107,7 +1124,10 @@ pub fn emit_module(lib: &Path, module: &str) -> Result<Emitted, String> {
     // priority, doc string, ranges), written as the attribute of its generated constant.
     let (registrations, src_rel) =
         crate::builtin_attrs::fr19_module(&[lib.to_path_buf()], module).unwrap_or_default();
-    let calls = lean_calls_paths(&crate::util::repo_root().join("crates/lean-calls/src"))?;
+    let calls = with_direct_calls(
+        lean_calls_paths(&crate::util::repo_root().join("crates/lean-calls/src"))?,
+        &crate::util::repo_root(),
+    );
     let parsers: Vec<(&Grammar, Vec<(String, String)>, Term)> = md
         .grammars
         .iter()

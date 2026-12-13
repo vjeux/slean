@@ -8,6 +8,7 @@
 
 use crate::grammar_gen::{
     Callee, GrammarKind, Index, Term, emit, lean_calls_paths, read_module, rust_fn_name, translate,
+    with_direct_calls,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -517,7 +518,10 @@ pub fn emit_pp_module(lib: &Path, module: &str) -> Result<crate::grammar_gen::Em
             Err(_) => BTreeMap::new(),
         };
     let index = Index::load(lib, module)?;
-    let calls = lean_calls_paths(&crate::util::repo_root().join("crates/lean-calls/src"))?;
+    let calls = with_direct_calls(
+        lean_calls_paths(&crate::util::repo_root().join("crates/lean-calls/src"))?,
+        &crate::util::repo_root(),
+    );
     // spec 002 FR19: a formatter or parenthesizer Lean registers as builtin (its `_regBuiltin`
     // init entry) carries its registry attribute, keyed by its parser's full name.
     let unquote = |s: &str| s.replace(['«', '»'], "");

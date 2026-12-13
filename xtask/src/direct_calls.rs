@@ -7,7 +7,7 @@ use crate::util;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-pub const USAGE: &str = "  direct-calls --crate NAME [--own-only] [--write]
+pub const USAGE: &str = "  direct-calls --crate NAME [--own-only] [--write [--record]]
       The crate's fully qualified calls `lean_calls::<module>::<fn>` whose Lean declaration (the
       lean-calls function's doc line) a ports.txt ports (an active line, not a generated
       constant's) are listed with the Rust function they would call: the crate's own ports as
@@ -15,7 +15,9 @@ pub const USAGE: &str = "  direct-calls --crate NAME [--own-only] [--write]
       --own-only). --write rewrites them, then runs `cargo check -p NAME`: an argument a
       rewritten call rejects as a Purity or Phase passed as its index is converted, and every
       rewrite the compiler still rejects (a signature that differs, a private function) is
-      reverted, until it builds; then it formats the crate and reports what stayed.";
+      reverted, until it builds; then it formats the crate and reports what stayed.
+      --record also merges the kept calls (declaration = Rust path) into crates/NAME/direct-calls.txt,
+      which the crate's generators read (grammar-gen for slean-grammar), so regenerating keeps them.";
 
 /// The lean-calls functions: (`<module path>::<fn>` under `lean_calls::`) → Lean declaration.
 pub fn lean_calls_decls(root: &Path) -> BTreeMap<String, String> {
@@ -175,6 +177,8 @@ pub struct Rewrite {
     pub line: usize,
     pub from: String,
     pub to: String,
+    /// The Lean declaration called.
+    pub decl: String,
 }
 
 /// The rewrites of one source text: fully qualified `lean_calls::<key>` call sites (followed by
@@ -215,6 +219,7 @@ pub fn rewrites_of(
                 line: i + 1,
                 from: format!("lean_calls::{path}"),
                 to: target.clone(),
+                decl: decl.clone(),
             });
         }
     }
@@ -428,16 +433,53 @@ pub fn call_extent(text: &str, line: usize, to: &str) -> Option<(usize, usize)> 
     None
 }
 
+/// A crate's recorded direct calls (`crates/<crate>/direct-calls.txt`): Lean declaration → the
+/// Rust path its generated code calls instead of lean-calls (spec 016 FR54). Its generators read
+/// it, so a regenerated module keeps the calls `direct-calls --write --record` made direct.
+pub fn read_record(root: &Path, krate: &str) -> BTreeMap<String, String> {
+    let text =
+        std::fs::read_to_string(root.join("crates").join(krate).join(RECORD)).unwrap_or_default();
+    text.lines()
+        .filter(|l| !l.trim_start().starts_with('#'))
+        .filter_map(|l| l.split_once(" = "))
+        .map(|(d, p)| (d.trim().to_string(), p.trim().to_string()))
+        .collect()
+}
+
+/// The file name of a crate's recorded direct calls.
+pub const RECORD: &str = "direct-calls.txt";
+
+/// Writes `entries` merged into the crate's record, sorted.
+fn write_record(
+    root: &Path,
+    krate: &str,
+    entries: impl Iterator<Item = (String, String)>,
+) -> Result<usize, String> {
+    let mut all = read_record(root, krate);
+    all.extend(entries);
+    let mut text = format!(
+        "# {krate}'s generated code calls these Lean declarations through the Rust functions named here,\n# not through lean-calls (spec 016 FR54). Written by `cargo xtask direct-calls --crate {krate}\n# --write --record` (only calls that compiled), read by the crate's generators.\n"
+    );
+    for (d, p) in &all {
+        text.push_str(&format!("{d} = {p}\n"));
+    }
+    let path = root.join("crates").join(krate).join(RECORD);
+    std::fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(all.len())
+}
+
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut krate = None;
     let mut write = false;
     let mut own_only = false;
+    let mut record = false;
     let mut args = args;
     while let Some(a) = args.next() {
         match a.as_str() {
             "--crate" => krate = Some(args.next().ok_or("--crate needs a name")?),
             "--write" => write = true,
             "--own-only" => own_only = true,
+            "--record" => record = true,
             _ => return Err(format!("unknown argument {a}\n{USAGE}")),
         }
     }
@@ -560,6 +602,14 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     if !fmt.success() {
         return Err(format!("cargo fmt -p {krate} failed"));
     }
+    if record {
+        let n = write_record(
+            &root,
+            &krate,
+            kept.iter().map(|r| (r.decl.clone(), r.to.clone())),
+        )?;
+        println!("direct-calls: {n} declaration(s) in crates/{krate}/{RECORD}");
+    }
     println!(
         "direct-calls: {} of {} call(s) rewritten, {wrapped} argument(s) converted with from_repr (the rest kept their lean-calls path: their Rust function's signature differs)",
         kept.len(),
@@ -662,6 +712,7 @@ mod tests {
             line: 1,
             from: "lean_calls::lean::a::run".to_string(),
             to: "crate::a::run".to_string(),
+            decl: "Lean.A.run".to_string(),
         };
         unwrap_in(&r).unwrap();
         apply(&r, true).unwrap();

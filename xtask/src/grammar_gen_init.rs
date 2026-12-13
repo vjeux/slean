@@ -10,7 +10,9 @@
 //! `import!` partial application of the function's C symbol). Anything else is reported and the
 //! `initFn` left out.
 
-use crate::grammar_gen::{Arena, Callee, Index, Node, lean_calls_paths, read_init_fns};
+use crate::grammar_gen::{
+    Arena, Callee, Index, Node, lean_calls_paths, read_init_fns, with_direct_calls,
+};
 use slean_olean::decode::BinderInfo;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -472,7 +474,10 @@ pub fn emit_init_module(
 ) -> Result<(String, Vec<String>, Vec<(String, String)>), String> {
     let (a, init_fns) = read_init_fns(lib, module)?;
     let index = Index::load(lib, module)?;
-    let calls = lean_calls_paths(&crate::util::repo_root().join("crates/lean-calls/src"))?;
+    let calls = with_direct_calls(
+        lean_calls_paths(&crate::util::repo_root().join("crates/lean-calls/src"))?,
+        &crate::util::repo_root(),
+    );
     let mut left_out = Vec::new();
     let mut fns: Vec<(String, String, Vec<(String, Vec<Value>)>)> = Vec::new();
     for (n, v) in &init_fns {

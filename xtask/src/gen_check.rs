@@ -150,7 +150,11 @@ pub fn generators(root: &Path) -> Vec<Generator> {
                     "--out".into(),
                     rel.clone(),
                 ],
-                inputs: strs(&["xtask/src/grammar_gen.rs", "lean-patches/"]),
+                inputs: strs(&[
+                    "xtask/src/grammar_gen.rs",
+                    "lean-patches/",
+                    "crates/slean-grammar/direct-calls.txt",
+                ]),
                 outputs: vec![rel],
             });
         }
