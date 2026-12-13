@@ -45,13 +45,15 @@ fn decl_name(store: &slean_term::Frozen, d: &ExportDecl) -> String {
 /// every one (`keep_going`), checked on `threads` threads: `leanchecker`'s checks on the fast
 /// kernel (spec 014 FR16). The environment holds the theorems named in `opaque` without their
 /// values, so a check that would unfold one declines (spec 014 FR12); the records checked keep
-/// theirs. `Err` when the environment cannot be built (two records declare one name).
+/// theirs. A theorem value left out of the store (`ExprId::NONE`) comes from `values`. `Err` when
+/// the environment cannot be built (two records declare one name).
 pub fn check_records(
     store: &slean_term::Frozen,
     decls: &[ExportDecl],
     only: Vec<usize>,
     threads: usize,
     opaque: &rustc_hash::FxHashSet<slean_term::NameId>,
+    values: Option<slean_kernel::TheoremSource>,
 ) -> Result<Vec<slean_kernel::CheckError>, slean_kernel::CheckError> {
     let env = if opaque.is_empty() {
         slean_kernel::build_env(store, decls)?
@@ -77,7 +79,7 @@ pub fn check_records(
         slowest: 0,
         progress: None,
         keep_going: true,
-        theorem_values: None,
+        theorem_values: values,
     };
     Ok(slean_kernel::nbe::check_nbe_with_env(store, &env, decls, &opts).errors)
 }

@@ -17,12 +17,13 @@
 use rayon::prelude::*;
 use rustc_hash::{FxHashMap, FxHashSet};
 use slean_olean::closure::{ClosureModule, ModName, SearchPath, imports_of, mod_name_string};
-use slean_olean::decls::{ClosureInfos, OrderedDecls, closure_infos, order_decls};
+use slean_olean::decls::{ClosureInfos, OrderedDecls, closure_infos_with, order_decls};
 use slean_olean::image::{Part, add_extension};
 use slean_olean::module::ModuleData;
 use slean_term::decl::{ConstantInfo, ExportDecl};
 use slean_term::{ExprId, ExprView, Frozen, NameId, Terms};
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 /// Whether the fast path is on: `SLEAN_KERNEL=nbe` (spec 001 FR8: a fast mode is opt-in).
@@ -69,6 +70,10 @@ pub struct Checked {
 ///   the closure refers only to constants its module's environment holds (of its own module and
 ///   its imports), and one with a literal only in a module that imports `Init.Prelude`;
 /// - with `fresh`: the closure holds `Init.Prelude`.
+///
+/// Without `fresh`, the imports' proofs are decoded only when a check unfolds one, and then
+/// compared as the records' terms are ([`OleanProofs`]); a theorem copy without a decoded proof
+/// counts as one with another proof.
 pub fn check(
     search: &[PathBuf],
     targets: &[ModName],
@@ -76,8 +81,10 @@ pub fn check(
     threads: usize,
 ) -> Result<Checked, String> {
     let t0 = Instant::now();
-    let closure = slean_olean::closure::open_closure(&SearchPath::new(search.to_vec()), targets)
-        .map_err(|e| format!("opening the closure: {e}"))?;
+    let closure = Arc::new(
+        slean_olean::closure::open_closure(&SearchPath::new(search.to_vec()), targets)
+            .map_err(|e| format!("opening the closure: {e}"))?,
+    );
     let index: FxHashMap<&ModName, u32> = closure
         .iter()
         .enumerate()
@@ -92,7 +99,7 @@ pub fn check(
     }
     // Each package's search directory, as `findOLean` picks it.
     let mut packages: FxHashMap<&str, Option<&PathBuf>> = FxHashMap::default();
-    for m in &closure {
+    for m in closure.iter() {
         if let Some(pkg) = m.name.first() {
             packages
                 .entry(pkg)
@@ -124,8 +131,14 @@ pub fn check(
         .position(|m| m.name == ["Init", "Prelude"])
         .map(|p| p as u32);
 
-    let ClosureInfos { store, infos } =
-        closure_infos(&closure).map_err(|e| format!("decoding the closure: {e}"))?;
+    // Without `fresh`, the proofs of the imports' theorems are decoded only if a check unfolds one
+    // ([`OleanProofs`]).
+    let ClosureInfos {
+        store,
+        infos,
+        proofs,
+    } = closure_infos_with(&closure, &|m| fresh || is_target[m])
+        .map_err(|e| format!("decoding the closure: {e}"))?;
     let name = |n: NameId| store.name_to_string(n);
     let module = |m: u32| mod_name_string(&closure[m as usize].name);
     let unseen = |decls: &[ExportDecl], module_of: &[u32], k: usize, n: NameId, from: u32| {
@@ -177,6 +190,28 @@ pub fn check(
         .map(|(&n, _)| n)
         .collect();
     let (extra, first_too) = extra_copies(&owners, &reach, &is_target, fresh);
+    let opaque = Arc::new(opaque);
+    let owners = Arc::new(owners);
+    let reach = Arc::new(reach);
+    let values = (!fresh).then(|| {
+        let mut at: FxHashMap<NameId, (u32, slean_olean::Ptr)> = FxHashMap::default();
+        for (m, ps) in proofs.iter().enumerate() {
+            for &(i, p) in ps {
+                let n = infos[m][i as usize].name();
+                if owners.first.get(&n) == Some(&(m as u32, i)) {
+                    at.insert(n, (m as u32, p));
+                }
+            }
+        }
+        slean_kernel::TheoremSource(Arc::new(OleanProofs {
+            closure: closure.clone(),
+            at,
+            opaque: opaque.clone(),
+            owners: owners.clone(),
+            reach: reach.clone(),
+            prelude,
+        }))
+    });
 
     let OrderedDecls {
         decls, module_of, ..
@@ -205,8 +240,15 @@ pub fn check(
         )
         .replace('\n', " ")
     };
-    let errors = slean_kcheck::olean_check::check_records(&store, &decls, only, threads, &opaque)
-        .map_err(|e| format!("the environment: {e}"))?;
+    let errors = slean_kcheck::olean_check::check_records(
+        &store,
+        &decls,
+        only,
+        threads,
+        &opaque,
+        values.clone(),
+    )
+    .map_err(|e| format!("the environment: {e}"))?;
     if let Some(e) = errors.first() {
         return Err(rejected(&module_of, e));
     }
@@ -252,9 +294,15 @@ pub fn check(
             .map_err(|(k, n, from)| unseen(&decls, &module_of, k, n, from))?;
         }
         records += only.len();
-        let errors =
-            slean_kcheck::olean_check::check_records(&store, &decls, only, threads, &opaque)
-                .map_err(|e| format!("the environment: {e}"))?;
+        let errors = slean_kcheck::olean_check::check_records(
+            &store,
+            &decls,
+            only,
+            threads,
+            &opaque,
+            values.clone(),
+        )
+        .map_err(|e| format!("the environment: {e}"))?;
         if let Some(e) = errors.first() {
             return Err(rejected(&module_of, e));
         }
@@ -434,7 +482,8 @@ impl Owners {
                     same_proof: true,
                 });
                 e.at.push((m as u32, i as u32));
-                e.same_proof &= a.value == b.value;
+                // A proof left out of the store (`ExprId::NONE`) is not compared: another one.
+                e.same_proof &= a.value != ExprId::NONE && a.value == b.value;
             }
         }
         Ok(Owners { first, copies })
@@ -449,6 +498,48 @@ impl Owners {
                 .get(&n)
                 .is_some_and(|&(m, _)| reach.sees(from, m)),
         }
+    }
+}
+
+/// The proofs of the imports' theorems, which a check without `fresh` does not decode up front:
+/// decoded from the module's image when a check unfolds one, into the overlay of the checker that
+/// needs it (spec 014 FR12). A proof must refer only to constants its module's environment holds,
+/// as the records' terms do ([`visibility`]); a theorem held without a value (copies with
+/// different proofs) has none here either.
+struct OleanProofs {
+    closure: Arc<Vec<ClosureModule>>,
+    /// Each such theorem's module and proof object, by name.
+    at: FxHashMap<NameId, (u32, slean_olean::Ptr)>,
+    opaque: Arc<FxHashSet<NameId>>,
+    owners: Arc<Owners>,
+    reach: Arc<Reach>,
+    prelude: Option<u32>,
+}
+
+impl slean_kernel::TheoremValues for OleanProofs {
+    fn value(&self, name: NameId, local: &mut slean_term::Local<'_>) -> Result<ExprId, String> {
+        if self.opaque.contains(&name) {
+            return Err("its copies have different proofs".into());
+        }
+        let &(m, p) = self.at.get(&name).ok_or("no proof of that name")?;
+        let e = {
+            let mut sink = slean_olean::term::TermsSink(&mut *local);
+            let mut dec =
+                slean_olean::decode::Decoder::new(&self.closure[m as usize].image, &mut sink);
+            dec.expr(p).map_err(|e| e.to_string())?
+        };
+        let mut refs = FxHashSet::default();
+        let lit = term_refs(&*local, e, &mut FxHashSet::default(), &mut refs);
+        if lit && !self.prelude.is_some_and(|q| self.reach.sees(m, q)) {
+            return Err("a literal outside Init.Prelude's reach".into());
+        }
+        if refs
+            .iter()
+            .any(|&n| !self.owners.visible(&self.reach, m, n))
+        {
+            return Err("a constant its module's environment does not hold".into());
+        }
+        Ok(e)
     }
 }
 
@@ -503,7 +594,7 @@ fn extra_copies(
 /// Adds the constants `e` names to `out` (a projection names its structure; `visited` is
 /// scratch), as slean-olean's `collect_consts`; returns whether `e` holds a literal.
 fn term_refs(
-    t: &Frozen,
+    t: &impl Terms,
     e: ExprId,
     visited: &mut FxHashSet<u32>,
     out: &mut FxHashSet<NameId>,

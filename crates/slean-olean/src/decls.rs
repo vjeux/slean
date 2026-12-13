@@ -10,6 +10,7 @@
 use crate::closure::ClosureModule;
 use crate::decode::{self, ConstantInfo as OCI, Decoder};
 use crate::error::{Result, corrupt};
+use crate::image::Ptr;
 use crate::term::TermsSink;
 use rayon::prelude::*;
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -228,7 +229,7 @@ struct Unit {
 
 /// Decode the closure and build its kernel input.
 pub fn closure_decls(closure: &[ClosureModule]) -> Result<ClosureDecls> {
-    let ClosureInfos { store, infos } = closure_infos(closure)?;
+    let ClosureInfos { store, infos, .. } = closure_infos(closure)?;
     let OrderedDecls {
         decls,
         module_of,
@@ -245,14 +246,27 @@ pub fn closure_decls(closure: &[ClosureModule]) -> Result<ClosureDecls> {
 /// The constants of a closure in the kernel's representation, before [`order_decls`] groups
 /// them into records: every copy of a constant that several modules declare is here.
 pub struct ClosureInfos {
-    /// Every term of every constant (types, values, proofs).
+    /// Every term of every constant (types, values, proofs), but the proofs left out.
     pub store: Frozen,
     /// Module `m`'s constants, in its `constants` order.
     pub infos: Vec<Vec<decl::ConstantInfo>>,
+    /// Module `m`'s theorems whose proofs were left out of the store (their value is
+    /// `ExprId::NONE` in `infos`): (index in `infos[m]`, the proof's object in the module's
+    /// image), to decode on demand.
+    pub proofs: Vec<Vec<(u32, Ptr)>>,
 }
 
 /// Decode every constant of every module of the closure into one store.
 pub fn closure_infos(closure: &[ClosureModule]) -> Result<ClosureInfos> {
+    closure_infos_with(closure, &|_| true)
+}
+
+/// [`closure_infos`], with the proofs of the theorems of module `m` decoded only when
+/// `proofs(m)`: the others are left out of the store, for [`ClosureInfos::proofs`].
+pub fn closure_infos_with(
+    closure: &[ClosureModule],
+    proofs: &(dyn Fn(usize) -> bool + Sync),
+) -> Result<ClosureInfos> {
     // Every private constant of every module, values and proofs included.
     let store = Store::new();
     // An expression object of an image takes at least 24 bytes, so a sixteenth of the
@@ -264,27 +278,51 @@ pub fn closure_infos(closure: &[ClosureModule]) -> Result<ClosureInfos> {
         .map(|p| p.len())
         .sum();
     store.reserve_exprs(u32::try_from(bytes / 16).unwrap_or(u32::MAX));
-    let decoded: Vec<Vec<CI>> = closure
+    #[allow(clippy::type_complexity)]
+    let decoded: Vec<(Vec<CI>, Vec<(u32, Ptr)>)> = closure
         .par_iter()
+        .enumerate()
         .map_init(
             || store.builder(),
-            |b, m| -> Result<Vec<CI>> {
+            |b, (mi, m)| -> Result<(Vec<CI>, Vec<(u32, Ptr)>)> {
                 let mut sink = TermsSink(b);
                 let mut dec = Decoder::new(&m.image, &mut sink);
-                m.data
-                    .constants
-                    .iter()
-                    .map(|&c| dec.constant(c).map_err(|e| e.in_file(&m.path)))
-                    .collect()
+                let with_proofs = proofs(mi);
+                let mut cs = Vec::with_capacity(m.data.constants.len());
+                let mut left_out = Vec::new();
+                for (i, &c) in m.data.constants.iter().enumerate() {
+                    let (ci, proof) = dec
+                        .constant_opts(c, with_proofs)
+                        .map_err(|e| e.in_file(&m.path))?;
+                    if let Some(p) = proof {
+                        left_out.push((i as u32, p));
+                    }
+                    cs.push(ci);
+                }
+                Ok((cs, left_out))
             },
         )
         .collect::<Result<_>>()?;
     let store = store.freeze();
     let infos: Vec<Vec<decl::ConstantInfo>> = decoded
         .par_iter()
-        .map(|cs| cs.iter().map(to_kernel).collect::<Result<_>>())
+        .map(|(cs, left_out)| {
+            let mut ks: Vec<decl::ConstantInfo> =
+                cs.iter().map(to_kernel).collect::<Result<_>>()?;
+            for &(i, _) in left_out {
+                if let decl::ConstantInfo::Thm(t) = &mut ks[i as usize] {
+                    t.value = ExprId::NONE;
+                }
+            }
+            Ok(ks)
+        })
         .collect::<Result<_>>()?;
-    Ok(ClosureInfos { store, infos })
+    let proofs = decoded.into_iter().map(|(_, p)| p).collect();
+    Ok(ClosureInfos {
+        store,
+        infos,
+        proofs,
+    })
 }
 
 /// Declaration records in the kernel's order ([`order_decls`]).
