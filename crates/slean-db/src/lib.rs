@@ -9,6 +9,7 @@ pub mod error;
 pub mod format;
 pub mod fp;
 pub mod imports;
+pub mod native;
 pub mod proof;
 pub mod proofs;
 pub mod refcode;

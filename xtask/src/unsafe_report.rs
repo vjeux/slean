@@ -325,8 +325,10 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // callers); +1 (Dec 12, coordinator's OK: spec 017 FR22's object starts of a dependency
     // validated in an earlier process, walked on demand). +2 (Dec 12, coordinator's OK, olean/db's):
     // the compactor writes an external object as its value's replacement (an external child's tag
-    // read, `compact_as_raw`; spec 003 FR15).
-    ("slean-olean-abi", 62),
+    // read, `compact_as_raw`; spec 003 FR15). +2 (Dec 13, coordinator's OK, olean/db's): a region read
+    // from bytes in memory (spec 038 FR1: `reader::read_bytes_with` and its extern
+    // `slean_compacted_region_read_bytes`).
+    ("slean-olean-abi", 64),
 ];
 
 /// Crates with `unsafe` not yet audited to the tier-1 standard (no SAFETY comment required yet),

@@ -217,6 +217,62 @@ pub unsafe fn read_file_with(
     }
 }
 
+/// spec 038 FR1: a region given as its file's bytes (a part of a `.slean`, decoded in memory),
+/// loaded as [`read_file_with`] loads a file: at its base address in a fresh anonymous mapping when
+/// that address is free, else in a heap buffer that the fixup walk relocates, and validated (spec
+/// 017 FR22) under `policy`, with `path` naming it in messages. Nothing is read from or written to
+/// the disk, and nothing is recorded about it.
+///
+/// # Safety
+/// `deps` must describe regions that stay loaded as long as the result is used.
+pub unsafe fn read_bytes_with(
+    path: &str,
+    bytes: &[u8],
+    deps: Vec<RegionView>,
+    policy: Policy,
+) -> Result<Loaded, String> {
+    if bytes.len() < HEADER_SIZE || &bytes[..5] != b"olean" {
+        return Err(format!("failed to read file '{path}', invalid header"));
+    }
+    let version = bytes[5];
+    if (version != 2 && version != 3) || bytes[6] != crate::FLAGS {
+        return Err(format!("failed to read file '{path}', incompatible header"));
+    }
+    let base_addr = u64::from_le_bytes(bytes[80..88].try_into().unwrap()) as usize;
+    let size = bytes.len();
+    // SAFETY: a fresh private anonymous mapping (MAP_FIXED_NOREPLACE never replaces an existing
+    // mapping; one placed elsewhere is unmapped) or a heap buffer of `size` bytes, filled with
+    // `bytes` before anything reads it, then owned by `finish` (released on its failure).
+    unsafe {
+        let mut buffer: *mut u8 = std::ptr::null_mut();
+        let mut is_mmap = false;
+        let p = libc::mmap(
+            base_addr as *mut libc::c_void,
+            size,
+            libc::PROT_READ | libc::PROT_WRITE,
+            libc::MAP_PRIVATE | libc::MAP_ANONYMOUS | MAP_NOREPLACE,
+            -1,
+            0,
+        );
+        if p != libc::MAP_FAILED && p as usize == base_addr {
+            buffer = p as *mut u8;
+            is_mmap = true;
+        } else if p != libc::MAP_FAILED {
+            libc::munmap(p, size);
+        }
+        if buffer.is_null() {
+            buffer = libc::malloc(size.max(1)) as *mut u8;
+            if buffer.is_null() {
+                return Err(format!("failed to read file '{path}'"));
+            }
+        }
+        std::ptr::copy_nonoverlapping(bytes.as_ptr(), buffer, size);
+        finish(
+            path, buffer, size, is_mmap, version, base_addr, deps, policy, None,
+        )
+    }
+}
+
 /// A region file as a `SLEAN_DB` database recorded it (spec 018 FR9), mapped from its directory's
 /// archive when the archive holds the recorded version of the file (the identities match, with
 /// no `stat`): a version-2 region at its base address, its dependency regions at theirs, takes

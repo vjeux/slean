@@ -56,6 +56,7 @@ fn main() -> ExitCode {
         Some("hydrate") => cmd_hydrate(&args[1..]),
         Some("lazy-probe") => cmd_lazy_probe(&args[1..]),
         Some("columns") => cmd_columns(&args[1..]),
+        Some("to-slean") => cmd_to_slean(&args[1..]),
         Some("instances") => cmd_instances(&args[1..]),
         Some("simp") => cmd_simp(&args[1..]),
         _ => {
@@ -1573,5 +1574,56 @@ fn cmd_columns(args: &[String]) -> slean_db::Result<()> {
         std::fs::write(&p, c).map_err(|e| slean_db::Error::Io(p.clone(), e))?;
         println!("{n}: {} bytes", c.len());
     }
+    Ok(())
+}
+
+/// `to-slean <M.olean> <Module.Name> [<M2.olean> <Module2.Name> ...] [--out=<file>] [--distribute]`:
+/// the module's own `.slean` (spec 038 FR1) of its part files beside `M.olean` (`.olean.server`,
+/// `.olean.private`, `.ir.sig` and `.ir` when present), or with several modules a store of them
+/// all (a directory's `.store.slean`), under the local profile unless `--distribute`; the files
+/// are left alone.
+fn cmd_to_slean(args: &[String]) -> slean_db::Result<()> {
+    let usage = || {
+        slean_db::Error::Unsupported(
+            "to-slean <M.olean> <Module.Name> [--out=<M.slean>] [--distribute]".into(),
+        )
+    };
+    let pos: Vec<&String> = args.iter().filter(|a| !a.starts_with("--")).collect();
+    if pos.is_empty() || pos.len() % 2 != 0 {
+        return Err(usage());
+    }
+    let modules: Vec<slean_db::values::PartsModule> = pos
+        .chunks(2)
+        .map(|c| {
+            let olean = PathBuf::from(c[0]);
+            let stem = olean.with_extension("");
+            let parts = slean_db::values::DATA_SUFFIXES
+                .iter()
+                .chain(slean_db::values::IR_SUFFIXES.iter())
+                .filter_map(|s| {
+                    let p = PathBuf::from(format!("{}{s}", stem.display()));
+                    std::fs::read(&p).ok().map(|b| (s.to_string(), b))
+                })
+                .collect();
+            slean_db::values::PartsModule {
+                name: c[1].split('.').map(str::to_owned).collect(),
+                path: olean,
+                parts,
+            }
+        })
+        .collect();
+    let out = opt(args, "--out=").map_or_else(
+        || PathBuf::from(pos[0]).with_extension("slean"),
+        PathBuf::from,
+    );
+    let enc = slean_db::values::encode_parts(modules)?;
+    let profile = if args.iter().any(|a| a == "--distribute") {
+        slean_db::values::Profile::Distribute
+    } else {
+        slean_db::values::Profile::Local
+    };
+    let bytes = slean_db::values::to_file_with(enc, profile)?;
+    std::fs::write(&out, &bytes).map_err(|e| slean_db::Error::Io(out.clone(), e))?;
+    println!("{}: {} bytes", out.display(), bytes.len());
     Ok(())
 }

@@ -1,0 +1,190 @@
+//! spec 038 FR1: modules read from `.slean` files, slean's native format (slean-db's `native`):
+//! for each module, in the search-path directory `findOLean` resolved it to,
+//! - (a) the directory's store, `<dir>/.store.slean` (the toolchain's core store, a package's CDN
+//!   store), when it holds the module; a delta store over its base, found among the search path's
+//!   stores by content id;
+//! - (b) the module's own `<dir>/M.slean` (`lean -o M.slean`), when its `.olean` does not exist;
+//! - (c) its `.olean` files, as before.
+//!
+//! A module read from a `.slean` is mapped from the machine-local region cache (spec 038 DEC-2:
+//! its regions under its own content id, written there the first time it is read), or decoded in
+//! memory when there is no writable cache, its regions then loaded from the decoded bytes
+//! (slean-olean-abi's `slean_compacted_region_read_bytes`): no `.olean` is read or written beside
+//! the project's files. `SLEAN_OLEAN=1` (`--olean`) reads `.olean` files only. `--setup` may name a
+//! module's `.slean` or a store as its import artifacts' first path.
+
+use crate::module_data::region;
+use lean_obj::{LArray, LByteArray};
+use lean_types::init::prelude::Name;
+use lean_types::init::system::file_path::{FilePath, FilePathApi};
+use lean_types::init::system::io_error::Error as IoError;
+use lean_types::lean::compacted_region::CompactedRegion;
+use lean_types::lean::environment::ModuleData;
+use lean_types::{Prod, ProdApi};
+use slean_db::native::{Files, Held, STORE_FILE};
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
+
+type Parts = LArray<Prod<ModuleData, CompactedRegion>>;
+
+/// The search path's directories (where a delta store's base is looked for).
+fn search() -> Vec<PathBuf> {
+    slean_data::util::path::search_path_dirs()
+        .into_iter()
+        .map(PathBuf::from)
+        .collect()
+}
+
+/// spec 038 FR1: whether the store of the search-path directory `dir` holds modules of the root
+/// package `pkg` (slean-data's `findOLean` asks).
+fn store_holds_root(dir: &str, pkg: &str) -> bool {
+    !slean_db::native::olean_only()
+        && slean_db::native::store_at(&Path::new(dir).join(STORE_FILE), &search)
+            .is_some_and(|s| s.roots.contains(pkg))
+}
+
+/// Registers [`store_holds_root`] with slean-data's `findOLean` (the driver, at startup).
+pub fn install_store_hook() {
+    slean_data::util::path::set_store_root_hook(store_holds_root);
+}
+
+/// The module files decoded in memory (no writable cache) and not yet loaded, until both of a
+/// module's chains are read.
+fn memo() -> &'static Mutex<HashMap<(PathBuf, String), Files>> {
+    static M: OnceLock<Mutex<HashMap<(PathBuf, String), Files>>> = OnceLock::new();
+    M.get_or_init(Default::default)
+}
+
+/// The data or IR suffixes, in chain order.
+fn suffixes(ir: bool) -> &'static [&'static str] {
+    if ir {
+        &slean_db::values::IR_SUFFIXES
+    } else {
+        &slean_db::values::DATA_SUFFIXES
+    }
+}
+
+/// The regions of a module's parts given as bytes (its data parts, or with `ir` its IR parts), each
+/// loaded with the earlier parts' regions, named as the files beside `stem` would be.
+fn load(files: &[(&'static str, Vec<u8>)], stem: &Path, ir: bool) -> Result<Parts, IoError> {
+    let mut deps: LArray<CompactedRegion> = LArray::new();
+    let mut parts = LArray::new();
+    for s in suffixes(ir) {
+        let Some((_, bytes)) = files.iter().find(|(x, _)| x == s) else {
+            break;
+        };
+        let fname = FilePath::mk(lean_obj::LString::new(&format!(
+            "{}{s}",
+            stem.to_string_lossy()
+        )));
+        let part = region::read_bytes(&fname, &LByteArray::from_slice(bytes), &deps)?;
+        deps = deps.push(part.snd().clone());
+        parts = parts.push(part);
+    }
+    Ok(parts)
+}
+
+/// The regions of a module's cached part files (its data parts, or with `ir` its IR parts), mapped
+/// as `.olean` files are, each with the earlier parts' regions.
+fn read_cached(stem: &Path, ir: bool) -> Result<Parts, IoError> {
+    let mut fnames = LArray::new();
+    for s in suffixes(ir) {
+        let p = format!("{}{s}", stem.display());
+        if !Path::new(&p).is_file() {
+            break;
+        }
+        fnames = fnames.push(FilePath::mk(lean_obj::LString::new(&p)));
+    }
+    crate::module_data::read_module_data_parts(&fnames)
+}
+
+/// spec 038 FR1: the parts of module `m` (its data parts, or with `ir` its IR parts) where it is
+/// held: mapped from the region cache (written there first when it lacks them, DEC-2), or else
+/// decoded in memory, the regions then named as the files beside `olean` would be.
+fn read_held(held: &Held, m: &Name, olean: &Path, ir: bool) -> Result<Parts, IoError> {
+    let name = crate::db_import::dotted(m).unwrap_or_default();
+    let fail = |e: slean_db::Error| {
+        crate::module_data::user_error(&format!("failed to read '{}': {e}", held.path().display()))
+    };
+    if let Some(stem) = slean_db::native::ensure_cached(held, &name, &search) {
+        return read_cached(&stem.map_err(fail)?, ir);
+    }
+    let key = (held.path().to_path_buf(), name.clone());
+    let hit = if ir {
+        memo().lock().unwrap().remove(&key)
+    } else {
+        memo().lock().unwrap().get(&key).cloned()
+    };
+    let files = match hit {
+        Some(f) => f,
+        None => {
+            let f = slean_db::native::module_files(held, &name, &search).map_err(fail)?;
+            if !ir {
+                memo().lock().unwrap().insert(key, f.clone());
+            }
+            f
+        }
+    };
+    load(&files, &olean.with_extension(""), ir)
+}
+
+/// spec 038 FR1: the parts of module `m`, whose `.olean` `findOLean` resolved to `m_file`, from
+/// its directory's store ((a) above); `None` when the directory has no store holding it.
+pub fn read_store(m: &Name, m_file: &FilePath, ir: bool) -> Option<Result<Parts, IoError>> {
+    // Nothing to do (no string built, no lookup) when no search-path directory has a store, as
+    // with a toolchain of `.olean` files: every module of every import comes here.
+    static ANY_STORE: OnceLock<bool> = OnceLock::new();
+    let any = *ANY_STORE.get_or_init(|| {
+        !slean_db::native::olean_only() && search().iter().any(|d| d.join(STORE_FILE).is_file())
+    });
+    if !any {
+        return None;
+    }
+    let olean = m_file.to_string();
+    let name = crate::db_import::dotted(m)?;
+    // The search-path directory: the `.olean` path without the module's own `A/B/C.olean`.
+    let rel = name.len() + ".olean".len();
+    let dir = olean
+        .as_str()
+        .get(..olean.as_str().len().checked_sub(rel + 1)?)?;
+    let held = slean_db::native::find_in_store(Path::new(dir), &name, &search)?;
+    Some(read_held(&held, m, Path::new(olean.as_str()), ir))
+}
+
+/// spec 038 FR1: the parts of module `m` from its own `.slean` beside `m_file` ((b) above), which
+/// the caller found missing; `None` when there is no such `.slean`.
+pub fn read_own(m: &Name, m_file: &FilePath, ir: bool) -> Option<Result<Parts, IoError>> {
+    let olean = PathBuf::from(m_file.to_string().as_str());
+    let held = slean_db::native::find_own(&olean)?;
+    Some(read_held(&held, m, &olean, ir))
+}
+
+/// Whether `--setup` names the module's `.slean` or a store (its import artifacts' first path ends
+/// in `.slean`): its path.
+pub fn setup_slean(first: Option<&FilePath>) -> Option<PathBuf> {
+    if slean_db::native::olean_only() {
+        return None;
+    }
+    let p = first?.to_string();
+    p.as_str()
+        .ends_with(".slean")
+        .then(|| PathBuf::from(p.as_str()))
+}
+
+/// spec 038 FR1: the parts of module `m` from the `.slean` `--setup` names for it (a module's own
+/// file, or a store holding it), the regions named as its files in that directory would be.
+pub fn read_setup(slean: &Path, m: &Name, ir: bool) -> Result<Parts, IoError> {
+    let (held, olean) = if slean.file_name().is_some_and(|f| f == STORE_FILE) {
+        let name = crate::db_import::dotted(m).unwrap_or_default();
+        let mut p = slean.parent().unwrap_or(Path::new("")).to_path_buf();
+        p.extend(name.split('.'));
+        (Held::Store(slean.to_path_buf()), p.with_extension("olean"))
+    } else {
+        (
+            Held::Own(slean.to_path_buf()),
+            slean.with_extension("olean"),
+        )
+    };
+    read_held(&held, m, &olean, ir)
+}

@@ -1,0 +1,260 @@
+//! `cargo xtask slean-native-check` (spec 038 FR1, DEC-2): the gated toolchain's `lean` imports
+//! modules held natively, in a module's own `.slean` and in a directory's `.store.slean`, through
+//! the region cache and in memory, as it imports their `.olean` files.
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+pub const USAGE: &str = "  slean-native-check [--lean PATH]
+      spec 038 FR1, DEC-2: compiles three modules (a plain one, a `module` file with IR, and one
+      kept as `.olean`) and a file importing them, then checks that the importing file prints
+      what it prints over `.olean` files when the modules are held in their own `.slean` files
+      (written by `lean -o M.slean`) and in a directory's `.store.slean`: read through the region
+      cache (filled on the first run, mapped on the next) and in memory (SLEAN_REGION_CACHE=0);
+      that a module held natively is not found under SLEAN_OLEAN=1; and that the `.slean`
+      directories hold no `.olean` file afterwards. PATH defaults to
+      target/slean-toolchain/bin/lean.
+";
+
+const SOURCES: [(&str, &str); 4] = [
+    (
+        "A",
+        "def a : Nat := 42\ndef greet (s : String) : String := s!\"hello {s}\"\n",
+    ),
+    (
+        "M",
+        "module\n\n@[expose] public def answer : Nat := 6 * 7\n\npublic theorem answer_eq : answer = 42 := rfl\n\npublic def twice (n : Nat) : Nat := n + n\n",
+    ),
+    ("C", "def c : Nat := 7\n"),
+    (
+        "B",
+        "import A\nimport M\nimport C\n#eval a + c\n#eval greet \"slean\"\n#eval twice answer\ntheorem t : a = 42 := rfl\n#check answer_eq\n",
+    ),
+];
+
+pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
+    let mut lean = crate::util::repo_root().join("target/slean-toolchain/bin/lean");
+    while let Some(a) = args.next() {
+        match a.as_str() {
+            "--lean" => lean = PathBuf::from(args.next().ok_or("--lean PATH")?),
+            _ => return Err(format!("slean-native-check: unknown argument {a}\n{USAGE}")),
+        }
+    }
+    if !lean.is_file() {
+        return Err(format!(
+            "{}: no lean: run `cargo xtask slean` first",
+            lean.display()
+        ));
+    }
+    let dir = std::env::temp_dir().join(format!("slean-native-check-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let result = check(&lean, &dir);
+    let _ = std::fs::remove_dir_all(&dir);
+    result?;
+    println!("slean-native-check: ok");
+    Ok(())
+}
+
+/// Runs `lean` in `dir` with `args` and the environment `env` (SLEAN_OLEAN and the region cache
+/// cleared first): its stdout, or its failure with stdout and stderr.
+fn lean_run(
+    lean: &Path,
+    dir: &Path,
+    args: &[&str],
+    env: &[(&str, &str)],
+) -> Result<String, String> {
+    let mut cmd = Command::new(lean);
+    cmd.args(args)
+        .current_dir(dir)
+        .env_remove("SLEAN_OLEAN")
+        .env_remove("SLEAN_REGION_CACHE")
+        .env_remove("LEAN_PATH");
+    for (k, v) in env {
+        cmd.env(k, v);
+    }
+    let o = cmd
+        .output()
+        .map_err(|e| format!("{}: {e}", lean.display()))?;
+    let out = String::from_utf8_lossy(&o.stdout).into_owned();
+    if !o.status.success() {
+        return Err(format!(
+            "lean {}: {}\n{out}{}",
+            args.join(" "),
+            o.status,
+            String::from_utf8_lossy(&o.stderr)
+        ));
+    }
+    Ok(out)
+}
+
+fn mkdir(p: &Path) -> Result<(), String> {
+    std::fs::create_dir_all(p).map_err(|e| format!("{}: {e}", p.display()))
+}
+
+/// The `.olean` files (of any part) under `d`.
+fn oleans(d: &Path) -> Vec<String> {
+    let mut found = Vec::new();
+    if let Ok(rd) = std::fs::read_dir(d) {
+        for e in rd.flatten() {
+            let n = e.file_name().to_string_lossy().into_owned();
+            if n.contains(".olean") {
+                found.push(n);
+            }
+        }
+    }
+    found
+}
+
+fn check(lean: &Path, dir: &Path) -> Result<(), String> {
+    for (m, src) in SOURCES {
+        std::fs::write(dir.join(format!("{m}.lean")), src).map_err(|e| format!("{m}.lean: {e}"))?;
+    }
+    // The reference: every module as `.olean` files.
+    let reference = dir.join("ref");
+    mkdir(&reference)?;
+    for m in ["A", "M", "C"] {
+        let out = format!("ref/{m}.olean");
+        lean_run(
+            lean,
+            dir,
+            &[&format!("{m}.lean"), "-o", &out],
+            &[("SLEAN_OLEAN", "1")],
+        )?;
+    }
+    let expected = lean_run(
+        lean,
+        dir,
+        &["B.lean"],
+        &[("LEAN_PATH", "ref"), ("SLEAN_OLEAN", "1")],
+    )?;
+    if !expected.contains("49") || !expected.contains("hello slean") || !expected.contains("84") {
+        return Err(format!("the reference run printed:\n{expected}"));
+    }
+    let same = |what: &str, got: Result<String, String>| -> Result<(), String> {
+        let got = got?;
+        if got != expected {
+            return Err(format!(
+                "{what}: printed\n{got}\nwhere the .olean files give\n{expected}"
+            ));
+        }
+        Ok(())
+    };
+    // (b) Each module's own `.slean` (`lean -o M.slean`), C kept as `.olean` (a mixed directory).
+    let own = dir.join("own");
+    mkdir(&own)?;
+    for m in ["A", "M"] {
+        lean_run(
+            lean,
+            dir,
+            &[&format!("{m}.lean"), "-o", &format!("own/{m}.slean")],
+            &[],
+        )?;
+    }
+    lean_run(lean, dir, &["C.lean", "-o", "own/C.olean"], &[])?;
+    if oleans(&own) != vec!["C.olean".to_string()] {
+        return Err(format!("own/: {:?} besides C.olean", oleans(&own)));
+    }
+    let cache = dir.join("cache");
+    let cache_s = cache.to_string_lossy().into_owned();
+    let with_cache = [
+        ("LEAN_PATH", "own"),
+        ("SLEAN_REGION_CACHE", cache_s.as_str()),
+    ];
+    same(
+        "own files, the cache filled",
+        lean_run(lean, dir, &["B.lean"], &with_cache),
+    )?;
+    let entries = std::fs::read_dir(&cache)
+        .map(|rd| {
+            rd.flatten()
+                .filter(|e| e.path().join(".complete").is_file())
+                .count()
+        })
+        .unwrap_or(0);
+    if entries != 2 {
+        return Err(format!(
+            "the region cache holds {entries} modules, not A and M"
+        ));
+    }
+    same(
+        "own files, the cache mapped",
+        lean_run(lean, dir, &["B.lean"], &with_cache),
+    )?;
+    same(
+        "own files, in memory",
+        lean_run(
+            lean,
+            dir,
+            &["B.lean"],
+            &[("LEAN_PATH", "own"), ("SLEAN_REGION_CACHE", "0")],
+        ),
+    )?;
+    match lean_run(
+        lean,
+        dir,
+        &["B.lean"],
+        &[("LEAN_PATH", "own"), ("SLEAN_OLEAN", "1")],
+    ) {
+        Ok(out) if !out.contains("unknown module prefix 'A'") => {
+            return Err(format!(
+                "SLEAN_OLEAN=1 found a module held only natively:\n{out}"
+            ));
+        }
+        _ => {}
+    }
+    // (a) A directory's store holding all three modules, made of their `.olean` files.
+    let store_dir = dir.join("store");
+    mkdir(&store_dir)?;
+    let modules = ["A", "M", "C"]
+        .iter()
+        .map(|m| {
+            let olean = reference.join(format!("{m}.olean"));
+            let parts = slean_db::values::DATA_SUFFIXES
+                .iter()
+                .chain(slean_db::values::IR_SUFFIXES.iter())
+                .filter_map(|s| {
+                    std::fs::read(reference.join(format!("{m}{s}")))
+                        .ok()
+                        .map(|b| (s.to_string(), b))
+                })
+                .collect();
+            slean_db::values::PartsModule {
+                name: vec![m.to_string()],
+                path: olean,
+                parts,
+            }
+        })
+        .collect();
+    let enc = slean_db::values::encode_parts(modules).map_err(|e| e.to_string())?;
+    let bytes = slean_db::values::to_file(enc).map_err(|e| e.to_string())?;
+    let store = store_dir.join(slean_db::native::STORE_FILE);
+    std::fs::write(&store, bytes).map_err(|e| format!("{}: {e}", store.display()))?;
+    let cache2 = dir.join("cache2");
+    let cache2_s = cache2.to_string_lossy().into_owned();
+    let store_env = [
+        ("LEAN_PATH", "store"),
+        ("SLEAN_REGION_CACHE", cache2_s.as_str()),
+    ];
+    same(
+        "a store, the cache filled",
+        lean_run(lean, dir, &["B.lean"], &store_env),
+    )?;
+    same(
+        "a store, the cache mapped",
+        lean_run(lean, dir, &["B.lean"], &store_env),
+    )?;
+    same(
+        "a store, in memory",
+        lean_run(
+            lean,
+            dir,
+            &["B.lean"],
+            &[("LEAN_PATH", "store"), ("SLEAN_REGION_CACHE", "0")],
+        ),
+    )?;
+    if !oleans(&store_dir).is_empty() {
+        return Err(format!("store/: {:?}", oleans(&store_dir)));
+    }
+    Ok(())
+}
