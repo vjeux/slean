@@ -54,8 +54,17 @@ struct Ctx<'a> {
 }
 /// An `ExprStructEq`-keyed map: `Expr.equal` on equal hashes. A hash's first entry is stored in
 /// place (distinct expressions rarely share a 64-bit hash), so an insert allocates no list.
+///
+/// spec 001 FR5: Lean keeps this cache in a `Std.HashMap ExprStructEq Expr`, whose insert of a new
+/// key allocates at least the bucket's `AssocList.cons`; this one allocates no Lean object, so each
+/// new key charges 1 heartbeat when the cache is dropped.
 #[derive(Default)]
-pub(super) struct StructCache(FxHashMap<u64, Bucket>);
+pub(super) struct StructCache(FxHashMap<u64, Bucket>, usize);
+impl Drop for StructCache {
+    fn drop(&mut self) {
+        slean_leanobj::abi::add_heartbeats(self.1 as u64);
+    }
+}
 /// The entries of one hash: one, or (on a hash collision) several.
 pub(super) enum Bucket {
     One(Expr, Expr),
@@ -73,18 +82,23 @@ impl StructCache {
         match self.0.entry(expr_hash(&e)) {
             Entry::Vacant(slot) => {
                 slot.insert(Bucket::One(e, v));
+                self.1 += 1;
             }
             Entry::Occupied(mut slot) => match slot.get_mut() {
                 Bucket::One(k, val) if equal(k, &e) => *val = v,
                 Bucket::Many(b) => match b.iter_mut().find(|(k, _)| equal(k, &e)) {
                     Some(entry) => entry.1 = v,
-                    None => b.push((e, v)),
+                    None => {
+                        b.push((e, v));
+                        self.1 += 1;
+                    }
                 },
                 Bucket::One(..) => {
                     let Bucket::One(k, val) = slot.insert(Bucket::Many(Vec::new())) else {
                         unreachable!("matched One above")
                     };
                     *slot.get_mut() = Bucket::Many(vec![(k, val), (e, v)]);
+                    self.1 += 1;
                 }
             },
         }
@@ -150,8 +164,19 @@ impl Cache {
 }
 /// An `ExprSet`: `Expr` equality (`eqv`) on equal hashes. A hash's first expression is stored in
 /// place, as in `StructCache`.
+///
+/// spec 001 FR5: Lean's `DependsOn` records each node it visits in its state's `ExprSet` (in
+/// `StateM`), at least two small objects per node (the bucket's `AssocList.cons` and the visit's
+/// `(result, state)` pair); this set allocates no Lean object, so each node it records charges 2
+/// heartbeats when the set is dropped. Without it, a doomed `simp` reverting over a large local
+/// context ran several times longer than Lean before `maxHeartbeats` stopped it.
 #[derive(Default)]
-struct ExprSet(FxHashMap<u64, SetBucket>);
+struct ExprSet(FxHashMap<u64, SetBucket>, usize);
+impl Drop for ExprSet {
+    fn drop(&mut self) {
+        slean_leanobj::abi::add_heartbeats(2 * self.1 as u64);
+    }
+}
 enum SetBucket {
     One(Expr),
     Many(Vec<Expr>),
@@ -163,6 +188,7 @@ impl ExprSet {
         match self.0.entry(expr_hash(e)) {
             Entry::Vacant(slot) => {
                 slot.insert(SetBucket::One(e.clone()));
+                self.1 += 1;
                 true
             }
             Entry::Occupied(mut slot) => match slot.get_mut() {
@@ -170,6 +196,7 @@ impl ExprSet {
                 SetBucket::One(k) => {
                     let k = k.clone();
                     *slot.get_mut() = SetBucket::Many(vec![k, e.clone()]);
+                    self.1 += 1;
                     true
                 }
                 SetBucket::Many(b) => {
@@ -177,6 +204,7 @@ impl ExprSet {
                         false
                     } else {
                         b.push(e.clone());
+                        self.1 += 1;
                         true
                     }
                 }
