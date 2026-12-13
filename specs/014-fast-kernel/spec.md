@@ -37,7 +37,7 @@
 
 | Req | Verification | Level |
 |---|---|---|
-| FR1 | `oracle arena`; `a_proof_major_without_a_weak_head_normal_form_is_expanded`; `an_and_major_is_expanded`; `the_id_table_finds_what_it_holds` | corpus, integration |
+| FR1 | `oracle arena`; `a_proof_major_without_a_weak_head_normal_form_is_expanded`; `an_and_major_is_expanded`; `the_id_table_finds_what_it_holds`; `memo_maps_give_back_what_was_set` | corpus, integration |
 | FR2 | `oracle lean-bench` | integration |
 | FR3 | `oracle mathlib` | corpus |
 | FR4 | `nbe_verdict_does_not_depend_on_threads`; `nbe_rejects_a_forward_reference_at_any_number_of_threads`; `nbe_backward_steal_forgets_later_constants` | integration |

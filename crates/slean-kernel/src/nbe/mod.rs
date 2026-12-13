@@ -45,6 +45,7 @@ mod derive;
 mod eval;
 mod idtable;
 mod infer;
+mod memomap;
 mod value;
 mod whnf;
 
@@ -61,6 +62,7 @@ use crate::env::Env;
 use crate::names::Names;
 use crate::tc::{R, decline, reject};
 use idtable::IdTable;
+use memomap::MemoMap;
 use value::*;
 
 /// Runs `$e` with `$label` on the diagnostic context stack (`SLEAN_DEBUG_UNFOLD`).
@@ -440,7 +442,7 @@ pub(crate) struct Vk<'a, const OVERLAY: bool = false> {
     /// Free variables by type and value, for reuse by binders not in scope.
     canon: FxHashMap<(V, V), SmallVec<[u32; 2]>>,
     // Memos.
-    eval_memo: FxHashMap<MemoKey, V>,
+    eval_memo: MemoMap<MemoKey, V>,
     /// Open evaluations ([`eval::EVAL_OPEN`] direct-mapped entries: term, environment,
     /// substitution, value). The direct-mapped tables are fixed-size arrays: a slot masked
     /// to their length needs no bounds check.
@@ -463,8 +465,8 @@ pub(crate) struct Vk<'a, const OVERLAY: bool = false> {
     keep: usize,
     /// Inference results: [check mode, infer only] by (term, environment, substitution),
     /// with the universe parameters a check-mode result depends on.
-    infer_memo: [FxHashMap<MemoKey, (V, LevelsId)>; 2],
-    deq_memo: FxHashMap<(u32, u32), bool>,
+    infer_memo: [MemoMap<MemoKey, (V, LevelsId)>; 2],
+    deq_memo: MemoMap<(u32, u32), bool>,
     /// The loose bound variables of the terms whose node does not keep them ([`Vk::support`]):
     /// the store's, kept for the worker's life, and the overlay's (theorem values decoded into
     /// it), dropped with them at each session; a direct-mapped cache in front of both.
@@ -474,7 +476,7 @@ pub(crate) struct Vk<'a, const OVERLAY: bool = false> {
     /// Trimmed environments by environment and support ([`Vk::trim`]), direct-mapped.
     trim_cache: Box<[(u32, u64, u32); TRIM_CACHE]>,
     /// Same-head applications whose arguments were found different (lazy delta).
-    deq_fail: rustc_hash::FxHashSet<(u32, u32)>,
+    deq_fail: MemoMap<(u32, u32), ()>,
     /// Where theorem values left out of the store come from, and those loaded into the
     /// overlay this session (spec 014 FR12).
     theorem_values: Option<crate::TheoremSource>,
@@ -693,7 +695,7 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
             budget: u64::MAX,
             budget_hit: false,
             canon: FxHashMap::default(),
-            eval_memo: FxHashMap::default(),
+            eval_memo: MemoMap::with_capacity(1 << 10),
             eval_open: b.eval_open,
             eval_closed: b.eval_closed,
             inst_cache: b.inst_cache,
@@ -701,13 +703,16 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
             infer_proj: b.infer_proj,
             dirty: b.dirty,
             keep: b.keep,
-            infer_memo: [FxHashMap::default(), FxHashMap::default()],
-            deq_memo: FxHashMap::default(),
+            infer_memo: [
+                MemoMap::with_capacity(1 << 10),
+                MemoMap::with_capacity(1 << 10),
+            ],
+            deq_memo: MemoMap::with_capacity(1 << 10),
             support_memo: FxHashMap::default(),
             support_local: FxHashMap::default(),
             support_cache: b.support_cache,
             trim_cache: b.trim_cache,
-            deq_fail: Default::default(),
+            deq_fail: MemoMap::with_capacity(1 << 8),
             theorem_values: None,
             loaded: FxHashMap::default(),
             arg_masks: FxHashMap::default(),
@@ -778,16 +783,12 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
         self.budget = u64::MAX;
         self.budget_hit = false;
         self.canon.clear();
-        self.eval_memo.clear();
         self.dirty[D_EVAL_OPEN].clear(&mut self.eval_open[..], |e| e.0 = u32::MAX);
         self.dirty[D_EVAL_CLOSED].clear(&mut self.eval_closed[..], |e| e.0 = u32::MAX);
         self.dirty[D_INST].clear(&mut self.inst_cache[..], |e| e.0 = u32::MAX);
         self.dirty[D_INFER].clear(&mut self.infer_cache[..], |e| e.e = u32::MAX);
         self.dirty[D_INFER_PROJ].clear(&mut self.infer_proj[..], |e| e.e = u32::MAX);
-        self.infer_memo[0].clear();
-        self.infer_memo[1].clear();
-        self.deq_memo.clear();
-        self.deq_fail.clear();
+        self.deq_fail.reset(self.keep / 4);
         self.loaded.clear();
         // The overlay's ids are handed out again from the first.
         self.support_local.clear();
@@ -801,10 +802,10 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
         let keep = self.keep;
         self.val_index.reset(keep);
         self.env_index.reset(keep);
-        self.eval_memo.shrink_to(keep / 2);
-        self.deq_memo.shrink_to(keep / 2);
-        self.infer_memo[0].shrink_to(keep);
-        self.infer_memo[1].shrink_to(keep / 2);
+        self.eval_memo.reset(keep / 2);
+        self.deq_memo.reset(keep / 2);
+        self.infer_memo[0].reset(keep);
+        self.infer_memo[1].reset(keep / 2);
         for e in self.trim_cache.iter_mut() {
             e.0 = u32::MAX;
         }

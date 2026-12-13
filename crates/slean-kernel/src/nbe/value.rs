@@ -8,7 +8,7 @@
 use slean_term::*;
 
 /// A value id (an index into the worker's value arena).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, PartialOrd, Ord)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, PartialOrd, Ord, Default)]
 pub(crate) struct V(pub u32);
 
 impl V {

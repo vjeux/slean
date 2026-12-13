@@ -215,7 +215,7 @@ impl<const OVERLAY: bool> Vk<'_, OVERLAY> {
             && self.levels_equiv(la, lb)
         {
             let key = pair(t, s);
-            if !self.deq_fail.contains(&key) {
+            if !self.deq_fail.contains_key(&key) {
                 let budget = match h {
                     ReducibilityHints::Regular(_) => EARLY_PROBE,
                     _ => ABBREV_PROBE,
@@ -223,7 +223,7 @@ impl<const OVERLAY: bool> Vk<'_, OVERLAY> {
                 if self.probe(budget, |k| k.def_eq_args(t, s))? == Some(true) {
                     return Ok(true);
                 }
-                self.deq_fail.insert(key);
+                self.deq_fail.insert(key, ());
             }
         }
         let mut t_n = super::dbg_scope!(self, "whnf_core1", self.whnf_core(t))?;
@@ -465,13 +465,13 @@ impl<const OVERLAY: bool> Vk<'_, OVERLAY> {
                 && self.levels_equiv(la, lb)
             {
                 let key = pair(cur, p);
-                if self.deq_fail.contains(&key) {
+                if self.deq_fail.contains_key(&key) {
                     continue;
                 }
                 if self.probe(PAST_PROBE, |k| k.def_eq_args(cur, p))? == Some(true) {
                     return Ok(true);
                 }
-                self.deq_fail.insert(key);
+                self.deq_fail.insert(key, ());
             }
         }
         Ok(false)
@@ -543,13 +543,13 @@ impl<const OVERLAY: bool> Vk<'_, OVERLAY> {
                     {
                         let regular = matches!(ht, ReducibilityHints::Regular(_));
                         let key = pair(*t_n, *s_n);
-                        if regular && !self.deq_fail.contains(&key) {
+                        if regular && !self.deq_fail.contains_key(&key) {
                             if self.levels_equiv(lt, ls) && self.def_eq_args(*t_n, *s_n)? {
                                 return Ok(Status::Equal);
                             }
-                            self.deq_fail.insert(key);
+                            self.deq_fail.insert(key, ());
                         } else if !regular
-                            && !self.deq_fail.contains(&key)
+                            && !self.deq_fail.contains_key(&key)
                             && self.levels_equiv(lt, ls)
                         {
                             // Lean unfolds abbreviations and opaque heads without looking at
@@ -561,7 +561,7 @@ impl<const OVERLAY: bool> Vk<'_, OVERLAY> {
                             if r == Some(true) {
                                 return Ok(Status::Equal);
                             }
-                            self.deq_fail.insert(key);
+                            self.deq_fail.insert(key, ());
                         }
                     }
                     *t_n = self.unfold_whnf_core(*t_n)?;
