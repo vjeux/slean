@@ -142,7 +142,12 @@ pub(super) fn nat_xor(a: &Nat, b: &Nat) -> Nat {
 
 /// `n <<< m` (`Nat.shiftLeft`, the runtime's `lean_nat_shiftl`).
 pub(super) fn nat_shift_left(a: &Nat, b: &Nat) -> Nat {
-    lean_calls::init::data::nat::bitwise::basic::shift_left(a, b)
+    // v4.37 compiles `Nat.shiftLeft` to the runtime's `lean_nat_shiftl` directly (no `l_Nat_shiftLeft`).
+    slean_version::if_else_ge_4_37!({
+        a.shiftl(b)
+    } else {
+        lean_calls::init::data::nat::bitwise::basic::shift_left(a, b)
+    })
 }
 
 /// `n >>> m` (`Nat.shiftRight`).
@@ -734,7 +739,9 @@ pub mod exports {
         keys = "c:HPow.hPow:6 c:Nat:0 * c:Nat:0 * * *",
         sets = "simp seval"
     )]
-    pub fn reduce_pow(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
+    pub fn reduce_pow(m: &mut SimpM<'_>, e: impl std::borrow::Borrow<Expr>) -> R<TransformStep> {
+        // `e` is borrowed by v4.37's compiled signature and owned before.
+        let e: &Expr = e.borrow();
         // `let_expr HPow.hPow _ _ _ _ n m := e`: no `instantiateMVarsIfMVarApp`.
         let Some(args) = match_expr(&e, N_HPOW.get(), 6) else {
             return Ok(dcontinue());
@@ -778,7 +785,12 @@ pub mod exports {
         keys = "c:Nat.powMod:3 * * *",
         sets = "simp seval"
     )]
-    pub fn reduce_pow_mod(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
+    pub fn reduce_pow_mod(
+        m: &mut SimpM<'_>,
+        e: impl std::borrow::Borrow<Expr>,
+    ) -> R<TransformStep> {
+        // `e` is borrowed by v4.37's compiled signature and owned before.
+        let e: &Expr = e.borrow();
         let Some(args) = match_expr(&e, N_POW_MOD.get(), 3) else {
             return Ok(dcontinue());
         };

@@ -845,7 +845,10 @@ pub fn simp_using_decide(m: &mut SimpM<'_>, e: &Expr) -> R<Step> {
     if !m.simp_ctx().config().decide() {
         return Ok(step_continue());
     }
-    if e.has_fvar() || e.has_mvar() || lc::expr::is_true(e.clone()) || lc::expr::is_false(e.clone())
+    if e.has_fvar()
+        || e.has_mvar()
+        || slean_meta::imports::expr_is_true(&e)
+        || slean_meta::imports::expr_is_false(&e)
     {
         return Ok(step_continue());
     }
@@ -909,7 +912,12 @@ pub fn simp_arith(m: &mut SimpM<'_>, e: &Expr) -> R<Step> {
         return Ok(step_continue());
     }
     if let Some(alpha) = util::is_linear_term_q(e) {
-        if ar::parent_is_target(m.simp_ctx().parent_q().clone()) {
+        // v4.37's compiled `parentIsTarget` borrows its argument.
+        if slean_version::if_else_ge_4_37!({
+            ar::parent_is_target(m.simp_ctx().parent_q())
+        } else {
+            ar::parent_is_target(m.simp_ctx().parent_q().clone())
+        }) {
             return Ok(Step::r#continue(lean_types::Option::from_option(Some(
                 mk_result(e.clone(), None, false),
             ))));
@@ -1130,7 +1138,7 @@ pub fn dpost_default(m: &mut SimpM<'_>, s: &SimprocsArray, e: &Expr) -> R<Transf
 /// `dischargeGround e`.
 pub fn discharge_ground(m: &mut SimpM<'_>, e: &Expr) -> R<Option<Expr>> {
     let r = st::simp(m, e.clone())?;
-    if lc::expr::is_true(r.expr().clone()) {
+    if slean_meta::imports::expr_is_true(&r.expr()) {
         lean_obj::except::try_catch(
             m,
             |m| {
@@ -1384,7 +1392,7 @@ pub fn is_eqn_thm_hypothesis(e: &Expr) -> bool {
                     || lc::expr::has_loose_b_var(b, &Nat::small(0)))
                     && go(b)
             }
-            _ => lc::expr::is_false(e.clone()),
+            _ => slean_meta::imports::expr_is_false(&e),
         }
     }
     e.is_forall() && go(e)
@@ -1475,7 +1483,7 @@ pub fn discharge_rfl(m: &mut SimpM<'_>, e: &Expr) -> R<Option<Expr>> {
 
 /// `dischargeDefault? e`.
 pub fn discharge_default_q(m: &mut SimpM<'_>, e: &Expr) -> R<Option<Expr>> {
-    let e = lc::expr::cleanup_annotations(e.clone());
+    let e = slean_meta::imports::expr_cleanup_annotations(e.clone());
     if is_eqn_thm_hypothesis(&e) {
         if let Some(r) = discharge_using_assumption_q(m, &e)? {
             return Ok(Some(r));
@@ -1497,7 +1505,7 @@ pub fn discharge_default_q(m: &mut SimpM<'_>, e: &Expr) -> R<Option<Expr>> {
         Ok(Some(
             [e, r.expr().clone(), pr, p].into_iter().fold(c, Expr::app),
         ))
-    } else if lc::expr::is_true(r.expr().clone()) {
+    } else if slean_meta::imports::expr_is_true(&r.expr()) {
         let pr = st::result_get_proof(m.meta_m(), &r)?;
         Ok(Some(slean_meta::app_builder::exports::mk_of_eq_true(
             m.meta_m(),
@@ -1983,9 +1991,11 @@ pub mod exports {
             m, &e,
         )?))
     }
-    pub fn discharge_default_q(m: &mut SimpM<'_>, e: Expr) -> Opt {
+    /// `e` is borrowed by v4.37's compiled signature (as in `isEqnThmHypothesis`) and owned before.
+    pub fn discharge_default_q(m: &mut SimpM<'_>, e: impl std::borrow::Borrow<Expr>) -> Opt {
         Ok(lean_types::Option::from_option(super::discharge_default_q(
-            m, &e,
+            m,
+            e.borrow(),
         )?))
     }
     pub fn discharge_rfl(m: &mut SimpM<'_>, e: Expr) -> Opt {
@@ -1993,7 +2003,7 @@ pub mod exports {
             m, &e,
         )?))
     }
-    pub fn is_eqn_thm_hypothesis(e: Expr) -> bool {
-        super::is_eqn_thm_hypothesis(&e)
+    pub fn is_eqn_thm_hypothesis(e: impl std::borrow::Borrow<Expr>) -> bool {
+        super::is_eqn_thm_hypothesis(e.borrow())
     }
 }
