@@ -662,36 +662,38 @@ pub fn is_sub_prefix_of_aux(
     i: u64,
     j: u64,
 ) -> bool {
-    let (n1, n2) = (size(a1), size(a2));
-    let (mut i, mut j) = (i, j);
+    // Both arrays are read in order from `i` and `j`: borrowed in one walk each, where `decls[i]`
+    // descended the tree and cloned the declaration at every step.
+    let (e1, e2) = (parr::elem_refs(as_parr(a1)), parr::elem_refs(as_parr(a2)));
+    fn decl(o: &Obj) -> Option<&LocalDecl> {
+        LOption::<LocalDecl>::cast_ref(o).get()
+    }
+    let (mut i, mut j) = (i as usize, j as usize);
     loop {
-        if i >= n1 {
+        let Some(o1) = e1.get(i) else {
             return true;
-        }
-        let Some(d1) = at(a1, i).get().cloned() else {
+        };
+        let Some(d1) = decl(o1) else {
             i += 1;
             continue;
         };
-        let f1 = fvar_id(&d1);
+        let f1 = fvar_id_ref(d1);
         if except
             .iter()
-            .any(|x| lean_calls::lean::expr::fvar_id_bang(x) == f1)
+            .any(|x| lean_calls::lean::expr::fvar_id_bang(x) == *f1)
         {
             i += 1;
             continue;
         }
-        if j >= n2 {
+        let Some(o2) = e2.get(j) else {
             return false;
+        };
+        if let Some(d2) = decl(o2)
+            && fvar_id_ref(d2) == f1
+        {
+            i += 1;
         }
-        match at(a2, j).get().cloned() {
-            None => j += 1,
-            Some(d2) => {
-                if fvar_id(&d2) == f1 {
-                    i += 1;
-                }
-                j += 1;
-            }
-        }
+        j += 1;
     }
 }
 

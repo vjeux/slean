@@ -499,6 +499,25 @@ pub(crate) fn elems(t: &PArr) -> Vec<Obj> {
     v
 }
 
+/// The elements, in order, borrowed from the array (no reference count changes): one walk over
+/// the tree, where reading them by index descends from the root for each.
+pub(crate) fn elem_refs(t: &PArr) -> Vec<&Obj> {
+    fn node<'a>(n: &'a Obj, v: &mut Vec<&'a Obj>) {
+        let (is_node, a) = node_of(n);
+        if is_node {
+            for c in a.iter() {
+                node(c, v);
+            }
+        } else {
+            v.extend(a.iter());
+        }
+    }
+    let mut v = Vec::new();
+    node(t.root().as_obj(), &mut v);
+    v.extend(t.tail().iter());
+    v
+}
+
 /// `foldl t f init start`.
 pub fn foldl(t: PArr, f: Obj, init: Obj, start: &Nat) -> Obj {
     let f = Closure::from_obj(f);
