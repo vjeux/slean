@@ -382,7 +382,7 @@ mod rt {
         // SAFETY: called by compiled code with its handle and `arity(f)` slot values.
         unsafe {
             let env = env(h);
-            interp::with_interpreter(env, |i| {
+            interp::with_active_interpreter(env, |i| {
                 let n = i.arity(f);
                 i.call_values(f, std::slice::from_raw_parts(args, n))
             })
@@ -404,7 +404,7 @@ mod rt {
             let v = match cached {
                 Some(v) => v,
                 None => {
-                    let v = interp::with_interpreter(env(h), |i| {
+                    let v = interp::with_active_interpreter(env(h), |i| {
                         let v = i.load_const(f);
                         if i.returns_obj(f) && !abi::lean_is_scalar(v as Obj) {
                             abi::lean_inc(v as Obj);
@@ -427,7 +427,7 @@ mod rt {
     pub unsafe extern "C-unwind" fn pap(h: *const Handle, f: u32, args: *mut Obj, n: u32) -> Obj {
         // SAFETY: called by compiled code with its handle and `n` owned arguments.
         unsafe {
-            interp::with_interpreter(env(h), |i| {
+            interp::with_active_interpreter(env(h), |i| {
                 i.pap(f, std::slice::from_raw_parts_mut(args, n as usize))
             })
         }

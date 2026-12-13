@@ -394,6 +394,29 @@ mod reuse_tests {
         });
         assert_eq!(made.load(SeqCst), 4);
     }
+
+    /// spec 015 FR10: compiled code's calls back into the interpreter run on the interpreter
+    /// active on the calling thread, whatever environment the code was compiled in (another
+    /// session's, or an older one of this session): no interpreter of that environment is made,
+    /// so no other session's environment objects are used on this thread. With none active, the
+    /// given environment's interpreter runs them.
+    #[test]
+    fn compiled_code_calls_back_into_the_active_interpreter() {
+        let made = Arc::new(AtomicUsize::new(0));
+        let env = |i| Arc::new(Numbered(i, made.clone())) as Arc<dyn Env>;
+        with_interpreter(env(11), |outer| {
+            let before = made.load(SeqCst);
+            with_active_interpreter(env(12), |inner| assert!(std::ptr::eq(outer, inner)));
+            assert_eq!(made.load(SeqCst), before, "no interpreter made for env 12");
+        });
+        let before = made.load(SeqCst);
+        with_active_interpreter(env(13), |_| ());
+        assert_eq!(
+            made.load(SeqCst),
+            before + 1,
+            "none active: env 13's interpreter"
+        );
+    }
 }
 
 /// Runs (interpreted calls and loop iterations) of a function before it is compiled just in time
@@ -612,11 +635,28 @@ impl Drop for Restore {
 /// each module's interpreted `[init]` declarations as separate top-level calls on one
 /// environment, and C++'s fresh interpreter per call decoded and evaluated them again each time.
 pub fn with_interpreter<R>(env: Arc<dyn Env>, f: impl FnOnce(&Interp) -> R) -> R {
+    enter(env, false, f)
+}
+
+/// Runs `f` on the interpreter active on this thread, whatever its environment, or else as
+/// [`with_interpreter`] on `env`'s. For compiled code's calls back into the interpreter
+/// (functions without native code, partial applications, constants): compiled code belongs to
+/// the declaration, so every interpreter of the process runs it, and the environment it was
+/// compiled in may be another session's, in use on another thread (its objects' reference counts
+/// are not atomic: 16 REPL sessions of one server corrupted the heap), or an older environment
+/// of this session, which got a fresh interpreter at every call.
+pub fn with_active_interpreter<R>(env: Arc<dyn Env>, f: impl FnOnce(&Interp) -> R) -> R {
+    enter(env, true, f)
+}
+
+/// [`with_interpreter`], or with `any_active` [`with_active_interpreter`].
+fn enter<R>(env: Arc<dyn Env>, any_active: bool, f: impl FnOnce(&Interp) -> R) -> R {
     let cur = CURRENT.with(|c| c.get());
     if !cur.is_null() {
         // SAFETY: CURRENT points to an interpreter alive further up this thread's stack.
-        if unsafe { (*cur).env.identity() } == env.identity() {
-            return f(unsafe { &*cur });
+        let active = unsafe { &*cur };
+        if any_active || active.env.identity() == env.identity() {
+            return f(active);
         }
         let interp = Interp::new(env);
         let _restore = Restore(CURRENT.with(|c| c.replace(&interp)));
