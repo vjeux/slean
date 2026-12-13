@@ -143,8 +143,8 @@ unsafe fn read_chain(files: &[PathBuf]) -> Vec<(*mut lean_object, *mut lean_obje
             let regions: Vec<*mut lean_object> = out.iter().map(|p| p.1).collect();
             let deps = mk_array(&regions);
             let name = mk_str(f.to_str().unwrap());
-            let pair = io_value(lean_compacted_region_read(name, deps, lean_box(0)))
-                .unwrap_or_else(|e| panic!("{e}"));
+            let pair =
+                io_value(lean_compacted_region_read(name, deps)).unwrap_or_else(|e| panic!("{e}"));
             lean_dec(name);
             lean_dec(deps);
             let root = lean_ctor_get(pair, 0);
@@ -167,16 +167,8 @@ unsafe fn save_chain(module: &str, roots: &[*mut lean_object], dir: &Path) -> Ve
         for (i, &root) in roots.iter().enumerate() {
             let f = dir.join(format!("part{i}.olean"));
             let name = mk_str(f.to_str().unwrap());
-            let handle = io_value(lean_compacted_region_save(
-                name,
-                key,
-                root,
-                deps,
-                prev,
-                0,
-                lean_box(0),
-            ))
-            .unwrap_or_else(|e| panic!("{e}"));
+            let handle = io_value(lean_compacted_region_save(name, key, root, deps, prev, 0))
+                .unwrap_or_else(|e| panic!("{e}"));
             lean_dec(name);
             out.push(std::fs::read(&f).unwrap());
             std::fs::remove_file(&f).unwrap();
@@ -225,7 +217,7 @@ fn read_and_save_back_byte_for_byte() {
                 assert!(std::fs::read(f).unwrap() == *s, "{} differs", f.display());
             }
             for (_, region) in chain.into_iter().rev() {
-                io_value(lean_compacted_region_free(region, lean_box(0))).unwrap();
+                io_value(lean_compacted_region_free(region)).unwrap();
             }
         }
     }
@@ -270,7 +262,7 @@ fn relocated_chain_saves_back_byte_for_byte() {
             assert!(std::fs::read(f).unwrap() == *s, "{} differs", f.display());
         }
         for (_, region) in chain.into_iter().rev() {
-            io_value(lean_compacted_region_free(region, lean_box(0))).unwrap();
+            io_value(lean_compacted_region_free(region)).unwrap();
         }
         libc::munmap(block, 4096);
     }
@@ -308,11 +300,10 @@ fn fresh_objects_round_trip() {
             deps,
             lean_box(0),
             0,
-            lean_box(0),
         ))
         .unwrap();
         lean_dec(handle);
-        let pair = io_value(lean_compacted_region_read(fname, deps, lean_box(0))).unwrap();
+        let pair = io_value(lean_compacted_region_read(fname, deps)).unwrap();
         let root = lean_ctor_get(pair, 0);
         assert_eq!(lean_ptr_tag(root), 3);
         assert_eq!(lean_ctor_get_uint64(root, 16), 0xdead_beef);
@@ -335,7 +326,7 @@ fn fresh_objects_round_trip() {
         let region = lean_ctor_get(pair, 1);
         lean_inc(region);
         lean_dec(pair);
-        io_value(lean_compacted_region_free(region, lean_box(0))).unwrap();
+        io_value(lean_compacted_region_free(region)).unwrap();
 
         // A closure is refused in v2 and kept (code pointer and captured values) in v3.
         let clo = lean_alloc_closure(dummy_fn as *mut c_void, 2, 1);
@@ -349,7 +340,6 @@ fn fresh_objects_round_trip() {
             deps,
             lean_box(0),
             0,
-            lean_box(0),
         ))
         .unwrap_err();
         assert!(err.contains("Closures cannot be compacted"), "{err}");
@@ -360,12 +350,11 @@ fn fresh_objects_round_trip() {
             deps,
             lean_box(0),
             1,
-            lean_box(0),
         ))
         .unwrap();
         lean_dec(handle);
         assert_eq!(std::fs::read(&f3).unwrap()[5], 3, "format v3");
-        let pair = io_value(lean_compacted_region_read(fname3, deps, lean_box(0))).unwrap();
+        let pair = io_value(lean_compacted_region_read(fname3, deps)).unwrap();
         let root = lean_ctor_get(pair, 0);
         assert_eq!(lean_ptr_tag(root), LeanClosure);
         assert_eq!(lean_closure_fun(root), dummy_fn as *mut c_void);
@@ -380,7 +369,7 @@ fn fresh_objects_round_trip() {
         let region = lean_ctor_get(pair, 1);
         lean_inc(region);
         lean_dec(pair);
-        io_value(lean_compacted_region_free(region, lean_box(0))).unwrap();
+        io_value(lean_compacted_region_free(region)).unwrap();
         lean_dec(clo);
         lean_dec(ctor);
         lean_dec(fname);
@@ -400,7 +389,7 @@ fn errors_are_leans() {
         let deps = mk_array(&[]);
         let missing = dir.join("missing.olean");
         let name = mk_str(missing.to_str().unwrap());
-        let e = io_value(lean_compacted_region_read(name, deps, lean_box(0))).unwrap_err();
+        let e = io_value(lean_compacted_region_read(name, deps)).unwrap_err();
         assert_eq!(
             e,
             format!(
@@ -412,7 +401,7 @@ fn errors_are_leans() {
         let garbage = dir.join("garbage.olean");
         std::fs::write(&garbage, vec![7u8; 200]).unwrap();
         let name = mk_str(garbage.to_str().unwrap());
-        let e = io_value(lean_compacted_region_read(name, deps, lean_box(0))).unwrap_err();
+        let e = io_value(lean_compacted_region_read(name, deps)).unwrap_err();
         assert_eq!(
             e,
             format!(
@@ -431,7 +420,6 @@ fn errors_are_leans() {
             deps,
             lean_box(0),
             0,
-            lean_box(0),
         ))
         .unwrap_err();
         assert_eq!(
@@ -486,7 +474,7 @@ fn archived_regions_read_like_files() {
             assert!(std::fs::read(f).unwrap() == *s, "{} differs", f.display());
         }
         for (_, region) in chain.into_iter().rev() {
-            io_value(lean_compacted_region_free(region, lean_box(0))).unwrap();
+            io_value(lean_compacted_region_free(region)).unwrap();
         }
 
         // the main part rewritten in place: read from its file, the other parts still archived
@@ -503,9 +491,50 @@ fn archived_regions_read_like_files() {
             assert!(std::fs::read(f).unwrap() == *s, "{} differs", f.display());
         }
         for (_, region) in chain.into_iter().rev() {
-            io_value(lean_compacted_region_free(region, lean_box(0))).unwrap();
+            io_value(lean_compacted_region_free(region)).unwrap();
         }
     }
     std::fs::remove_dir_all(&dir).unwrap();
     std::fs::remove_dir_all(&out).unwrap();
+}
+
+/// spec 036 FR3: v4.37's format 4 is format 3's layout under version 4, closures or not, with its
+/// trailer (closure offsets and library table) reserved in the compactor at once: each reservation
+/// rounds up to 8 bytes, so without closures the reserved size is the file's (format 3 reserved
+/// the count and the table apart, 8 bytes more), from which the next part of a chain is placed.
+#[test]
+fn format_4_lays_out_format_3_with_one_trailer_reservation() {
+    use slean_olean_abi::externs::{new_state, save_part_as};
+    init();
+    // SAFETY: builds objects with slean-rt and compacts them.
+    unsafe {
+        let data = lean_alloc_ctor(1, 1, 8);
+        lean_ctor_set(data, 0, mk_str("format four"));
+        lean_ctor_set_uint64(data, 8, 42);
+        let key = mk_name("Format.Four");
+        let save = |allow: bool, v4: bool| {
+            let mut st = new_state(key, Vec::new(), allow);
+            let bytes = save_part_as(&mut st, data, allow, v4).unwrap();
+            (bytes, st.compactor.data().len())
+        };
+        let (v4, reserved4) = save(false, true);
+        let (v4c, _) = save(true, true);
+        let (v3, reserved3) = save(true, false);
+        let (v2, _) = save(false, false);
+        assert_eq!((v4[5], v3[5], v2[5]), (4, 3, 2), "the header's version");
+        let data_size = u64::from_le_bytes(v4[88..96].try_into().unwrap()) as usize;
+        // no closures: a count of 0 offsets and a table of 0 libraries
+        assert_eq!(v4.len(), 96 + data_size + 8);
+        assert_eq!(&v4[96 + data_size..], &[0u8; 8]);
+        assert_eq!(v4, v4c, "the same file, closures allowed or not");
+        assert_eq!(&v4[6..], &v3[6..], "format 3's bytes past the version");
+        assert_eq!(reserved4, v4.len(), "the trailer reserved at once");
+        assert_eq!(
+            reserved3,
+            v3.len() + 8,
+            "format 3's count and table reserved apart"
+        );
+        lean_dec(data);
+        lean_dec(key);
+    }
 }

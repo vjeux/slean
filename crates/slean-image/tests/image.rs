@@ -141,7 +141,7 @@ unsafe fn read_prelude() -> *mut lean_object {
         let f = lib_lean().join("Init").join("Prelude.olean");
         let name = mk_string(f.to_str().unwrap());
         let deps = mk_array(vec![]);
-        let pair = io_value(lean_compacted_region_read(name, deps, lean_box(0)));
+        let pair = io_value(lean_compacted_region_read(name, deps));
         lean_dec(name);
         lean_dec(deps);
         let region = lean_ctor_get(pair, 1);
@@ -365,7 +365,7 @@ fn import_cache_hits_only_identical_keys() {
         std::fs::copy(&src, &copy).unwrap();
         let cname = mk_string(copy.to_str().unwrap());
         let cdeps = mk_array(vec![]);
-        let pair = io_value(lean_compacted_region_read(cname, cdeps, lean_box(0)));
+        let pair = io_value(lean_compacted_region_read(cname, cdeps));
         let cregion = lean_ctor_get(pair, 1);
         lean_inc(cregion);
         let cregions = mk_array(vec![cregion]);
@@ -403,7 +403,7 @@ fn import_cache_hits_only_identical_keys() {
         ));
         assert_eq!(lean_obj_tag(still), 1);
         // a process reading the rewritten file maps it under its new identity, and misses
-        let pair2 = io_value(lean_compacted_region_read(cname, cdeps, lean_box(0)));
+        let pair2 = io_value(lean_compacted_region_read(cname, cdeps));
         let cregion2 = lean_ctor_get(pair2, 1);
         lean_inc(cregion2);
         let cregions2 = mk_array(vec![cregion2]);
