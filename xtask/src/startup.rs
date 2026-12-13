@@ -9,6 +9,8 @@ pub const USAGE: &str = "  startup [--slean BIN] [--write | --bisect [--off M,..
       `lean` on an empty file: the fewest retired user-space instructions of 3 runs after 2
       warm-up runs (the import image), against main's count in perf/startup.txt; fails over +5%
       (the landing gate runs the same check). --write records the count in perf/startup.txt.
+      Then `import Lean` with SLEAN_IMAGES=0 against perf/import(-gate).txt, failing over +10%;
+      --write-import records that count alone.
       --bisect switches groups of ported modules off (SLEAN_RUST) and names the modules that
       cost startup instructions (every ported module but --off on is the reference). BIN
       defaults to target/slean-toolchain/bin/lean.
@@ -126,14 +128,102 @@ pub fn verdict_in(measured: u64, baseline: Option<u64>, name: &str) -> Result<St
     }
 }
 
-/// The landing gate's check: `slean` on an empty file against the baseline under `root`.
+/// The landing gate's check: `slean` on an empty file against the baseline under `root`, then
+/// `import Lean` without import images against its own baseline (spec 004 FR2).
 pub fn check(slean: &Path, root: &Path) -> Result<String, String> {
     let measured = measure(slean)?;
     let name = baseline_for(slean);
     let baseline = std::fs::read_to_string(root.join(name))
         .ok()
         .and_then(|t| read_baseline(&t));
-    verdict_in(measured, baseline, name)
+    let empty = verdict_in(measured, baseline, name)?;
+    let import = measure_import(slean)?;
+    let iname = import_baseline_for(slean);
+    let ibase = std::fs::read_to_string(root.join(iname))
+        .ok()
+        .and_then(|t| read_baseline(&t));
+    let import = import_verdict(import, ibase, iname)?;
+    Ok(format!("{empty}\n{import}"))
+}
+
+/// The allowed growth of an image-less `import Lean` over main's count, in percent.
+pub const ALLOWED_IMPORT_PERCENT: f64 = 10.0;
+
+/// The image-less `import Lean` baselines (spec 004 FR2), by profile like the empty file's.
+pub const IMPORT_BASELINE: &str = "perf/import.txt";
+pub const IMPORT_GATE_BASELINE: &str = "perf/import-gate.txt";
+
+/// The image-less import baseline for a toolchain's `lean`, by its profile.
+pub fn import_baseline_for(slean: &Path) -> &'static str {
+    if baseline_for(slean) == GATE_BASELINE {
+        IMPORT_GATE_BASELINE
+    } else {
+        IMPORT_BASELINE
+    }
+}
+
+/// spec 004 FR2: the fewest retired user-space instructions of `lean` on a file holding `import
+/// Lean` with import images off (`SLEAN_IMAGES=0`), over 2 runs after a warm-up: the import path
+/// the image-hit startup check never runs (the coordinator, Dec 12: a dladdr in perf-jit's
+/// 6113588a took it from 2.5 G to 25 G while the startup gate stayed green).
+pub fn measure_import(slean: &Path) -> Result<u64, String> {
+    let slean = &runnable(slean)?;
+    let dir = std::env::temp_dir().join(format!("slean-import-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let file = dir.join("import.lean");
+    std::fs::write(&file, "import Lean\n").map_err(|e| e.to_string())?;
+    let out = dir.join("perf.txt");
+    let mut best: Option<u64> = None;
+    for run in 0..3 {
+        let o = std::process::Command::new("perf")
+            .args(["stat", "-x,", "-e", "instructions:u", "-o"])
+            .arg(&out)
+            .arg(slean)
+            .arg(&file)
+            .env("SLEAN_IMAGES", "0")
+            .current_dir(&dir)
+            .output()
+            .map_err(|e| format!("perf stat (the startup check needs perf): {e}"))?;
+        if !o.status.success() {
+            return Err(format!(
+                "startup: `SLEAN_IMAGES=0 {} import.lean` failed: {}",
+                slean.display(),
+                String::from_utf8_lossy(&o.stderr)
+            ));
+        }
+        let text = std::fs::read_to_string(&out).map_err(|e| e.to_string())?;
+        let n = slean_oracle::process::parse_perf_instructions(&text)
+            .ok_or_else(|| format!("startup: no instruction count in perf's output: {text}"))?;
+        if run >= 1 {
+            best = Some(best.map_or(n, |b| b.min(n)));
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    best.ok_or_else(|| "startup: no measured import run".into())
+}
+
+/// The verdict on an image-less `import Lean` against its baseline: a line, or an error over the
+/// allowed growth (without a baseline it only reports).
+pub fn import_verdict(measured: u64, baseline: Option<u64>, name: &str) -> Result<String, String> {
+    let Some(b) = baseline else {
+        return Ok(format!(
+            "startup: `import Lean` without import images retired {:.3} G instructions (no baseline in {name})",
+            measured as f64 / 1e9
+        ));
+    };
+    let pct = 100.0 * (measured as f64 - b as f64) / b.max(1) as f64;
+    let line = format!(
+        "startup: `import Lean` without import images retired {:.3} G instructions, {pct:+.1}% against main's {:.3} G ({name})",
+        measured as f64 / 1e9,
+        b as f64 / 1e9
+    );
+    if pct > ALLOWED_IMPORT_PERCENT {
+        Err(format!(
+            "{line}: over the allowed +{ALLOWED_IMPORT_PERCENT}%. The image-less import path (reading .olean files) got slower: profile `SLEAN_IMAGES=0 lean import.lean` against main's"
+        ))
+    } else {
+        Ok(line)
+    }
 }
 
 /// The no-LTO `gate` profile's baseline (spec 004 FR18): the gates and the lander build without LTO.
@@ -260,6 +350,34 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             .unwrap_or_default();
         return bisect(&slean, &off);
     }
+    if args.iter().any(|a| a == "--write-import") {
+        // spec 004 FR2: records the image-less `import Lean` count alone (the empty file's
+        // baseline is the gate's cap, re-recorded only by its owners' decision).
+        let n = measure_import(&slean)?;
+        let head = std::process::Command::new("git")
+            .args(["rev-parse", "--short=8", "HEAD"])
+            .current_dir(&root)
+            .output()
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+            .unwrap_or_default();
+        let path = root.join(import_baseline_for(&slean));
+        if let Some(d) = path.parent() {
+            std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
+        }
+        std::fs::write(
+            &path,
+            format!(
+                "{n} retired user-space instructions of `lean` on `import Lean` with SLEAN_IMAGES=0 at {head} (cargo xtask startup --write-import; the landing gate allows +{ALLOWED_IMPORT_PERCENT}%)\n"
+            ),
+        )
+        .map_err(|e| e.to_string())?;
+        println!(
+            "startup: image-less import {} G recorded in {}",
+            n as f64 / 1e9,
+            import_baseline_for(&slean)
+        );
+        return Ok(());
+    }
     if args.iter().any(|a| a == "--write") {
         let n = measure(&slean)?;
         let head = std::process::Command::new("git")
@@ -306,5 +424,16 @@ mod tests {
         assert!(verdict(11_330_000_000, Some(889_000_000)).is_err());
         assert!(verdict(940_000_000, Some(889_000_000)).is_err());
         assert!(verdict(11_330_000_000, None).is_ok());
+    }
+
+    /// spec 004 FR2: an image-less `import Lean` more than 10% over main's count fails the gate
+    /// (the 2.5 G -> 25 G dladdr regression); within it, or without a baseline, it reports.
+    #[test]
+    fn an_image_less_import_regression_fails_the_gate() {
+        let name = IMPORT_GATE_BASELINE;
+        assert!(import_verdict(2_600_000_000, Some(2_500_000_000), name).is_ok());
+        assert!(import_verdict(25_000_000_000, Some(2_500_000_000), name).is_err());
+        assert!(import_verdict(2_800_000_000, Some(2_500_000_000), name).is_err());
+        assert!(import_verdict(25_000_000_000, None, name).is_ok());
     }
 }
