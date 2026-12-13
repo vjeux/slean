@@ -76,7 +76,7 @@ pub fn ref_info_to_lsp_ref_info(i: RefInfo, decls: Decls) -> Prod<LspRefInfo, De
                 lean_calls::lean::data::declaration_range::INST_INHABITED_DECLARATION_RANGES
                     .get()
                     .clone();
-            let ranges = lean_calls::lean::env_extension::find_q(
+            let ranges = slean_lean_core::ext_calls::find_q(
                 inhabited,
                 lean_calls::lean::declaration_range::DECL_RANGE_EXT.get(),
                 cmd_env,

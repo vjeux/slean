@@ -100,7 +100,7 @@ fn default_term_context() -> TermContext {
     let never = crate::support::closure_fn(1, |_args| Obj::boxed(0));
     // `{}` of a `NameMap` is the empty tree (`Std.DTreeMap.Internal.Impl.leaf`, boxed 1).
     let empty_name_map = || Obj::boxed(1);
-    TermContext::mk(
+    lean_types::compat::term_context_mk(
         LOption::none(),  // declName?
         List::nil(),      // macroStack
         true,             // mayPostpone

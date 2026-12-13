@@ -14,7 +14,6 @@ use lean_calls::lean::declaration_range as range_calls;
 use lean_calls::lean::elab::info_tree::basic as info_basic;
 use lean_calls::lean::elab::info_tree::main as info_main;
 use lean_calls::lean::elab::info_tree::util as info_util;
-use lean_calls::lean::env_extension as ext_calls;
 use lean_calls::lean::environment as env_calls;
 use lean_calls::lean::expr as expr_calls;
 use lean_calls::lean::monad_env as monad_env_calls;
@@ -45,6 +44,7 @@ use lean_types::lean::server::utils::DocumentMeta;
 use lean_types::monad::{GoToM, MetaM};
 use lean_types::prelude::*;
 use lean_types::{Option as LOption, Prod};
+use slean_lean_core::ext_calls;
 use slean_meta::basic::MetaOps;
 
 type Links = LArray<LeanLocationLink>;
