@@ -583,3 +583,25 @@ slean_version::if_ge_4_37! {
         }
     }
 }
+
+/// spec 036 FR3: the bundled library versions Lean reports: libuv 1.48.0 and OpenSSL 3.6.0 in
+/// v4.36.0, libuv 1.53.0 and OpenSSL 4.1.0 in v4.37.0-rc2 (read from each release's `lean`).
+#[test]
+fn bundled_library_versions_are_the_release_s() {
+    use slean_rt::lean::*;
+    unsafe {
+        let (uv, ssl) = if slean_version::LEAN_MINOR >= 37 {
+            (0x013500, 0x40100000)
+        } else {
+            (0x013000, 0x30600000)
+        };
+        assert_eq!(
+            lean_unbox(slean_rt::init::lean_libuv_version(lean_box(0))),
+            uv
+        );
+        assert_eq!(
+            lean_unbox(slean_rt::init::lean_openssl_version(lean_box(0))),
+            ssl
+        );
+    }
+}

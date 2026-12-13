@@ -305,8 +305,11 @@ pub(crate) const PENDING_BUDGETS: &[(&str, usize)] = &[
     // `os::zeroed`, `pipe2` behind `os::pipe_cloexec`.
     // +13 (Dec 13, runtime, spec 036 FR3): the v4.37 C ABI, each entry whose signature changed defined
     // per version around one shared body (both definitions count), and the new entries (deep copy,
-    // renameIfNew, alloc_memory/dealloc, lean_nat_hash).
-    ("slean-rt-core", 951),
+    // renameIfNew, alloc_memory/dealloc, lean_nat_hash); +10 (Dec 13, runtime, spec 036 FR3, the
+    // v4.37 runtime's behavior): spawn's start-failure error and NUL check, TCP close and its close
+    // callback, task priorities from a Nat, the 32-bit send limits, the pid/priority range errors,
+    // and lean_openssl_linked_version.
+    ("slean-rt-core", 961),
     // +1 (Dec 12, coordinator's OK: AlreadyImported for Rust callers); +1 (Dec 13, runtime, spec 036
     // FR3): `save_part` over `save_part_as`, which lays out format 4 or 3.
     ("slean-olean-abi", 60),

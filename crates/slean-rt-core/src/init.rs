@@ -272,15 +272,36 @@ pub extern "C-unwind" fn lean_internal_get_hardware_concurrency(_: lean_obj_arg)
 pub extern "C-unwind" fn lean_internal_enable_debug(_tag: b_lean_obj_arg) -> lean_obj_res {
     lean_box(0)
 }
-/// libuv 1.48.0, the version Lean v4.36.0 bundles.
+/// The libuv version Lean bundles: 1.48.0 in v4.36.0, 1.53.0 in v4.37.0-rc2 (spec 036 FR3).
+const LIBUV_VERSION: u32 = if slean_version::LEAN_MINOR >= 37 {
+    0x013500
+} else {
+    0x013000
+};
+/// The OpenSSL version Lean bundles: 3.6.0 in v4.36.0, 4.1.0 in v4.37.0-rc2 (spec 036 FR3).
+const OPENSSL_VERSION: u32 = if slean_version::LEAN_MINOR >= 37 {
+    0x40100000
+} else {
+    0x30600000
+};
+
+/// `Lean.libUVVersionFn`: the version of the libuv Lean bundles.
 #[abi]
 pub unsafe extern "C-unwind" fn lean_libuv_version(_: lean_obj_arg) -> lean_obj_res {
-    unsafe { lean_unsigned_to_nat(0x013000) }
+    unsafe { lean_unsigned_to_nat(LIBUV_VERSION) }
 }
-/// OpenSSL 3.6.0, the version Lean v4.36.0 bundles.
+/// `Lean.openSSLVersionFn`: the version of the OpenSSL Lean bundles.
 #[abi]
 pub unsafe extern "C-unwind" fn lean_openssl_version(_: lean_obj_arg) -> lean_obj_res {
-    unsafe { lean_unsigned_to_nat(0x30600000) }
+    unsafe { lean_unsigned_to_nat(OPENSSL_VERSION) }
+}
+slean_version::if_ge_4_37! {
+    /// `Lean.openSSLLinkedVersionFn` (v4.37): the version of the OpenSSL linked at run time, the
+    /// bundled one's in Lean's releases (slean links none).
+    #[abi]
+    pub unsafe extern "C-unwind" fn lean_openssl_linked_version(_: lean_obj_arg) -> lean_obj_res {
+        unsafe { lean_unsigned_to_nat(OPENSSL_VERSION) }
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
