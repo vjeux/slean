@@ -56,11 +56,14 @@ const CFLAGS: &[&str] = &[
     "-Wno-unused-command-line-argument",
 ];
 
-/// macOS: the oldest release slean's binaries run on, the stock toolchain's (its `lean` says
-/// `minos 11.0`), and rustc's default for aarch64-apple-darwin, so C and Rust objects agree; clang
-/// otherwise targets the running macOS (spec 035 FR7).
+/// macOS (spec 035 FR7): the oldest release slean's binaries run on, the stock toolchain's (its
+/// `lean` says `minos 11.0`) and rustc's default for aarch64-apple-darwin, so C and Rust objects
+/// agree (clang otherwise targets the running macOS); and globals without an initializer as real
+/// definitions, as on Linux: Apple's clang makes `lean_object* x;` a common symbol, which has no
+/// section, so a ported module's original kept it unaliased and slean stopped at startup on
+/// "the original of l_Lean_Parser_mkInputContext___auto__1 ... is not linked".
 const MACOS_MIN: &[&str] = if cfg!(target_vendor = "apple") {
-    &["-mmacosx-version-min=11.0"]
+    &["-mmacosx-version-min=11.0", "-fno-common"]
 } else {
     &[]
 };
