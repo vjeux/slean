@@ -40,8 +40,11 @@ pub fn store_at(path: &Path, search: &dyn Fn() -> Vec<PathBuf>) -> Option<Arc<St
         return s.clone();
     }
     let opened = if path.is_file() {
-        let find_base = |id: [u8; 16]| {
-            search().into_iter().map(|d| d.join(STORE_FILE)).find(|p| {
+        // The search path as it is now (a delta's base is looked for when its columns are first
+        // decoded, which may be later).
+        let dirs = search();
+        let find_base = move |id: [u8; 16]| {
+            dirs.iter().map(|d| d.join(STORE_FILE)).find(|p| {
                 p.is_file() && crate::values::store_id_of_path(p).ok().flatten() == Some(id)
             })
         };
@@ -189,27 +192,51 @@ fn hex(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
 
-/// The cache directory of the module with content id `id`, and whether it is complete.
+/// The cache directory of the module with content id `id`, and whether it is complete (holds its
+/// archive).
 fn entry(id: &[u8; 16]) -> Option<(PathBuf, bool)> {
     let dir = cache_root()?.join(hex(id));
-    let complete = dir.join(".complete").is_file();
+    let complete = dir.join(slean_olean::archive::FILE_NAME).is_file();
     Some((dir, complete))
 }
 
-/// Writes a module's part files into its cache directory: each under a temporary name, renamed
-/// into place and announced as written, the marker last (two processes writing the same entry
-/// write the same bytes). `None` when the cache cannot be written.
+/// Writes a module's part files into its cache directory as one content-addressed region archive
+/// (`.slean-regions`: one file to open, its regions mapped from it at their base addresses; two
+/// inodes a module rather than a file a part), under a temporary name renamed into place and
+/// announced as written (two processes writing the same entry write the same bytes); the part
+/// files an earlier layout left there are removed. `None` when the cache cannot be written.
 fn write_entry(dir: &Path, files: &[(&'static str, Vec<u8>)]) -> Option<()> {
     std::fs::create_dir_all(dir).ok()?;
-    let stem = dir.join("m");
-    for (suffix, bytes) in files {
-        let path = PathBuf::from(format!("{}{suffix}", stem.display()));
-        let tmp = PathBuf::from(format!("{}.tmp.{}", path.display(), std::process::id()));
-        std::fs::write(&tmp, bytes).ok()?;
-        std::fs::rename(&tmp, &path).ok()?;
-        crate::values::announce_written(&path);
+    let names: Vec<String> = files.iter().map(|(s, _)| format!("m{s}")).collect();
+    let regions: Vec<(&str, &[u8])> = names
+        .iter()
+        .zip(files)
+        .map(|(n, (_, b))| (n.as_str(), &b[..]))
+        .collect();
+    slean_olean::archive::write_content_addressed(dir, &regions).ok()?;
+    crate::values::announce_written(&dir.join(slean_olean::archive::FILE_NAME));
+    for old in names.iter().map(String::as_str).chain([".complete"]) {
+        let _ = std::fs::remove_file(dir.join(old));
     }
-    std::fs::write(dir.join(".complete"), b"").ok()
+    Some(())
+}
+
+/// spec 038 DEC-2: the lock under which one process at a time fills the region cache from the
+/// store of content id `store` (`<cache>/.fill-<id>.lock`, taken, waited for if another process
+/// holds it): a build's parallel `lean` workers would otherwise each decode the whole store at
+/// once (perf-db: a native `lake build` of Mathlib, 23.6 GB). Released when dropped; none when
+/// the cache cannot be written (then each fills alone, as before).
+fn fill_lock(store: &[u8; 16]) -> Option<std::fs::File> {
+    let root = cache_root()?;
+    std::fs::create_dir_all(root).ok()?;
+    let f = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(root.join(format!(".fill-{}.lock", hex(store))))
+        .ok()?;
+    f.lock().ok()?;
+    Some(f)
 }
 
 /// spec 038 DEC-2: the stem of the module `name`'s cached part files (`<cache>/<id>/m.olean` and
@@ -231,6 +258,12 @@ pub fn ensure_cached(
     match held {
         Held::Store(p) => {
             let store = store_at(p, search)?;
+            // One process at a time fills the cache from a store; another waits, then maps what
+            // it wrote.
+            let _lock = fill_lock(&store.reader.content_id());
+            if entry(&id).is_some_and(|(_, c)| c) {
+                return Some(Ok(dir.join("m")));
+            }
             let unwritable = std::sync::atomic::AtomicBool::new(false);
             let r = store.reader.for_each_ready(
                 name,
@@ -321,4 +354,42 @@ pub fn store_modules(dir: &str) -> Vec<String> {
             Vec::new()
         }
     }
+}
+
+/// spec 038 DEC-2: fills the region cache with every module of the store at `path` (its delta
+/// base found among `search`'s stores), as the first `lean` to import them would, but in a process
+/// of its own: what a store's installer runs (the CDN's, the toolchain's), so that no import pays
+/// for it, the decoded store freed when it ends. Returns how many modules it wrote (none: all
+/// were cached); an error when there is no writable cache.
+pub fn fill_cache(path: &Path, search: &dyn Fn() -> Vec<PathBuf>) -> Result<usize> {
+    let store = store_at(path, search)
+        .ok_or_else(|| Error::Corrupt(format!("{}: not a readable store", path.display())))?;
+    let Some(last) = store.reader.names().pop() else {
+        return Ok(0);
+    };
+    if cache_root().is_none() {
+        return Err(Error::Corrupt(
+            "no region cache (SLEAN_REGION_CACHE=0)".into(),
+        ));
+    }
+    let _lock = fill_lock(&store.reader.content_id());
+    let written = std::sync::atomic::AtomicUsize::new(0);
+    let unwritable = std::sync::atomic::AtomicBool::new(false);
+    store.reader.for_each_ready(
+        &last,
+        |id| entry(id).is_none_or(|(_, c)| c),
+        |_, id, files| {
+            match entry(&id).map(|(d, _)| write_entry(&d, &files)) {
+                Some(Some(())) => {
+                    written.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                }
+                _ => unwritable.store(true, std::sync::atomic::Ordering::Relaxed),
+            }
+            Ok(())
+        },
+    )?;
+    if unwritable.load(std::sync::atomic::Ordering::Relaxed) {
+        return Err(Error::Corrupt("the region cache is not writable".into()));
+    }
+    Ok(written.into_inner())
 }

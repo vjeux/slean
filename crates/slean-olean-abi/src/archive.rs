@@ -4,8 +4,6 @@
 
 use rustc_hash::FxHashMap;
 pub use slean_olean::archive::{Archive, BuildStats, Entry, FILE_NAME, FileId, build};
-use std::os::unix::ffi::OsStrExt;
-use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock};
 
 /// The archives seen so far: by directory (`None`: the directory has none), opened once per
@@ -56,9 +54,14 @@ pub fn recorded_hits() -> u64 {
 }
 
 /// The archived region of the file `path`, if an archive in one of its directories holds it and
-/// the file still has the identity the archive recorded. Returns the archive and the entry.
+/// the file still has the identity the archive recorded, or the archive is content-addressed (spec
+/// 038 DEC-2: a region cache entry, whose regions have no file of their own). Returns the archive
+/// and the entry.
 pub fn lookup(path: &str) -> Option<(Arc<Archive>, Entry)> {
     let (a, e) = archived(path)?;
+    if a.content_addressed() {
+        return Some((a, e));
+    }
     let id = FileId::of_path(path.as_bytes())?;
     (id == e.source).then_some((a, e))
 }
@@ -106,7 +109,8 @@ fn serving_archive(
         let a = match by_dir.get(dir) {
             Some(a) => a.clone(),
             None => {
-                let a = Archive::open(Path::new(std::ffi::OsStr::from_bytes(dir))).map(Arc::new);
+                // Opened once per process, shared with the region cache (spec 038 DEC-2).
+                let a = slean_olean::archive::shared(dir);
                 by_dir.insert(dir.to_vec(), a.clone());
                 a
             }

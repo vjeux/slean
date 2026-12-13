@@ -122,12 +122,7 @@ pub fn main(ported: &'static str) {
     slean_data::util::path::set_store_modules_hook(slean_db::native::store_modules);
     // spec 017 FR22: a file hydrated from a value store is the compactor's own output, recorded as
     // validated when written, so that the next process does not walk it.
-    slean_env::db_import::set_written_hook(|p| {
-        use std::os::unix::ffi::OsStrExt;
-        if let Some(id) = slean_olean_abi::archive::FileId::of_path(p.as_os_str().as_bytes()) {
-            slean_olean_abi::valid_cache::note(&id, slean_olean_abi::validate::Policy::DATA);
-        }
-    });
+    slean_env::db_import::set_written_hook(slean_olean_abi::valid_cache::note_written);
     run_as_tool();
     slean_panic::install_hook();
     // `init!` steps compute some constants with the interpreter (spec 016 FR22); registered before

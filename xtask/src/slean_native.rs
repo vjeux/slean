@@ -167,16 +167,26 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
         "own files, the cache filled",
         lean_run(lean, dir, &["B.lean"], &with_cache),
     )?;
+    // Each entry is one content-addressed archive of its module's parts, nothing beside it.
     let entries = std::fs::read_dir(&cache)
         .map(|rd| {
             rd.flatten()
-                .filter(|e| e.path().join(".complete").is_file())
+                .filter(|e| {
+                    let names: Vec<String> = std::fs::read_dir(e.path())
+                        .map(|d| {
+                            d.flatten()
+                                .map(|f| f.file_name().to_string_lossy().into_owned())
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    names == [".slean-regions"]
+                })
                 .count()
         })
         .unwrap_or(0);
     if entries != 2 {
         return Err(format!(
-            "the region cache holds {entries} modules, not A and M"
+            "the region cache holds {entries} modules as one archive each, not A and M"
         ));
     }
     same(

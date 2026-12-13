@@ -48,10 +48,17 @@ fn rust_readers_find_modules_held_natively() {
     assert_eq!(names, ["Init.Prelude", "Init.Coe"]);
     for (m, orig) in found.iter().zip(&closure) {
         assert!(m.path.starts_with(&cache), "{}", m.path.display());
+        // A cache entry is one content-addressed archive of the module's parts (spec 038 DEC-2).
+        assert_eq!(
+            std::fs::read_dir(m.path.parent().unwrap()).unwrap().count(),
+            1,
+            "{}",
+            m.path.display()
+        );
         for ext in ["olean", "olean.server", "olean.private", "ir.sig", "ir"] {
             let (a, b) = (m.path.with_extension(ext), orig.path.with_extension(ext));
             assert_eq!(
-                std::fs::read(&a).ok(),
+                slean_olean::archive::read_content_addressed(&a),
                 std::fs::read(&b).ok(),
                 "{} vs {}",
                 a.display(),

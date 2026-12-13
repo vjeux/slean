@@ -104,9 +104,22 @@ impl FileId {
     }
 
     /// `stat(path)`, or `None` if it fails.
+    /// The identity of the file `path`, or of the region a content-addressed archive in its
+    /// directory holds under its name (spec 038 DEC-2: a region cache entry's parts have no file of
+    /// their own; the identity is the one their reader records, so that an import image keyed by
+    /// its regions' identities finds them again).
     pub fn of_path(path: &[u8]) -> Option<FileId> {
-        let m = std::fs::metadata(OsStr::from_bytes(path)).ok()?;
-        Some(FileId::of_metadata(&m))
+        match std::fs::metadata(OsStr::from_bytes(path)) {
+            Ok(m) => Some(FileId::of_metadata(&m)),
+            Err(_) => {
+                let slash = path.iter().rposition(|&c| c == b'/')?;
+                let a = shared(&path[..slash.max(1)])?;
+                if !a.content_addressed() {
+                    return None;
+                }
+                a.find(&path[slash + 1..]).map(|e| e.source)
+            }
+        }
     }
 }
 
@@ -121,12 +134,34 @@ pub struct Entry {
 
 /// An open archive: its file (kept open for mapping) and its mapped record and name tables.
 pub struct Archive {
-    file: std::fs::File,
-    tables: memmap2::Mmap,
+    /// The archive file, open while a region may still be mapped from it: a content-addressed
+    /// archive (a region cache entry, one a module: thousands for an import) closes it once each of
+    /// its regions is mapped, and reopens it by `path` if one is asked for again.
+    file: std::sync::Mutex<Option<std::fs::File>>,
+    path: PathBuf,
+    /// How many regions were mapped from a content-addressed archive.
+    mapped: std::sync::atomic::AtomicUsize,
+    tables: Tables,
     count: usize,
     records: usize,
     names: usize,
+    /// A content-addressed archive ([`write_content_addressed`]): its regions are its own, with no
+    /// file beside it to check, each identified by the archive's identity and its offset.
+    content: bool,
+    /// The archive file's own identity.
+    id: FileId,
 }
+
+/// An archive's record and name tables: mapped, or read (a content-addressed archive's, a few
+/// hundred bytes: no mapping a module, whose count the kernel limits).
+enum Tables {
+    Mapped(memmap2::Mmap),
+    Read(Vec<u8>),
+}
+
+/// The header flag of a content-addressed archive (the word after the tables' offsets and sizes;
+/// zero in other archives, whose header page is zero past them).
+const FLAG_CONTENT: u32 = 1;
 
 fn u32_at(b: &[u8], o: usize) -> u32 {
     u32::from_le_bytes(b[o..o + 4].try_into().unwrap())
@@ -138,9 +173,11 @@ fn u64_at(b: &[u8], o: usize) -> u64 {
 impl Archive {
     /// Opens `<dir>/.slean-regions`, or `None` if it is missing or not a valid archive.
     pub fn open(dir: &Path) -> Option<Archive> {
-        let file = std::fs::File::open(dir.join(FILE_NAME)).ok()?;
-        let len = file.metadata().ok()?.len();
-        let mut header = [0u8; 48];
+        let path = dir.join(FILE_NAME);
+        let file = std::fs::File::open(&path).ok()?;
+        let meta = file.metadata().ok()?;
+        let len = meta.len();
+        let mut header = [0u8; 52];
         file.read_exact_at(&mut header, 0).ok()?;
         if &header[..8] != MAGIC || u32_at(&header, 8) != VERSION {
             return None;
@@ -156,27 +193,52 @@ impl Archive {
             return None;
         }
         let tables_len = (rec_len + names_len) as usize;
-        // SAFETY: a read-only private mapping (MAP_PRIVATE, PROT_READ) of the tables, inside the
-        // file (checked above); archives are written to a temporary file and renamed into place,
-        // never modified under readers.
-        let tables = unsafe {
-            memmap2::MmapOptions::new()
-                .offset(rec_off)
-                .len(tables_len.max(1))
-                .map_copy_read_only(&file)
-        }
-        .ok()?;
+        let content = u32_at(&header, 48) & FLAG_CONTENT != 0;
+        let tables = if content {
+            let mut b = vec![0u8; tables_len];
+            file.read_exact_at(&mut b, rec_off).ok()?;
+            Tables::Read(b)
+        } else {
+            // SAFETY: a read-only private mapping (MAP_PRIVATE, PROT_READ) of the tables, inside
+            // the file (checked above); archives are written to a temporary file and renamed into
+            // place, never modified under readers.
+            Tables::Mapped(
+                unsafe {
+                    memmap2::MmapOptions::new()
+                        .offset(rec_off)
+                        .len(tables_len.max(1))
+                        .map_copy_read_only(&file)
+                }
+                .ok()?,
+            )
+        };
         Some(Archive {
-            file,
+            file: std::sync::Mutex::new(Some(file)),
+            path,
+            mapped: std::sync::atomic::AtomicUsize::new(0),
             tables,
             count,
             records: 0,
             names: rec_len as usize,
+            content,
+            id: FileId::of_metadata(&meta),
         })
     }
 
     fn tables(&self) -> &[u8] {
-        &self.tables
+        match &self.tables {
+            Tables::Mapped(m) => m,
+            Tables::Read(b) => b,
+        }
+    }
+
+    /// Runs `f` with the archive file, reopened if it was closed; `None` if it cannot be.
+    fn with_file<T>(&self, f: impl FnOnce(&std::fs::File) -> Option<T>) -> Option<T> {
+        let mut file = self.file.lock().unwrap_or_else(|e| e.into_inner());
+        if file.is_none() {
+            *file = Some(std::fs::File::open(&self.path).ok()?);
+        }
+        f(file.as_ref()?)
     }
 
     fn name(&self, i: usize) -> &[u8] {
@@ -189,6 +251,21 @@ impl Archive {
     fn entry(&self, i: usize) -> Entry {
         let t = self.tables();
         let r = self.records + i * RECORD;
+        if self.content {
+            // The archive's identity, the region's offset in place of the nanoseconds of its
+            // modification time: unique to the region, and new when the archive is replaced.
+            let (size, offset) = (u64_at(t, r + 8), u64_at(t, r + 24));
+            return Entry {
+                size,
+                base_addr: u64_at(t, r + 16),
+                offset,
+                source: FileId {
+                    size,
+                    mtime_ns: offset,
+                    ..self.id
+                },
+            };
+        }
         Entry {
             size: u64_at(t, r + 8),
             base_addr: u64_at(t, r + 16),
@@ -223,33 +300,84 @@ impl Archive {
         self.count
     }
 
+    /// Whether the archive is content-addressed ([`write_content_addressed`]): its regions are
+    /// read from it with no file beside it to check.
+    pub fn content_addressed(&self) -> bool {
+        self.content
+    }
+
+    /// Every entry, in the order of their names.
+    pub fn entries(&self) -> Vec<Entry> {
+        (0..self.count).map(|i| self.entry(i)).collect()
+    }
+
     pub fn is_empty(&self) -> bool {
         self.count == 0
     }
 
     /// Maps the region of `e` at its base address (copy-on-write, as the reader maps files), or
     /// `None` when that address range is taken.
+    /// Maps `e`'s region at its base address (`None` when that address is taken).
     pub fn map(&self, e: &Entry) -> Option<*mut u8> {
-        // SAFETY: a fresh private mapping of our file; MAP_FIXED_NOREPLACE never replaces an
-        // existing mapping, and without it (not Linux) the address is a hint the kernel may move.
-        unsafe {
-            let p = libc::mmap(
-                e.base_addr as *mut libc::c_void,
-                e.size as usize,
-                libc::PROT_READ | libc::PROT_WRITE,
-                libc::MAP_PRIVATE | AT_BASE,
-                self.file.as_raw_fd(),
-                e.offset as libc::off_t,
-            );
-            if p == libc::MAP_FAILED {
-                return None;
+        self.map_with(e, false)
+    }
+
+    /// Maps `e`'s region at its base address, or else where the kernel puts it (the reader then
+    /// relocates its pointers, as for a region read into a buffer).
+    pub fn map_anywhere(&self, e: &Entry) -> Option<*mut u8> {
+        self.map_with(e, true)
+    }
+
+    fn map_with(&self, e: &Entry, anywhere: bool) -> Option<*mut u8> {
+        let p = self.with_file(|file| {
+            // SAFETY: fresh private mappings of our file; MAP_FIXED_NOREPLACE never replaces an
+            // existing mapping, and without it (not Linux) the address is a hint the kernel may
+            // move.
+            unsafe {
+                let mut p = libc::mmap(
+                    e.base_addr as *mut libc::c_void,
+                    e.size as usize,
+                    libc::PROT_READ | libc::PROT_WRITE,
+                    libc::MAP_PRIVATE | AT_BASE,
+                    file.as_raw_fd(),
+                    e.offset as libc::off_t,
+                );
+                if p != libc::MAP_FAILED && p as u64 != e.base_addr {
+                    libc::munmap(p, e.size as usize);
+                    p = libc::MAP_FAILED;
+                }
+                if p == libc::MAP_FAILED && anywhere {
+                    // Its base address is taken (the region read again while still mapped) or
+                    // unavailable: mapped where the kernel puts it, its pointers relocated by the
+                    // reader as for a region read into a buffer (a content-addressed archive's
+                    // region has no file to read instead).
+                    p = libc::mmap(
+                        std::ptr::null_mut(),
+                        e.size as usize,
+                        libc::PROT_READ | libc::PROT_WRITE,
+                        libc::MAP_PRIVATE,
+                        file.as_raw_fd(),
+                        e.offset as libc::off_t,
+                    );
+                }
+                if p == libc::MAP_FAILED {
+                    return None;
+                }
+                Some(p as *mut u8)
             }
-            if p as u64 != e.base_addr {
-                libc::munmap(p, e.size as usize);
-                return None;
-            }
-            Some(p as *mut u8)
+        })?;
+        // A content-addressed archive closes its file once each of its regions is mapped (the
+        // mappings stay).
+        if self.content
+            && self
+                .mapped
+                .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+                + 1
+                >= self.count
+        {
+            *self.file.lock().unwrap_or_else(|e| e.into_inner()) = None;
         }
+        Some(p)
     }
 
     /// The `len` bytes of `e`'s region at `off`, read from the archive's file (a positioned read,
@@ -260,7 +388,7 @@ impl Archive {
             return None;
         }
         let mut b = vec![0u8; len];
-        self.file.read_exact_at(&mut b, e.offset + off).ok()?;
+        self.with_file(|file| file.read_exact_at(&mut b, e.offset + off).ok())?;
         Some(b)
     }
 }
@@ -404,8 +532,11 @@ fn build_with(dir: &Path, base: Option<&Archive>) -> Result<BuildStats, String> 
         let mut pos = HEADER as u64;
         if let Some(b) = base {
             const FICLONE: libc::c_ulong = 0x4004_9409;
-            // SAFETY: both descriptors are ours.
-            if unsafe { libc::ioctl(out.as_raw_fd(), FICLONE, b.file.as_raw_fd()) } != 0 {
+            let cloned = b.with_file(|bf| {
+                // SAFETY: both descriptors are ours.
+                Some(unsafe { libc::ioctl(out.as_raw_fd(), FICLONE, bf.as_raw_fd()) } == 0)
+            });
+            if cloned != Some(true) {
                 return Err(format!("{}: cannot clone the archive", dir.display()));
             }
             pos = out.metadata().map_err(err)?.len().div_ceil(PAGE) * PAGE;
@@ -537,6 +668,94 @@ fn build_with(dir: &Path, base: Option<&Archive>) -> Result<BuildStats, String> 
 }
 
 /// When [`refresh`] may write an archive.
+/// The archive of the directory `dir` ([`Archive::open`]), opened once per process and shared by
+/// its readers (slean-olean-abi's region reader and spec 038's region cache, which asks it which
+/// parts a cache entry holds): `None`, remembered too, when the directory has none.
+pub fn shared(dir: &[u8]) -> Option<std::sync::Arc<Archive>> {
+    use rustc_hash::FxHashMap;
+    use std::sync::{Arc, Mutex, OnceLock};
+    static BY_DIR: OnceLock<Mutex<FxHashMap<Vec<u8>, Option<Arc<Archive>>>>> = OnceLock::new();
+    let memo = BY_DIR.get_or_init(Default::default);
+    if let Some(a) = memo.lock().unwrap_or_else(|e| e.into_inner()).get(dir) {
+        return a.clone();
+    }
+    let a = Archive::open(Path::new(OsStr::from_bytes(dir))).map(Arc::new);
+    memo.lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .entry(dir.to_vec())
+        .or_insert(a)
+        .clone()
+}
+
+/// spec 038 DEC-2: writes `<dir>/.slean-regions`, a content-addressed archive of `regions` (each
+/// a name and the bytes of a region file, all of one module's chains): a region cache entry in one
+/// file, its regions mapped from it at their base addresses as from their files, with no file
+/// beside it (a reader takes an archived region without a `stat`: the entry's name is the hash of
+/// its contents). Written to a temporary name and renamed into place.
+pub fn write_content_addressed(dir: &Path, regions: &[(&str, &[u8])]) -> std::io::Result<()> {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static SEQ: AtomicU64 = AtomicU64::new(0);
+    let bad = |msg: String| std::io::Error::new(std::io::ErrorKind::InvalidData, msg);
+    let mut order: Vec<&(&str, &[u8])> = regions.iter().collect();
+    order.sort_by(|a, b| a.0.cmp(b.0));
+    let tmp = dir.join(format!(
+        "{FILE_NAME}.tmp.{}.{}",
+        std::process::id(),
+        SEQ.fetch_add(1, Ordering::Relaxed)
+    ));
+    let result = (|| -> std::io::Result<()> {
+        let out = std::fs::File::create(&tmp)?;
+        let (mut records, mut names) = (Vec::new(), Vec::new());
+        let mut pos = HEADER as u64;
+        for (name, bytes) in &order {
+            if bytes.len() < crate::header::HEADER_SIZE || &bytes[..5] != b"olean" {
+                return Err(bad(format!("{name}: not a region file")));
+            }
+            let base = u64_at(bytes, 80);
+            if base % PAGE != 0 {
+                return Err(bad(format!("{name}: base address not page-aligned")));
+            }
+            out.write_all_at(bytes, pos)?;
+            records.extend_from_slice(&(names.len() as u32).to_le_bytes());
+            records.extend_from_slice(&(name.len() as u32).to_le_bytes());
+            for w in [bytes.len() as u64, base, pos, 0, 0, 0, 0, 0, 0] {
+                records.extend_from_slice(&w.to_le_bytes());
+            }
+            names.extend_from_slice(name.as_bytes());
+            pos = (pos + bytes.len() as u64).div_ceil(PAGE) * PAGE;
+        }
+        let (rec_off, names_off) = (pos, pos + records.len() as u64);
+        out.write_all_at(&records, rec_off)?;
+        out.write_all_at(&names, names_off)?;
+        let mut h = Vec::with_capacity(52);
+        h.extend_from_slice(MAGIC);
+        h.extend_from_slice(&VERSION.to_le_bytes());
+        h.extend_from_slice(&(order.len() as u32).to_le_bytes());
+        for v in [rec_off, records.len() as u64, names_off, names.len() as u64] {
+            h.extend_from_slice(&v.to_le_bytes());
+        }
+        h.extend_from_slice(&FLAG_CONTENT.to_le_bytes());
+        out.write_all_at(&h, 0)?;
+        std::fs::rename(&tmp, dir.join(FILE_NAME))
+    })();
+    if result.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    result
+}
+
+/// The bytes of the region file `path` from a content-addressed archive in its directory
+/// ([`write_content_addressed`]), for a reader that opens region files by path (a region cache
+/// entry has no files of its own). `None` when its directory has no such archive holding it.
+pub fn read_content_addressed(path: &Path) -> Option<Vec<u8>> {
+    let a = Archive::open(path.parent()?)?;
+    if !a.content_addressed() {
+        return None;
+    }
+    let e = a.find(path.file_name()?.as_bytes())?;
+    a.read_at(&e, 0, e.size as usize)
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Policy {
     /// Only when it is cheap: the filesystem shares blocks between files (a `FICLONE` probe in
@@ -673,9 +892,7 @@ mod refresh_tests {
         ] {
             let e = a.find(rel.as_bytes()).unwrap();
             assert_eq!(e.size, len as u64);
-            let mut b = vec![0u8; len];
-            use std::os::unix::fs::FileExt;
-            a.file.read_exact_at(&mut b, e.offset).unwrap();
+            let b = a.read_at(&e, 0, len).unwrap();
             assert_eq!(b[len - 1], fill, "{rel}");
         }
         std::fs::remove_dir_all(&dir).unwrap();
@@ -753,6 +970,70 @@ mod map_tests {
         std::fs::write(dir.join("empty"), b"").unwrap();
         assert!(map_readonly(&dir.join("empty")).is_none());
         drop(map);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod content_addressed_tests {
+    use super::*;
+
+    /// A fake region: an olean header with a page-aligned base address, then `fill`.
+    fn region(base: u64, fill: u8, len: usize) -> Vec<u8> {
+        let mut b = vec![fill; len];
+        b[..5].copy_from_slice(b"olean");
+        b[80..88].copy_from_slice(&base.to_le_bytes());
+        b
+    }
+
+    /// spec 038 FR1 (DEC-2): a region cache entry is one content-addressed archive of its module's
+    /// regions: each read back from it by name, by a reader that opens region files by path too (no
+    /// file beside it), each identified by the archive's identity and its own offset (so that its
+    /// validation is recorded per region and lapses when the archive is replaced).
+    #[test]
+    fn a_content_addressed_archive_holds_a_modules_regions() {
+        let dir = std::env::temp_dir().join(format!("slean-archive-ca-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (a, b, c) = (
+            region(1 << 40, 1, 10_000),
+            region(2 << 40, 2, 5_000),
+            region(3 << 40, 3, 100),
+        );
+        write_content_addressed(
+            &dir,
+            &[("m.olean", &a), ("m.ir.sig", &c), ("m.olean.server", &b)],
+        )
+        .unwrap();
+        let ar = Archive::open(&dir).unwrap();
+        assert!(ar.content_addressed());
+        assert_eq!(ar.len(), 3);
+        let ids: Vec<FileId> = ar.entries().iter().map(|e| e.source).collect();
+        for (name, bytes) in [("m.olean", &a), ("m.olean.server", &b), ("m.ir.sig", &c)] {
+            let e = ar.find(name.as_bytes()).unwrap();
+            assert_eq!(e.size, bytes.len() as u64);
+            assert_eq!(e.offset % PAGE, 0);
+            assert_eq!(e.base_addr, u64_at(bytes, 80));
+            assert_eq!(&ar.read_at(&e, 0, bytes.len()).unwrap(), bytes);
+            assert_eq!(&read_content_addressed(&dir.join(name)).unwrap(), bytes);
+            // Its identity, as a reader records it (an import image keys on it).
+            assert_eq!(
+                FileId::of_path(dir.join(name).as_os_str().as_bytes()),
+                Some(e.source)
+            );
+            // Found and parsed (a fake region's header is refused, not missing).
+            let part = crate::image::Part::open(&dir.join(name));
+            assert!(
+                !matches!(part, Err(crate::error::Error::Io(..))),
+                "{name}: {:?}",
+                part.err()
+            );
+        }
+        assert_eq!(ids.len(), 3);
+        assert!(ids[0] != ids[1] && ids[1] != ids[2] && ids[0] != ids[2]);
+        assert_eq!(read_content_addressed(&dir.join("m.ir")), None);
+        // The entry is the archive alone.
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

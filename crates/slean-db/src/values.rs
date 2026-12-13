@@ -391,9 +391,9 @@ fn unpack(w: u64) -> Child<u32> {
 #[derive(Clone, Copy)]
 struct Flat<'a> {
     tags: &'a [u8],
-    kid_at: &'a [u64],
+    kid_at: &'a [u32],
     kids: &'a [u64],
-    data_at: &'a [u64],
+    data_at: &'a [u32],
     data: &'a [u8],
 }
 
@@ -1353,9 +1353,12 @@ fn normalize(objs: &ImageObjects, o: &Obj, body: &mut Vec<u8>) -> Result<(u8, Ve
 #[derive(Clone, Debug, Default)]
 pub struct Decoded {
     tags: Vec<u8>,
-    kid_at: Vec<u64>,
+    /// Where each object's children start (`u32`: a store of up to 4 Gi children; the Mathlib
+    /// store has 371 M), and where its data starts (up to 4 GiB; Mathlib: 1.2 GB): half the
+    /// memory of 64-bit offsets, 1.2 GB less for the Mathlib store.
+    kid_at: Vec<u32>,
     kids: Vec<u64>,
-    data_at: Vec<u64>,
+    data_at: Vec<u32>,
     data: Vec<u8>,
     pub modules: Vec<ModuleParts>,
 }
@@ -1379,6 +1382,11 @@ impl Decoded {
     /// Whether the store holds no object.
     pub fn is_empty(&self) -> bool {
         self.tags.is_empty()
+    }
+
+    /// How many objects, children and bytes of data the decoded store holds.
+    pub fn sizes(&self) -> (usize, usize, usize) {
+        (self.tags.len(), self.kids.len(), self.data.len())
     }
 }
 
@@ -1520,10 +1528,10 @@ struct SegStart {
 struct SegSlices<'d> {
     tags: &'d mut [u8],
     /// After each object, where its children end (`Decoded::kid_at` past its first entry).
-    kid_at: &'d mut [u64],
+    kid_at: &'d mut [u32],
     kids: &'d mut [u64],
     /// After each object, where its data ends.
-    data_at: &'d mut [u64],
+    data_at: &'d mut [u32],
     data: &'d mut [u8],
     kid_base: u64,
     data_base: u64,
@@ -1558,8 +1566,24 @@ fn data_len(b: &[u8], code: u8) -> Result<usize> {
 /// segments in parallel (the move-to-front list starts over at each: [`Encoded::segment`]); the
 /// derived fields are then computed in id order (an object's children come before it). A
 /// malformed store is refused.
+/// The store a [`Decoder`] reads: borrowed, or its own (a [`StoreReader`]'s, dropped with it).
+enum EncRef<'a> {
+    Borrowed(&'a Encoded),
+    Owned(std::sync::Arc<Encoded>),
+}
+
+impl std::ops::Deref for EncRef<'_> {
+    type Target = Encoded;
+    fn deref(&self) -> &Encoded {
+        match self {
+            EncRef::Borrowed(e) => e,
+            EncRef::Owned(e) => e,
+        }
+    }
+}
+
 pub struct Decoder<'a> {
-    enc: &'a Encoded,
+    enc: EncRef<'a>,
     /// The id of the store's first object (a delta store's base's object count, else 0).
     first: usize,
     blocks: Vec<refcode::Block>,
@@ -1588,6 +1612,10 @@ impl<'a> Decoder<'a> {
     /// A decoder at the store's first object (its module table read, where each segment starts
     /// found from `lens` and `bodies`).
     pub fn new(enc: &'a Encoded) -> Result<Decoder<'a>> {
+        Decoder::fresh(EncRef::Borrowed(enc))
+    }
+
+    fn fresh(enc: EncRef<'a>) -> Result<Decoder<'a>> {
         if enc.base.is_some() {
             return Err(corrupt("a delta store decodes over its base"));
         }
@@ -1609,6 +1637,24 @@ impl<'a> Decoder<'a> {
     /// store of content id `base_id` decoded): the delta's objects are numbered after them, and its
     /// module table is the decoded one.
     pub fn with_base(enc: &'a Encoded, base: Decoded, base_id: [u8; 16]) -> Result<Decoder<'a>> {
+        Decoder::over(EncRef::Borrowed(enc), base, base_id)
+    }
+
+    /// [`Decoder::new`] owning its store (a [`StoreReader`]'s: its columns freed with it).
+    pub fn new_owned(enc: std::sync::Arc<Encoded>) -> Result<Decoder<'static>> {
+        Decoder::fresh(EncRef::Owned(enc))
+    }
+
+    /// [`Decoder::with_base`] owning its store.
+    pub fn with_base_owned(
+        enc: std::sync::Arc<Encoded>,
+        base: Decoded,
+        base_id: [u8; 16],
+    ) -> Result<Decoder<'static>> {
+        Decoder::over(EncRef::Owned(enc), base, base_id)
+    }
+
+    fn over(enc: EncRef<'a>, base: Decoded, base_id: [u8; 16]) -> Result<Decoder<'a>> {
         let want = Base {
             id: base_id,
             count: u32::try_from(base.len()).map_err(|_| corrupt("too many objects"))?,
@@ -1620,11 +1666,11 @@ impl<'a> Decoder<'a> {
     }
 
     /// A decoder of `enc` continuing `d` (its objects, numbered before the store's).
-    fn start(enc: &'a Encoded, mut d: Decoded) -> Result<Decoder<'a>> {
+    fn start(enc: EncRef<'a>, mut d: Decoded) -> Result<Decoder<'a>> {
         let first = d.len();
         let blocks = refcode::blocks(&enc.refs)?;
         let total: usize = blocks.iter().map(|b| b.refs).sum();
-        let (segs, modules) = module_table(enc)?;
+        let (segs, modules) = module_table(&enc)?;
         let by_name = modules
             .iter()
             .enumerate()
@@ -1683,7 +1729,8 @@ impl<'a> Decoder<'a> {
         if need <= self.done {
             return Ok(());
         }
-        let (enc, segs, blocks, total) = (self.enc, &self.segs[..], &self.blocks[..], self.total());
+        let total = self.total();
+        let (enc, segs, blocks) = (&*self.enc, &self.segs[..], &self.blocks[..]);
         let ks: Vec<usize> = (self.done..need).collect();
         // Each segment's objects, children and data bytes, then the arrays grown once and split
         // into the segments' parts, which decode in parallel straight into them.
@@ -1696,6 +1743,11 @@ impl<'a> Decoder<'a> {
         let no: usize = sizes.iter().map(|s| s.0).sum();
         let nk: usize = sizes.iter().map(|s| s.1).sum();
         let nd: usize = sizes.iter().map(|s| s.2).sum();
+        if k0 + nk > u32::MAX as usize || d0 + nd > u32::MAX as usize {
+            return Err(corrupt(
+                "a store too large to decode (more than 4 Gi children or 4 GiB of data)",
+            ));
+        }
         d.tags.resize(o0 + no, 0);
         d.kid_at.resize(o0 + 1 + no, 0);
         d.kids.resize(k0 + nk, 0);
@@ -1735,10 +1787,14 @@ impl<'a> Decoder<'a> {
             kid_base += kk as u64;
             data_base += dd as u64;
         }
-        let codes: Vec<Vec<u8>> = jobs
-            .into_par_iter()
-            .map(|(k, out)| segment_into(enc, segs, blocks, total, k, out))
-            .collect::<Result<_>>()?;
+        // At most [`decode_threads`] segments at once: each holds its reference decoder's state
+        // (its models and its sibling map, tens of MB) while it decodes (a whole Mathlib store
+        // decoded on 166 threads at once peaked at 24 GB, 7 GB of it the decoded store).
+        let codes: Vec<Vec<u8>> = decode_pool().install(|| {
+            jobs.into_par_iter()
+                .map(|(k, out)| segment_into(enc, segs, blocks, total, k, out))
+                .collect::<Result<_>>()
+        })?;
         // The derived fields, in id order (an object's children come before it).
         let mut i = o0;
         for c in codes {
@@ -2001,8 +2057,8 @@ fn segment_into(
             return Err(corrupt("a formula on an object that is not a constructor"));
         }
         tags[j] = tag;
-        kid_at[j] = kid_base + nk as u64;
-        data_at[j] = data_base + nd as u64;
+        kid_at[j] = (kid_base + nk as u64) as u32;
+        data_at[j] = (data_base + nd as u64) as u32;
         codes.push(code);
         place(
             &mut fen,
@@ -2677,56 +2733,92 @@ const READ_AHEAD: usize = 15;
 /// process, each module continuing where the last stopped; a delta store over its base, which
 /// `find_base` names by content id.
 pub struct StoreReader {
-    dec: Mutex<Decoder<'static>>,
+    path: std::path::PathBuf,
+    /// The store's content id (its module table's).
+    id: [u8; 16],
+    find_base: Box<dyn Fn([u8; 16]) -> Option<std::path::PathBuf> + Send + Sync>,
+    /// The module table, read when the store is opened (its module names and ids: all a process
+    /// whose modules are in the region cache already needs).
+    modules: Vec<ModuleParts>,
+    by_name: FxHashMap<String, usize>,
+    /// The decoder, made the first time a module's files are asked for (the columns read and
+    /// decoded then, not when the store is opened).
+    dec: Mutex<Option<Decoder<'static>>>,
 }
 
 impl StoreReader {
-    /// Opens the store file at `path` (its columns read now, decoded on demand; a delta's base
-    /// decoded whole). Not checked against its content id here: a fetched store is checked by the
-    /// fetcher (spec 037), and each region read from it is validated (spec 017 FR22).
+    /// Opens the store file at `path`: its module table only (mapped, that section decoded). Its
+    /// columns are read and decoded when a module's files are first asked for (a delta's base
+    /// then decoded whole). Not checked against its content id here: a fetched store is checked by
+    /// the fetcher (spec 037), and each region read from it is validated (spec 017 FR22).
     pub fn open(
         path: &std::path::Path,
-        find_base: impl Fn([u8; 16]) -> Option<std::path::PathBuf>,
+        find_base: impl Fn([u8; 16]) -> Option<std::path::PathBuf> + Send + Sync + 'static,
     ) -> Result<StoreReader> {
-        let enc = of_path(path)?.ok_or_else(|| corrupt("no value store"))?;
-        // Kept for the life of the process: the decoder reads it as it goes.
-        let enc: &'static Encoded = Box::leak(Box::new(enc));
-        let dec = match enc.base {
-            None => Decoder::new(enc)?,
-            Some(b) => {
-                let bp = find_base(b.id).ok_or_else(|| {
-                    corrupt(format!(
-                        "a delta store whose base {} is not on the search path",
-                        hex(&b.id)
-                    ))
-                })?;
-                let base = of_path(&bp)?.ok_or_else(|| corrupt("the base has no value store"))?;
-                if base.content_id_bytes() != b.id {
-                    return Err(corrupt("the base found is not the delta store's"));
-                }
-                Decoder::with_base(enc, decode(&base)?, b.id)?
-            }
-        };
+        let m = crate::map_file(path)?;
+        let (id, table) = table_of_file(m.as_ref())?.ok_or_else(|| corrupt("no value store"))?;
+        let (_, modules) = module_table(&table)?;
+        let by_name = modules
+            .iter()
+            .enumerate()
+            .map(|(i, m)| (m.name.clone(), i))
+            .collect();
         Ok(StoreReader {
-            dec: Mutex::new(dec),
+            path: path.to_path_buf(),
+            id,
+            find_base: Box::new(find_base),
+            modules,
+            by_name,
+            dec: Mutex::new(None),
         })
+    }
+
+    /// The decoder, made on first use (the store's columns read and decoded as far as asked).
+    fn decoder(&self) -> Result<std::sync::MutexGuard<'_, Option<Decoder<'static>>>> {
+        let mut d = self.dec.lock().unwrap_or_else(|e| e.into_inner());
+        if d.is_none() {
+            let enc = of_path(&self.path)?.ok_or_else(|| corrupt("no value store"))?;
+            // The decoder's own: its columns freed with it.
+            let enc = std::sync::Arc::new(enc);
+            *d = Some(match enc.base {
+                None => Decoder::new_owned(enc)?,
+                Some(b) => {
+                    let bp = (self.find_base)(b.id).ok_or_else(|| {
+                        corrupt(format!(
+                            "a delta store whose base {} is not on the search path",
+                            hex(&b.id)
+                        ))
+                    })?;
+                    let base =
+                        of_path(&bp)?.ok_or_else(|| corrupt("the base has no value store"))?;
+                    if base.content_id_bytes() != b.id {
+                        return Err(corrupt("the base found is not the delta store's"));
+                    }
+                    Decoder::with_base_owned(enc, decode(&base)?, b.id)?
+                }
+            });
+        }
+        Ok(d)
+    }
+
+    /// The store's content id.
+    pub fn content_id(&self) -> [u8; 16] {
+        self.id
     }
 
     /// The module `name`'s own content id ([`module_id`]), if the store holds it.
     pub fn id_of(&self, name: &str) -> Option<[u8; 16]> {
-        let d = self.dec.lock().unwrap();
-        d.module(name).map(|i| d.d.modules[i].id)
+        self.by_name.get(name).map(|&i| self.modules[i].id)
     }
 
     /// Whether the store holds the module `name` (dotted).
     pub fn has(&self, name: &str) -> bool {
-        self.dec.lock().unwrap().module(name).is_some()
+        self.by_name.contains_key(name)
     }
 
     /// The modules' names, in store order.
     pub fn names(&self) -> Vec<String> {
-        let d = self.dec.lock().unwrap();
-        d.d.modules.iter().map(|m| m.name.clone()).collect()
+        self.modules.iter().map(|m| m.name.clone()).collect()
     }
 
     /// Calls `f` with the name, own content id and part files of every module whose objects are
@@ -2741,29 +2833,48 @@ impl StoreReader {
         f: impl Fn(&str, [u8; 16], Vec<(&'static str, Vec<u8>)>) -> Result<()> + Sync,
     ) -> Result<()> {
         use rayon::prelude::*;
-        let mut d = self.dec.lock().unwrap_or_else(|e| e.into_inner());
-        let Some(i) = d.module(name) else {
+        if !self.has(name) {
             return Ok(());
-        };
+        }
+        let mut guard = self.decoder()?;
+        let d = guard.as_mut().expect("made");
+        let i = d
+            .module(name)
+            .ok_or_else(|| corrupt("a module of the table not decoded"))?;
         let end = d.d.modules[i].end as usize;
         let ahead = READ_AHEAD * (d.enc.segment as usize).max(1);
         d.advance_to(end + ahead)?;
         let decoded = d.d.tags.len();
+        let whole = decoded >= d.total();
         let dec = &d.d;
-        dec.modules
-            .par_iter()
-            .enumerate()
-            .filter(|(_, m)| (m.end as usize) <= decoded && !skip(&m.id))
-            .try_for_each(|(k, m)| f(&m.name, m.id, dec.module_files(k)?))
+        // On a pool of its own (at most [`fill_threads`] modules built at once: each holds its
+        // regions and its compactor's tables until written).
+        fill_pool().install(|| {
+            dec.modules
+                .par_iter()
+                .enumerate()
+                .filter(|(_, m)| (m.end as usize) <= decoded && !skip(&m.id))
+                .try_for_each(|(k, m)| f(&m.name, m.id, dec.module_files(k)?))
+        })?;
+        // The whole store decoded and its modules written: the decoded store is dropped (the
+        // Mathlib store's is 7 GB), the process going on with its import mapping the files.
+        if whole {
+            *guard = None;
+        }
+        Ok(())
     }
 
     /// The part files of the module `name` (`(suffix, bytes)` per part), decoding as far as it
     /// needs; `None` when the store does not hold it.
     pub fn module_files(&self, name: &str) -> Result<Option<Vec<(&'static str, Vec<u8>)>>> {
-        let mut d = self.dec.lock().unwrap_or_else(|e| e.into_inner());
-        let Some(i) = d.module(name) else {
+        if !self.has(name) {
             return Ok(None);
-        };
+        }
+        let mut guard = self.decoder()?;
+        let d = guard.as_mut().expect("made");
+        let i = d
+            .module(name)
+            .ok_or_else(|| corrupt("a module of the table not decoded"))?;
         // Read ahead: the segments the module needs and the next ones with them, decoded in
         // parallel (modules are asked for one at a time, in closure order: a segment at a time
         // would decode them one after another).
@@ -2778,4 +2889,57 @@ impl StoreReader {
 pub fn store_id_of_path(path: &std::path::Path) -> Result<Option<[u8; 16]>> {
     let m = crate::map_file(path)?;
     Ok(table_of_file(m.as_ref())?.map(|(id, _)| id))
+}
+
+/// How many segments of a store decode at once (`SLEAN_DECODE_THREADS`, else the cores, at most
+/// 16): each holds its reference decoder's state while it decodes, so the count bounds the
+/// memory decoding takes beyond the decoded store itself.
+pub fn decode_threads() -> usize {
+    std::env::var("SLEAN_DECODE_THREADS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .filter(|&n: &usize| n > 0)
+        .unwrap_or_else(|| {
+            std::thread::available_parallelism()
+                .map_or(1, |n| n.get())
+                .min(16)
+        })
+}
+
+/// The thread pool segments decode on ([`decode_threads`] threads).
+fn decode_pool() -> &'static rayon::ThreadPool {
+    static P: std::sync::OnceLock<rayon::ThreadPool> = std::sync::OnceLock::new();
+    P.get_or_init(|| {
+        rayon::ThreadPoolBuilder::new()
+            .num_threads(decode_threads())
+            .thread_name(|i| format!("slean-decode-{i}"))
+            .build()
+            .expect("a thread pool")
+    })
+}
+
+/// How many modules' files a store fills the region cache with at once (`SLEAN_FILL_THREADS`,
+/// else the cores, at most 8): each holds its regions and its compactor's tables until written.
+pub fn fill_threads() -> usize {
+    std::env::var("SLEAN_FILL_THREADS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .filter(|&n: &usize| n > 0)
+        .unwrap_or_else(|| {
+            std::thread::available_parallelism()
+                .map_or(1, |n| n.get())
+                .min(8)
+        })
+}
+
+/// The thread pool modules' files are built on when filling the region cache.
+fn fill_pool() -> &'static rayon::ThreadPool {
+    static P: std::sync::OnceLock<rayon::ThreadPool> = std::sync::OnceLock::new();
+    P.get_or_init(|| {
+        rayon::ThreadPoolBuilder::new()
+            .num_threads(fill_threads())
+            .thread_name(|i| format!("slean-fill-{i}"))
+            .build()
+            .expect("a thread pool")
+    })
 }

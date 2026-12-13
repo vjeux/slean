@@ -134,7 +134,7 @@ pub unsafe fn read_file_with(
     }
     // An archived region maps from the directory's archive, without opening its file.
     if let Some((archive, e)) = crate::archive::lookup(path)
-        && let Some(buffer) = archive.map(&e)
+        && let Some(buffer) = archive.map_anywhere(&e)
         // SAFETY: the mapping holds the region's bytes.
         && let Some(r) = unsafe { from_archive(path, buffer, &e, deps.clone(), policy) }
     {

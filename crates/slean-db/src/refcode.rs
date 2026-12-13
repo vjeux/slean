@@ -457,7 +457,7 @@ impl State {
             filled: vec![0; SC],
             last_sib: vec![false; SC],
             last_hit: vec![false; SC],
-            sib: FxHashMap::with_capacity_and_hasher(objects * 2, Default::default()),
+            sib: FxHashMap::with_capacity_and_hasher(objects / 4, Default::default()),
             fresh: Fresh::new(objects),
             first,
             made: first,

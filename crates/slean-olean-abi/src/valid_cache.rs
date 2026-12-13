@@ -177,7 +177,7 @@ struct Record {
     /// Entries read from the log, their seals not yet checked.
     sealed: FxHashMap<Words, [u8; 32]>,
     /// The index, mapped (its magic, then its sorted entries), its seals not yet checked.
-    index: Index,
+    index: std::sync::Arc<Index>,
     /// Identities checked or noted in this process.
     known: rustc_hash::FxHashSet<Words>,
 }
@@ -210,7 +210,7 @@ fn record() -> &'static Mutex<Record> {
             keyed: key.as_ref().map(Keyed::new),
             key,
             sealed,
-            index,
+            index: std::sync::Arc::new(index),
             known: Default::default(),
         })
     })
@@ -223,26 +223,50 @@ pub fn known(id: &FileId, policy: Policy) -> bool {
         return true;
     }
     let w = words(id, policy);
-    let mut r = record().lock().unwrap();
-    if r.known.contains(&w) {
-        return true;
-    }
-    let Some(keyed) = r.keyed.as_ref() else {
-        return false;
+    // Under the lock only what it guards: the process's checked identities, the log's entries,
+    // the key's states and the index (mapped once, never replaced); the binary search and the seal
+    // (three SHA-256 blocks) run outside it, as the import's threads read their regions at once.
+    let (keyed, logged, index) = {
+        let r = record().lock().unwrap();
+        if r.known.contains(&w) {
+            return true;
+        }
+        let Some(keyed) = r.keyed.clone() else {
+            return false;
+        };
+        (keyed, r.sealed.get(&w).copied(), r.index.clone())
     };
-    let Some(tag) = r
-        .sealed
-        .get(&w)
-        .copied()
-        .or_else(|| index_find(&r.index, &w))
-    else {
+    let Some(tag) = logged.or_else(|| index_find(&index, &w)) else {
         return false;
     };
     let ok = same(&keyed.seal(&w), &tag);
     if ok {
-        r.known.insert(w);
+        record().lock().unwrap().known.insert(w);
     }
     ok
+}
+
+/// Records the file `path` the compactor just wrote as validated (its own output, spec 038 DEC-2's
+/// region cache and spec 018's hydration): a region file, or a content-addressed archive, each of
+/// whose regions is then recorded under the identity a reader looks it up by.
+pub fn note_written(path: &Path) {
+    use std::os::unix::ffi::OsStrExt;
+    if path
+        .file_name()
+        .is_some_and(|n| n == crate::archive::FILE_NAME)
+        && let Some(a) = path
+            .parent()
+            .and_then(|d| slean_olean::archive::shared(d.as_os_str().as_bytes()))
+        && a.content_addressed()
+    {
+        for e in a.entries() {
+            note(&e.source, Policy::DATA);
+        }
+        return;
+    }
+    if let Some(id) = FileId::of_path(path.as_os_str().as_bytes()) {
+        note(&id, Policy::DATA);
+    }
 }
 
 /// Records that the region file of identity `id` validated (best effort: a record that cannot be

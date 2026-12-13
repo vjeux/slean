@@ -57,6 +57,8 @@ fn main() -> ExitCode {
         Some("lazy-probe") => cmd_lazy_probe(&args[1..]),
         Some("columns") => cmd_columns(&args[1..]),
         Some("to-slean") => cmd_to_slean(&args[1..]),
+        Some("decode-info") => cmd_decode_info(&args[1..]),
+        Some("fill-cache") => cmd_fill_cache(&args[1..]),
         Some("instances") => cmd_instances(&args[1..]),
         Some("simp") => cmd_simp(&args[1..]),
         _ => {
@@ -1626,5 +1628,50 @@ fn cmd_to_slean(args: &[String]) -> slean_db::Result<()> {
     let bytes = slean_db::values::to_file_with(enc, profile)?;
     std::fs::write(&out, &bytes).map_err(|e| slean_db::Error::Io(out.clone(), e))?;
     println!("{}: {} bytes", out.display(), bytes.len());
+    Ok(())
+}
+
+/// `decode-info <store>`: decodes a store whole and prints its sizes (objects, children, data)
+/// and the time it took: what filling the region cache from it holds in memory.
+fn cmd_decode_info(args: &[String]) -> slean_db::Result<()> {
+    let store = args
+        .first()
+        .ok_or_else(|| slean_db::Error::Unsupported("decode-info <store>".into()))?;
+    let t = std::time::Instant::now();
+    let enc = slean_db::values::of_path(Path::new(store))?
+        .ok_or_else(|| slean_db::Error::Unsupported(format!("{store}: no value store")))?;
+    println!(
+        "columns: lens {} MB, bodies {} MB, refs {} MB, modules {} MB ({:.2?})",
+        enc.lens.len() / 1_000_000,
+        enc.bodies.len() / 1_000_000,
+        enc.refs.len() / 1_000_000,
+        enc.modules.len() / 1_000_000,
+        t.elapsed()
+    );
+    let dec = slean_db::values::decode(&enc)?;
+    let (objects, kids, data) = dec.sizes();
+    println!(
+        "decoded: {objects} objects, {kids} children, {} MB of data, {} modules ({:.2?})",
+        data / 1_000_000,
+        dec.modules.len(),
+        t.elapsed()
+    );
+    Ok(())
+}
+
+/// `fill-cache <store> [<dir>...]`: fills the region cache (spec 038 DEC-2) with every module of
+/// the store, a delta store's base found among the `<dir>`s' stores: what an installer runs so
+/// that no import pays for it.
+fn cmd_fill_cache(args: &[String]) -> slean_db::Result<()> {
+    let store = args
+        .first()
+        .ok_or_else(|| slean_db::Error::Unsupported("fill-cache <store> [<dir>...]".into()))?;
+    let dirs: Vec<PathBuf> = args[1..].iter().map(PathBuf::from).collect();
+    let t = std::time::Instant::now();
+    let n = slean_db::native::fill_cache(Path::new(store), &|| dirs.clone())?;
+    println!(
+        "{n} modules written to the region cache in {:.2?}",
+        t.elapsed()
+    );
     Ok(())
 }

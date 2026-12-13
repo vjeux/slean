@@ -93,10 +93,22 @@ fn load(
 /// The regions of a module's cached part files (its data parts, or with `ir` its IR parts), mapped
 /// as `.olean` files are, each with the earlier parts' regions.
 fn read_cached(stem: &Path, ir: bool, limit: usize) -> Result<Parts, IoError> {
+    use std::os::unix::ffi::OsStrExt;
+    // The entry's archive says which parts it holds (no `stat` a part; the region reader maps
+    // them from the same archive, opened once).
+    let archive = stem
+        .parent()
+        .and_then(|d| slean_olean::archive::shared(d.as_os_str().as_bytes()))
+        .filter(|a| a.content_addressed());
+    let base = stem.file_name().map(|n| n.to_string_lossy().into_owned());
     let mut fnames = LArray::new();
     for s in suffixes(ir).iter().take(limit) {
         let p = format!("{}{s}", stem.display());
-        if !Path::new(&p).is_file() {
+        let held = match (&archive, &base) {
+            (Some(a), Some(b)) => a.find(format!("{b}{s}").as_bytes()).is_some(),
+            _ => Path::new(&p).is_file(),
+        };
+        if !held {
             break;
         }
         fnames = fnames.push(FilePath::mk(lean_obj::LString::new(&p)));
