@@ -16,11 +16,24 @@ pub const USAGE: &str =
       change the object a published project names. --lake-files attaches the project's Lake files
       (`cdn lake-files`) as `<digest>.lake.tar.zst` (spec 037 DEC-4). --dry-run prints the gh
       calls instead.
+      --mirror DIR publishes to a local mirror, DIR/<channel tag>/, which a fetcher reads at
+      file://DIR/<channel tag> (tests, and lake's use of the CDN, offline).
   cdn lake-files --workspace DIR --object FILE --out OUT
       Writes OUT, a tar.zst of the Lake files of FILE's modules in the built Lake workspace DIR:
       for each module, every file Lake wrote for it in its package's `.lake/build/lib/lean` and
       `.lake/build/ir` but the compacted regions the value store holds (spec 037 DEC-4), at
       `<package>/lib/lean/...` and `<package>/ir/...` (the workspace is its directory name).
+  cdn build --workspace DIR --toolchain DIR --project PROJECT --out DIR
+      Builds PROJECT's object and Lake files from the Lake workspace DIR with the release
+      toolchain DIR (spec 037 FR6): `lake build` there first, then one value-store database of
+      every module the workspace's packages built (each a root, proofs omitted), packed as
+      OUT/PROJECT.slean, and their Lake files as OUT/PROJECT.lake.tar.zst; prints the `cdn
+      publish` call that publishes both. Mathlib's needs ~40 GB of memory.
+  cdn get --base URL --project PROJECT --workspace DIR
+      Fetches PROJECT's object and Lake files from the CDN release at URL (https or file),
+      checked (FR1, FR4), and puts them in the Lake workspace DIR without overwriting a file: each
+      module's hydrated files and Lake files go to its package's `.lake/build` (DEC-4), so that
+      `lake build` replays it. The reference for lake's own use of the CDN.
   cdn entry FILE --project PROJECT
       Prints FILE's index entry and channel as JSON.
 ";
@@ -40,6 +53,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         "lake-files",
         "workspace",
         "out",
+        "toolchain",
+        "base",
+        "mirror",
     ];
     let args = Args::parse(raw.into_iter().skip(1), &flags)?;
     args.check(&[&flags[..], &["dry-run"]].concat())?;
@@ -56,6 +72,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             println!("{}", serde_json::to_string_pretty(&v).unwrap());
             Ok(())
         }
+        "build" => build(&args),
+        "get" => get(&args),
         "lake-files" => {
             let ws = PathBuf::from(args.value("workspace").ok_or("--workspace DIR")?);
             let file = PathBuf::from(args.value("object").ok_or("--object FILE")?);
@@ -110,6 +128,273 @@ fn entry_of(path: &Path, project: &str) -> Result<(Channel, Entry), String> {
     Ok((channel, entry))
 }
 
+/// The package a lakefile declares, for a workspace Lake has not resolved yet: `name = "..."` in
+/// `lakefile.toml`, else the first `package <name>` (`«name»`) of `lakefile.lean`.
+fn lakefile_name(ws: &Path) -> Option<String> {
+    if let Ok(t) = std::fs::read_to_string(ws.join("lakefile.toml")) {
+        for l in t.lines() {
+            if let Some(v) = l.trim().strip_prefix("name")
+                && let Some(v) = v.trim_start().strip_prefix('=')
+            {
+                return Some(v.trim().trim_matches('"').to_string());
+            }
+        }
+    }
+    let t = std::fs::read_to_string(ws.join("lakefile.lean")).ok()?;
+    t.lines().find_map(|l| {
+        let rest = l.trim_start().strip_prefix("package ")?;
+        let name = rest.split_whitespace().next()?;
+        Some(
+            name.trim_start_matches('«')
+                .trim_end_matches('»')
+                .to_string(),
+        )
+    })
+}
+
+/// A Lake workspace's packages by Lake's names (`lake-manifest.json`: its own `name`, and each
+/// dependency's, in `.lake/packages/<name>` or its `dir`), with their build directories, the
+/// workspace's own first (spec 037 DEC-4). Without a manifest, the directory names.
+fn packages(ws: &Path) -> Result<Vec<(String, PathBuf)>, String> {
+    let ws = ws
+        .canonicalize()
+        .map_err(|e| format!("{}: {e}", ws.display()))?;
+    let dir_name = ws
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .ok_or("--workspace: a directory")?;
+    let manifest: Option<serde_json::Value> =
+        std::fs::read_to_string(ws.join("lake-manifest.json"))
+            .ok()
+            .and_then(|t| serde_json::from_str(&t).ok());
+    let root = manifest
+        .as_ref()
+        .and_then(|m| m["name"].as_str())
+        .map(str::to_string)
+        .or_else(|| lakefile_name(&ws))
+        .unwrap_or(dir_name);
+    let mut out = vec![(root, ws.join(".lake/build"))];
+    match manifest.as_ref().and_then(|m| m["packages"].as_array()) {
+        Some(deps) => {
+            for d in deps {
+                let Some(name) = d["name"].as_str() else {
+                    continue;
+                };
+                let dir = match d["dir"].as_str() {
+                    Some(dir) if d["type"] == "path" => ws.join(dir),
+                    _ => ws.join(".lake/packages").join(name),
+                };
+                out.push((name.to_string(), dir.join(".lake/build")));
+            }
+        }
+        None => {
+            let deps = ws.join(".lake/packages");
+            if deps.is_dir() {
+                for e in crate::release::sorted_entries(&deps)? {
+                    let name = e.file_name().to_string_lossy().to_string();
+                    out.push((name, e.path().join(".lake/build")));
+                }
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// The library directories of a Lake workspace's packages, the workspace's own first.
+fn package_libs(ws: &Path) -> Result<Vec<PathBuf>, String> {
+    let mut libs = vec![ws.join(".lake/build/lib/lean")];
+    let deps = ws.join(".lake/packages");
+    if deps.is_dir() {
+        for e in crate::release::sorted_entries(&deps)? {
+            libs.push(e.path().join(".lake/build/lib/lean"));
+        }
+    }
+    Ok(libs.into_iter().filter(|l| l.is_dir()).collect())
+}
+
+/// `cdn build` (FR6): a project's object and Lake files, from its workspace built by the release
+/// toolchain.
+fn build(args: &Args) -> Result<(), String> {
+    let ws = PathBuf::from(args.value("workspace").ok_or("--workspace DIR")?);
+    let toolchain = PathBuf::from(args.value("toolchain").ok_or("--toolchain DIR")?);
+    let project = args.value("project").ok_or("--project PROJECT")?;
+    let out = PathBuf::from(args.value("out").ok_or("--out DIR")?);
+    if !toolchain.join(crate::release::MANIFEST).is_file() {
+        return Err(format!(
+            "{}: not a release toolchain (no {}): objects are built with one (spec 037 FR6)",
+            toolchain.display(),
+            crate::release::MANIFEST
+        ));
+    }
+    let t = std::time::Instant::now();
+    let st = std::process::Command::new(toolchain.join("bin/lake"))
+        .arg("build")
+        .current_dir(&ws)
+        .status()
+        .map_err(|e| format!("lake build: {e}"))?;
+    if !st.success() {
+        return Err(format!("lake build in {}: {st}", ws.display()));
+    }
+    eprintln!(
+        "cdn build: lake build in {:.0} s",
+        t.elapsed().as_secs_f64()
+    );
+    let libs = package_libs(&ws)?;
+    let mut roots = Vec::new();
+    for lib in &libs {
+        let mut files = Vec::new();
+        crate::util::walk(lib, &mut files);
+        for f in files {
+            let rel = f.strip_prefix(lib).map_err(|e| e.to_string())?;
+            if let Some(m) = rel.to_string_lossy().strip_suffix(".olean") {
+                roots.push(slean_olean::closure::mod_name(&m.replace('/', ".")));
+            }
+        }
+    }
+    roots.sort();
+    roots.dedup();
+    let mut search = vec![toolchain.join("lib/lean")];
+    search.extend(libs);
+    let opts = slean_db::BuildOptions {
+        proofs: slean_db::ProofsMode::Omit,
+        values: true,
+        block_size: 0,
+    };
+    let t = std::time::Instant::now();
+    let built = slean_db::build_with(&slean_olean::closure::SearchPath::new(search), &roots, opts)
+        .map_err(|e| format!("{project}: {e}"))?;
+    std::fs::create_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
+    let raw = out.join(format!("{project}.sleandb.tmp"));
+    std::fs::write(&raw, &built.main).map_err(|e| format!("{}: {e}", raw.display()))?;
+    drop(built);
+    let db = slean_db::Db::open(&raw).map_err(|e| format!("{}: {e}", raw.display()))?;
+    let packed = slean_db::compact::pack(&db).map_err(|e| format!("{project}: {e}"))?;
+    drop(db);
+    let _ = std::fs::remove_file(&raw);
+    let object = out.join(format!("{project}.slean"));
+    std::fs::write(&object, &packed).map_err(|e| format!("{}: {e}", object.display()))?;
+    eprintln!(
+        "cdn build: {} roots, {} ({} MB) in {:.0} s",
+        roots.len(),
+        object.display(),
+        packed.len() >> 20,
+        t.elapsed().as_secs_f64()
+    );
+    drop(packed);
+    let (_, entry) = entry_of(&object, project)?;
+    let files = lake_files(&ws, &entry.modules)?;
+    let lake = out.join(format!("{project}.lake.tar.zst"));
+    write_lake_files(&files, &lake)?;
+    eprintln!(
+        "cdn build: {} Lake files -> {}",
+        files.len(),
+        lake.display()
+    );
+    println!(
+        "cargo xtask cdn publish --repo OWNER/REPO --object {project}={} --lake-files {project}={}",
+        object.display(),
+        lake.display()
+    );
+    Ok(())
+}
+
+/// `cdn get` (FR4, DEC-4): a project's object and Lake files into a workspace.
+fn get(args: &Args) -> Result<(), String> {
+    let base = args.value("base").ok_or("--base URL")?;
+    let project = args.value("project").ok_or("--project PROJECT")?;
+    let ws = PathBuf::from(args.value("workspace").ok_or("--workspace DIR")?);
+    let ws = ws
+        .canonicalize()
+        .map_err(|e| format!("{}: {e}", ws.display()))?;
+    let packages = packages(&ws)?;
+    let fetcher = slean_cdn::Fetcher::new(base);
+    let known = slean_cdn::Known {
+        formats: &[slean_db::format::VERSION],
+        layouts: &[LAYOUT],
+    };
+    let index = fetcher.fetch_index(known)?;
+    let entry = index
+        .find(project)
+        .ok_or_else(|| format!("{base}: no {project} in its index"))?
+        .clone();
+    let object = fetcher.fetch(&entry)?;
+    let lake = fetcher
+        .fetch_lake_files(&entry)?
+        .ok_or_else(|| format!("{project}: no Lake files in the index"))?;
+    let db = slean_db::Db::open(&object).map_err(|e| format!("{}: {e}", object.display()))?;
+    let hydrated = slean_db::values::hydrated_dir(&db).ok_or("no value store")?;
+    slean_db::values::hydrate_into(&db, &hydrated).map_err(|e| e.to_string())?;
+    drop(db);
+    let build_of = |pkg: &str| {
+        packages
+            .iter()
+            .find(|(n, _)| n == pkg)
+            .map(|(_, b)| b.clone())
+            .unwrap_or_else(|| ws.join(".lake/packages").join(pkg).join(".lake/build"))
+    };
+    let mut zstd = std::process::Command::new("zstd")
+        .args(["-dc", "--no-progress"])
+        .arg(&lake)
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("zstd: {e}"))?;
+    let mut archive = tar::Archive::new(zstd.stdout.take().unwrap());
+    let (mut written, mut kept, mut modules) = (0usize, 0usize, 0usize);
+    for e in archive.entries().map_err(|e| e.to_string())? {
+        let mut e = e.map_err(|e| e.to_string())?;
+        let path = e.path().map_err(|e| e.to_string())?.into_owned();
+        let s = path.to_string_lossy().to_string();
+        let Some((pkg, rel)) = s.split_once('/') else {
+            return Err(format!("{s}: not <package>/... (spec 037 DEC-4)"));
+        };
+        if !path
+            .components()
+            .all(|c| matches!(c, std::path::Component::Normal(_)))
+        {
+            return Err(format!("{s}: not a plain path"));
+        }
+        let dst = build_of(pkg).join(rel);
+        std::fs::create_dir_all(dst.parent().unwrap()).map_err(|e| e.to_string())?;
+        // A module's trace names its module: its hydrated regions go beside it.
+        if let Some(stem) = rel
+            .strip_prefix("lib/lean/")
+            .and_then(|r| r.strip_suffix(".trace"))
+        {
+            modules += 1;
+            for ext in ["olean", "olean.server", "olean.private", "ir", "ir.sig"] {
+                let src = hydrated.join(format!("{stem}.{ext}"));
+                let to = build_of(pkg).join(format!("lib/lean/{stem}.{ext}"));
+                if !src.is_file() {
+                    continue;
+                }
+                if to.exists() {
+                    kept += 1;
+                    continue;
+                }
+                std::fs::copy(&src, &to).map_err(|e| format!("{}: {e}", to.display()))?;
+                written += 1;
+            }
+        }
+        if dst.exists() {
+            kept += 1;
+            continue;
+        }
+        std::fs::create_dir_all(dst.parent().unwrap()).map_err(|e| e.to_string())?;
+        e.unpack(&dst)
+            .map_err(|err| format!("{}: {err}", dst.display()))?;
+        written += 1;
+    }
+    let st = zstd.wait().map_err(|e| e.to_string())?;
+    if !st.success() {
+        return Err(format!("zstd -d: {st}"));
+    }
+    eprintln!(
+        "cdn get: {project}: {modules} modules into {}: {written} files written, {kept} kept",
+        ws.display()
+    );
+    Ok(())
+}
+
 /// The compacted regions of a module the value store holds (spec 018): a module's Lake files are
 /// every other file Lake wrote for it (spec 037 DEC-4).
 const STORE_EXTS: [&str; 5] = ["olean", "olean.server", "olean.private", "ir", "ir.sig"];
@@ -121,21 +406,7 @@ const NATIVE: [&str; 6] = ["c.o", "c.o.export", "c.o.noexport", "o", "so", "dyli
 /// file), sorted. A module is found in the package whose `lib/lean` holds its `.olean`; one that
 /// no package holds (the toolchain's `Init`, `Lean`, ...) has none.
 fn lake_files(ws: &Path, modules: &[String]) -> Result<Vec<(String, PathBuf)>, String> {
-    let ws = ws
-        .canonicalize()
-        .map_err(|e| format!("{}: {e}", ws.display()))?;
-    let root = ws
-        .file_name()
-        .map(|n| n.to_string_lossy().to_string())
-        .ok_or("--workspace: a directory")?;
-    let mut packages = vec![(root, ws.join(".lake/build"))];
-    let deps = ws.join(".lake/packages");
-    if deps.is_dir() {
-        for e in crate::release::sorted_entries(&deps)? {
-            let name = e.file_name().to_string_lossy().to_string();
-            packages.push((name, e.path().join(".lake/build")));
-        }
-    }
+    let packages = packages(ws)?;
     let mut listings: std::collections::HashMap<PathBuf, Vec<String>> = Default::default();
     let mut out = Vec::new();
     for m in modules {
@@ -313,7 +584,13 @@ fn plan(
 }
 
 fn publish(args: &Args) -> Result<(), String> {
-    let repo = args.value("repo").ok_or("--repo OWNER/REPO")?;
+    let mirror = args.value("mirror").map(PathBuf::from);
+    let repo = match &mirror {
+        Some(_) => "",
+        None => args
+            .value("repo")
+            .ok_or("--repo OWNER/REPO or --mirror DIR")?,
+    };
     let dry = args.has("dry-run");
     let mut objects = Vec::new();
     let mut channel: Option<Channel> = None;
@@ -354,10 +631,21 @@ fn publish(args: &Args) -> Result<(), String> {
         e.lake_files = Some(asset);
     }
     let tag = channel.tag();
-    let remote = read_remote(repo, &tag)?;
+    let remote = match &mirror {
+        Some(m) => read_mirror(&m.join(&tag))?,
+        None => read_remote(repo, &tag)?,
+    };
     let actions = plan(&remote, &channel, &objects, &extra)?;
     if actions.is_empty() {
         eprintln!("cdn: {tag}: already published");
+        return Ok(());
+    }
+    if let Some(m) = &mirror {
+        let dir = m.join(&tag);
+        for a in &actions {
+            apply_mirror(a, &dir, dry)?;
+        }
+        eprintln!("cdn: {tag}: published to file://{}", dir.display());
         return Ok(());
     }
     let work = std::env::temp_dir().join(format!("slean-cdn-publish-{}", std::process::id()));
@@ -376,6 +664,63 @@ fn publish(args: &Args) -> Result<(), String> {
     })();
     let _ = std::fs::remove_dir_all(&work);
     r
+}
+
+/// A local mirror of a channel's release (`--mirror DIR`: `DIR/<tag>/`), which a fetcher reads as
+/// `file://DIR/<tag>` (FR4): what it holds, as [`read_remote`] reads a release.
+fn read_mirror(dir: &Path) -> Result<Remote, String> {
+    if !dir.is_dir() {
+        return Ok(Remote::default());
+    }
+    let assets: BTreeSet<String> = std::fs::read_dir(dir)
+        .map_err(|e| format!("{}: {e}", dir.display()))?
+        .filter_map(|e| e.ok())
+        .map(|e| e.file_name().to_string_lossy().to_string())
+        .collect();
+    let index = if assets.contains("index.json") {
+        let text = std::fs::read_to_string(dir.join("index.json")).map_err(|e| e.to_string())?;
+        let known = slean_cdn::Known {
+            formats: &[slean_db::format::VERSION],
+            layouts: &[LAYOUT],
+        };
+        Some(Index::parse(&text, known)?)
+    } else {
+        None
+    };
+    Ok(Remote {
+        release: true,
+        assets,
+        index,
+    })
+}
+
+/// One write to a local mirror: as on GitHub, an object is never replaced, the index is.
+fn apply_mirror(a: &Action, dir: &Path, dry: bool) -> Result<(), String> {
+    if dry {
+        println!("would write: {a:?} in {}", dir.display());
+        return Ok(());
+    }
+    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    match a {
+        Action::CreateRelease { .. } => Ok(()),
+        Action::Upload { from, name } => {
+            let to = dir.join(name);
+            if to.exists() {
+                return Err(format!(
+                    "{}: an object is never replaced (FR3)",
+                    to.display()
+                ));
+            }
+            std::fs::copy(from, &to)
+                .map(drop)
+                .map_err(|e| format!("{}: {e}", to.display()))
+        }
+        Action::UploadIndex { json } => {
+            let part = dir.join("index.json.part");
+            std::fs::write(&part, json).map_err(|e| e.to_string())?;
+            std::fs::rename(&part, dir.join("index.json")).map_err(|e| e.to_string())
+        }
+    }
 }
 
 /// The gh call for one write; an uploaded file is staged in `work` under its asset name (gh names
