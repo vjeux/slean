@@ -1115,19 +1115,24 @@ name = "smoke"
 root = "Main"
 "#;
 
+/// The smoke checks' `lakefile.lean` workspace: a library, its lakefile elaborated by Lean.
+const SMOKE_LAKEFILE_LEAN: &str =
+    "import Lake\nopen Lake DSL\n\npackage smokelean\n\n@[default_target]\nlean_lib SmokeLean\n";
+
 /// A smoke step: its label, program, arguments, directory and expected output.
 type SmokeStep<'a> = (&'a str, PathBuf, Vec<&'a str>, &'a Path, Vec<String>);
 
 /// The smoke checks (FR5), in `work`, with a clean environment: `PATH` the toolchain's `bin`
 /// and the system's, `HOME` and `TMPDIR` in `work`.
 fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
-    let (home, tmp, elab, proj) = (
+    let (home, tmp, elab, proj, projl) = (
         work.join("home"),
         work.join("tmp"),
         work.join("elab"),
         work.join("proj"),
+        work.join("projl"),
     );
-    for d in [&home, &tmp, &elab, &proj] {
+    for d in [&home, &tmp, &elab, &proj, &projl] {
         std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
     }
     let w =
@@ -1135,6 +1140,13 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
     w(elab.join("Smoke.lean"), SMOKE_LEAN)?;
     w(proj.join("lakefile.toml"), SMOKE_LAKEFILE)?;
     w(proj.join("Smoke.lean"), "def Smoke.answer : Nat := 6 * 7\n")?;
+    // A `lakefile.lean` workspace, which lake elaborates with Lean (Mathlib's kind): through the
+    // multi-call binary's `lake` link, that elaboration once ran as `lean` (2c851aac6).
+    w(projl.join("lakefile.lean"), SMOKE_LAKEFILE_LEAN)?;
+    w(
+        projl.join("SmokeLean.lean"),
+        "def SmokeLean.answer : Nat := 6 * 7\n",
+    )?;
     w(
         proj.join("Main.lean"),
         "import Smoke\n\ndef main : IO Unit :=\n  IO.println s!\"slean smoke exe {Smoke.answer}\"\n",
@@ -1165,6 +1177,13 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
             vec![format!("(Lean version {LEAN_VERSION})")],
         ),
         ("lake build", bin.join("lake"), vec!["build"], &proj, vec![]),
+        (
+            "lake build (lakefile.lean)",
+            bin.join("lake"),
+            vec!["build"],
+            &projl,
+            vec![],
+        ),
         (
             "smoke executable",
             exe,
