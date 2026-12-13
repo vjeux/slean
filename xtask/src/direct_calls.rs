@@ -755,6 +755,25 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             (bad, kept)
         };
         kept = good;
+        // Last: a type a rewritten call changed reaches a use further down its function; each
+        // error still unattributed reverts the nearest rewrite above it in its file.
+        let (bad, good): (Vec<Rewrite>, Vec<Rewrite>) = if bad.is_empty() {
+            let nearest: BTreeSet<(PathBuf, usize)> = lines
+                .iter()
+                .filter_map(|(f, l)| {
+                    kept.iter()
+                        .filter(|r| r.file == *f && r.line <= *l)
+                        .map(|r| r.line)
+                        .max()
+                        .map(|n| (f.clone(), n))
+                })
+                .collect();
+            kept.into_iter()
+                .partition(|r| nearest.contains(&(r.file.clone(), r.line)))
+        } else {
+            (bad, kept)
+        };
+        kept = good;
         if bad.is_empty() {
             return Err(format!(
                 "cargo check -p {krate} still fails at lines no rewrite touched: {lines:?}"
