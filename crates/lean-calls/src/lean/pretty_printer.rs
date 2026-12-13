@@ -3,17 +3,11 @@ pub mod basic;
 pub mod delaborator;
 pub mod formatter;
 pub mod parenthesizer;
-// `Lean.PrettyPrinter`: 9 imports.
+// `Lean.PrettyPrinter`: 7 imports.
 lean_obj::import! {
-    /// `Lean.MessageData.ofFormatWithInfosM`
-    #[slot]
-    pub fn of_format_with_infos_m(fmt0: lean_obj::Obj) -> lean_types::lean::message::MessageData = "l_Lean_MessageData_ofFormatWithInfosM";
     /// `Lean.PrettyPrinter.ppSignature`
     #[slot]
     pub fn pp_signature(m: &mut lean_types::monad::MetaM<'_>, c0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::util::pp_ext::FormatWithInfos, lean_types::lean::exception::Exception> = "l_Lean_PrettyPrinter_ppSignature"(c0, m..4);
-    /// `Lean.MessageData.signature`
-    #[slot]
-    pub fn signature(c0: lean_types::init::prelude::Name) -> lean_types::lean::message::MessageData = "l_Lean_MessageData_signature";
     /// `Lean.MessageData.ofConst`
     #[slot]
     pub fn of_const(e0: lean_types::lean::expr::Expr) -> lean_types::lean::message::MessageData = "l_Lean_MessageData_ofConst";

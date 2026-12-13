@@ -17,7 +17,6 @@ pub mod discr_tree;
 pub mod eqns;
 pub mod eval;
 pub mod hint;
-pub mod ind_pred_below;
 pub mod infer_type;
 pub mod injective;
 pub mod instances;

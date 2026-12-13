@@ -612,7 +612,6 @@ init::util::mk_panic_message_with_decl
 init::util::panic_with_pos_with_decl
 lean::add_decl::SORRY
 lean::add_decl::add_and_compile
-lean::add_decl::lean_add_decl
 lean::attributes::ATTRIBUTE_EXTENSION
 lean::attributes::ATTRIBUTE_IMPL_BUILDER_TABLE_REF
 lean::attributes::ATTRIBUTE_MAP_REF
@@ -620,7 +619,6 @@ lean::attributes::INST_INHABITED_ATTRIBUTE_EXTENSION_STATE_DEFAULT
 lean::attributes::add
 lean::attributes::ensure_attr_decl_is_meta
 lean::attributes::get_attr_param_opt_prio
-lean::attributes::get_attribute_impl
 lean::attributes::get_attribute_names
 lean::attributes::get_builtin_attribute_impl
 lean::attributes::get_param_q
@@ -694,9 +692,7 @@ lean::compiler::init_attr::declare_builtin
 lean::compiler::init_attr::get_init_fn_name_for_q
 lean::compiler::init_attr::get_regular_init_attr_mod_idxs
 lean::compiler::init_attr::get_regular_init_fn_name_for_q
-lean::compiler::init_attr::run_init
 lean::compiler::init_attr::run_init_attrs_for_modules
-lean::compiler::init_attr::run_mod_init_core
 lean::compiler::inline_attrs::INLINE_ATTRS
 lean::compiler::inline_attrs::get_inline_attribute_q
 lean::compiler::inline_attrs::set_inline_attribute
@@ -792,7 +788,6 @@ lean::compiler::lcnf::basic::inst_inhabited_code
 lean::compiler::lcnf::basic::inst_inhabited_code_decl
 lean::compiler::lcnf::basic::inst_inhabited_decl
 lean::compiler::lcnf::basic::inst_inhabited_let_value
-lean::compiler::lcnf::compiler_m::erase
 lean::compiler::lcnf::compiler_m::find_q
 lean::compiler::lcnf::compiler_m::insert
 lean::compiler::lcnf::compiler_m::run
@@ -813,7 +808,6 @@ lean::compiler::lcnf::phase_ext::IMPURE_EXT
 lean::compiler::lcnf::phase_ext::IMPURE_SIG_EXT
 lean::compiler::lcnf::phase_ext::MONO_EXT
 lean::compiler::lcnf::pretty_printer::pp_decl_prime
-lean::compiler::lcnf::public_decls_ext::is_decl_public
 lean::compiler::lcnf::public_decls_ext::set_decl_public
 lean::compiler::lcnf::simp::constant_fold::FOLDER_EXT
 lean::compiler::lcnf::simple_ground_expr::INST_INHABITED_SIMPLE_GROUND_EXPR_DEFAULT
@@ -882,17 +876,12 @@ lean::core_m::THRESHOLD
 lean::core_m::USE_DIAGNOSTIC_MSG
 lean::core_m::check_system
 lean::core_m::checked_options
-lean::core_m::compile_decl
-lean::core_m::enable_realizations_for_const
 lean::core_m::get_and_empty_message_log
-lean::core_m::get_max_heartbeats
 lean::core_m::get_message_log
 lean::core_m::instantiate_type_level_params
 lean::core_m::instantiate_value_level_params
 lean::core_m::is_runtime
 lean::core_m::mk_arrow
-lean::core_m::mk_arrow_n
-lean::core_m::mk_aux_decl_name
 lean::core_m::mk_fresh_user_name
 lean::core_m::of_options
 lean::core_m::record_ext_gen_access
@@ -1187,10 +1176,6 @@ lean::doc_string::extension::MODULE_DOC_EXT
 lean::doc_string::extension::VERSO_DOC_STRING_EXT
 lean::doc_string::extension::VERSO_MODULE_DOC_EXT
 lean::doc_string::extension::add_builtin_doc_string
-lean::doc_string::extension::add_main_module_doc
-lean::doc_string::extension::find_internal_doc_string_q
-lean::doc_string::extension::get_main_verso_module_docs
-lean::doc_string::extension::is_empty
 lean::doc_string::find_doc_string_q
 lean::doc_string::links::ERROR_EXPLANATION_MANUAL_DOMAIN
 lean::doc_string::links::MANUAL_DOMAINS
@@ -1397,7 +1382,6 @@ lean::elab::info_tree::basic::substitute
 lean::elab::info_tree::inlay_hints::INST_TYPE_NAME_INLAY_HINT
 lean::elab::info_tree::main::add_const_info
 lean::elab::info_tree::main::context_info_run_meta_m
-lean::elab::info_tree::main::get_info_trees
 lean::elab::info_tree::main::realize_global_const_no_overload_with_info
 lean::elab::info_tree::main::run_core_m
 lean::elab::info_tree::types::INST_INHABITED_INFO_STATE_DEFAULT
@@ -1708,8 +1692,6 @@ lean::environment::add_decl_check
 lean::environment::add_entry
 lean::environment::adjust_file_name
 lean::environment::all_imported_module_names
-lean::environment::async_may_modify
-lean::environment::async_prefix_q
 lean::environment::check
 lean::environment::constants
 lean::environment::contains
@@ -1729,14 +1711,11 @@ lean::environment::find_async_q
 lean::environment::find_const_val_q
 lean::environment::free_regions
 lean::environment::get_ir_extra_const_names
-lean::environment::get_max_height
 lean::environment::get_module_entries
 lean::environment::get_module_idx_for_q
 lean::environment::get_num_builtin_attributes
 lean::environment::get_state
 lean::environment::get_state_unsafe
-lean::environment::has_exposed_body
-lean::environment::has_unsafe
 lean::environment::header
 lean::environment::import_modules
 lean::environment::import_modules_core
@@ -1861,8 +1840,6 @@ lean::expr::is_raw_nat_lit
 lean::expr::is_true
 lean::expr::lift_loose_b_vars
 lean::expr::lower_loose_b_vars
-lean::expr::mk_app_data
-lean::expr::mk_data
 lean::expr::mk_f_var
 lean::expr::mk_int_lit
 lean::expr::mk_nat_lit
@@ -1893,7 +1870,6 @@ lean::importing_flag::RUN_INITIALIZERS_REF
 lean::importing_flag::enable_initializers_execution
 lean::internal_exception_id::get_name
 lean::keyed_decls_attribute::add_builtin
-lean::keyed_decls_attribute::get_entries
 lean::keyed_decls_attribute::get_values
 lean::label_attribute::LABEL_EXTENSION_MAP_REF
 lean::language::basic::EMPTY
@@ -1939,7 +1915,6 @@ lean::level::is_always_zero
 lean::level::level_beq
 lean::level::level_has_m_var
 lean::level::level_quote
-lean::level::mk_data
 lean::level::mk_level_i_max_prime
 lean::level::mk_level_max_prime
 lean::level::normalize
@@ -1966,10 +1941,8 @@ lean::linter::init::ENV_LINTER_OPTIONS_REF
 lean::linter::init::INST_INHABITED_LINTER_SETS_STATE
 lean::linter::init::LINTER_MESSAGE_TAG
 lean::linter::init::LINTER_SETS_EXT
-lean::linter::init::get_linter_options
 lean::linter::init::get_linter_value
 lean::linter::init::is_linter_enabled_by_options
-lean::linter::init::log_lint_if
 lean::linter::init::to_linter_options
 lean::linter::missing_docs::add_builtin_handler
 lean::linter::missing_docs::lint
@@ -1977,15 +1950,12 @@ lean::linter::missing_docs::lint_named
 lean::linter::unused_variables::is_unused_variable_warning
 lean::load_dynlib::get_q
 lean::load_dynlib::load
-lean::load_dynlib::load_dynlib
-lean::load_dynlib::load_plugin
 lean::load_dynlib::run_as_init
 lean::local_context::EMPTY
 lean::local_context::INST_INHABITED_LOCAL_CONTEXT_DEFAULT
 lean::local_context::INST_INHABITED_LOCAL_DECL
 lean::local_context::binder_info
 lean::local_context::contains
-lean::local_context::erase
 lean::local_context::find_f_var_q
 lean::local_context::fvar_id
 lean::local_context::has_value
@@ -2005,7 +1975,6 @@ lean::log::inst_monad_log_of_monad_lift
 lean::log::log_at
 lean::log::log_info
 lean::log::log_info_at
-lean::log::log_warning_at
 lean::message::EMPTY
 lean::message::INST_INHABITED_MESSAGE_DATA_DEFAULT
 lean::message::INST_TYPE_NAME_MESSAGE_DATA
@@ -2060,9 +2029,7 @@ lean::meta::basic::checked_assign
 lean::meta::basic::forall_bounded_telescope_imp
 lean::meta::basic::forall_telescope_imp
 lean::meta::basic::forall_telescope_reducing_aux
-lean::meta::basic::forall_telescope_reducing_imp
 lean::meta::basic::full_approx_def_eq_imp
-lean::meta::basic::get_user_name
 lean::meta::basic::hash
 lean::meta::basic::infer_type
 lean::meta::basic::is_def_eq
@@ -2072,7 +2039,6 @@ lean::meta::basic::map_error_imp
 lean::meta::basic::mk_fresh_expr_m_var
 lean::meta::basic::realize_value
 lean::meta::basic::run_meta_m
-lean::meta::basic::run_prime
 lean::meta::basic::save_state
 lean::meta::basic::synth_pending
 lean::meta::basic::throw_is_def_eq_stuck
@@ -2092,19 +2058,12 @@ lean::meta::coe_attr::COE_EXT
 lean::meta::collect_m_vars::get_m_vars
 lean::meta::completion_name::COMPLETION_BLACK_LIST_EXT
 lean::meta::congr_theorems::CONGR_KINDS_EXT
-lean::meta::constructions::b_rec_on::mk_b_rec_on
-lean::meta::constructions::b_rec_on::mk_below
-lean::meta::constructions::cases_on::mk_cases_on
 lean::meta::constructions::cases_on::mk_cases_on_imp
-lean::meta::constructions::ctor_elim::mk_ctor_elim
 lean::meta::constructions::ctor_idx::GEN_CTOR_IDX
 lean::meta::constructions::ctor_idx::is_ctor_idx_core_q
 lean::meta::constructions::ctor_idx::is_ctor_idx_q
-lean::meta::constructions::ctor_idx::mk_ctor_idx
 lean::meta::constructions::ctor_idx::mk_ctor_idx_name
 lean::meta::constructions::no_confusion::LINEAR_NO_CONFUSION_TYPE
-lean::meta::constructions::no_confusion::lean_mk_no_confusion
-lean::meta::constructions::rec_on::mk_rec_on
 lean::meta::constructions::sparse_cases_on::INST_B_EQ_SPARSE_CASES_ON_KEY
 lean::meta::constructions::sparse_cases_on::INST_HASHABLE_SPARSE_CASES_ON_KEY
 lean::meta::constructions::sparse_cases_on::INST_INHABITED_SPARSE_CASES_ON_INFO
@@ -2137,7 +2096,6 @@ lean::meta::eqns::with_eqn_options
 lean::meta::eval::eval_expr
 lean::meta::eval::eval_expr_prime
 lean::meta::hint::hint
-lean::meta::ind_pred_below::mk_below
 lean::meta::infer_type::infer
 lean::meta::infer_type::is_prop
 lean::meta::infer_type::is_prop_quick
@@ -2232,7 +2190,6 @@ lean::meta::r#match::rewrite::rw_if_with
 lean::meta::r#match::rewrite::rw_matcher
 lean::meta::r#match::value::is_match_value
 lean::meta::rec_ext::REC_EXT
-lean::meta::rec_ext::is_recursive_definition
 lean::meta::recursor_info::RECURSOR_ATTRIBUTE
 lean::meta::size_of::GEN_SIZE_OF
 lean::meta::size_of::GEN_SIZE_OF_SPEC
@@ -2654,9 +2611,7 @@ lean::metavar_context::instantiate_level_m_vars_imp
 lean::metavar_context::instantiate_m_vars_core
 lean::modifiers::PROTECTED_EXT
 lean::modifiers::add_protected
-lean::modifiers::is_protected
 lean::modifiers::mk_private_name
-lean::monad_env::get_const_info
 lean::monad_env::get_const_val
 lean::monad_env::has_compile_error
 lean::namespace::NAMESPACES_EXT
@@ -2838,15 +2793,7 @@ lean::parser::extension::PARSER_EXTENSION
 lean::parser::extension::add_builtin_leading_parser
 lean::parser::extension::add_builtin_trailing_parser
 lean::parser::extension::command_parser
-lean::parser::extension::ensure_binary_parser_alias
-lean::parser::extension::ensure_constant_parser_alias
-lean::parser::extension::ensure_unary_parser_alias
-lean::parser::extension::get_parser_alias_info
-lean::parser::extension::get_parser_category_q
-lean::parser::extension::get_syntax_kind_of_parser_alias_q
 lean::parser::extension::get_token_table
-lean::parser::extension::is_valid_syntax_node_kind
-lean::parser::extension::leading_ident_behavior
 lean::parser::extension::mk_input_context
 lean::parser::extension::parser_of_stack
 lean::parser::extension::register_alias
@@ -2854,7 +2801,6 @@ lean::parser::extension::register_builtin_dynamic_parser_attribute
 lean::parser::extension::register_builtin_node_kind
 lean::parser::extension::register_builtin_parser_attribute
 lean::parser::extension::register_parser_attribute_hook
-lean::parser::extension::register_parser_category
 lean::parser::extension::run_parser_category
 lean::parser::extension::with_open
 lean::parser::extension::with_open_decl
@@ -3003,7 +2949,6 @@ lean::parser::level::level_parser_formatter
 lean::parser::level::level_parser_parenthesizer
 lean::parser::module::DEFAULT
 lean::parser::module::is_terminal_command
-lean::parser::module::parse_command
 lean::parser::module::parse_header
 lean::parser::module::syntax::ALL
 lean::parser::module::syntax::HEADER
@@ -3235,7 +3180,6 @@ lean::parser::term::darrow_formatter
 lean::parser::term::darrow_parenthesizer
 lean::parser::term::doc::RECOMMENDED_SPELLING_BY_NAME_EXT
 lean::parser::term::doc::RECOMMENDED_SPELLING_EXT
-lean::parser::term::doc::add_recommended_spelling
 lean::parser::term::doc::get_recommended_spellings_for_name
 lean::parser::term::doc_comment_formatter
 lean::parser::term::doc_comment_open
@@ -3528,7 +3472,6 @@ lean::pretty_printer::formatter::with_forbiddens_formatter
 lean::pretty_printer::formatter::with_maybe_tag
 lean::pretty_printer::formatter::without_info_formatter
 lean::pretty_printer::of_const
-lean::pretty_printer::of_format_with_infos_m
 lean::pretty_printer::parenthesizer::CATEGORY_PARENTHESIZER_ATTRIBUTE
 lean::pretty_printer::parenthesizer::COMBINATOR_PARENTHESIZER_ATTRIBUTE
 lean::pretty_printer::parenthesizer::PARENTHESIZER_ALIASES_REF
@@ -3597,7 +3540,6 @@ lean::pretty_printer::pp_expr_with_infos
 lean::pretty_printer::pp_signature
 lean::pretty_printer::pp_tactic
 lean::pretty_printer::pp_term
-lean::pretty_printer::signature
 lean::private_name::PRIVATE_HEADER
 lean::private_name::is_private_name
 lean::private_name::is_private_prefix
@@ -3724,7 +3666,6 @@ lean::server::watchdog::MK_LEAN_SERVER_CAPABILITIES
 lean::server::watchdog::watchdog_main
 lean::setup::INST_FROM_JSON_MODULE_ARTIFACTS
 lean::setup::INST_TO_JSON_MODULE_ARTIFACTS
-lean::setup::load
 lean::structure::INST_INHABITED_STRUCTURE_STATE_DEFAULT
 lean::structure::STRUCTURE_EXT
 lean::structure::STRUCTURE_RESOLUTION_EXT
