@@ -4,7 +4,8 @@
 
 use crate::declaration::*;
 use crate::environment::{
-    Diagnostics, Environment, ScopedDiagnostics, check_no_metavar_no_fvar, names_eq,
+    Diagnostics, Environment, ScopedDiagnostics, check_no_loose_bvars, check_no_metavar_no_fvar,
+    names_eq,
 };
 use crate::exception::{R, other};
 use crate::expr::*;
@@ -225,11 +226,12 @@ fn to_cnstr_when_k(
 
 fn to_cnstr_when_structure(
     tc: &mut TypeChecker<'_>,
-    induct_name: &Obj,
+    rec_val: Val<'_>,
     e: &Obj,
     cheap_rec: bool,
     cheap_proj: bool,
 ) -> R<Obj> {
+    let induct_name = rec_val.rec_major_induct();
     let env = tc.env().clone();
     if !is_non_rec_structure(&env, induct_name) || is_constructor_app(&env, e) {
         return Ok(e.clone());
@@ -240,7 +242,15 @@ fn to_cnstr_when_structure(
     if !is_const_named(get_app_fn(&e_type), induct_name) {
         return Ok(e.clone());
     }
-    if tc.is_prop(&e_type)? {
+    if crate::V4_37 {
+        // v4.37 does not eta-expand for a recursor that does not eliminate into all universes:
+        // one with as many universe parameters as the first inductive type of its mutual block
+        // (the major's own type can be a nested auxiliary type with as many as the recursor).
+        let first = tc.get_const(list_head(rec_val.rec_all()))?;
+        if list_length(rec_val.get_lparams()) == list_length(first.get_lparams()) {
+            return Ok(e.clone());
+        }
+    } else if tc.is_prop(&e_type)? {
         return Ok(e.clone());
     }
     expand_eta_struct(&env, &e_type, e)
@@ -274,20 +284,23 @@ pub fn inductive_reduce_rec(
     if rec_val.rec_is_k() {
         major = to_cnstr_when_k(tc, rec_val, &major, cheap_rec, cheap_proj)?;
     }
-    major = tc.whnf_major(&major, cheap_rec, cheap_proj)?;
+    // v4.37 leaves a proof major as it is (no `whnf`).
+    let reduce_major = if crate::V4_37 {
+        let mt = tc.infer(&major)?;
+        !tc.is_prop(&mt)?
+    } else {
+        true
+    };
+    if reduce_major {
+        major = tc.whnf_major(&major, cheap_rec, cheap_proj)?;
+    }
     if is_nat_lit(&major) {
         major = nat_lit_to_constructor(&major);
     } else if is_string_lit(&major) {
         let c = string_lit_to_constructor(&major);
         major = tc.whnf_major(&c, cheap_rec, cheap_proj)?;
     } else {
-        major = to_cnstr_when_structure(
-            tc,
-            rec_val.rec_major_induct(),
-            &major,
-            cheap_rec,
-            cheap_proj,
-        )?;
+        major = to_cnstr_when_structure(tc, rec_val, &major, cheap_rec, cheap_proj)?;
     }
     let Some(rule) = get_rec_rule_for(rec_val, &major) else {
         return Ok(None);
@@ -1762,9 +1775,15 @@ fn check_no_nested_aux(env: &Environment, n: &Obj, e: &Obj) -> R<()> {
 pub fn add_inductive(env: &Environment, d: &Obj) -> R<Environment> {
     for ind_type in list_iter(ind_decl_types(d)) {
         check_no_metavar_no_fvar(env, ind_type_name(ind_type), ind_type_type(ind_type))?;
+        if crate::V4_37 {
+            check_no_loose_bvars(env, ind_type_type(ind_type))?;
+        }
         check_no_nested_aux(env, ind_type_name(ind_type), ind_type_type(ind_type))?;
         for cnstr in list_iter(ind_type_cnstrs(ind_type)) {
             check_no_metavar_no_fvar(env, constructor_name(cnstr), constructor_type(cnstr))?;
+            if crate::V4_37 {
+                check_no_loose_bvars(env, constructor_type(cnstr))?;
+            }
             check_no_nested_aux(env, constructor_name(cnstr), constructor_type(cnstr))?;
         }
     }
