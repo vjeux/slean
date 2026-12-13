@@ -11,6 +11,10 @@
 pub mod derived;
 slean_version::abi_non_default_leaf_mod!(pub mod derived = "derived/slean-lake.rs";);
 
+/// `lake`'s `main` (`LakeMain`): compiled `Lake.cli` run as Lean's generated C `main` runs it, on
+/// every version.
+pub mod lake_main;
+
 // spec 036 FR4: every port is held on v4.37 (ports-compat.txt), whose reworked Lake runs compiled;
 // the hand-written modules and the TOML codecs are left out of v4.37 builds.
 slean_version::if_lt_4_37! {
@@ -20,7 +24,6 @@ slean_version::if_lt_4_37! {
     pub mod compat_entries;
     pub mod config;
     pub mod dsl;
-    pub mod lake_main;
     pub mod load;
     pub mod reservoir;
     pub mod toml;
