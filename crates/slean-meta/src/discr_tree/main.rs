@@ -10,7 +10,8 @@ use crate::basic::{MetaM, MetaOps};
 use crate::imports::MetaResult;
 use lean_calls::lean as lc;
 use lean_containers::PersistentHashMapExt;
-use lean_types::compat::{CompatTrieView as TrieView, discr_trie_view};
+// `discr_trie_force`: v4.37's lazily merged module roots (`Trie.lazy`) are forced before a view.
+use lean_types::compat::{CompatTrieView as TrieView, discr_trie_force, discr_trie_view};
 use lean_types::lean::expr::LiteralView;
 use lean_types::lean::meta::basic::ParamInfo;
 use lean_types::lean::meta::discr_tree::types::{DiscrTree, Key, KeyView, Trie};
@@ -517,7 +518,7 @@ pub(crate) fn app_rev_args(e: &Expr) -> Vec<Expr> {
 }
 
 fn node_values<V: Value>(c: &Trie<V>) -> Vec<V> {
-    match discr_trie_view(c) {
+    match discr_trie_view(&discr_trie_force(c)) {
         TrieView::Node { vs, .. } => vs.iter().cloned().collect(),
         _ => Vec::new(),
     }
@@ -592,7 +593,7 @@ fn get_match_loop<V: Value>(
     c: &Trie<V>,
     result: &mut Vec<V>,
 ) -> MetaResult<()> {
-    match discr_trie_view(c) {
+    match discr_trie_view(&discr_trie_force(c)) {
         TrieView::Chain { key, child } => {
             let Some((e, todo)) = todo.pop() else {
                 return Ok(());
@@ -735,7 +736,7 @@ pub fn get_match_key_root_for(m: &mut MetaM<'_>, e: Expr) -> MetaResult<(Key, us
 /// `getAllValuesForKey d k result`.
 fn get_all_values_for_key<V: Value>(d: &DiscrTree<V>, k: &Key, result: &mut Vec<V>) {
     fn go<V: Value>(trie: &Trie<V>, result: &mut Vec<V>) {
-        match discr_trie_view(trie) {
+        match discr_trie_view(&discr_trie_force(trie)) {
             TrieView::Chain { child, .. } => go(child, result),
             TrieView::Node { vs, children } => {
                 result.extend(vs.iter().cloned());
@@ -808,7 +809,7 @@ fn process<V: Value>(
     result: &mut Vec<V>,
 ) -> MetaResult<()> {
     if skip > 0 {
-        return match discr_trie_view(c) {
+        return match discr_trie_view(&discr_trie_force(c)) {
             TrieView::Chain { key, child } => {
                 process(m, skip - 1 + key_arity(key), todo, child, result)
             }
@@ -828,13 +829,13 @@ fn process<V: Value>(
         };
     }
     let Some((e, todo)) = todo.pop() else {
-        if let TrieView::Node { vs, .. } = discr_trie_view(c) {
+        if let TrieView::Node { vs, .. } = discr_trie_view(&discr_trie_force(c)) {
             result.extend(vs.iter().cloned());
         }
         return Ok(());
     };
     // `c.nodeChildren`: a chain's one child, or a node's children.
-    match discr_trie_view(c) {
+    match discr_trie_view(&discr_trie_force(c)) {
         TrieView::Chain { key, child } => {
             let (k, args) = get_key_args(m, e, false, false)?;
             if is_star(&k) {
