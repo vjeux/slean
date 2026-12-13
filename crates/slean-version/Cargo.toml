@@ -1,0 +1,19 @@
+[package]
+name = "slean-version"
+description = "Compile-time Lean target version selection (v4.33-v4.37, default v4.36), capability flags, and multi-version ABI module routing"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+links = "slean_version"
+
+[features]
+# Default is empty so no dependency edge across the workspace can accidentally force lean_4_36
+# on when building with `--no-default-features --features lean_4_3X`. When zero version features
+# are enabled, v4.36.0 is active (identical to enabling `lean_4_36`).
+default = []
+lean_4_33 = []
+lean_4_34 = []
+lean_4_35 = []
+lean_4_36 = []
+lean_4_37 = []

@@ -8,3 +8,4 @@ repository.workspace = true
 
 [dependencies]
 lean-obj = { path = "../lean-obj" }
+slean-version = { path = "../slean-version" }
