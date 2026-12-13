@@ -191,7 +191,7 @@ pub(crate) fn command_add_message_context(
     use lean_types::lean::elab::command::StateApi;
     use lean_types::lean::elab::command::scope::ScopeApi;
     let env = m.with_state(|s| s.env().clone());
-    let env = lean_calls::lean::environment::set_recording_deps(env, false);
+    let env = slean_core::rt::imports::environment_set_recording_deps(env, false);
     let opts = crate::command::get_scope(m)?.opts().clone();
     Ok(lean_types::lean::message::MessageData::with_context(
         lean_types::lean::message::MessageDataContext::mk(

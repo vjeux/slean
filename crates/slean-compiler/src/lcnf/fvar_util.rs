@@ -476,7 +476,12 @@ fn let_value_map_fvar_m(g: &Gen, pu: u8, e: LetValue) -> Obj {
                 let (g3, e3) = (g2.clone(), e2.clone());
                 args_map(&g2, pu, &args, move |args| {
                     g3.pure(
-                        b::let_value_update_f_var_imp(pu, e3.clone(), id.clone(), args).into_obj(),
+                        slean_version::if_else_ge_4_36!({
+                            b::let_value_update_f_var_imp(pu, e3.clone(), id.clone(), args)
+                        } else {
+                            b::let_value_update_f_var_imp(pu, &e3, id.clone(), args)
+                        })
+                        .into_obj(),
                     )
                 })
             })
@@ -648,7 +653,14 @@ fn code_map_fvar_m(g: &Gen, pu: u8, c: Code) -> Obj {
             with_f(g, fvar_id, move |id| {
                 let (g3, c3) = (g2.clone(), c2.clone());
                 args_map(&g2, pu, &args, move |args| {
-                    g3.pure(b::update_jmp_imp(pu, c3.clone(), id.clone(), args).into_obj())
+                    g3.pure(
+                        slean_version::if_else_ge_4_36!({
+                            b::update_jmp_imp(pu, c3.clone(), id.clone(), args)
+                        } else {
+                            b::update_jmp_imp(pu, &c3, id.clone(), args)
+                        })
+                        .into_obj(),
+                    )
                 })
             })
         }

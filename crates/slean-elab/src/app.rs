@@ -467,7 +467,7 @@ fn modify(m: &mut ElabAppArgsM<'_>, f: impl FnOnce(ElabAppArgsState) -> ElabAppA
 
 /// `State.getFType s`: `fType` with its loose bound variables instantiated with `fArgs`.
 fn state_get_f_type(s: &ElabAppArgsState) -> Expr {
-    lean_calls::lean::meta::infer_type::instantiate_beta_rev_range(
+    slean_core::rt::compat::instantiate_beta_rev_range(
         s.f_type().clone(),
         &Nat::from_u64(0),
         &Nat::from_u64(s.f_args().len() as u64),
@@ -490,7 +490,7 @@ pub fn f_type_is_forall(m: &mut ElabAppArgsM<'_>) -> Result<bool> {
     } = f_type.view()
     {
         if lean_calls::lean::expr::has_loose_b_vars(binder_type) {
-            let d = lean_calls::lean::meta::infer_type::instantiate_beta_rev_range(
+            let d = slean_core::rt::compat::instantiate_beta_rev_range(
                 binder_type.clone(),
                 &Nat::from_u64(0),
                 &n,
@@ -501,12 +501,8 @@ pub fn f_type_is_forall(m: &mut ElabAppArgsM<'_>) -> Result<bool> {
         }
         return Ok(true);
     }
-    let t = lean_calls::lean::meta::infer_type::instantiate_beta_rev_range(
-        f_type,
-        &Nat::from_u64(0),
-        &n,
-        &f_args,
-    );
+    let t =
+        slean_core::rt::compat::instantiate_beta_rev_range(f_type, &Nat::from_u64(0), &n, &f_args);
     drop(f_args);
     let f_type = lean_calls::lean::meta::basic::whnf_forall(m.inner_mut().inner_mut(), t)?;
     let is_forall = matches!(f_type.view(), ExprView::ForallE { .. });
@@ -1413,7 +1409,7 @@ pub fn process_explicit_arg(m: &mut ElabAppArgsM<'_>, arg_name: Name) -> Result<
                 use lean_types::lean::core_m::StateApi as _;
                 s.env().clone()
             });
-            let opts = lean_calls::lean::core_m::checked_options(core.ctx());
+            let opts = slean_core::rt::compat::core_ctx_checked_options(core.ctx());
             let r: lean_types::init::prelude::Except<LString, Syntax> =
                 lean_types::init::prelude::Except::from_obj(
                     lean_calls::lean::elab::util::eval_syntax_constant_unsafe(
@@ -1709,7 +1705,7 @@ pub fn elab_elim_main(m: &mut ElabElimM<'_>) -> Result<Expr> {
         emodify(m, move |s| {
             let idx = s.idx().add(&Nat::from_u64(1));
             let f = lean_calls::lean::expr::mk_app(s.f().clone(), a2.clone());
-            let f_type = lean_calls::lean::meta::infer_type::instantiate_beta_rev_range(
+            let f_type = slean_core::rt::compat::instantiate_beta_rev_range(
                 body,
                 &Nat::from_u64(0),
                 &Nat::from_u64(1),
@@ -3232,33 +3228,48 @@ pub fn type_matches_base_name(m: &mut MetaM<'_>, ty: Expr, base_name: &Name) -> 
 /// `addChoiceResolutionInfo choiceStx chosenAltIdx r`: a successful candidate records which
 /// alternative of the choice node it stems from (when info trees are enabled).
 pub fn add_choice_resolution_info(choice_stx: Syntax, chosen_alt_idx: Nat, r: Obj) -> Obj {
-    use lean_types::lean::core_m::{SavedStateApi as _, StateApi as _};
-    use lean_types::lean::elab::info_tree::types::{
-        ChoiceResolutionInfo, ChoiceResolutionInfoApi, Info, InfoApi, InfoStateApi, InfoTree,
-        InfoTreeApi,
-    };
-    use lean_types::lean::elab::term::term_elab_m::TermSavedStateApi;
-    use lean_types::lean::meta::basic::SavedStateApi as _;
-    let Some((e, s)) = term_result_ok(&r) else {
-        return r;
-    };
-    let meta = s.meta().clone();
-    let core = meta.core().clone();
-    let st = core.to_state().clone();
-    let info_state = st.info_state().clone();
-    if !info_state.enabled() {
-        return r;
-    }
-    let tree = InfoTree::node(
-        Info::of_choice_resolution_info(ChoiceResolutionInfo::mk(choice_stx, chosen_alt_idx)),
-        lean_calls::lean::data::persistent_array::empty::<InfoTree>(),
-    );
-    let trees = lean_calls::lean::data::persistent_array::push(info_state.trees().clone(), tree);
-    let st = st.with_info_state(info_state.with_trees(trees));
-    let s = s.with_meta(meta.with_core(core.with_to_state(st)));
-    use lean_types::init::prelude::{Result as EResult, ResultApi};
-    EResult::<Exception, lean_types::lean::elab::term::term_elab_m::TermSavedState, Expr>::ok(e, s)
-        .into_obj()
+    let _ = (&choice_stx, &chosen_alt_idx);
+    slean_version::if_else_ge_4_36!({
+        {
+            use lean_types::lean::core_m::{SavedStateApi as _, StateApi as _};
+            use lean_types::lean::elab::info_tree::types::{
+                ChoiceResolutionInfo, ChoiceResolutionInfoApi, Info, InfoApi, InfoStateApi,
+                InfoTree, InfoTreeApi,
+            };
+            use lean_types::lean::elab::term::term_elab_m::TermSavedStateApi;
+            use lean_types::lean::meta::basic::SavedStateApi as _;
+            let Some((e, s)) = term_result_ok(&r) else {
+                return r;
+            };
+            let meta = s.meta().clone();
+            let core = meta.core().clone();
+            let st = core.to_state().clone();
+            let info_state = st.info_state().clone();
+            if !info_state.enabled() {
+                return r;
+            }
+            let tree = InfoTree::node(
+                Info::of_choice_resolution_info(ChoiceResolutionInfo::mk(
+                    choice_stx,
+                    chosen_alt_idx,
+                )),
+                lean_calls::lean::data::persistent_array::empty::<InfoTree>(),
+            );
+            let trees =
+                lean_calls::lean::data::persistent_array::push(info_state.trees().clone(), tree);
+            let st = st.with_info_state(info_state.with_trees(trees));
+            let s = s.with_meta(meta.with_core(core.with_to_state(st)));
+            use lean_types::init::prelude::{Result as EResult, ResultApi};
+            EResult::<
+                Exception,
+                lean_types::lean::elab::term::term_elab_m::TermSavedState,
+                Expr,
+            >::ok(e, s)
+        }
+    } else {
+        r
+    })
+    .into_obj()
 }
 
 /// `elabExplicit`: `@f`: an identifier, projection or dotted identifier elaborated as an atom
@@ -3775,7 +3786,14 @@ fn ambiguous_candidate_info(
         );
         let kept: Vec<InfoTree> = all
             .iter()
-            .filter(|t| !matches!(t.view(), InfoTreeView::Node { i, .. } if matches!(i.view(), InfoView::OfChoiceResolutionInfo { .. })))
+            .filter(|t| {
+                let _ = t;
+                slean_version::if_else_ge_4_36!({
+                    !matches!(t.view(), InfoTreeView::Node { i, .. } if matches!(i.view(), InfoView::OfChoiceResolutionInfo { .. }))
+                } else {
+                    true
+                })
+            })
             .cloned()
             .collect();
         if kept.is_empty() {
@@ -5044,7 +5062,7 @@ pub fn elab_app_fn_id_throw_unknown_id_with_suggestions(
             .unbox()
             == Some(1);
         if !forbidden && m.ctx().auto_bound_implicit_context().get().is_some() {
-            let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+            let opts = slean_core::rt::compat::core_ctx_checked_options(m.inner().inner().ctx());
             let allowed = crate::options::get_bool_option(&opts, &name_of(&["autoImplicit"]), true);
             let relaxed =
                 crate::options::get_bool_option(&opts, &name_of(&["relaxedAutoImplicit"]), true);
@@ -5107,7 +5125,7 @@ pub fn find_deprecated_binder_name_q(
     binder_name: Name,
 ) -> Result<LOption<NamedArg>> {
     use lean_types::lean::core_m::StateApi as _;
-    let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+    let opts = slean_core::rt::compat::core_ctx_checked_options(m.inner().inner().ctx());
     if !crate::options::get_bool_option(&opts, &name_of(&["linter", "deprecated", "arg"]), true) {
         return Ok(LOption::none());
     }
@@ -5622,7 +5640,7 @@ pub fn resolve_dotted_ident_fn_go(
                     lean_calls::lean::private_name::private_to_user_name(decl_name),
                     id.clone(),
                 );
-                let opts = lean_calls::lean::core_m::checked_options(&core_ctx);
+                let opts = slean_core::rt::compat::core_ctx_checked_options(&core_ctx);
                 let candidates: Vec<Name> =
                     lean_calls::lean::resolve_name::resolve_name_resolve_global_name(
                         env,
@@ -6491,7 +6509,7 @@ pub fn resolve_global_name<'a, H: slean_core::rt::trace::TraceM<'a>>(
     let core = h.trace_core();
     let env = core.with_state(|s| s.env().clone());
     let core_ctx = core.ctx().clone();
-    let opts = lean_calls::lean::core_m::checked_options(&core_ctx);
+    let opts = slean_core::rt::compat::core_ctx_checked_options(&core_ctx);
     let res = lean_calls::lean::resolve_name::resolve_name_resolve_global_name(
         env.clone(),
         &opts,
@@ -6746,7 +6764,7 @@ fn named_args_not_applicable(
             use lean_types::lean::core_m::StateApi as _;
             s.env().clone()
         });
-        let opts = lean_calls::lean::core_m::checked_options(tm.inner().inner().ctx());
+        let opts = slean_core::rt::compat::core_ctx_checked_options(tm.inner().inner().ctx());
         if crate::options::get_bool_option(&opts, &name_of(&["linter", "deprecated", "arg"]), true)
         {
             let decl = lean_calls::lean::expr::const_name_bang(&head);
@@ -6925,7 +6943,7 @@ fn get_suggestions(
         lean_calls::lean::environment::inst_inhabited_persistent_env_extension_state::<Entry, St>(
             lean_types::init::prelude::Inhabited::<St>::from_obj(St::empty().into_obj()),
         );
-    let st = lean_calls::lean::environment::get_state_unsafe(
+    let st = slean_core::rt::compat::env_ext_get_state_unsafe(
         &inst,
         ext.to_env_extension(),
         env.clone(),

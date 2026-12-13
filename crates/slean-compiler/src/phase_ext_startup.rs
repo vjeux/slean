@@ -121,7 +121,7 @@ pub fn init_fn_impure_ext() -> Result<Obj, IoError> {
     >;
     let initial = pure_initial(DeclExtState::empty().into_obj());
     let replay = replay_fn_pap(Obj::boxed(0), Obj::boxed(PHASE_IMPURE as usize));
-    lean_calls::lean::environment::register_env_extension::<Obj>(
+    slean_core::rt::compat::register_env_extension::<Obj>(
         initial.into_obj(),
         lean_types::Option::some(replay.into_obj()),
         AsyncMode::sync(),
@@ -319,7 +319,7 @@ fn mk_ext(phase: Phase, name: Name, decl: bool) -> Result<Obj, IoError> {
     });
     let stats = stats_fn_pap(Obj::boxed(purity), Obj::boxed(0));
     let replay = replay_fn_pap(Obj::boxed(0), Obj::boxed(code as usize));
-    let core = PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
+    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
         name,
         mk_initial.into_obj(),
         add_imported.into_obj(),

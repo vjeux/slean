@@ -823,7 +823,7 @@ pub fn run(
         let ext: PersistentEnvExtension<Obj, Obj, Obj> =
             PersistentEnvExtension::from_obj(ri::LINTER_SETS_EXT.get().clone());
         let mode = ext.to_env_extension().async_mode().clone();
-        let state: Obj = lean_calls::lean::environment::get_state(
+        let state: Obj = slean_core::rt::compat::persistent_ext_get_state(
             lean_types::init::prelude::Inhabited::from_obj(inst.clone()),
             &ext,
             env.clone(),

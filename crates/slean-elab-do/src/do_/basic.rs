@@ -682,7 +682,7 @@ pub fn do_elem_cont_mk_bind_unless_pure(m: &mut DoElabM<'_>, dec: DoElemCont, e:
     let k = dec.k().clone();
     let e_result_ty = dec.result_type().clone();
     // The .ofBinderName below is mainly to interpret `__do_lift` binders as implementation details.
-    let decl_kind = lean_calls::lean::local_context::of_binder_name(&x);
+    let decl_kind = slean_core::rt::compat::local_decl_kind_of_binder_name(&x);
     let k_result_ty = mk_fresh_result_type_n(m, name_of(&["kResultTy"]))?;
     dm::with_local_decl(
         m,
@@ -741,7 +741,7 @@ pub fn do_elem_cont_continue_with_unit(m: &mut DoElabM<'_>, dec: DoElemCont) -> 
     let dec = do_elem_cont_ensure_unit(m, dec)?;
     let unit = mk_p_unit(m)?;
     let unit_unit = mk_p_unit_unit(m)?;
-    let kind = lean_calls::lean::local_context::of_binder_name(dec.result_name());
+    let kind = slean_core::rt::compat::local_decl_kind_of_binder_name(dec.result_name());
     let inner = dec.k().clone();
     map_let_decl_zeta(
         m,
@@ -1405,14 +1405,12 @@ pub(crate) fn with_duplicable_cont_r(
                 mk_let_fvars(m, &LArray::new().push(jp), body, true, false)
             } else {
                 let abs = abstract_m(m, body, &LArray::new().push(jp))?;
-                Ok(
-                    lean_calls::lean::meta::infer_type::instantiate_beta_rev_range(
-                        abs,
-                        &Nat::small(0),
-                        &Nat::small(1),
-                        &LArray::new().push(join_rhs),
-                    ),
-                )
+                Ok(slean_core::rt::compat::instantiate_beta_rev_range(
+                    abs,
+                    &Nat::small(0),
+                    &Nat::small(1),
+                    &LArray::new().push(join_rhs),
+                ))
             }
         },
     )

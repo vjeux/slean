@@ -708,13 +708,13 @@ fn run_body(
         let ext = pe();
         let mode = ext.to_env_extension().async_mode().clone();
         m.inner_mut().modify_env(move |env| {
-            lean_calls::lean::environment::add_entry(
+            slean_core::rt::compat::persistent_ext_add_entry(
                 ext,
                 env,
                 entry,
                 &mode,
                 Name::anonymous(),
-                lean_types::lean::environment::WriteLog::missing(),
+                lean_types::compat::write_log_missing(),
             )
         });
     };

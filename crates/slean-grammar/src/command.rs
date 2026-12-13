@@ -117,16 +117,22 @@ pub fn command_contract_decl_val() -> Parser {
                                     .get()
                                     .clone(),
                             ),
-                            lean_calls::lean::parser::basic::andthen(
-                                lean_calls::lean::parser::extra::many(
-                                    lean_calls::lean::parser::command::THROWS_CLAUSE
-                                        .get()
-                                        .clone(),
-                                ),
+                            slean_version::if_else_ge_4_36!({
+                                lean_calls::lean::parser::basic::andthen(
+                                    lean_calls::lean::parser::extra::many(
+                                        lean_calls::lean::parser::command::THROWS_CLAUSE
+                                            .get()
+                                            .clone(),
+                                    ),
+                                    lean_calls::lean::parser::basic::without_info(
+                                        lean_calls::lean::parser::command::DECL_VAL.get().clone(),
+                                    ),
+                                )
+                            } else {
                                 lean_calls::lean::parser::basic::without_info(
                                     lean_calls::lean::parser::command::DECL_VAL.get().clone(),
-                                ),
-                            ),
+                                )
+                            }),
                         ),
                     ),
                 ),
@@ -4014,7 +4020,11 @@ pub fn command_module_doc() -> Parser {
                 Nat::small(1024),
                 lean_calls::lean::parser::extra::pp_dedent(
                     &lean_calls::lean::parser::basic::andthen(
-                        lean_calls::lean::parser::term::doc_comment_open(LString::new("/-!")),
+                        slean_version::if_else_ge_4_36!({
+                            lean_calls::lean::parser::term::doc_comment_open(LString::new("/-!"))
+                        } else {
+                            lean_calls::lean::parser::basic::symbol(LString::new("/-!"))
+                        }),
                         lean_calls::lean::parser::basic::andthen(
                             lean_calls::lean::doc_string::parser::if_verso_module_docs(
                                 lean_calls::lean::parser::term::VERSO_COMMENT_BODY

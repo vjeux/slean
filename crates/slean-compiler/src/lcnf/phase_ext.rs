@@ -38,7 +38,7 @@ fn persistent_fp(ext: &Obj) -> Fp {
     let ext = ext
         .downcast::<environment::kinds::PersistentEnvExtension<Obj, Obj, Obj>>()
         .expect("a DeclExt or SigExt is a PersistentEnvExtension");
-    keyed::ext_fp(ext.to_env_extension().name())
+    keyed::ext_fp(&lean_types::compat::env_ext_name(ext.to_env_extension()))
 }
 
 /// `impureExt`'s recording key: the name of the `EnvExtension` it is.
@@ -48,7 +48,7 @@ fn impure_fp() -> Fp {
         .as_obj()
         .downcast::<environment::kinds::EnvExtension<Obj>>()
         .expect("impureExt is an EnvExtension");
-    keyed::ext_fp(ext.name())
+    keyed::ext_fp(&lean_types::compat::env_ext_name(&ext))
 }
 
 /// Whether `findExtEntry?` (Basic.lean) read the local state to find `decl_name`: the declaration
@@ -409,7 +409,7 @@ fn add_entry(ext: &Obj, env: LeanEnvironment, entry: Obj) -> LeanEnvironment {
         entry,
         &async_mode,
         Name::anonymous(),
-        environment::WriteLog::missing(),
+        lean_types::compat::write_log_missing(),
     )
 }
 
@@ -445,7 +445,7 @@ fn save_core(phase: Phase, env: LeanEnvironment, decl: Decl) -> LeanEnvironment 
                 &async_mode,
                 Name::anonymous(),
                 true,
-                environment::WriteLog::missing(),
+                lean_types::compat::write_log_missing(),
             );
             add_entry(IMPURE_SIG_EXT.get().as_obj(), env, sig.into_obj())
         }
@@ -742,7 +742,7 @@ pub fn get_local_impure_decls(m: &mut CoreM<'_>) -> CoreResult<lean_obj::LArray<
     use slean_core::rt::core_m::CoreOps as _;
     let e = environment::EnvExtension::<Obj>::from_obj(IMPURE_EXT.get().as_obj().clone());
     let inst = empty_state_inst();
-    let st = lean_calls::lean::environment::get_state_unsafe::<Obj>(
+    let st = slean_core::rt::compat::env_ext_get_state_unsafe::<Obj>(
         &inst,
         &e,
         m.env(),

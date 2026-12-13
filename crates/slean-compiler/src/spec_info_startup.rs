@@ -52,7 +52,7 @@ pub fn init_fn_spec_extension() -> Result<Obj, IoError> {
         replay_filter().into_obj(),
         add_entry_fn().into_obj(),
     );
-    let descr = SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
+    let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
         SPEC_EXTENSION.get().clone(),
         add_entry_fn().into_obj(),
         add_imported_fn().into_obj(),

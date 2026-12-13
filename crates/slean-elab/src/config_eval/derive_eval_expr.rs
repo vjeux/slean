@@ -441,13 +441,11 @@ fn meta_eval_instance_cmd(
     let module_name = lean_calls::lean::environment::get_module_idx_for_q(&env, &type_name)
         .get()
         .map(|idx| {
-            let names = lean_calls::lean::environment::header(&env)
-                .module_names()
-                .clone();
-            names
-                .get(idx.to_small().unwrap_or(usize::MAX))
-                .cloned()
-                .unwrap_or_else(Name::anonymous)
+            let header = lean_calls::lean::environment::header(&env);
+            lean_types::compat::env_header_module_name(
+                &header,
+                idx.to_small().unwrap_or(usize::MAX),
+            )
         });
     let type_id = Syntax::from_obj(
         lean_calls::init::meta::defs::mk_c_ident_from(type_ref, type_name.clone(), false)

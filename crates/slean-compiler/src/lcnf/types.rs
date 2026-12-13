@@ -829,7 +829,7 @@ fn with_options_meta<T>(
         .clone()
         .with_options(options)
         .with_max_rec_depth(Nat::small(max_rec_depth));
-    let ctx = ctx.with_to_cold(cold).with_option_flags(flags);
+    let ctx = lean_types::compat::core_ctx_with_option_flags(ctx.with_to_cold(cold), flags);
     let mut m2 = m.map_inner(|core| core.reborrow_with_ctx(&ctx));
     k(&mut m2)
 }
@@ -884,7 +884,7 @@ pub(crate) fn with_options_compiler<T>(
         .clone()
         .with_options(options)
         .with_max_rec_depth(Nat::small(max_rec_depth));
-    let ctx = ctx.with_to_cold(cold).with_option_flags(flags);
+    let ctx = lean_types::compat::core_ctx_with_option_flags(ctx.with_to_cold(cold), flags);
     let mut m2 = m.map_inner(|core| core.reborrow_with_ctx(&ctx));
     k(&mut m2)
 }

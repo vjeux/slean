@@ -463,7 +463,7 @@ pub fn elab_binder_views_loop(
     register_failed_to_infer_binder_type_info(m, r#type.clone(), binder_view.clone())?;
     if binder_view.bi() == lean_types::lean::expr::BinderInfo::InstImplicit {
         let core = m.inner().inner();
-        let opts = lean_calls::lean::core_m::checked_options(core.ctx());
+        let opts = slean_core::rt::compat::core_ctx_checked_options(core.ctx());
         let decl = lean_calls::lean::elab::binders::CHECK_BINDER_ANNOTATIONS.get();
         use lean_types::lean::data::options::OptionApi as _;
         if crate::options::get_bool_option(&opts, decl.name(), decl.def_value().get()) {
@@ -489,7 +489,7 @@ pub fn elab_binder_views_loop(
         }
     }
     let id = lean_calls::init::prelude::get_id(binder_view.id());
-    let kind = lean_calls::lean::local_context::of_binder_name(&id);
+    let kind = slean_core::rt::compat::local_decl_kind_of_binder_name(&id);
     let (bv, views2, k2, i2, fvars2) = (binder_view.clone(), binder_views, k, i, fvars);
     let cont = Closure::from_monadic_fn_local::<TermFamily>(1, move |m, args| {
         let fvar = Expr::cast_ref(&args[0]).clone();
@@ -670,7 +670,7 @@ pub fn fun_binders_elab_fun_binder_views(
             let fvars = s.fvars().clone().push(fvar.clone());
             let s = s.with_fvars(fvars);
             let id = lean_calls::init::prelude::get_id(binder_view.id());
-            let kind = lean_calls::lean::local_context::of_binder_name(&id);
+            let kind = slean_core::rt::compat::local_decl_kind_of_binder_name(&id);
             let lctx = lean_calls::lean::local_context::mk_local_decl(
                 s.lctx().clone(),
                 fvar_id.clone(),
@@ -921,7 +921,7 @@ pub fn elab_let_decl_aux(
         r.snd().snd().clone(),
     );
     let id_name = lean_calls::init::prelude::get_id(&id);
-    let kind = lean_calls::lean::local_context::of_binder_name(&id_name);
+    let kind = slean_core::rt::compat::local_decl_kind_of_binder_name(&id_name);
     let (n1, t1, v1) = (id_name.clone(), r#type.clone(), val.clone());
     slean_core::rt::trace::trace(m, ELAB_LET_DECL.get(), move || {
         MessageData::compose(

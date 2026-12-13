@@ -611,7 +611,7 @@ pub fn with_pattern_vars_loop(
         Name::anonymous(),
     )?;
     let n = lean_calls::init::prelude::get_id(&p);
-    let kind = lean_calls::lean::local_context::of_binder_name(&n);
+    let kind = slean_core::rt::compat::local_decl_kind_of_binder_name(&n);
     with_local_decl_t(
         m,
         n,
@@ -1448,8 +1448,8 @@ fn with_in_pattern<T>(m: &mut TermM<'_>, x: impl FnOnce(&mut TermM<'_>) -> Resul
     static IN_PATTERN: LeanLazy<Name> = LeanLazy::new(|| name_of(&["_inPattern"]));
     let core = m.inner().inner();
     let options = core.options().clone();
-    let options = if core.ctx().is_recording_deps() {
-        lean_calls::lean::core_m::report_violation(options)
+    let options = if lean_types::compat::core_ctx_is_recording_deps(core.ctx()) {
+        slean_core::rt::compat::report_violation(options)
     } else {
         lean_calls::lean::data::options::set_bool(options, IN_PATTERN.get().clone(), true)
     };
@@ -1466,7 +1466,7 @@ fn with_in_pattern<T>(m: &mut TermM<'_>, x: impl FnOnce(&mut TermM<'_>) -> Resul
     let cold = slean_core::rt::core_m::copy_of(ctx.to_cold())
         .with_options(options)
         .with_max_rec_depth(Nat::small(max_rec_depth));
-    let cctx = ctx.with_to_cold(cold).with_option_flags(flags);
+    let cctx = lean_types::compat::core_ctx_with_option_flags(ctx.with_to_cold(cold), flags);
     m.with_inner(|meta| meta.map_inner(|c| c.rebind(&cctx)), |m| x(m))
 }
 
@@ -1482,7 +1482,7 @@ fn with_erased_fvars<T>(
     let ctx = m.inner().ctx().clone();
     let mut lctx = ctx.lctx().clone();
     for id in fvar_ids.iter() {
-        lctx = lean_calls::lean::local_context::erase(lctx, id);
+        lctx = slean_core::rt::compat::local_context_erase(lctx, id);
     }
     let insts: Vec<_> = ctx
         .local_instances()
@@ -1555,7 +1555,7 @@ fn unpack_core(
                 m.inner_mut().inner_mut(),
                 d,
             )?;
-            let kind = lean_calls::lean::local_context::of_binder_name(&n);
+            let kind = slean_core::rt::compat::local_decl_kind_of_binder_name(&n);
             with_local_decl_t(
                 m,
                 n,
@@ -1648,7 +1648,7 @@ pub fn with_to_clear(
                 }
             }
             if !any {
-                lctx = lean_calls::lean::local_context::erase(lctx, fvar_id);
+                lctx = slean_core::rt::compat::local_context_erase(lctx, fvar_id);
                 let kept: Vec<_> = local_insts
                     .iter()
                     .filter(|li| {

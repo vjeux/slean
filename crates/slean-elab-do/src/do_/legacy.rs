@@ -1240,7 +1240,7 @@ fn term_or_else<T>(
             {
                 Err(ex)
             } else {
-                lean_calls::lean::meta::basic::restore(m.inner_mut(), s)?;
+                slean_core::rt::compat::meta_saved_state_restore(m.inner_mut(), s)?;
                 y(m)
             }
         }

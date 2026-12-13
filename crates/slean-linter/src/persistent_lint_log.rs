@@ -27,7 +27,10 @@ fn all_module_entries<T: Value>(env: &LeanEnvironment, ext: &Obj) -> LArray<Prod
     // The state's `Inhabited` instance, as compiled `getAllLints` passes it: `#[]`.
     let inst = || Inhabited::<Obj>::from_obj(LArray::<Obj>::new().into_obj());
     let mut out = Vec::new();
-    for (i, m) in header.module_names().iter().enumerate() {
+    for (i, m) in lean_types::compat::env_header_module_names(&header)
+        .iter()
+        .enumerate()
+    {
         // `OLeanLevel.server`.
         let entries =
             lean_calls::lean::environment::get_module_entries(inst(), &ext, env, &Nat::small(i), 1);
@@ -105,13 +108,13 @@ pub fn record_lints(
                 m.file_name().clone(),
             );
             let mode = ext.to_env_extension().async_mode().clone();
-            env = lean_calls::lean::environment::add_entry(
+            env = slean_core::rt::compat::persistent_ext_add_entry(
                 ext.clone(),
                 env,
                 entry,
                 &mode,
                 Name::anonymous(),
-                lean_types::lean::environment::WriteLog::missing(),
+                lean_types::compat::write_log_missing(),
             );
         }
     }
@@ -127,7 +130,7 @@ pub fn log_code_quality_entry(
 ) -> Obj {
     use lean_types::lean::environment::{
         EnvExtensionApi as _, MonadEnvApi as _, PersistentEnvExtension,
-        PersistentEnvExtensionApi as _, WriteLog, WriteLogApi as _,
+        PersistentEnvExtensionApi as _,
     };
     use lean_types::lean::linter::persistent_lint_log::CodeQualityLogEntryApi as _;
     let entry = CodeQualityLogEntry::mk(lean_types::Option::none(), e);
@@ -142,7 +145,7 @@ pub fn log_code_quality_entry(
             caps[0].clone(),
             &mode,
             Name::anonymous(),
-            WriteLog::missing(),
+            lean_types::compat::write_log_missing(),
         )
         .into_obj()
     });
@@ -221,7 +224,7 @@ fn log_ext_descr(
         use lean_types::init::data::format::basic::{Format, FormatApi as _};
         Format::nil().into_obj()
     });
-    let core = PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
+    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
         decl_name,
         mk_initial.into_obj(),
         add_imported.into_obj(),

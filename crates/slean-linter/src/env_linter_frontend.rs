@@ -66,8 +66,7 @@ pub fn get_decls_in_package(m: &mut CoreM<'_>, pkg: &Name) -> Vec<Name> {
     let env = env(m);
     let init = decls_in_curr_module(&env);
     let header = lean_calls::lean::environment::header(&env);
-    let modules: Vec<bool> = header
-        .module_names()
+    let modules: Vec<bool> = lean_types::compat::env_header_module_names(&header)
         .iter()
         .map(|n| lean_calls::lean::data::name::is_prefix_of(pkg, n))
         .collect();
@@ -857,7 +856,7 @@ pub mod basic_startup {
             .fold(Name::anonymous(), |p, s| {
                 Name::str(p, lean_obj::LString::new(s))
             });
-        let descr = SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
+        let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
             name,
             add_entry_fn.into_obj(),
             add_imported_fn.into_obj(),
@@ -1002,8 +1001,7 @@ pub mod builtin_env_linter_attr {
     fn add(c: &mut CoreM<'_>, decl: Name, stx: Syntax, kind: AttributeKind) -> R<()> {
         use lean_types::lean::core_m::StateApi as _;
         use lean_types::lean::environment::{
-            EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _, WriteLog,
-            WriteLogApi as _,
+            EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _,
         };
         if kind != AttributeKind::Global {
             return throw_core(
@@ -1133,7 +1131,7 @@ pub mod builtin_env_linter_attr {
                 entry,
                 &mode,
                 Name::anonymous(),
-                WriteLog::missing(),
+                lean_types::compat::write_log_missing(),
             )
         });
         Ok(())

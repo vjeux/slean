@@ -37,7 +37,21 @@ const MACROS: [(&str, &str, bool); 6] = [
     lean_src = "Lean/Elab/ErrorExplanation.lean:20"
 )]
 pub fn error_description_widget() -> lean_obj::Obj {
-    slean_env::gen_constants::c_l_lean_errordescriptionwidget()
+    slean_version::if_else_ge_4_36!({
+        slean_env::gen_constants::c_l_lean_errordescriptionwidget()
+    } else {
+        {
+            static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+                let js = lean_obj::Value::into_obj(lean_obj::LString::new(
+                    "\nimport { createElement } from 'react';\n\nexport default function ({ code, explanationUrl }) {\n  const sansText = { fontFamily: 'var(--vscode-font-family)' }\n\n  const codeSpan = createElement('span', {}, [\n    createElement('span', { style: sansText }, 'Error code: '), code])\n  const brSpan = createElement('span', {}, '\\n')\n  const linkSpan = createElement('span', { style: sansText },\n    createElement('a', { href: explanationUrl, target: '_blank', rel: 'noreferrer noopener' },\n      'View explanation'))\n\n  const all = createElement('div', { style: { marginTop: '1em' } }, [codeSpan, brSpan, linkSpan])\n  return all\n}",
+                ));
+                lean_obj::Obj::new_ctor(0, [js], 8)
+                    .u64(0, 14043757810349425459u64)
+                    .finish()
+            });
+            V.get().clone()
+        }
+    })
 }
 
 /// `expandNamedErrorMacro stx`: ``(Lean.<fn> $[$ref]? $(quote id.getId) m! $msg)`` for an
@@ -449,7 +463,7 @@ pub fn elab_register_error_explanation(
         .finish();
         let entry = lean_obj::Obj::new_ctor(0, [n.into_obj(), explanation], 0).finish();
         m.state().update(|s| {
-            let env = lean_calls::lean::environment::add_entry::<
+            let env = slean_core::rt::compat::persistent_ext_add_entry::<
                 lean_obj::Obj,
                 lean_obj::Obj,
                 lean_obj::Obj,
@@ -459,7 +473,7 @@ pub fn elab_register_error_explanation(
                 entry.clone(),
                 &lean_types::lean::environment::AsyncMode::from_obj(async_mode.clone()),
                 Name::anonymous(),
-                lean_types::lean::environment::WriteLog::missing(),
+                lean_types::compat::write_log_missing(),
             );
             s.with_env(env)
         });

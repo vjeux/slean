@@ -377,9 +377,7 @@ pub mod entries {
     /// `saveSpecEntries decls`: the SCC's specialization entries, recorded (and traced) for the
     /// declarations with a parameter that causes specialization.
     pub fn save_spec_entries(m: &mut CompilerM<'_>, decls: LArray<Decl>) -> Res<()> {
-        use lean_types::lean::environment::{
-            EnvExtensionApi, PersistentEnvExtensionApi, WriteLogApi,
-        };
+        use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
         let n = decls.len();
         let already: LArray<lean_types::Boxed<bool>> =
             (0..n).map(|_| lean_types::Boxed::new(false)).collect();
@@ -404,13 +402,13 @@ pub mod entries {
             let async_mode = ext.to_env_extension().async_mode().clone();
             let entry = entry.clone();
             m.inner_mut().modify_env(|env| {
-                lean_calls::lean::environment::add_entry(
+                slean_core::rt::compat::persistent_ext_add_entry(
                     ext,
                     env,
                     entry,
                     &async_mode,
                     Name::anonymous(),
-                    lean_types::lean::environment::WriteLog::missing(),
+                    lean_types::compat::write_log_missing(),
                 )
             });
         }

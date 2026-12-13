@@ -122,7 +122,7 @@ pub(crate) fn decl_set_contains(env: &LeanEnvironment, e: &EnvExtension<Obj>, n:
         )
         .into_obj(),
     );
-    let st = lean_calls::lean::environment::get_state_unsafe::<Obj>(
+    let st = slean_core::rt::compat::env_ext_get_state_unsafe::<Obj>(
         &inst,
         e,
         env.clone(),
@@ -142,7 +142,7 @@ pub(crate) fn env_ext_modify_state(
     e: &EnvExtension<Obj>,
     f: Closure,
 ) -> LeanEnvironment {
-    let env = if e.log_writes() {
+    let env = if lean_types::compat::env_ext_log_writes(e) {
         panic_unlogged_write(e.clone(), &env)
     } else {
         env

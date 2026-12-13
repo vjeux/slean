@@ -177,9 +177,13 @@ pub fn command_comment_body() -> Parser {
 /// versoCommentBodyFn }`, where `info` is `Doc.Parser.documentInfo` collecting
 /// `Doc.parseFailureKind` too (compiled Lean's lambda over documentInfo's collectKinds).
 pub fn command_verso_comment_body() -> Parser {
-    let doc = lean_calls::lean::doc_string::parser::DOCUMENT_INFO
-        .get()
-        .clone();
+    let doc = slean_version::if_else_ge_4_36!({
+        lean_calls::lean::doc_string::parser::DOCUMENT_INFO
+            .get()
+            .clone()
+    } else {
+        slean_parser::safe::doc_parser_rest::document_info()
+    });
     let info = ParserInfo::mk(
         doc.collect_tokens().clone(),
         paps::verso_comment_body_lam_0(doc.collect_kinds().clone()).into_obj(),
@@ -231,13 +235,15 @@ pub mod aux_lams {
     ) -> lean_obj::Obj {
         use lean_obj::Value as _;
         let s = lean_obj::closure::Closure::from_obj(collect_kinds).apply1(x);
-        lean_calls::lean::parser::types::insert(
-            lean_obj::Value::from_obj(s),
+        let parse_failure = slean_version::if_else_ge_4_36!({
             lean_calls::lean::doc_string::syntax::PARSE_FAILURE_KIND
                 .get()
-                .clone(),
-        )
-        .into_obj()
+                .clone()
+        } else {
+            slean_core::rt::names::name(&["Lean", "Doc", "parseFailure"])
+        });
+        lean_calls::lean::parser::types::insert(lean_obj::Value::from_obj(s), parse_failure)
+            .into_obj()
     }
 }
 

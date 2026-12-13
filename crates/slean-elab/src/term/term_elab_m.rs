@@ -252,7 +252,7 @@ pub fn save_context(m: &mut TermM<'_>) -> TermResult<SavedContext> {
     let ctx = m.ctx().clone();
     let cold = m.inner().inner().ctx().to_cold().clone();
     // `getOptions`: the options, checked against reads inside a recording computation.
-    let options = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+    let options = slean_core::rt::compat::core_ctx_checked_options(m.inner().inner().ctx());
     let level_names = m.with_state(|s| s.level_names().clone());
     Ok(SavedContext::mk(
         ctx.decl_name_q().clone(),
@@ -552,13 +552,13 @@ pub(crate) fn with_saved_context_r<T>(
     // `ctx.setOptions savedCtx.options` with `openDecls := savedCtx.openDecls`.
     let core = m.inner().inner().ctx().clone();
     let options = saved_ctx.options().clone();
-    let flags = lean_calls::lean::core_m::of_options(&options);
+    let flags = slean_core::rt::imports::option_flags_of_options(&options);
     let cold = core
         .to_cold()
         .clone()
         .with_options(options)
         .with_open_decls(saved_ctx.open_decls().clone());
-    let core = core.with_to_cold(cold).with_option_flags(flags);
+    let core = lean_types::compat::core_ctx_with_option_flags(core.with_to_cold(cold), flags);
     let level_names = saved_ctx.level_names().clone();
     m.with_ctx(&term_ctx, |m| {
         with_core_ctx(m, &core, |m| with_level_names_r(m, level_names, x))
@@ -657,7 +657,7 @@ fn lift_level_m<A: lean_obj::Value>(
         .is_some_and(|c| c.auto_implicit_enabled());
     let core_ctx = m.inner().inner().ctx().clone();
     let lvl_ctx = Context::mk(
-        lean_calls::lean::core_m::checked_options(&core_ctx),
+        slean_core::rt::compat::core_ctx_checked_options(&core_ctx),
         core_ctx.r#ref().clone(),
         auto_bound,
     );
@@ -1042,7 +1042,7 @@ pub fn mk_tactic_mvar(
 ) -> TermResult<Expr> {
     use lean_types::lean::elab::term::term_elab_m::{SyntheticMVarKind, SyntheticMVarKindApi};
     use lean_types::lean::metavar_context::MetavarKind;
-    let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+    let opts = slean_core::rt::compat::core_ctx_checked_options(m.inner().inner().ctx());
     if crate::options::get_bool_option(&opts, DEBUG_BY_AS_SORRY.get(), false)
         && lean_calls::lean::meta::infer_type::is_prop(m.inner_mut(), r#type.clone())?
     {
@@ -2278,7 +2278,7 @@ pub fn without_macro_stack_at_err(m: &mut TermM<'_>, x: Obj) -> TermResult<Obj> 
         PP_MACRO_STACK.get().clone(),
         false,
     );
-    let core_ctx = lean_calls::lean::core_m::set_options(core_ctx, opts);
+    let core_ctx = slean_core::rt::compat::core_ctx_set_options(core_ctx, opts);
     with_core_ctx(m, &core_ctx, |m| run(m, &x))
 }
 
@@ -2616,7 +2616,7 @@ pub fn saved_state_restore(
         .inner()
         .inner()
         .with_state(|st| (st.trace_state().clone(), st.info_state().clone()));
-    lean_calls::lean::meta::basic::restore(m.inner_mut(), s.meta().clone())?;
+    slean_core::rt::compat::meta_saved_state_restore(m.inner_mut(), s.meta().clone())?;
     m.state().set(s.elab().clone());
     m.inner_mut()
         .inner_mut()
@@ -3339,7 +3339,7 @@ pub fn with_auto_bound_implicit(m: &mut TermM<'_>, k: Obj) -> TermResult<Obj> {
     use lean_types::lean::elab::auto_bound::{
         AutoBoundImplicitContext, AutoBoundImplicitContextApi,
     };
-    let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+    let opts = slean_core::rt::compat::core_ctx_checked_options(m.inner().inner().ctx());
     let enabled = crate::options::get_bool_option(&opts, AUTO_IMPLICIT.get(), true);
     let empty = lean_calls::lean::data::persistent_array::empty::<Expr>().into_obj();
     let init_ctx = AutoBoundImplicitContext::mk(enabled, empty);
@@ -4211,7 +4211,7 @@ pub fn apply_attributes_core(
 ) -> TermResult<()> {
     use lean_obj::closure::Closure;
     use lean_types::monad::TermFamily;
-    let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+    let opts = slean_core::rt::compat::core_ctx_checked_options(m.inner().inner().ctx());
     let anonymous = <Name as lean_types::init::prelude::NameApi>::anonymous();
     let is_anonymous =
         lean_containers::name::quick_cmp(&decl_name, &anonymous) == std::cmp::Ordering::Equal;
@@ -5462,7 +5462,7 @@ pub fn add_error_context(
     let r = crate::util::get_better_ref(&r, &macro_stack);
     let msg = add_message_context_full(m.inner_mut(), msg);
     // `addMacroStack` reads `getOptions`.
-    let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+    let opts = slean_core::rt::compat::core_ctx_checked_options(m.inner().inner().ctx());
     let msg = crate::util::add_macro_stack_msg(&opts, msg, &macro_stack);
     Ok((r, msg))
 }
@@ -5614,7 +5614,7 @@ impl crate::util::MacroLiftM for TermM<'_> {
         self.inner().inner().with_state(|s| s.env().clone())
     }
     fn macro_options(&mut self) -> lean_types::lean::data::options::Options {
-        lean_calls::lean::core_m::checked_options(self.inner().inner().ctx())
+        slean_core::rt::compat::core_ctx_checked_options(self.inner().inner().ctx())
     }
     fn macro_curr_namespace(&mut self) -> Name {
         self.inner()
@@ -6116,7 +6116,7 @@ pub fn is_inaccessible_private_name(m: &mut TermM<'_>, n: &Name) -> TermResult<b
         return Ok(false);
     }
     let env = m.inner().inner().with_state(|s| s.env().clone());
-    let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+    let opts = slean_core::rt::compat::core_ctx_checked_options(m.inner().inner().ctx());
     let exporting = env.is_exporting();
     let private_in_public = slean_core::rt::options::get_bool(
         &opts,
@@ -6850,7 +6850,7 @@ pub fn with_restore_or_save_full<A: Clone>(
         let (a, core_saved) = match &reusable {
             Some((val, state)) => {
                 use lean_types::init::prelude::InhabitedApi as _;
-                if m.inner().inner().ctx().is_recording_deps() {
+                if lean_types::compat::core_ctx_is_recording_deps(m.inner().inner().ctx()) {
                     let _: lean_obj::Nat = lean_calls::init::prelude::panic_core(
                         &lean_types::init::prelude::Inhabited::mk(lean_obj::Nat::small(0)),
                         LString::new(

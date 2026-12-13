@@ -708,8 +708,11 @@ pub fn run_frontend(
         let s = args.next().expect("the snapshot");
         let s = CommandParsedSnapshot::cast_ref(&s);
         let r: CommandResultSnapshot = task_get(s.elab_snap().result_snap());
-        for t in r.code_quality_entry_tasks().iter() {
-            acc = acc.push(t.clone().into_obj());
+        let _ = &r;
+        slean_version::if_ge_4_36! {
+            for t in r.code_quality_entry_tasks().iter() {
+                acc = acc.push(t.clone().into_obj());
+            }
         }
         acc.into_obj()
     });
@@ -736,14 +739,14 @@ pub fn run_frontend(
         let ext: lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj> =
             Value::from_obj(code_quality::CODE_QUALITY_LOG_EXT.get().clone());
         let async_mode = ext.to_env_extension().async_mode().clone();
-        env = lean_calls::lean::environment::persistent_env_extension_modify_state(
+        env = slean_core::rt::compat::persistent_ext_modify_state(
             ext,
             env,
             f.into_obj(),
             &async_mode,
             Name::anonymous(),
             true,
-            lean_types::lean::environment::WriteLog::missing(),
+            lean_types::compat::write_log_missing(),
         );
     }
     // Saves `snapToSave` wrapped with the init-mod indices used on load, and the `.deps` helper.
@@ -993,7 +996,11 @@ pub fn frontend_elab_command_at_frontend(
     stx: Syntax,
 ) -> Result<(), IoError> {
     run_command_elab(m, |cm| {
-        lean_calls::lean::elab::command::elab_command_top_level(cm, stx).map(drop)
+        slean_version::if_else_ge_4_36!({
+            lean_calls::lean::elab::command::elab_command_top_level(cm, stx).map(drop)
+        } else {
+            lean_calls::lean::elab::command::elab_command_top_level(cm, stx, LArray::new()).map(drop)
+        })
     })
 }
 

@@ -1805,7 +1805,7 @@ fn run_tactic_core(
     // Exit the exporting context when entering a proof.
     let is_no_longer_exporting = was_exporting
         && {
-            let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+            let opts = slean_core::rt::compat::core_ctx_checked_options(m.inner().inner().ctx());
             let decl = lean_calls::lean::elab::synthetic_m_vars::PROOFS_IN_PUBLIC.get();
             !crate::options::get_bool_option(&opts, decl.name(), decl.def_value().get())
         }

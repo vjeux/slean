@@ -1098,7 +1098,7 @@ pub fn quote_syntax(m: &mut TermM<'_>, stx: &Syntax) -> R<Syntax> {
             ..
         } => {
             let (raw_val, val, preresolved) = (raw_val.clone(), val.clone(), preresolved.clone());
-            let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+            let opts = slean_core::rt::compat::core_ctx_checked_options(m.inner().inner().ctx());
             let hygiene = slean_core::rt::options::get_bool(&opts, &name(&["hygiene"]), true);
             let q = quot_of(m);
             let syntax_ident = || {

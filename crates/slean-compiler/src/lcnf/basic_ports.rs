@@ -2114,12 +2114,17 @@ pub mod entries {
                 .as_str()
                 .to_string()
         };
+        let max_objs = slean_version::if_else_ge_4_36!({
+            big(rt::MAX_CTOR_NUM_OBJS.get())
+        } else {
+            255u128
+        });
         let problem = if big(info.cidx()) > big(rt::MAX_CTOR_TAG.get()) && is_ref {
             Some(format!(
                 "tag for constructor '{}' is too big, this is a limitation of the current runtime",
                 name()
             ))
-        } else if big(info.size()) > big(rt::MAX_CTOR_NUM_OBJS.get()) {
+        } else if big(info.size()) > max_objs {
             Some(format!(
                 "constructor '{}' has too many object fields",
                 name()

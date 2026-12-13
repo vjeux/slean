@@ -264,7 +264,7 @@ pub fn linter_sets_of(env: lean_types::lean::environment::LeanEnvironment) -> le
     let ext: PersistentEnvExtension<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj> =
         PersistentEnvExtension::from_obj(LINTER_SETS_EXT.get().clone());
     let mode = ext.to_env_extension().async_mode().clone();
-    let state: lean_obj::Obj = lean_calls::lean::environment::get_state(
+    let state: lean_obj::Obj = slean_core::rt::compat::persistent_ext_get_state(
         lean_types::init::prelude::Inhabited::from_obj(
             INST_INHABITED_LINTER_SETS_STATE_DEFAULT.get().clone(),
         ),

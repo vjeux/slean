@@ -338,7 +338,7 @@ pub fn term_add_error_message_context(
     let stack = m.ctx().macro_stack().clone();
     let r = crate::util::get_better_ref(&r, &stack);
     let msg = m.inner_mut().add_message_context(msg)?;
-    let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+    let opts = slean_core::rt::compat::core_ctx_checked_options(m.inner().inner().ctx());
     Ok((r, crate::util::add_macro_stack_msg(&opts, msg, &stack)))
 }
 
@@ -919,7 +919,8 @@ pub fn elab_debug_assert(
                     return Err(crate::exception::unsupported_syntax_exception());
                 }
                 let body = get_arg(&stx, &Nat::from_u64(3));
-                let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+                let opts =
+                    slean_core::rt::compat::core_ctx_checked_options(m.inner().inner().ctx());
                 if !crate::options::get_bool_option(&opts, &name_of(&["debugAssertions"]), false) {
                     return Ok(body);
                 }

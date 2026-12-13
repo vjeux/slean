@@ -31,6 +31,7 @@ pub mod command_core;
 pub mod command_instances;
 pub mod command_linters;
 pub mod command_startup;
+pub mod compat_entries;
 pub mod config;
 pub mod config_eval;
 pub mod decl_checks;

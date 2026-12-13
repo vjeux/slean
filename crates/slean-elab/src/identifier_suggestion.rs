@@ -15,7 +15,7 @@ use lean_types::lean::environment::{
     OLeanEntriesApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _,
     PersistentEnvExtensionDescr, PersistentEnvExtensionDescrApi as _,
     PersistentEnvExtensionDescrCore, PersistentEnvExtensionDescrCoreApi as _,
-    PersistentEnvExtensionStateApi as _, WriteLog, WriteLogApi as _,
+    PersistentEnvExtensionStateApi as _,
 };
 use lean_types::lean::exception::Exception;
 use lean_types::monad::CoreM;
@@ -146,7 +146,7 @@ pub fn add_imported(empty: Obj, _arrays: &Obj, _ctx: &Obj) -> Obj {
 fn register(ext_name: Name, add_entry: Closure) -> Result<Ext, IoError> {
     // `{}`: an empty tree map, a leaf.
     let empty = Table::empty().into_obj();
-    let core = PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
+    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
         ext_name,
         mk_initial_pap(empty.clone()).into_obj(),
         add_imported_pap(empty).into_obj(),
@@ -341,13 +341,13 @@ pub fn add(
         let mode = ext.to_env_extension().async_mode().clone();
         let entry = entry.clone();
         m.modify_env(|env| {
-            lean_calls::lean::environment::add_entry(
+            slean_core::rt::compat::persistent_ext_add_entry(
                 ext.clone(),
                 env,
                 entry,
                 &mode,
                 Name::anonymous(),
-                WriteLog::missing(),
+                lean_types::compat::write_log_missing(),
             )
         });
     }
@@ -365,7 +365,7 @@ fn lookup(env: &LeanEnvironment, ext: &Obj, key: &Name) -> NameSet {
         Entry,
         Table,
     >(Inhabited::<Table>::from_obj(Table::empty().into_obj()));
-    let st = lean_calls::lean::environment::get_state_unsafe(
+    let st = slean_core::rt::compat::env_ext_get_state_unsafe(
         &inst,
         ext.to_env_extension(),
         env.clone(),

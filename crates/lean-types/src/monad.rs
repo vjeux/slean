@@ -444,14 +444,23 @@ slean_version::if_ge_4_36! {
     pub struct PolyFamily;
     pub struct NormFamily;
 }
-/// `ReifyM := ReaderT Context (StateRefT State Grind.GrindM)` (`Lean/Meta/Tactic/BVDecide/Reflect/Basic.lean`,
-/// kernel-perf track): the state's caches are keyed by pointer, so it is restored.
-pub type ReifyM<'a> = Layer<
-    'a,
-    meta::tactic::bv_decide::reflect::basic::Context,
-    meta::tactic::bv_decide::reflect::basic::State,
-    GrindM<'a>,
->;
+/// `ReifyM`: `ReaderT Context (StateRefT State Grind.GrindM)` in >= v4.36,
+/// `ReaderT Context (StateRefT State Sym.SymM)` in <= v4.35 (spec 036 FR4).
+slean_version::if_else_ge_4_36!({
+    pub type ReifyM<'a> = Layer<
+        'a,
+        meta::tactic::bv_decide::reflect::basic::Context,
+        meta::tactic::bv_decide::reflect::basic::State,
+        GrindM<'a>,
+    >;
+} else {
+    pub type ReifyM<'a> = Layer<
+        'a,
+        meta::tactic::bv_decide::reflect::basic::Context,
+        meta::tactic::bv_decide::reflect::basic::State,
+        SymM<'a>,
+    >;
+});
 /// `LemmaM := StateRefT LemmaState ReifyM` (same file): pointer-keyed caches, restored.
 pub type LemmaM<'a> =
     StateLayer<'a, meta::tactic::bv_decide::reflect::basic::LemmaState, ReifyM<'a>>;

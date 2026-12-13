@@ -11,9 +11,7 @@ use lean_obj::{LArray, Obj};
 use lean_obj::{LString, LeanStatic, Value};
 use lean_types::init::prelude::{Name, Syntax, TSyntax};
 use lean_types::lean::environment::PersistentEnvExtension;
-use lean_types::lean::environment::{
-    EnvExtensionApi, LeanEnvironment, PersistentEnvExtensionApi, WriteLog, WriteLogApi,
-};
+use lean_types::lean::environment::{EnvExtensionApi, LeanEnvironment, PersistentEnvExtensionApi};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::message::MessageData;
@@ -46,7 +44,11 @@ fn doc_comment_markdown(c: &mut CommandM<'_>, doc: TSyntax) -> MetaResult<LStrin
     let Some(blocks) = parsed.get() else {
         return Ok(LString::new(""));
     };
-    let blocks = lean_calls::lean::doc_string::syntax::get_verso_blocks(blocks);
+    let blocks = slean_version::if_else_ge_4_36!({
+        lean_calls::lean::doc_string::syntax::get_verso_blocks(blocks)
+    } else {
+        lean_calls::init::prelude::get_args(Syntax::cast_ref(blocks.as_obj())).into_obj()
+    });
     let act = exec_for_module(Obj::boxed(0), elab_blocks(blocks).into_obj(), Obj::boxed(0));
     let r: lean_types::Prod<lean_types::Prod<Obj, Obj>, Obj> =
         lean_calls::lean::elab::command::lift_term_elab_m(c, act.into_obj())?;
@@ -79,13 +81,13 @@ fn add_entry<A: Value, B: Value, S: Value>(
     let mode = ext.to_env_extension().async_mode().clone();
     c.state().update(|s| {
         let e = s.env().clone();
-        s.with_env(lean_calls::lean::environment::add_entry(
+        s.with_env(slean_core::rt::compat::persistent_ext_add_entry(
             ext.clone(),
             e,
             b,
             &mode,
             crate::names::anonymous(),
-            WriteLog::missing(),
+            lean_types::compat::write_log_missing(),
         ))
     });
 }
@@ -217,7 +219,7 @@ fn entries_by_module<A: Value, B: Value, S: Value>(
     let inst = lean_calls::lean::environment::inst_inhabited_persistent_env_extension_state::<A, S>(
         dflt(),
     );
-    let st = lean_calls::lean::environment::get_state_unsafe(
+    let st = slean_core::rt::compat::env_ext_get_state_unsafe(
         &inst,
         ext.to_env_extension(),
         env.clone(),
@@ -226,7 +228,7 @@ fn entries_by_module<A: Value, B: Value, S: Value>(
         false,
     );
     let mut all: Vec<LArray<A>> = st.imported_entries().iter().cloned().collect();
-    let s = lean_calls::lean::environment::get_state(
+    let s = slean_core::rt::compat::persistent_ext_get_state(
         dflt(),
         ext,
         env.clone(),
@@ -257,8 +259,7 @@ fn tactic_category(env: &LeanEnvironment) -> Option<ParserCategory> {
             .clone()
             .into_obj(),
     );
-    let st =
-        lean_calls::lean::scoped_env_extension::get_state(&dflt, ext, env.clone(), &mode, false);
+    let st = slean_core::rt::compat::scoped_ext_get_state(&dflt, ext, env.clone(), &mode, false);
     let tactic = lean_calls::init::prelude::mk_str1(LString::new("tactic"));
     st.categories().find(&tactic).cloned()
 }

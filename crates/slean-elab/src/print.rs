@@ -857,16 +857,13 @@ pub fn mk_rule_msg(
                 of_expr(&lhs),
                 indent_d(MessageData::compose(s("==> "), of_expr(&rhs))),
             );
-            let recording = {
-                use lean_types::lean::core_m::ContextApi as _;
-                meta.inner().ctx().is_recording_deps()
-            };
+            let recording = lean_types::compat::core_ctx_is_recording_deps(meta.inner().ctx());
             let pp_proofs = name(&["pp", "proofs"]);
             slean_meta::synth_instance::with_options_unrestricted_meta(
                 meta,
                 |opts| {
                     if recording {
-                        lean_calls::lean::core_m::report_violation(opts)
+                        slean_core::rt::compat::report_violation(opts)
                     } else {
                         lean_calls::lean::data::options::set_bool(opts, pp_proofs.clone(), true)
                     }
@@ -1377,8 +1374,9 @@ fn print_structure_body(
                         {
                             use slean_core::rt::CoreOps as _;
                             let env_now = m.inner().inner().env().clone();
-                            let opts =
-                                lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+                            let opts = slean_core::rt::compat::core_ctx_checked_options(
+                                m.inner().inner().ctx(),
+                            );
                             let ex = crate::util::eval_syntax_constant_unsafe(
                                 env_now,
                                 &opts,

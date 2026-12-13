@@ -118,7 +118,7 @@ pub fn apply_attributes_of(
 }
 
 fn let_to_have_enabled(m: &MetaM<'_>) -> bool {
-    let opts = lean_calls::lean::core_m::checked_options(m.inner().ctx());
+    let opts = slean_core::rt::compat::core_ctx_checked_options(m.inner().ctx());
     get_bool_option(&opts, CLEANUP_LET_TO_HAVE.get(), true)
 }
 
@@ -902,7 +902,7 @@ pub(crate) fn profileit_t<T: Value>(
     decl: Name,
     x: impl Fn(&mut TermM<'_>) -> Result<T> + 'static,
 ) -> Result<T> {
-    let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+    let opts = slean_core::rt::compat::core_ctx_checked_options(m.inner().inner().ctx());
     let (action, _scope_action) =
         crate::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
             x(m).map(|v| lean_types::Option::some(v).into_obj())
@@ -932,7 +932,7 @@ fn profileit_c<T: Value>(
     decl: Name,
     x: impl Fn(&mut CoreM<'_>) -> Result<T> + 'static,
 ) -> Result<T> {
-    let opts = lean_calls::lean::core_m::checked_options(m.ctx());
+    let opts = slean_core::rt::compat::core_ctx_checked_options(m.ctx());
     let (action, _scope_action) = crate::scoped::scoped_monadic_fn::<CoreFamily>(0, move |m, _| {
         x(m).map(|v| lean_types::Option::some(v).into_obj())
             .map_err(|e| e.into_obj())

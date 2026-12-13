@@ -21,7 +21,10 @@ pub fn environment_import_path(env: &LeanEnvironment, imported: Name) -> LArray<
     let mut result: Vec<Name> = Vec::new();
     let header = lean_calls::lean::environment::header(env);
     let mod_data: Vec<ModuleData> = header.module_data().iter().cloned().collect();
-    let mod_names: Vec<Name> = header.module_names().iter().cloned().collect();
+    let mod_names: Vec<Name> = lean_types::compat::env_header_module_names(&header)
+        .iter()
+        .cloned()
+        .collect();
     if let Some(idx) = lean_calls::lean::environment::get_module_idx_q(env, &imported).get() {
         let mut target = imported.clone();
         let start = idx.to_u64().map(|i| i as usize + 1).unwrap_or(usize::MAX);
@@ -47,7 +50,10 @@ pub fn environment_import_path(env: &LeanEnvironment, imported: Name) -> LArray<
 /// `importPathMessage env idx`: the import chain from module `idx` to the current file.
 pub fn import_path_message(env: &LeanEnvironment, idx: &Nat) -> MessageData {
     let header = lean_calls::lean::environment::header(env);
-    let mod_names: Vec<Name> = header.module_names().iter().cloned().collect();
+    let mod_names: Vec<Name> = lean_types::compat::env_header_module_names(&header)
+        .iter()
+        .cloned()
+        .collect();
     let text = |s: &str| lean_calls::lean::message::string_to_message_data(LString::new(s));
     let of_name = |n: Name| lean_calls::lean::message::of_name(n);
     // `modNames[idx]!`
@@ -136,20 +142,20 @@ pub fn add_assert_exists_entry(
 ) -> CommandResult<()> {
     use lean_types::lean::elab::command::StateApi;
     use lean_types::lean::environment::{
-        EnvExtensionApi, PersistentEnvExtension, PersistentEnvExtensionApi, WriteLog, WriteLogApi,
+        EnvExtensionApi, PersistentEnvExtension, PersistentEnvExtensionApi,
     };
     let entry = AssertExists::mk(is_decl, decl_name, module);
     let ext: PersistentEnvExtension<AssertExists, AssertExists, lean_obj::Obj> =
         lean_obj::Value::from_obj(ASSERT_EXISTS_EXT.get().clone());
     let async_mode = ext.to_env_extension().async_mode().clone();
     m.state().update(|s| {
-        let env = lean_calls::lean::environment::add_entry(
+        let env = slean_core::rt::compat::persistent_ext_add_entry(
             ext.clone(),
             s.env().clone(),
             entry,
             &async_mode,
             Name::anonymous(),
-            WriteLog::missing(),
+            lean_types::compat::write_log_missing(),
         );
         s.with_env(env)
     });

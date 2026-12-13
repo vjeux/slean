@@ -251,7 +251,8 @@ pub fn eval_ext(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     };
     let g = crate::elab::tactic::basic::get_main_goal(t)?;
     let (used, gs) = ext_core(t.inner_mut(), &g, &pats, depth, true)?;
-    let opts = lean_calls::lean::core_m::checked_options(t.inner().inner().inner().context());
+    let opts =
+        slean_core::rt::compat::core_ctx_checked_options(t.inner().inner().inner().context());
     let linter = lean_calls::lean::elab::tactic::r_cases::UNUSED_R_CASES_PATTERN.get();
     if {
         use lean_types::lean::data::options::OptionApi as _;
@@ -1421,7 +1422,7 @@ pub fn ext_attr_erase(
     );
     let env = slean_core::rt::core_m::CoreOps::env(c);
     let async_mode = ext.ext().to_env_extension().async_mode().clone();
-    let s = lean_calls::lean::scoped_env_extension::get_state(
+    let s = slean_core::rt::compat::scoped_ext_get_state(
         lean_calls::lean::meta::tactic::ext::INST_INHABITED_EXT_THEOREMS.get(),
         &ext,
         env,

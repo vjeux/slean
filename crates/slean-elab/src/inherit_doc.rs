@@ -188,7 +188,7 @@ fn add_inherited_doc_string(m: &mut CoreM<'_>, decl_name: Name, target: Name) ->
     let is_private = |n: &Name| lean_calls::lean::private_name::is_private_name(n);
     let inherit = |m: &mut CoreM<'_>| {
         modify_env(m, |e| {
-            lean_calls::lean::env_extension::insert(
+            slean_core::rt::compat::map_ext_insert(
                 lean_calls::lean::doc_string::extension::INHERIT_DOC_STRING_EXT
                     .get()
                     .clone(),
@@ -210,7 +210,7 @@ fn add_inherited_doc_string(m: &mut CoreM<'_>, decl_name: Name, target: Name) ->
             Some(SumView::Inl { val: md }) => {
                 let md = md.clone();
                 modify_env(m, |e| {
-                    lean_calls::lean::env_extension::insert(
+                    slean_core::rt::compat::map_ext_insert(
                         lean_calls::lean::doc_string::extension::DOC_STRING_EXT
                             .get()
                             .clone(),
@@ -224,7 +224,7 @@ fn add_inherited_doc_string(m: &mut CoreM<'_>, decl_name: Name, target: Name) ->
             Some(SumView::Inr { val: verso }) => {
                 let verso = verso.clone();
                 modify_env(m, |e| {
-                    lean_calls::lean::env_extension::insert(
+                    slean_core::rt::compat::map_ext_insert(
                         lean_calls::lean::doc_string::extension::VERSO_DOC_STRING_EXT
                             .get()
                             .clone(),
@@ -324,7 +324,7 @@ pub fn init_fn_add(
         let in_server = {
             use lean_types::lean::data::options::OptionApi as _;
             let opt = lean_calls::lean::core_m::IN_SERVER.get();
-            let opts = lean_calls::lean::core_m::checked_options(m.ctx());
+            let opts = slean_core::rt::compat::core_ctx_checked_options(m.ctx());
             lean_calls::lean::data::options::options_get_bool(
                 &opts,
                 opt.name(),

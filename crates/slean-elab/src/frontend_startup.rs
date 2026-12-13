@@ -203,7 +203,7 @@ pub fn init_fn_elab_as_elim() -> Result<Obj, IoError> {
     let shared = |o: Obj| lean_obj::Shared::new(o).into_inner();
     // The compiled closure's capture (a closed term); the port reads none of it.
     let validate = elab_as_elim_validate_pap(Obj::boxed(0));
-    lean_calls::lean::attributes::register_tag_attribute(
+    slean_core::rt::compat::register_tag_attribute(
         lean_obj::Shared::new(name(&["elab_as_elim"])).into_inner(),
         lean_obj::Shared::new(LString::new(
             "instructs elaborator that the arguments of the function application should be elaborated as were an eliminator",
@@ -404,7 +404,7 @@ pub fn deprecated_arg_add(
         return slean_core::rt::monad_env::throw_error(m, msg);
     }
     if since_q.is_none() {
-        let hint = lean_calls::lean::linter::deprecated::mk_since_hint(m, stx.clone())?;
+        let hint = slean_core::rt::compat::mk_since_hint(m, stx.clone())?;
         let msg = MessageData::compose(
             text(
                 "`[deprecated_arg]` attribute should specify the date or library version at which the deprecation was introduced, using `(since := \"...\")`",
@@ -422,8 +422,7 @@ pub fn deprecated_arg_add(
     );
     slean_core::rt::CoreOps::modify_env(m, |env| {
         use lean_types::lean::environment::{
-            EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _, WriteLog,
-            WriteLogApi as _,
+            EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _,
         };
         let ext: PersistentEnvExtension<DeprecatedArgEntry, DeprecatedArgEntry, Obj> =
             lean_obj::Value::from_obj(
@@ -432,13 +431,13 @@ pub fn deprecated_arg_add(
                     .clone(),
             );
         let mode = ext.to_env_extension().async_mode().clone();
-        lean_calls::lean::environment::add_entry(
+        slean_core::rt::compat::persistent_ext_add_entry(
             ext,
             env,
             entry,
             &mode,
             Name::anonymous(),
-            WriteLog::missing(),
+            lean_types::compat::write_log_missing(),
         )
     });
     Ok(Obj::boxed(0))

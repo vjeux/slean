@@ -531,7 +531,7 @@ pub fn without_tactic_incrementality<R>(
 ) -> R {
     use lean_types::lean::elab::term::term_elab_m::ContextApi;
     use lean_types::lean::language::basic::{SnapshotBundleApi, SyntaxGuardedApi};
-    let opts = lean_calls::lean::core_m::checked_options(core(t).ctx());
+    let opts = slean_core::rt::compat::core_ctx_checked_options(core(t).ctx());
     with_term_ctx(
         t,
         |ctx| {
@@ -696,7 +696,7 @@ fn with_ref_rec_depth_fresh_scope<R>(
 pub fn eval_tactic_impl(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     use lean_obj::Value;
     lean_calls::lean::core_m::check_system(core(t), lean_obj::LString::new("tactic execution"))?;
-    let opts = lean_calls::lean::core_m::checked_options(core(t).ctx());
+    let opts = slean_core::rt::compat::core_ctx_checked_options(core(t).ctx());
     let decl = lean_calls::init::prelude::get_kind(stx.clone());
     profileit_tactic(
         t,
@@ -1403,7 +1403,7 @@ pub fn with_restore_or_save_full<R: Clone>(
             // Core
             let (a, core_saved) = match &reusable {
                 Some((val, state)) => {
-                    if core(t).ctx().is_recording_deps() {
+                    if lean_types::compat::core_ctx_is_recording_deps(core(t).ctx()) {
                         calls::lean_panic("assertion violation: !(← read).isRecordingDeps");
                     }
                     let saved: CoreSavedState = state.term().meta().core().clone();
@@ -1509,7 +1509,7 @@ pub fn with_save_info_context_in<'b, H, R>(
         lean_types::Option::none(),
         ctx.to_cold().file_map().clone(),
         meta_of(t).with_state(|s| s.mctx().clone()),
-        lean_calls::lean::core_m::checked_options(&ctx),
+        slean_core::rt::compat::core_ctx_checked_options(&ctx),
         ctx.to_cold().curr_namespace().clone(),
         ctx.to_cold().open_decls().clone(),
         ngen,
@@ -1566,7 +1566,7 @@ fn with_options_ctx(
     use slean_core::rt::core_m::CoreOps;
     let ctx = c.ctx().clone();
     let current = ctx.to_cold().options().clone();
-    let options = if ctx.is_recording_deps() {
+    let options = if lean_types::compat::core_ctx_is_recording_deps(&ctx) {
         calls::lean_panic(
             "`withOptions` called inside a computation recording its dependencies; a transformer may derive a recorded option's value from the ambient options, which the dependency log does not capture. Use `Lean.withSetOption` for a value independent of the ambient options",
         );
@@ -1586,7 +1586,7 @@ fn with_options_ctx(
         .clone()
         .with_options(options)
         .with_max_rec_depth(lean_obj::Nat::small(max_rec_depth));
-    ctx.with_to_cold(cold).with_option_flags(flags)
+    lean_types::compat::core_ctx_with_option_flags(ctx.with_to_cold(cold), flags)
 }
 
 /// `saveTacticInfoForToken stx`: a tactic info node for the token `stx` (a separator), when it

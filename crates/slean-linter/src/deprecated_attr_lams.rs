@@ -152,7 +152,7 @@ pub fn init_fn_lam_3(
         if crate::init::get_linter_value(&names(&["linter", "deprecated"]), true, &lo) {
             let env = c.env();
             let target = names(&["linter", "deprecated", "deprecatedTarget"]);
-            let opts = lean_calls::lean::core_m::checked_options(c.ctx());
+            let opts = slean_core::rt::compat::core_ctx_checked_options(c.ctx());
             if slean_core::rt::options::get_bool(&opts, &target, true) {
                 let disable_note = lean_calls::lean::message::note(cat(vec![
                     m("This warning can be disabled with `set_option "),

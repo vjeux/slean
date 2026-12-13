@@ -50,7 +50,7 @@ impl crate::set_option::SetOptionM for TermM<'_> {
         self.inner().inner().ctx().r#ref().clone()
     }
     fn get_options(&mut self) -> lean_types::lean::data::options::Options {
-        lean_calls::lean::core_m::checked_options(self.inner().inner().ctx())
+        slean_core::rt::compat::core_ctx_checked_options(self.inner().inner().ctx())
     }
     fn throw_error<T>(&mut self, msg: MessageData) -> Result<T> {
         throw_error(self, msg)
@@ -93,7 +93,7 @@ fn term_with_erased_fvars<T>(
     let meta_ctx = m.inner().ctx().clone();
     let mut lctx = meta_ctx.lctx().clone();
     for f in fvar_ids {
-        lctx = lean_calls::lean::local_context::erase(lctx, f);
+        lctx = slean_core::rt::compat::local_context_erase(lctx, f);
     }
     let insts: Vec<_> = meta_ctx
         .local_instances()
@@ -315,7 +315,7 @@ pub fn elab_by_tactic(
             let core = m.inner().inner();
             let env = core.with_state(|s| s.env().clone());
             let delay = env.is_exporting() && {
-                let opts = lean_calls::lean::core_m::checked_options(core.ctx());
+                let opts = slean_core::rt::compat::core_ctx_checked_options(core.ctx());
                 let decl = lean_calls::lean::elab::synthetic_m_vars::PROOFS_IN_PUBLIC.get();
                 !crate::options::get_bool_option(&opts, decl.name(), decl.def_value().get())
             };
@@ -1699,7 +1699,7 @@ pub fn elab_infer_instance_as(
     let n = lean_calls::init::prelude::get_num_args(stx);
     let last = n.to_u64().unwrap_or(0).saturating_sub(1);
     let type_stx = lean_calls::init::prelude::get_arg(stx, &Nat::from_u64(last));
-    let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+    let opts = slean_core::rt::compat::core_ctx_checked_options(m.inner().inner().ctx());
     let wrap = slean_core::rt::options::get_bool(
         &opts,
         &name_of(&["backward", "inferInstanceAs", "wrap"]),

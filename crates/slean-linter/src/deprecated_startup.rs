@@ -35,7 +35,7 @@ pub fn init_fn_deprecated_attr() -> IoResult<Obj> {
     };
     let attr_decl = name(&["Lean", "Linter", "deprecatedAttr"]);
     let filter_export = filter_export_pap(Obj::boxed(0)).into_obj();
-    let ext = lean_calls::lean::attributes::register_parametric_attribute_ext::<Obj>(
+    let ext = slean_core::rt::compat::register_parametric_attribute_ext::<Obj>(
         attr_decl.clone(),
         false,
         filter_export.clone(),

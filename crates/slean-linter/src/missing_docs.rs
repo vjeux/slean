@@ -1090,7 +1090,7 @@ pub fn add_handler(
     h: Obj,
 ) -> lean_types::lean::environment::LeanEnvironment {
     use lean_types::lean::environment::{
-        EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _, WriteLog,
+        EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _,
     };
     let ext = PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(MISSING_DOCS_EXT.get().clone());
     let mode = ext.to_env_extension().async_mode().clone();
@@ -1100,12 +1100,12 @@ pub fn add_handler(
             lean_types::Prod::<lean_types::init::prelude::Name, Obj>::new(key, h),
         ),
     );
-    lean_calls::lean::environment::add_entry(
+    slean_core::rt::compat::persistent_ext_add_entry(
         ext,
         env,
         lean_obj::Value::into_obj(entry),
         &mode,
         lean_types::init::prelude::Name::anonymous(),
-        WriteLog::missing(),
+        lean_types::compat::write_log_missing(),
     )
 }

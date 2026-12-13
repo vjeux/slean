@@ -99,7 +99,7 @@ pub fn init_fn_no_fallback_attr() -> Result<Obj, IoError> {
     use lean_obj::Value as _;
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     let s = |v: &str| lean_obj::Shared::new(slean_data::data::options::name(v)).into_inner();
-    lean_calls::lean::attributes::register_tag_attribute(
+    slean_core::rt::compat::register_tag_attribute(
         s("no_fallback"),
         lean_obj::Shared::new(lean_obj::LString::new(
             "disables automatic fallback on tactic macro/elab failure",

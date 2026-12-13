@@ -56,7 +56,7 @@ fn env(m: &PrecheckM<'_>) -> lean_types::lean::environment::LeanEnvironment {
 
 /// `getOptions` in `PrecheckM` (`Core.instMonadOptionsCoreM.checkedOptions`).
 fn options(m: &PrecheckM<'_>) -> lean_types::lean::data::options::Options {
-    lean_calls::lean::core_m::checked_options(m.inner().inner().inner().ctx())
+    slean_core::rt::compat::core_ctx_checked_options(m.inner().inner().inner().ctx())
 }
 
 /// `Linter.logLintIf linterOption stx msg` at `PrecheckM`: `logLint` (a warning at `stx`) when the
@@ -249,7 +249,7 @@ pub fn precheck(m: &mut PrecheckM<'_>, stx: &Syntax) -> R<()> {
 /// are on.
 pub fn run_precheck(m: &mut TermM<'_>, stx: &Syntax) -> R<()> {
     use lean_types::lean::elab::quotation::precheck::{Context, ContextApi};
-    let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+    let opts = slean_core::rt::compat::core_ctx_checked_options(m.inner().inner().ctx());
     let on = slean_core::rt::options::get_bool(&opts, &name(&["quotPrecheck"]), true)
         && slean_core::rt::options::get_bool(&opts, &name(&["hygiene"]), true);
     if !on {

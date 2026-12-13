@@ -1,0 +1,10 @@
+# Multi-version C-ABI trampolines for slean-compiler (spec 036 FR2, FR4).
+# Read ONLY by `cargo xtask abi-gen --exports --lean-version <V>` when V != 4.36.
+<=4.35 _private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateFVarImp = compat_entries::let_value_update_fvar_imp
+<=4.35 _private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateFapImp = compat_entries::let_value_update_fap_imp
+<=4.35 _private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updatePapImp = compat_entries::let_value_update_pap_imp
+<=4.35 _private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateJmpImp = compat_entries::update_jmp_imp
+<=4.35 Lean.Compiler.LCNF.ExtractClosed.extractLetValue = compat_entries::extract_let_value_entry
+<=4.35 _private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.replayFn = compat_entries::replay_fn
+<=4.35 Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftAnnihilator = compat_entries::folder_left_annihilator
+<=4.35 Lean.Compiler.LCNF.Simp.ConstantFold.Folder.rightAnnihilator = compat_entries::folder_right_annihilator

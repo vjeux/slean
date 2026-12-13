@@ -2837,7 +2837,11 @@ pub fn command_doc_comment() -> Parser {
                 Nat::small(1024),
                 lean_calls::lean::parser::extra::pp_dedent(
                     &lean_calls::lean::parser::basic::andthen(
-                        lean_calls::lean::parser::term::doc_comment_open(LString::new("/--")),
+                        slean_version::if_else_ge_4_36!({
+                            lean_calls::lean::parser::term::doc_comment_open(LString::new("/--"))
+                        } else {
+                            lean_calls::lean::parser::basic::symbol(LString::new("/--"))
+                        }),
                         lean_calls::lean::parser::basic::andthen(
                             lean_calls::lean::doc_string::parser::if_verso(
                                 lean_calls::lean::parser::term::VERSO_COMMENT_BODY

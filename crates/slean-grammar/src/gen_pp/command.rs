@@ -7241,8 +7241,13 @@ fn pp_c279(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
             )
             .map(drop)
         }?;
-        lean_calls::lean::parser::term::doc_comment_open_parenthesizer(m, PP_S108.get().clone())
-            .map(drop)
+        slean_version::if_else_ge_4_36!({
+            lean_calls::lean::parser::term::doc_comment_open_parenthesizer(m, PP_S108.get().clone())
+                .map(drop)
+        } else {
+            lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S108.get().clone())
+                .map(drop)
+        })
     }
 }
 
@@ -13009,8 +13014,12 @@ fn pp_c754(m: &mut FormatterM<'_>) -> Result<(), Exception> {
             )
             .map(drop)
         }?;
-        lean_calls::lean::parser::term::doc_comment_open_formatter(m, PP_S108.get().clone())
-            .map(drop)
+        slean_version::if_else_ge_4_36!({
+            lean_calls::lean::parser::term::doc_comment_open_formatter(m, PP_S108.get().clone())
+                .map(drop)
+        } else {
+            lean_calls::lean::parser::extra::symbol_formatter(m, PP_S108.get().clone()).map(drop)
+        })
     }
 }
 

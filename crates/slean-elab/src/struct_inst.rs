@@ -350,7 +350,7 @@ fn loop_body(m: &mut StructInstM<'_>) -> Result<Expr> {
     let (field_name, field_type) = (field_name.clone(), field_type.clone());
     let fields = m.with_state(|s| s.fields().clone());
     let n = lean_obj::Nat::from_u64(fields.len() as u64);
-    let field_type = lean_calls::lean::meta::infer_type::instantiate_beta_rev_range(
+    let field_type = slean_core::rt::compat::instantiate_beta_rev_range(
         field_type,
         &lean_obj::Nat::from_u64(0),
         &n,
@@ -767,7 +767,7 @@ pub fn mk_ctor_header(
         };
         let (d, b) = (d.clone(), b.clone());
         let ps = lean_obj::LArray::from_vec(params.clone());
-        let d = lean_calls::lean::meta::infer_type::instantiate_beta_rev_range(
+        let d = slean_core::rt::compat::instantiate_beta_rev_range(
             d,
             &lean_obj::Nat::from_u64(0),
             &lean_obj::Nat::from_u64(params.len() as u64),
@@ -796,7 +796,7 @@ pub fn mk_ctor_header(
         ty = b;
     }
     let ps = lean_obj::LArray::from_vec(params);
-    let ty = lean_calls::lean::meta::infer_type::instantiate_beta_rev_range(
+    let ty = slean_core::rt::compat::instantiate_beta_rev_range(
         ty,
         &lean_obj::Nat::from_u64(0),
         &lean_obj::Nat::from_u64(ps.len() as u64),
@@ -2429,7 +2429,7 @@ pub fn process_no_field(
                 use lean_types::lean::core_m::StateApi as _;
                 s.env().clone()
             });
-            let opts = lean_calls::lean::core_m::checked_options(core.ctx());
+            let opts = slean_core::rt::compat::core_ctx_checked_options(core.ctx());
             let r: lean_types::init::prelude::Except<lean_obj::LString, Syntax> =
                 lean_types::init::prelude::Except::from_obj(
                     lean_calls::lean::elab::util::eval_syntax_constant_unsafe(

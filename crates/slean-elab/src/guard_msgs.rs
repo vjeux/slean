@@ -358,7 +358,12 @@ pub fn run_and_collect_messages(
     use lean_types::lean::language::basic::{DiagnosticsApi, SnapshotApi};
     let ctx = m.ctx().clone().with_snap_q(LOption::none());
     m.with_ctx(&ctx, move |m| {
-        lean_calls::lean::elab::command::elab_command_top_level(m, cmd).map(|_| ())
+        slean_version::if_else_ge_4_36!({
+            lean_calls::lean::elab::command::elab_command_top_level(m, cmd).map(|_| ())
+        } else {
+            lean_calls::lean::elab::command::elab_command_top_level(m, cmd, lean_obj::LArray::new())
+                .map(|_| ())
+        })
     })?;
     let (messages, tasks) = m.with_state(|s| (s.messages().clone(), s.snapshot_tasks().clone()));
     let mut snaps = lean_calls::lean::message::EMPTY.get().clone();

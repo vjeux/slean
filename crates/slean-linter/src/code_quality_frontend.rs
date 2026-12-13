@@ -225,7 +225,7 @@ pub fn init_fn_package_check_ext()
         .fold(Name::anonymous(), |p, s| {
             Name::str(p, lean_obj::LString::new(s))
         });
-    let descr = SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
+    let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
         name,
         add_entry_fn.into_obj(),
         add_imported_fn.into_obj(),
@@ -274,8 +274,7 @@ pub mod package_code_quality_check_attr {
     fn add(c: &mut CoreM<'_>, decl: Name, kind: AttributeKind) -> Result<(), Exception> {
         use lean_types::lean::core_m::StateApi as _;
         use lean_types::lean::environment::{
-            EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _, WriteLog,
-            WriteLogApi as _,
+            EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _,
         };
         if kind != AttributeKind::Global {
             return throw_core(
@@ -343,7 +342,7 @@ pub mod package_code_quality_check_attr {
                 decl.into_obj(),
                 &mode,
                 Name::anonymous(),
-                WriteLog::missing(),
+                lean_types::compat::write_log_missing(),
             )
         });
         Ok(())

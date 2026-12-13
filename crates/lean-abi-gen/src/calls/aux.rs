@@ -122,7 +122,11 @@ pub fn aux_item(
                 .next()
                 .unwrap_or("")
                 .to_string();
-            let Some((_, _, slots, roles)) = IMPORT_HANDLES.iter().find(|(_, h, _, _)| *h == base)
+            let own_count = line.params[1..].len();
+            let Some((_, _, slots, roles)) = IMPORT_HANDLES
+                .iter()
+                .find(|(_, h, s, _)| *h == base && *s + own_count == ir.len())
+                .or_else(|| IMPORT_HANDLES.iter().find(|(_, h, _, _)| *h == base))
             else {
                 return Err(fail(format!("`{t}` is not a monad handle")));
             };

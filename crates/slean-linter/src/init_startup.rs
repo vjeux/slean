@@ -167,7 +167,7 @@ pub fn init_fn_linter_sets_ext() -> Result<
         PersistentEnvExtensionDescrCoreApi as _,
     };
     let r = crate::init::BUILTIN_LINTER_SETS_REF.get().clone();
-    let core = PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
+    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
         slean_core::rt::names::name(&["Lean", "Linter", "linterSetsExt"]),
         linter_sets_mk_initial_pap(r.clone()).into_obj(),
         linter_sets_add_imported_pap(r).into_obj(),
@@ -239,7 +239,7 @@ pub fn init_fn_env_linter_snapshot_ext()
 -> Result<lean_types::lean::env_extension::MapDeclarationExtension<Obj>, IoError> {
     use lean_obj::Value as _;
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
-    lean_calls::lean::env_extension::mk_map_declaration_extension::<Obj>(
+    slean_core::rt::compat::mk_map_declaration_extension::<Obj>(
         lean_obj::Shared::new(slean_core::rt::names::name(&["envLinterSnapshotExt"])).into_inner(),
         lean_obj::Shared::new(AsyncMode::sync()).into_inner(),
         false,

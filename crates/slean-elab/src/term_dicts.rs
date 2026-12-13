@@ -75,9 +75,12 @@ pub fn env() -> lean_types::lean::environment::MonadEnv<Obj> {
 pub fn options() -> lean_types::lean::data::options::MonadOptions<Obj> {
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     use lean_types::lean::data::options::MonadOptionsApi as _;
-    lean_types::lean::data::options::MonadOptions::mk(
+    lean_types::compat::monad_options_mk(
         action(0, |t, _| {
-            Ok(lean_calls::lean::core_m::checked_options(t.inner().inner().ctx()).into_obj())
+            Ok(
+                slean_core::rt::compat::core_ctx_checked_options(t.inner().inner().ctx())
+                    .into_obj(),
+            )
         }),
         action(0, |t, _| {
             Ok(t.inner()

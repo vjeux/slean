@@ -1362,7 +1362,7 @@ pub mod m_entries {
     ) -> Result<CacheExtension<Obj, Obj>, lean_types::init::system::io_error::Error> {
         use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
         let replay = cache_replay_pap(beq.into_obj(), hash.into_obj(), inh.into_obj());
-        let ext = lean_calls::lean::environment::register_env_extension::<Obj>(
+        let ext = slean_core::rt::compat::register_env_extension::<Obj>(
             eio_pure_pap(e(), e(), cache_empty()).into_obj(),
             lean_types::Option::some(replay.into_obj()),
             AsyncMode::sync(),
@@ -1452,7 +1452,7 @@ pub mod m_entries {
         let ext = EnvExtension::<Obj>::from_obj(ext.into_obj());
         let f = cache_insert_lam_0_pap(a, beq.into_obj(), hash.into_obj(), b).into_obj();
         m.modify_env(|env| {
-            let env = if ext.log_writes() {
+            let env = if lean_types::compat::env_ext_log_writes(&ext) {
                 slean_env::environment::panic_unlogged_write(ext.clone(), &env)
             } else {
                 env

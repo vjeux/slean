@@ -406,7 +406,7 @@ pub fn init_fn_ignore_fns_ext() -> IoResult<Obj> {
     let builtin_ref = crate::unused_variables::BUILTIN_IGNORE_FNS_REF
         .get()
         .clone();
-    let core = PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
+    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
         IGNORE_FNS_EXT.get().clone(),
         ext_mk_initial(builtin_ref.clone()).into_obj(),
         ext_add_imported_fn(builtin_ref).into_obj(),
@@ -582,7 +582,7 @@ pub fn attr_add(
     use lean_types::containers::ListApi as _;
     use lean_types::init::data::format::basic::FormatApi as _;
     use lean_types::lean::attributes::AttributeKind;
-    use lean_types::lean::environment::{ContextApi as _, WriteLogApi as _};
+    use lean_types::lean::environment::ContextApi as _;
     use lean_types::lean::exception::ExceptionApi as _;
     use lean_types::lean::expr::{Expr, ExprApi as _};
     use lean_types::lean::message::{MessageData, MessageDataApi as _};
@@ -659,13 +659,13 @@ pub fn attr_add(
                 .clone(),
         );
         let async_mode = ext.to_env_extension().async_mode().clone();
-        lean_calls::lean::environment::add_entry(
+        slean_core::rt::compat::persistent_ext_add_entry(
             ext,
             env,
             entry.into_obj(),
             &async_mode,
             Name::anonymous(),
-            lean_types::lean::environment::WriteLog::missing(),
+            lean_types::compat::write_log_missing(),
         )
     });
     Ok(Obj::boxed(0))

@@ -157,11 +157,25 @@ pub fn lib_search_find_decls(
             .map_err(|e| e.into_obj())
     })
     .into_obj();
-    let dropped_keys = lean_types::List::<
-        lean_types::List<lean_types::lean::meta::lazy_discr_tree::Key>,
-    >::from_obj(
-        crate::gen_constants::c_l_lean_meta_librarysearch_droppedkeys()
-    );
+    let dropped_keys = slean_version::if_else_ge_4_36!({
+        lean_types::List::<lean_types::List<lean_types::lean::meta::lazy_discr_tree::Key>>::from_obj(
+            crate::gen_constants::c_l_lean_meta_librarysearch_droppedkeys(),
+        )
+    } else {
+        {
+            use lean_types::ListApi as _;
+            use lean_types::lean::meta::lazy_discr_tree::{Key, KeyApi as _};
+            let star = || Key::star();
+            let eq = Key::r#const(
+                slean_core::rt::names::name(&["Eq"]),
+                lean_obj::Nat::small(3),
+            );
+            lean_types::List::from_vec(vec![
+                lean_types::List::from_vec(vec![star()]),
+                lean_types::List::from_vec(vec![eq, star(), star(), star()]),
+            ])
+        }
+    });
     let r =
         slean_meta::exact_index::with_role("Lean.Meta.LibrarySearch.libSearchFindDecls", || {
             slean_meta::lazy_discr_tree::find_matches(

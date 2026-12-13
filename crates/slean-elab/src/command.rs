@@ -756,7 +756,7 @@ pub fn inst_monad_options_command_elab_m() -> lean_types::lean::data::options::M
         .clone()
         .into_obj();
     let get = monad_paps::get_options(default).into_obj();
-    lean_types::lean::data::options::MonadOptions::mk(get.clone(), get)
+    lean_types::compat::monad_options_mk(get.clone(), get)
 }
 
 /// `instMonadOptionsCommandElabM`'s `getOptions := return (← get).scopes.head!.opts` (the
@@ -2435,7 +2435,15 @@ fn elab_command_top_level_body(m: &mut CommandM<'_>, stx: &Syntax) -> CommandRes
     // (`Command.tryCatch`: interrupts are not caught).
     let linters = (|| {
         if !m.ctx().suppress_elab_errors() {
-            lean_calls::lean::elab::command::run_linters_async(m, stx.clone())?;
+            slean_version::if_else_ge_4_36!({
+                lean_calls::lean::elab::command::run_linters_async(m, stx.clone())?;
+            } else {
+                lean_calls::lean::elab::command::run_linters_async(
+                    m,
+                    stx.clone(),
+                    lean_obj::LArray::new(),
+                )?;
+            });
         }
         lean_calls::lean::elab::command::run_stateful_linters_async(m, stx.clone())?;
         Ok(())
@@ -2482,8 +2490,10 @@ pub fn throw_error<T>(
     let r = crate::util::get_better_ref(ctx.r#ref(), ctx.macro_stack());
     let opts = get_scope(m)?.opts().clone();
     // The environment not recording dependencies (`addMessageContextPartial`: rendering only).
-    let env =
-        lean_calls::lean::environment::set_recording_deps(m.with_state(|s| s.env().clone()), false);
+    let env = slean_core::rt::imports::environment_set_recording_deps(
+        m.with_state(|s| s.env().clone()),
+        false,
+    );
     let mctx = lean_calls::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
         .get()
         .default()

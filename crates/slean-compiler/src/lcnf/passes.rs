@@ -328,7 +328,7 @@ pub fn get_pass_manager(m: &mut CoreM<'_>) -> Res<PassManager> {
     let ext = ext();
     let inst = lean_types::Prod::new(Obj::boxed(0), PASS_MANAGER_DEFAULT.get().clone());
     let async_mode = ext.to_env_extension().async_mode().clone();
-    let s = lean_calls::lean::environment::get_state(
+    let s = slean_core::rt::compat::persistent_ext_get_state(
         lean_types::init::prelude::Inhabited::from_obj(inst.into_obj()),
         &ext,
         m.env(),
@@ -368,13 +368,13 @@ pub fn add_pass(m: &mut CoreM<'_>, decl_name: Name) -> Res<()> {
     let async_mode = ext.to_env_extension().async_mode().clone();
     let entry = lean_types::Prod::new(decl_name, pm);
     m.modify_env(|env| {
-        lean_calls::lean::environment::add_entry(
+        slean_core::rt::compat::persistent_ext_add_entry(
             ext,
             env,
             entry.into_obj(),
             &async_mode,
             Name::anonymous(),
-            lean_types::lean::environment::WriteLog::missing(),
+            lean_types::compat::write_log_missing(),
         )
     });
     Ok(())
@@ -447,12 +447,7 @@ fn mk_unknown_identifier_message_core(
         Some(idx) => {
             let header = lean_calls::lean::environment::header(&env);
             let i = idx.to_u64().unwrap_or(u64::MAX) as usize;
-            let module = header
-                .module_names()
-                .iter()
-                .nth(i)
-                .cloned()
-                .unwrap_or_else(Name::anonymous);
+            let module = lean_types::compat::env_header_module_name(&header, i);
             if slean_lean_core::private_name::is_private_name(decl_hint) {
                 slean_core::m!(
                     "A private declaration `",

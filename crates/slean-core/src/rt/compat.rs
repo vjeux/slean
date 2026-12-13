@@ -359,3 +359,96 @@ pub fn pp_context_run_meta_m<T: Value>(
         lean_calls::lean::meta::basic::run_meta_m(&ctx, x)
     })
 }
+
+/// `Lean.Meta.instantiateBetaRevRange` (`&Nat` in >= v4.36, owned `Nat` in <= v4.35; spec 036 FR4).
+#[inline]
+pub fn instantiate_beta_rev_range(
+    e: lean_types::lean::expr::Expr,
+    begin: &lean_obj::Nat,
+    end: &lean_obj::Nat,
+    subst: &lean_obj::LArray<lean_types::lean::expr::Expr>,
+) -> lean_types::lean::expr::Expr {
+    slean_version::if_else_ge_4_36!({
+        lean_calls::lean::meta::infer_type::instantiate_beta_rev_range(e, begin, end, subst)
+    } else {
+        lean_calls::lean::meta::infer_type::instantiate_beta_rev_range(
+            e,
+            begin,
+            end.clone(),
+            subst,
+        )
+    })
+}
+
+/// `Lean.LocalDeclKind.ofBinderName` (>= v4.36); in <= v4.35 returns `ImplDetail` (1) iff
+/// `Name.isInternalDetail`, else `Default` (0) (spec 036 FR4).
+#[inline]
+pub fn local_decl_kind_of_binder_name(binder_name: &Name) -> u8 {
+    slean_version::if_else_ge_4_36!({
+        lean_calls::lean::local_context::of_binder_name(binder_name)
+    } else {
+        if lean_calls::lean::data::name::is_internal_detail(binder_name.clone()) {
+            1
+        } else {
+            0
+        }
+    })
+}
+
+/// `Core.Context.setOptions` (>= v4.36); in <= v4.35 updates `ctx.to_cold().with_options(opts)`
+/// (spec 036 FR4).
+#[inline]
+pub fn core_ctx_set_options(
+    ctx: lean_types::lean::core_m::Context,
+    opts: lean_types::lean::data::options::Options,
+) -> lean_types::lean::core_m::Context {
+    slean_version::if_else_ge_4_36!({
+        lean_calls::lean::core_m::set_options(ctx, opts)
+    } else {
+        {
+            use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+            let cold = ctx.to_cold().clone().with_options(opts);
+            ctx.with_to_cold(cold)
+        }
+    })
+}
+
+/// `Lean.PersistentEnvExtension.modifyState` (drops `bump_gen` + `log` in <= v4.35; spec 036 FR4).
+#[allow(clippy::too_many_arguments)]
+#[inline]
+pub fn persistent_ext_modify_state<A: Value, B: Value, S: Value>(
+    ext: PersistentEnvExtension<A, B, S>,
+    env: LeanEnvironment,
+    f: Obj,
+    async_mode: &AsyncMode,
+    async_decl: Name,
+    bump_gen: bool,
+    log: lean_types::compat::CompatWriteLog,
+) -> LeanEnvironment {
+    let _ = (bump_gen, &log);
+    slean_version::if_else_ge_4_36!({
+        lean_calls::lean::environment::persistent_env_extension_modify_state(
+            ext, env, f, async_mode, async_decl, bump_gen, log,
+        )
+    } else {
+        lean_calls::lean::environment::persistent_env_extension_modify_state(
+            ext, env, f, async_mode, async_decl,
+        )
+    })
+}
+
+/// `Lean.Linter.mkSinceHint` (>= v4.36); empty `MessageData` in <= v4.35 (spec 036 FR4).
+#[inline]
+pub fn mk_since_hint(
+    m: &mut lean_types::monad::CoreM<'_>,
+    stx: lean_types::init::prelude::Syntax,
+) -> Result<lean_types::lean::message::MessageData, lean_types::lean::exception::Exception> {
+    let _ = (&m, &stx);
+    slean_version::if_else_ge_4_36!({
+        lean_calls::lean::linter::deprecated::mk_since_hint(m, stx)
+    } else {
+        Ok(lean_calls::lean::message::of_format(
+            <lean_types::init::data::format::basic::Format as lean_types::init::data::format::basic::FormatApi>::nil(),
+        ))
+    })
+}

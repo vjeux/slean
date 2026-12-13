@@ -1357,7 +1357,7 @@ pub(crate) fn with_narrowed_tactic_reuse<R>(
     use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
     use lean_types::lean::language::basic::{SnapshotBundleApi, SyntaxGuardedApi};
     let (outer, inner) = split(stx);
-    let opts = lean_calls::lean::core_m::checked_options(meta(t).inner().ctx());
+    let opts = slean_core::rt::compat::core_ctx_checked_options(meta(t).inner().ctx());
     let ctx = t.inner().ctx().clone();
     let new_snap = match ctx.tac_snap_q().get() {
         None => lean_types::Option::none(),

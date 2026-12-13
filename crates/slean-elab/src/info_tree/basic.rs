@@ -437,10 +437,18 @@ pub fn info_stx(i: &Info) -> Syntax {
         InfoView::OfFieldRedeclInfo { i } => i.stx().clone(),
         InfoView::OfDelabTermInfo { i } => i.to_term_info().to_elab_info().stx().clone(),
         InfoView::OfChoiceInfo { i } => i.to_elab_info().stx().clone(),
-        InfoView::OfChoiceResolutionInfo { i } => i.stx().clone(),
         InfoView::OfDocInfo { i } => i.to_elab_info().stx().clone(),
         InfoView::OfDocElabInfo { i } => i.to_elab_info().stx().clone(),
-        _ => unreachable!(),
+        _ => {
+            slean_version::if_else_ge_4_36!({
+                match i.view() {
+                    InfoView::OfChoiceResolutionInfo { i } => i.stx().clone(),
+                    _ => unreachable!(),
+                }
+            } else {
+                unreachable!()
+            })
+        }
     }
 }
 
@@ -543,9 +551,6 @@ pub fn info_set_stx(stx: Syntax, i: Info) -> Info {
         InfoView::OfChoiceInfo { i } => {
             Info::of_choice_info(ChoiceInfo::mk(elab_with_stx(i.to_elab_info(), stx)))
         }
-        InfoView::OfChoiceResolutionInfo { i } => {
-            Info::of_choice_resolution_info(i.clone().with_stx(stx))
-        }
         InfoView::OfDocInfo { i } => {
             Info::of_doc_info(DocInfo::mk(elab_with_stx(i.to_elab_info(), stx)))
         }
@@ -553,7 +558,18 @@ pub fn info_set_stx(stx: Syntax, i: Info) -> Info {
             i.clone()
                 .with_to_elab_info(elab_with_stx(i.to_elab_info(), stx)),
         ),
-        _ => unreachable!(),
+        _ => {
+            slean_version::if_else_ge_4_36!({
+                match i.view() {
+                    InfoView::OfChoiceResolutionInfo { i } => {
+                        Info::of_choice_resolution_info(i.clone().with_stx(stx))
+                    }
+                    _ => unreachable!(),
+                }
+            } else {
+                unreachable!()
+            })
+        }
     }
 }
 

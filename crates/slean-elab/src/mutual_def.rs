@@ -271,7 +271,7 @@ pub fn use_proof_as_sorry(m: &mut lean_types::monad::CoreM<'_>, k: DefKind) -> R
     use lean_types::lean::core_m::StateApi as _;
     use lean_types::lean::data::options::OptionApi as _;
     if def_kind_is_theorem(k) {
-        let opts = lean_calls::lean::core_m::checked_options(m.ctx());
+        let opts = slean_core::rt::compat::core_ctx_checked_options(m.ctx());
         let decl = lean_calls::lean::elab::mutual_def::PROOF_AS_SORRY.get();
         if crate::options::get_bool_option(&opts, decl.name(), decl.def_value().get()) {
             let env = m.with_state(|s| s.env().clone());
@@ -1293,7 +1293,7 @@ fn elab_fun_value_core(
     let view = header.to_def_view().clone();
     let data = header.to_def_view_elab_header_data().clone();
     let val_stx = decl_val_to_term(m, view.value().clone(), data.r#type().clone())?;
-    let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+    let opts = slean_core::rt::compat::core_ctx_checked_options(m.inner().inner().ctx());
     let old_sec = lean_calls::lean::elab::mutual_def::OLD_SECTION_VARS
         .get()
         .clone();
@@ -1796,7 +1796,8 @@ fn elab_headers_core(
             });
             if let Some(old) = old {
                 let reuse_tac = reuse_body;
-                let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+                let opts =
+                    slean_core::rt::compat::core_ctx_checked_options(m.inner().inner().ctx());
                 reuse_body = reuse_body
                     && lean_calls::lean::syntax::eq_with_info_and_trace_reuse(
                         &opts,
@@ -2508,7 +2509,7 @@ pub fn log_goals_accomplished_snapshot_task(
     };
     use lean_types::lean::message::BaseMessageApi;
     use lean_types::lean::util::trace::{TraceState, TraceStateApi};
-    let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+    let opts = slean_core::rt::compat::core_ctx_checked_options(m.inner().inner().ctx());
     let in_server = lean_calls::lean::core_m::IN_SERVER.get().clone();
     if !crate::options::get_bool_option(&opts, in_server.name(), in_server.def_value().get()) {
         return Ok(());
@@ -2850,7 +2851,7 @@ fn elab_mutual_def_go_body(
             }
         }
     }
-    let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+    let opts = slean_core::rt::compat::core_ctx_checked_options(m.inner().inner().ctx());
     let opt_bool = |o: &lean_types::lean::data::options::Option<lean_types::Boxed<bool>>| {
         crate::options::get_bool_option(&opts, o.name(), o.def_value().get())
     };
@@ -3114,7 +3115,7 @@ fn finish_elab_in_funs(
             .iter()
             .any(|a| name_beq(a.name(), n))
     };
-    let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+    let opts = slean_core::rt::compat::core_ctx_checked_options(m.inner().inner().ctx());
     let opt_bool = |o: &lean_types::lean::data::options::Option<lean_types::Boxed<bool>>| {
         crate::options::get_bool_option(&opts, o.name(), o.def_value().get())
     };
@@ -3347,7 +3348,7 @@ fn finish_elab_core(
         m.inner().ctx().lctx().clone(),
         m.inner().ctx().local_instances().clone(),
     );
-    let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+    let opts = slean_core::rt::compat::core_ctx_checked_options(m.inner().inner().ctx());
     let old_sec = lean_calls::lean::elab::mutual_def::OLD_SECTION_VARS
         .get()
         .clone();
@@ -3656,13 +3657,15 @@ pub fn elab_mutual_def_elab_async(
     let is_private = lean_calls::lean::private_name::is_private_name(&decl_name);
     let mut env = m.inner().inner().env();
     if lean_calls::lean::environment::header(&env).is_module() && !is_private {
-        env = lean_calls::lean::add_decl::record_original_const_kind(
-            env,
-            decl_name.clone(),
-            ConstantKind::Thm as u8,
-        );
+        slean_version::if_ge_4_36! {
+            env = lean_calls::lean::add_decl::record_original_const_kind(
+                env,
+                decl_name.clone(),
+                ConstantKind::Thm as u8,
+            );
+        }
     }
-    let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+    let opts = slean_core::rt::compat::core_ctx_checked_options(m.inner().inner().ctx());
     let private_in_public = {
         let o = lean_calls::lean::resolve_name::PRIVATE_IN_PUBLIC.get();
         crate::options::get_bool_option(&opts, o.name(), o.def_value().get())
@@ -3764,7 +3767,7 @@ pub fn elab_mutual_def_elab_async(
                     .map(|_| lean_obj::Obj::boxed(0))
                     .map_err(|e| e.into_obj())
             });
-        let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+        let opts = slean_core::rt::compat::core_ctx_checked_options(m.inner().inner().ctx());
         profileit_term(m, "elaboration", &opts, Name::anonymous(), act.into_obj())
             .map_err(|e| e.into_obj())
     });
@@ -3895,7 +3898,7 @@ fn elab_async_commit_signature(
             return Err(crate::port_util::io_err_t(m, e));
         }
     };
-    let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+    let opts = slean_core::rt::compat::core_ctx_checked_options(m.inner().inner().ctx());
     let let_to_have = {
         let o = lean_calls::lean::elab::pre_definition::basic::LET_TO_HAVE.get();
         crate::options::get_bool_option(&opts, o.name(), o.def_value().get())

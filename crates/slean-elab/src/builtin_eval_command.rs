@@ -275,7 +275,7 @@ fn message_data_of_expr(
     m: &mut lean_types::monad::MetaM<'_>,
     e: &lean_types::lean::expr::Expr,
 ) -> R<lean_types::lean::expr::Expr> {
-    let opts = lean_calls::lean::core_m::checked_options(m.inner().ctx());
+    let opts = slean_core::rt::compat::core_ctx_checked_options(m.inner().ctx());
     if !lean_calls::lean::data::options::options_get_bool(&opts, &name(&["eval", "pp"]), true) {
         // `guard`'s `failure` in MetaM.
         let msg = lean_calls::lean::message::string_to_message_data(LString::new("failed"));
@@ -420,7 +420,7 @@ pub fn mk_format(
             meta_restore(m, s2)?;
         }
     }
-    let opts = lean_calls::lean::core_m::checked_options(m.inner().ctx());
+    let opts = slean_core::rt::compat::core_ctx_checked_options(m.inner().ctx());
     if lean_calls::lean::data::options::options_get_bool(
         &opts,
         &name(&["eval", "derive", "repr"]),
@@ -988,7 +988,7 @@ fn eval_action(
 
 /// `!Elab.inServer.get (← getOptions)`: `evalConst`'s `checkMeta`.
 fn eval_check_meta(m: &mut lean_types::monad::TermM<'_>) -> bool {
-    let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+    let opts = slean_core::rt::compat::core_ctx_checked_options(m.inner().inner().ctx());
     !lean_calls::lean::data::options::option_get_bool(opts, name(&["Elab", "inServer"]), false)
 }
 
@@ -1009,7 +1009,7 @@ fn term_eval_const(
             lean_calls::lean::data::kv_map::EMPTY.get().clone(),
         ));
     }
-    let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+    let opts = slean_core::rt::compat::core_ctx_checked_options(m.inner().inner().ctx());
     let r =
         lean_calls::lean::environment::eval_const::<lean_obj::Obj>(&env, &opts, decl, check_meta);
     match r.view() {
@@ -1216,7 +1216,7 @@ fn term_command_context_info(
         lean_types::Option::none(),
         cold.file_map().clone(),
         mctx,
-        lean_calls::lean::core_m::checked_options(&core_ctx),
+        slean_core::rt::compat::core_ctx_checked_options(&core_ctx),
         cold.curr_namespace().clone(),
         cold.open_decls().clone(),
         ngen,

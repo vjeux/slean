@@ -313,7 +313,7 @@ pub fn mk_missing_fields_hint(
         Some(p) => p.clone(),
         None => intervening.unwrap_or_else(|| view.leader_tail_pos().clone()),
     };
-    let opts = lean_calls::lean::core_m::checked_options(m.inner().ctx());
+    let opts = slean_core::rt::compat::core_ctx_checked_options(m.inner().ctx());
     let width = lean_calls::lean::meta::try_this::get_input_width(&opts);
     let s = lean_calls::init::data::format::basic::pretty(
         text,
@@ -454,12 +454,12 @@ fn map_fields(
             Some(v) => {
                 let val = <lean_types::lean::expr::Expr as Value>::from_obj(v.field(0).clone());
                 // `withOptions (pp.mvars.set · false)` (a violation report when recording deps).
-                let recording = m.inner().ctx().is_recording_deps();
+                let recording = lean_types::compat::core_ctx_is_recording_deps(m.inner().ctx());
                 let stx = slean_meta::synth_instance::with_options_unrestricted_meta(
                     m,
                     move |opts| {
                         if recording {
-                            lean_calls::lean::core_m::report_violation(opts)
+                            slean_core::rt::compat::report_violation(opts)
                         } else {
                             lean_calls::lean::data::options::set_bool(
                                 opts,
