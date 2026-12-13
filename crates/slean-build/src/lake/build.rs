@@ -554,6 +554,18 @@ enum ExtraDep {
     Delegated(OnceLock<Result<BuildTrace, String>>),
 }
 
+/// Lean's `addParenHeuristic`, as `ToString (Option α)` applies it to the value it shows: the
+/// string unchanged when it starts with `(`, `[`, `{` or `#[`, or has no whitespace
+/// (`Char.isWhitespace`: space, tab, carriage return, line feed), else in parentheses.
+fn add_paren_heuristic(s: &str) -> String {
+    let bracketed = ["(", "[", "{", "#["].iter().any(|p| s.starts_with(p));
+    if bracketed || !s.chars().any(|c| matches!(c, ' ' | '\t' | '\r' | '\n')) {
+        s.to_string()
+    } else {
+        format!("({s})")
+    }
+}
+
 /// Adds a probe's jobs to the plan's (spec 031 FR20): each caption once (a target several
 /// libraries need is one job in Lake's build), the packages' `extraDep` jobs (`pkg_extra`) left
 /// out, as the plan counts them already.
@@ -1720,7 +1732,7 @@ impl Plan {
             format!(
                 "Package.id?: {}",
                 match &id {
-                    Some(s) => format!("(some {s})"),
+                    Some(s) => format!("(some {})", add_paren_heuristic(s)),
                     None => "none".into(),
                 }
             ),
@@ -2898,6 +2910,18 @@ mod tests {
             verb: "Ran".into(),
             log: Vec::new(),
         }
+    }
+
+    /// spec 031 FR3: a module trace's `Package.id?` caption is Lake's `toString` of the option: a
+    /// name with a space in parentheses (`(some (Lean Book))`, Seasawher/Lean-Book), others bare.
+    #[test]
+    fn package_ids_print_as_lean_prints_options() {
+        assert_eq!(add_paren_heuristic("Lean Book"), "(Lean Book)");
+        assert_eq!(add_paren_heuristic("mathlib"), "mathlib");
+        assert_eq!(add_paren_heuristic("«a b»"), "(«a b»)");
+        assert_eq!(add_paren_heuristic("(a b)"), "(a b)");
+        assert_eq!(add_paren_heuristic("#[a, b]"), "#[a, b]");
+        assert_eq!(add_paren_heuristic("a\tb"), "(a\tb)");
     }
 
     /// spec 031 FR20: a target two libraries need is one job of Lake's build, and the packages'

@@ -42,7 +42,7 @@ slean's `lake` runs the commands its Rust implementation covers on slean-build's
 |---|---|---|
 | FR1 | `oracle lean-tests` (tests/lake and tests/pkg); `setup_file_matches_lake` | integration |
 | FR2 | `oracle lean-tests` | integration |
-| FR3 | `as_lake_writes_them`; `lake_and_slean_agree`; `oracle lean-tests` | unit, integration |
+| FR3 | `package_ids_print_as_lean_prints_options`; `as_lake_writes_them`; `lake_and_slean_agree`; `oracle lean-tests` | unit, integration |
 | FR4 | `what_lake_reports_itself`; `oracle lean-tests` | unit, integration |
 | FR5 | `toml_test_suite_matches_lake`; `lakefile_toml_errors_match_lake` | unit |
 | FR6 | `imports_provided_by_several_packages_go_to_lake`; `oracle lean-tests` | unit, integration |
