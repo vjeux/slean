@@ -241,7 +241,11 @@ pub fn note(id: &FileId, policy: Policy) {
     if let Some(dir) = path.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
-    // One write per entry with `O_APPEND`: concurrent processes' entries do not interleave.
+    // One write per entry with `O_APPEND`: concurrent processes' entries do not interleave. In this
+    // process, appends and a merge (which moves the log aside first) take turns, so that no entry
+    // lands in a log already read.
+    static APPEND: Mutex<()> = Mutex::new(());
+    let _turn = APPEND.lock().unwrap_or_else(|e| e.into_inner());
     if let Ok(mut f) = std::fs::OpenOptions::new()
         .create(true)
         .append(true)
@@ -305,10 +309,10 @@ fn index_find(index: &[u8], w: &Words) -> Option<[u8; 32]> {
 
 /// Merges the log at `log` into the index at `index` (spec 017 FR22): every identity of both, one
 /// entry each (the newest), sorted; the log's entries under the next merge number; past `max`
-/// identities, those of the oldest merges dropped. The new index is written under a temporary name
-/// and renamed into place, then the log is emptied (an entry appended in between is lost: its file
-/// is walked once more). One process merges at a time: one that finds `<index>.lock` taken (and
-/// less than a minute old) leaves the log as it is.
+/// identities, those of the oldest merges dropped. The log is moved aside first (so that other
+/// processes append to a fresh one meanwhile), then the new index is written under a temporary name
+/// and renamed into place, and the moved log removed. One process merges at a time: one that finds
+/// `<index>.lock` taken (and less than a minute old) leaves the log as it is.
 fn merge(log: &Path, index: &Path, max: usize) -> std::io::Result<()> {
     let lock = with_suffix(index, ".lock");
     let take = || {
@@ -328,9 +332,11 @@ fn merge(log: &Path, index: &Path, max: usize) -> std::io::Result<()> {
         let _ = std::fs::remove_file(&lock);
         take()?;
     }
+    let moved = with_suffix(log, &format!(".merging.{}", std::process::id()));
     let merged = (|| -> std::io::Result<()> {
+        std::fs::rename(log, &moved)?;
         let old = read_index(index);
-        let log_bytes = std::fs::read(log)?;
+        let log_bytes = std::fs::read(&moved)?;
         let mut all: Vec<(Words, [u8; 32], u64)> = Vec::new();
         let mut newest = 0u64;
         if let Some(entries) = old.get(INDEX_MAGIC.len()..) {
@@ -367,10 +373,7 @@ fn merge(log: &Path, index: &Path, max: usize) -> std::io::Result<()> {
             .open(&tmp)?
             .write_all(&out)?;
         std::fs::rename(&tmp, index)?;
-        std::fs::OpenOptions::new()
-            .write(true)
-            .open(log)?
-            .set_len(0)
+        std::fs::remove_file(&moved)
     })();
     let _ = std::fs::remove_file(&lock);
     merged
@@ -479,7 +482,8 @@ mod tests {
         let first: Vec<Words> = (0..50).rev().map(ident).collect();
         append(&first);
         merge(&log, &idx, 1000).unwrap();
-        assert_eq!(std::fs::metadata(&log).unwrap().len(), 0);
+        // The log moved aside and removed: appends start a fresh one.
+        assert!(!log.exists());
         let index = read_index(&idx);
         assert_eq!(count(&index), 50);
         for w in &first {
