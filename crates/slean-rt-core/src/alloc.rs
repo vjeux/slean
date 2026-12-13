@@ -970,6 +970,22 @@ pub fn collect() -> bool {
     unsafe { sweep_heap(heap, Purge::Old) }
 }
 
+/// spec 010 FR19: gives the free memory of the C library's heap back to the system: glibc's
+/// `malloc_trim(0)`, which returns every arena's free pages, those between live blocks included.
+/// This allocator holds Lean's small objects; Rust's own allocations (vectors, strings, maps) and
+/// large blocks come from glibc, whose per-thread arenas keep what is freed into them. A warm Lake
+/// daemon on 166 CPUs held 870 MiB for 7 MiB live, in 191 arenas (perf-sat's census), after this
+/// heap had stayed flat. Called once per `task::collect_all` (a long-lived process between
+/// requests); a no-op without glibc.
+pub fn trim_system_heap() {
+    #[cfg(target_env = "gnu")]
+    // SAFETY: `malloc_trim` takes each arena's lock itself and gives back only free memory: any
+    // thread may call it at any time, as glibc documents.
+    unsafe {
+        libc::malloc_trim(0);
+    }
+}
+
 /// What a sweep gives back to the system (spec 010 FR18).
 #[derive(Clone, Copy, PartialEq)]
 enum Purge {

@@ -116,6 +116,10 @@ static COLLECT_EPOCH: core::sync::atomic::AtomicUsize = core::sync::atomic::Atom
 /// each busy one between its tasks. For a long-lived process between requests (the Lake daemon
 /// after a reply): its workers collect by themselves only after 100 ms without tasks, which
 /// back-to-back requests may never give them.
+///
+/// spec 010 FR19: then gives the C library's free heap memory back too ([`crate::alloc::trim_system_heap`]),
+/// once per call here rather than in each worker's collection, which would make every worker walk
+/// every arena under its lock.
 pub fn collect_all() {
     crate::alloc::collect();
     COLLECT_EPOCH.fetch_add(1, Ordering::AcqRel);
@@ -123,6 +127,7 @@ pub fn collect_all() {
         let _lock = Lock::new(&m.mutex);
         m.queue_cv.notify_all();
     }
+    crate::alloc::trim_system_heap();
 }
 
 /// spec 011 FR15: runs `f` with the task manager's lock held when no thread but the caller runs a
