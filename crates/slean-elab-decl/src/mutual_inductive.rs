@@ -187,7 +187,7 @@ pub(crate) fn with_explicit_to_implicit_core<T>(
         if lean_calls::lean::local_context::binder_info(&decl)
             == lean_types::lean::expr::BinderInfo::Default as u8
         {
-            to_implicit.push(lean_calls::lean::expr::fvar_id_bang(x));
+            to_implicit.push(slean_data::vocab::expr::fvar_id_bang(x));
         }
     }
     // `withNewBinderInfos`: the binder infos set in the local context.
@@ -380,7 +380,7 @@ pub fn with_inductive_local_decls_loop(
     };
     for (param, orig_param) in params.iter().zip(r.orig_params().iter()) {
         if let ExprView::Fvar { fvar_id: orig_fvar } = orig_param.view() {
-            let id = lean_calls::lean::expr::fvar_id_bang(param);
+            let id = slean_data::vocab::expr::fvar_id_bang(param);
             let user_name =
                 slean_meta::meta_basic::exports::fvar_id_get_user_name(m.inner_mut(), id.clone())?;
             let info =
@@ -710,7 +710,7 @@ fn fixed_indices_to_params_go(
         for t in types_to_check.iter() {
             let b = match t.view() {
                 ExprView::ForallE { body, .. } => body.clone(),
-                _ => lean_calls::lean::expr::binding_body_bang(t),
+                _ => slean_data::vocab::expr::binding_body_bang(t),
             };
             next.push(slean_meta::meta_basic::exports::whnf_d(
                 m,
@@ -731,7 +731,7 @@ use lean_types::lean::level::{LevelMVarId, LevelView};
 use lean_types::lean_std::data::hash_map::basic::HashMap as LHashMap;
 
 fn mk_sort(u: Level) -> Expr {
-    lean_calls::lean::expr::mk_sort(u)
+    slean_data::vocab::expr::mk_sort(u)
 }
 
 fn level_is_mvar(u: &Level) -> bool {
@@ -765,7 +765,7 @@ pub fn throw_cannot_infer_resulting_universe(
 /// form inference solves for (an error when it has several metavariables or another form).
 pub fn process_resulting_universe_for_inference(m: &mut TermM<'_>, u: Level) -> R<Level> {
     use lean_containers::TreeSetExt;
-    if !lean_calls::lean::level::level_has_m_var(&u) {
+    if !slean_data::vocab::level::has_mvar(&u) {
         return Ok(u);
     }
     let mvars = slean_data::vocab::level::collect_mvars(
@@ -865,7 +865,7 @@ pub fn is_prop_candidate(
                             let id = lean_types::lean::expr::FVarId::from_obj(
                                 args.into_iter().next().expect("a free variable"),
                             );
-                            let x = lean_calls::lean::expr::mk_f_var(id);
+                            let x = slean_data::vocab::expr::mk_fvar(id);
                             let found = fvars.iter().any(|f| lean_calls::lean::expr::eqv(f, &x));
                             Obj::boxed(found as usize)
                         });
@@ -1141,7 +1141,7 @@ pub fn propagate_universes_to_constructors(
     use lean_containers::hash_map::HashMapExt;
     let u = term::instantiate_level_mvars(m.inner_mut(), infer_result.u().clone());
     let u = slean_data::vocab::level::normalize(&u);
-    if lean_calls::lean::level::is_zero(&u) {
+    if slean_data::vocab::level::is_zero(&u) {
         return Ok(());
     }
     let u2 = crate::mutual_inductive::simplify_resulting_universe(u, false);
@@ -1256,7 +1256,7 @@ fn extract_constraints(
     lo: usize,
 ) {
     use lean_containers::TreeSetExt;
-    if !lean_calls::lean::level::level_has_m_var(v) {
+    if !slean_data::vocab::level::has_mvar(v) {
         return;
     }
     match v.view() {
@@ -1405,7 +1405,7 @@ pub fn check_resulting_universe_polymorphism(
             throw_error(m, msg)
         })
     };
-    if !(lean_calls::lean::level::is_zero(&u) || slean_data::vocab::level::is_never_zero(&u)) {
+    if !(slean_data::vocab::level::is_zero(&u) || slean_data::vocab::level::is_never_zero(&u)) {
         for view in views.iter() {
             if !view.allow_sort_polymorphism() {
                 do_err_for(m, view, &u)?;
@@ -1462,7 +1462,7 @@ pub fn check_resulting_universes(
     let u = term::instantiate_level_mvars(m.inner_mut(), u);
     let u = slean_data::vocab::level::normalize(&u);
     check_resulting_universe_polymorphism(m, views, u.clone(), &num_params, &ind_types)?;
-    if lean_calls::lean::level::is_zero(&u) {
+    if slean_data::vocab::level::is_zero(&u) {
         return Ok(());
     }
     let np = nat_usize(&num_params);
@@ -1497,7 +1497,7 @@ pub fn check_resulting_universes(
                         );
                         let user_name = slean_meta::meta_basic::exports::fvar_id_get_user_name(
                             m.inner_mut(),
-                            lean_calls::lean::expr::fvar_id_bang(ctor_arg),
+                            slean_data::vocab::expr::fvar_id_bang(ctor_arg),
                         )?;
                         if !lean_calls::init::prelude::has_macro_scopes(&user_name) {
                             msg = cat(msg, slean_core::m!(" `", ctor_arg.clone(), "`"));
@@ -1626,7 +1626,7 @@ fn mk_ind_f_var2_const_map(
         });
         map = map.insert(
             ind_f_var,
-            lean_calls::lean::expr::mk_const(view.decl_name().clone(), level_params.clone()),
+            slean_data::vocab::expr::mk_const(view.decl_name().clone(), level_params.clone()),
         );
     }
     map
@@ -1747,13 +1747,13 @@ pub fn build_finalize_context(
             let decl = lean_types::lean::local_context::LocalDecl::from_obj(
                 args.into_iter().next().expect("a local declaration"),
             );
-            let n = lean_calls::lean::local_context::user_name(&decl);
+            let n = slean_data::vocab::local_context::user_name(&decl);
             let n = lean_calls::init::prelude::name_append(IND_FVAR_PREFIX.get().clone(), n);
-            lean_calls::lean::local_context::local_decl_set_user_name(decl, n).into_obj()
+            slean_data::vocab::local_context::set_user_name(decl, n).into_obj()
         });
         lctx = slean_data::vocab::local_context::odb_entries::modify_local_decl(
             lctx,
-            lean_calls::lean::expr::fvar_id_bang(r.ind_f_var()),
+            slean_data::vocab::expr::fvar_id_bang(r.ind_f_var()),
             f.into_obj(),
         );
     }
@@ -1813,7 +1813,7 @@ pub fn replace_ind_f_vars(
     let (f, _scope_f) = slean_elab::scoped::scoped_fn(1, move |args| {
         let e = Expr::from_obj(args.into_iter().next().expect("a subterm"));
         if matches!(e.view(), ExprView::App { .. }) || np == 0 {
-            let f = lean_calls::lean::expr::get_app_fn(&e);
+            let f = slean_data::vocab::expr::get_app_fn(&e);
             if let Some(replacement) = map.get(&f) {
                 let args = slean_data::vocab::expr::get_app_args(e.clone());
                 let rest: Vec<Expr> = args.iter().skip(np).cloned().collect();
@@ -2381,7 +2381,7 @@ static_names! {
 pub fn mk_aux_constructions(m: &mut TermM<'_>, decl_names: &LArray<Name>) -> R<()> {
     use slean_core::rt::CoreOps;
     let env = m.inner().inner().env();
-    let has = |n: &Name| lean_calls::lean::environment::contains(env.clone(), n.clone(), true);
+    let has = |n: &Name| slean_env::environment::contains(env.clone(), n.clone(), true);
     let has_eq = has(EQ_NAME.get());
     let has_heq = has(HEQ_NAME.get());
     let has_unit = has(PUNIT_NAME.get());
@@ -3216,7 +3216,7 @@ fn for_each_where(
         if p(e) {
             let bucket = st
                 .checked
-                .entry(lean_calls::lean::expr::expr_hash(e))
+                .entry(slean_data::vocab::expr::hash(e))
                 .or_default();
             if !bucket.iter().any(|x| lean_calls::lean::expr::eqv(x, e)) {
                 bucket.push(e.clone());
@@ -3318,7 +3318,7 @@ pub fn compute_fixed_index_bit_mask(
                 let x_type = lean_calls::lean::meta::basic::infer_type(m, x.clone())?;
                 let ifv = ind_fvars.clone();
                 let cond = move |e: &Expr| {
-                    let head = lean_calls::lean::expr::get_app_fn(e);
+                    let head = slean_data::vocab::expr::get_app_fn(e);
                     ifv.iter().any(|f| lean_calls::lean::expr::eqv(&head, f))
                 };
                 let (mask, type_args) = (mask.clone(), type_args.clone());
@@ -3459,7 +3459,7 @@ pub(crate) fn elab_param_info_updates(
             .collect();
         let mut kept = Vec::new();
         for d in decls {
-            if maybe_param(m, lean_calls::lean::local_context::fvar_id(&d))? {
+            if maybe_param(m, slean_data::vocab::local_context::fvar_id(&d))? {
                 kept.push(d);
             }
         }
@@ -3467,7 +3467,7 @@ pub(crate) fn elab_param_info_updates(
             return Ok((rest(i), overrides));
         }
         for (decl, id) in kept.iter().zip(ids.iter()) {
-            let e = lean_calls::lean::local_context::to_expr(decl.clone());
+            let e = slean_data::vocab::local_context::to_expr(decl.clone());
             slean_elab::term::term_elab_m::add_term_info_prime(
                 m,
                 id.clone(),
@@ -3584,7 +3584,7 @@ fn epiu_go(ctx: EpiuCtx, i: usize, overrides: ParamOverrides) -> Obj {
                         args.pop().expect("decl"),
                     );
                     Closure::cast_ref(&caps[0])
-                        .apply1(lean_calls::lean::local_context::fvar_id(&decl).into_obj())
+                        .apply1(slean_data::vocab::local_context::fvar_id(&decl).into_obj())
                 },
             );
             let filtered = lean_calls::init::data::array::basic::filter_m::<Obj, _>(
@@ -3630,7 +3630,7 @@ fn epiu_inner(
     }
     let decl = decls.get(j).cloned().expect("in bounds");
     let id = ids.get(j).cloned().expect("in bounds");
-    let e = lean_calls::lean::local_context::to_expr(decl);
+    let e = slean_data::vocab::local_context::to_expr(decl);
     // `Term.addTermInfo' id decl.toExpr`, lifted to the monad
     let info = Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
         vec![id.clone().into_obj(), e.clone().into_obj()],
@@ -4475,11 +4475,10 @@ pub fn add_aux_recs(m: &mut TermM<'_>, ind_types: &LList<InductiveType>) -> R<()
                 Nat::from_u64(i),
             );
             let env = m.inner().inner().env();
-            let kenv = lean_calls::lean::environment::to_kernel_env(env.clone());
-            let Some(c) =
-                lean_calls::lean::environment::environment_find_q(kenv, aux_rec_name.clone())
-                    .get()
-                    .cloned()
+            let kenv = slean_env::environment::to_kernel_env(env.clone());
+            let Some(c) = slean_env::environment::kernel_find_q(kenv, aux_rec_name.clone())
+                .get()
+                .cloned()
             else {
                 break;
             };
@@ -4524,15 +4523,15 @@ pub fn simplify_resulting_universe(u: Level, param_const: bool) -> Level {
     use lean_containers::hash_map::HashMapExt;
     use lean_types::lean::level::LevelView;
     let varies = move |l: &Level| {
-        lean_calls::lean::level::has_m_var_ex(l.clone())
-            || (!param_const && lean_calls::lean::level::has_param_ex(l.clone()))
+        slean_data::vocab::level::has_mvar_ex(l.clone())
+            || (!param_const && slean_data::vocab::level::has_param_ex(l.clone()))
     };
     let simp_acc = move |acc: LevelNatMap| -> LevelNatMap {
         if acc.fold(false, |b, l, _| b || varies(l)) {
             let (f, _scope_f) = slean_elab::scoped::scoped_fn(2, move |args| {
                 let l = Level::from_obj(args.into_iter().next().expect("a level"));
-                let keep = lean_calls::lean::level::has_m_var_ex(l.clone())
-                    || (!param_const && lean_calls::lean::level::has_param_ex(l));
+                let keep = slean_data::vocab::level::has_mvar_ex(l.clone())
+                    || (!param_const && slean_data::vocab::level::has_param_ex(l));
                 Obj::boxed(keep as usize)
             });
             lean_calls::lean_std::data::hash_map::basic::filter(
@@ -4614,7 +4613,7 @@ pub fn simplify_resulting_universe(u: Level, param_const: bool) -> Level {
                         })
                     } else {
                         let imax =
-                            lean_calls::lean::level::mk_level_i_max(germ_max(acca), germ_max(accb));
+                            slean_data::vocab::level::mk_level_imax(germ_max(acca), germ_max(accb));
                         acc_insert(acc, imax, offset)
                     }
                 }
@@ -5098,17 +5097,16 @@ pub fn check_valid_inductive_modifier_generic(
     inst_error: lean_types::lean::exception::MonadError<Obj>,
     modifiers: Modifiers,
 ) -> Obj {
-    use lean_calls::lean::elab::decl_modifiers::{is_noncomputable, is_partial};
     throw_checks(
         inst_monad,
         inst_error,
         vec![
             (
-                is_noncomputable(&modifiers),
+                slean_elab::decl_modifiers::modifiers_is_noncomputable(&modifiers),
                 "Invalid modifier: Inductive declarations cannot be marked as `noncomputable`",
             ),
             (
-                is_partial(&modifiers),
+                slean_elab::decl_modifiers::modifiers_is_partial(&modifiers),
                 "Invalid modifier: Inductive declarations cannot be marked as `partial`",
             ),
         ],
@@ -5123,17 +5121,16 @@ pub fn check_valid_ctor_modifier(
     inst_error: lean_types::lean::exception::MonadError<Obj>,
     modifiers: Modifiers,
 ) -> Obj {
-    use lean_calls::lean::elab::decl_modifiers::{is_noncomputable, is_partial};
     throw_checks(
         inst_monad,
         inst_error,
         vec![
             (
-                is_noncomputable(&modifiers),
+                slean_elab::decl_modifiers::modifiers_is_noncomputable(&modifiers),
                 "Invalid modifier: Constructors cannot be marked as `noncomputable`",
             ),
             (
-                is_partial(&modifiers),
+                slean_elab::decl_modifiers::modifiers_is_partial(&modifiers),
                 "Invalid modifier: Constructors cannot be marked as `partial`",
             ),
             (

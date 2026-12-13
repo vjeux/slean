@@ -4,7 +4,6 @@
 //! `throwInvalidNamedArgs`). All of it is ported.
 
 use crate::util::*;
-use lean_calls::lean::elab::pattern_var as compiled;
 use lean_obj::monad::MonadHandle;
 use lean_obj::{LArray, LString, Nat, Value};
 use lean_types::init::prelude::{Name, Syntax, TSyntax, TSyntaxApi};
@@ -216,11 +215,7 @@ pub fn process_id(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
     match f.view() {
         ExprView::Const { decl_name, .. } => {
             let env = m.inner().inner().inner().with_state(|s| s.env().clone());
-            let info = lean_calls::lean::environment::environment_find_q_(
-                env.clone(),
-                decl_name.clone(),
-                false,
-            );
+            let info = slean_env::environment::find_q(env.clone(), decl_name.clone(), false);
             match info.get().map(|i| i.view()) {
                 Some(ConstantInfoView::CtorInfo { .. }) => process_ctor(m, stx),
                 Some(_) => {
@@ -245,7 +240,7 @@ pub fn push_new_arg(m: &mut M<'_>, accessible: bool, ctx: Context, arg: Arg) -> 
     match arg.view() {
         ArgView::Stx { val } => {
             let stx = if accessible {
-                compiled::collect(m, val.clone())?
+                crate::pattern_var::collect(m, val.clone())?
             } else {
                 val.clone()
             };
@@ -272,7 +267,7 @@ pub fn process_ctor_app_context(m: &mut M<'_>, ctx: Context) -> R<Syntax> {
     let mut ctx = ctx;
     loop {
         if is_done(&ctx) {
-            return compiled::finalize(m, ctx);
+            return crate::pattern_var::finalize(m, ctx);
         }
         let accessible = is_next_arg_accessible(&ctx);
         let p = get_next_param(ctx);
@@ -295,9 +290,9 @@ pub fn process_ctor_app_context(m: &mut M<'_>, ctx: Context) -> R<Syntax> {
                     BinderInfo::Implicit
                     | BinderInfo::StrictImplicit
                     | BinderInfo::InstImplicit => {
-                        compiled::process_implicit_arg(m, accessible, ctx)?
+                        crate::pattern_var::process_implicit_arg(m, accessible, ctx)?
                     }
-                    _ => compiled::process_explicit_arg(m, accessible, ctx)?,
+                    _ => crate::pattern_var::process_explicit_arg(m, accessible, ctx)?,
                 };
             }
         }
@@ -342,7 +337,7 @@ pub fn process_ctor_app_core(
     };
     let f_info =
         slean_core::rt::monad_env::get_const_info(m.inner_mut().inner_mut(), f_name.clone())?;
-    let ty = lean_calls::lean::declaration::r_type(&f_info);
+    let ty = slean_data::vocab::declaration::ci_type(&f_info);
     let param_decls = param_decls_of(m.inner_mut(), ty)?;
     let mk = |ctor_val| {
         Context::mk(
@@ -384,8 +379,8 @@ fn param_decls_of(m: &mut TermM<'_>, ty: Expr) -> R<LArray<Prod<Name, Boxed<Bind
     let mut out = Vec::with_capacity(xs.1.len());
     for x in xs.1.iter() {
         let d: LocalDecl = crate::term::get_fvar_local_decl_in(&xs.0, x);
-        let n = lean_calls::lean::local_context::user_name(&d);
-        let bi = BinderInfo::from_repr(lean_calls::lean::local_context::binder_info(&d));
+        let n = slean_data::vocab::local_context::user_name(&d);
+        let bi = BinderInfo::from_repr(slean_data::vocab::local_context::binder_info(&d) as u8);
         out.push(Prod::new(n, Boxed::new(bi)));
     }
     Ok(LArray::from_vec(out))
@@ -402,7 +397,7 @@ pub fn main(m: &mut M<'_>, k: &List<Name>, alt: MatchAltView) -> R<MatchAltView>
                 slean_data::vocab::message_format::of_syntax(p.clone()),
             )
         })?;
-        patterns.push(compiled::collect(m, p.clone())?);
+        patterns.push(crate::pattern_var::collect(m, p.clone())?);
     }
     Ok(alt.with_patterns(LArray::from_vec(patterns)))
 }
@@ -431,7 +426,7 @@ pub fn collect_pattern_vars(
 pub fn get_pattern_vars(m: &mut TermM<'_>, pattern_stx: Syntax) -> R<LArray<Syntax>> {
     let pattern_stx = crate::term::expand_macros(m, pattern_stx)?;
     let (r, s) = lean_obj::monad::StateLayer::run(empty_state(), m.reborrow(), |sm| {
-        compiled::collect(&mut sm.reborrow(), pattern_stx)
+        crate::pattern_var::collect(&mut sm.reborrow(), pattern_stx)
     });
     r?;
     Ok(s.vars().clone())
@@ -443,7 +438,7 @@ pub fn get_patterns_vars(m: &mut TermM<'_>, patterns: &LArray<Syntax>) -> R<LArr
         let sm = &mut sm.reborrow();
         for pattern in patterns.iter() {
             let p = crate::term::expand_macros(sm.inner_mut(), pattern.clone())?;
-            compiled::collect(sm, p)?;
+            crate::pattern_var::collect(sm, p)?;
         }
         Ok::<(), lean_types::lean::exception::Exception>(())
     });
@@ -1062,7 +1057,7 @@ pub(crate) fn throw_ctor_expected_t<T>(m: &mut M<'_>, ident: LOption<Syntax>) ->
         return throw_error(m, message());
     }
     let env = m.inner().inner().inner().with_state(|s| s.env().clone());
-    let consts = lean_calls::lean::environment::constants(env.clone());
+    let consts = slean_env::environment::constants(env.clone());
     let mut candidates: Vec<Name> = Vec::new();
     let mut visit = |c: &Name| {
         if lean_calls::lean::private_name::is_private_name(c) {

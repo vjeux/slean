@@ -296,7 +296,7 @@ fn const_info_of<'a, M: TraceM<'a>, T>(
     pick: impl Fn(&lean_types::lean::declaration::ConstantInfo) -> Option<T>,
 ) -> R<T> {
     let env = m.trace_core().env();
-    let found = lean_calls::lean::environment::environment_find_q_(env, c.clone(), false);
+    let found = slean_env::environment::find_q(env, c.clone(), false);
     if let Some(v) = found.get().and_then(&pick) {
         return Ok(v);
     }
@@ -354,7 +354,7 @@ pub(crate) fn mk_const_with_level_params(
     use lean_types::lean::declaration::ConstantValApi as _;
     use lean_types::lean::level::{Level, LevelApi as _};
     let env = m.inner().env();
-    let val = match lean_calls::lean::environment::find_const_val_q(env, c.clone(), false).get() {
+    let val = match slean_env::environment::find_const_val_q(env, c.clone(), false).get() {
         Some(v) => v.clone(),
         None => return slean_core::rt::monad_env::throw_unknown_constant(m, c),
     };

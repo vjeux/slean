@@ -602,7 +602,7 @@ pub fn elab_idbg_core(
         let decls = lctx.decls();
         for i in 0..PersistentArrayExt::size(decls) {
             if let Some(d) = PersistentArrayExt::get(decls, i).and_then(|o| o.get().cloned()) {
-                if !lean_calls::lean::local_context::is_aux_decl(&d) {
+                if !slean_data::vocab::local_context::is_aux_decl(&d) {
                     local_decls.push(d);
                 }
             }
@@ -610,7 +610,7 @@ pub fn elab_idbg_core(
     }
     let local_fvars: Vec<Expr> = local_decls
         .iter()
-        .map(|d| lean_calls::lean::expr::mk_f_var(lean_calls::lean::local_context::fvar_id(d)))
+        .map(|d| slean_data::vocab::expr::mk_fvar(slean_data::vocab::local_context::fvar_id(d)))
         .collect();
     let e_expr = slean_elab::term::term_elab_m::elab_term(m, e, LOption::none(), true, true)?;
     slean_elab::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(m, false)?;
@@ -632,13 +632,13 @@ pub fn elab_idbg_core(
         let d = lean_types::lean::local_context::LocalDecl::from_obj(
             args.into_iter().next().expect("a local declaration"),
         );
-        lean_calls::lean::local_context::set_nondep(d, true).into_obj()
+        slean_data::vocab::local_context::set_nondep(d, true).into_obj()
     });
     let mut lctx2 = m.inner().ctx().lctx().clone();
     for d in local_decls.iter() {
         lctx2 = slean_data::vocab::local_context::odb_entries::modify_local_decl(
             lctx2,
-            lean_calls::lean::local_context::fvar_id(d),
+            slean_data::vocab::local_context::fvar_id(d),
             set_nondep.clone().into_obj(),
         );
     }
@@ -663,13 +663,13 @@ pub fn elab_idbg_core(
             ))
         })?
     };
-    if lean_calls::lean::expr::has_m_var(&abstracted_value) {
+    if slean_data::vocab::expr::has_mvar(&abstracted_value) {
         return throw_error(
             m.inner_mut(),
             text("idbg: abstracted value still has metavariables"),
         );
     }
-    if lean_calls::lean::expr::has_m_var(&abstracted_type) {
+    if slean_data::vocab::expr::has_mvar(&abstracted_type) {
         return throw_error(
             m.inner_mut(),
             text("idbg: abstracted type still has metavariables"),
@@ -1254,7 +1254,7 @@ fn idbg_run_core(
     let st = lean_obj::monad::LeanRef::<Obj>::alloc(state.into_obj());
     let inherited = st_ref_get_c(lean_calls::lean::util::trace::INHERITED_TRACE_OPTIONS.get());
     let empty = lean_calls::lean::data::options::EMPTY.get().clone();
-    let flags = lean_calls::lean::core_m::of_options(&empty);
+    let flags = slean_env::core_m::option_flags_of_options(&empty);
     // `CoreM.run`'s prologue: the kernel's diagnostics as the (empty) options ask
     let diag = flags & 512 != 0;
     {
@@ -1288,7 +1288,7 @@ fn idbg_run_core(
         Name::anonymous(),
         List::nil(),
         init_heartbeats,
-        lean_calls::lean::core_m::get_max_heartbeats(&empty),
+        slean_env::core_m::get_max_heartbeats(&empty),
         Name::anonymous(),
         lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()

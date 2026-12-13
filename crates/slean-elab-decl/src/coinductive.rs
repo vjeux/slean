@@ -160,7 +160,7 @@ fn level_params_of(info: &InductiveVal) -> List<Level> {
         info.to_constant_val()
             .level_params()
             .iter()
-            .map(|n| lean_calls::lean::level::mk_level_param(n.clone()))
+            .map(|n| slean_data::vocab::level::mk_level_param(n.clone()))
             .collect(),
     )
 }
@@ -266,13 +266,13 @@ pub fn generate_eq_lemmas(m: &mut MetaM<'_>, infos: LArray<InductiveVal>) -> R<(
             let params = slice(&args, 0, num_params.saturating_sub(infos.len()));
             let args = slice(&args, num_params, args.len());
             let pred_name = remove_functor_postfix(info.to_constant_val().name().clone());
-            let lhs = lean_calls::lean::expr::mk_const(pred_name.clone(), levels.clone());
+            let lhs = slean_data::vocab::expr::mk_const(pred_name.clone(), levels.clone());
             let lhs = app_n(app_n(lhs, &params), &args);
             let calls: Vec<Expr> = infos
                 .iter()
                 .map(|i| {
                     app_n(
-                        lean_calls::lean::expr::mk_const(
+                        slean_data::vocab::expr::mk_const(
                             remove_functor_postfix(i.to_constant_val().name().clone()),
                             levels.clone(),
                         ),
@@ -280,7 +280,7 @@ pub fn generate_eq_lemmas(m: &mut MetaM<'_>, infos: LArray<InductiveVal>) -> R<(
                     )
                 })
                 .collect();
-            let rhs = lean_calls::lean::expr::mk_const(
+            let rhs = slean_data::vocab::expr::mk_const(
                 info.to_constant_val().name().clone(),
                 levels.clone(),
             );
@@ -290,13 +290,13 @@ pub fn generate_eq_lemmas(m: &mut MetaM<'_>, infos: LArray<InductiveVal>) -> R<(
             let rhs = app_n(rhs, &rhs_args);
             let goal_type = slean_meta::app_builder::exports::mk_eq(m, lhs, rhs)?;
             let goal = fresh_mvar(m, goal_type)?;
-            let goal_mvar_id = lean_calls::lean::expr::mvar_id_bang(&goal);
+            let goal_mvar_id = slean_data::vocab::expr::mvar_id_bang(&goal);
             let eqns = slean_meta::eqns::exports::get_eqns_for_q(m, pred_name.clone())?;
             let fix_eq = match eqns.get() {
                 Some(a) if a.len() == 1 => a.get(0).cloned().expect("one equation"),
                 _ => return throw_error(m, text("did not generate unfolding theorem")),
             };
-            let existential_equiv = lean_calls::lean::expr::mk_const(
+            let existential_equiv = slean_data::vocab::expr::mk_const(
                 lean_calls::init::prelude::name_append(
                     info.to_constant_val().name().clone(),
                     name_of("existential_equiv"),
@@ -304,7 +304,7 @@ pub fn generate_eq_lemmas(m: &mut MetaM<'_>, infos: LArray<InductiveVal>) -> R<(
                 levels.clone(),
             );
             let mut fix_eq = app_n(
-                lean_calls::lean::expr::mk_const(fix_eq, levels.clone()),
+                slean_data::vocab::expr::mk_const(fix_eq, levels.clone()),
                 &params,
             );
             for arg in args.iter() {
@@ -381,7 +381,7 @@ pub fn generate_coinductive_constructor(
             .iter()
             .map(|n| {
                 app_n(
-                    lean_calls::lean::expr::mk_const(n.clone(), level_params.clone()),
+                    slean_data::vocab::expr::mk_const(n.clone(), level_params.clone()),
                     &params,
                 )
             })
@@ -403,7 +403,7 @@ pub fn generate_coinductive_constructor(
             let pred_name = remove_functor_postfix(name.clone());
             let goal_type = app_n(
                 app_n(
-                    lean_calls::lean::expr::mk_const(pred_name.clone(), level_params.clone()),
+                    slean_data::vocab::expr::mk_const(pred_name.clone(), level_params.clone()),
                     &params,
                 ),
                 &body_app_args,
@@ -420,9 +420,9 @@ pub fn generate_coinductive_constructor(
                 })?;
             }
             let goal = fresh_mvar(m, goal_type)?;
-            let hole = lean_calls::lean::expr::mvar_id_bang(&goal);
+            let hole = slean_data::vocab::expr::mvar_id_bang(&goal);
             let unfold_eq = app_n(
-                lean_calls::lean::expr::mk_const(
+                slean_data::vocab::expr::mk_const(
                     lean_calls::init::prelude::name_append(pred_name, name_of("functor_unfold")),
                     level_params.clone(),
                 ),
@@ -430,7 +430,7 @@ pub fn generate_coinductive_constructor(
             );
             let new_hole = rewrite_goal_using_eq(m, hole, unfold_eq, false)?;
             let constructor =
-                lean_calls::lean::expr::mk_const(ctor_name.clone(), level_params.clone());
+                slean_data::vocab::expr::mk_const(ctor_name.clone(), level_params.clone());
             let constructor = app_n(
                 app_n(app_n(constructor, &params), &predicates),
                 &fields.iter().cloned().collect::<Vec<_>>(),
@@ -521,7 +521,7 @@ pub fn mk_cases_on_coinductive(m: &mut MetaM<'_>, infos: LArray<InductiveVal>) -
         .iter()
         .map(|info| {
             app_n(
-                lean_calls::lean::expr::mk_const(
+                slean_data::vocab::expr::mk_const(
                     remove_functor_postfix(info.to_constant_val().name().clone()),
                     levels.clone(),
                 ),
@@ -535,13 +535,13 @@ pub fn mk_cases_on_coinductive(m: &mut MetaM<'_>, infos: LArray<InductiveVal>) -
         let cases_on_info = slean_core::rt::monad_env::get_const_info(m, cases_on_name.clone())?;
         let original_cases_on = {
             let c = slean_core::rt::monad_env::get_const_info(m, cases_on_name.clone())?;
-            lean_calls::lean::expr::mk_const(
+            slean_data::vocab::expr::mk_const(
                 cases_on_name.clone(),
                 List::from_vec(
-                    lean_calls::lean::declaration::to_constant_val(&c)
+                    slean_data::vocab::declaration::to_constant_val(&c)
                         .level_params()
                         .iter()
-                        .map(|n| lean_calls::lean::level::mk_level_param(n.clone()))
+                        .map(|n| slean_data::vocab::level::mk_level_param(n.clone()))
                         .collect(),
                 ),
             )
@@ -560,14 +560,14 @@ pub fn mk_cases_on_coinductive(m: &mut MetaM<'_>, infos: LArray<InductiveVal>) -
             );
             let (f, _scope_f) = slean_elab::scoped::scoped_fn(1, move |args| {
                 let e = Expr::from_obj(args.into_iter().next().expect("an expression"));
-                let r: LOption<Expr> = if lean_calls::lean::expr::is_app(&e) {
+                let r: LOption<Expr> = if slean_data::vocab::expr::is_app(&e) {
                     let app_args = slean_data::vocab::expr::get_app_args(e.clone());
                     let body_args = slice(&app_args, num_params, app_args.len());
                     let mut xs = params.clone();
                     xs.extend(body_args);
-                    if lean_calls::lean::expr::is_app_of(&e, &info_name) {
+                    if slean_data::vocab::expr::is_app_of(&e, &info_name) {
                         LOption::some(app_n(
-                            lean_calls::lean::expr::mk_const(
+                            slean_data::vocab::expr::mk_const(
                                 remove_functor_postfix(info_name.clone()),
                                 levels.clone(),
                             ),
@@ -575,13 +575,13 @@ pub fn mk_cases_on_coinductive(m: &mut MetaM<'_>, infos: LArray<InductiveVal>) -
                         ))
                     } else if all_ctors
                         .iter()
-                        .any(|c| lean_calls::lean::expr::is_app_of(&e, c))
+                        .any(|c| slean_data::vocab::expr::is_app_of(&e, c))
                     {
-                        let fn_name = lean_calls::lean::expr::const_name(
-                            &lean_calls::lean::expr::get_app_fn(&e),
+                        let fn_name = slean_data::vocab::expr::const_name(
+                            &slean_data::vocab::expr::get_app_fn(&e),
                         );
                         LOption::some(app_n(
-                            lean_calls::lean::expr::mk_const(
+                            slean_data::vocab::expr::mk_const(
                                 remove_functor_postfix_in_ctor(fn_name),
                                 levels.clone(),
                             ),
@@ -598,7 +598,7 @@ pub fn mk_cases_on_coinductive(m: &mut MetaM<'_>, infos: LArray<InductiveVal>) -
             slean_data::util::replace_expr::expr_replace(&f.into_obj(), &goal_type_with_params)
         };
         let original_type = infer_type(m, original_cases_on.clone())?;
-        let eq_proof = lean_calls::lean::expr::mk_const(
+        let eq_proof = slean_data::vocab::expr::mk_const(
             lean_calls::init::prelude::name_append(
                 remove_functor_postfix(info_name.clone()),
                 name_of("functor_unfold"),
@@ -629,7 +629,7 @@ pub fn mk_cases_on_coinductive(m: &mut MetaM<'_>, infos: LArray<InductiveVal>) -
         let num_indices = nat_usize(info.num_indices());
         let p = lean_calls::lean::meta::tactic::intro::intro_n(
             m,
-            lean_calls::lean::expr::mvar_id_bang(&motive_mvar),
+            slean_data::vocab::expr::mvar_id_bang(&motive_mvar),
             nat(num_indices + 1),
             List::nil(),
             false,
@@ -650,7 +650,7 @@ pub fn mk_cases_on_coinductive(m: &mut MetaM<'_>, infos: LArray<InductiveVal>) -
         });
         let rewrite_target = {
             let decl = term::get_local_decl(m, last.clone())?;
-            lean_calls::lean::local_context::r_type(&decl)
+            slean_data::vocab::local_context::ty(&decl)
         };
         let rr = lean_calls::lean::meta::tactic::rewrite::rewrite(
             m,
@@ -721,7 +721,7 @@ pub fn mk_cases_on_coinductive(m: &mut MetaM<'_>, infos: LArray<InductiveVal>) -
         let target_mvar = fresh_mvar(m, target_type.clone())?;
         let target_subgoal = rewrite_goal_using_eq(
             m,
-            lean_calls::lean::expr::mvar_id_bang(&target_mvar),
+            slean_data::vocab::expr::mvar_id_bang(&target_mvar),
             eq_proof,
             true,
         )?;
@@ -733,7 +733,7 @@ pub fn mk_cases_on_coinductive(m: &mut MetaM<'_>, infos: LArray<InductiveVal>) -
         xs.extend(target_args.iter().cloned());
         let original_cases_on = lambda_fvars(m, &xs, original_cases_on)?;
         let original_cases_on = instantiate(m, original_cases_on);
-        let level_params = lean_calls::lean::declaration::to_constant_val(&cases_on_info)
+        let level_params = slean_data::vocab::declaration::to_constant_val(&cases_on_info)
             .level_params()
             .clone();
         let cases_on_name = lean_calls::lean::aux_recursor::mk_cases_on_name(
@@ -833,7 +833,7 @@ pub fn elab_coinductive(m: &mut TermM<'_>, data: LArray<CoinductiveElabData>) ->
     }
     let consts: Vec<Expr> = names_and_types
         .iter()
-        .map(|(n, _)| lean_calls::lean::expr::mk_const(n.clone(), level_params.clone()))
+        .map(|(n, _)| slean_data::vocab::expr::mk_const(n.clone(), level_params.clone()))
         .collect();
     let (ctx, params, _) = term::forall_bounded_telescope_ctx(
         m.inner_mut(),
@@ -848,7 +848,7 @@ pub fn elab_coinductive(m: &mut TermM<'_>, data: LArray<CoinductiveElabData>) ->
         let params: Vec<Expr> = params.iter().cloned().collect();
         let mut out = Vec::with_capacity(infos.len());
         for info in infos.iter() {
-            let functor = lean_calls::lean::expr::mk_const(
+            let functor = slean_data::vocab::expr::mk_const(
                 lean_calls::init::prelude::name_append(
                     info.to_constant_val().name().clone(),
                     name_of("existential"),

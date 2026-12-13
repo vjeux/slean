@@ -123,8 +123,8 @@ pub(crate) fn forall_telescope_reducing_fvars(
 
 /// The local declaration of the free variable `x` in `lctx` (`getFVarLocalDecl x` there).
 pub(crate) fn get_fvar_local_decl_in(lctx: &LocalContext, x: &Expr) -> LocalDecl {
-    let fvar_id = lean_calls::lean::expr::fvar_id_bang(x);
-    lean_calls::lean::local_context::find_q(lctx.clone(), fvar_id)
+    let fvar_id = slean_data::vocab::expr::fvar_id_bang(x);
+    slean_data::vocab::local_context::find_q(lctx.clone(), fvar_id)
         .get()
         .cloned()
         .expect("a telescope's free variable is in its local context")
@@ -133,7 +133,7 @@ pub(crate) fn get_fvar_local_decl_in(lctx: &LocalContext, x: &Expr) -> LocalDecl
 /// `x.fvarId!.getDecl` in a monad with a local context (Lean's "unknown free variable" error when
 /// it is not there).
 pub(crate) fn get_fvar_local_decl(m: &mut MetaM<'_>, x: &Expr) -> R<LocalDecl> {
-    let fvar_id = lean_calls::lean::expr::fvar_id_bang(x);
+    let fvar_id = slean_data::vocab::expr::fvar_id_bang(x);
     get_local_decl(m, fvar_id)
 }
 
@@ -155,7 +155,7 @@ fn with_new_fvar<T>(
         return k(m, fvar);
     };
     let decl = get_fvar_local_decl(m.inner_mut(), &fvar)?;
-    if lean_calls::lean::local_context::is_implementation_detail(&decl) {
+    if slean_data::vocab::local_context::is_implementation_detail(&decl) {
         return k(m, fvar);
     }
     let ctx = m.inner().ctx().clone();
@@ -186,7 +186,7 @@ pub(crate) fn with_local_decl<T>(
         bi,
         kind,
     );
-    let fvar = lean_calls::lean::expr::mk_f_var(fvar_id);
+    let fvar = slean_data::vocab::expr::mk_fvar(fvar_id);
     let ctx = ctx.with_lctx(lctx);
     with_meta_ctx(m, &ctx, |m| with_new_fvar(m, fvar, ty, k))
 }
@@ -212,7 +212,7 @@ pub(crate) fn with_let_decl<T>(
         nondep,
         lean_types::lean::local_context::LocalDeclKind::from_repr(kind),
     );
-    let fvar = lean_calls::lean::expr::mk_f_var(fvar_id);
+    let fvar = slean_data::vocab::expr::mk_fvar(fvar_id);
     let ctx = ctx.with_lctx(lctx);
     with_meta_ctx(m, &ctx, |m| with_new_fvar(m, fvar, ty, k))
 }

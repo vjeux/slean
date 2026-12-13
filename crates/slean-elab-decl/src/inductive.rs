@@ -70,7 +70,12 @@ pub fn replace_arrow_binder_names_go(new_names: &LArray<Name>, ty: Expr, i: &Nat
             } else {
                 binder_name.clone()
             };
-            lean_calls::lean::expr::mk_forall(n, bi, binder_type.clone(), b)
+            slean_data::vocab::expr::mk_forall(
+                n,
+                lean_types::lean::expr::BinderInfo::from_repr(bi),
+                binder_type.clone(),
+                b,
+            )
         }
         _ => ty,
     }
@@ -97,7 +102,7 @@ pub fn reorder_ctor_args(m: &mut MetaM<'_>, ctor_type: Expr) -> R<Expr> {
                 break;
             }
             if !lean_calls::init::prelude::has_macro_scopes(
-                &lean_calls::lean::local_context::user_name(&local_decl),
+                &slean_data::vocab::local_context::user_name(&local_decl),
             ) {
                 break;
             }
@@ -105,7 +110,7 @@ pub fn reorder_ctor_args(m: &mut MetaM<'_>, ctor_type: Expr) -> R<Expr> {
             // metavariable context (`slean_meta::depends_on`).
             let pf = |id: &lean_types::lean::expr::FVarId| {
                 as_.iter()
-                    .any(|p| name_eq(lean_calls::lean::expr::fvar_id_bang(p).name(), id.name()))
+                    .any(|p| name_eq(slean_data::vocab::expr::fvar_id_bang(p).name(), id.name()))
             };
             if slean_meta::depends_on::find_local_decl_depends_on(m, &local_decl, &pf, true) {
                 break;
@@ -131,7 +136,7 @@ pub fn reorder_ctor_args(m: &mut MetaM<'_>, ctor_type: Expr) -> R<Expr> {
             true,
             lean_types::lean::expr::BinderInfo::Implicit,
         )?;
-        let c = lean_calls::lean::expr::get_app_fn(&ty);
+        let c = slean_data::vocab::expr::get_app_fn(&ty);
         let c_ty = lean_calls::lean::meta::basic::infer_type(m, c)?;
         let c_ty = term::instantiate_mvars(m, c_ty);
         let binder_names = get_arrow_binder_names(c_ty);
@@ -286,7 +291,7 @@ fn elab_ctor_body(
                     term::forall_telescope_reducing_ctx(m.inner_mut(), ty.clone(), false, false)?;
                 term::with_meta_ctx(m, &ctx, |m| -> R<()> {
                     if !lean_calls::lean::expr::eqv(
-                        &lean_calls::lean::expr::get_app_fn(&resulting_type),
+                        &slean_data::vocab::expr::get_app_fn(&resulting_type),
                         ind_f_var,
                     ) {
                         throw_unexpected_resulting_type_mismatch(
@@ -760,7 +765,7 @@ pub fn check_param_occs(
     // The `StateT (List Expr)` state: the containing expressions, innermost last.
     let stack = std::cell::RefCell::new(vec![ctor_type.clone()]);
     let mut pre = |m: &mut lean_types::monad::MetaM<'_>, e: &Expr| -> R<Step> {
-        let f = lean_calls::lean::expr::get_app_fn(e);
+        let f = slean_data::vocab::expr::get_app_fn(e);
         if !ind_f_vars
             .iter()
             .any(|x| lean_calls::lean::expr::eqv(x, &f))
@@ -876,11 +881,11 @@ pub fn throw_unexpected_resulting_type_mismatch(
                 if let ExprView::Fvar { fvar_id } = fv.view() {
                     let lctx = m.ctx().lctx().clone();
                     if let Some(decl) =
-                        lean_calls::lean::local_context::find_q(lctx, fvar_id.clone()).get()
+                        slean_data::vocab::local_context::find_q(lctx, fvar_id.clone()).get()
                     {
                         let t = slean_meta::meta_basic::exports::whnf_d(
                             m,
-                            lean_calls::lean::local_context::r_type(decl),
+                            slean_data::vocab::local_context::ty(decl),
                         )?;
                         if matches!(t.view(), ExprView::ForallE { .. }) {
                             return Ok(text(" an application of"));
