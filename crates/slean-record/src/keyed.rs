@@ -37,9 +37,48 @@ pub fn name_fp(n: &Name) -> Fp {
 }
 
 /// The recording key of an extension: the fingerprint of its `EnvExtension`'s name, as the
-/// environment's state accessors key their whole-extension reads and writes.
+/// environment's state accessors key their whole-extension reads and writes. Memoized per
+/// thread, by the name's cached hash and its structure (an extension's name never changes, and
+/// hashing its parts with blake3 at every keyed read cost about 1% of a recording run).
 pub fn ext_fp(ext_name: &Name) -> Fp {
-    name_fp(ext_name)
+    use lean_obj::Value;
+    thread_local! {
+        static MEMO: std::cell::RefCell<std::collections::HashMap<u64, Vec<(Name, Fp)>>> =
+            std::cell::RefCell::new(std::collections::HashMap::new());
+    }
+    // `Name.hash`: the hash a name's constructor caches, 1723 for `anonymous`.
+    let h = ext_name.as_obj().ctor().map_or(1723, |c| c.u64(0));
+    MEMO.with(|memo| {
+        if let Some(bucket) = memo.borrow().get(&h)
+            && let Some((_, fp)) = bucket.iter().find(|(n, _)| same_name(n, ext_name))
+        {
+            return *fp;
+        }
+        let fp = name_fp(ext_name);
+        memo.borrow_mut()
+            .entry(h)
+            .or_default()
+            .push((ext_name.clone(), fp));
+        fp
+    })
+}
+
+/// Whether two names are equal: the same object, else the same parts.
+fn same_name(a: &Name, b: &Name) -> bool {
+    use lean_obj::Value;
+    if a.as_obj().ptr_eq(b.as_obj()) {
+        return true;
+    }
+    match (a.view(), b.view()) {
+        (NameView::Anonymous, NameView::Anonymous) => true,
+        (NameView::Str { pre: p, str: s }, NameView::Str { pre: q, str: t }) => {
+            s.as_bytes() == t.as_bytes() && same_name(p, q)
+        }
+        (NameView::Num { pre: p, i }, NameView::Num { pre: q, i: j }) => {
+            i.to_u64() == j.to_u64() && i.limbs() == j.limbs() && same_name(p, q)
+        }
+        _ => false,
+    }
 }
 
 /// [`read`] with the extension's fingerprint computed only while a frame records (spec 030

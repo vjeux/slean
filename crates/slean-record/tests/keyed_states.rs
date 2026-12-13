@@ -220,3 +220,30 @@ fn lazy_keys_compute_nothing_outside_a_recording() {
         )
     });
 }
+
+/// spec 030 FR8: an extension's recording key is its name's fingerprint, memoized: the same name
+/// again, or an equal name in another object, gets the same key, and another name with the same
+/// hash its own.
+#[test]
+fn extension_keys_are_their_names_fingerprints_memoized() {
+    use lean_types::init::prelude::Name;
+    let mk = |pre: Obj, s: &str, h: u64| {
+        Name::from_obj(
+            Obj::new_ctor(1, [pre, LString::new(s).into_obj()], 8)
+                .u64(0, h)
+                .finish(),
+        )
+    };
+    let lean = || mk(Obj::boxed(0), "Lean", 1).into_obj();
+    let a = mk(lean(), "declRangeExt", 2);
+    let a_again = mk(lean(), "declRangeExt", 2);
+    let b = mk(lean(), "docStringExt", 3);
+    let same_hash = mk(lean(), "other", 2);
+    assert_eq!(keyed::ext_fp(&a), keyed::name_fp(&a));
+    assert_eq!(keyed::ext_fp(&a), keyed::ext_fp(&a));
+    assert_eq!(keyed::ext_fp(&a_again), keyed::ext_fp(&a));
+    assert_eq!(keyed::ext_fp(&b), keyed::name_fp(&b));
+    assert_ne!(keyed::ext_fp(&a), keyed::ext_fp(&b));
+    assert_eq!(keyed::ext_fp(&same_hash), keyed::name_fp(&same_hash));
+    assert_ne!(keyed::ext_fp(&same_hash), keyed::ext_fp(&a));
+}
