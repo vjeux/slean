@@ -739,6 +739,40 @@ fn pickle_suite(sides: &Sides, out: &Path, timeout_s: u64) -> Result<Vec<Row>, S
             exits: [base.1.clone(), exit.clone()],
         });
     }
+    // spec 038 FR3: the candidate's own format. Pickles to paths not ending in `.olean` are `.slean`
+    // files (a value store's `SLEANDB1`), which the candidate reads back and answers on as the
+    // reference does on its own `.olean` pickles (the reference cannot read them).
+    let nd = dir.join("candidate-native");
+    std::fs::create_dir_all(&nd).map_err(|e| e.to_string())?;
+    let (nw, nr) = (nd.join("writer.in"), nd.join("reader.in"));
+    std::fs::write(&nw, PICKLE_WRITER.replace(".olean", ".pickle")).map_err(|e| e.to_string())?;
+    std::fs::write(&nr, PICKLE_READER.replace(".olean", ".pickle")).map_err(|e| e.to_string())?;
+    let (side, cmd) = &sides.candidate;
+    run_one(
+        side,
+        &nd,
+        cmd,
+        &nw,
+        &nd.join("writer.out"),
+        timeout_s,
+        RUN_ENV,
+    )?;
+    let no = nd.join("reader.out");
+    let exit = run_one(side, &nd, cmd, &nr, &no, timeout_s, RUN_ENV)?;
+    let slean = ["env.pickle", "ps.pickle"]
+        .iter()
+        .all(|f| std::fs::read(nd.join(f)).is_ok_and(|b| b.starts_with(b"SLEANDB1")));
+    println!(
+        "pickles: the candidate's env.pickle and ps.pickle: {}",
+        if slean { ".slean" } else { "NOT .slean" }
+    );
+    rows.push(Row {
+        suite: "pickles".into(),
+        test: "candidate-reads-candidate-native".into(),
+        identical: slean && std::fs::read(&no).map_err(|e| e.to_string())? == base.0,
+        reference_as_expected: None,
+        exits: [base.1.clone(), exit],
+    });
     for f in ["env.olean", "ps.olean"] {
         let a = std::fs::read(written[0].1.join(f)).unwrap_or_default();
         let b = std::fs::read(written[1].1.join(f)).unwrap_or_default();
