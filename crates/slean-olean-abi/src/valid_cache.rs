@@ -4,13 +4,16 @@
 //!
 //! An identity ([`FileId`]: device, inode, size, modification and change times) changes whenever
 //! the file is rewritten or replaced (the change time cannot be set back), so a file whose bytes
-//! changed after its validation is validated again. The record is a file of fixed-size entries
-//! under the user's cache directory (`$XDG_CACHE_HOME/slean` or `~/.cache/slean`), each process
-//! appending the identities it validates. Each entry is sealed with HMAC-SHA256 under a key only
-//! the user can read (`$XDG_CONFIG_HOME/slean/olean-validated.key` or `~/.config/slean/…`, mode
-//! 0600, outside the cache directory): whoever can write the cache directory cannot vouch for a
-//! file. An entry is checked when its identity is looked up. `SLEAN_OLEAN_VALIDATED=<path>` names
-//! another record, and `SLEAN_OLEAN_VALIDATED=0` keeps none (every region is walked).
+//! changed after its validation is validated again. The record is two files of fixed-size entries
+//! under the user's cache directory (`$XDG_CACHE_HOME/slean` or `~/.cache/slean`): a log each
+//! process appends the identities it validates to and, once the log passes [`LOG_MAX`], a sorted
+//! index it is merged into (`<record>.idx`, at most [`INDEX_MAX`] identities: the oldest merges'
+//! go first), which a process reads once and searches without building a table. Each entry is
+//! sealed with HMAC-SHA256 under a key only the user can read
+//! (`$XDG_CONFIG_HOME/slean/olean-validated.key` or `~/.config/slean/…`, mode 0600, outside the
+//! cache directory): whoever can write the cache directory cannot vouch for a file. An entry is
+//! checked when its identity is looked up. `SLEAN_OLEAN_VALIDATED=<path>` names another record,
+//! and `SLEAN_OLEAN_VALIDATED=0` keeps none (every region is walked).
 
 use crate::archive::FileId;
 use crate::validate::Policy;
@@ -23,8 +26,15 @@ use std::sync::{Mutex, OnceLock};
 
 /// One entry: the identity's seven words, the policy word, then its 32-byte seal.
 const ENTRY: usize = 8 * 8 + 32;
-/// Past this size the record starts over (identities of files since rewritten stay in it).
-const MAX_BYTES: u64 = 8 << 20;
+/// One entry of the index: an [`ENTRY`] and the merge (epoch) that added it.
+const INDEX_ENTRY: usize = ENTRY + 8;
+/// The index file's first bytes.
+const INDEX_MAGIC: &[u8; 8] = b"SLVIDX01";
+/// Past this size the log is merged into the index.
+const LOG_MAX: u64 = 1 << 20;
+/// The most identities the index keeps (about 54 MB): past it, those of the oldest merges go (the
+/// identities of files rewritten since stay until then).
+const INDEX_MAX: usize = 1 << 19;
 /// Bumped when validation changes what it checks: a record of an older version is not read.
 const VERSION: u32 = 1;
 
@@ -143,8 +153,10 @@ fn key_path() -> Option<PathBuf> {
 struct Record {
     path: Option<PathBuf>,
     key: Option<[u8; 32]>,
-    /// Entries read from the record, their seals not yet checked.
+    /// Entries read from the log, their seals not yet checked.
     sealed: FxHashMap<Words, [u8; 32]>,
+    /// The index as read (its magic, then its sorted entries), its seals not yet checked.
+    index: Vec<u8>,
     /// Identities checked or noted in this process.
     known: rustc_hash::FxHashSet<Words>,
 }
@@ -155,6 +167,12 @@ fn record() -> &'static Mutex<Record> {
         let path = record_path();
         let key = key_path().and_then(|p| key_at(&p));
         let mut sealed = FxHashMap::default();
+        let mut index = Vec::new();
+        if key.is_some()
+            && let Some(p) = path.as_ref()
+        {
+            index = read_index(&index_path(p));
+        }
         if key.is_some()
             && let Some(bytes) = path.as_ref().and_then(|p| std::fs::read(p).ok())
         {
@@ -170,6 +188,7 @@ fn record() -> &'static Mutex<Record> {
             path,
             key,
             sealed,
+            index,
             known: Default::default(),
         })
     })
@@ -186,10 +205,18 @@ pub fn known(id: &FileId, policy: Policy) -> bool {
     if r.known.contains(&w) {
         return true;
     }
-    let (Some(key), Some(tag)) = (r.key, r.sealed.get(&w)) else {
+    let Some(key) = r.key else {
         return false;
     };
-    let ok = same(&seal(&key, &w), tag);
+    let Some(tag) = r
+        .sealed
+        .get(&w)
+        .copied()
+        .or_else(|| index_find(&r.index, &w))
+    else {
+        return false;
+    };
+    let ok = same(&seal(&key, &w), &tag);
     if ok {
         r.known.insert(w);
     }
@@ -221,11 +248,132 @@ pub fn note(id: &FileId, policy: Policy) {
         .mode(0o600)
         .open(&path)
     {
-        if f.metadata().is_ok_and(|m| m.len() > MAX_BYTES) {
-            let _ = f.set_len(0);
-        }
         let _ = f.write_all(&entry);
+        if f.metadata().is_ok_and(|m| m.len() > LOG_MAX) {
+            drop(f);
+            let _ = merge(&path, &index_path(&path), INDEX_MAX);
+        }
     }
+}
+
+/// The index file of the record at `log`.
+fn index_path(log: &Path) -> PathBuf {
+    with_suffix(log, ".idx")
+}
+
+fn with_suffix(p: &Path, suffix: &str) -> PathBuf {
+    let mut s = p.as_os_str().to_owned();
+    s.push(suffix);
+    PathBuf::from(s)
+}
+
+/// The index at `path` as read (its magic, then its entries), or nothing for a missing or malformed
+/// index.
+fn read_index(path: &Path) -> Vec<u8> {
+    match std::fs::read(path) {
+        Ok(b) if b.starts_with(INDEX_MAGIC) && (b.len() - INDEX_MAGIC.len()) % INDEX_ENTRY == 0 => {
+            b
+        }
+        _ => Vec::new(),
+    }
+}
+
+fn words_at(e: &[u8]) -> Words {
+    let mut w = [0u64; 8];
+    for (i, c) in e[..64].as_chunks::<8>().0.iter().enumerate() {
+        w[i] = u64::from_le_bytes(*c);
+    }
+    w
+}
+
+/// The seal the index `index` (as [`read_index`] gives it) holds for `w`: a binary search of its
+/// entries, sorted by identity.
+fn index_find(index: &[u8], w: &Words) -> Option<[u8; 32]> {
+    let entries = index.get(INDEX_MAGIC.len()..)?;
+    let (mut lo, mut hi) = (0, entries.len() / INDEX_ENTRY);
+    while lo < hi {
+        let mid = (lo + hi) / 2;
+        let e = &entries[mid * INDEX_ENTRY..(mid + 1) * INDEX_ENTRY];
+        match words_at(e).cmp(w) {
+            std::cmp::Ordering::Less => lo = mid + 1,
+            std::cmp::Ordering::Greater => hi = mid,
+            std::cmp::Ordering::Equal => return Some(e[64..96].try_into().unwrap()),
+        }
+    }
+    None
+}
+
+/// Merges the log at `log` into the index at `index` (spec 017 FR22): every identity of both, one
+/// entry each (the newest), sorted; the log's entries under the next merge number; past `max`
+/// identities, those of the oldest merges dropped. The new index is written under a temporary name
+/// and renamed into place, then the log is emptied (an entry appended in between is lost: its file
+/// is walked once more). One process merges at a time: one that finds `<index>.lock` taken (and
+/// less than a minute old) leaves the log as it is.
+fn merge(log: &Path, index: &Path, max: usize) -> std::io::Result<()> {
+    let lock = with_suffix(index, ".lock");
+    let take = || {
+        std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(&lock)
+    };
+    if take().is_err() {
+        let stale = std::fs::metadata(&lock)
+            .and_then(|m| m.modified())
+            .is_ok_and(|t| t.elapsed().is_ok_and(|d| d.as_secs() > 60));
+        if !stale {
+            return Ok(());
+        }
+        let _ = std::fs::remove_file(&lock);
+        take()?;
+    }
+    let merged = (|| -> std::io::Result<()> {
+        let old = read_index(index);
+        let log_bytes = std::fs::read(log)?;
+        let mut all: Vec<(Words, [u8; 32], u64)> = Vec::new();
+        let mut newest = 0u64;
+        if let Some(entries) = old.get(INDEX_MAGIC.len()..) {
+            for e in entries.chunks_exact(INDEX_ENTRY) {
+                let epoch = u64::from_le_bytes(e[96..104].try_into().unwrap());
+                newest = newest.max(epoch);
+                all.push((words_at(e), e[64..96].try_into().unwrap(), epoch));
+            }
+        }
+        for e in log_bytes.chunks_exact(ENTRY) {
+            all.push((words_at(e), e[64..96].try_into().unwrap(), newest + 1));
+        }
+        // One entry per identity, the newest.
+        all.sort_by(|a, b| a.0.cmp(&b.0).then(b.2.cmp(&a.2)));
+        all.dedup_by(|later, kept| later.0 == kept.0);
+        if all.len() > max {
+            all.sort_by(|a, b| b.2.cmp(&a.2));
+            all.truncate(max);
+            all.sort_by(|a, b| a.0.cmp(&b.0));
+        }
+        let mut out = Vec::with_capacity(INDEX_MAGIC.len() + all.len() * INDEX_ENTRY);
+        out.extend_from_slice(INDEX_MAGIC);
+        for (w, s, epoch) in &all {
+            out.extend_from_slice(&bytes_of(w));
+            out.extend_from_slice(s);
+            out.extend_from_slice(&epoch.to_le_bytes());
+        }
+        let tmp = with_suffix(index, &format!(".tmp.{}", std::process::id()));
+        std::fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .mode(0o600)
+            .open(&tmp)?
+            .write_all(&out)?;
+        std::fs::rename(&tmp, index)?;
+        std::fs::OpenOptions::new()
+            .write(true)
+            .open(log)?
+            .set_len(0)
+    })();
+    let _ = std::fs::remove_file(&lock);
+    merged
 }
 
 /// The seal file of the snapshot at `path`.
@@ -298,6 +446,71 @@ mod tests {
             &seal(&k1, &words(&id(), Policy::IMAGE))
         ));
         assert!(same(&seal(&k1, &a), &seal(&k1, &a)));
+    }
+
+    /// spec 017 FR22: the log merges into a sorted index (one entry per identity, the newest; the log
+    /// emptied) whose entries a binary search finds with their seals; past the cap, the identities
+    /// of the oldest merges go; a merge that finds the lock taken leaves the log as it is.
+    #[test]
+    fn the_log_merges_into_a_sorted_index() {
+        let dir = std::env::temp_dir().join(format!("slean-valid-merge-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (log, idx) = (dir.join("rec"), dir.join("rec.idx"));
+        let key = [9u8; 32];
+        let ident = |i: u64| {
+            let mut x = id();
+            x.ino = i;
+            x.size = i * 7 % 13;
+            words(&x, Policy::DATA)
+        };
+        let append = |ws: &[Words]| {
+            let mut f = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(&log)
+                .unwrap();
+            for w in ws {
+                f.write_all(&bytes_of(w)).unwrap();
+                f.write_all(&seal(&key, w)).unwrap();
+            }
+        };
+        let count = |index: &[u8]| (index.len() - INDEX_MAGIC.len()) / INDEX_ENTRY;
+        let first: Vec<Words> = (0..50).rev().map(ident).collect();
+        append(&first);
+        merge(&log, &idx, 1000).unwrap();
+        assert_eq!(std::fs::metadata(&log).unwrap().len(), 0);
+        let index = read_index(&idx);
+        assert_eq!(count(&index), 50);
+        for w in &first {
+            assert!(same(&index_find(&index, w).unwrap(), &seal(&key, w)));
+        }
+        assert!(index_find(&index, &ident(1000)).is_none());
+        // Seen again, an identity counts once, under the newer merge; past the cap of 60, 20 of the
+        // first merge's other 40 go.
+        let second: Vec<Words> = (40..80).map(ident).collect();
+        append(&second);
+        merge(&log, &idx, 60).unwrap();
+        let index = read_index(&idx);
+        assert_eq!(count(&index), 60);
+        assert!(second.iter().all(|w| index_find(&index, w).is_some()));
+        assert_eq!(
+            (0..40)
+                .filter(|&i| index_find(&index, &ident(i)).is_some())
+                .count(),
+            20
+        );
+        let ws: Vec<Words> = index[INDEX_MAGIC.len()..]
+            .chunks_exact(INDEX_ENTRY)
+            .map(words_at)
+            .collect();
+        assert!(ws.windows(2).all(|p| p[0] < p[1]));
+        // The lock taken: the log stays.
+        std::fs::write(with_suffix(&idx, ".lock"), b"").unwrap();
+        append(&[ident(500)]);
+        merge(&log, &idx, 60).unwrap();
+        assert_eq!(std::fs::metadata(&log).unwrap().len(), ENTRY as u64);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     /// spec 017 FR22: a key file anyone but its owner may read is not used; a fresh one is made
