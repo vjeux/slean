@@ -1560,6 +1560,16 @@ impl Frozen {
     /// two stores holding the same objects give the same order, whatever ids interning handed out
     /// (several builders hand them out in blocks, in the order their threads ran).
     pub fn canonical_order(&self) -> [Vec<u32>; KINDS] {
+        self.canonical_order_by(|ids, cmp| ids.sort_unstable_by(cmp))
+    }
+
+    /// [`Frozen::canonical_order`], each kind's ids sorted by `sort`, given them and the order to
+    /// sort them by (a caller with threads sorts them in parallel: the order is total, so any sort
+    /// gives the same result).
+    pub fn canonical_order_by(
+        &self,
+        sort: impl Fn(&mut [u32], &(dyn Fn(&u32, &u32) -> std::cmp::Ordering + Sync)),
+    ) -> [Vec<u32>; KINDS] {
         let d = &self.data;
         let c = Canon { d };
         let live = |k: usize| -> Vec<u32> {
@@ -1635,7 +1645,8 @@ impl Frozen {
             } else {
                 &mut ids[..]
             };
-            rest.sort_unstable_by(|&a, &b| {
+            let (h, c) = (&h, &c);
+            sort(rest, &|&a: &u32, &b: &u32| {
                 h[a as usize].cmp(&h[b as usize]).then_with(|| match k {
                     K_STR => c.str(a, b),
                     K_NAME => c.name(a, b),

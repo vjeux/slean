@@ -266,7 +266,8 @@ pub fn build_with(search: &SearchPath, roots: &[ModName], opts: BuildOptions) ->
     // it (every term found, none added), so that the records hold the canonical ids.
     let t = Instant::now();
     let frozen = {
-        let order = frozen.canonical_order();
+        let order =
+            frozen.canonical_order_by(|ids, cmp| ids.par_sort_unstable_by(|a, b| cmp(a, b)));
         let bytes =
             slean_term::compact_to_bytes(&frozen.to_compact_in(&order)).map_err(Error::Corrupt)?;
         drop(frozen);
