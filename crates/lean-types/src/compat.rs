@@ -241,20 +241,103 @@ pub fn simple_scoped_env_ext_descr_mk<T0: lean_obj::Value, T1: lean_obj::Value>(
         SimpleScopedEnvExtensionDescr, SimpleScopedEnvExtensionDescrApi as _,
     };
     let _ = (track_gen, log_writes, &entry_decl_q);
-    slean_version::if_else_ge_4_36!({
-        SimpleScopedEnvExtensionDescr::mk(
-            name,
-            add_entry,
-            initial,
-            finalize_import,
-            export_entry_q,
-            track_gen,
-            log_writes,
-            entry_decl_q,
-        )
+    slean_version::if_else_ge_4_37!({
+        {
+            let add_imported_entry = add_entry.clone();
+            let import_globals = simple_add_imported_globals(
+                lean_obj::Value::into_obj(initial.clone()),
+                add_imported_entry.clone(),
+            );
+            SimpleScopedEnvExtensionDescr::mk(
+                name,
+                add_entry,
+                add_imported_entry,
+                initial,
+                finalize_import,
+                export_entry_q,
+                track_gen,
+                log_writes,
+                entry_decl_q,
+                import_globals,
+            )
+        }
     } else {
-        SimpleScopedEnvExtensionDescr::mk(name, add_entry, initial, finalize_import, export_entry_q)
+        slean_version::if_else_ge_4_36!({
+            SimpleScopedEnvExtensionDescr::mk(
+                name,
+                add_entry,
+                initial,
+                finalize_import,
+                export_entry_q,
+                track_gen,
+                log_writes,
+                entry_decl_q,
+            )
+        } else {
+            SimpleScopedEnvExtensionDescr::mk(name, add_entry, initial, finalize_import, export_entry_q)
+        })
     })
+}
+
+/// v4.37's default `SimpleScopedEnvExtension.Descr.importGlobals`, `addImportedGlobals (pure
+/// initial) (fun _ a => pure a) addImportedEntry` (src/Lean/ScopedEnvExtension.lean): the
+/// `ImportM σ` closure `fun as ctx w => …` that starts from `initial` and adds each imported
+/// module's global entries in module order with `addImportedEntry`.
+#[allow(dead_code)]
+fn simple_add_imported_globals(initial: Obj, add_imported_entry: Obj) -> Obj {
+    use lean_obj::Value as _;
+    use lean_obj::closure::{Closure, est_out};
+    Closure::from_fn_with(vec![initial, add_imported_entry], 3, |c, a| {
+        let add = Closure::cast_ref(&c[1]);
+        let mut s = c[0].clone();
+        for m in LArray::<Obj>::cast_ref(&a[0]).iter() {
+            for e in LArray::<Obj>::cast_ref(m).iter() {
+                let ec = e.ctor().expect("a ScopedEnvExtension.Entry");
+                // `Entry.global a` is constructor 0, `Entry.scoped ns a` 1.
+                if ec.tag() == 0 {
+                    s = add.apply2(s, ec.field(0).clone());
+                }
+            }
+        }
+        est_out(Ok(s))
+    })
+    .into_obj()
+}
+
+/// v4.37's default `ScopedEnvExtension.Descr.importGlobals`, `addImportedGlobals mkInitial
+/// ofOLeanEntry addImportedEntry` (src/Lean/ScopedEnvExtension.lean): the `ImportM σ` closure
+/// `fun as ctx w => …` that runs `mkInitial`, then adds each imported module's global entries in
+/// module order, each read by `ofOLeanEntry` (an `ImportM β`) and added by `addImportedEntry`; an
+/// error of either action is the result.
+#[allow(dead_code)]
+fn add_imported_globals(mk_initial: Obj, of_o_lean_entry: Obj, add_imported_entry: Obj) -> Obj {
+    use lean_obj::Value as _;
+    use lean_obj::closure::{Closure, decode_est_out, est_out};
+    let caps = vec![mk_initial, of_o_lean_entry, add_imported_entry];
+    Closure::from_fn_with(caps, 3, |c, a| {
+        let (ctx, w) = (&a[1], &a[2]);
+        let r = (|| {
+            let mut s = decode_est_out(Closure::cast_ref(&c[0]).apply1(w.clone()))?;
+            for m in LArray::<Obj>::cast_ref(&a[0]).iter() {
+                for e in LArray::<Obj>::cast_ref(m).iter() {
+                    let ec = e.ctor().expect("a ScopedEnvExtension.Entry");
+                    if ec.tag() == 0 {
+                        let of = Closure::cast_ref(&c[1]);
+                        let b = decode_est_out(of.apply4(
+                            s.clone(),
+                            ec.field(0).clone(),
+                            ctx.clone(),
+                            w.clone(),
+                        ))?;
+                        s = Closure::cast_ref(&c[2]).apply2(s, b);
+                    }
+                }
+            }
+            Ok(s)
+        })();
+        est_out(r)
+    })
+    .into_obj()
 }
 
 /// Construct `Lean.Environment` (drops v4.36 dep-recording fields in <= v4.35; spec 036 FR4).
@@ -341,29 +424,54 @@ pub fn scoped_env_ext_descr_mk<T0: lean_obj::Value, T1: lean_obj::Value, T2: lea
         ScopedEnvExtensionDescr, ScopedEnvExtensionDescrApi as _,
     };
     let _ = (track_gen, log_writes, &entry_decl_q);
-    slean_version::if_else_ge_4_36!({
-        ScopedEnvExtensionDescr::mk(
-            name,
-            mk_initial,
-            of_o_lean_entry,
-            to_o_lean_entry,
-            add_entry,
-            finalize_import,
-            export_entry_q,
-            track_gen,
-            log_writes,
-            entry_decl_q,
-        )
+    slean_version::if_else_ge_4_37!({
+        {
+            let add_imported_entry = add_entry.clone();
+            let import_globals = add_imported_globals(
+                mk_initial.clone(),
+                of_o_lean_entry.clone(),
+                add_imported_entry.clone(),
+            );
+            ScopedEnvExtensionDescr::mk(
+                name,
+                mk_initial,
+                of_o_lean_entry,
+                to_o_lean_entry,
+                add_entry,
+                add_imported_entry,
+                finalize_import,
+                export_entry_q,
+                track_gen,
+                log_writes,
+                entry_decl_q,
+                import_globals,
+            )
+        }
     } else {
-        ScopedEnvExtensionDescr::mk(
-            name,
-            mk_initial,
-            of_o_lean_entry,
-            to_o_lean_entry,
-            add_entry,
-            finalize_import,
-            export_entry_q,
-        )
+        slean_version::if_else_ge_4_36!({
+            ScopedEnvExtensionDescr::mk(
+                name,
+                mk_initial,
+                of_o_lean_entry,
+                to_o_lean_entry,
+                add_entry,
+                finalize_import,
+                export_entry_q,
+                track_gen,
+                log_writes,
+                entry_decl_q,
+            )
+        } else {
+            ScopedEnvExtensionDescr::mk(
+                name,
+                mk_initial,
+                of_o_lean_entry,
+                to_o_lean_entry,
+                add_entry,
+                finalize_import,
+                export_entry_q,
+            )
+        })
     })
 }
 
@@ -432,14 +540,31 @@ pub fn env_header_mk(
     })
 }
 
-/// Construct `Lean.Kernel.Environment` (drops `ext_gens` and `tracked_gen` in <= v4.35; spec 036 FR4).
+slean_version::if_else_ge_4_37!({
+    /// `Kernel.Environment.constants`: v4.37's `ConstMap` (the imported constants merged from the
+    /// modules' prefix trees, then the current module's).
+    pub type KernelConstants = crate::lean::const_map::ConstMap;
+    /// v4.37's `Kernel.Environment.importedExtraConsts : ImportedConsts Unit`, which replaced
+    /// `const2ModIdx`.
+    pub type KernelConstModIdx = crate::lean::const_trie::ImportedConsts<Obj>;
+} else {
+    /// `Kernel.Environment.constants`: `SMap Name ConstantInfo` up to v4.36.
+    pub type KernelConstants =
+        crate::lean::data::s_map::SMap<Name, crate::lean::declaration::ConstantInfo>;
+    /// `Kernel.Environment.const2ModIdx : Std.HashMap Name ModuleIdx` up to v4.36.
+    pub type KernelConstModIdx =
+        crate::lean_std::data::hash_map::basic::HashMap<Name, lean_obj::Nat>;
+});
+
+/// Construct `Lean.Kernel.Environment` (no `ext_gens`/`tracked_gen` in <= v4.35; v4.37's
+/// `ConstMap` constants and `importedExtraConsts` for `const2ModIdx`; spec 036 FR4).
 #[allow(clippy::too_many_arguments)]
 #[inline]
 pub fn kernel_env_mk(
-    constants: crate::lean::data::s_map::SMap<Name, crate::lean::declaration::ConstantInfo>,
+    constants: KernelConstants,
     quot_init: bool,
     diagnostics: crate::lean::environment::Diagnostics,
-    const2_mod_idx: crate::lean_std::data::hash_map::basic::HashMap<Name, lean_obj::Nat>,
+    const2_mod_idx: KernelConstModIdx,
     extensions: LArray<Obj>,
     ir_base_exts: LArray<Obj>,
     ext_gens: LArray<lean_obj::Nat>,
@@ -572,24 +697,50 @@ pub fn core_ctx_mk(
     is_recording_deps: bool,
 ) -> CoreContext {
     let _ = is_recording_deps;
-    slean_version::if_else_ge_4_36!({
+    slean_version::if_else_ge_4_37!({
+        // `checkDeprecated := .all`, the field's default; a context derived from a command's or a
+        // saved term context takes theirs (`core_ctx_with_check_deprecated`).
         CoreContext::mk(
             to_cold,
             curr_rec_depth,
             r#ref,
             option_flags,
             suppress_elab_errors,
+            crate::lean::core_m::DeprecationCheck::All,
             is_recording_deps,
         )
     } else {
-        CoreContext::mk(
-            to_cold,
-            curr_rec_depth,
-            r#ref,
-            option_flags & OPTION_FLAG_DIAG != 0,
-            suppress_elab_errors,
-        )
+        slean_version::if_else_ge_4_36!({
+            CoreContext::mk(
+                to_cold,
+                curr_rec_depth,
+                r#ref,
+                option_flags,
+                suppress_elab_errors,
+                is_recording_deps,
+            )
+        } else {
+            CoreContext::mk(
+                to_cold,
+                curr_rec_depth,
+                r#ref,
+                option_flags & OPTION_FLAG_DIAG != 0,
+                suppress_elab_errors,
+            )
+        })
     })
+}
+
+slean_version::if_ge_4_37! {
+    /// `{ ctx with checkDeprecated := v }` (v4.37's `Core.Context.checkDeprecated`, a
+    /// `DeprecationCheck`: which uses of deprecated constants and syntax are reported).
+    #[inline]
+    pub fn core_ctx_with_check_deprecated(
+        ctx: CoreContext,
+        v: crate::lean::core_m::DeprecationCheck,
+    ) -> CoreContext {
+        ctx.with_check_deprecated(v)
+    }
 }
 
 /// Update `Core.Context` options flags (>= v4.36) or `diag` bool (<= v4.35) (spec 036 FR4).
@@ -602,23 +753,52 @@ pub fn core_ctx_with_option_flags(ctx: CoreContext, option_flags: u16) -> CoreCo
     })
 }
 
-/// Version-neutral view of `Lean.Meta.DiscrTree.Trie` (`node` only in <= v4.35; `chain` + `node`
-/// in >= v4.36; spec 036 FR4).
-pub enum CompatTrieView<'a, T0> {
-    Chain {
-        key: &'a crate::lean::meta::discr_tree::types::Key,
-        child: &'a crate::lean::meta::discr_tree::types::Trie<T0>,
-    },
-    Node {
-        vs: &'a LArray<T0>,
-        children: &'a LArray<
-            crate::Prod<
-                crate::lean::meta::discr_tree::types::Key,
-                crate::lean::meta::discr_tree::types::Trie<T0>,
+slean_version::if_else_ge_4_37!({
+    /// Version-neutral view of `Lean.Meta.DiscrTree.Trie`: `chain` and `node`, plus v4.37's
+    /// `lazy` (a node shared by several imported modules' tries, merged on first access) and
+    /// `suffix` (the path of `v` through `keys[i:]`) (spec 036 FR4).
+    pub enum CompatTrieView<'a, T0> {
+        Chain {
+            key: &'a crate::lean::meta::discr_tree::types::Key,
+            child: &'a crate::lean::meta::discr_tree::types::Trie<T0>,
+        },
+        Node {
+            vs: &'a LArray<T0>,
+            children: &'a LArray<
+                crate::Prod<
+                    crate::lean::meta::discr_tree::types::Key,
+                    crate::lean::meta::discr_tree::types::Trie<T0>,
+                >,
             >,
-        >,
-    },
-}
+        },
+        Lazy {
+            t: &'a crate::Thunk<crate::lean::meta::discr_tree::types::Trie<T0>>,
+        },
+        Suffix {
+            keys: &'a LArray<crate::lean::meta::discr_tree::types::Key>,
+            i: &'a lean_obj::Nat,
+            v: &'a T0,
+        },
+    }
+} else {
+    /// Version-neutral view of `Lean.Meta.DiscrTree.Trie` (`node` only in <= v4.35; `chain` +
+    /// `node` in v4.36; spec 036 FR4).
+    pub enum CompatTrieView<'a, T0> {
+        Chain {
+            key: &'a crate::lean::meta::discr_tree::types::Key,
+            child: &'a crate::lean::meta::discr_tree::types::Trie<T0>,
+        },
+        Node {
+            vs: &'a LArray<T0>,
+            children: &'a LArray<
+                crate::Prod<
+                    crate::lean::meta::discr_tree::types::Key,
+                    crate::lean::meta::discr_tree::types::Trie<T0>,
+                >,
+            >,
+        },
+    }
+});
 
 /// View a `DiscrTree.Trie` across `<= v4.35` (1-ctor struct `node`) and `>= v4.36` (`chain` | `node`)
 /// (spec 036 FR4).
@@ -626,23 +806,36 @@ pub enum CompatTrieView<'a, T0> {
 pub fn discr_trie_view<T0: lean_obj::Value>(
     t: &crate::lean::meta::discr_tree::types::Trie<T0>,
 ) -> CompatTrieView<'_, T0> {
-    slean_version::if_else_ge_4_36!({
+    slean_version::if_else_ge_4_37!({
         {
             use crate::lean::meta::discr_tree::types::TrieView;
             match t.view() {
                 TrieView::Chain { key, child } => CompatTrieView::Chain { key, child },
                 TrieView::Node { vs, children } => CompatTrieView::Node { vs, children },
+                TrieView::Lazy { t } => CompatTrieView::Lazy { t },
+                TrieView::Suffix { keys, i, v } => CompatTrieView::Suffix { keys, i, v },
                 TrieView::_Phantom(..) => unreachable!(),
             }
         }
     } else {
-        {
-            use crate::lean::meta::discr_tree::types::TrieApi as _;
-            CompatTrieView::Node {
-                vs: t.vs(),
-                children: t.children(),
+        slean_version::if_else_ge_4_36!({
+            {
+                use crate::lean::meta::discr_tree::types::TrieView;
+                match t.view() {
+                    TrieView::Chain { key, child } => CompatTrieView::Chain { key, child },
+                    TrieView::Node { vs, children } => CompatTrieView::Node { vs, children },
+                    TrieView::_Phantom(..) => unreachable!(),
+                }
             }
-        }
+        } else {
+            {
+                use crate::lean::meta::discr_tree::types::TrieApi as _;
+                CompatTrieView::Node {
+                    vs: t.vs(),
+                    children: t.children(),
+                }
+            }
+        })
     })
 }
 
