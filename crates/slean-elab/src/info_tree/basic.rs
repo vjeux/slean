@@ -316,7 +316,7 @@ fn array_map_changed<T: Value>(
 /// `Info.ofCustomInfo { stx := .missing, value := Dynamic.mk (⟨⟩ : LinterInfoGroup) }` (a closed
 /// term; `Dynamic.mk` is the pair of the type's name and the value).
 static LINTER_INFO_GROUP_INFO: LeanLazy<Info> = LeanLazy::new(|| {
-    slean_version::if_else_ge_4_35!({
+    slean_version::if_else_ge_4_34!({
         {
             let type_name = lean_calls::lean::elab::info_tree::basic::INST_TYPE_NAME_LINTER_INFO_GROUP
                 .get()
