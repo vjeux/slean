@@ -87,21 +87,23 @@ pub fn core_cold_mk(
     inherited_trace_options: crate::lean_std::data::hash_set::basic::HashSet<Name>,
 ) -> CoreCold {
     slean_version::if_else_ge_4_35!({
-        use crate::lean::core_m::ColdApi as _;
-        CoreCold::mk(
-            file_name,
-            file_map,
-            options,
-            max_rec_depth,
-            curr_namespace,
-            open_decls,
-            init_heartbeats,
-            max_heartbeats,
-            quot_context,
-            curr_macro_scope,
-            cancel_tk_q,
-            inherited_trace_options,
-        )
+        {
+            use crate::lean::core_m::ColdApi as _;
+            CoreCold::mk(
+                file_name,
+                file_map,
+                options,
+                max_rec_depth,
+                curr_namespace,
+                open_decls,
+                init_heartbeats,
+                max_heartbeats,
+                quot_context,
+                curr_macro_scope,
+                cancel_tk_q,
+                inherited_trace_options,
+            )
+        }
     } else {
         {
             use crate::init::prelude::{Syntax, SyntaxApi as _};

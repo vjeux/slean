@@ -1556,7 +1556,11 @@ fn process_header_body(
     let opts = setup.opts().clone();
     // allows `headerEnv` to be leaked, which would live until the end of the process anyway
     let r = lean_calls::lean::elab::import::process_header_core(
-        crate::import::header_start_pos(&stx),
+        slean_version::if_else_ge_4_35!({
+            crate::import::header_start_pos(&stx)
+        } else {
+            &crate::import::header_start_pos(&stx)
+        }),
         setup.imports().clone(),
         setup.is_module(),
         setup.opts().clone(),

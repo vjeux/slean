@@ -1474,25 +1474,52 @@ fn write_exports(
             base = without_section(&base, &CONSTANTS);
             base = without_section(&base, &ENCODERS);
             base = without_section(&base, &DECODERS);
+            let compat = read_ports_compat(&dir, minor)?;
+            let mut base_decls: std::collections::HashSet<String> = base
+                .lines()
+                .filter_map(|l| {
+                    let s = l.split('#').next().unwrap_or("").trim();
+                    let s = s.strip_prefix("pending ").unwrap_or(s);
+                    s.split('=').next().map(|d| d.trim().to_string())
+                })
+                .filter(|d| !d.is_empty())
+                .collect();
+            for (d, v) in &compat {
+                if v == "hold" {
+                    base_decls.insert(d.clone());
+                }
+            }
+            let append_filtered =
+                |dst: &mut String, src: &str, seen: &mut std::collections::HashSet<String>| {
+                    dst.push('\n');
+                    for l in src.lines() {
+                        let s = l.split('#').next().unwrap_or("").trim();
+                        let s = s.strip_prefix("pending ").unwrap_or(s);
+                        if let Some((d, _)) = s.split_once('=') {
+                            if !seen.insert(d.trim().to_string()) {
+                                continue;
+                            }
+                        }
+                        dst.push_str(l);
+                        dst.push('\n');
+                    }
+                };
             let abi_base = abi_out_dir(minor);
             if let Ok(d) =
                 std::fs::read_to_string(abi_base.join(format!("derived/{krate}.entries.txt")))
             {
-                base.push('\n');
-                base.push_str(&d);
+                append_filtered(&mut base, &d, &mut base_decls);
             }
             if !constants {
                 if let Ok(c) =
                     std::fs::read_to_string(abi_base.join(format!("constants/{krate}.entries.txt")))
                 {
-                    base.push('\n');
-                    base.push_str(&c);
+                    append_filtered(&mut base, &c, &mut base_decls);
                 }
                 if krate == "slean-lake" {
                     for f in ["lake/encoders.entries.txt", "lake/decoders.entries.txt"] {
                         if let Ok(e) = std::fs::read_to_string(abi_base.join(f)) {
-                            base.push('\n');
-                            base.push_str(&e);
+                            append_filtered(&mut base, &e, &mut base_decls);
                         }
                     }
                 }
@@ -1692,17 +1719,19 @@ fn write_exports(
             }
         }
         if !is_default && minor.minor() <= 34 {
-            // `Lean.Meta.Tactic.BVDecide.*` was rewritten onto `SymM` in v4.35 (`PreProcessContext`,
-            // `Hyp`, `Target`, `OpCache`); keep v4.33/v4.34's compiled `BVDecide` (spec 036 FR4).
-            let bv_decide: Vec<String> = by_module
+            // `Lean.Meta.Tactic.BVDecide.*` (pre-SymM) and `Lean.Compiler.LCNF.ToLCNF` (51 diffs
+            // in 4.35 vs 4.34) and `slean-lake` (106 drifted Lake decls; compiled `libLake.a`
+            // runs via `lake_main`) run as compiled originals on <= v4.34 (spec 036 FR4).
+            let skip_34: Vec<String> = by_module
                 .keys()
                 .filter(|m| {
                     m.starts_with("Lean.Meta.Tactic.BVDecide")
                         || m.as_str() == "Lean.Compiler.LCNF.ToLCNF"
+                        || krate == "slean-lake"
                 })
                 .cloned()
                 .collect();
-            for m in bv_decide {
+            for m in skip_34 {
                 by_module.remove(&m);
                 v36_lam_by_module.remove(&m);
                 module_only.remove(&m);
@@ -2639,11 +2668,28 @@ fn write_calls(
                 "REQUIRES_CLAUSE",
                 "ENSURES_CLAUSE",
                 "THROWS_CLAUSE",
+                "CONTRACT_DECL_VAL",
+                "DEF_TYPE_SPEC",
                 "MONOTONICITY_BY",
             ] {
                 if !text.contains(sym) {
                     text.push_str(&format!(
                         "pub static {sym}: lean_obj::LeanLazy<lean_types::lean::parser::types::Parser> = lean_obj::LeanLazy::new(|| unreachable!(\"v4.36+ parser global\"));\n"
+                    ));
+                }
+            }
+        }
+        if !is_default
+            && minor.minor() <= 34
+            && p.len() == 3
+            && p[0] == "lean"
+            && p[1] == "parser"
+            && p[2] == "r#do"
+        {
+            for sym in ["DO_LOOP_INVARIANT", "DO_LOOP_DECREASING"] {
+                if !text.contains(sym) {
+                    text.push_str(&format!(
+                        "pub static {sym}: lean_obj::LeanLazy<lean_types::lean::parser::types::Parser> = lean_obj::LeanLazy::new(|| unreachable!(\"v4.35+ do loop parser global\"));\n"
                     ));
                 }
             }
@@ -3512,6 +3558,20 @@ fn safe_views(sysroot: &std::path::Path, minor: slean_version::LeanMinor) -> Res
                 "impl ColdApi for Context {}\n",
             ));
         }
+        // spec 036 FR4: in <= v4.34, `InfoWithCtx`/`GoalsAtResult`/`HoverableInfoPrio` lived in
+        // `Lean.Server.InfoUtils` (moved to `Lean.Elab.InfoTree.Util` in v4.35), and
+        // `SnapshotTree.foldSnaps.Control` lived in `Lean.Server.Requests` (moved to
+        // `Lean.Language.Lean.Util` in v4.35). Re-export them at the v4.35+ module paths.
+        code.entry("Lean.Elab.InfoTree.Util".to_string())
+            .or_insert_with(|| {
+                "//! spec 036 FR4: <= v4.34 re-export from `Lean.Server.InfoUtils`.\npub use crate::lean::server::info_utils::*;\n"
+                    .to_string()
+            });
+        code.entry("Lean.Language.Lean.Util".to_string())
+            .or_insert_with(|| {
+                "//! spec 036 FR4: <= v4.34 re-export from `Lean.Server.Requests`.\npub use crate::lean::server::requests::*;\n"
+                    .to_string()
+            });
     }
     let derived = derived_hash_eq(&tdb, &lib, &markers, &mut code)?;
     for (m, k) in &markers {
@@ -3520,7 +3580,14 @@ fn safe_views(sysroot: &std::path::Path, minor: slean_version::LeanMinor) -> Res
         ));
     }
     // Every module's code refers to `kinds::T`: modules without markers get none.
-    let modules: Vec<String> = tdb.modules.iter().cloned().collect();
+    let mut modules: Vec<String> = tdb.modules.iter().cloned().collect();
+    if !is_default && minor.minor() <= 34 {
+        for m in ["Lean.Elab.InfoTree.Util", "Lean.Language.Lean.Util"] {
+            if !modules.iter().any(|x| x == m) {
+                modules.push(m.to_string());
+            }
+        }
+    }
     let mut files = lean_abi_gen::views::module_files(&code, &modules);
     // Lake's views compile only with lean-types' `lake` feature.
     if let Some(root) = files.get_mut("mod.rs") {

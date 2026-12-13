@@ -730,7 +730,16 @@ pub mod exports {
         expected_type: Expr,
         is_eta: bool,
     ) -> R<lean_types::Option<Expr>> {
-        go(m, compile, log_compile_errors, is_meta, false, inst, expected_type, is_eta)
+        go(
+            m,
+            compile,
+            log_compile_errors,
+            is_meta,
+            false,
+            inst,
+            expected_type,
+            is_eta,
+        )
     }
     /// `<= v4.33` trampoline for `wrapInstance` (before `exposeAux` was added in v4.34; spec 036 FR4).
     #[allow(dead_code)]
@@ -742,6 +751,14 @@ pub mod exports {
         log_compile_errors: bool,
         is_meta: bool,
     ) -> R<Expr> {
-        wrap_instance(m, inst, expected_type, compile, log_compile_errors, is_meta, false)
+        wrap_instance(
+            m,
+            inst,
+            expected_type,
+            compile,
+            log_compile_errors,
+            is_meta,
+            false,
+        )
     }
 }

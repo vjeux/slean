@@ -1231,6 +1231,12 @@ pub fn to_pattern(m: &mut MetaM<'_>, e: Expr) -> Result<Pattern> {
 
 /// `ToDepElimPattern.topSort patternVars`: the pattern variables ordered so that each comes after
 /// the variables its type depends on.
+/// `<= v4.34` owned `pattern_vars` trampoline for `ToDepElimPattern.topSort` (spec 036 FR4).
+#[allow(dead_code)]
+pub fn top_sort_v434(m: &mut TermM<'_>, pattern_vars: LArray<Expr>) -> Result<LArray<Expr>> {
+    top_sort(m, &pattern_vars)
+}
+
 pub fn top_sort(m: &mut TermM<'_>, pattern_vars: &LArray<Expr>) -> Result<LArray<Expr>> {
     use lean_containers::TreeSetExt;
     use lean_types::lean_std::data::tree_set::basic::TreeSet;

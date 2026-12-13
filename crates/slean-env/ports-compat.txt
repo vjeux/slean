@@ -22,5 +22,5 @@
 # In v4.35, `reducibilityExtraExt` has no `entryDecl?`, so `_lam_0` is exportEntry and `_lam_1` is addEntry.
 <=4.35 _private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_0._@.Lean.ReducibilityAttrs.3557922905._hygCtx._hyg.2 = reducibility_attrs_startup::rxe_export_entry_l
 <=4.35 _private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_1._@.Lean.ReducibilityAttrs.3557922905._hygCtx._hyg.2 = reducibility_attrs_startup::rxe_add_entry_l
-# In v4.33/v4.34, `univ_out_params` `_lam_1` takes `(decl, stx)` without the 4 extra lifted caps.
-<=4.34 _private.Lean.Class.0.Lean.initFn._lam_1._@.Lean.Class.1274053790._hygCtx._hyg.2 = compat_entries::univ_out_params_add_v434
+# In v4.33/v4.34, `univ_out_params` `_lam_1` is the error thunk (`_lam_0` is `add`); hold so compiled Lean runs.
+<=4.34 _private.Lean.Class.0.Lean.initFn._lam_1._@.Lean.Class.1274053790._hygCtx._hyg.2 = hold

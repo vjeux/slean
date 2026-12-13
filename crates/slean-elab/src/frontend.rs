@@ -724,13 +724,17 @@ pub fn run_frontend(
                 .map_or_else(LArray::<Obj>::new, |t| LArray::cast_ref(t).clone())
         }
     } else {
-        {
-            let mut acc = LArray::<Obj>::new();
-            for t in cmd_state.code_quality_entry_tasks().iter() {
-                acc = acc.push(t.clone().into_obj());
+        slean_version::if_else_ge_4_35!({
+            {
+                let mut acc = LArray::<Obj>::new();
+                for t in cmd_state.code_quality_entry_tasks().iter() {
+                    acc = acc.push(t.clone().into_obj());
+                }
+                acc
             }
-            acc
-        }
+        } else {
+            LArray::<Obj>::new()
+        })
     });
     for task in tasks.iter() {
         // `entries ++ task.get`, the entries taken by value so that they grow in place

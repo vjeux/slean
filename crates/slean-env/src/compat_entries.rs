@@ -66,24 +66,6 @@ slean_version::if_lt_4_36! {
     }
 
     #[inline]
-    pub fn univ_out_params_add_v434(
-        m: &mut lean_types::monad::CoreM<'_>,
-        decl: Obj,
-        stx: &Obj,
-    ) -> Result<Obj, lean_types::lean::exception::Exception> {
-        use lean_obj::Value as _;
-        crate::olean_db_startup::univ_out_params_add(
-            m,
-            Name::anonymous().into_obj(),
-            Obj::boxed(0),
-            slean_core::rt::names::name(&["univ_out_params"]).into_obj(),
-            decl,
-            stx,
-            0,
-        )
-    }
-
-    #[inline]
     pub fn map_contains(
         inst: Inhabited<Obj>,
         ext: &MapDeclarationExtension<Obj>,

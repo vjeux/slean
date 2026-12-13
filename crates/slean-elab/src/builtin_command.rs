@@ -1768,7 +1768,12 @@ pub fn elab_version(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
     if p::get_is_osx(unit()) {
         platforms.push(" macOS");
     }
-    if p::get_is_linux(unit()) {
+    let is_linux = slean_version::if_else_ge_4_35!({
+        p::get_is_linux(unit())
+    } else {
+        cfg!(target_os = "linux")
+    });
+    if is_linux {
         platforms.push(" Linux");
     }
     if p::get_is_emscripten(unit()) {
