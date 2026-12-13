@@ -122,11 +122,13 @@ fn collect_modules(lib: &Path, dir: &Path, out: &mut Vec<String>) {
 }
 
 /// Every crate's ports.txt declarations, active or held (`# pending (…): `, `# compiled (…): `,
-/// `# unreferenced (…): `), by crate; `M = module` lines are no declaration.
-fn ported(root: &Path) -> BTreeMap<String, BTreeSet<String>> {
+/// `# unreferenced (…): `), by crate; `M = module` lines are no declaration. Also the entries
+/// abi-gen never exports (`# compiled (` and `# unreferenced (` lines: no port to hold).
+fn ported_and_unexported(root: &Path) -> (BTreeMap<String, BTreeSet<String>>, BTreeSet<String>) {
+    let mut unexported = BTreeSet::new();
     let mut out = BTreeMap::new();
     let Ok(dirs) = std::fs::read_dir(root.join("crates")) else {
-        return out;
+        return (out, unexported);
     };
     for d in dirs.flatten() {
         let Ok(text) = std::fs::read_to_string(d.path().join("ports.txt")) else {
@@ -152,11 +154,14 @@ fn ported(root: &Path) -> BTreeMap<String, BTreeSet<String>> {
             };
             if rust != "module" && !lean.is_empty() && !lean.contains(' ') {
                 decls.insert(lean.to_owned());
+                if l.starts_with("# compiled (") || l.starts_with("# unreferenced (") {
+                    unexported.insert(lean.to_owned());
+                }
             }
         }
     }
     out.retain(|_, d| !d.is_empty());
-    out
+    (out, unexported)
 }
 
 #[derive(Default)]
@@ -200,7 +205,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     );
     let (b, t) = (b?, t?);
     let root = PathBuf::from(".");
-    let ports = ported(&root);
+    let (ports, unexported) = ported_and_unexported(&root);
     let (mut bfiles, mut tfiles) = (HashMap::new(), HashMap::new());
     let mut table = Vec::new();
     let mut details = String::new();
@@ -240,9 +245,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             };
             if btext != ttext {
                 c.changed += 1;
-                held.entry(krate.clone())
-                    .or_default()
-                    .extend(entries.iter().map(|e| e.to_string()));
+                held.entry(krate.clone()).or_default().extend(
+                    entries
+                        .iter()
+                        .filter(|e| !unexported.contains(**e))
+                        .map(|e| e.to_string()),
+                );
                 let (tmodule, ((tl0, _), (tl1, _))) = &t.decls[*r];
                 details.push_str(&format!(
                     "- {krate}: `{r}` ({module}:{bl0}-{bl1} → {tmodule}:{tl0}-{tl1}), {} entries\n",

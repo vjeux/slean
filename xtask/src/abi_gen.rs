@@ -1523,6 +1523,31 @@ fn write_exports(
         };
         let mut ports = lean_abi_gen::calls::exports::read_ports(&ports_text)?;
         if !is_default {
+            // spec 036 FR2: `<pred> <decl> = pending` drops the port on this version, whose
+            // compiled original (or generated constant) then serves the declaration: one the
+            // version rewrote, until its Rust port follows. Any other target retargets it. Applied
+            // to the declarations as ports.txt names them (v4.36's initFn hygiene hashes, which
+            // port-drift --write-compat writes), and again once those hashes are rewritten to the
+            // target version's (which hand lines may name).
+            let compat = read_ports_compat(&dir, minor)?;
+            let mut compat_matched: BTreeSet<String> = BTreeSet::new();
+            let apply_compat = |ports: &mut Vec<lean_abi_gen::calls::exports::Port>,
+                                matched: &mut BTreeSet<String>| {
+                ports.retain(|p| match compat.get(&p.lean) {
+                    Some(r) if r == "pending" => {
+                        matched.insert(p.lean.clone());
+                        false
+                    }
+                    _ => true,
+                });
+                for p in ports.iter_mut() {
+                    if let Some(rust) = compat.get(&p.lean) {
+                        matched.insert(p.lean.clone());
+                        p.rust = rust.clone();
+                    }
+                }
+            };
+            apply_compat(&mut ports, &mut compat_matched);
             let init_aliases =
                 rewrite_init_fn_hashes(&dir.join("src/gen/exports.rs"), &search, &env, &mut ports);
             if !constants {
@@ -1536,17 +1561,18 @@ fn write_exports(
                 std::fs::write(alias_dir.join(format!("{krate}.txt")), &alias_text)
                     .map_err(|e| e.to_string())?;
             }
-            let compat = read_ports_compat(&dir, minor)?;
-            if !compat.is_empty() {
-                // spec 036 FR2: `<pred> <decl> = pending` drops the port on this version, whose
-                // compiled original (or generated constant) then serves the declaration: one the
-                // version rewrote, until its Rust port follows. Any other target retargets it.
-                ports.retain(|p| compat.get(&p.lean).is_none_or(|r| r != "pending"));
-                for p in &mut ports {
-                    if let Some(rust) = compat.get(&p.lean) {
-                        p.rust = rust.clone();
-                    }
-                }
+            apply_compat(&mut ports, &mut compat_matched);
+            let unmatched: Vec<&String> = compat
+                .keys()
+                .filter(|k| !compat_matched.contains(*k))
+                .collect();
+            if !unmatched.is_empty() {
+                eprintln!(
+                    "abi-gen ({}): {krate}/ports-compat.txt: {} line(s) name no port of this version, e.g. `{}`",
+                    minor.minor_str(),
+                    unmatched.len(),
+                    unmatched[0]
+                );
             }
         }
         let mut generated = lean_abi_gen::calls::constants::Generated::default();

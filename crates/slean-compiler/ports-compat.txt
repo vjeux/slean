@@ -9,7 +9,6 @@
 <=4.35 Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftAnnihilator = compat_entries::folder_left_annihilator
 <=4.35 Lean.Compiler.LCNF.Simp.ConstantFold.Folder.rightAnnihilator = compat_entries::folder_right_annihilator
 # ---- port-drift 4.36 → 4.37: ports whose Lean source 4.37 changed, held there until re-ported (cargo xtask port-drift --write-compat) ----
->=4.37 Lean.Compiler.LCNF.Code.toMono = pending
 >=4.37 Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders = pending
 >=4.37 Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_153._boxed_const_1 = pending
 >=4.37 Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_157._boxed_const_1 = pending

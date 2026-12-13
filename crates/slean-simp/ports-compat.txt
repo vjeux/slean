@@ -21,7 +21,6 @@
 >=4.37 Lean.Meta.Simp.Arith.Int.simpEq? = pending
 >=4.37 Lean.Meta.Simp.Arith.Int.simpExpr? = pending
 >=4.37 Lean.Meta.Simp.Arith.Int.simpLe? = pending
->=4.37 Lean.Meta.Simp.Arith.Nat.ToLinear.toLinearCnstr? = pending
 >=4.37 Lean.Meta.Simp.Arith.Nat.simpCnstrPos? = pending
 >=4.37 Lean.Meta.Simp.Arith.Nat.simpExpr? = pending
 >=4.37 Lean.Meta.Simp.Simprocs.add = pending
