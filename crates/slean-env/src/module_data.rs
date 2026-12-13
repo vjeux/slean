@@ -434,7 +434,7 @@ fn user_error(msg: &str) -> IoError {
     IoError::user_error(lean_obj::LString::new(msg))
 }
 
-fn name_string(n: &Name) -> String {
+pub(crate) fn name_string(n: &Name) -> String {
     lean_calls::init::data::to_string::name::to_string(n.clone(), true)
         .as_str()
         .to_owned()

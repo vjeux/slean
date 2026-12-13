@@ -205,3 +205,115 @@ pub fn unmodified_export_state(idx: usize, s: &Obj, mk_initial: &Obj) -> Option<
             .clone()
     }))
 }
+
+// ----- Scoped extensions: the top state's `state` computed on first use -----
+//
+// A scope operation (`section`, `namespace`, `open`, `set_option ... in`) reads or writes every
+// scoped extension's state stack, which would force a lazy imported state whole. For an extension
+// made by `registerSimpleScopedEnvExtension`, its `addImportedFn` (ScopedEnvExtension.lean) instead
+// collects the scoped entries at once (a pass over the entries) and leaves the stack's one state's
+// `state` (the descriptor's `σ`, built by `addEntry` from every global entry, the costly part) a
+// thunk: scope operations copy, push and pop states without reading it. Only the ports of
+// ScopedEnvExtension.lean read a state's `state` (`getState`, `addEntryFn`, `addLocalEntry`,
+// `activateScoped`, `modifyState`; nothing else in Lean reads it), and each forces it first.
+
+/// Extension indices of the pure scoped extensions, whose top state's `state` may be a thunk.
+static LAZY_SCOPED: [AtomicU64; WORDS] = [const { AtomicU64::new(0) }; WORDS];
+
+/// The names of the pure scoped extensions (unique: registration refuses a name used twice): the
+/// writes that see only a descriptor check its name. Not its address: a descriptor an import image
+/// holds (the closures of an extension registered by an `[init]` declaration) is another object
+/// than the one this process registered.
+fn lazy_descrs() -> &'static std::sync::Mutex<std::collections::HashSet<String>> {
+    static D: OnceLock<std::sync::Mutex<std::collections::HashSet<String>>> = OnceLock::new();
+    D.get_or_init(Default::default)
+}
+
+fn descr_name(descr: &Obj) -> String {
+    use lean_types::lean::scoped_env_extension::ScopedEnvExtensionDescrApi;
+    let d =
+        lean_types::lean::scoped_env_extension::ScopedEnvExtensionDescr::<Obj, Obj, Obj>::cast_ref(
+            descr,
+        );
+    crate::module_data::name_string(d.name())
+}
+
+/// Records that the scoped extension with index `idx` and descriptor `descr` was made by
+/// `registerSimpleScopedEnvExtension` (its `ofOLeanEntry` returns its entry, its `mkInitial` the
+/// initial state, its `addEntry` and `finalizeImport` are pure).
+pub fn note_pure_scoped(idx: Option<u64>, descr: &Obj) {
+    if let Some(i) = idx {
+        set_bit(&LAZY_SCOPED, i as usize);
+    }
+    lazy_descrs().lock().unwrap().insert(descr_name(descr));
+}
+
+/// Whether the scoped extension with index `idx` may hold a lazy `state`.
+#[inline]
+pub fn scoped_may_be_lazy(idx: usize) -> bool {
+    bit(&LAZY_SCOPED, idx)
+}
+
+/// Whether `descr` is a pure scoped extension's descriptor.
+pub fn descr_is_pure(descr: &Obj) -> bool {
+    lazy_descrs().lock().unwrap().contains(&descr_name(descr))
+}
+
+/// `σ`, a state's `state` of a pure scoped extension, with a lazy one forced.
+#[inline]
+pub fn force_scoped(s: Obj) -> Obj {
+    if s.tag() == Some(THUNK_TAG) {
+        thunk_get_boxed(Obj::boxed(0), s)
+    } else {
+        s
+    }
+}
+
+/// `σ`, a state's `state` of the extension with descriptor `descr`, forced when it is lazy (the
+/// writes, which see only the descriptor).
+pub fn force_scoped_of(descr: &Obj, s: Obj) -> Obj {
+    if s.tag() == Some(THUNK_TAG) && descr_is_pure(descr) {
+        thunk_get_boxed(Obj::boxed(0), s)
+    } else {
+        s
+    }
+}
+
+/// The imported `state` of a pure scoped extension: a thunk computing `finalizeImport` of
+/// `mkInitial`'s state with every global entry of `entries` added by `addEntry`, as
+/// ScopedEnvExtension.addImportedFn does (`ofOLeanEntry` returns its entry), the heartbeats it
+/// allocates not charged to the thread that forces it.
+pub fn lazy_scoped_state(
+    mk_initial: Obj,
+    add_entry: Obj,
+    finalize_import: Obj,
+    entries: Obj,
+) -> Obj {
+    let f = Closure::from_fn_with(
+        vec![mk_initial, add_entry, finalize_import, entries],
+        1,
+        |caps, _unit| scoped_state(&caps[0], &caps[1], &caps[2], &caps[3]),
+    );
+    thunk_mk_boxed(Obj::boxed(0), f.into_obj())
+}
+
+fn scoped_state(mk_initial: &Obj, add_entry: &Obj, finalize_import: &Obj, entries: &Obj) -> Obj {
+    use lean_types::lean::scoped_env_extension::{Entry, EntryView};
+    let hb = lean_calls::init::system::io::get_num_heartbeats();
+    let mut s = match decode_est_out(Closure::cast_ref(mk_initial).apply1(Obj::boxed(0))) {
+        Ok(s) => s,
+        // the pure constructor's `mkInitial` returns its initial state
+        Err(_) => panic!("slean: a pure scoped extension's mkInitial failed"),
+    };
+    let add = Closure::cast_ref(add_entry);
+    for a in LArray::<LArray<Entry<Obj>>>::cast_ref(entries).iter() {
+        for e in a.iter() {
+            if let EntryView::Global { a0 } = e.view() {
+                s = add.apply2(s, a0.clone());
+            }
+        }
+    }
+    let s = Closure::cast_ref(finalize_import).apply1(s);
+    let _ = lean_calls::init::system::io::set_num_heartbeats(hb);
+    s
+}

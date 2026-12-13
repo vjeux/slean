@@ -264,6 +264,14 @@ pub(crate) fn graph_diff(a: &Obj, b: &Obj) -> Option<String> {
                     todo.push((p.field(i).clone(), q.field(i).clone(), depth + 1));
                 }
             }
+            // thunks by their values (a lazy imported state on each side: spec 017 FR23)
+            (Some(251), Some(251)) => {
+                todo.push((
+                    crate::lazy_import::force_scoped(x.clone()),
+                    crate::lazy_import::force_scoped(y.clone()),
+                    depth + 1,
+                ));
+            }
             (t, u) => return differ(format!("objects of kinds {t:?} and {u:?}")),
         }
     }
