@@ -1059,9 +1059,21 @@ pub fn consume_unused_let_ref(e: &Expr, consume_nondep: bool) -> &Expr {
 // ---------------------------------------------------------------------------------------------
 // `whnfCore`.
 
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `whnfCore e`: v4.37's compiled original. Held there: its `reduceRec` leaves a proof major
+        /// unreduced, and `toCtorWhenStructure` decides eta by the recursor's universes.
+        fn whnf_core_v437(m: &mut MetaM<'_>, e0: Expr) -> core::result::Result<Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_whnfCore"(e0, m..4);
+        /// `reduceRecMatcher? e`: v4.37's compiled original (held there, as `whnfCore`).
+        fn reduce_rec_matcher_q_v437(m: &mut MetaM<'_>, e0: &Expr) -> core::result::Result<lean_types::Option<Expr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_reduceRecMatcher_x3f"(e0, m..4);
+    }
+}
+
 /// `whnfCore e`.
 pub fn whnf_core(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
-    whnf_core_go(m, e)
+    // Held on v4.37 (its `reduceRec` and `toCtorWhenStructure` changed there): Rust callers reach
+    // the compiled original.
+    slean_version::if_else_ge_4_37!({ whnf_core_v437(m, e) } else { whnf_core_go(m, e) })
 }
 
 fn whnf_core_go(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
@@ -1559,6 +1571,10 @@ pub fn whnf_core_unfolding_annotations(m: &mut MetaM<'_>, e: Expr) -> MetaResult
 
 /// `reduceRecMatcher? e`.
 pub fn reduce_rec_matcher_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
+    // Held on v4.37 (its `reduceRec` changed there): Rust callers reach the compiled original.
+    slean_version::if_ge_4_37! {{
+        return reduce_rec_matcher_q_v437(m, e).map(|r| r.get().cloned());
+    }}
     let e = crate::infer_type::consume_mdata(e);
     if expr_tag(&e) != expr_tag::APP {
         return Ok(None);
