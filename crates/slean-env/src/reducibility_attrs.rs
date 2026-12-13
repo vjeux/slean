@@ -113,6 +113,24 @@ pub fn statuses_from_imports_only(env: &LeanEnvironment) -> bool {
     !SMapExt::stage1(s) && PersistentHashMap::<Name, Obj>::cast_ref(s.map2()).is_empty()
 }
 
+/// The statuses the imported `reducibilityExtraExt` entries give (an importer's global attribute
+/// on a declaration of another module), as (declaration, status) pairs: a library-search slice
+/// of a module depends on those of its import closure's constants (slean-meta's `exact_index`,
+/// spec 027 FR9).
+pub fn imported_extra_statuses(env: &LeanEnvironment) -> Vec<(Name, ReducibilityStatus)> {
+    use lean_containers::HashMapExt;
+    use lean_types::lean::data::s_map::SMapApi;
+    let extra = extra_ext();
+    let mode = extra.ext().to_env_extension().async_mode().clone();
+    let inst = Inhabited::mk(EXTRA_DEFAULT.get().clone());
+    let m = scoped::state_ref(&inst, extra, env, &mode, false);
+    let s = SMap::<Name, Obj>::cast_ref(&m);
+    s.map1().fold(Vec::new(), |mut v, k, st| {
+        v.push((k.clone(), status_of(st)));
+        v
+    })
+}
+
 /// `getReducibilityStatusCore env declName`: a pure function of the environment object and the
 /// name, memoized per thread by their identities (slean-env's `IdMemo`, which holds both; the
 /// environment is never updated in place while held). Every unfolding attempt

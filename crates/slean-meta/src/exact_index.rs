@@ -195,7 +195,8 @@ fn log(what: &str, path: &Path) {
             .append(true)
             .open(f)
     {
-        let _ = writeln!(f, "{what} {}", path.display());
+        // one write per line: tasks log concurrently
+        let _ = f.write_all(format!("{what} {}\n", path.display()).as_bytes());
     }
 }
 
@@ -648,6 +649,395 @@ pub fn heartbeats() -> u64 {
 /// nothing of its own).
 pub fn set_heartbeats(count: u64) {
     slean_core::rt::imports::set_num_heartbeats(Nat::from_u64(count));
+}
+
+// ----- Slices per module (spec 027 FR9) -----
+
+/// The slices of one import (spec 027 FR9): for each imported module, the file its saved slice
+/// is found at. A slice holds the entries the tree's construction pushes for the module's
+/// constants (in push order) and the failures it met: a task maps the slices it finds instead of
+/// computing those modules, so a new import set computes only the modules no earlier process
+/// saved. A slice is keyed by everything its entries depend on: the search (role and entry
+/// function), the options and recursion limit, the binary, whether the environment is a module
+/// and imports the slice's module with `import all` (the private names it may see), the region
+/// files of the module and of its import closure, and the statuses imported reducibility entries
+/// give the closure's constants (an importer's attribute on a declaration of another module).
+pub struct Slices {
+    policy: &'static Policy,
+    dir: PathBuf,
+    /// Per module (import order): the slice's key, `None` when one of its region files is
+    /// unknown.
+    keys: Vec<Option<String>>,
+}
+
+impl lean_obj::external::ExternalValue for Slices {}
+
+/// The class of [`Slices`]' external objects (handed to the tree's tasks).
+pub fn slices_class() -> lean_obj::external::ExternalClass<Slices> {
+    static CLASS: std::sync::LazyLock<lean_obj::external::ExternalClass<Slices>> =
+        std::sync::LazyLock::new(lean_obj::external::ExternalClass::of);
+    *CLASS
+}
+
+/// What a slice holds: a module's `InitEntry`s in push order, and its `ImportFailure`s.
+pub struct Slice {
+    pub entries: LArray<Obj>,
+    pub failures: LArray<Obj>,
+}
+
+/// The module path a region file holds (`A/B/C` for `…/A/B/C.olean`, `.olean.server` or
+/// `.olean.private`).
+fn region_stem(path: &str) -> Option<&str> {
+    [".olean", ".olean.server", ".olean.private"]
+        .iter()
+        .find_map(|x| path.strip_suffix(x))
+}
+
+/// The slices of the current import, or `None` when slices are off or this environment cannot
+/// use them (the conditions of [`for_import`]).
+pub fn slices_for_import(
+    env: &LeanEnvironment,
+    options: &Obj,
+    max_rec_depth: &Nat,
+    add_entry: &Obj,
+) -> Option<Slices> {
+    use lean_types::lean::environment::{EffectiveImportApi, ModuleDataApi};
+    use lean_types::lean::setup::ImportApi;
+    let policy = policy()?;
+    if !slean_env::reducibility_attrs::statuses_from_imports_only(env) {
+        return None;
+    }
+    let header = slean_env::environment::header(env);
+    let mut base = std::collections::hash_map::DefaultHasher::new();
+    "slean exact slice 1".hash(&mut base);
+    header.is_module().hash(&mut base);
+    role()?.hash(&mut base);
+    if let Some(fp) = Walk::new(1 << 22).closures().fingerprint(add_entry) {
+        fp.hash(&mut base);
+    }
+    if !hash_obj(&mut base, options) {
+        return None;
+    }
+    max_rec_depth.to_u64().hash(&mut base);
+    hash_file(&mut base, "/proc/self/exe")?;
+    let names: Vec<Name> = header.module_names().iter().cloned().collect();
+    let n = names.len();
+    let mut by_name: std::collections::HashMap<Name, usize> =
+        std::collections::HashMap::with_capacity(n);
+    let mut by_path: std::collections::HashMap<String, usize> =
+        std::collections::HashMap::with_capacity(n);
+    for (i, m) in names.iter().enumerate() {
+        by_name.insert(m.clone(), i);
+        let s = lean_calls::init::data::to_string::name::to_string(m.clone(), false);
+        by_path.insert(s.as_str().replace('.', "/"), i);
+    }
+    // Each module's region files (their identities), by the longest module path ending each file.
+    let mut ids: Vec<Option<u64>> = vec![None; n];
+    for r in header.regions().iter() {
+        let path = r.file_path().to_string();
+        // (a module's compiled code, `.ir`, holds no constant the search reads)
+        let Some(stem) = region_stem(path.as_str()) else {
+            continue;
+        };
+        // the longest module path the file ends with
+        let Some(i) = std::iter::once(stem)
+            .chain(
+                stem.char_indices()
+                    .filter(|&(_, c)| c == '/')
+                    .map(|(k, _)| &stem[k + 1..]),
+            )
+            .find_map(|s| by_path.get(s).copied())
+        else {
+            log(
+                "slices-off (a region of no module)",
+                Path::new(path.as_str()),
+            );
+            return None;
+        };
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        hash_file(&mut h, path.as_str())?;
+        // a module's parts, in the import's order
+        ids[i] = Some(
+            ids[i]
+                .unwrap_or(0)
+                .wrapping_mul(31)
+                .wrapping_add(h.finish()),
+        );
+    }
+    // Import closures, in import order (a module's imports come before it).
+    let words = n.div_ceil(64);
+    let mut closure: Vec<Vec<u64>> = Vec::with_capacity(n);
+    for (i, md) in header.module_data().iter().enumerate() {
+        let mut bits = vec![0u64; words];
+        for imp in md.imports().iter() {
+            let Some(&j) = by_name.get(imp.module()) else {
+                log("slices-off (an import of no module)", &policy.dir);
+                return None;
+            };
+            if j >= i {
+                log("slices-off (imports out of order)", &policy.dir);
+                return None;
+            }
+            for (w, b) in bits.iter_mut().zip(&closure[j]) {
+                *w |= b;
+            }
+            bits[j / 64] |= 1 << (j % 64);
+        }
+        bits[i / 64] |= 1 << (i % 64);
+        closure.push(bits);
+    }
+    if closure.len() != n {
+        return None;
+    }
+    // The statuses importers give other modules' declarations, by the declaration's module.
+    let mut extra: Vec<(usize, u64)> = Vec::new();
+    for (decl, status) in slean_env::reducibility_attrs::imported_extra_statuses(env) {
+        let Some(d) = slean_env::environment::get_module_idx_for_q(env, &decl)
+            .get()
+            .and_then(|d| d.to_u64().map(|d| d as usize))
+        else {
+            continue;
+        };
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        if !hash_obj(&mut h, decl.as_obj()) {
+            return None;
+        }
+        status.hash(&mut h);
+        extra.push((d, h.finish()));
+    }
+    let modules = header.modules();
+    let mut keys = Vec::with_capacity(n);
+    for i in 0..n {
+        let bits = &closure[i];
+        let has = |j: usize| bits[j / 64] >> (j % 64) & 1 == 1;
+        let mut h = base.clone();
+        if !hash_obj(&mut h, names[i].as_obj()) {
+            keys.push(None);
+            continue;
+        }
+        modules
+            .get(i)
+            .is_some_and(|m| m.to_import().import_all())
+            .hash(&mut h);
+        // the closure's region files, as a set
+        let (mut sum, mut count, mut known) = (0u64, 0u64, true);
+        for (j, id) in ids.iter().enumerate() {
+            if has(j) {
+                match id {
+                    Some(id) => {
+                        sum = sum.wrapping_add(id.wrapping_mul(0x9e37_79b9_7f4a_7c15));
+                        count += 1;
+                    }
+                    None => known = false,
+                }
+            }
+        }
+        if !known {
+            keys.push(None);
+            continue;
+        }
+        (sum, count).hash(&mut h);
+        let mut xs = 0u64;
+        for &(d, x) in &extra {
+            if has(d) {
+                xs = xs.wrapping_add(x);
+            }
+        }
+        xs.hash(&mut h);
+        keys.push(Some(format!("{:016x}", h.finish())));
+    }
+    let dir = policy.dir.join("slices");
+    log(
+        &format!(
+            "slices ({} of {n} modules keyed)",
+            keys.iter().filter(|k| k.is_some()).count()
+        ),
+        &dir,
+    );
+    Some(Slices { policy, dir, keys })
+}
+
+impl Slices {
+    /// Whether this process saves the slices it computes.
+    pub fn saves(&self) -> bool {
+        self.policy.saves
+    }
+
+    fn path(&self, i: usize) -> Option<PathBuf> {
+        let k = self.keys.get(i)?.as_ref()?;
+        Some(self.dir.join(format!("{k}.slice")))
+    }
+
+    /// Module `i`'s saved slice, mapped (its region stays mapped for the process), or `None`.
+    pub fn load(&self, i: usize, deps: &LArray<CompactedRegion>) -> Option<Slice> {
+        let path = self.path(i)?;
+        if !path.is_file() {
+            return None;
+        }
+        let fname = FilePath::mk(LString::new(path.to_str()?));
+        let pair = match region_read(&fname, deps) {
+            Ok(p) => p,
+            Err(e) => {
+                let why = lean_calls::init::system::io_error::to_string(e);
+                log(&format!("refused ({})", why.as_str()), &path);
+                return None;
+            }
+        };
+        log("hit", &path);
+        let root = Prod::<Obj, Obj>::cast_ref(pair.fst());
+        let slice = Slice {
+            entries: LArray::<Obj>::cast_ref(root.fst()).clone(),
+            failures: LArray::<Obj>::cast_ref(root.snd()).clone(),
+        };
+        // The objects live in the region: it is never freed.
+        std::mem::forget(pair.snd().clone());
+        std::mem::forget(pair);
+        Some(slice)
+    }
+
+    /// Saves the slices `computed` (module index, entries, failures) on a dedicated task, which
+    /// the process finishes or abandons before it exits ([`finish_saves`]).
+    pub fn save_in_background(
+        &self,
+        deps: &LArray<CompactedRegion>,
+        computed: Vec<(usize, LArray<Obj>, LArray<Obj>)>,
+    ) {
+        if !self.policy.saves || computed.is_empty() {
+            return;
+        }
+        let mut items: Vec<Obj> = Vec::new();
+        let mut paths: Vec<String> = Vec::new();
+        for (i, entries, failures) in computed {
+            let Some(p) = self.path(i).and_then(|p| p.to_str().map(String::from)) else {
+                continue;
+            };
+            if Path::new(&p).is_file() {
+                continue;
+            }
+            items.push(Prod::<Obj, Obj>::new(entries.into_obj(), failures.into_obj()).into_obj());
+            paths.push(p);
+        }
+        if items.is_empty() {
+            return;
+        }
+        let Some(dir) = self.dir.to_str() else {
+            return;
+        };
+        let done = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let finished = done.clone();
+        let max = max_bytes(self.policy.max_bytes);
+        let first = PathBuf::from(&paths[0]);
+        let body = Closure::from_fn_with(
+            vec![
+                LArray::from_vec(items).into_obj(),
+                deps.clone().into_obj(),
+                LArray::from_vec(paths.iter().map(|p| LString::new(p)).collect()).into_obj(),
+                LString::new(dir).into_obj(),
+            ],
+            1,
+            move |caps, _world| {
+                let dir = Path::new(LString::cast_ref(&caps[3]).as_str());
+                let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    let items = LArray::<Obj>::cast_ref(&caps[0]);
+                    let deps = LArray::<CompactedRegion>::cast_ref(&caps[1]);
+                    let paths = LArray::<LString>::cast_ref(&caps[2]);
+                    let _ = std::fs::create_dir_all(dir);
+                    for (data, p) in items.iter().zip(paths.iter()) {
+                        save_slice(data, deps, Path::new(p.as_str()));
+                    }
+                    evict_slices(dir, max);
+                }));
+                finished.store(true, std::sync::atomic::Ordering::SeqCst);
+                Obj::boxed(0)
+            },
+        );
+        let task: lean_types::Task<Obj> =
+            lean_calls::init::system::io::base_io_as_task(body.into_obj(), Nat::small(9));
+        static HOOKED: std::sync::Once = std::sync::Once::new();
+        HOOKED.call_once(|| slean_rt::io::at_exit(finish_saves));
+        pending().lock().unwrap().push(Pending {
+            task: lean_obj::Shared::new(task.into_obj()),
+            path: first,
+            done,
+            abandons: self.policy.abandons,
+        });
+    }
+}
+
+/// Saves one slice at `path` (written to a temporary file, read back, then renamed: a slice is
+/// the same whoever saves it, so two processes saving it race harmlessly).
+fn save_slice(data: &Obj, deps: &LArray<CompactedRegion>, path: &Path) {
+    if path.is_file() {
+        return;
+    }
+    let tmp = tmp_path(path);
+    let Some(tmp_s) = tmp.to_str() else {
+        return;
+    };
+    let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else {
+        return;
+    };
+    let fname = FilePath::mk(LString::new(tmp_s));
+    let base = Name::str(
+        Name::str(Name::anonymous(), LString::new("_slean_exact_slice")),
+        LString::new(stem),
+    );
+    let mut kept = false;
+    for attempt in 0..SAVE_ATTEMPTS {
+        let key = if attempt == 0 {
+            base.clone()
+        } else {
+            Name::num(base.clone(), Nat::from_u64(attempt))
+        };
+        if region_save(&fname, &key, data, deps, lean_types::Option::none(), 0).is_err() {
+            break;
+        }
+        if let Ok(pair) = region_read(&fname, deps) {
+            let region = pair.snd().clone();
+            std::mem::forget(pair);
+            let _ = region_free(region);
+            kept = std::fs::rename(&tmp, path).is_ok();
+            if kept {
+                log("saved", path);
+            }
+            break;
+        }
+    }
+    if !kept {
+        log("save-failed", path);
+        let _ = std::fs::remove_file(&tmp);
+    }
+}
+
+/// Keeps the slice directory under `max_bytes`, the least recently used slices first.
+fn evict_slices(dir: &Path, max_bytes: u64) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    let mut slices: Vec<(SystemTime, u64, PathBuf)> = vec![];
+    for e in entries.flatten() {
+        let p = e.path();
+        let Ok(m) = e.metadata() else { continue };
+        let Ok(t) = m.modified() else { continue };
+        match p.extension().and_then(|x| x.to_str()) {
+            Some("slice") => slices.push((t, m.len(), p)),
+            Some(x) if x.starts_with("tmp") && older_than(&p, STALE) => {
+                let _ = std::fs::remove_file(&p);
+            }
+            _ => {}
+        }
+    }
+    slices.sort();
+    let mut total: u64 = slices.iter().map(|i| i.1).sum();
+    for (_, len, p) in slices {
+        if total <= max_bytes {
+            break;
+        }
+        if std::fs::remove_file(&p).is_ok() {
+            total -= len;
+            log("removed", &p);
+        }
+    }
 }
 
 #[cfg(test)]

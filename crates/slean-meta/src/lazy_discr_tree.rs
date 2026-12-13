@@ -1071,12 +1071,41 @@ pub fn add_const_import_data(
     act: &Obj,
     c: AsyncConstantInfo,
 ) -> PreDiscrTree<Obj> {
+    match const_import_entries(cctx, env, mod_name, cache_ref, act, c) {
+        None => tree,
+        Some(Ok(entries)) => push_entries(tree, &entries),
+        Some(Err(i)) => {
+            errors_ref(d).modify(|es| es.push(i));
+            tree
+        }
+    }
+}
+
+/// `a.foldl (fun t e => t.push e.key e.entry) tree`.
+fn push_entries(tree: PreDiscrTree<Obj>, entries: &LArray<InitEntry<Obj>>) -> PreDiscrTree<Obj> {
+    let mut tree = tree;
+    for e in entries.iter() {
+        tree = pre_push(tree, e.key().clone(), e.entry().clone());
+    }
+    tree
+}
+
+/// The entries `addConstImportData` pushes for `c` (`Some(Ok)`), the failure it records instead
+/// (`Some(Err)`), or `None` for a constant it skips (unsafe or blacklisted).
+fn const_import_entries(
+    cctx: &CoreContext,
+    env: &Environment,
+    mod_name: &Name,
+    cache_ref: &LeanRef<Cache>,
+    act: &Obj,
+    c: AsyncConstantInfo,
+) -> Option<Result<LArray<InitEntry<Obj>>, ImportFailure>> {
     if lc::environment::is_unsafe(c.clone()) {
-        return tree;
+        return None;
     }
     let name = c.name().clone();
     if blacklist_insertion(env, &name) {
-        return tree;
+        return None;
     }
     let cache = cache_ref.get();
     let (ngen, core_cache, meta_cache) = (
@@ -1123,22 +1152,13 @@ pub fn add_const_import_data(
                 cs.cache().clone(),
                 ms.cache().clone(),
             ));
-            let entries: LArray<InitEntry<Obj>> = Value::from_obj(a);
-            let mut tree = tree;
-            for e in entries.iter() {
-                tree = pre_push(tree, e.key().clone(), e.entry().clone());
-            }
-            tree
+            Some(Ok(Value::from_obj(a)))
         }
-        Err(e) => {
-            let i = ImportFailure::mk(
-                mod_name.clone(),
-                name,
-                lean_types::lean::exception::Exception::from_obj(e),
-            );
-            errors_ref(d).modify(|es| es.push(i));
-            tree
-        }
+        Err(e) => Some(Err(ImportFailure::mk(
+            mod_name.clone(),
+            name,
+            lean_types::lean::exception::Exception::from_obj(e),
+        ))),
     }
 }
 
@@ -1208,6 +1228,88 @@ fn create_imported_environment_seq_go(
     to_flat(d, tree)
 }
 
+/// [`create_imported_environment_seq`] through the import's slices (spec 027 FR9): a module whose
+/// slice was saved pushes its entries and records its failures from the slice; any other module
+/// is computed as Lean does, its pushes recorded and saved as its slice.
+#[allow(clippy::too_many_arguments)]
+fn create_imported_environment_seq_slices(
+    cctx: &CoreContext,
+    ngen: NameGenerator,
+    env: &Environment,
+    act: &Obj,
+    start: usize,
+    stop: usize,
+    slices: &crate::exact_index::Slices,
+) -> InitResults<Obj> {
+    let cache_ref = LeanRef::alloc(cache_empty(ngen));
+    let d = import_data_new();
+    let header = lc::environment::header(env);
+    let mut tree = pre_empty();
+    let mut computed = Vec::new();
+    for i in start..stop {
+        let mname = header
+            .module_names()
+            .get(i)
+            .cloned()
+            .unwrap_or_else(Name::anonymous);
+        let Some(mdata) = header.module_data().get(i).cloned() else {
+            index_oob()
+        };
+        let (entries, failures) = match slices.load(i, header.regions()) {
+            Some(s) => (
+                LArray::<InitEntry<Obj>>::from_obj(s.entries.into_obj()),
+                LArray::<ImportFailure>::from_obj(s.failures.into_obj()),
+            ),
+            None => {
+                let (entries, failures) =
+                    module_entries(cctx, env, act, &cache_ref, &mname, &mdata);
+                if slices.saves() {
+                    computed.push((
+                        i,
+                        LArray::<Obj>::from_obj(entries.clone().into_obj()),
+                        LArray::<Obj>::from_obj(failures.clone().into_obj()),
+                    ));
+                }
+                (entries, failures)
+            }
+        };
+        tree = push_entries(tree, &entries);
+        if !failures.is_empty() {
+            errors_ref(&d).modify(|es| {
+                let mut es = es;
+                for f in failures.iter() {
+                    es = es.push(f.clone());
+                }
+                es
+            });
+        }
+    }
+    slices.save_in_background(header.regions(), computed);
+    to_flat(&d, tree)
+}
+
+/// The entries `loadImportedModule` pushes for a module's constants, in order, and the failures
+/// it records (`addConstImportData` constant by constant).
+fn module_entries(
+    cctx: &CoreContext,
+    env: &Environment,
+    act: &Obj,
+    cache_ref: &LeanRef<Cache>,
+    mname: &Name,
+    mdata: &ModuleData,
+) -> (LArray<InitEntry<Obj>>, LArray<ImportFailure>) {
+    let (mut entries, mut failures) = (Vec::new(), Vec::new());
+    for c in mdata.constants().iter() {
+        let c = lc::environment::async_constant_info_of_constant_info(c.clone());
+        match const_import_entries(cctx, env, mname, cache_ref, act, c) {
+            None => {}
+            Some(Ok(es)) => entries.extend(es.iter().cloned()),
+            Some(Err(f)) => failures.push(f),
+        }
+    }
+    (LArray::from_vec(entries), LArray::from_vec(failures))
+}
+
 /// `createImportedEnvironmentSeq cctx ngen env act start stop |>.asTask`: a task over a Rust
 /// closure that captures only Lean values (as its fixed arguments), so it may run on any thread.
 fn spawn_imported_environment_seq(
@@ -1217,6 +1319,7 @@ fn spawn_imported_environment_seq(
     act: &Obj,
     start: usize,
     stop: usize,
+    slices: Option<&Obj>,
 ) -> lean_obj::LTask<InitResults<Obj>> {
     let body = Closure::from_fn_with(
         vec![
@@ -1226,17 +1329,25 @@ fn spawn_imported_environment_seq(
             act.clone(),
             Nat::small(start).into_obj(),
             Nat::small(stop).into_obj(),
+            slices.cloned().unwrap_or_else(|| Obj::boxed(0)),
         ],
         1,
         |caps, _world| {
-            let r = create_imported_environment_seq(
+            let (cctx, ngen, env) = (
                 CoreContext::cast_ref(&caps[0]),
                 NameGenerator::cast_ref(&caps[1]).clone(),
                 Environment::cast_ref(&caps[2]),
-                &caps[3],
+            );
+            let (start, stop) = (
                 nat_usize(Nat::cast_ref(&caps[4])),
                 nat_usize(Nat::cast_ref(&caps[5])),
             );
+            let r = match crate::exact_index::slices_class().get(&caps[6]) {
+                Some(s) => create_imported_environment_seq_slices(
+                    cctx, ngen, env, &caps[3], start, stop, s,
+                ),
+                None => create_imported_environment_seq(cctx, ngen, env, &caps[3], start, stop),
+            };
             // A `BaseIO` action returns its value itself (no `EST.Out`).
             r.into_obj()
         },
@@ -1300,6 +1411,7 @@ fn create_imported_init_results(
     env: &Environment,
     act: &Obj,
     constants_per_task: &Nat,
+    slices: Option<&Obj>,
 ) -> R<InitResults<Obj>> {
     let header = lc::environment::header(env);
     let module_data = header.module_data();
@@ -1323,6 +1435,7 @@ fn create_imported_init_results(
                 act,
                 start,
                 idx + 1,
+                slices,
             ));
             start = idx + 1;
             cnt = 0;
@@ -1337,6 +1450,7 @@ fn create_imported_init_results(
             act,
             start,
             n,
+            slices,
         ));
     }
     let r = combine_get(&tasks);
@@ -1354,7 +1468,7 @@ pub fn create_imported_discr_tree(
     act: &Obj,
     constants_per_task: &Nat,
 ) -> R<LazyDiscrTree<Obj>> {
-    let r = create_imported_init_results(cctx, ngen, env, act, constants_per_task)?;
+    let r = create_imported_init_results(cctx, ngen, env, act, constants_per_task, None)?;
     for f in r.errors().iter() {
         log_import_failure(m.inner_mut(), f)?;
     }
@@ -1513,7 +1627,18 @@ fn import_tree(
     crate::exact_index::set_heartbeats(start);
     let began = std::time::Instant::now();
     let ngen = crate::exact_index::name_generator();
-    let r = create_imported_init_results(&tree_ctx, ngen, &env, add_entry, cpt)?;
+    // The modules some earlier process computed are mapped from their slices (spec 027 FR9).
+    let slices = {
+        let cold = tree_ctx.to_cold();
+        crate::exact_index::slices_for_import(
+            &env,
+            cold.options().as_obj(),
+            cold.max_rec_depth(),
+            add_entry,
+        )
+    }
+    .map(|s| crate::exact_index::slices_class().wrap(s));
+    let r = create_imported_init_results(&tree_ctx, ngen, &env, add_entry, cpt, slices.as_ref())?;
     for f in r.errors().iter() {
         log_import_failure(m.inner_mut(), f)?;
     }
