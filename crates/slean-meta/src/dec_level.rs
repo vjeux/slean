@@ -138,6 +138,7 @@ pub fn is_constructor_app_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Co
     is_constructor_app_core_q(m, &e)
 }
 
+slean_version::if_lt_4_37! {
 fn nat_succ_val(m: &mut MetaM<'_>) -> MetaResult<Option<ConstructorVal>> {
     let info = slean_core::rt::monad_env::get_const_info(m, N_NAT_SUCC.get().clone())?;
     Ok(match info.view() {
@@ -145,7 +146,9 @@ fn nat_succ_val(m: &mut MetaM<'_>) -> MetaResult<Option<ConstructorVal>> {
         _ => None,
     })
 }
+}
 
+slean_version::if_lt_4_37! {
 /// `try x catch _ => return none` (interrupts and runtime exceptions propagate).
 fn try_or_none<T>(
     m: &mut MetaM<'_>,
@@ -153,12 +156,17 @@ fn try_or_none<T>(
 ) -> MetaResult<Option<T>> {
     lean_obj::except::try_catch(m, x, |_, _| Ok(None))
 }
+}
 
 /// `isConstructorApp'? e`.
 pub fn is_constructor_app_prime_q(
     m: &mut MetaM<'_>,
     e: &Expr,
 ) -> MetaResult<Option<ConstructorVal>> {
+    // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
+    slean_version::if_else_ge_4_37!({
+        Ok(lc::meta::ctor_recognizer::is_constructor_app_prime_q(m, e.clone())?.get().cloned())
+    } else {{
     if let Some((_, k)) = crate::offset::is_offset_q(m, e)? {
         if k.is_zero() {
             return Ok(None);
@@ -172,6 +180,7 @@ pub fn is_constructor_app_prime_q(
         let e2 = m.whnf(e.clone())?;
         is_constructor_app_q(m, &e2)
     })
+    }})
 }
 
 /// `isConstructorApp e`.
@@ -212,6 +221,12 @@ pub fn constructor_app_prime_q(
     m: &mut MetaM<'_>,
     e: &Expr,
 ) -> MetaResult<Option<(ConstructorVal, Vec<Expr>)>> {
+    // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
+    slean_version::if_else_ge_4_37!({
+        Ok(lc::meta::ctor_recognizer::constructor_app_prime_q(m, e.clone())?
+            .get()
+            .map(|p| (p.fst().clone(), p.snd().iter().cloned().collect())))
+    } else {{
     if let Some((e2, k)) = crate::offset::is_offset_q(m, e)? {
         if k.is_zero() {
             return Ok(None);
@@ -232,6 +247,7 @@ pub fn constructor_app_prime_q(
         let e2 = m.whnf(e.clone())?;
         constructor_app_q(m, &e2)
     })
+    }})
 }
 
 /// The compiled entries (signatures as the IR has them).

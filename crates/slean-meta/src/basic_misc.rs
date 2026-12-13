@@ -515,8 +515,7 @@ pub fn pp_context_run_core_m(
         || lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty();
     let recorded_deps = slean_version::if_else_ge_4_36!({
         {
-            use lean_types::lean::core_m::{RecordedDeps, RecordedDepsApi as _};
-            RecordedDeps::mk(
+            lean_types::compat::recorded_deps_mk(
                 lean_obj::LArray::new(),
                 lean_calls::lean::data::options::EMPTY.get().clone(),
                 lean_obj::LArray::new(),
@@ -755,7 +754,7 @@ fn instantiate_with_param_infos(
             args,
         );
         let ty = if cleanup_annotations {
-            lean_calls::lean::expr::cleanup_annotations(ty)
+            crate::imports::expr_cleanup_annotations(ty)
         } else {
             ty
         };
