@@ -6,11 +6,13 @@
 //!   `lean_level_mk_*`), so cached data and hashes are Lean's.
 //! - Ports of Lean's C++ expression utilities from `src/kernel` and `src/library`
 //!   ([`instantiate`], [`abstract_`], [`replace`], [`for_each`], [`loose_bvars`], [`expr_eq`],
-//!   [`expr_lt`], [`level`], [`expr`]), faithful to the allocation and reference counting
-//!   behavior of the C++: they allocate the same Lean objects in the same order, hold
-//!   references where the C++ does (reference counts decide what is cached), and count the
-//!   same heartbeats, so `maxHeartbeats` behaves identically. slean-frontend exports them under
-//!   the C symbols of the C++ functions.
+//!   [`expr_lt`], [`level`], [`expr`], [`print`], [`instantiate_mvars`]), faithful to the
+//!   allocation and reference counting behavior of the C++: they allocate the same Lean objects in
+//!   the same order, hold references where the C++ does (reference counts decide what is cached),
+//!   and count the same heartbeats, so `maxHeartbeats` behaves identically. slean-frontend
+//!   exports them under the C symbols of the C++ functions; the porting crates call the same
+//!   functions directly (their entries: `instantiate1`, `instantiate_rev`, `abstract_`,
+//!   `has_loose_bvar_at`, ...), not through lean-calls.
 //!
 //! Runtime: slean-rt's API-only mirror of `lean.h`, so this crate works with whichever Lean
 //! runtime the binary links.
@@ -24,10 +26,12 @@ pub mod expr_lt;
 pub mod for_each;
 pub mod fx;
 pub mod instantiate;
+pub mod instantiate_mvars;
 pub mod level;
 pub mod loose_bvars;
 pub mod obj;
 pub mod port;
+pub mod print;
 pub mod replace;
 pub mod statics;
 

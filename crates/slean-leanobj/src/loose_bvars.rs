@@ -97,3 +97,29 @@ pub fn lift_loose_bvars(e: &Expr, s: u32, d: u32) -> Expr {
         }
     })
 }
+
+// The C entries' functions (slean-frontend's `native fn` lines name them, and Rust callers call
+// them directly instead of through lean-calls).
+
+/// `Expr.hasLooseBVar e i` (false for a big `i`).
+pub fn has_loose_bvar_at(e: &Expr, i: &Nat) -> bool {
+    i.as_obj()
+        .unbox()
+        .is_some_and(|i| has_loose_bvar(e, i as u32))
+}
+
+/// `Expr.lowerLooseBVars e s d` (`e` itself for big arguments or `s < d`).
+pub fn lower(e: &Expr, s: &Nat, d: &Nat) -> Expr {
+    match (s.as_obj().unbox(), d.as_obj().unbox()) {
+        (Some(s), Some(d)) if s >= d => lower_loose_bvars(e, s as u32, d as u32),
+        _ => e.clone(),
+    }
+}
+
+/// `Expr.liftLooseBVars e s d` (`e` itself for big arguments).
+pub fn lift(e: &Expr, s: &Nat, d: &Nat) -> Expr {
+    match (s.as_obj().unbox(), d.as_obj().unbox()) {
+        (Some(s), Some(d)) => lift_loose_bvars(e, s as u32, d as u32),
+        _ => e.clone(),
+    }
+}

@@ -267,3 +267,16 @@ pub fn lt_entry(a: &Expr, b: &Expr, use_hash: bool) -> bool {
     let (ea, eb) = (a.clone(), b.clone());
     is_lt(&ea, &eb, use_hash)
 }
+
+// The C entries' functions (slean-frontend's `native fn` lines name them, and Rust callers call
+// them directly instead of through lean-calls).
+
+/// `Expr.quickLt` (`lean_expr_quick_lt`): hashes first.
+pub fn quick_lt(a: &Expr, b: &Expr) -> bool {
+    lt_entry(a, b, true)
+}
+
+/// `Expr.lt` (`lean_expr_lt`): structural.
+pub fn lt(a: &Expr, b: &Expr) -> bool {
+    lt_entry(a, b, false)
+}

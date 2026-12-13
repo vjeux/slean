@@ -5,10 +5,5 @@ use lean_obj::closure::Closure;
 use slean_leanobj::obj::Expr;
 
 lean_obj::export! {
-    native fn lean_replace_expr(f: &Closure, e: &Expr) -> Expr = crate::cpp::replace::replace_expr;
-}
-
-/// `Expr.replaceImpl f e`.
-pub fn replace_expr(f: &Closure, e: &Expr) -> Expr {
-    slean_leanobj::replace::replace_lean(f, e)
+    native fn lean_replace_expr(f: &Closure, e: &Expr) -> Expr = slean_leanobj::replace::replace_expr;
 }

@@ -4,6 +4,7 @@
 
 use crate::fx::FxHashSet;
 use crate::obj::*;
+use lean_obj::closure::Closure;
 use std::cell::RefCell;
 use std::thread::LocalKey;
 
@@ -203,4 +204,45 @@ pub fn call(p: &lean_obj::closure::Closure, e: &Expr) -> usize {
     p.apply1(e.clone().into_obj())
         .unbox()
         .expect("a boxed Bool or FindStep")
+}
+
+// The C entries' functions (slean-frontend's `native fn` lines name them, and Rust callers call
+// them directly instead of through lean-calls).
+
+/// `Expr.findImpl? p e`: the first subterm (partial applications included) satisfying `p`.
+pub fn find_expr(p: &Closure, e: &Expr) -> lean_types::Option<Expr> {
+    let mut found: Option<Expr> = None;
+    ForEach::<_, true>::new(|e: &Expr| {
+        if found.is_some() {
+            return false;
+        }
+        if call(p, e) != 0 {
+            found = Some(e.clone());
+            return false;
+        }
+        true
+    })
+    .apply(e);
+    mk_option(found.as_ref())
+}
+
+/// `Expr.findExtImpl? p e`: like [`find_expr`] with a `FindStep` (`found`, `visit`, `done`).
+pub fn find_ext_expr(p: &Closure, e: &Expr) -> lean_types::Option<Expr> {
+    let mut found: Option<Expr> = None;
+    ForEach::<_, false>::new(|e: &Expr| {
+        if found.is_some() {
+            return false;
+        }
+        match call(p, e) {
+            0 => {
+                found = Some(e.clone());
+                false
+            }
+            1 => true,
+            2 => false,
+            _ => unreachable!("FindStep has three constructors"),
+        }
+    })
+    .apply(e);
+    mk_option(found.as_ref())
 }

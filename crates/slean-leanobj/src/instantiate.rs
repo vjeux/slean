@@ -6,7 +6,7 @@ use crate::abi::internal_panic;
 use crate::loose_bvars::lift_loose_bvars;
 use crate::obj::*;
 use crate::replace::replace;
-use lean_obj::{Nat, Value};
+use lean_obj::{LArray, Nat, Value};
 
 /// `bvar_idx(m) - n` as a `Nat` (C++ `vidx - nat(n)`).
 fn nat_sub(idx: &ObjRef, n: usize) -> ObjRef {
@@ -175,4 +175,50 @@ pub fn apply_beta(f: Expr, rev_args: &[Expr], preserve_data: bool, zeta: bool) -
         return f;
     }
     apply_beta_rec(f, 0, rev_args, preserve_data, zeta)
+}
+
+// The C entries' functions (slean-frontend's `native fn` lines name them, and Rust callers call
+// them directly instead of through lean-calls).
+
+/// `Expr.instantiate1 a e`.
+pub fn instantiate1(a: &Expr, e: &Expr) -> Expr {
+    if !a.has_loose_bvars() {
+        a.clone()
+    } else {
+        instantiate(a, 0, &[e])
+    }
+}
+
+/// `Expr.instantiate a subst`.
+pub fn instantiate_all(a: &Expr, subst: &LArray<Expr>) -> Expr {
+    instantiate_core(a, subst.as_slice(), false)
+}
+
+/// `Expr.instantiateRange a begin end subst`.
+pub fn instantiate_range(a: &Expr, begin: &Nat, end: &Nat, subst: &LArray<Expr>) -> Expr {
+    let s = subst.as_slice();
+    let (b, e) = check_range(
+        begin,
+        end,
+        s.len(),
+        c"invalid range for Expr.instantiateRange",
+    );
+    instantiate_core(a, &s[b..e], false)
+}
+
+/// `Expr.instantiateRev a subst`.
+pub fn instantiate_rev(a: &Expr, subst: &LArray<Expr>) -> Expr {
+    instantiate_core(a, subst.as_slice(), true)
+}
+
+/// `Expr.instantiateRevRange a begin end subst`.
+pub fn instantiate_rev_range(a: &Expr, begin: &Nat, end: &Nat, subst: &LArray<Expr>) -> Expr {
+    let s = subst.as_slice();
+    let (b, e) = check_range(
+        begin,
+        end,
+        s.len(),
+        c"invalid range for Expr.instantiateRevRange",
+    );
+    instantiate_core(a, &s[b..e], true)
 }
