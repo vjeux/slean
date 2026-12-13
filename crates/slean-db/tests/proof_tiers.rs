@@ -25,7 +25,11 @@ fn built(root: &str, proofs: ProofsMode, block_size: usize) -> Built {
     build_with(
         &search,
         &[mod_name(root)],
-        BuildOptions { proofs, block_size },
+        BuildOptions {
+            proofs,
+            block_size,
+            values: false,
+        },
     )
     .unwrap()
 }
@@ -110,6 +114,7 @@ fn interface_and_proof_tiers_resolve_like_one_database() {
             BuildOptions {
                 proofs: mode,
                 block_size,
+                values: false,
             },
         )
         .unwrap();
@@ -184,6 +189,7 @@ fn compressed_proofs_stay_within_the_cache_budget() {
     let opts = BuildOptions {
         proofs: ProofsMode::Inline,
         block_size: 8 * 1024,
+        values: false,
     };
     let mut db = Db::from_vec(relayout(&plain, opts).unwrap().main).unwrap();
     assert_eq!(db.proof_meta.compressed, 1);

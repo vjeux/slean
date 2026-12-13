@@ -105,6 +105,12 @@ pub mod sec {
     pub const PART_HASHES: u32 = 62;
     /// The modules' names, one per line (components joined with `.`), in module order.
     pub const MODULE_NAMES: u32 = 63;
+    /// The value store (spec 018 FR12, FR13): its object count (`u32`) and module table, and its
+    /// `lens`, `bodies` and `refs` columns (`refs` in [`crate::refcode`]'s coding, stored raw).
+    pub const VALUES_MODULES: u32 = 70;
+    pub const VALUES_LENS: u32 = 71;
+    pub const VALUES_BODIES: u32 = 72;
+    pub const VALUES_REFS: u32 = 73;
 }
 
 /// The name of section `id` (as in [`sec`]), for statistics.
@@ -153,6 +159,10 @@ pub fn section_name(id: u32) -> &'static str {
         sec::PART_PATHS => "PART_PATHS",
         sec::PART_HASHES => "PART_HASHES",
         sec::MODULE_NAMES => "MODULE_NAMES",
+        sec::VALUES_MODULES => "VALUES_MODULES",
+        sec::VALUES_LENS => "VALUES_LENS",
+        sec::VALUES_BODIES => "VALUES_BODIES",
+        sec::VALUES_REFS => "VALUES_REFS",
         _ => "?",
     }
 }

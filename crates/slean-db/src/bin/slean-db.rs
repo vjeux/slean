@@ -1,6 +1,6 @@
 //! Development tool for slean-db: `slean-db <command> ...`.
 //!
-//! - `build --out=<file> --roots=A,B [--layout=inline|companion|omit] [--compress[=BYTES]]
+//! - `build --out=<file> --roots=A,B [--layout=inline|companion|omit] [--compress[=BYTES]] [--values]
 //!   <search dir>...`                                build a database from .olean files (a
 //!                                                      companion proofs file next to it)
 //! - `relayout <file> --out=<file> [--layout=...] [--compress[=BYTES]]`
@@ -8,6 +8,14 @@
 //! - `pack <file> --out=<file>`                       the compact form of a database (spec 018
 //!                                                      FR11): compact term store, zstd sections
 //! - `unpack <file> --out=<file>`                     the database a compact file stands for
+//! - `values --roots=A,B [--dump-refs=<file>] <dir>...` how a closure's module parts hash-cons:
+//!                                                      objects, distinct ones, and a pointer-free
+//!                                                      encoding's size (raw, zstd)
+//! - `store --roots=A,B [--check] <dir>...`          encode a closure's value store (spec 018 FR12),
+//!                                                      decode it, and with `--check` compare every
+//!                                                      part compacted from it with its file
+//! - `hydrate <file> --out=<dir>`                    write every module file of the database's value
+//!                                                      store under a directory (spec 018 FR13)
 //! - `stats <file> [--sections]`                       open (timed) and summarize
 //! - `find <file> <name>`                              constant records with that name
 //! - `verify <file> <search dir>...`                   compare every record and proof with the
@@ -17,6 +25,7 @@
 //!
 //! Commands that read proofs attach `--proofs=<file>`, or the database's companion proofs file.
 
+mod values_par;
 use rayon::prelude::*;
 use slean_db::{BuildOptions, Db, ProofsMode, build_with, format, summary};
 use slean_olean::ModuleData;
@@ -41,6 +50,10 @@ fn main() -> ExitCode {
         Some("relayout") => cmd_relayout(&args[1..]),
         Some("pack") => cmd_pack(&args[1..]),
         Some("unpack") => cmd_unpack(&args[1..]),
+        Some("values") => cmd_values(&args[1..]),
+        Some("values-par") => values_par::cmd_values_par(&args[1..]),
+        Some("store") => cmd_store(&args[1..]),
+        Some("hydrate") => cmd_hydrate(&args[1..]),
         Some("instances") => cmd_instances(&args[1..]),
         Some("simp") => cmd_simp(&args[1..]),
         _ => {
@@ -123,7 +136,11 @@ fn layout_options(args: &[String]) -> slean_db::Result<BuildOptions> {
         (true, None) => slean_db::proofs::DEFAULT_BLOCK,
         (false, None) => 0,
     };
-    Ok(BuildOptions { proofs, block_size })
+    Ok(BuildOptions {
+        proofs,
+        block_size,
+        values: args.iter().any(|a| a == "--values"),
+    })
 }
 
 /// Write a build's database file, and its companion proofs file next to it.
@@ -570,5 +587,842 @@ fn cmd_simp(args: &[String]) -> slean_db::Result<()> {
         writeln!(out, "SET {name}").map_err(io)?;
         simp.dump(s, &env, &mut out).map_err(io)?;
     }
+    Ok(())
+}
+fn put_var(out: &mut Vec<u8>, mut v: u64) {
+    while v >= 0x80 {
+        out.push((v as u8) | 0x80);
+        v >>= 7;
+    }
+    out.push(v as u8);
+}
+
+/// `values --roots=A,B <dir>...`: every object of every part of a closure's modules (imports
+/// first, each part's objects in address order: children first), hash-consed by content (its
+/// bytes with its pointer fields blanked, and its children's ids): how many objects there are,
+/// how many are distinct, and the size of their pointer-free encoding (each distinct object once:
+/// its bytes without the pointer fields, then its children as distances back from its own id),
+/// raw and in zstd.
+fn cmd_values(args: &[String]) -> slean_db::Result<()> {
+    use slean_olean::Ptr;
+    use slean_olean::closure::{SearchPath, mod_name, open_closure};
+    use slean_olean::image::{TAG_ARRAY, TAG_MAX_CTOR, TAG_MPZ, TAG_STRING};
+    let roots: Vec<_> = args
+        .iter()
+        .find_map(|a| a.strip_prefix("--roots="))
+        .unwrap_or("Init")
+        .split(',')
+        .map(mod_name)
+        .collect();
+    let search = SearchPath::new(
+        args.iter()
+            .filter(|a| !a.starts_with("--"))
+            .map(PathBuf::from)
+            .collect(),
+    );
+    let t0 = Instant::now();
+    let closure = open_closure(&search, &roots)?;
+    let mut canon: rustc_hash::FxHashMap<u64, u32> = Default::default();
+    let mut table: rustc_hash::FxHashMap<Vec<u8>, u32> = Default::default();
+    let mut stream: Vec<u8> = Vec::new();
+    // The same encoding in three columns: lengths and formulas, bodies, references.
+    let mut cols: [Vec<u8>; 3] = Default::default();
+    // Every reference (from, to or MAX for a scalar, the scalar), and each object's in-degree.
+    let mut refs: Vec<(u32, u64, u64)> = Vec::new();
+    // Per reference: the referencing object's tag, the field's index, its formula (a context for
+    // entropy coders; `--dump-refs`).
+    let mut ctx: Vec<[u8; 3]> = Vec::new();
+    // `--check`: keep every distinct object, and compact each module's parts from them.
+    let check = args.iter().any(|a| a == "--check");
+    let mut nodes: Vec<ValueNode> = Vec::new();
+    let (mut same_parts, mut differ) = (0usize, Vec::<String>::new());
+    let dump = args
+        .iter()
+        .find_map(|a| a.strip_prefix("--dump-refs="))
+        .map(PathBuf::from);
+    let mut indeg: Vec<u32> = Vec::new();
+    let (mut objects, mut bytes, mut part_bytes) = (0usize, 0usize, 0usize);
+    let mut derived = 0usize;
+    let mut next: u32 = 0;
+    let mut key = Vec::new();
+    let mut body = Vec::new();
+    let mut kids: Vec<Ptr> = Vec::new();
+    for m in &closure {
+        let img = &m.image;
+        for part in img.parts() {
+            part_bytes += part.len();
+            let range = part.object_range();
+            let mut addr = range.start;
+            while addr < range.end {
+                let o = img.obj(Ptr(addr))?;
+                let size = o.aligned_size();
+                objects += 1;
+                bytes += size;
+                // The object's bytes without its pointers (and an MPZ's digits pointer).
+                body.clear();
+                body.extend_from_slice(o.bytes());
+                let slots: Vec<usize> = match o.tag() {
+                    0..=TAG_MAX_CTOR => (0..o.num_objs()).map(|i| 8 + 8 * i).collect(),
+                    TAG_ARRAY => (0..o.array_len()?).map(|i| 24 + 8 * i).collect(),
+                    TAG_MPZ => vec![16],
+                    _ => Vec::new(),
+                };
+                for &s in slots.iter().rev() {
+                    if s + 8 <= body.len() {
+                        body.drain(s..s + 8);
+                    }
+                }
+                kids.clear();
+                kids.extend(o.children());
+                key.clear();
+                key.extend_from_slice(&body);
+                let mut ids = Vec::with_capacity(kids.len());
+                for c in &kids {
+                    if c.is_scalar() {
+                        ids.push((true, c.0));
+                    } else {
+                        let id = *canon.get(&c.0).ok_or_else(|| {
+                            slean_db::Error::Corrupt(format!("{c:?}: not an earlier object"))
+                        })?;
+                        ids.push((false, u64::from(id)));
+                    }
+                }
+                for &(s, v) in &ids {
+                    key.push(u8::from(s));
+                    key.extend_from_slice(&v.to_le_bytes());
+                }
+                // A bignum is never shared by Lean's compactor: each one stays its own object.
+                if o.tag() == TAG_MPZ {
+                    key.extend_from_slice(&addr.to_le_bytes());
+                }
+                let id = match table.get(&key) {
+                    Some(&id) => id,
+                    None => {
+                        let id = next;
+                        next += 1;
+                        // A cached field Lean computes from the children (a Name's hash, a Level's
+                        // or an Expr's data) is left out, its formula noted instead.
+                        let mut code = 0u8;
+                        // The object without what its layout implies: a constructor's tag, field
+                        // count and scalars; an array's length; a string's bytes.
+                        let mut enc: Vec<u8> = vec![o.tag()];
+                        match o.tag() {
+                            0..=TAG_MAX_CTOR => {
+                                enc.push(o.other());
+                                let s = o.scalars();
+                                let mut from = 0;
+                                if s.len() >= 8 {
+                                    let w = u64::from_le_bytes(s[..8].try_into().unwrap());
+                                    if let Some(&(c, _)) =
+                                        derivable(img, &o).iter().find(|(_, v)| *v == w)
+                                    {
+                                        code = c;
+                                        from = 8;
+                                        derived += 1;
+                                    }
+                                }
+                                enc.extend_from_slice(&s[from..]);
+                            }
+                            TAG_ARRAY => put_var(&mut enc, o.array_len()? as u64),
+                            TAG_STRING => enc.extend_from_slice(o.str()?.as_bytes()),
+                            _ => enc.extend_from_slice(&body[8.min(body.len())..]),
+                        }
+                        put_var(&mut stream, (enc.len() as u64) << 5 | u64::from(code));
+                        stream.extend_from_slice(&enc);
+                        put_var(&mut cols[0], (enc.len() as u64) << 5 | u64::from(code));
+                        cols[1].extend_from_slice(&enc);
+                        for (fi, &(s, v)) in ids.iter().enumerate() {
+                            ctx.push([o.tag(), fi.min(255) as u8, code]);
+                            if s {
+                                put_var(&mut stream, v << 1 | 1);
+                                put_var(&mut cols[2], v << 1 | 1);
+                                refs.push((id, u64::MAX, v));
+                            } else {
+                                put_var(&mut stream, (u64::from(id) - v) << 1);
+                                put_var(&mut cols[2], (u64::from(id) - v) << 1);
+                                refs.push((id, v, 0));
+                                indeg[v as usize] += 1;
+                            }
+                        }
+                        indeg.push(0);
+                        table.insert(key.clone(), id);
+                        if check {
+                            nodes.push(value_node(img, &o, &canon)?);
+                        }
+                        id
+                    }
+                };
+                canon.insert(addr, id);
+                addr += size as u64;
+            }
+        }
+        // `--check`: the module's parts, compacted from the value store, are its files.
+        if check {
+            let g = ValueGraph(&nodes);
+            let h = img.parts()[0].header().clone();
+            let mut c = slean_olean::writer::Compactor::new(h.base_addr);
+            for part in img.parts() {
+                let root = part.root();
+                let root = if root.is_scalar() {
+                    slean_olean::writer::Child::Scalar(root.0)
+                } else {
+                    slean_olean::writer::Child::Obj(canon[&root.0])
+                };
+                let bytes = c.write_part(&g, root, &h.lean_version, &h.githash, h.flags)?;
+                let file = std::fs::read(part.path())
+                    .map_err(|e| slean_db::Error::Io(part.path().to_path_buf(), e))?;
+                if bytes == file {
+                    same_parts += 1;
+                } else {
+                    differ.push(part.path().display().to_string());
+                }
+            }
+        }
+    }
+    if check {
+        println!(
+            "check: {same_parts} parts compacted from the value store are their files, {} differ{}",
+            differ.len(),
+            differ
+                .iter()
+                .take(5)
+                .map(|d| format!("\n  {d}"))
+                .collect::<String>()
+        );
+    }
+    let t1 = t0.elapsed();
+    let z =
+        ruzstd::encoding::compress_to_vec(&stream[..], ruzstd::encoding::CompressionLevel::Fastest);
+    println!(
+        "{} modules: {} part bytes; {objects} objects ({bytes} bytes), {next} distinct ({:.1}%), {derived} with a derived field",
+        closure.len(),
+        part_bytes,
+        100.0 * f64::from(next) / objects as f64
+    );
+    let zc: Vec<usize> = cols
+        .iter()
+        .map(|c| {
+            ruzstd::encoding::compress_to_vec(&c[..], ruzstd::encoding::CompressionLevel::Fastest)
+                .len()
+        })
+        .collect();
+    // References by rank: a near child (at most 127 back) as its distance, any other by its
+    // target's rank among all targets by in-degree (popular objects small).
+    let mut order: Vec<u32> = (0..next).collect();
+    order.sort_by_key(|&i| std::cmp::Reverse(indeg[i as usize]));
+    let mut rank = vec![0u32; next as usize];
+    for (r, &i) in order.iter().enumerate() {
+        rank[i as usize] = r as u32;
+    }
+    let mut ranked = Vec::new();
+    for &(from, to, sc) in &refs {
+        if to == u64::MAX {
+            put_var(&mut ranked, sc << 2 | 3);
+        } else if u64::from(from) - to <= 127 {
+            put_var(&mut ranked, (u64::from(from) - to) << 2);
+        } else {
+            put_var(&mut ranked, u64::from(rank[to as usize]) << 2 | 1);
+        }
+    }
+    let zr =
+        ruzstd::encoding::compress_to_vec(&ranked[..], ruzstd::encoding::CompressionLevel::Fastest)
+            .len();
+    println!(
+        "references by rank: {} bytes raw, {zr} bytes zstd",
+        ranked.len()
+    );
+    // References by recency: each reference is how many distinct objects were created or
+    // referenced since its target last was (move-to-front over a Fenwick tree of time slots;
+    // the decoder keeps the same tree), so recent and popular targets are small.
+    {
+        let total = next as usize + refs.iter().filter(|r| r.1 != u64::MAX).count() + 1;
+        let mut fen = vec![0i32; total + 1];
+        fn add(fen: &mut [i32], i: usize, v: i32) {
+            let mut i = i + 1;
+            while i < fen.len() {
+                fen[i] += v;
+                i += i & i.wrapping_neg();
+            }
+        }
+        fn sum(fen: &[i32], i: usize) -> i64 {
+            // the sum of slots 0..i
+            let mut i = i;
+            let mut s = 0i64;
+            while i > 0 {
+                s += i64::from(fen[i]);
+                i -= i & i.wrapping_neg();
+            }
+            s
+        }
+        let mut last = vec![0usize; next as usize];
+        let mut now = 0usize;
+        let mut mtf = Vec::new();
+        // `--dump-refs=<file>`: 12 bytes per reference, in order: the referencing object's tag, the
+        // field's index, the object's formula, 0 (an object: then its recency rank) or 1 (a scalar:
+        // then its boxed value), and that u64, little-endian.
+        let mut dumped: Vec<u8> = Vec::new();
+        let mut k = 0;
+        for id in 0..next {
+            while k < refs.len() && refs[k].0 == id {
+                let (_, to, sc) = refs[k];
+                if to == u64::MAX {
+                    put_var(&mut mtf, sc << 1 | 1);
+                    if dump.is_some() {
+                        dumped.extend_from_slice(&ctx[k]);
+                        dumped.push(1);
+                        dumped.extend_from_slice(&sc.to_le_bytes());
+                    }
+                } else {
+                    let t = last[to as usize];
+                    let rank = sum(&fen, now) - sum(&fen, t + 1);
+                    put_var(&mut mtf, (rank as u64) << 1);
+                    if dump.is_some() {
+                        dumped.extend_from_slice(&ctx[k]);
+                        dumped.push(0);
+                        dumped.extend_from_slice(&(rank as u64).to_le_bytes());
+                    }
+                    add(&mut fen, t, -1);
+                    add(&mut fen, now, 1);
+                    last[to as usize] = now;
+                    now += 1;
+                }
+                k += 1;
+            }
+            add(&mut fen, now, 1);
+            last[id as usize] = now;
+            now += 1;
+        }
+        if let Some(p) = &dump {
+            std::fs::write(p, &dumped).map_err(|e| slean_db::Error::Io(p.clone(), e))?;
+            println!("{}: {} references dumped", p.display(), dumped.len() / 12);
+        }
+        let zm = ruzstd::encoding::compress_to_vec(
+            &mtf[..],
+            ruzstd::encoding::CompressionLevel::Fastest,
+        )
+        .len();
+        println!(
+            "references by recency: {} bytes raw, {zm} bytes zstd (total with the other columns: {})",
+            mtf.len(),
+            zm + zc[0] + zc[1]
+        );
+    }
+    println!(
+        "in columns (lengths, bodies, references): {} + {} + {} = {} bytes zstd",
+        zc[0],
+        zc[1],
+        zc[2],
+        zc.iter().sum::<usize>()
+    );
+    println!(
+        "pointer-free encoding: {} bytes raw, {} bytes zstd ({:.2} bytes per distinct object, {:.1}% of the parts), hashed in {t1:.2?}",
+        stream.len(),
+        z.len(),
+        z.len() as f64 / f64::from(next),
+        100.0 * z.len() as f64 / part_bytes as f64
+    );
+    Ok(())
+}
+
+/// The first scalar word of the object at `p` (a `Name`'s hash, a `Level`'s or an `Expr`'s data).
+fn word0(img: &slean_olean::Image, p: slean_olean::Ptr) -> Option<u64> {
+    let o = img.obj(p).ok()?;
+    let s = o.scalars();
+    (s.len() >= 8).then(|| u64::from_le_bytes(s[..8].try_into().unwrap()))
+}
+
+/// A `Name`'s hash: `anonymous` is box(0).
+fn name_hash_of(img: &slean_olean::Image, p: slean_olean::Ptr) -> Option<u64> {
+    if p.unbox() == Some(0) {
+        return Some(slean_term::hash::ANONYMOUS_NAME_HASH);
+    }
+    word0(img, p)
+}
+
+/// A `Level`'s data: `zero` is box(0).
+fn level_data_of(img: &slean_olean::Image, p: slean_olean::Ptr) -> Option<u64> {
+    if p.unbox() == Some(0) {
+        return slean_olean::encode::level_mk_data(2221, 0, false, false).ok();
+    }
+    word0(img, p)
+}
+
+/// The values the first scalar word of `o` takes when it is the cached field Lean computes from
+/// its children (a `Name`'s hash, a `Level`'s or an `Expr`'s data), each under the layouts its
+/// tag, field count and scalar size allow: (formula code, value).
+fn derivable(img: &slean_olean::Image, o: &slean_olean::image::Obj) -> Vec<(u8, u64)> {
+    use slean_olean::encode::{expr_mk_app_data, expr_mk_data, level_mk_data};
+    use slean_term::hash::{lean_mix_hash as mix, lean_string_hash, name_num_hash, name_str_hash};
+    let f: Vec<slean_olean::Ptr> = o.fields().collect();
+    let sl = o.scalars().len();
+    let h = |d: u64| d as u32 as u64;
+    let dep = |d: u64| ((d >> 32) & 255) as u32;
+    let rng = |d: u64| d >> 44;
+    let fl = |d: u64, b: u32| (d >> b) & 1 == 1;
+    let ldep = |d: u64| d >> 40;
+    let mut out = Vec::new();
+    let mut push = |code: u8, v: Option<u64>| {
+        if let Some(v) = v {
+            out.push((code, v));
+        }
+    };
+    match (o.tag(), f.len(), sl) {
+        (1, 2, 8) => {
+            // Name.str p s
+            push(
+                1,
+                (|| {
+                    Some(name_str_hash(
+                        name_hash_of(img, f[0])?,
+                        lean_string_hash(img.str(f[1]).ok()?),
+                    ))
+                })(),
+            );
+            // Level.max? no: max is tag 2. Expr.app is tag 5.
+        }
+        (2, 2, 8) => {
+            // Name.num p n
+            push(
+                2,
+                (|| {
+                    Some(name_num_hash(
+                        name_hash_of(img, f[0])?,
+                        img.small_nat(f[1]).ok()?,
+                    ))
+                })(),
+            );
+            // Level.max u v
+            push(
+                3,
+                (|| {
+                    let (du, dv) = (level_data_of(img, f[0])?, level_data_of(img, f[1])?);
+                    level_mk_data(
+                        mix(2251, mix(h(du), h(dv))),
+                        ldep(du).max(ldep(dv)) + 1,
+                        fl(du, 32) || fl(dv, 32),
+                        fl(du, 33) || fl(dv, 33),
+                    )
+                    .ok()
+                })(),
+            );
+        }
+        (3, 2, 8) => push(
+            4,
+            (|| {
+                // Level.imax u v
+                let (du, dv) = (level_data_of(img, f[0])?, level_data_of(img, f[1])?);
+                level_mk_data(
+                    mix(2267, mix(h(du), h(dv))),
+                    ldep(du).max(ldep(dv)) + 1,
+                    fl(du, 32) || fl(dv, 32),
+                    fl(du, 33) || fl(dv, 33),
+                )
+                .ok()
+            })(),
+        ),
+        (1, 1, 8) => {
+            // Level.succ u
+            push(
+                5,
+                (|| {
+                    let du = level_data_of(img, f[0])?;
+                    level_mk_data(mix(2243, h(du)), ldep(du) + 1, fl(du, 32), fl(du, 33)).ok()
+                })(),
+            );
+            // Expr.fvar (name)
+            push(
+                6,
+                (|| {
+                    let hn = mix(13, mix(0, name_hash_of(img, f[0])?));
+                    expr_mk_data(hn, 0, 0, true, false, false, false).ok()
+                })(),
+            );
+        }
+        (4, 1, 8) => push(
+            7,
+            (|| {
+                // Level.param n
+                level_mk_data(mix(2239, name_hash_of(img, f[0])?), 0, false, true).ok()
+            })(),
+        ),
+        (5, 1, 8) => push(
+            8,
+            (|| {
+                // Level.mvar n
+                level_mk_data(mix(2237, mix(0, name_hash_of(img, f[0])?)), 0, true, false).ok()
+            })(),
+        ),
+        (0, 1, 8) => push(
+            9,
+            (|| {
+                // Expr.bvar i
+                let i = img.small_nat(f[0]).ok()?;
+                expr_mk_data(mix(7, i), i + 1, 0, false, false, false, false).ok()
+            })(),
+        ),
+        (2, 1, 8) => push(
+            10,
+            (|| {
+                // Expr.mvar n
+                let hn = mix(17, mix(0, name_hash_of(img, f[0])?));
+                expr_mk_data(hn, 0, 0, false, true, false, false).ok()
+            })(),
+        ),
+        (3, 1, 8) => push(
+            11,
+            (|| {
+                // Expr.sort u
+                let dl = level_data_of(img, f[0])?;
+                expr_mk_data(mix(11, h(dl)), 0, 0, false, false, fl(dl, 32), fl(dl, 33)).ok()
+            })(),
+        ),
+        (4, 2, 8) => push(
+            12,
+            (|| {
+                // Expr.const n ls
+                let (mut lh, mut mv, mut pa) = (7u64, false, false);
+                for l in img.list(f[1]).ok()? {
+                    let dl = level_data_of(img, l)?;
+                    lh = mix(lh, h(dl));
+                    mv |= fl(dl, 32);
+                    pa |= fl(dl, 33);
+                }
+                let hc = mix(5, mix(name_hash_of(img, f[0])?, lh));
+                expr_mk_data(hc, 0, 0, false, false, mv, pa).ok()
+            })(),
+        ),
+        (5, 2, 8) => push(
+            13,
+            (|| Some(expr_mk_app_data(word0(img, f[0])?, word0(img, f[1])?)))(),
+        ),
+        (6 | 7, 3, 16) => push(
+            14,
+            (|| {
+                // Expr.lam / forallE n t b bi
+                let (dt, db) = (word0(img, f[1])?, word0(img, f[2])?);
+                let d = dep(dt).max(dep(db)) + 1;
+                expr_mk_data(
+                    mix(d as u64, mix(h(dt), h(db))),
+                    rng(dt).max(rng(db).saturating_sub(1)),
+                    d,
+                    fl(dt, 40) || fl(db, 40),
+                    fl(dt, 41) || fl(db, 41),
+                    fl(dt, 42) || fl(db, 42),
+                    fl(dt, 43) || fl(db, 43),
+                )
+                .ok()
+            })(),
+        ),
+        (8, 4, 16) => push(
+            15,
+            (|| {
+                // Expr.letE n t v b nonDep
+                let (dt, dv, db) = (word0(img, f[1])?, word0(img, f[2])?, word0(img, f[3])?);
+                let d = dep(dt).max(dep(dv)).max(dep(db)) + 1;
+                expr_mk_data(
+                    mix(d as u64, mix(h(dt), mix(h(dv), h(db)))),
+                    rng(dt).max(rng(dv)).max(rng(db).saturating_sub(1)),
+                    d,
+                    fl(dt, 40) || fl(dv, 40) || fl(db, 40),
+                    fl(dt, 41) || fl(dv, 41) || fl(db, 41),
+                    fl(dt, 42) || fl(dv, 42) || fl(db, 42),
+                    fl(dt, 43) || fl(dv, 43) || fl(db, 43),
+                )
+                .ok()
+            })(),
+        ),
+        (9, 1, 8) => push(
+            16,
+            (|| {
+                // Expr.lit (natVal n | strVal s)
+                let lit = img.obj(f[0]).ok()?;
+                let lf: Vec<_> = lit.fields().collect();
+                let hv = match lit.tag() {
+                    0 => match img.nat(*lf.first()?).ok()? {
+                        slean_olean::image::Nat::Small(n) => n,
+                        slean_olean::image::Nat::Big(l) => l.first().copied().unwrap_or(0),
+                    },
+                    1 => lean_string_hash(img.str(*lf.first()?).ok()?),
+                    _ => return None,
+                };
+                expr_mk_data(mix(3, hv), 0, 0, false, false, false, false).ok()
+            })(),
+        ),
+        (10, 2, 8) => push(
+            17,
+            (|| {
+                // Expr.mdata m e
+                let db = word0(img, f[1])?;
+                let d = dep(db) + 1;
+                expr_mk_data(
+                    mix(d as u64, h(db)),
+                    rng(db),
+                    d,
+                    fl(db, 40),
+                    fl(db, 41),
+                    fl(db, 42),
+                    fl(db, 43),
+                )
+                .ok()
+            })(),
+        ),
+        (11, 3, 8) => push(
+            18,
+            (|| {
+                // Expr.proj s i e
+                let (hs, i, db) = (
+                    name_hash_of(img, f[0])?,
+                    img.small_nat(f[1]).ok()?,
+                    word0(img, f[2])?,
+                );
+                let d = dep(db) + 1;
+                expr_mk_data(
+                    mix(d as u64, mix(hs, mix(i, h(db)))),
+                    rng(db),
+                    d,
+                    fl(db, 40),
+                    fl(db, 41),
+                    fl(db, 42),
+                    fl(db, 43),
+                )
+                .ok()
+            })(),
+        ),
+        _ => {}
+    }
+    out
+}
+
+/// A distinct object of the value store, its children as value ids (`values --check`).
+enum ValueNode {
+    Ctor {
+        tag: u8,
+        fields: Vec<slean_olean::writer::Child<u32>>,
+        scalars: Vec<u8>,
+    },
+    Array(Vec<slean_olean::writer::Child<u32>>),
+    ScalarArray(u8, Vec<u8>),
+    String(Vec<u8>, u64),
+    Mpz(bool, Vec<u64>),
+    Thunk(slean_olean::writer::Child<u32>),
+}
+
+/// The value store as a graph for slean-olean's compactor.
+struct ValueGraph<'a>(&'a [ValueNode]);
+
+impl slean_olean::writer::ObjGraph for ValueGraph<'_> {
+    type Id = u32;
+    fn node(&self, id: u32) -> slean_olean::Result<slean_olean::writer::Node<'_, u32>> {
+        use slean_olean::writer::Node;
+        Ok(match &self.0[id as usize] {
+            ValueNode::Ctor {
+                tag,
+                fields,
+                scalars,
+            } => Node::Ctor {
+                tag: *tag,
+                fields: fields.clone(),
+                scalars,
+            },
+            ValueNode::Array(f) => Node::Array(f.clone()),
+            ValueNode::ScalarArray(e, d) => Node::ScalarArray(*e, d),
+            ValueNode::String(b, n) => Node::String(b, *n),
+            ValueNode::Mpz(neg, l) => Node::Mpz(*neg, l.clone()),
+            ValueNode::Thunk(c) => Node::Thunk(*c),
+        })
+    }
+}
+
+/// The value node of `o`, its children mapped to value ids by `canon`.
+fn value_node(
+    img: &slean_olean::Image,
+    o: &slean_olean::image::Obj,
+    canon: &rustc_hash::FxHashMap<u64, u32>,
+) -> slean_db::Result<ValueNode> {
+    use slean_olean::writer::{Child, Node, ObjGraph};
+    let g = slean_olean::writer::ImageGraph { img };
+    let map = |c: Child<slean_olean::Ptr>| -> slean_db::Result<Child<u32>> {
+        Ok(match c {
+            Child::Scalar(s) => Child::Scalar(s),
+            Child::Obj(p) => Child::Obj(*canon.get(&p.0).ok_or_else(|| {
+                slean_db::Error::Corrupt(format!("{p:?}: not an earlier object"))
+            })?),
+        })
+    };
+    let maps = |v: Vec<Child<slean_olean::Ptr>>| -> slean_db::Result<Vec<Child<u32>>> {
+        v.into_iter().map(map).collect()
+    };
+    Ok(match g.node(o.ptr)? {
+        Node::Ctor {
+            tag,
+            fields,
+            scalars,
+        } => ValueNode::Ctor {
+            tag,
+            fields: maps(fields)?,
+            scalars: scalars.to_vec(),
+        },
+        Node::Array(f) => ValueNode::Array(maps(f)?),
+        Node::ScalarArray(e, d) => ValueNode::ScalarArray(e, d.to_vec()),
+        Node::String(b, n) => ValueNode::String(b.to_vec(), n),
+        Node::Mpz(neg, l) => ValueNode::Mpz(neg, l),
+        Node::Thunk(c) => ValueNode::Thunk(map(c)?),
+        _ => {
+            return Err(slean_db::Error::Corrupt(format!(
+                "{:?}: an object a module part cannot hold",
+                o.ptr
+            )));
+        }
+    })
+}
+
+/// `store --roots=A,B [--check] <dir>...`: the value store of a closure (spec 018 FR12): its
+/// columns' sizes (raw and in zstd), encode and decode times, and with `--check` every module part
+/// compacted from the decoded store compared with its file.
+fn cmd_store(args: &[String]) -> slean_db::Result<()> {
+    let roots: Vec<_> = args
+        .iter()
+        .find_map(|a| a.strip_prefix("--roots="))
+        .unwrap_or("Init")
+        .split(',')
+        .map(mod_name)
+        .collect();
+    let search = search_path(args);
+    let closure = open_closure(&search, &roots)?;
+    let t = Instant::now();
+    let check = args.iter().any(|a| a == "--check");
+    let mut trace = Vec::new();
+    let enc = slean_db::values::encode_traced(&closure, check.then_some(&mut trace))?;
+    let t_enc = t.elapsed();
+    let z = |b: &[u8]| {
+        ruzstd::encoding::compress_to_vec(b, ruzstd::encoding::CompressionLevel::Fastest).len()
+    };
+    let cols = [
+        ("lens", &enc.lens),
+        ("bodies", &enc.bodies),
+        ("refs", &enc.refs),
+        ("modules", &enc.modules),
+    ];
+    let mut total = 0;
+    for (n, c) in cols {
+        let zc = z(c);
+        total += zc;
+        println!("  {n:<8} {:>12} bytes raw, {zc:>12} zstd", c.len());
+    }
+    println!(
+        "{} modules, {} objects: {total} bytes in zstd, encoded in {t_enc:.2?}",
+        closure.len(),
+        enc.count
+    );
+    let t = Instant::now();
+    let dec = slean_db::values::decode(&enc)?;
+    println!("decoded in {:.2?}", t.elapsed());
+    if check {
+        // The first value whose decoded node is not its object's (children compared by content).
+        for (id, &(mi, ci, addr)) in trace.iter().enumerate() {
+            if ci != 0 {
+                continue;
+            }
+            let img = &closure[mi as usize].image;
+            let o = img.obj(slean_olean::Ptr(addr))?;
+            let ig = slean_olean::writer::ImageGraph { img };
+            let want = slean_olean::writer::ObjGraph::node(&ig, o.ptr)?;
+            let got = slean_olean::writer::ObjGraph::node(&dec, id as u32)?;
+            if let (
+                slean_olean::writer::Node::Ctor {
+                    tag: a,
+                    scalars: sa,
+                    fields: fa,
+                },
+                slean_olean::writer::Node::Ctor {
+                    tag: b,
+                    scalars: sb,
+                    fields: fb,
+                },
+            ) = (&want, &got)
+                && (a != b || *sa != *sb || fa.len() != fb.len())
+            {
+                println!(
+                    "value {id} (module {}, {addr:#x}) decodes differently: tag {a} scalars {sa:02x?} vs tag {b} scalars {sb:02x?}; children {:?}",
+                    closure[mi as usize].name.join("."),
+                    fb
+                );
+                for c in fb {
+                    if let slean_olean::writer::Child::Obj(k) = c {
+                        let (km, _, ka) = trace[*k as usize];
+                        let ko = closure[km as usize].image.obj(slean_olean::Ptr(ka))?;
+                        println!(
+                            "  child {k}: tag {} scalars {:02x?}; decoded {:?}",
+                            ko.tag(),
+                            ko.scalars(),
+                            dec.nodes[*k as usize]
+                        );
+                    }
+                }
+                break;
+            }
+        }
+        let t = Instant::now();
+        let (mut same, mut differ, mut bytes) = (0usize, 0usize, 0usize);
+        for (i, m) in closure.iter().enumerate() {
+            let stem = m.path.with_extension("");
+            for (suffix, f) in dec.module_files(i)? {
+                let mut p = stem.clone().into_os_string();
+                p.push(suffix);
+                let path = PathBuf::from(p);
+                let want =
+                    std::fs::read(&path).map_err(|e| slean_db::Error::Io(path.clone(), e))?;
+                bytes += want.len();
+                if f == want {
+                    same += 1;
+                } else {
+                    differ += 1;
+                    if differ <= 5 {
+                        let at = f.iter().zip(&want).position(|(a, b)| a != b);
+                        println!(
+                            "  differs: {} ({} bytes, {} compacted; first difference at {at:?})",
+                            path.display(),
+                            want.len(),
+                            f.len()
+                        );
+                        if let Some(a) = at {
+                            let s = a.saturating_sub(24) & !7;
+                            let e = (a + 24).min(want.len()).min(f.len());
+                            println!("    file:      {:02x?}", &want[s..e]);
+                            println!("    compacted: {:02x?}", &f[s..e]);
+                        }
+                    }
+                }
+            }
+        }
+        println!(
+            "check: {same} parts are their files, {differ} differ ({bytes} bytes), compacted in {:.2?}",
+            t.elapsed()
+        );
+    }
+    Ok(())
+}
+
+/// `hydrate <file> --out=<dir>`: every module file of the database's value store (spec 018 FR13)
+/// written under `<dir>`.
+fn cmd_hydrate(args: &[String]) -> slean_db::Result<()> {
+    let file = args
+        .iter()
+        .find(|a| !a.starts_with("--"))
+        .ok_or_else(|| slean_db::Error::Unsupported("hydrate <file> --out=<dir>".into()))?;
+    let out = opt(args, "--out=")
+        .ok_or_else(|| slean_db::Error::Unsupported("hydrate needs --out=<dir>".into()))?;
+    let db = Db::open(Path::new(file))?;
+    let t = Instant::now();
+    let enc = slean_db::values::of_db(&db)?
+        .ok_or_else(|| slean_db::Error::Unsupported(format!("{file}: no value store")))?;
+    let dec = slean_db::values::decode(&enc)?;
+    let t_dec = t.elapsed();
+    let n = dec.hydrate(Path::new(out))?;
+    println!(
+        "{n} files of {} modules under {out}: decoded in {t_dec:.2?}, written in {:.2?}",
+        dec.modules.len(),
+        t.elapsed() - t_dec
+    );
     Ok(())
 }

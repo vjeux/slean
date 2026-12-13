@@ -1,0 +1,149 @@
+//! The value store (spec 018 FR12) against the reference toolchain's .olean files: every module
+//! part re-compacted from the encoded store is its file, byte for byte.
+
+use slean_db::values::{decode, encode};
+use slean_olean::closure::{SearchPath, mod_name, open_closure};
+use std::path::PathBuf;
+
+fn lib_lean() -> PathBuf {
+    let root = match std::env::var_os("LEAN_SYSROOT") {
+        Some(p) => PathBuf::from(p),
+        None => {
+            let out = std::process::Command::new("lean")
+                .arg("--print-prefix")
+                .output()
+                .expect("Lean toolchain not found: set LEAN_SYSROOT or put `lean` on PATH");
+            PathBuf::from(String::from_utf8(out.stdout).unwrap().trim())
+        }
+    };
+    root.join("lib").join("lean")
+}
+
+/// spec 018 FR12: Init.Data.SInt.Basic's closure, encoded as a value store (each distinct object
+/// once, its derivable fields left out, its references by recency) and decoded, re-compacts every
+/// module's parts (its `.olean` chain and its `.ir` chain) to the bytes of their files (boxed scalars with the top bit set, such as
+/// `Int64`'s bounds, included); the store is several times smaller than the files.
+#[test]
+fn value_store_unpacks_to_the_module_files() {
+    let closure = open_closure(
+        &SearchPath::new(vec![lib_lean()]),
+        &[mod_name("Init.Data.SInt.Basic")],
+    )
+    .unwrap();
+    let enc = encode(&closure).unwrap();
+    let dec = decode(&enc).unwrap();
+    assert_eq!(dec.modules.len(), closure.len());
+    let (mut parts, mut file_bytes) = (0, 0);
+    for (i, m) in closure.iter().enumerate() {
+        assert_eq!(dec.modules[i].name, m.name.join("."));
+        let files = dec.module_files(i).unwrap();
+        // The data chain's parts, then the IR chain's two.
+        assert_eq!(files.len(), m.image.parts().len() + 2);
+        let stem = m.path.with_extension("");
+        for (suffix, f) in files {
+            let mut p = stem.clone().into_os_string();
+            p.push(suffix);
+            let want = std::fs::read(&p).unwrap();
+            assert!(f == want, "{} differs", PathBuf::from(p).display());
+            parts += 1;
+            file_bytes += want.len();
+        }
+    }
+    let stored = enc.lens.len() + enc.bodies.len() + enc.refs.len() + enc.modules.len();
+    assert!(parts > 10, "{parts} parts");
+    assert!(stored * 2 < file_bytes, "{stored} bytes for {file_bytes}");
+}
+
+/// spec 003 FR14, spec 018 FR12: a truncated store, or one whose reference points past every
+/// object, is refused with an error.
+#[test]
+fn malformed_value_stores_are_refused() {
+    let closure = open_closure(
+        &SearchPath::new(vec![lib_lean()]),
+        &[mod_name("Init.Prelude")],
+    )
+    .unwrap();
+    let enc = encode(&closure).unwrap();
+    let mut cut = enc.clone();
+    cut.bodies.truncate(cut.bodies.len() / 2);
+    assert!(decode(&cut).is_err());
+    let mut cut = enc.clone();
+    cut.refs.truncate(cut.refs.len() / 2);
+    assert!(decode(&cut).is_err());
+    // The first object reference made to point far back.
+    let mut far = enc.clone();
+    let i = far.refs.iter().position(|b| b & 1 == 0).unwrap();
+    far.refs.splice(i..i + 1, [0xfe, 0xff, 0xff, 0x7f]);
+    assert!(decode(&far).is_err());
+}
+
+/// spec 018 FR12: a hydrated directory holds every module's files, byte for byte.
+#[test]
+fn a_hydrated_directory_holds_the_module_files() {
+    let closure = open_closure(
+        &SearchPath::new(vec![lib_lean()]),
+        &[mod_name("Init.Prelude")],
+    )
+    .unwrap();
+    let dec = decode(&encode(&closure).unwrap()).unwrap();
+    let dir = std::env::temp_dir().join(format!("slean-hydrate-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let n = dec.hydrate(&dir).unwrap();
+    assert!(n >= 5, "{n} files");
+    for f in [
+        "Init/Prelude.olean",
+        "Init/Prelude.olean.server",
+        "Init/Prelude.olean.private",
+        "Init/Prelude.ir.sig",
+        "Init/Prelude.ir",
+    ] {
+        assert_eq!(
+            std::fs::read(dir.join(f)).unwrap(),
+            std::fs::read(lib_lean().join(f)).unwrap(),
+            "{f}"
+        );
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// spec 018 FR13: a database built with its value store carries it, and its hydrated directory
+/// holds every module's files, byte for byte; a second call finds the kept copy (a complete
+/// directory is marked, and written under a temporary name first).
+#[test]
+fn a_database_hydrates_its_module_files() {
+    use slean_db::{BuildOptions, Db, ProofsMode, build_with};
+    let search = SearchPath::new(vec![lib_lean()]);
+    let opts = BuildOptions {
+        proofs: ProofsMode::Inline,
+        block_size: 0,
+        values: true,
+    };
+    let built = build_with(&search, &[mod_name("Init.Prelude")], opts).unwrap();
+    let db = Db::from_vec(built.main).unwrap();
+    assert!(slean_db::values::of_db(&db).unwrap().is_some());
+    let cache = std::env::temp_dir().join(format!("slean-hydrated-cache-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&cache);
+    let dir = cache.join("store");
+    assert!(slean_db::values::hydrate_into(&db, &dir).unwrap());
+    for f in ["Init/Prelude.olean", "Init/Prelude.ir"] {
+        assert_eq!(
+            std::fs::read(dir.join(f)).unwrap(),
+            std::fs::read(lib_lean().join(f)).unwrap(),
+            "{f}"
+        );
+    }
+    let mtime = std::fs::metadata(dir.join("Init/Prelude.olean"))
+        .unwrap()
+        .modified()
+        .unwrap();
+    assert!(slean_db::values::hydrate_into(&db, &dir).unwrap());
+    assert_eq!(
+        std::fs::metadata(dir.join("Init/Prelude.olean"))
+            .unwrap()
+            .modified()
+            .unwrap(),
+        mtime,
+        "the kept copy is reused"
+    );
+    std::fs::remove_dir_all(&cache).unwrap();
+}

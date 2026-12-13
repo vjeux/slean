@@ -119,6 +119,8 @@ pub fn main(ported: &'static str) {
     // `init!` steps compute some constants with the interpreter (spec 016 FR22); registered before
     // any of Lean's initializers runs.
     slean_leanobj::port::set_constant_evaluator(slean_ir::interp::eval_constant_for_init);
+    // spec 018 FR13: `SLEAN_DB`'s hydrated module files on the search path (olean/db's hook).
+    slean_env::db_import::install_search_path_hook();
     let args: Vec<std::ffi::OsString> = std::env::args_os().collect();
     let version = env!("CARGO_PKG_VERSION");
     // lean-patches/0070's command hooks, which Lean's compiled code (later on the link line) calls.

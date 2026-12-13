@@ -1,6 +1,8 @@
 //! Development tool for the olean reader: `slean-olean <command> ...`.
 //!
 //! - `header <file>...`        print file headers
+//! - `bytes --roots=A,B <dir>...`  where a closure's module data bytes go: constants, names,
+//!                             and each extension's entries (objects counted where first reached)
 //! - `objects <olean>`         walk every object of a module chain: tag histogram, invariants
 //! - `module <olean>`          imports, constant count, extension entries
 //! - `decls <olean> [--types]` decode every constant (optionally print types)
@@ -36,6 +38,7 @@ fn main() -> ExitCode {
         Some("diff-constants") => cmd_diff_constants(&args[1..]),
         Some("diff-objects") => cmd_diff_objects(&args[1..]),
         Some("stats") => cmd_stats(&args[1..]),
+        Some("bytes") => cmd_bytes(&args[1..]),
         Some("extensions") => cmd_extensions(&args[1..]),
         Some("typed-ext") => cmd_typed_ext(&args[1..]),
         _ => {
@@ -745,6 +748,87 @@ fn cmd_typed_ext(args: &[String]) -> Result<()> {
         } else if ok > 0 {
             println!("  partial: {k}: {ok} decode as SimpEntry, {bad} do not");
         }
+    }
+    Ok(())
+}
+
+/// `bytes --roots=A,B <dir>...`: the bytes of every module's main data (the `.olean` chain's
+/// root `ModuleData`), by what reaches each object first: the constants, their names, the extra
+/// names, then each extension's entries; summed over the closure, largest first.
+fn cmd_bytes(args: &[String]) -> Result<()> {
+    use slean_olean::closure::{SearchPath, mod_name, open_closure};
+    let roots: Vec<_> = args
+        .iter()
+        .find_map(|a| a.strip_prefix("--roots="))
+        .unwrap_or("Init")
+        .split(',')
+        .map(mod_name)
+        .collect();
+    let search = SearchPath::new(
+        args.iter()
+            .filter(|a| !a.starts_with("--"))
+            .map(PathBuf::from)
+            .collect(),
+    );
+    let closure = open_closure(&search, &roots)?;
+    let per: Vec<Vec<(String, usize)>> = closure
+        .par_iter()
+        .map(|m| -> Result<Vec<(String, usize)>> {
+            let img = &m.image;
+            let md = &m.data;
+            let mut seen = rustc_hash::FxHashSet::default();
+            let mut walk = |starts: &mut dyn Iterator<Item = Ptr>| -> Result<usize> {
+                let mut total = 0;
+                let mut stack: Vec<Ptr> = starts.collect();
+                while let Some(p) = stack.pop() {
+                    if p.is_scalar() || !seen.insert(p) {
+                        continue;
+                    }
+                    let o = img.obj(p)?;
+                    total += o.aligned_size();
+                    if o.tag() == slean_olean::image::TAG_ARRAY {
+                        for i in 0..o.array_len()? {
+                            stack.push(o.array_get(i)?);
+                        }
+                    } else if o.is_ctor() {
+                        stack.extend(o.fields());
+                    }
+                }
+                Ok(total)
+            };
+            let mut out = vec![
+                (
+                    "constants".to_string(),
+                    walk(&mut md.constants.iter().copied())?,
+                ),
+                (
+                    "constNames".to_string(),
+                    walk(&mut md.const_names.iter().copied())?,
+                ),
+                (
+                    "extraConstNames".to_string(),
+                    walk(&mut md.extra_const_names.iter().copied())?,
+                ),
+            ];
+            for &(n, arr) in &md.entries {
+                let name = img.name_string(n).unwrap_or_default();
+                out.push((format!("entries {name}"), walk(&mut std::iter::once(arr))?));
+            }
+            Ok(out)
+        })
+        .collect::<Result<_>>()?;
+    let mut sums: rustc_hash::FxHashMap<String, usize> = Default::default();
+    for v in per {
+        for (k, b) in v {
+            *sums.entry(k).or_default() += b;
+        }
+    }
+    let mut v: Vec<_> = sums.into_iter().collect();
+    v.sort_by_key(|x| std::cmp::Reverse(x.1));
+    let total: usize = v.iter().map(|x| x.1).sum();
+    println!("{} modules, {total} bytes of module data", closure.len());
+    for (k, b) in v.iter().take(40) {
+        println!("  {b:>12} {:>5.1}%  {k}", 100.0 * *b as f64 / total as f64);
     }
     Ok(())
 }

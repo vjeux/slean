@@ -204,6 +204,9 @@ pub enum ProofsMode {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct BuildOptions {
     pub proofs: ProofsMode,
+    /// Carry the closure's value store (spec 018 FR13): every module part, so that the database
+    /// can stand in for the module files.
+    pub values: bool,
     /// Compress the proofs in zstd blocks of at least this many bytes (0: uncompressed; see
     /// [`crate::proofs::DEFAULT_BLOCK`]).
     pub block_size: usize,
@@ -761,6 +764,9 @@ pub fn build_with(search: &SearchPath, roots: &[ModName], opts: BuildOptions) ->
         (sec::EXT_FPS, format::records_bytes(&ext_fps)),
     ];
     sections.extend(import_tables.into_sections());
+    if opts.values {
+        sections.extend(crate::values::encode(&closure)?.into_sections());
+    }
     let companion = match opts.proofs {
         ProofsMode::Inline => {
             sections.extend(tier_sections);

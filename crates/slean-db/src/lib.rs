@@ -11,6 +11,8 @@ pub mod fp;
 pub mod imports;
 pub mod proof;
 pub mod proofs;
+pub mod refcode;
+pub mod values;
 
 pub use build::{BuildOptions, BuildStats, Built, ProofsMode, build, build_with, relayout};
 pub use error::{Error, Result};

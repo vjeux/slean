@@ -220,16 +220,41 @@ pub fn find_lean(sp: List<FilePath>, m: Name) -> Result<FilePath, IoError> {
         entries.join("\n")
     ))))
 }
-/// `addSearchPathFromEnv sp`: `LEAN_PATH`'s entries first.
+/// What gives the directory [`add_search_path_from_env`] puts after `LEAN_PATH`'s entries (spec 018
+/// FR13: the module files hydrated from the value store of the database `SLEAN_DB` names), set by
+/// the driver (slean-env's `db_import::install_search_path_hook`) before Lean's initializers run.
+static EXTRA_DIR_HOOK: std::sync::OnceLock<fn() -> Option<String>> = std::sync::OnceLock::new();
+
+/// Sets what gives the extra search directory (the first call wins).
+pub fn set_extra_search_dir_hook(f: fn() -> Option<String>) {
+    let _ = EXTRA_DIR_HOOK.set(f);
+}
+
+/// The extra search directory, computed once per process.
+fn extra_search_dir() -> Option<&'static String> {
+    static DIR: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+    DIR.get_or_init(|| EXTRA_DIR_HOOK.get().and_then(|f| f()))
+        .as_ref()
+}
+
+/// `addSearchPathFromEnv sp`: `LEAN_PATH`'s entries first. Then (spec 018 FR13) the directory of
+/// the module files hydrated from the value store of the database `SLEAN_DB` names, when it has
+/// one: modules the files on `LEAN_PATH` do not hold are found there.
 pub fn add_search_path_from_env(sp: List<FilePath>) -> Result<List<FilePath>, IoError> {
-    match get_env(&LString::new("LEAN_PATH")).get() {
-        None => Ok(sp),
-        Some(v) => {
-            let mut all = parse_search_path(v.as_str());
-            all.extend(sp.iter().cloned());
-            Ok(List::from_vec(all))
-        }
+    let hydrated = extra_search_dir();
+    let lean_path = get_env(&LString::new("LEAN_PATH"));
+    if lean_path.get().is_none() && hydrated.is_none() {
+        return Ok(sp);
     }
+    let mut all = match lean_path.get() {
+        Some(v) => parse_search_path(v.as_str()),
+        None => Vec::new(),
+    };
+    if let Some(d) = hydrated {
+        all.push(fp(d));
+    }
+    all.extend(sp.iter().cloned());
+    Ok(List::from_vec(all))
 }
 /// `getSrcSearchPath`: `LEAN_SRC_PATH`, then `<appDir>/../src/lean/lake` and `<appDir>/../src/lean`.
 pub fn get_src_search_path() -> Result<List<FilePath>, IoError> {
