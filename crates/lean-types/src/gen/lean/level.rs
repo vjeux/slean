@@ -117,6 +117,7 @@ impl LevelApi for Level {
     fn mvar(a0: crate::lean::level::LevelMVarId) -> Self {
         crate::computed::level_mvar(a0)
     }
+    #[inline]
     fn data(&self) -> u64 {
         match self.obj().ctor() {
             Some(c) => c.u64(0),

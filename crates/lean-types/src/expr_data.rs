@@ -23,24 +23,31 @@ pub trait ExprDataApi {
 }
 
 impl ExprDataApi for Expr {
+    #[inline]
     fn hash(&self) -> u64 {
         self.data() as u32 as u64
     }
+    #[inline]
     fn approx_depth(&self) -> u8 {
         ((self.data() >> 32) & 255) as u8
     }
+    #[inline]
     fn loose_bvar_range(&self) -> u32 {
         (self.data() >> 44) as u32
     }
+    #[inline]
     fn has_fvar(&self) -> bool {
         (self.data() >> 40) & 1 == 1
     }
+    #[inline]
     fn has_expr_mvar(&self) -> bool {
         (self.data() >> 41) & 1 == 1
     }
+    #[inline]
     fn has_level_mvar(&self) -> bool {
         (self.data() >> 42) & 1 == 1
     }
+    #[inline]
     fn has_level_param(&self) -> bool {
         (self.data() >> 43) & 1 == 1
     }

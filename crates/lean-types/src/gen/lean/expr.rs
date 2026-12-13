@@ -324,6 +324,7 @@ impl ExprApi for Expr {
     ) -> Self {
         crate::computed::expr_proj(type_name, idx, r#struct)
     }
+    #[inline]
     fn data(&self) -> u64 {
         let c = self.obj().ctor().expect("Expr: a constructor");
         c.u64(0)

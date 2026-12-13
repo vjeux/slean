@@ -409,31 +409,39 @@ impl CtorInit {
             )
         }
     }
+    #[inline]
     pub fn u8(mut self, off: usize, v: u8) -> Self {
         self.put(off, &[v]);
         self
     }
+    #[inline]
     pub fn u16(mut self, off: usize, v: u16) -> Self {
         self.put(off, &v.to_ne_bytes());
         self
     }
+    #[inline]
     pub fn u32(mut self, off: usize, v: u32) -> Self {
         self.put(off, &v.to_ne_bytes());
         self
     }
+    #[inline]
     pub fn u64(mut self, off: usize, v: u64) -> Self {
         self.put(off, &v.to_ne_bytes());
         self
     }
+    #[inline]
     pub fn f64(self, off: usize, v: f64) -> Self {
         self.u64(off, v.to_bits())
     }
+    #[inline]
     pub fn f32(self, off: usize, v: f32) -> Self {
         self.u32(off, v.to_bits())
     }
+    #[inline]
     pub fn usize(self, i: usize, v: usize) -> Self {
         self.u64(8 * i, v as u64)
     }
+    #[inline]
     pub fn finish(self) -> Obj {
         self.obj
     }

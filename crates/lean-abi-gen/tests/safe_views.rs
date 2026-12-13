@@ -62,7 +62,7 @@ fn computed_fields_of_boxed_constructors_use_lean_accessors() {
 
 /// spec 016 FR45: the hot inductives' `Kind::view` (Expr here; Level and Name too) is
 /// `#[inline]`, so a caller's `match e.view()` fuses with it; a cold one (Literal, in the same
-/// module) stays a call.
+/// module) stays a call. The computed-field accessors (Expr's `data` here) are `#[inline]` too.
 #[test]
 fn hot_views_are_inline() {
     let sysroot =
@@ -78,6 +78,10 @@ fn hot_views_are_inline() {
     };
     assert!(inline_view("Expr"), "Expr's view is inline");
     assert!(!inline_view("Literal"), "Literal's view is a call");
+    assert!(
+        code.contains("#[inline]\n    fn data(&self) -> u64 {"),
+        "Expr's computed `data` accessor is inline"
+    );
 }
 
 /// spec 016 FR49: a structure's object field gets an in-place `update_<field>` only when asked

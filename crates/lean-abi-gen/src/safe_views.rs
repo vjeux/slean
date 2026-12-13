@@ -954,12 +954,12 @@ impl TypeDb {
                         };
                         let _ = writeln!(
                             impls,
-                            "    fn {ident}(&self) -> {t} {{\n        match self.obj().ctor() {{\n            Some(c) => {r},\n            None => {accessor}(self.obj()),\n        }}\n    }}"
+                            "    #[inline]\n    fn {ident}(&self) -> {t} {{\n        match self.obj().ctor() {{\n            Some(c) => {r},\n            None => {accessor}(self.obj()),\n        }}\n    }}"
                         );
                     } else {
                         let _ = writeln!(
                             impls,
-                            "    fn {ident}(&self) -> {t} {{\n        let c = self.obj().ctor().expect(\"{rust_name}: a constructor\");\n        {r}\n    }}"
+                            "    #[inline]\n    fn {ident}(&self) -> {t} {{\n        let c = self.obj().ctor().expect(\"{rust_name}: a constructor\");\n        {r}\n    }}"
                         );
                     }
                 }

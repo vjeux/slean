@@ -527,6 +527,7 @@ impl BVExprApi for BVExpr {
             ),
         )
     }
+    #[inline]
     fn hash_code(&self) -> u64 {
         let c = self.obj().ctor().expect("BVExpr: a constructor");
         c.u64(0)

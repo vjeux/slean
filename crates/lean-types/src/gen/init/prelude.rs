@@ -2593,6 +2593,7 @@ impl NameApi for Name {
             lean_obj::Value::into_obj(i),
         ))
     }
+    #[inline]
     fn hash(&self) -> u64 {
         match self.obj().ctor() {
             Some(c) => c.u64(0),
