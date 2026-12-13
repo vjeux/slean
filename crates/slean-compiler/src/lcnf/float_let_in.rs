@@ -204,7 +204,8 @@ fn initial_decisions(
         ))
     };
     // v4.35 on: no floating into the arms of a `cases` on `ST.Out`/`EST.Out` (lean4#15086).
-    if slean_version::if_else_ge_4_35!({ is("EST", "Out") || is("ST", "Out") } else { false }) {
+    if slean_version::if_else_ge_4_35!({ is("EST", "Out") || is("ST", "Out") } else { { let _ = &is; false } })
+    {
         for d in decls.iter().rev() {
             map.insert(FKey(code_decl_fvar_id(d)), Decision::Dont);
         }
@@ -608,7 +609,7 @@ pub mod monad_entries {
             ))
         };
         // `Std.HashMap.ofList` (default capacity) on the `ST.Out`/`EST.Out` path.
-        let mut map: DecisionMap = if slean_version::if_else_ge_4_35!({ is("EST", "Out") || is("ST", "Out") } else { false })
+        let mut map: DecisionMap = if slean_version::if_else_ge_4_35!({ is("EST", "Out") || is("ST", "Out") } else { { let _ = &is; false } })
         {
             HashMapExt::empty()
         } else {

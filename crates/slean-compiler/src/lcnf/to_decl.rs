@@ -147,8 +147,8 @@ slean_version::if_lt_4_35! {
     }
 }
 
+slean_version::if_ge_4_35! {
 /// `toDecl declName`, ported (v4.35 on).
-#[allow(dead_code)] // unused on v4.33 and v4.34
 fn to_decl_port(m: &mut CompilerM<'_>, decl_name: Name) -> Res<Decl> {
     let decl_name = is_unsafe_rec_name_q(&decl_name)
         .get()
@@ -312,6 +312,7 @@ fn to_decl_port(m: &mut CompilerM<'_>, decl_name: Name) -> Res<Decl> {
         return throw(m, msg);
     }
     Ok(decl)
+}
 }
 
 /// Port entries of `Lean.Compiler.LCNF.ToDecl`.
