@@ -479,6 +479,21 @@
 >=4.37 _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.realizeEqnTypes = pending
 >=4.37 _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.realizeEqn = pending
 
+# Sym.Simp's scoped extensions (mkSymSimpExt, registerSymSimpAttr, the DSimp/Simp Variant initFns): v4.37 changed their lambdas' C signatures (xtask import-drift); held there, the compiled initFns build the extensions.
+>=4.37 _private.Lean.Meta.Sym.DSimp.Variant.0.Lean.Meta.Sym.DSimp.initFn._@.Lean.Meta.Sym.DSimp.Variant.3815569538._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Meta.Sym.Simp.Attr.0.Lean.Meta.Sym.Simp.initFn._@.Lean.Meta.Sym.Simp.Attr.3736676144._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Meta.Sym.Simp.Variant.0.Lean.Meta.Sym.Simp.initFn._@.Lean.Meta.Sym.Simp.Variant.3569157790._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Meta.Sym.DSimp.Variant.0.Lean.Meta.Sym.DSimp.initFn._lam_0._@.Lean.Meta.Sym.DSimp.Variant.3815569538._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Meta.Sym.DSimp.Variant.0.Lean.Meta.Sym.DSimp.initFn._lam_1._@.Lean.Meta.Sym.DSimp.Variant.3815569538._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Meta.Sym.DSimp.Variant.0.Lean.Meta.Sym.DSimp.initFn._lam_2._@.Lean.Meta.Sym.DSimp.Variant.3815569538._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Meta.Sym.Simp.Variant.0.Lean.Meta.Sym.Simp.initFn._lam_0._@.Lean.Meta.Sym.Simp.Variant.3569157790._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Meta.Sym.Simp.Variant.0.Lean.Meta.Sym.Simp.initFn._lam_1._@.Lean.Meta.Sym.Simp.Variant.3569157790._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Meta.Sym.Simp.Variant.0.Lean.Meta.Sym.Simp.initFn._lam_2._@.Lean.Meta.Sym.Simp.Variant.3569157790._hygCtx._hyg.2 = pending
+>=4.37 Lean.Meta.Sym.Simp.mkSymSimpExt = pending
+>=4.37 Lean.Meta.Sym.Simp.mkSymSimpExt._lam_0 = pending
+>=4.37 Lean.Meta.Sym.Simp.mkSymSimpExt._lam_1 = pending
+>=4.37 Lean.Meta.Sym.Simp.registerSymSimpAttr = pending
+
 # ---- port-drift 4.36 → 4.37: ports whose Lean source 4.37 changed, held there until re-ported (cargo xtask port-drift --write-compat) ----
 >=4.37 Lean.Elab.Structural.addSmartUnfoldingDef = pending
 >=4.37 Lean.Elab.Structural.addSmartUnfoldingDefAux = pending
