@@ -100,3 +100,8 @@
 # ---- elaborator core: re-ported for v4.37 ----
 >=4.37 _private.Lean.Meta.Basic.0.Lean.Meta.Config.toKey = basic_state::exports::config_to_key
 >=4.37 Lean.Meta.withErasedFVars = generic::with_erased_fvars
+# ---- elaborator core: held for v4.37, their private helpers changed (spec 036 FR2) ----
+# reduceRec leaves a proof major unreduced (isMajorProof) and toCtorWhenStructure decides eta by the recursor's universes; whnfCore(.go) and reduceRecMatcher? reach them. Rust callers forward (whnf.rs).
+>=4.37 Lean.Meta.whnfCore = pending
+>=4.37 _private.Lean.Meta.WHNF.0.Lean.Meta.whnfCore.go = pending
+>=4.37 Lean.Meta.reduceRecMatcher? = pending
