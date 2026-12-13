@@ -46,20 +46,29 @@ pub mod safe {
     /// `n + 1`-th argument: the pattern cannot match a longer spine, and the cleanups it skips are
     /// pure (the literal-value tests of the simprocs call this on most subterms).
     pub fn app_args(e: &Expr, name: &Name, n: usize) -> Option<Vec<Expr>> {
-        // Borrowed along the spine: a term that is not the pattern costs no reference count.
+        // Borrowed along the spine: a term that is not the pattern costs no reference count and
+        // no allocation (the head and the arity are checked first; the arguments are collected
+        // only for a match, by a second walk).
         let mut f = cleanup(e);
-        let mut args: Vec<&Expr> = Vec::new();
-        while let ExprView::App { r#fn, arg } = f.view() {
-            if args.len() == n {
+        let mut k = 0;
+        while let ExprView::App { r#fn, .. } = f.view() {
+            if k == n {
                 return None;
             }
-            args.push(arg);
+            k += 1;
             f = cleanup(r#fn);
         }
-        if args.len() != n || !is_const_of(f, name) {
+        if k != n || !is_const_of(f, name) {
             return None;
         }
-        Some(args.into_iter().rev().cloned().collect())
+        let mut args: Vec<Expr> = Vec::with_capacity(n);
+        let mut f = cleanup(e);
+        while let ExprView::App { r#fn, arg } = f.view() {
+            args.push(arg.clone());
+            f = cleanup(r#fn);
+        }
+        args.reverse();
+        Some(args)
     }
 
     /// [`app_args`] on `instantiateMVarsIfMVarApp e`: `let_expr … ← e` and a `match_expr e with`
