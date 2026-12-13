@@ -33,7 +33,7 @@ static IMPORTS_KIND: LeanLazy<Name> = LeanLazy::new(|| {
 pub fn imports() -> Parser {
     use lean_calls::lean::parser::basic as b;
     let kind = IMPORTS_KIND.get().clone();
-    lean_calls::lean::parser::types::with_cache(
+    slean_parser::safe::entries::with_cache(
         kind.clone(),
         b::with_antiquot(
             b::mk_antiquot(LString::new("imports"), kind.clone(), true, false),
@@ -68,7 +68,7 @@ mod paps {
 }
 
 fn str_msg(s: &str) -> MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(s))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 /// `` m!"{a}{stx}{b}" ``.
@@ -76,7 +76,7 @@ fn around(a: &str, stx: &Syntax, b: &str) -> MessageData {
     MessageData::compose(
         MessageData::compose(
             str_msg(a),
-            lean_calls::lean::message::of_syntax(stx.clone()),
+            slean_data::vocab::message_format::of_syntax(stx.clone()),
         ),
         str_msg(b),
     )

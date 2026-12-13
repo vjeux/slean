@@ -212,14 +212,16 @@ fn is_whitespace(c: char) -> bool {
 
 /// `m!"…"` (a literal with no interpolation): `stringToMessageData`.
 fn msg(s: &str) -> MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(s))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 /// A `String` coerced to `MessageData`: `.ofFormat (.text s)`.
 fn str_msg(s: LString) -> MessageData {
     {
         use lean_types::init::data::format::basic::FormatApi as _;
-        lean_calls::lean::message::of_format(lean_types::init::data::format::basic::Format::text(s))
+        slean_data::vocab::message::message_of_format(
+            lean_types::init::data::format::basic::Format::text(s),
+        )
     }
 }
 
@@ -311,20 +313,22 @@ fn run_parser<M: ParseM>(m: &M, p: &Obj, ictx: &InputContext, s: ParserState) ->
         Name::anonymous(),
         lean_types::List::nil(),
     );
-    let tokens = lean_calls::lean::parser::extension::get_token_table(env);
-    lean_calls::lean::parser::types::run(p.clone(), ictx.clone(), pmctx, tokens, s)
+    let tokens = slean_parser::safe::entries2::get_token_table(env);
+    slean_parser::safe::entries::parser_fn_run(p.clone(), ictx.clone(), pmctx, tokens, s)
 }
 
 /// The end of `parseFromContents`/`parseContent`: the parse's result, or its error thrown.
 fn finish_parse<M: ParseM>(m: &mut M, ictx: &InputContext, s: ParserState) -> R<Syntax> {
-    if !lean_calls::lean::parser::types::all_errors(s.clone()).is_empty() {
-        let e = lean_calls::lean::parser::types::to_error_msg(ictx.clone(), s);
+    if !slean_parser::safe::entries::parser_state_all_errors(s.clone()).is_empty() {
+        let e = slean_parser::safe::entries::parser_state_to_error_msg(ictx.clone(), s);
         m.pm_throw_error(str_msg(e))
-    } else if lean_calls::lean::parser::types::at_end(ictx, s.pos()) {
-        Ok(lean_calls::lean::parser::types::back(s.stx_stack()))
+    } else if slean_parser::safe::entries::input_context_at_end(ictx, s.pos()) {
+        Ok(slean_parser::safe::entries::syntax_stack_back(
+            s.stx_stack(),
+        ))
     } else {
-        let s = lean_calls::lean::parser::types::mk_error(s, LString::new("end of input"));
-        let e = lean_calls::lean::parser::types::to_error_msg(ictx.clone(), s);
+        let s = slean_parser::safe::entries::parser_state_mk_error(s, LString::new("end of input"));
+        let e = slean_parser::safe::entries::parser_state_to_error_msg(ictx.clone(), s);
         m.pm_throw_error(str_msg(e))
     }
 }
@@ -335,20 +339,23 @@ fn finish_parse_prime<M: ParseM>(
     ictx: &InputContext,
     s: ParserState,
 ) -> R<Prod<Syntax, lean_types::Boxed<bool>>> {
-    let err = if !lean_calls::lean::parser::types::all_errors(s.clone()).is_empty() {
-        let e = lean_calls::lean::parser::types::to_error_msg(ictx.clone(), s.clone());
+    let err = if !slean_parser::safe::entries::parser_state_all_errors(s.clone()).is_empty() {
+        let e = slean_parser::safe::entries::parser_state_to_error_msg(ictx.clone(), s.clone());
         m.pm_log_error(str_msg(e))?;
         true
-    } else if !lean_calls::lean::parser::types::at_end(ictx, s.pos()) {
-        let e = lean_calls::lean::parser::types::mk_error(s.clone(), LString::new("end of input"));
-        let e = lean_calls::lean::parser::types::to_error_msg(ictx.clone(), e);
+    } else if !slean_parser::safe::entries::input_context_at_end(ictx, s.pos()) {
+        let e = slean_parser::safe::entries::parser_state_mk_error(
+            s.clone(),
+            LString::new("end of input"),
+        );
+        let e = slean_parser::safe::entries::parser_state_to_error_msg(ictx.clone(), e);
         m.pm_log_error(str_msg(e))?;
         true
     } else {
         false
     };
     Ok(Prod::new(
-        lean_calls::lean::parser::types::back(s.stx_stack()),
+        slean_parser::safe::entries::syntax_stack_back(s.stx_stack()),
         lean_types::Boxed::new(err),
     ))
 }
@@ -356,7 +363,7 @@ fn finish_parse_prime<M: ParseM>(
 /// `mkInputContext input fileName` with its defaults (line endings normalized, the whole input).
 fn input_context<M: ParseM>(m: &M, input: &LString) -> InputContext {
     let end = PosRaw::mk(Nat::from_u64(input.as_str().len() as u64));
-    lean_calls::lean::parser::extension::mk_input_context(
+    slean_parser::safe::extension::ext_entries3::mk_input_context(
         input.clone(),
         m.pm_file_name(),
         true,
@@ -368,7 +375,7 @@ fn input_context<M: ParseM>(m: &M, input: &LString) -> InputContext {
 /// position, as in a docstring from a macro).
 fn parse_from_contents<M: ParseM>(m: &mut M, p: &Obj, contents: &LString) -> R<Syntax> {
     let ictx = input_context(m, contents);
-    let s = lean_calls::lean::parser::extension::mk_parser_state(contents);
+    let s = slean_parser::safe::entries2::mk_parser_state(contents);
     let s = run_parser(m, p, &ictx, s);
     finish_parse(m, &ictx, s)
 }
@@ -384,7 +391,7 @@ fn file_input<M: ParseM>(m: &M, end_pos: PosRaw) -> (LString, InputContext) {
     } else {
         PosRaw::mk(raw_end)
     };
-    let ictx = lean_calls::lean::parser::extension::mk_input_context(
+    let ictx = slean_parser::safe::extension::ext_entries3::mk_input_context(
         source.clone(),
         m.pm_file_name(),
         true,
@@ -404,8 +411,8 @@ pub fn parse_content<M: ParseM>(m: &mut M, p: &Obj, tok: &Syntax, contents: &LSt
     }
     let (pos, end_pos) = str_lit_range(tok);
     let (source, ictx) = file_input(m, end_pos);
-    let s = lean_calls::lean::parser::extension::mk_parser_state(&source);
-    let s = lean_calls::lean::parser::types::set_pos(s, pos);
+    let s = slean_parser::safe::entries2::mk_parser_state(&source);
+    let s = slean_parser::safe::entries::parser_state_set_pos(s, pos);
     let s = run_parser(m, p, &ictx, s);
     finish_parse(m, &ictx, s)
 }
@@ -439,20 +446,20 @@ pub fn parse_quoted_str_lit<M: ParseM>(m: &mut M, p: &Obj, str_lit: &TSyntax) ->
     };
     let str = lean_calls::init::meta::defs::get_string(str_lit);
     let ictx = input_context(m, &str);
-    let s = lean_calls::lean::parser::extension::mk_parser_state(&str);
+    let s = slean_parser::safe::entries2::mk_parser_state(&str);
     let s = run_parser(m, p, &ictx, s);
-    if !lean_calls::lean::parser::types::all_errors(s.clone()).is_empty() {
+    if !slean_parser::safe::entries::parser_state_all_errors(s.clone()).is_empty() {
         let s = reposition_state(&text, &pos, &str, s);
-        let e = lean_calls::lean::parser::types::to_error_msg(ictx.clone(), s);
+        let e = slean_parser::safe::entries::parser_state_to_error_msg(ictx.clone(), s);
         m.pm_throw_error(str_msg(e))
-    } else if lean_calls::lean::parser::types::at_end(&ictx, s.pos()) {
-        let stx = lean_calls::lean::parser::types::back(s.stx_stack());
+    } else if slean_parser::safe::entries::input_context_at_end(&ictx, s.pos()) {
+        let stx = slean_parser::safe::entries::syntax_stack_back(s.stx_stack());
         Ok(parse_quoted_str_lit_reposition_syntax(
             &text, pos, &str, stx,
         ))
     } else {
-        let s = lean_calls::lean::parser::types::mk_error(s, LString::new("end of input"));
-        let e = lean_calls::lean::parser::types::to_error_msg(ictx.clone(), s);
+        let s = slean_parser::safe::entries::parser_state_mk_error(s, LString::new("end of input"));
+        let e = slean_parser::safe::entries::parser_state_to_error_msg(ictx.clone(), s);
         m.pm_throw_error(str_msg(e))
     }
 }
@@ -500,15 +507,15 @@ pub fn parse_content_prime<M: ParseM>(
         .is_none()
     {
         let ictx = input_context(m, contents);
-        let st = lean_calls::lean::parser::extension::mk_parser_state(contents);
+        let st = slean_parser::safe::entries2::mk_parser_state(contents);
         let st = run_parser(m, p, &ictx, st);
         return finish_parse_prime(m, &ictx, st);
     }
     let end_pos = get_bang(lean_calls::init::prelude::syntax_get_tail_pos_q(tok, true));
     let (source, ictx) = file_input(m, end_pos);
     let start = get_bang(lean_calls::init::prelude::syntax_get_pos_q(tok, true));
-    let s = lean_calls::lean::parser::extension::mk_parser_state(&source);
-    let s = lean_calls::lean::parser::types::set_pos(s, start);
+    let s = slean_parser::safe::entries2::mk_parser_state(&source);
+    let s = slean_parser::safe::entries::parser_state_set_pos(s, start);
     let s = run_parser(m, p, &ictx, s);
     finish_parse_prime(m, &ictx, s)
 }
@@ -591,7 +598,7 @@ fn pure_of(inst: &lean_obj::Obj, a: lean_obj::Obj) -> lean_obj::Obj {
 /// `throwError (.ofFormat (.text msg))` over the caller's instances.
 fn throw_text(inst_monad: &lean_obj::Obj, inst_err: &lean_obj::Obj, msg: LString) -> lean_obj::Obj {
     use lean_types::prelude::*;
-    let msg = lean_calls::lean::message::of_format(
+    let msg = slean_data::vocab::message::message_of_format(
         lean_types::init::data::format::basic::Format::text(msg),
     );
     lean_calls::lean::exception::throw_error(
@@ -666,9 +673,9 @@ pub fn parse_quoted_str_lit_generic(
                 }
                 if string_utf8_get(&source, &pos) != '"' as u32 {
                     let raw = Syntax::from_obj(c[7].clone());
-                    let msg = lean_calls::lean::message::string_to_message_data(LString::new(
-                        "Not a quoted string literal",
-                    ));
+                    let msg = slean_data::vocab::message_format::string_to_message_data_port(
+                        LString::new("Not a quoted string literal"),
+                    );
                     return lean_calls::lean::exception::throw_error_at(
                         Value::from_obj(c[0].clone()),
                         Value::from_obj(c[3].clone()),
@@ -711,9 +718,13 @@ fn parse_quoted_str_lit_run(c: &[lean_obj::Obj], opts: lean_obj::Obj) -> lean_ob
     let file_name = LString::from_obj(c[11].clone());
     let str = lean_calls::init::meta::defs::get_string(TSyntax::cast_ref(&c[7]));
     let end = PosRaw::mk(Nat::from_u64(str.as_str().len() as u64));
-    let ictx =
-        lean_calls::lean::parser::extension::mk_input_context(str.clone(), file_name, true, end);
-    let s = lean_calls::lean::parser::extension::mk_parser_state(&str);
+    let ictx = slean_parser::safe::extension::ext_entries3::mk_input_context(
+        str.clone(),
+        file_name,
+        true,
+        end,
+    );
+    let s = slean_parser::safe::entries2::mk_parser_state(&str);
     let pmctx = lean_types::lean::parser::types::ParserModuleContext::from_obj(
         Obj::new_ctor(
             0,
@@ -722,9 +733,9 @@ fn parse_quoted_str_lit_run(c: &[lean_obj::Obj], opts: lean_obj::Obj) -> lean_ob
         )
         .finish(),
     );
-    let tokens = lean_calls::lean::parser::extension::get_token_table(env);
-    let s = lean_calls::lean::parser::types::run(p, ictx.clone(), pmctx, tokens, s);
-    if !lean_calls::lean::parser::types::all_errors(s.clone()).is_empty() {
+    let tokens = slean_parser::safe::entries2::get_token_table(env);
+    let s = slean_parser::safe::entries::parser_fn_run(p, ictx.clone(), pmctx, tokens, s);
+    if !slean_parser::safe::entries::parser_state_all_errors(s.clone()).is_empty() {
         // `{ s with pos, recoveredErrors, errorMsg }` repositioned into the file.
         let fields = s.as_obj().ctor().expect("a ParserState");
         let stx_stack = fields.field(0).clone();
@@ -786,23 +797,23 @@ fn parse_quoted_str_lit_run(c: &[lean_obj::Obj], opts: lean_obj::Obj) -> lean_ob
         return throw_text(
             m,
             err,
-            lean_calls::lean::parser::types::to_error_msg(ictx, s),
+            slean_parser::safe::entries::parser_state_to_error_msg(ictx, s),
         );
     }
     let s_pos = PosRaw::from_obj(s.as_obj().ctor().expect("a ParserState").field(2).clone());
-    if lean_calls::lean::parser::types::at_end(&ictx, &s_pos) {
+    if slean_parser::safe::entries::input_context_at_end(&ictx, &s_pos) {
         let stack = lean_types::lean::parser::types::SyntaxStack::from_obj(
             s.as_obj().ctor().expect("a ParserState").field(0).clone(),
         );
-        let back = lean_calls::lean::parser::types::back(&stack);
+        let back = slean_parser::safe::entries::syntax_stack_back(&stack);
         let stx = parse_quoted_str_lit_reposition_syntax(text, pos_of_str, &str, back);
         return pure_of(m, stx.into_obj());
     }
-    let s = lean_calls::lean::parser::types::mk_error(s, LString::new("end of input"));
+    let s = slean_parser::safe::entries::parser_state_mk_error(s, LString::new("end of input"));
     throw_text(
         m,
         err,
-        lean_calls::lean::parser::types::to_error_msg(ictx, s),
+        slean_parser::safe::entries::parser_state_to_error_msg(ictx, s),
     )
 }
 
@@ -850,13 +861,13 @@ fn parse_from_contents_generic(
                 let env = lean_types::lean::environment::LeanEnvironment::from_obj(c[6].clone());
                 let file_name = LString::from_obj(c[7].clone());
                 let end = PosRaw::mk(Nat::from_u64(contents.as_str().len() as u64));
-                let ictx = lean_calls::lean::parser::extension::mk_input_context(
+                let ictx = slean_parser::safe::extension::ext_entries3::mk_input_context(
                     contents.clone(),
                     file_name,
                     true,
                     end,
                 );
-                let s = lean_calls::lean::parser::extension::mk_parser_state(contents);
+                let s = slean_parser::safe::entries2::mk_parser_state(contents);
                 let pmctx = lean_types::lean::parser::types::ParserModuleContext::from_obj(
                     Obj::new_ctor(
                         0,
@@ -865,26 +876,28 @@ fn parse_from_contents_generic(
                     )
                     .finish(),
                 );
-                let tokens = lean_calls::lean::parser::extension::get_token_table(env);
-                let s = lean_calls::lean::parser::types::run(
+                let tokens = slean_parser::safe::entries2::get_token_table(env);
+                let s = slean_parser::safe::entries::parser_fn_run(
                     c[4].clone(),
                     ictx.clone(),
                     pmctx,
                     tokens,
                     s,
                 );
-                if !lean_calls::lean::parser::types::all_errors(s.clone()).is_empty() {
-                    let e = lean_calls::lean::parser::types::to_error_msg(ictx, s);
+                if !slean_parser::safe::entries::parser_state_all_errors(s.clone()).is_empty() {
+                    let e = slean_parser::safe::entries::parser_state_to_error_msg(ictx, s);
                     throw_text(&c[0], &c[1], e)
-                } else if lean_calls::lean::parser::types::at_end(&ictx, s.pos()) {
+                } else if slean_parser::safe::entries::input_context_at_end(&ictx, s.pos()) {
                     pure_of(
                         &c[0],
-                        lean_calls::lean::parser::types::back(s.stx_stack()).into_obj(),
+                        slean_parser::safe::entries::syntax_stack_back(s.stx_stack()).into_obj(),
                     )
                 } else {
-                    let s =
-                        lean_calls::lean::parser::types::mk_error(s, LString::new("end of input"));
-                    let e = lean_calls::lean::parser::types::to_error_msg(ictx, s);
+                    let s = slean_parser::safe::entries::parser_state_mk_error(
+                        s,
+                        LString::new("end of input"),
+                    );
+                    let e = slean_parser::safe::entries::parser_state_to_error_msg(ictx, s);
                     throw_text(&c[0], &c[1], e)
                 }
             })

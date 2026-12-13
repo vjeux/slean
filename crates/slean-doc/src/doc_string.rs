@@ -26,11 +26,11 @@ pub fn find_doc_string_q(
         .cloned()
         .unwrap_or(decl_name);
     let exts = tactic_doc::get_tactic_extension_string(env.clone(), decl_name.clone());
-    let spellings = lean_calls::lean::parser::term::doc::get_recommended_spelling_string(
+    let spellings = slean_parser::safe::term_doc::entries::get_recommended_spelling_string(
         env.clone(),
         decl_name.clone(),
     );
-    let str = lean_calls::lean::doc_string::markdown::find_simple_doc_string_q(
+    let str = slean_parser::safe::markdown::render::find_simple_doc_string_q(
         env,
         decl_name,
         include_builtin,
@@ -47,7 +47,7 @@ pub fn find_doc_string_q(
             out.push_str(s.as_str());
             out.push_str(exts.as_str());
             out.push_str(spellings.as_str());
-            LOption::some(lean_calls::lean::doc_string::links::rewrite_manual_links(
+            LOption::some(slean_parser::safe::links::entries::rewrite_manual_links(
                 LString::new(&out),
             ))
         }

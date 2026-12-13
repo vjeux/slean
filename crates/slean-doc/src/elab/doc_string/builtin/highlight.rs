@@ -68,7 +68,7 @@ fn deepest_nodes_at(trees: &PersistentArray<InfoTree>, stx: &Syntax) -> Vec<(Con
         let i = Info::from_obj(args.pop().expect("the info"));
         let ci = args.pop().expect("the context info");
         if lean_calls::init::meta::defs::struct_eq(
-            &lean_calls::lean::elab::info_tree::basic::info_stx(&i),
+            &slean_elab::info_tree::basic::info_stx(&i),
             Syntax::cast_ref(&caps[0]),
         ) {
             LOption::some(Prod::new(ContextInfo::from_obj(ci), i)).into_obj()
@@ -131,7 +131,7 @@ fn type_from_info(
     infos: Vec<(ContextInfo, Info)>,
 ) -> R<LOption<lean_types::init::data::format::basic::Format>> {
     for (ci, i) in infos {
-        let lctx = lean_calls::lean::elab::info_tree::util::lctx(&i);
+        let lctx = slean_elab::info_tree::util::lctx(&i);
         let ty: LOption<lean_types::init::data::format::basic::Format> =
             run_meta(m, &ci, lctx, vec![i.clone().into_obj()], |m, caps| {
                 match crate::elab::doc_string::builtin::highlight::info_type_q(
@@ -156,7 +156,7 @@ fn type_from_info(
 
 /// `i.type?`.
 fn info_type_q(m: &mut MetaM<'_>, i: Info) -> R<LOption<lean_types::lean::expr::Expr>> {
-    lean_calls::lean::elab::info_tree::util::type_q(m, i)
+    slean_elab::info_tree::util::type_q(m, i)
 }
 
 /// `toDocInfo infos`: the best highlight the infos give (a constant over a variable).

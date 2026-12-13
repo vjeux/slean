@@ -66,13 +66,13 @@ pub fn mk_verso_parse_message(
     e: lean_types::lean::parser::types::Error,
 ) -> Message {
     use lean_calls::lean::data::position::to_position;
-    let r = lean_calls::lean::doc_string::parser::locate_error(&ictx, pos, e);
+    let r = slean_parser::safe::doc::locate_error(&ictx, pos, e);
     let (pos, rest) = (r.fst().clone(), r.snd().clone());
     let (end_pos_q, e) = (rest.fst().clone(), rest.snd().clone());
     let file_map = ictx.file_map().clone();
     let p = to_position(file_map.clone(), &pos);
     let end_pos = LOption::from_option(end_pos_q.get().map(|ep| to_position(file_map, ep)));
-    let data = msg::of_text_string(lean_calls::lean::parser::types::to_string(e));
+    let data = msg::of_text_string(slean_parser::safe::entries::error_to_string(e));
     Message::mk(
         ictx.file_name().clone(),
         p,
@@ -189,12 +189,8 @@ fn document_fn(block_context: BlockCtxt) -> Obj {
         let mut args = args.into_iter();
         let c = Value::from_obj(args.next().unwrap());
         let s = Value::from_obj(args.next().unwrap());
-        lean_calls::lean::doc_string::parser::document_fn(
-            BlockCtxt::from_obj(caps[0].clone()),
-            c,
-            s,
-        )
-        .into_obj()
+        slean_parser::safe::doc_entries::document_fn(BlockCtxt::from_obj(caps[0].clone()), c, s)
+            .into_obj()
     })
     .into_obj()
 }
@@ -237,7 +233,7 @@ pub fn parse_verso_doc_string_at(
         end_pos.clone(),
     );
     let pmctx = parser_module_context(core, env.clone());
-    let block_ctxt = lean_calls::lean::doc_string::parser::for_doc_string(
+    let block_ctxt = slean_parser::safe::doc_entries::block_ctxt_for_doc_string(
         text.clone(),
         open_pos,
         start_pos.clone(),
@@ -338,7 +334,7 @@ pub fn exec_verso_blocks(
     })();
     cm::set_message_log(t.inner_mut().inner_mut(), msgs)?;
     let (val, msgs2) = r?;
-    for message in lean_calls::lean::message::to_array(&msgs2).iter() {
+    for message in slean_data::vocab::message::to_array(&msgs2).iter() {
         let r = t.inner().inner().ctx().r#ref().clone();
         crate::log::log_at(
             t,
@@ -378,7 +374,7 @@ pub fn verso_doc_string_of_text(
     use slean_core::rt::CoreOps;
     let env = t.inner().inner().env();
     let file_name = t.inner().inner().ctx().to_cold().file_name().clone();
-    let file_map = lean_calls::lean::data::position::of_string(doc_comment.clone());
+    let file_map = slean_data::data::position::of_string(doc_comment.clone());
     let ictx = InputContext::mk(
         doc_comment.clone(),
         file_name,
@@ -398,7 +394,7 @@ pub fn verso_doc_string_of_text(
     if !errors.is_empty() {
         for e in errors.iter() {
             let err = e.snd().snd().clone();
-            let text = lean_calls::lean::parser::types::to_string(err);
+            let text = slean_parser::safe::entries::error_to_string(err);
             crate::log::log_error(t, msg::of_text_string(text))?;
         }
         return Ok(empty_result());
@@ -458,7 +454,7 @@ pub fn verso_doc_string(
         let view = verso_docstring_view_of(doc_comment);
         return match view.markup().view() {
             VersoDocstringMarkupView::ParseFailure { text } => {
-                let text = lean_calls::lean::syntax::get_atom_val(text);
+                let text = slean_data::vocab::syntax::get_atom_val(text);
                 verso_doc_string_of_text(t, decl_name, binders, text)
             }
             VersoDocstringMarkupView::Document { doc } => {
@@ -482,8 +478,8 @@ pub fn verso_mod_doc_string(
     use lean_types::lean::elab::doc_string::SuggestionMode;
     use slean_core::rt::CoreOps;
     let env = t.inner().inner().env();
-    let docs = lean_calls::lean::doc_string::extension::get_main_verso_module_docs(env);
-    let level = lean_calls::lean::doc_string::extension::verso_module_docs_terminal_nesting(&docs)
+    let docs = slean_parser::safe::doc_extension::rest::get_main_verso_module_docs(env);
+    let level = slean_parser::safe::doc_extension::entries::terminal_nesting(&docs)
         .get()
         .map(ds::nat_succ);
     let level = level.unwrap_or_else(|| Nat::small(0));
@@ -635,7 +631,7 @@ pub fn make_doc_string_verso(
     let Some(doc) = doc.get().cloned() else {
         let msg = m!(
             "No documentation found for `",
-            lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+            slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
             "`"
         );
         return crate::log::throw_error(t, msg);
@@ -645,7 +641,7 @@ pub fn make_doc_string_verso(
         _ => {
             let msg = m!(
                 "Documentation for `",
-                lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+                slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
                 "` is already in Verso format"
             );
             return crate::log::throw_error(t, msg);
@@ -714,8 +710,8 @@ pub fn get_doc_string_text_term(t: &mut TermM<'_>, stx: &TSyntax) -> R<LString> 
     }
     use lean_types::lean::message::MessageDataApi as _;
     let msg = MessageData::compose(
-        lean_calls::lean::message::string_to_message_data(ls("unexpected doc string")),
-        lean_calls::lean::message::indent_d(lean_calls::lean::message::of_syntax(
+        slean_data::vocab::message_format::string_to_message_data_port(ls("unexpected doc string")),
+        slean_data::vocab::message::indent_d(slean_data::vocab::message_format::of_syntax(
             stx.raw().clone(),
         )),
     );
@@ -735,7 +731,7 @@ pub fn validate_doc_comment_term(t: &mut TermM<'_>, docstring: &TSyntax) -> R<()
                 .cloned()
         });
     let r = Prod::<LArray<Prod<Prod<PosRaw, PosRaw>, LString>>, LString>::from_obj(
-        lean_calls::lean::doc_string::links::rewrite_manual_links_core(str.clone()),
+        slean_parser::safe::links::entries::rewrite_manual_links_core(str.clone()),
     );
     for e in r.fst().iter() {
         let (range, err) = (e.fst(), e.snd());
@@ -789,7 +785,7 @@ pub fn add_markdown_doc_string_term(
     {
         let msg = m!(
             "invalid doc string, declaration `",
-            lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+            slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
             "` is in an imported module"
         );
         return term_throw_error(t, msg);
@@ -888,25 +884,27 @@ pub fn add_verso_mod_doc_string_core_term(
     use lean_types::lean::doc_string::extension::VersoModuleDocsApi as _;
     use slean_core::rt::CoreOps;
     let env = t.inner().inner().env();
-    let main = lean_calls::lean::doc_string::extension::get_main_module_doc(env.clone());
+    let main = slean_parser::safe::doc_extension::rest::get_main_module_doc(env.clone());
     if !lean_calls::lean::data::persistent_array::is_empty(&main) {
-        let msg = lean_calls::lean::message::string_to_message_data(ls(
+        let msg = slean_data::vocab::message_format::string_to_message_data_port(ls(
             "Can't add Verso-format module docs because there is already Markdown-format content present.",
         ));
         return term_throw_error(t, msg);
     }
     let n = Nat::small(
-        lean_calls::lean::doc_string::extension::get_main_verso_module_docs(env.clone())
+        slean_parser::safe::doc_extension::rest::get_main_verso_module_docs(env.clone())
             .snippets()
             .size(),
     );
-    match lean_calls::lean::doc_string::extension::add_verso_module_doc_snippet(env, docs).view() {
+    match slean_parser::safe::doc_extension::rest::add_verso_module_doc_snippet(env, docs).view() {
         ExceptView::Error { a0: e } => {
             use lean_types::lean::message::MessageDataApi as _;
             let msg = MessageData::compose(
-                lean_calls::lean::message::string_to_message_data(ls("Error adding module docs: ")),
-                lean_calls::lean::message::indent_d(
-                    lean_calls::lean::message::string_to_message_data(e.clone()),
+                slean_data::vocab::message_format::string_to_message_data_port(ls(
+                    "Error adding module docs: ",
+                )),
+                slean_data::vocab::message::indent_d(
+                    slean_data::vocab::message_format::string_to_message_data_port(e.clone()),
                 ),
             );
             term_throw_error(t, msg)
@@ -943,7 +941,7 @@ pub fn remove_doc_string_core_term(
     {
         let msg = m!(
             "invalid doc string removal, declaration `",
-            lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+            slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
             "` is in an imported module"
         );
         return term_throw_error(t, msg);
@@ -1017,7 +1015,7 @@ pub fn add_inherited_doc_string_term(
     let attr_msg = |suffix: &str| {
         m!(
             "invalid `[inherit_doc]` attribute, declaration `",
-            lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+            slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
             suffix
         )
     };
@@ -1035,7 +1033,7 @@ pub fn add_inherited_doc_string_term(
         return term_throw_error(t, attr_msg("` already has an `[inherit_doc]` attribute"));
     }
     if find_inherited(t.inner().inner().env(), &target).get() == Some(&decl_name) {
-        let msg = lean_calls::lean::message::string_to_message_data(ls(
+        let msg = slean_data::vocab::message_format::string_to_message_data_port(ls(
             "invalid `[inherit_doc]` attribute, cycle detected",
         ));
         return term_throw_error(t, msg);

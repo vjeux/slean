@@ -182,7 +182,7 @@ pub fn run(
             .cloned()
             .collect();
         if !missing.is_empty() {
-            let list = lean_calls::lean::message::of_list(lean_types::List::from_vec(
+            let list = slean_data::vocab::message::message_of_list(lean_types::List::from_vec(
                 missing.iter().map(|n| msg::of_name(n)).collect(),
             ));
             let msg = m!(
@@ -255,7 +255,7 @@ pub fn get_handler_unsafe(core: &mut lean_types::monad::CoreM<'_>, decl_name: Na
     };
     crate::elab::doc_string::builtin::keywords::core_throw_error(
         core,
-        lean_calls::lean::message::string_to_message_data(err),
+        slean_data::vocab::message_format::string_to_message_data_port(err),
     )?;
     unreachable!("throwError returned")
 }

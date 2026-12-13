@@ -30,12 +30,12 @@ fn konst(parts: &[&str], levels: Vec<lean_types::lean::level::Level>) -> Expr {
 }
 
 fn level0() -> lean_types::lean::level::Level {
-    lean_calls::lean::level::of_nat(&Nat::small(0))
+    slean_data::vocab::level::of_nat(&Nat::small(0))
 }
 
 /// `toExpr n` for a name (`instToExprName`'s `Name.toExprAux`).
 fn to_expr_name(n: Name) -> Expr {
-    lean_calls::lean::to_expr::name_to_expr_aux(n)
+    slean_data::vocab::to_expr::name_to_expr_aux(n)
 }
 
 // ----- `x |>.run {} {}` from `CoreM` -----
@@ -61,8 +61,12 @@ fn run_term<T>(core: &mut CoreM<'_>, f: impl FnOnce(&mut TermM<'_>) -> R<T>) -> 
     use lean_types::lean::meta::basic::ContextApi as _;
     run_meta(core, |m| {
         let mctx = m.ctx().clone();
-        let cfg = slean_elab::config::set_elab_config(lean_calls::lean::meta::basic::config(&mctx));
-        let mctx = mctx.with_keyed_config(lean_calls::lean::meta::basic::to_config_with_key(cfg));
+        let cfg = slean_elab::config::set_elab_config(
+            slean_meta::basic_state::exports::context_config(&mctx),
+        );
+        let mctx = mctx.with_keyed_config(
+            slean_meta::basic_state::exports::config_to_config_with_key(cfg),
+        );
         m.with_ctx(&mctx, |m| {
             let (r, _) = lean_obj::monad::Layer::run(
                 &slean_core::rt::defaults::term_context(),
@@ -98,7 +102,7 @@ fn target_name(core: &mut CoreM<'_>, stx: &Syntax, kind: &str, decl: Name) -> R<
         let arg = get_arg(stx, &Nat::small(1));
         if lean_calls::init::prelude::matches_null(arg.clone(), &Nat::small(1)) {
             let x = get_arg(&arg, &Nat::small(0));
-            return lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info(
+            return slean_elab::info_tree::main::realize_global_const_no_overload_with_info_entry(
                 core,
                 x,
                 LOption::none(),
@@ -675,11 +679,13 @@ pub mod attr_lams {
     /// m!"Attribute `[{attrName}]` cannot be erased"``.
     pub fn erase_lam_2(m: &mut CoreM<'_>, attr_name: Obj, _decl: &Obj) -> CoreRes {
         use lean_types::lean::message::{MessageData, MessageDataApi as _};
-        let s = |x: &str| lean_calls::lean::message::string_to_message_data(LString::new(x));
+        let s = |x: &str| {
+            slean_data::vocab::message_format::string_to_message_data_port(LString::new(x))
+        };
         let msg = MessageData::compose(
             MessageData::compose(
                 s("Attribute `["),
-                lean_calls::lean::message::of_name(Name::from_obj(attr_name)),
+                slean_data::vocab::message::message_of_name(Name::from_obj(attr_name)),
             ),
             s("]` cannot be erased"),
         );

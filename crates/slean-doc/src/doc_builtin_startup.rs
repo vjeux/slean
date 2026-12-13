@@ -110,7 +110,7 @@ pub fn handler_ext_lam_2(es: Obj) -> Obj {
 fn throw_str<T>(m: &mut CoreM<'_>, s: &str) -> Result<T, Exception> {
     slean_core::rt::monad_env::throw_error(
         m,
-        lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(s)),
+        slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(s)),
     )
 }
 
@@ -149,7 +149,7 @@ fn attr_key(
     if !lean_calls::init::prelude::matches_null(args.clone(), &one) {
         return throw_str(m, syntax_err);
     }
-    lean_calls::lean::reserved_name_action::realize_global_const_no_overload(
+    slean_meta::reserved_name_action::realize_global_const_no_overload(
         m,
         lean_calls::init::prelude::get_arg(&args, zero),
     )
@@ -297,7 +297,7 @@ pub fn builtin_deferred_doc_check_attr_add(
     let decl = Name::from_obj(decl);
     let value = lean_calls::lean::expr::mk_app_b(
         Expr::r#const(add_builtin_handler, lean_types::List::nil()),
-        lean_calls::lean::to_expr::name_to_expr_aux(key),
+        slean_data::vocab::to_expr::name_to_expr_aux(key),
         Expr::r#const(decl.clone(), lean_types::List::nil()),
     );
     lean_calls::lean::compiler::init_attr::declare_builtin(m, decl, value)

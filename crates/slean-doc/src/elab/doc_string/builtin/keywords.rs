@@ -46,7 +46,7 @@ names! {
 
 /// `e.getAppFnArgs`.
 fn app_fn_args(e: &Expr) -> (Name, Vec<Expr>) {
-    let p = lean_calls::lean::expr::get_app_fn_args(e.clone());
+    let p = slean_data::vocab::expr::get_app_fn_args(e.clone());
     (p.fst().clone(), p.snd().iter().cloned().collect())
 }
 
@@ -92,7 +92,7 @@ fn whnf(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
 fn skip_descr_expr() -> Expr {
     Expr::app(
         Expr::r#const(PD_CONST.get().clone(), List::nil()),
-        lean_calls::lean::to_expr::name_to_expr_aux(P_SKIP.get().clone()),
+        slean_data::vocab::to_expr::name_to_expr_aux(P_SKIP.get().clone()),
     )
 }
 
@@ -101,7 +101,7 @@ fn andthen_descr_expr(r: Expr, p2: Expr) -> Expr {
     let f = Expr::r#const(PD_BINARY.get().clone(), List::nil());
     let f = Expr::app(
         f,
-        lean_calls::lean::to_expr::name_to_expr_aux(P_ANDTHEN.get().clone()),
+        slean_data::vocab::to_expr::name_to_expr_aux(P_ANDTHEN.get().clone()),
     );
     Expr::app(Expr::app(f, r), p2)
 }
@@ -492,7 +492,7 @@ pub fn parser_has_atom_prefix_r(
     let ictx = InputContext::mk(
         s_str.clone(),
         LString::new(""),
-        lean_calls::lean::data::position::of_string(s_str.clone()),
+        slean_data::data::position::of_string(s_str.clone()),
         lean_types::init::prelude::PosRaw::mk(Nat::small(joined.len())),
     );
     let pmctx = ParserModuleContext::mk(env.clone(), options, Name::anonymous(), List::nil());
@@ -835,7 +835,7 @@ pub fn kw_impl_r(
         if matches!(x.view(), lean_types::init::prelude::NameView::Anonymous) {
             x
         } else {
-            lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info(
+            slean_elab::info_tree::main::realize_global_const_no_overload_with_info_entry(
                 t.inner_mut().inner_mut(),
                 of.raw().clone(),
                 LOption::none(),
@@ -877,12 +877,12 @@ pub fn kw_impl_r(
         return Ok(code(&joined));
     }
     if candidates.len() > 1 {
-        let choices = lean_calls::lean::message::and_list(List::from_vec(
+        let choices = slean_data::vocab::message::message_and_list(List::from_vec(
             candidates
                 .iter()
                 .map(|(c, k)| {
                     m!(
-                        lean_calls::lean::message::of_const_name(k.clone(), false),
+                        slean_data::vocab::message_format::of_const_name_port(k.clone(), false),
                         " : ",
                         msg::of_name(c)
                     )
@@ -1094,23 +1094,24 @@ pub fn check_kind_exists_r(core: &mut lean_types::monad::CoreM<'_>, d: Obj) -> R
     let Some(v) = ds::dynamic_get(&d, inst.data()) else {
         let msg = m!(
             "internal error: expected a `",
-            lean_calls::lean::message::of_const_name(POSTPONED_KIND.get().clone(), false),
+            slean_data::vocab::message_format::of_const_name_port(
+                POSTPONED_KIND.get().clone(),
+                false
+            ),
             "`"
         );
         return crate::log::throw_error(core, msg);
     };
     let kind_name = PostponedKind::cast_ref(v).name().clone();
     let id = lean_calls::init::meta::defs::lean_mk_ident(kind_name);
-    let k = lean_calls::lean::reserved_name_action::realize_global_const_no_overload(
-        core,
-        id.raw().clone(),
-    )?;
+    let k =
+        slean_meta::reserved_name_action::realize_global_const_no_overload(core, id.raw().clone())?;
     let env = core.env();
     let parsers = slean_parser::safe::extension::ext_state(&env);
     if !parsers.kinds().contains(&k) {
         let msg = m!(
             "Not a syntax kind: `",
-            lean_calls::lean::message::of_const_name(k, false),
+            slean_data::vocab::message_format::of_const_name_port(k, false),
             "`"
         );
         return crate::log::throw_error(core, msg);
@@ -1188,7 +1189,7 @@ pub fn kw_bang_r(
         };
         let msg = m!(
             "No syntax kind specified. The named argument `of` is required for `",
-            lean_calls::lean::message::of_const_name(KW_BANG.get().clone(), false),
+            slean_data::vocab::message_format::of_const_name_port(KW_BANG.get().clone(), false),
             "`.",
             h
         );
@@ -1200,7 +1201,7 @@ pub fn kw_bang_r(
         DocScopeView::Local => {
             let id = of_q.raw().clone();
             let k = ds::lift(m, |t| {
-                lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info(
+                slean_elab::info_tree::main::realize_global_const_no_overload_with_info_entry(
                     t.inner_mut().inner_mut(),
                     id,
                     LOption::none(),
@@ -1211,7 +1212,7 @@ pub fn kw_bang_r(
             if !parsers.kinds().contains(&k) {
                 let msg = m!(
                     "Not a syntax kind: `",
-                    lean_calls::lean::message::of_const_name(k, false),
+                    slean_data::vocab::message_format::of_const_name_port(k, false),
                     "`"
                 );
                 crate::log::log_error_at(m, s.raw(), msg)?;
@@ -1454,7 +1455,10 @@ pub(crate) fn eval_const_check_term(
         ExceptView::Error { a0 } => a0.clone(),
         _ => unreachable!(),
     };
-    crate::log::throw_error::<_, ()>(t, lean_calls::lean::message::string_to_message_data(err))?;
+    crate::log::throw_error::<_, ()>(
+        t,
+        slean_data::vocab::message_format::string_to_message_data_port(err),
+    )?;
     unreachable!("throwError returned")
 }
 

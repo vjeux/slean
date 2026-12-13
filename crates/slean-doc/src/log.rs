@@ -132,8 +132,10 @@ pub fn nested_exception_to_message_data<'a, H: TraceM<'a>>(
         }
         Some(ex_pos) => {
             let file_map = ctx.to_cold().file_map().clone();
-            let p = lean_calls::lean::data::position::to_position(file_map, ex_pos);
-            let s = |t: String| lean_calls::lean::message::string_to_message_data(LString::new(&t));
+            let p = slean_data::data::position::to_position(file_map, ex_pos);
+            let s = |t: String| {
+                slean_data::vocab::message_format::string_to_message_data_port(LString::new(&t))
+            };
             compose_all(vec![
                 s(p.line().to_string()),
                 s(":".to_string()),
@@ -156,8 +158,9 @@ pub fn throw_error_with_nested_errors<'a, H: ErrorContext<'a>, T>(
         .iter()
         .map(|ex| nested_exception_to_message_data(h, ex))
         .collect();
-    let list = lean_calls::lean::message::to_message_list(lean_obj::LArray::from_vec(msgs));
-    let s = |t: &str| lean_calls::lean::message::string_to_message_data(LString::new(t));
+    let list = slean_data::vocab::message_format::to_message_list(lean_obj::LArray::from_vec(msgs));
+    let s =
+        |t: &str| slean_data::vocab::message_format::string_to_message_data_port(LString::new(t));
     throw_error(h, compose_all(vec![msg, s(", errors "), list]))
 }
 

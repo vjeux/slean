@@ -31,7 +31,7 @@ fn null_kind() -> Name {
 
 /// `termParser.fn`.
 fn term_fn() -> Obj {
-    lean_calls::lean::parser::basic::term_parser(Nat::small(0))
+    slean_parser::safe::entries::term_parser(Nat::small(0))
         .r#fn()
         .clone()
 }
@@ -47,7 +47,7 @@ fn then(p: Obj, q: Obj) -> Obj {
 
 /// `whitespace >> rest`, as compiled: `andthenFn whitespace rest c s`.
 fn after_whitespace(rest: &Obj, c: ParserContext, s: ParserState) -> ParserState {
-    lean_calls::lean::parser::basic::andthen_fn(paps::whitespace().into_obj(), rest.clone(), c, s)
+    slean_parser::safe::entries::andthen_fn(paps::whitespace().into_obj(), rest.clone(), c, s)
 }
 
 /// `sepBy1Fn false (nodeFn nullKind item) (symbolFn ",")`.
@@ -102,5 +102,5 @@ pub fn given_instance_contents(c: ParserContext, s: ParserState) -> ParserState 
 
 /// `assertTermContents`: `whitespace >> termParser.fn`.
 pub fn assert_term_contents(c: ParserContext, s: ParserState) -> ParserState {
-    lean_calls::lean::parser::basic::andthen_fn(paps::whitespace().into_obj(), term_fn(), c, s)
+    slean_parser::safe::entries::andthen_fn(paps::whitespace().into_obj(), term_fn(), c, s)
 }

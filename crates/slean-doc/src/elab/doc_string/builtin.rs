@@ -45,12 +45,8 @@ pub fn elab_extra_term(
     stx: Syntax,
     expected_type_q: LOption<lean_types::lean::expr::Expr>,
 ) -> R<lean_types::lean::expr::Expr> {
-    let e = lean_calls::lean::elab::synthetic_m_vars::elab_term_and_synthesize(
-        t,
-        stx,
-        expected_type_q,
-    )?;
-    for c_name in lean_calls::lean::util::fold_consts::get_used_constants(e.clone()).iter() {
+    let e = slean_elab::synthetic_m_vars::elab_term_and_synthesize(t, stx, expected_type_q)?;
+    for c_name in slean_data::util::fold_consts::get_used_constants(e.clone()).iter() {
         crate::term_dicts::record_extra_mod_use_from_decl(t, c_name.clone(), false)?;
     }
     Ok(e)
@@ -75,14 +71,17 @@ pub fn check_name_exists_r(core: &mut CoreM<'_>, d: Obj) -> R<()> {
     let Some(v) = ds::dynamic_get(&d, inst.data()) else {
         let msg = m!(
             "internal error: expected a `",
-            lean_calls::lean::message::of_const_name(POSTPONED_NAME.get().clone(), false),
+            slean_data::vocab::message_format::of_const_name_port(
+                POSTPONED_NAME.get().clone(),
+                false
+            ),
             "`"
         );
         return crate::log::throw_error(core, msg);
     };
     let name = PostponedName::cast_ref(v).name().clone();
     let id = lean_calls::init::meta::defs::lean_mk_ident(name);
-    lean_calls::lean::reserved_name_action::realize_global_const_no_overload(core, id.raw().clone())
+    slean_meta::reserved_name_action::realize_global_const_no_overload(core, id.raw().clone())
         .map(drop)
 }
 
@@ -98,7 +97,7 @@ pub fn get_qualified(m: &mut DocM<'_>, x: &Name) -> R<LArray<Name>> {
     for p in names.iter() {
         let y = p.fst();
         if !lean_calls::lean::private_name::is_private_name(y)
-            && lean_calls::lean::data::name::is_suffix_of(x, y)
+            && slean_data::data::name::is_suffix_of(x, y)
         {
             out.push(y.clone());
         }
@@ -178,7 +177,7 @@ pub fn name_r(m: &mut DocM<'_>, full: LOption<TSyntax>, scope: Obj, xs: Obj) -> 
     let n_id = lean_calls::init::prelude::get_id(n.raw());
     match full.get() {
         Some(r) => {
-            if !lean_calls::lean::data::name::is_suffix_of(
+            if !slean_data::data::name::is_suffix_of(
                 &x,
                 &lean_calls::init::prelude::get_id(r.raw()),
             ) {
@@ -232,7 +231,7 @@ pub fn name_r(m: &mut DocM<'_>, full: LOption<TSyntax>, scope: Obj, xs: Obj) -> 
                 Some(r) => {
                     let id = r.raw().clone();
                     let x = ds::lift(m, |t| {
-                        lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info(
+                        slean_elab::info_tree::main::realize_global_const_no_overload_with_info_entry(
                             t.inner_mut().inner_mut(),
                             id,
                             LOption::none(),
@@ -253,7 +252,7 @@ pub fn name_r(m: &mut DocM<'_>, full: LOption<TSyntax>, scope: Obj, xs: Obj) -> 
                         m,
                         |m| {
                             ds::lift(m, |t| {
-                                lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info(
+                                slean_elab::info_tree::main::realize_global_const_no_overload_with_info_entry(
                                     t.inner_mut().inner_mut(),
                                     id,
                                     LOption::none(),
@@ -353,7 +352,7 @@ pub fn similar_names_r(x: &Name, xs: &LArray<Name>) -> LArray<Name> {
     let mut candidates: Vec<(Name, usize)> = Vec::new();
     for y in xs.iter() {
         let ys = ds::name_to_string(y);
-        let d = lean_calls::lean::data::edit_distance::levenshtein(&s, &ys, &Nat::small(threshold));
+        let d = slean_data::data::edit_distance::levenshtein(&s, &ys, &Nat::small(threshold));
         if let Some(d) = d.get().and_then(|d| d.to_small()) {
             if d < threshold {
                 threshold = d;
@@ -524,8 +523,7 @@ pub fn andthen(p: Obj, q: Obj) -> Obj {
         let mut it = args.into_iter();
         let c = Value::from_obj(it.next().unwrap());
         let s = Value::from_obj(it.next().unwrap());
-        lean_calls::lean::parser::basic::andthen_fn(caps[0].clone(), caps[1].clone(), c, s)
-            .into_obj()
+        slean_parser::safe::entries::andthen_fn(caps[0].clone(), caps[1].clone(), c, s).into_obj()
     })
     .into_obj()
 }
@@ -536,7 +534,7 @@ pub fn category_parser_fn(cat: Name) -> Obj {
         let mut it = args.into_iter();
         let c = Value::from_obj(it.next().unwrap());
         let s = Value::from_obj(it.next().unwrap());
-        lean_calls::lean::parser::basic::category_parser_fn(Name::from_obj(caps[0].clone()), c, s)
+        slean_parser::safe::entries::category_parser_fn(Name::from_obj(caps[0].clone()), c, s)
             .into_obj()
     })
     .into_obj()
@@ -581,7 +579,7 @@ pub fn suggest_name_r(m: &mut DocM<'_>, code: TSyntax) -> R<LArray<Obj>> {
         |m| {
             let stx = stx.clone();
             ds::lift(m, |t| {
-                lean_calls::lean::reserved_name_action::realize_global_const_no_overload(
+                slean_meta::reserved_name_action::realize_global_const_no_overload(
                     t.inner_mut().inner_mut(),
                     stx,
                 )
@@ -600,7 +598,7 @@ pub fn suggest_name_r(m: &mut DocM<'_>, code: TSyntax) -> R<LArray<Obj>> {
         };
         if local.get().is_some_and(|p| p.snd().is_nil()) {
             suggestions.push(code_suggestion(NAME_ROLE.get()));
-        } else if lean_calls::lean::data::name::components(id.clone()).len() == 1 {
+        } else if slean_data::data::name::components(id.clone()).len() == 1 {
             suggestions.push(code_suggestion(GIVEN_ROLE.get()));
         }
     }
@@ -716,15 +714,15 @@ fn introduce_antiquotes_visit(m: &mut DocM<'_>, stx: &Syntax) -> R<()> {
         _ => k.clone(),
     };
     let ty = {
-        let k_expr = lean_calls::lean::to_expr::name_to_expr_aux(k);
+        let k_expr = slean_data::vocab::to_expr::name_to_expr_aux(k);
         ds::lift(m, |t| {
             let kind_ty = Expr::r#const(SYNTAX_NODE_KIND.get().clone(), List::nil());
-            let lst = lean_calls::lean::meta::app_builder::mk_list_lit(
+            let lst = slean_meta::app_builder::exports::mk_list_lit(
                 t.inner_mut(),
                 kind_ty,
                 List::from_vec(vec![k_expr]),
             )?;
-            lean_calls::lean::meta::app_builder::mk_app_m(
+            slean_meta::app_builder::exports::mk_app_m(
                 t.inner_mut(),
                 TSYNTAX.get().clone(),
                 LArray::from_vec(vec![lst]),
@@ -744,7 +742,7 @@ fn introduce_antiquotes_visit(m: &mut DocM<'_>, stx: &Syntax) -> R<()> {
     {
         let (name, lctx2, ty) = (name.clone(), lctx.clone(), ty.clone());
         ds::lift(m, |t| {
-            lean_calls::lean::elab::term::term_elab_m::add_term_info_prime(
+            slean_elab::term::term_elab_m::add_term_info_prime(
                 t,
                 name,
                 Expr::fvar(fv),
@@ -855,7 +853,7 @@ pub fn validate_cat_r(m: &mut DocM<'_>, x: &TSyntax) -> R<bool> {
 pub fn syntax_cat(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
     use lean_types::lean::elab::doc_string::builtin::{SyntaxCat, SyntaxCatApi};
     let s = keywords::only_code(m, xs)?;
-    let p = parser_fn(|c, s| lean_calls::lean::parser::basic::raw_ident_fn(true, c, s));
+    let p = parser_fn(|c, s| slean_parser::safe::entries::raw_ident_fn(true, c, s));
     let x = parse_verso_code(m, p, &s)?;
     let c_name = lean_calls::init::prelude::get_id(&x);
     let text = ds::name_to_string(&c_name);
@@ -918,7 +916,7 @@ pub fn suggest_syntax_r(m: &mut DocM<'_>, code: TSyntax) -> R<LArray<Obj>> {
     });
     let mut candidates = Vec::new();
     for cat_name in cats {
-        let p = lean_calls::lean::parser::basic::category_parser(cat_name.clone(), Nat::small(0));
+        let p = slean_parser::safe::entries::category_parser(cat_name.clone(), Nat::small(0));
         let p = andthen(
             parser_fn(lean_calls::lean::parser::basic::whitespace),
             p.r#fn().clone(),
@@ -1019,7 +1017,7 @@ pub fn given_r(
                     Some(type_str) => {
                         let p = andthen(parser_fn(lean_calls::lean::parser::basic::whitespace), {
                             use lean_types::lean::parser::types::ParserApi;
-                            lean_calls::lean::parser::basic::term_parser(Nat::small(0))
+                            slean_parser::safe::entries::term_parser(Nat::small(0))
                                 .r#fn()
                                 .clone()
                         });
@@ -1046,7 +1044,7 @@ pub fn given_r(
                         let xt = ty_stx.clone();
                         let xt_id = lean_calls::init::prelude::get_id(&xt);
                         let u = ds::lift(m, |t| {
-                            lean_calls::lean::meta::basic::mk_fresh_level_m_var(t.inner_mut())
+                            slean_meta::meta_basic::exports::mk_fresh_level_mvar(t.inner_mut())
                         })?;
                         let fv =
                             ds::lift(m, |t| crate::elab::doc_string::mk_fresh_fvar_id_term(t))?;
@@ -1064,7 +1062,7 @@ pub fn given_r(
                         );
                         let (lc, tv2, uni2) = (lctx.clone(), tv.clone(), uni.clone());
                         ds::lift(m, |t| {
-                            lean_calls::lean::elab::term::term_elab_m::add_term_info_prime(
+                            slean_elab::term::term_elab_m::add_term_info_prime(
                                 t,
                                 xt,
                                 tv2,
@@ -1085,9 +1083,7 @@ pub fn given_r(
                         fresh_expr_mvar(m, LOption::none(), Name::anonymous())?
                     }
                 } else {
-                    let ty3 = ds::lift(m, |t| {
-                        lean_calls::lean::elab::term::term_elab_m::elab_type(t, ty_stx)
-                    })?;
+                    let ty3 = ds::lift(m, |t| slean_elab::term::term_elab_m::elab_type(t, ty_stx))?;
                     let (ty4, x2) = (ty3.clone(), x.clone());
                     let loc = m!("type of variable `", msg::of_name(&x_id), "`");
                     ds::lift(m, |t| {
@@ -1143,7 +1139,7 @@ pub fn given_r(
         };
         let (lc, ty6, x2) = (lctx.clone(), ty2.clone(), x.clone());
         ds::lift(m, |t| {
-            lean_calls::lean::elab::term::term_elab_m::add_term_info_prime(
+            slean_elab::term::term_elab_m::add_term_info_prime(
                 t,
                 x2,
                 Expr::fvar(fv),
@@ -1201,9 +1197,7 @@ pub fn given_instance_r(m: &mut DocM<'_>, show: bool, xs: Obj) -> R<Inl> {
         let ty_stx = at(stx, 1);
         let ty2 = {
             let ty_stx = ty_stx.clone();
-            ds::lift(m, |t| {
-                lean_calls::lean::elab::term::term_elab_m::elab_type(t, ty_stx)
-            })?
+            ds::lift(m, |t| slean_elab::term::term_elab_m::elab_type(t, ty_stx))?
         };
         {
             let (ty3, r) = (ty2.clone(), ty_stx.clone());
@@ -1220,7 +1214,7 @@ pub fn given_instance_r(m: &mut DocM<'_>, show: bool, xs: Obj) -> R<Inl> {
         let class_q = {
             let ty3 = ty2.clone();
             ds::lift(m, |t| {
-                lean_calls::lean::meta::basic::is_class_q(t.inner_mut(), ty3)
+                slean_meta::basic_misc::exports::is_class_q(t.inner_mut(), ty3)
             })?
         };
         let Some(class_name) = class_q.get().cloned() else {
@@ -1250,7 +1244,7 @@ pub fn given_instance_r(m: &mut DocM<'_>, show: bool, xs: Obj) -> R<Inl> {
         if has_user_name {
             let (lc, ty3, x) = (lctx.clone(), ty2.clone(), at(&name_colon_opt, 0));
             ds::lift(m, |t| {
-                lean_calls::lean::elab::term::term_elab_m::add_term_info_prime(
+                slean_elab::term::term_elab_m::add_term_info_prime(
                     t,
                     x,
                     Expr::fvar(fv),
@@ -1468,7 +1462,7 @@ pub fn get_conv_tactic(m: &mut DocM<'_>, tok: &Syntax, text: LString) -> R<Name>
     use lean_types::lean::parser::extension::StateApi;
     let stx = parsing::parse_content(
         m,
-        &parser_fn(|c, s| lean_calls::lean::parser::basic::raw_ident_fn(true, c, s)),
+        &parser_fn(|c, s| slean_parser::safe::entries::raw_ident_fn(true, c, s)),
         tok,
         &text,
     )?;
@@ -1479,7 +1473,7 @@ pub fn get_conv_tactic(m: &mut DocM<'_>, tok: &Syntax, text: LString) -> R<Name>
         return ds::throw_error(m, msg::of_str("Couldn't find conv tactic list"));
     };
     let found: Vec<Name> = convs.kinds().foldl(Vec::new(), |mut acc, x, _| {
-        if lean_calls::lean::data::name::is_suffix_of(&name, x) {
+        if slean_data::data::name::is_suffix_of(&name, x) {
             acc.push(x.clone());
         }
         acc
@@ -1490,9 +1484,9 @@ pub fn get_conv_tactic(m: &mut DocM<'_>, tok: &Syntax, text: LString) -> R<Name>
         _ => {
             let opts = found
                 .into_iter()
-                .map(|n| lean_calls::lean::message::of_const_name(n, false))
+                .map(|n| slean_data::vocab::message_format::of_const_name_port(n, false))
                 .collect();
-            let list = lean_calls::lean::message::and_list(List::from_vec(opts));
+            let list = slean_data::vocab::message::message_and_list(List::from_vec(opts));
             ds::throw_error(m, m!("Multiple matching conv tactics: ", list))
         }
     }
@@ -1715,13 +1709,9 @@ pub fn attr_validate_attr(m: &mut DocM<'_>, stx: Syntax) -> R<()> {
         .iter()
         .filter_map(|x| {
             let x = ds::name_to_string(x);
-            lean_calls::lean::data::edit_distance::levenshtein(
-                &x,
-                &name_str,
-                &Nat::small(threshold),
-            )
-            .get()
-            .map(|d| (x, d.clone()))
+            slean_data::data::edit_distance::levenshtein(&x, &name_str, &Nat::small(threshold))
+                .get()
+                .map(|d| (x, d.clone()))
         })
         .collect();
     ds::qsort(&mut attrs, &mut |a, b| a.1 < b.1);
@@ -1788,7 +1778,7 @@ fn block_empty() -> Blk {
 /// reference.
 fn get_option_decl(m: &mut DocM<'_>, name: Name) -> R<lean_types::lean::data::options::OptionDecl> {
     use lean_types::lean::exception::ExceptionApi;
-    match lean_calls::lean::data::options::get_option_decl(name) {
+    match slean_data::data::options::get_option_decl(name) {
         Ok(d) => Ok(d),
         Err(e) => {
             let r = ds::get_ref(m);
@@ -1898,7 +1888,7 @@ pub fn set_option(
     validate_option_value(m, option_name.clone(), &decl, value.clone())?;
     let o = ds::get_options(m);
     // `o.set optionName value` at `DataValue` (`toDataValue` is the identity): `o.insert`.
-    let o2 = lean_calls::lean::data::options::insert(o, option_name, value);
+    let o2 = slean_data::data::options::insert(o, option_name, value);
     ds::modify_state(m, |st| st.with_options(o2));
     Ok(block_empty())
 }
@@ -1934,7 +1924,7 @@ pub fn manual(m: &mut DocM<'_>, domain: TSyntax, name: &LString, content: Obj) -
         })?;
         return ds::throw_error_at(m, domain.raw(), m!("Invalid documentation domain.", h));
     }
-    match lean_calls::lean::doc_string::links::manual_link(&dom_str, name).view() {
+    match slean_parser::safe::links::entries::manual_link(&dom_str, name).view() {
         lean_types::init::prelude::ExceptView::Ok { a0: url } => {
             let url = url.clone();
             let mut v = Vec::new();
@@ -2052,8 +2042,7 @@ pub fn suggest_option(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
             lean_obj::except::try_catch(
                 m,
                 |m| {
-                    let p =
-                        parser_fn(|c, s| lean_calls::lean::parser::basic::raw_ident_fn(true, c, s));
+                    let p = parser_fn(|c, s| slean_parser::safe::entries::raw_ident_fn(true, c, s));
                     let stx = parse_verso_code(m, p, code)?;
                     let name = lean_calls::init::prelude::erase_macro_scopes(
                         &lean_calls::init::prelude::get_id(&stx),
@@ -2127,9 +2116,14 @@ pub fn tactic(m: &mut DocM<'_>, checked: u8, xs: Obj) -> R<Inl> {
         } else if found.len() > 1 {
             let names = found
                 .iter()
-                .map(|t| lean_calls::lean::message::of_const_name(t.internal_name().clone(), false))
+                .map(|t| {
+                    slean_data::vocab::message_format::of_const_name_port(
+                        t.internal_name().clone(),
+                        false,
+                    )
+                })
                 .collect();
-            let list = lean_calls::lean::message::and_list(List::from_vec(names));
+            let list = slean_data::vocab::message::message_and_list(List::from_vec(names));
             let msg = m!(
                 "Tactic name `",
                 msg::of_str(as_string.as_str()),
@@ -2192,7 +2186,7 @@ fn lean_term_type(m: &mut DocM<'_>, stx: &Syntax) -> R<LOption<lean_types::lean:
             if lean_calls::init::prelude::is_missing(&ty_stx) {
                 Ok(LOption::none())
             } else {
-                lean_calls::lean::elab::term::term_elab_m::elab_type(t, ty_stx).map(LOption::some)
+                slean_elab::term::term_elab_m::elab_type(t, ty_stx).map(LOption::some)
             }
         })
     })
@@ -2283,14 +2277,14 @@ pub fn suggest_lean_block(
     code: &TSyntax,
 ) -> R<LArray<lean_types::lean::elab::doc_string::CodeBlockSuggestion>> {
     use lean_types::lean::parser::types::ParserApi;
-    let cmd = lean_calls::lean::parser::extension::command_parser(Nat::small(0))
+    let cmd = slean_parser::safe::extension::wrap_entries::command_parser(Nat::small(0))
         .r#fn()
         .clone();
     let many1 = lean_obj::closure::Closure::from_fn_with(vec![cmd], 2, |caps, args| {
         let mut it = args.into_iter();
         let c = Value::from_obj(it.next().unwrap());
         let s = Value::from_obj(it.next().unwrap());
-        lean_calls::lean::parser::basic::many1_fn(caps[0].clone(), c, s).into_obj()
+        slean_parser::safe::entries::many1_fn(caps[0].clone(), c, s).into_obj()
     })
     .into_obj();
     let p = andthen(
@@ -2432,14 +2426,14 @@ pub fn lean_role(m: &mut DocM<'_>, r#type: LOption<TSyntax>, xs: Obj) -> R<Inl> 
                     use lean_types::lean::parser::types::ParserApi;
                     let p = andthen(
                         parser_fn(lean_calls::lean::parser::basic::whitespace),
-                        lean_calls::lean::parser::basic::term_parser(Nat::small(0))
+                        slean_parser::safe::entries::term_parser(Nat::small(0))
                             .r#fn()
                             .clone(),
                     );
                     let tstx = parsing::parse_quoted_str_lit(m, &p, &ty_str)?;
                     let ty = ds::lift(m, |t| {
                         without_err_to_sorry(t, |t| {
-                            lean_calls::lean::elab::term::term_elab_m::elab_type(t, tstx)
+                            slean_elab::term::term_elab_m::elab_type(t, tstx)
                         })
                     })?;
                     LOption::some(ty)
@@ -2456,9 +2450,7 @@ pub fn lean_role(m: &mut DocM<'_>, r#type: LOption<TSyntax>, xs: Obj) -> R<Inl> 
                 ds::log_error_at(m, t.raw(), msg)?;
             }
             let ty = ds::lift(m, |t| {
-                without_err_to_sorry(t, |t| {
-                    lean_calls::lean::elab::term::term_elab_m::elab_type(t, ty_stx)
-                })
+                without_err_to_sorry(t, |t| slean_elab::term::term_elab_m::elab_type(t, ty_stx))
             })?;
             LOption::some(ty)
         };
@@ -2563,7 +2555,7 @@ pub fn option(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
                                 let mut it = args.into_iter();
                                 let c = Value::from_obj(it.next().unwrap());
                                 let st = Value::from_obj(it.next().unwrap());
-                                lean_calls::lean::parser::basic::node_fn(
+                                slean_parser::safe::entries::node_fn(
                                     Name::from_obj(caps[0].clone()),
                                     caps[1].clone(),
                                     c,
@@ -2635,7 +2627,7 @@ pub fn option(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
                             DataValueView::OfString { v } => {
                                 lean_calls::init::data::repr::string_quote(v.clone())
                             }
-                            _ => lean_calls::lean::data::kv_map::str(val.clone()),
+                            _ => slean_data::data::kv_map::data_value_str(val.clone()),
                         };
                         let val_hl = match val.view() {
                             DataValueView::OfBool { v } => {
@@ -2737,11 +2729,7 @@ pub fn output_sort_by_distance(
     let mut with_distance: Vec<(Prod<Obj, LString>, Nat)> = strings
         .iter()
         .map(|p| {
-            let d = lean_calls::lean::data::edit_distance::levenshtein(
-                target,
-                p.snd(),
-                &Nat::small(len),
-            );
+            let d = slean_data::data::edit_distance::levenshtein(target, p.snd(), &Nat::small(len));
             let d = d.get().cloned().unwrap_or_else(|| Nat::small(len));
             (p.clone(), d)
         })
@@ -2910,26 +2898,26 @@ fn match_eq(
     e: lean_types::lean::expr::Expr,
 ) -> R<Option<(lean_types::lean::expr::Expr, lean_types::lean::expr::Expr)>> {
     use lean_types::lean::expr::ExprView;
-    let e = lean_calls::lean::meta::basic::instantiate_m_vars_if_m_var_app(m, e)?;
-    let e = lean_calls::lean::expr::cleanup_annotations(e);
+    let e = slean_meta::scoped::exports::instantiate_mvars_if_mvar_app(m, e)?;
+    let e = slean_data::vocab::expr2::cleanup_annotations(e);
     let ExprView::App { r#fn: f1, arg: rhs } = e.view() else {
         return Ok(None);
     };
     let (f1, rhs) = (
-        lean_calls::lean::expr::cleanup_annotations(f1.clone()),
+        slean_data::vocab::expr2::cleanup_annotations(f1.clone()),
         rhs.clone(),
     );
     let ExprView::App { r#fn: f2, arg: lhs } = f1.view() else {
         return Ok(None);
     };
     let (f2, lhs) = (
-        lean_calls::lean::expr::cleanup_annotations(f2.clone()),
+        slean_data::vocab::expr2::cleanup_annotations(f2.clone()),
         lhs.clone(),
     );
     let ExprView::App { r#fn: f3, .. } = f2.view() else {
         return Ok(None);
     };
-    let f3 = lean_calls::lean::expr::cleanup_annotations(f3.clone());
+    let f3 = slean_data::vocab::expr2::cleanup_annotations(f3.clone());
     match f3.view() {
         ExprView::Const { decl_name, .. } if decl_name == EQ_NAME.get() => Ok(Some((lhs, rhs))),
         _ => Ok(None),
@@ -2950,7 +2938,7 @@ pub fn assert(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
     use lean_types::lean::parser::types::ParserApi;
     let s = keywords::only_code(m, xs)?;
     let code = slean_parser::safe::doc_syntax::entries::get_verso_code(&s);
-    let p = lean_calls::lean::parser::basic::term_parser(Nat::small(0))
+    let p = slean_parser::safe::entries::term_parser(Nat::small(0))
         .r#fn()
         .clone();
     let stx = parse_verso_code(m, p, &s)?;
@@ -2958,9 +2946,7 @@ pub fn assert(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
         let ty = {
             let stx = stx.clone();
             ds::lift(m, |t| {
-                without_err_to_sorry(t, |t| {
-                    lean_calls::lean::elab::term::term_elab_m::elab_type(t, stx)
-                })
+                without_err_to_sorry(t, |t| slean_elab::term::term_elab_m::elab_type(t, stx))
             })?
         };
         let e = ds::lift(m, |t| {
@@ -2971,7 +2957,7 @@ pub fn assert(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
                 let eq = {
                     let (l, r) = (lhs.clone(), rhs.clone());
                     ds::lift(m, |t| {
-                        lean_calls::lean::meta::basic::is_expr_def_eq(t.inner_mut(), l, r)
+                        slean_meta::meta_basic::exports::is_expr_def_eq(t.inner_mut(), l, r)
                     })?
                 };
                 if !eq {
@@ -3056,9 +3042,7 @@ pub fn assert_prime(m: &mut DocM<'_>, xs: &Obj) -> R<Inl> {
             Some(ty_stx) => {
                 let ty_stx = ty_stx.clone();
                 LOption::some(ds::lift(m, |t| {
-                    without_err_to_sorry(t, |t| {
-                        lean_calls::lean::elab::term::term_elab_m::elab_type(t, ty_stx)
-                    })
+                    without_err_to_sorry(t, |t| slean_elab::term::term_elab_m::elab_type(t, ty_stx))
                 })?)
             }
             None => LOption::none(),
@@ -3076,7 +3060,7 @@ pub fn assert_prime(m: &mut DocM<'_>, xs: &Obj) -> R<Inl> {
             ds::lift(m, |t| {
                 t.inner_mut()
                     .with_transparency(lean_types::init::meta_types::TransparencyMode::All, |mm| {
-                        lean_calls::lean::meta::basic::is_expr_def_eq(mm, l, r)
+                        slean_meta::meta_basic::exports::is_expr_def_eq(mm, l, r)
                     })
             })?
         };
@@ -3092,13 +3076,13 @@ pub fn assert_prime(m: &mut DocM<'_>, xs: &Obj) -> R<Inl> {
             let rl = {
                 let l = lhs.clone();
                 ds::lift(m, |t| {
-                    lean_calls::lean::meta::reduce::reduce_all(t.inner_mut(), l)
+                    slean_meta::reduce::exports::reduce_all(t.inner_mut(), l)
                 })?
             };
             let rr = {
                 let r = rhs.clone();
                 ds::lift(m, |t| {
-                    lean_calls::lean::meta::reduce::reduce_all(t.inner_mut(), r)
+                    slean_meta::reduce::exports::reduce_all(t.inner_mut(), r)
                 })?
             };
             let msg = m!(
@@ -3290,7 +3274,7 @@ pub fn lean_run_command(
     if trim_ascii(output.as_str()).is_empty() {
         return Ok(cmd_state);
     }
-    let out_msg = lean_calls::lean::message::of_format(
+    let out_msg = slean_data::vocab::message::message_of_format(
         lean_types::init::data::format::basic::Format::text(output),
     );
     let tok = first_token_q(stx.clone());
@@ -3362,7 +3346,7 @@ pub fn lean(
             } else {
                 src_end
             };
-            let ictx = lean_calls::lean::parser::extension::mk_input_context(
+            let ictx = slean_parser::safe::extension::ext_entries3::mk_input_context(
                 source,
                 file_name.clone(),
                 true,
@@ -3373,7 +3357,7 @@ pub fn lean(
         None => {
             let s = slean_parser::safe::doc_syntax::entries::get_verso_code_block(code);
             let end = PosRaw::mk(Nat::small(s.as_str().len()));
-            let ictx = lean_calls::lean::parser::extension::mk_input_context(
+            let ictx = slean_parser::safe::extension::ext_entries3::mk_input_context(
                 s,
                 file_name.clone(),
                 true,
@@ -3404,7 +3388,7 @@ pub fn lean(
             ds::core(m).ctx().to_cold().max_rec_depth().clone()
         };
         // `{ env, maxRecDepth, scopes }`: the other fields' defaults are `mkState`'s.
-        let mut cmd_state = lean_calls::lean::elab::command::mk_state(
+        let mut cmd_state = slean_elab::command::mk_state(
             env.clone(),
             lean_calls::lean::message::EMPTY.get().clone(),
             lean_calls::lean::data::options::EMPTY.get().clone(),
@@ -3424,7 +3408,7 @@ pub fn lean(
                 scope.curr_namespace().clone(),
                 scope.open_decls().clone(),
             );
-            let r = lean_calls::lean::parser::module::parse_command(
+            let r = slean_parser::safe::entries2::parse_command(
                 ictx.clone(),
                 pmctx,
                 pstate,
@@ -3436,7 +3420,7 @@ pub fn lean(
             cmd_state = cmd_state.with_messages(r.snd().snd().clone());
             let act = lean_paps::elab_command(cmd.clone().into_obj());
             cmd_state = lean_run_command(m, act.into_obj(), &cmd, cctx.clone(), cmd_state)?;
-            if lean_calls::lean::parser::module::is_terminal_command(cmd) {
+            if slean_parser::safe::entries2::is_terminal_command(cmd) {
                 break;
             }
         }
@@ -3451,11 +3435,11 @@ pub fn lean(
         Ok((cmds, cmd_state))
     })?;
     let mut output: Vec<Prod<lean_types::Boxed<u8>, LString>> = Vec::new();
-    for msg in lean_calls::lean::message::to_array(cmd_state.messages()).iter() {
+    for msg in slean_data::vocab::message::to_array(cmd_state.messages()).iter() {
         let source = text.source();
-        let b = lean_calls::lean::data::position::of_position(&text, msg.pos().clone());
+        let b = slean_data::data::position::of_position(&text, msg.pos().clone());
         let e = match msg.end_pos().get() {
-            Some(p) => lean_calls::lean::data::position::of_position(&text, p.clone()),
+            Some(p) => slean_data::data::position::of_position(&text, p.clone()),
             None => lean_calls::init::data::string::basic::raw_next(source, &b),
         };
         let msg_str = lean_calls::init::data::string::basic::raw_extract(source, &b, &e);
@@ -3463,7 +3447,7 @@ pub fn lean(
             lean_calls::init::meta::defs::mk_str_lit(msg_str, SourceInfo::synthetic(b, e, true));
         if !msg.is_silent() {
             if name.get().is_some() {
-                let s = lean_calls::lean::message::message_data_to_string(msg.data().clone());
+                let s = slean_data::vocab::message_format::message_to_string(msg.data().clone());
                 output.push(Prod::new(
                     lean_types::Boxed::<u8>::new(msg.severity() as u8),
                     s,
@@ -3481,7 +3465,7 @@ pub fn lean(
                     msg_stx.raw(),
                     m!(
                         "Unexpected error:",
-                        lean_calls::lean::message::indent_d(msg.data().clone()),
+                        slean_data::vocab::message::indent_d(msg.data().clone()),
                         hint
                     ),
                 )?;
@@ -3498,7 +3482,7 @@ pub fn lean(
                     msg_stx.raw(),
                     m!(
                         "Unexpected warning:",
-                        lean_calls::lean::message::indent_d(msg.data().clone()),
+                        slean_data::vocab::message::indent_d(msg.data().clone()),
                         hint
                     ),
                 )?;
@@ -3715,7 +3699,7 @@ fn validate_option_value(
     };
     use lean_types::lean::data::options::OptionDeclApi as _;
     let def = decl.def_value().clone();
-    if lean_calls::lean::data::kv_map::same_ctor(&def, &val) {
+    if slean_data::data::kv_map::same_ctor(&def, &val) {
         return Ok(());
     }
     let s = |t: &str| string_to_message_data(LString::new(t));
@@ -3755,7 +3739,7 @@ fn validate_option_value(
             .as_obj(),
     )
     .apply1(val.into_obj());
-    let found = lean_calls::lean::message::of_format(
+    let found = slean_data::vocab::message::message_of_format(
         lean_types::init::data::format::basic::Format::from_obj(fmt),
     );
     crate::log::throw_error(
