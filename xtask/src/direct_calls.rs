@@ -13,7 +13,8 @@ pub const USAGE: &str = "  direct-calls --crate NAME [--own-only] [--write [--re
       constant's) are listed with the Rust function they would call: the crate's own ports as
       `crate::<path>`, a workspace dependency's as `<dependency>::<path>` (not with
       --own-only). --write rewrites them, then runs `cargo check -p NAME`: an argument a
-      rewritten call rejects as a Purity or Phase passed as its index is converted, and every
+      rewritten call rejects as a lean-types enum passed as its index (or the enum where the index
+      was used) is converted, and every
       rewrite the compiler still rejects (a signature that differs, a private function) is
       reverted, until it builds; then it formats the crate and reports what stayed.
       --record also merges the kept calls (declaration = Rust path) into crates/NAME/direct-calls.txt,
@@ -309,50 +310,142 @@ fn errors(root: &Path, krate: &str) -> Result<Vec<Vec<Span>>, String> {
     Ok(out)
 }
 
-/// The enums lean-calls passes as their constructor index (`u8`) and the ports take as
-/// themselves: an argument rejected as `expected <name>, found u8` (or an integer) is wrapped in
-/// `<path>::from_repr(…)`.
-const REPR_ENUMS: [(&str, &str); 2] = [
-    ("Purity", "lean_types::lean::compiler::lcnf::basic::Purity"),
-    (
-        "Phase",
-        "lean_types::lean::compiler::lcnf::compiler_m::Phase",
-    ),
-];
-
-/// The wrapper path of a primary span's label `expected `X`, found `u8`` (or `found integer`).
-fn repr_wrapper(label: &str) -> Option<&'static str> {
-    let found_int = label.ends_with("found `u8`") || label.ends_with("found integer");
-    REPR_ENUMS
+/// The lean-types enums lean-calls passes as their constructor index (`u8`) and the ports take
+/// as themselves: short name → path (`Purity` → `lean_types::lean::compiler::lcnf::basic::Purity`),
+/// each generated enum with a `from_repr(v: u8)`; a short name two modules share is left out.
+pub fn repr_enums(root: &Path) -> BTreeMap<String, String> {
+    let gen_dir = root.join("crates/lean-types/src/gen");
+    let mut files = vec![];
+    util::walk(&gen_dir, &mut files);
+    files.sort();
+    let mut out: BTreeMap<String, String> = BTreeMap::new();
+    let mut twice = BTreeSet::new();
+    for f in files
         .iter()
-        .find(|(n, _)| found_int && label.starts_with(&format!("expected `{n}`")))
-        .map(|(_, p)| *p)
+        .filter(|f| f.extension().is_some_and(|e| e == "rs"))
+    {
+        let Ok(rel) = f.strip_prefix(&gen_dir) else {
+            continue;
+        };
+        let module = rel
+            .with_extension("")
+            .components()
+            .map(|c| c.as_os_str().to_string_lossy().to_string())
+            .filter(|c| c != "mod")
+            .collect::<Vec<_>>()
+            .join("::");
+        let text = std::fs::read_to_string(f).unwrap_or_default();
+        for (name, path) in repr_enums_of(&module, &text) {
+            if out.insert(name.clone(), path).is_some() {
+                twice.insert(name);
+            }
+        }
+    }
+    for n in twice {
+        out.remove(&n);
+    }
+    out
 }
 
-/// Wraps the byte ranges `(start, end, wrapper)` of `file`'s text, last first.
-fn wrap(file: &Path, mut edits: Vec<(usize, usize, &str)>) -> Result<(), String> {
+/// One generated lean-types file's enums with a `from_repr(v: u8)`: (name, path).
+pub fn repr_enums_of(module: &str, text: &str) -> Vec<(String, String)> {
+    let mut out = vec![];
+    let mut current: Option<String> = None;
+    for line in text.lines() {
+        let t = line.trim();
+        if let Some(rest) = t.strip_prefix("impl ")
+            && let Some(name) = rest.strip_suffix(" {")
+            && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+        {
+            current = Some(name.to_string());
+        } else if t.starts_with("pub fn from_repr(v: u8) -> ")
+            && let Some(name) = current.take()
+        {
+            let path = if module.is_empty() {
+                format!("lean_types::{name}")
+            } else {
+                format!("lean_types::{module}::{name}")
+            };
+            out.push((name, path));
+        }
+    }
+    out
+}
+
+/// The enum path of a primary span's label `expected `X`, found `u8`` (or `found integer`).
+fn repr_wrapper(label: &str, enums: &BTreeMap<String, String>) -> Option<String> {
+    if !(label.ends_with("found `u8`") || label.ends_with("found integer")) {
+        return None;
+    }
+    let name: String = label
+        .strip_prefix("expected `")?
+        .chars()
+        .take_while(|c| *c != '`')
+        .collect();
+    enums.get(&name).cloned()
+}
+
+/// Whether a primary span's label is `expected `u8`, found `X`` for an enum `X` (a rewritten
+/// call returning the enum where its index was used).
+fn repr_index(label: &str, enums: &BTreeMap<String, String>) -> bool {
+    label
+        .strip_prefix("expected `u8`, found `")
+        .and_then(|r| r.strip_suffix('`'))
+        .is_some_and(|n| enums.contains_key(n))
+}
+
+/// A conversion an argument or a value gets.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Wrap {
+    /// `<enum path>::from_repr(…)`: an index where the port takes the enum.
+    FromRepr(String),
+    /// `(… as u8)`: the enum where the index was used.
+    AsU8,
+}
+
+/// Wraps the byte ranges `(start, end, wrap)` of `file`'s text, last first.
+fn wrap(file: &Path, mut edits: Vec<(usize, usize, Wrap)>) -> Result<(), String> {
     let mut text = std::fs::read_to_string(file).map_err(|e| e.to_string())?;
     edits.sort_by(|a, b| b.0.cmp(&a.0));
     edits.dedup_by_key(|e| e.0);
     for (s, e, w) in edits {
         let arg = text[s..e].to_string();
-        text.replace_range(s..e, &format!("{w}::from_repr({arg})"));
+        let new = match w {
+            Wrap::FromRepr(p) => simplified_from_repr(&p, &arg),
+            Wrap::AsU8 => format!("({arg} as u8)"),
+        };
+        text.replace_range(s..e, &new);
     }
     std::fs::write(file, text).map_err(|e| e.to_string())
 }
 
-/// Undoes the `<wrapper>::from_repr(…)` conversions inside the argument list of the call
-/// through `r.to` (before `r` itself is reverted: lean-calls takes the index again).
-fn unwrap_in(r: &Rewrite) -> Result<(), String> {
+/// `<p>::from_repr(<arg>)`, or the constructor itself when `arg` is one of the enum's own
+/// constructors cast to its index (`MetavarKind::Natural as u8` → `MetavarKind::Natural`).
+pub fn simplified_from_repr(p: &str, arg: &str) -> String {
+    let short = p.rsplit("::").next().unwrap_or(p);
+    if let Some(ctor) = arg.trim().strip_suffix(" as u8")
+        && let Some((ty, c)) = ctor.rsplit_once("::")
+        && (ty == short || ty.ends_with(&format!("::{short}")))
+        && !c.is_empty()
+        && c.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '_')
+    {
+        return ctor.to_string();
+    }
+    format!("{p}::from_repr({arg})")
+}
+
+/// Undoes the `<enum>::from_repr(…)` conversions inside the argument list of the call through
+/// `r.to` (before `r` itself is reverted: lean-calls takes the index again).
+fn unwrap_in(r: &Rewrite, enums: &BTreeMap<String, String>) -> Result<(), String> {
     let mut text = std::fs::read_to_string(&r.file).map_err(|e| e.to_string())?;
     let Some((open, mut close)) = call_extent(&text, r.line, &r.to) else {
         return Ok(());
     };
     let mut at = open;
     while at < close {
-        let found = REPR_ENUMS
-            .iter()
-            .filter_map(|(_, w)| {
+        let found = enums
+            .values()
+            .filter_map(|w| {
                 let pat = format!("{w}::from_repr(");
                 text[at..close].find(&pat).map(|p| (at + p, pat.len()))
             })
@@ -705,6 +798,15 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     let mut kept: Vec<Rewrite> = all.clone();
     let mut wrapped = 0usize;
+    let enums = repr_enums(&root);
+    // Whether a span holds a rewritten call (its value is the call's result).
+    let covers = |kept: &[Rewrite], f: &Path, s: usize, e: usize| {
+        let Ok(text) = std::fs::read_to_string(f) else {
+            return false;
+        };
+        text.get(s..e)
+            .is_some_and(|t| kept.iter().any(|r| r.file == f && t.contains(&r.to)))
+    };
     // Whether a span lies in the argument list of a rewritten call.
     let inside = |kept: &[Rewrite], f: &Path, s: usize, e: usize| {
         let Ok(text) = std::fs::read_to_string(f) else {
@@ -720,17 +822,26 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             break;
         }
         // First the arguments to convert, inside rewritten calls.
-        let mut edits: BTreeMap<PathBuf, Vec<(usize, usize, &str)>> = BTreeMap::new();
+        let mut edits: BTreeMap<PathBuf, Vec<(usize, usize, Wrap)>> = BTreeMap::new();
         for spans in &errs {
-            if let Some(p) = spans.iter().find(|s| s.primary)
-                && let Some(w) = repr_wrapper(&p.label)
+            let Some(p) = spans.iter().find(|s| s.primary) else {
+                continue;
+            };
+            let w = if let Some(w) = repr_wrapper(&p.label, &enums)
                 && inside(&kept, &p.file, p.byte_start, p.byte_end)
             {
-                edits
-                    .entry(p.file.clone())
-                    .or_default()
-                    .push((p.byte_start, p.byte_end, w));
-            }
+                Wrap::FromRepr(w)
+            } else if repr_index(&p.label, &enums)
+                && covers(&kept, &p.file, p.byte_start, p.byte_end)
+            {
+                Wrap::AsU8
+            } else {
+                continue;
+            };
+            edits
+                .entry(p.file.clone())
+                .or_default()
+                .push((p.byte_start, p.byte_end, w));
         }
         if !edits.is_empty() {
             for (f, es) in edits {
@@ -786,7 +897,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             ));
         }
         for r in &bad {
-            unwrap_in(r)?;
+            unwrap_in(r, &enums)?;
             apply(r, true)?;
         }
     }
@@ -868,16 +979,40 @@ mod tests {
         assert_eq!(rs.len(), 2, "{rs:?}");
         assert_eq!((rs[0].line, rs[0].to.as_str()), (2, "crate::a::entries::f"));
         assert_eq!((rs[1].line, rs[1].to.as_str()), (6, "dep_crate::b::k"));
-        // A purity passed as its index is converted for the port; other mismatches are not.
+        // An enum passed as its index is converted for the port, and the enum a port returns is
+        // converted back where its index was used; other mismatches are not.
+        let enums: BTreeMap<String, String> = repr_enums_of(
+            "lean::compiler::lcnf::basic",
+            "pub enum Purity {\n    Pure = 0,\n}\n\nimpl Purity {\n    pub fn from_repr(v: u8) -> Purity {\n        todo!()\n    }\n}\n\nimpl Other {\n    pub fn get(&self) -> u8 {\n        0\n    }\n}\n",
+        )
+        .into_iter()
+        .collect();
+        assert_eq!(enums.len(), 1, "{enums:?}");
         assert_eq!(
-            repr_wrapper("expected `Purity`, found `u8`"),
+            repr_wrapper("expected `Purity`, found `u8`", &enums).as_deref(),
             Some("lean_types::lean::compiler::lcnf::basic::Purity")
         );
         assert_eq!(
-            repr_wrapper("expected `Phase`, found integer"),
-            Some("lean_types::lean::compiler::lcnf::compiler_m::Phase")
+            repr_wrapper("expected `Purity`, found integer", &enums).as_deref(),
+            Some("lean_types::lean::compiler::lcnf::basic::Purity")
         );
-        assert_eq!(repr_wrapper("expected `Expr`, found `u8`"), None);
+        assert_eq!(repr_wrapper("expected `Expr`, found `u8`", &enums), None);
+        assert!(repr_index("expected `u8`, found `Purity`", &enums));
+        assert!(!repr_index("expected `u8`, found `Expr`", &enums));
+        // A constructor cast to its index converts back to the constructor itself.
+        let p = "lean_types::lean::metavar_context::MetavarKind";
+        assert_eq!(
+            simplified_from_repr(p, "MetavarKind::Natural as u8"),
+            "MetavarKind::Natural"
+        );
+        assert_eq!(
+            simplified_from_repr(p, "kind"),
+            "lean_types::lean::metavar_context::MetavarKind::from_repr(kind)"
+        );
+        assert_eq!(
+            simplified_from_repr(p, "Other::Natural as u8"),
+            "lean_types::lean::metavar_context::MetavarKind::from_repr(Other::Natural as u8)"
+        );
         // Only a rewritten call's own arguments are converted: not a match arm after it, nor
         // the arguments of a call next to it.
         let text = "let r = match crate::a::f(m, g(pu))? {\n    0 => h(pu),\n    _ => k,\n};\nlet s = crate::a::f::<T>(\n    m,\n    pu,\n);\n";
@@ -942,7 +1077,13 @@ mod tests {
             to: "crate::a::run".to_string(),
             decl: "Lean.A.run".to_string(),
         };
-        unwrap_in(&r).unwrap();
+        let enums: BTreeMap<String, String> = [
+            ("Purity".to_string(), p.to_string()),
+            ("Phase".to_string(), q.to_string()),
+        ]
+        .into_iter()
+        .collect();
+        unwrap_in(&r, &enums).unwrap();
         apply(&r, true).unwrap();
         assert_eq!(
             std::fs::read_to_string(&f).unwrap(),
