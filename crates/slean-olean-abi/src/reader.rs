@@ -105,6 +105,17 @@ pub unsafe fn release(buffer: *mut u8, size: usize, is_mmap: bool) {
 ///
 /// # Safety
 /// `deps` must describe regions that stay loaded as long as the result is used.
+/// Lean's `OLEAN_VERSION` check: v4.37 writes and reads only version 4 (length-prefixed, its `Expr`
+/// hashes); earlier releases version 2 (plain data) and version 3 (`allowClosures`). Region files and
+/// archived regions alike.
+fn known_version(version: u8) -> bool {
+    if slean_version::HAS_OLEAN_V4 {
+        version == 4
+    } else {
+        version == 2 || version == 3
+    }
+}
+
 pub unsafe fn read_file(path: &str, deps: Vec<RegionView>) -> Result<Loaded, String> {
     // A region a `SLEAN_DB` database vouches for (spec 018 FR9): no `stat`, no byte read.
     if let Some(rec) = slean_olean::recorded::get(path)
@@ -147,14 +158,7 @@ pub unsafe fn read_file(path: &str, deps: Vec<RegionView>) -> Result<Loaded, Str
         return Err(format!("failed to read file '{path}', invalid header"));
     }
     let version = header[5];
-    // Lean's `OLEAN_VERSION` check: v4.37 writes and reads only version 4 (length-prefixed, its
-    // `Expr` hashes); earlier releases version 2 (plain data) and version 3 (`allowClosures`).
-    let known = if slean_version::HAS_OLEAN_V4 {
-        version == 4
-    } else {
-        version == 2 || version == 3
-    };
-    if !known || header[6] != crate::FLAGS {
+    if !known_version(version) || header[6] != crate::FLAGS {
         return Err(format!("failed to read file '{path}', incompatible header"));
     }
     let base_addr = u64::from_le_bytes(header[80..88].try_into().unwrap()) as usize;
@@ -265,7 +269,7 @@ unsafe fn from_archive(
         let header = std::slice::from_raw_parts(buffer, size.min(HEADER_SIZE));
         let ok = size >= HEADER_SIZE
             && &header[..5] == b"olean"
-            && (header[5] == 2 || header[5] == 3)
+            && known_version(header[5])
             && header[6] == crate::FLAGS
             && u64::from_le_bytes(header[80..88].try_into().unwrap()) == e.base_addr;
         if !ok {

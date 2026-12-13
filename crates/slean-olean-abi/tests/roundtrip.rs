@@ -199,6 +199,27 @@ fn module_name(lib: &Path, olean: &Path) -> String {
         .replace('/', ".")
 }
 
+/// Panics unless `saved` is `f`'s bytes, naming the first byte that differs.
+fn assert_same_bytes(f: &Path, saved: &[u8]) {
+    let orig = std::fs::read(f).unwrap();
+    if orig == saved {
+        return;
+    }
+    let at = orig
+        .iter()
+        .zip(saved)
+        .position(|(a, b)| a != b)
+        .unwrap_or(orig.len().min(saved.len()));
+    panic!(
+        "{} differs from byte {at} ({} bytes read, {} saved): {:02x?} read, {:02x?} saved",
+        f.display(),
+        orig.len(),
+        saved.len(),
+        &orig[at..orig.len().min(at + 16)],
+        &saved[at..saved.len().min(at + 16)],
+    );
+}
+
 /// spec 017 FR1: a region read and saved back gives the same bytes.
 #[test]
 fn read_and_save_back_byte_for_byte() {
@@ -214,7 +235,7 @@ fn read_and_save_back_byte_for_byte() {
             let roots: Vec<_> = chain.iter().map(|c| c.0).collect();
             let saved = save_chain(&module_name(&lib, &base), &roots, &dir);
             for (f, s) in files.iter().zip(&saved) {
-                assert!(std::fs::read(f).unwrap() == *s, "{} differs", f.display());
+                assert_same_bytes(f, s);
             }
             for (_, region) in chain.into_iter().rev() {
                 io_value(lean_compacted_region_free(region)).unwrap();
@@ -353,7 +374,12 @@ fn fresh_objects_round_trip() {
         ))
         .unwrap();
         lean_dec(handle);
-        assert_eq!(std::fs::read(&f3).unwrap()[5], 3, "format v3");
+        let closures_format = if slean_version::HAS_OLEAN_V4 { 4 } else { 3 };
+        assert_eq!(
+            std::fs::read(&f3).unwrap()[5],
+            closures_format,
+            "format v3 (v4 from v4.37)"
+        );
         let pair = io_value(lean_compacted_region_read(fname3, deps)).unwrap();
         let root = lean_ctor_get(pair, 0);
         assert_eq!(lean_ptr_tag(root), LeanClosure);
