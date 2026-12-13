@@ -81,6 +81,7 @@ pub fn submit(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         return Ok(());
     }
+    pre_submit_checks(&dir, !args.iter().any(|a| a == "--no-check"))?;
     let (ok, out) = git(
         &dir,
         &["push", "-f", "origin", &format!("HEAD:refs/heads/land/{h}")],
@@ -134,6 +135,104 @@ pub fn submit(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     println!("submit: landing gate: {gate}");
     println!("submit: HEAD is on land/{h}; the lander lands it (cargo xtask submit --status)");
+    Ok(())
+}
+
+/// What the repository must never hold (AGENTS.md: no hostnames or internal links), checked in
+/// the lines a submission adds and in its commit messages.
+/// (Spelled in pieces, so that this file's own lines don't hold them.)
+pub const INTERNAL_NEEDLES: &[&str] = &[
+    concat!("dev", "vm"),
+    concat!(".face", "book.com"),
+    concat!("/ho", "me/"),
+    concat!(".internal", "meta.com"),
+];
+
+/// The internal hostnames and paths in a diff's added lines (`git diff -U0`) and in commit
+/// messages, one entry per hit (file, needle and the line).
+fn internal_hits(diff: &str, messages: &str) -> Vec<String> {
+    let mut hits = vec![];
+    let mut file = String::new();
+    for l in diff.lines() {
+        if let Some(f) = l.strip_prefix("+++ b/") {
+            file = f.to_string();
+            continue;
+        }
+        if l.starts_with("+++") || !l.starts_with('+') {
+            continue;
+        }
+        for n in INTERNAL_NEEDLES.iter().filter(|n| l.contains(*n)) {
+            hits.push(format!(
+                "{file}: {n:?} in {:?}",
+                slean_oracle::slean::truncate(l, 120)
+            ));
+        }
+    }
+    for l in messages.lines() {
+        for n in INTERNAL_NEEDLES.iter().filter(|n| l.contains(*n)) {
+            hits.push(format!(
+                "a commit message: {n:?} in {:?}",
+                slean_oracle::slean::truncate(l, 120)
+            ));
+        }
+    }
+    hits
+}
+
+/// spec 004 FR19: what `cargo xtask submit` checks before it pushes, so that what would bounce
+/// at the lander is refused here, in seconds to minutes, instead of 40 minutes later (vjeux, Dec
+/// 13): no internal hostname or path in the added lines or the commit messages, then (unless the
+/// commits change only documentation, the lander's fast lane) the lander's own pre-push checks
+/// against the commits' base on main: fmt, gen-check, build, spec-check, unsafe-report,
+/// byname-check, direct-calls and ports-check. `--no-check` skips those (not the hostname check).
+fn pre_submit_checks(dir: &Path, pre_push: bool) -> Result<(), String> {
+    let _ = git(
+        dir,
+        &[
+            "fetch",
+            "-q",
+            "origin",
+            "+refs/heads/main:refs/remotes/origin/main",
+        ],
+    );
+    let (ok, base) = git(dir, &["merge-base", "HEAD", "origin/main"])?;
+    if !ok {
+        return Err(format!(
+            "submit: HEAD has no common commit with origin/main: {base}"
+        ));
+    }
+    let base = base.trim().to_string();
+    let range = format!("{base}..HEAD");
+    let (_, diff) = git(dir, &["diff", "-U0", "--no-color", &range])?;
+    let (_, messages) = git(dir, &["log", "--format=%B", &range])?;
+    let hits = internal_hits(&diff, &messages);
+    if !hits.is_empty() {
+        return Err(format!(
+            "submit: refused, nothing pushed: the commits hold internal hostnames or paths (AGENTS.md):\n  {}",
+            hits.join("\n  ")
+        ));
+    }
+    if !pre_push {
+        eprintln!("submit: --no-check: no pre-push checks");
+        return Ok(());
+    }
+    let (_, names) = git(dir, &["diff", "--name-only", &range])?;
+    if !names.trim().is_empty() && names.lines().all(is_doc_path) {
+        eprintln!("submit: documentation only: the lander's fast lane, no pre-push checks");
+        return Ok(());
+    }
+    eprintln!("submit: the lander's pre-push checks first (cargo xtask pre-push against {base})");
+    let st = Command::new("cargo")
+        .args(["xtask", "pre-push", "--no-fetch", "--base", &base])
+        .current_dir(dir)
+        .status()
+        .map_err(|e| format!("cargo xtask pre-push: {e}"))?;
+    if !st.success() {
+        return Err(
+            "submit: refused, nothing pushed: the pre-push checks failed (above), as they would at the lander (--no-check skips them)"
+                .into(),
+        );
+    }
     Ok(())
 }
 
@@ -1830,6 +1929,29 @@ fn main_held(dir: &Path) -> Vec<String> {
 
 #[cfg(test)]
 mod main_fault_tests {
+    /// spec 004 FR19: submit refuses internal hostnames and paths in added lines and commit
+    /// messages, not in removed lines or context (positive control: a clean diff passes).
+    #[test]
+    fn submissions_with_internal_hostnames_are_refused() {
+        let host = format!(
+            "{}1234{}",
+            super::INTERNAL_NEEDLES[0],
+            super::INTERNAL_NEEDLES[1]
+        );
+        let home = format!("{}someone/x", super::INTERNAL_NEEDLES[2]);
+        let diff = format!(
+            "diff --git a/perf/x.txt b/perf/x.txt\n--- a/perf/x.txt\n+++ b/perf/x.txt\n@@ -1 +1 @@\n-measured on {host}\n+measured on a quiet box\n"
+        );
+        assert!(super::internal_hits(&diff, "perf: a clean message").is_empty());
+        let added = format!("+++ b/perf/y.txt\n@@ -0,0 +1 @@\n+run at {home}\n");
+        let hits = super::internal_hits(&added, "");
+        assert_eq!(hits.len(), 1, "{hits:?}");
+        assert!(hits[0].starts_with("perf/y.txt: "), "{hits:?}");
+        let hits = super::internal_hits("", &format!("timings from {host}"));
+        assert_eq!(hits.len(), 2, "{hits:?}");
+        assert!(hits.iter().all(|h| h.starts_with("a commit message")));
+    }
+
     /// spec 004 FR19: a failure that isn't a branch's is never named by an empty line: its
     /// signature, else its last non-empty line.
     #[test]

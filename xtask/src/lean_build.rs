@@ -609,16 +609,16 @@ pub fn check_patch_record(dir: &Path) -> Result<(), String> {
     check_patch_record_for(dir, slean_version::LeanMinor::V4_36)
 }
 
-/// spec 004 FR19: whether the Lean build at `build` was made with another lean-patches set than
-/// the patches in `patches` (a tree's `lean-patches/`): the lander then rebuilds Lean before it
-/// regenerates (perf-daemon, Dec 13: a branch adding a declaration through lean-patches/0071
-/// bounced because the lander's build predated the patch).
 /// The record a Lean build made with the patches in `patches` carries ([`PATCH_RECORD`]).
 #[cfg(test)]
 pub(crate) fn patch_record_of(patches: &Path) -> Result<String, String> {
     Ok(patch_record(&read_patch_set(patches)?))
 }
 
+/// spec 004 FR19: whether the Lean build at `build` was made with another lean-patches set than
+/// the patches in `patches` (a tree's `lean-patches/`): the lander then rebuilds Lean before it
+/// regenerates (perf-daemon, Dec 13: a branch adding a declaration through lean-patches/0071
+/// bounced because the lander's build predated the patch).
 pub fn stale_build(build: &Path, patches: &Path) -> bool {
     read_patch_set(patches)
         .map(|set| check_patch_record_against(build, &patch_record(&set)).is_err())
