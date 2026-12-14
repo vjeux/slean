@@ -1315,15 +1315,16 @@ type SmokeStep<'a> = (
 /// and the system's, `HOME` and `TMPDIR` in `work`.
 fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
     let lean = manifest_lean_version(tc);
-    let (home, tmp, elab, proj, projl, projo) = (
+    let (home, tmp, elab, proj, projl, projo, home256) = (
         work.join("home"),
         work.join("tmp"),
         work.join("elab"),
         work.join("proj"),
         work.join("projl"),
         work.join("projo"),
+        work.join("home-256"),
     );
-    for d in [&home, &tmp, &elab, &proj, &projl, &projo] {
+    for d in [&home, &tmp, &elab, &proj, &projl, &projo, &home256] {
         std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
     }
     let w =
@@ -1355,6 +1356,10 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
     let bin = tc.join("bin");
     let path = format!("{}:/usr/bin:/bin", bin.display());
     let exe = proj.join(".lake/build/bin/smoke");
+    let (lean_path, home256_s) = (
+        bin.join("lean").display().to_string(),
+        home256.display().to_string(),
+    );
     let steps: Vec<SmokeStep> = vec![
         (
             "lean --version",
@@ -1363,6 +1368,22 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
             work,
             vec![format!("version {lean},")],
             vec![],
+        ),
+        // A shell's open-file limit on macOS (256, launchd's default) while `lean` fills a cold region
+        // cache with the Lean core: a fill once kept a file open per module and failed with "Too many
+        // open files" (olean/db, Dec 14). A HOME of its own, so that its cache is cold.
+        (
+            "lean Smoke.lean (a cold cache, at most 256 open files)",
+            PathBuf::from("/bin/sh"),
+            vec![
+                "-c",
+                "ulimit -n 256 && exec \"$0\" \"$@\"",
+                &lean_path,
+                "Smoke.lean",
+            ],
+            &elab,
+            vec!["slean smoke: true".into(), "slean smoke 45".into()],
+            vec![("HOME", &home256_s)],
         ),
         (
             "lean Smoke.lean",
