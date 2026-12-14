@@ -4,7 +4,12 @@
 //!
 //! An identity ([`FileId`]: device, inode, size, modification and change times) changes whenever
 //! the file is rewritten or replaced (the change time cannot be set back), so a file whose bytes
-//! changed after its validation is validated again. The record is two files of fixed-size entries
+//! changed after its validation is validated again. An entry is found by the identity without its
+//! change time and records the digest (BLAKE3) of the bytes it vouches for: a hard link made or
+//! removed moves a file's change time without changing a byte (Lake's artifact cache links a
+//! project's artifacts in), and such a file is checked by its digest, not walked ([`known_bytes`]);
+//! a file rewritten in place with its size and modification time restored has other bytes, and
+//! is walked. The record is two files of fixed-size entries
 //! under the user's cache directory (`$XDG_CACHE_HOME/slean` or `~/.cache/slean`): a log each
 //! process appends the identities it validates to and, once the log passes [`LOG_MAX`], a sorted
 //! index it is merged into (`<record>.idx`, at most [`INDEX_MAX`] identities: the oldest merges'
@@ -24,19 +29,29 @@ use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
-/// One entry: the identity's seven words, the policy word, then its 32-byte seal.
-const ENTRY: usize = 8 * 8 + 32;
+/// One entry: the identity's seven words and the policy word, the digest of the file's bytes
+/// ([`NO_DIGEST`]: none taken), then its 32-byte seal.
+const ENTRY: usize = 8 * 8 + 32 + 32;
 /// One entry of the index: an [`ENTRY`] and the merge (epoch) that added it.
 const INDEX_ENTRY: usize = ENTRY + 8;
 /// The index file's first bytes.
-const INDEX_MAGIC: &[u8; 8] = b"SLVIDX01";
+const INDEX_MAGIC: &[u8; 8] = b"SLVIDX02";
 /// Past this size the log is merged into the index.
 const LOG_MAX: u64 = 1 << 20;
-/// The most identities the index keeps (about 54 MB): past it, those of the oldest merges go (the
-/// identities of files rewritten since stay until then).
+/// The most identities the index keeps: past it, those of the oldest merges go (the identities of
+/// files rewritten since stay until then).
 const INDEX_MAX: usize = 1 << 19;
 /// Bumped when validation changes what it checks: a record of an older version is not read.
-const VERSION: u32 = 1;
+/// Version 2: entries are found by the identity without its change time, and carry the digest of
+/// the file's bytes (see [`known_bytes`]).
+const VERSION: u32 = 2;
+/// The version a snapshot's seal is made under (unchanged by the record's).
+const SNAPSHOT_VERSION: u32 = 1;
+/// A snapshot's seal file: its identity's words, then their seal.
+const SNAPSHOT_ENTRY: usize = 8 * 8 + 32;
+/// The digest of an entry recorded without one (a file the compactor wrote, a whole archive): a
+/// moved change time is then walked again.
+pub const NO_DIGEST: [u8; 32] = [0; 32];
 
 type Words = [u64; 8];
 
@@ -53,6 +68,23 @@ fn words(id: &FileId, policy: Policy) -> Words {
         id.ino,
         u64::from(policy.allow_code),
     ]
+}
+
+/// The identity `w` without its change time, by which an entry is found: hard links move a
+/// file's change time without changing a byte (Lake's artifact cache links a project's artifacts
+/// in, toolchain mirrors link a toolchain's: perf-jit, +9.7 G instructions for an import of
+/// Mathlib after a run in another project), so an entry whose change time differs is checked by
+/// its digest ([`known_bytes`]) rather than taken or ignored.
+fn stable(w: &Words) -> Words {
+    let mut s = *w;
+    s[3] = 0;
+    s[4] = 0;
+    s
+}
+
+/// The digest an entry records of a region file's bytes.
+pub fn digest(bytes: &[u8]) -> [u8; 32] {
+    *blake3::hash(bytes).as_bytes()
 }
 
 fn bytes_of(w: &Words) -> [u8; 64] {
@@ -85,21 +117,63 @@ impl Keyed {
         }
     }
 
-    /// The seal of the identity, with the record's version.
-    fn seal(&self, w: &Words) -> [u8; 32] {
+    /// The seal of an entry: the identity and the digest of the file's bytes, with the record's
+    /// version.
+    fn seal(&self, w: &Words, digest: &[u8; 32]) -> [u8; 32] {
         let inner = self
             .inner
             .clone()
             .chain_update(VERSION.to_le_bytes())
+            .chain_update(bytes_of(w))
+            .chain_update(digest)
+            .finalize();
+        self.outer.clone().chain_update(inner).finalize().into()
+    }
+
+    /// The seal of a snapshot's identity ([`seal_snapshot`]).
+    fn seal_identity(&self, w: &Words) -> [u8; 32] {
+        let inner = self
+            .inner
+            .clone()
+            .chain_update(SNAPSHOT_VERSION.to_le_bytes())
             .chain_update(bytes_of(w))
             .finalize();
         self.outer.clone().chain_update(inner).finalize().into()
     }
 }
 
-/// HMAC-SHA256 (RFC 2104) of the identity, with the record's version, under `key`.
-fn seal(key: &[u8; 32], w: &Words) -> [u8; 32] {
-    Keyed::new(key).seal(w)
+/// HMAC-SHA256 (RFC 2104) of an entry (the identity and the digest), with the record's version,
+/// under `key`.
+#[cfg(test)]
+fn seal(key: &[u8; 32], w: &Words, digest: &[u8; 32]) -> [u8; 32] {
+    Keyed::new(key).seal(w, digest)
+}
+
+/// An entry as the log or the index holds it: the identity it was validated at (its change time
+/// included), the digest of the file's bytes then, and its seal.
+#[derive(Clone, Copy)]
+struct Entry {
+    words: Words,
+    digest: [u8; 32],
+    seal: [u8; 32],
+}
+
+impl Entry {
+    fn at(e: &[u8]) -> Entry {
+        Entry {
+            words: words_at(e),
+            digest: e[64..96].try_into().unwrap(),
+            seal: e[96..128].try_into().unwrap(),
+        }
+    }
+
+    fn bytes(&self) -> [u8; ENTRY] {
+        let mut b = [0u8; ENTRY];
+        b[..64].copy_from_slice(&bytes_of(&self.words));
+        b[64..96].copy_from_slice(&self.digest);
+        b[96..].copy_from_slice(&self.seal);
+        b
+    }
 }
 
 /// A constant-time comparison of two seals.
@@ -174,8 +248,9 @@ struct Record {
     key: Option<[u8; 32]>,
     /// The key's HMAC states.
     keyed: Option<Keyed>,
-    /// Entries read from the log, their seals not yet checked.
-    sealed: FxHashMap<Words, [u8; 32]>,
+    /// Entries read from the log, by identity without change time (the last of each), their seals
+    /// not yet checked.
+    sealed: FxHashMap<Words, Entry>,
     /// The index, mapped (its magic, then its sorted entries), its seals not yet checked.
     index: std::sync::Arc<Index>,
     /// Identities checked or noted in this process.
@@ -198,11 +273,8 @@ fn record() -> &'static Mutex<Record> {
             && let Some(bytes) = path.as_ref().and_then(|p| std::fs::read(p).ok())
         {
             for e in bytes.chunks_exact(ENTRY) {
-                let mut w = [0u64; 8];
-                for (i, c) in e[..64].chunks_exact(8).enumerate() {
-                    w[i] = u64::from_le_bytes(c.try_into().unwrap());
-                }
-                sealed.insert(w, e[64..].try_into().unwrap());
+                let e = Entry::at(e);
+                sealed.insert(stable(&e.words), e);
             }
         }
         Mutex::new(Record {
@@ -219,8 +291,31 @@ fn record() -> &'static Mutex<Record> {
 /// Whether the region file of identity `id` was validated before under `policy` or a stricter
 /// one (its entry's seal checks).
 pub fn known(id: &FileId, policy: Policy) -> bool {
-    if policy.allow_code && known(id, Policy::DATA) {
-        return true;
+    lookup(id, policy, None) == Seen::Known
+}
+
+/// What the record says of a region file about to be read.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Seen {
+    /// Validated before: at this identity, or at it but for a change time whose move its bytes
+    /// bridged (they have the digest recorded then; the new change time is recorded). Not walked.
+    Known,
+    /// Validated at this identity but for its change time, and not bridged (other bytes, or no
+    /// digest recorded): walked, and recorded with the digest of its bytes, so that its next move
+    /// (a file a cache links and unlinks) is checked by them.
+    Moved,
+    /// Not validated before: walked, and recorded without a digest (a first walk hashes nothing).
+    New,
+}
+
+/// [`known`], for a region file whose bytes are `bytes` (see [`Seen`]).
+pub fn known_bytes(id: &FileId, policy: Policy, bytes: &[u8]) -> Seen {
+    lookup(id, policy, Some(bytes))
+}
+
+fn lookup(id: &FileId, policy: Policy, bytes: Option<&[u8]>) -> Seen {
+    if policy.allow_code && lookup(id, Policy::DATA, bytes) == Seen::Known {
+        return Seen::Known;
     }
     let w = words(id, policy);
     // Under the lock only what it guards: the process's checked identities, the log's entries,
@@ -229,21 +324,58 @@ pub fn known(id: &FileId, policy: Policy) -> bool {
     let (keyed, logged, index) = {
         let r = record().lock().unwrap();
         if r.known.contains(&w) {
-            return true;
+            return Seen::Known;
         }
         let Some(keyed) = r.keyed.clone() else {
-            return false;
+            return Seen::New;
         };
-        (keyed, r.sealed.get(&w).copied(), r.index.clone())
+        (keyed, r.sealed.get(&stable(&w)).copied(), r.index.clone())
     };
-    let Some(tag) = logged.or_else(|| index_find(&index, &w)) else {
-        return false;
+    let Some(e) = logged.or_else(|| index_find(&index, &stable(&w))) else {
+        return Seen::New;
     };
-    let ok = same(&keyed.seal(&w), &tag);
-    if ok {
-        record().lock().unwrap().known.insert(w);
+    match verdict(&keyed, &e, &w, bytes) {
+        Verdict::Known => {
+            record().lock().unwrap().known.insert(w);
+            Seen::Known
+        }
+        Verdict::Moved => {
+            note(id, policy, &e.digest);
+            Seen::Known
+        }
+        Verdict::Churned => Seen::Moved,
+        Verdict::Unknown => Seen::New,
     }
-    ok
+}
+
+/// What an entry found for the identity `w` says of it.
+#[derive(Debug, PartialEq, Eq)]
+enum Verdict {
+    /// Validated at this very identity.
+    Known,
+    /// Validated at this identity but for its change time, and the bytes have the digest recorded
+    /// then: the same file, linked or unlinked since (its new change time to be recorded).
+    Moved,
+    /// Validated at this identity but for its change time, and not bridged: other bytes, no
+    /// recorded digest, or no bytes to check.
+    Churned,
+    /// Not vouched for: a seal that does not check.
+    Unknown,
+}
+
+/// [`Verdict`] of the entry `e` (found by `w`'s identity without change time) for `w`, whose bytes
+/// are `bytes` when given.
+fn verdict(keyed: &Keyed, e: &Entry, w: &Words, bytes: Option<&[u8]>) -> Verdict {
+    if stable(&e.words) != stable(w) || !same(&keyed.seal(&e.words, &e.digest), &e.seal) {
+        return Verdict::Unknown;
+    }
+    if e.words == *w {
+        return Verdict::Known;
+    }
+    match bytes {
+        Some(b) if e.digest != NO_DIGEST && same(&digest(b), &e.digest) => Verdict::Moved,
+        _ => Verdict::Churned,
+    }
 }
 
 /// Records the file `path` the compactor just wrote as validated (its own output, spec 038 DEC-2's
@@ -260,17 +392,18 @@ pub fn note_written(path: &Path) {
         && let Some(whole) = a.whole()
     {
         // Its regions together, under the archive's identity ([`slean_olean::archive::Entry::whole`]).
-        note(&whole, Policy::DATA);
+        note(&whole, Policy::DATA, &NO_DIGEST);
         return;
     }
     if let Some(id) = FileId::of_path(path.as_os_str().as_bytes()) {
-        note(&id, Policy::DATA);
+        note(&id, Policy::DATA, &NO_DIGEST);
     }
 }
 
-/// Records that the region file of identity `id` validated (best effort: a record that cannot be
-/// written only means the file is walked again next time).
-pub fn note(id: &FileId, policy: Policy) {
+/// Records that the region file of identity `id`, whose bytes have the digest `digest` ([`digest`];
+/// [`NO_DIGEST`] when none was taken), validated (best effort: a record that cannot be written
+/// only means the file is walked again next time).
+pub fn note(id: &FileId, policy: Policy, digest: &[u8; 32]) {
     let w = words(id, policy);
     let mut r = record().lock().unwrap();
     if !r.known.insert(w) {
@@ -280,9 +413,12 @@ pub fn note(id: &FileId, policy: Policy) {
         return;
     };
     drop(r);
-    let mut entry = Vec::with_capacity(ENTRY);
-    entry.extend_from_slice(&bytes_of(&w));
-    entry.extend_from_slice(&keyed.seal(&w));
+    let entry = Entry {
+        words: w,
+        digest: *digest,
+        seal: keyed.seal(&w, digest),
+    }
+    .bytes();
     if let Some(dir) = path.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
@@ -367,18 +503,18 @@ fn words_at(e: &[u8]) -> Words {
     w
 }
 
-/// The seal the index `index` (as [`read_index`] gives it) holds for `w`: a binary search of its
-/// entries, sorted by identity.
-fn index_find(index: &[u8], w: &Words) -> Option<[u8; 32]> {
+/// The entry the index `index` (as [`read_index`] gives it) holds for the identity `s` without its
+/// change time ([`stable`]): a binary search of its entries, sorted by that identity.
+fn index_find(index: &[u8], s: &Words) -> Option<Entry> {
     let entries = index.get(INDEX_MAGIC.len()..)?;
     let (mut lo, mut hi) = (0, entries.len() / INDEX_ENTRY);
     while lo < hi {
         let mid = (lo + hi) / 2;
         let e = &entries[mid * INDEX_ENTRY..(mid + 1) * INDEX_ENTRY];
-        match words_at(e).cmp(w) {
+        match stable(&words_at(e)).cmp(s) {
             std::cmp::Ordering::Less => lo = mid + 1,
             std::cmp::Ordering::Greater => hi = mid,
-            std::cmp::Ordering::Equal => return Some(e[64..96].try_into().unwrap()),
+            std::cmp::Ordering::Equal => return Some(Entry::at(e)),
         }
     }
     None
@@ -505,23 +641,27 @@ fn finish_merge(p: Pending, max: usize) -> std::io::Result<()> {
         for l in &logs {
             log_data.push(std::fs::read(l)?);
         }
-        let mut all: Vec<(Words, [u8; 32], u64)> = Vec::new();
+        // Each entry with its merge (epoch) and its place (a later entry of a log, a change time
+        // recorded after its file was linked, is the newer).
+        let mut all: Vec<(Words, Entry, u64, usize)> = Vec::new();
         let mut newest = 0u64;
         if let Some(entries) = old.get(INDEX_MAGIC.len()..) {
             for e in entries.chunks_exact(INDEX_ENTRY) {
-                let epoch = u64::from_le_bytes(e[96..104].try_into().unwrap());
+                let epoch = u64::from_le_bytes(e[ENTRY..INDEX_ENTRY].try_into().unwrap());
                 newest = newest.max(epoch);
-                all.push((words_at(e), e[64..96].try_into().unwrap(), epoch));
+                let e = Entry::at(e);
+                all.push((stable(&e.words), e, epoch, all.len()));
             }
         }
         // Each log on its own: one cut short by its process ends in part of an entry.
         for bytes in &log_data {
             for e in bytes.chunks_exact(ENTRY) {
-                all.push((words_at(e), e[64..96].try_into().unwrap(), newest + 1));
+                let e = Entry::at(e);
+                all.push((stable(&e.words), e, newest + 1, all.len()));
             }
         }
-        // One entry per identity, the newest.
-        all.sort_by(|a, b| a.0.cmp(&b.0).then(b.2.cmp(&a.2)));
+        // One entry per identity (without its change time), the newest.
+        all.sort_by(|a, b| a.0.cmp(&b.0).then(b.2.cmp(&a.2)).then(b.3.cmp(&a.3)));
         all.dedup_by(|later, kept| later.0 == kept.0);
         if all.len() > max {
             all.sort_by(|a, b| b.2.cmp(&a.2));
@@ -530,9 +670,8 @@ fn finish_merge(p: Pending, max: usize) -> std::io::Result<()> {
         }
         let mut out = Vec::with_capacity(INDEX_MAGIC.len() + all.len() * INDEX_ENTRY);
         out.extend_from_slice(INDEX_MAGIC);
-        for (w, s, epoch) in &all {
-            out.extend_from_slice(&bytes_of(w));
-            out.extend_from_slice(s);
+        for (_, e, epoch, _) in &all {
+            out.extend_from_slice(&e.bytes());
             out.extend_from_slice(&epoch.to_le_bytes());
         }
         let tmp = with_suffix(index, &format!(".tmp.{}", std::process::id()));
@@ -570,9 +709,9 @@ pub fn seal_snapshot(path: &str) {
         return;
     };
     let w = words(&id, Policy::IMAGE);
-    let mut entry = Vec::with_capacity(ENTRY);
+    let mut entry = Vec::with_capacity(SNAPSHOT_ENTRY);
     entry.extend_from_slice(&bytes_of(&w));
-    entry.extend_from_slice(&seal(&key, &w));
+    entry.extend_from_slice(&Keyed::new(&key).seal_identity(&w));
     let _ = std::fs::write(seal_path(path), entry);
 }
 
@@ -586,9 +725,12 @@ pub fn snapshot_sealed(path: &str, id: &FileId) -> bool {
         return false;
     };
     let w = words(id, Policy::IMAGE);
-    e.len() == ENTRY
+    e.len() == SNAPSHOT_ENTRY
         && e[..64] == bytes_of(&w)
-        && same(&seal(&key, &w), e[64..].try_into().unwrap())
+        && same(
+            &Keyed::new(&key).seal_identity(&w),
+            e[64..].try_into().unwrap(),
+        )
 }
 
 #[cfg(test)]
@@ -607,6 +749,91 @@ mod tests {
         }
     }
 
+    /// The bytes of an entry for `w` without a digest, sealed under `key`.
+    fn entry_of(key: &[u8; 32], w: &Words) -> [u8; ENTRY] {
+        Entry {
+            words: *w,
+            digest: NO_DIGEST,
+            seal: seal(key, w, &NO_DIGEST),
+        }
+        .bytes()
+    }
+
+    /// spec 017 FR22: an entry is found by its identity without the change time; at the same
+    /// identity it is known; with the change time alone moved (a hard link made or removed), it
+    /// stands for the file only when the bytes given have the digest it recorded (other bytes, an
+    /// entry recorded without a digest, or no bytes to check: walked); a seal that does not check
+    /// vouches for nothing; and a merge keeps the newest entry of an identity, the change time a
+    /// later process recorded.
+    #[test]
+    fn moved_change_times_are_checked_by_the_bytes_digest() {
+        let key = [4u8; 32];
+        let keyed = Keyed::new(&key);
+        let (bytes, other) = (b"the region's bytes".as_slice(), b"other bytes".as_slice());
+        let w = words(&id(), Policy::DATA);
+        let e = Entry {
+            words: w,
+            digest: digest(bytes),
+            seal: keyed.seal(&w, &digest(bytes)),
+        };
+        let mut linked = id();
+        linked.ctime += 7;
+        let moved = words(&linked, Policy::DATA);
+        assert_eq!(stable(&moved), stable(&w));
+        assert_eq!(verdict(&keyed, &e, &w, None), Verdict::Known);
+        assert_eq!(verdict(&keyed, &e, &moved, Some(bytes)), Verdict::Moved);
+        assert_eq!(verdict(&keyed, &e, &moved, Some(other)), Verdict::Churned);
+        assert_eq!(verdict(&keyed, &e, &moved, None), Verdict::Churned);
+        let undigested = Entry {
+            digest: NO_DIGEST,
+            seal: keyed.seal(&w, &NO_DIGEST),
+            ..e
+        };
+        assert_eq!(verdict(&keyed, &undigested, &w, None), Verdict::Known);
+        assert_eq!(
+            verdict(&keyed, &undigested, &moved, Some(bytes)),
+            Verdict::Churned
+        );
+        // Another key's seal, or another digest under this one: nothing.
+        let forged = Entry {
+            seal: Keyed::new(&[5u8; 32]).seal(&w, &e.digest),
+            ..e
+        };
+        assert_eq!(verdict(&keyed, &forged, &w, None), Verdict::Unknown);
+        let swapped = Entry {
+            digest: digest(other),
+            ..e
+        };
+        assert_eq!(
+            verdict(&keyed, &swapped, &moved, Some(other)),
+            Verdict::Unknown
+        );
+        // A rewrite in place (other size or modification time) is another identity.
+        let mut rewritten = id();
+        rewritten.mtime_ns += 1;
+        assert_ne!(stable(&words(&rewritten, Policy::DATA)), stable(&w));
+        // Merged, the change time recorded last stands for the identity.
+        let dir = std::env::temp_dir().join(format!("slean-valid-moved-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (log, idx) = (dir.join("rec"), dir.join("rec.idx"));
+        let later = Entry {
+            words: moved,
+            seal: keyed.seal(&moved, &e.digest),
+            ..e
+        };
+        let mut b = e.bytes().to_vec();
+        b.extend_from_slice(&later.bytes());
+        std::fs::write(&log, b).unwrap();
+        merge(&log, &idx, 1000).unwrap();
+        let index = read_index(&idx);
+        assert_eq!((index.len() - INDEX_MAGIC.len()) / INDEX_ENTRY, 1);
+        let found = index_find(&index, &stable(&w)).unwrap();
+        assert_eq!(found.words, moved);
+        assert_eq!(verdict(&keyed, &found, &moved, None), Verdict::Known);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
     /// spec 017 FR22: a seal from the key's precomputed HMAC states is the HMAC-SHA256 of the
     /// identity (RFC 2104: SHA-256 of the outer padded key and the SHA-256 of the inner padded key
     /// and the message), so records sealed before stay valid; the states are reused across seals.
@@ -614,22 +841,30 @@ mod tests {
     fn keyed_seals_are_hmac_sha256() {
         let key: [u8; 32] = std::array::from_fn(|i| (i * 7 + 3) as u8);
         let keyed = Keyed::new(&key);
-        for w in [words(&id(), Policy::DATA), words(&id(), Policy::IMAGE)] {
+        let d = [7u8; 32];
+        let hmac = |msg: &[&[u8]]| -> [u8; 32] {
             let mut ipad = [0x36u8; 64];
             let mut opad = [0x5cu8; 64];
             for (i, k) in key.iter().enumerate() {
                 ipad[i] ^= k;
                 opad[i] ^= k;
             }
-            let mut msg = ipad.to_vec();
-            msg.extend_from_slice(&VERSION.to_le_bytes());
-            msg.extend_from_slice(&bytes_of(&w));
+            let mut inner = ipad.to_vec();
+            for m in msg {
+                inner.extend_from_slice(m);
+            }
             let mut outer = opad.to_vec();
-            outer.extend_from_slice(&Sha256::digest(&msg));
-            let expected: [u8; 32] = Sha256::digest(&outer).into();
-            assert_eq!(keyed.seal(&w), expected);
-            assert_eq!(keyed.seal(&w), expected, "the states are not consumed");
-            assert_eq!(seal(&key, &w), expected);
+            outer.extend_from_slice(&Sha256::digest(&inner));
+            Sha256::digest(&outer).into()
+        };
+        for w in [words(&id(), Policy::DATA), words(&id(), Policy::IMAGE)] {
+            let expected = hmac(&[&VERSION.to_le_bytes(), &bytes_of(&w), &d]);
+            assert_eq!(keyed.seal(&w, &d), expected);
+            assert_eq!(keyed.seal(&w, &d), expected, "the states are not consumed");
+            assert_eq!(seal(&key, &w, &d), expected);
+            // A snapshot's seal: its identity alone, under the snapshot version.
+            let snapshot = hmac(&[&SNAPSHOT_VERSION.to_le_bytes(), &bytes_of(&w)]);
+            assert_eq!(keyed.seal_identity(&w), snapshot);
         }
     }
 
@@ -639,16 +874,21 @@ mod tests {
     fn seals_depend_on_the_key_and_every_field() {
         let k1 = [1u8; 32];
         let k2 = [2u8; 32];
+        let (d, d2) = ([1u8; 32], [2u8; 32]);
         let a = words(&id(), Policy::DATA);
         let mut b = id();
         b.ctime_ns += 1;
-        assert!(!same(&seal(&k1, &a), &seal(&k2, &a)));
-        assert!(!same(&seal(&k1, &a), &seal(&k1, &words(&b, Policy::DATA))));
+        assert!(!same(&seal(&k1, &a, &d), &seal(&k2, &a, &d)));
         assert!(!same(
-            &seal(&k1, &a),
-            &seal(&k1, &words(&id(), Policy::IMAGE))
+            &seal(&k1, &a, &d),
+            &seal(&k1, &words(&b, Policy::DATA), &d)
         ));
-        assert!(same(&seal(&k1, &a), &seal(&k1, &a)));
+        assert!(!same(
+            &seal(&k1, &a, &d),
+            &seal(&k1, &words(&id(), Policy::IMAGE), &d)
+        ));
+        assert!(!same(&seal(&k1, &a, &d), &seal(&k1, &a, &d2)));
+        assert!(same(&seal(&k1, &a, &d), &seal(&k1, &a, &d)));
     }
 
     /// spec 017 FR22: the log merges into a sorted index (one entry per identity, the newest; the log
@@ -667,8 +907,13 @@ mod tests {
             let mut x = id();
             x.ino = 2000 + i;
             let w = words(&x, Policy::DATA);
-            let mut b = bytes_of(&w).to_vec();
-            b.extend_from_slice(&seal(&[3u8; 32], &w));
+            let b = Entry {
+                words: w,
+                digest: NO_DIGEST,
+                seal: seal(&[3u8; 32], &w, &NO_DIGEST),
+            }
+            .bytes()
+            .to_vec();
             (w, b)
         };
         let (w0, b0) = entry(0);
@@ -688,7 +933,7 @@ mod tests {
         std::fs::write(&lock, format!("{} 4000000000\n", boot_id())).unwrap();
         merge(&log, &idx, 1000).unwrap();
         assert!(!log.exists() && !lock.exists());
-        assert!(index_find(&read_index(&idx), &w0).is_some());
+        assert!(index_find(&read_index(&idx), &stable(&w0)).is_some());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -709,8 +954,7 @@ mod tests {
         let write = |path: &Path, ws: &[Words], cut: usize| {
             let mut b = Vec::new();
             for w in ws {
-                b.extend_from_slice(&bytes_of(w));
-                b.extend_from_slice(&seal(&key, w));
+                b.extend_from_slice(&entry_of(&key, w));
             }
             b.truncate(b.len() - cut);
             std::fs::write(path, b).unwrap();
@@ -726,9 +970,10 @@ mod tests {
         let index = read_index(&idx);
         assert_eq!((index.len() - INDEX_MAGIC.len()) / INDEX_ENTRY, 24);
         for w in mine.iter().chain(&orphan).chain(&cut_short[..4]) {
-            assert!(same(&index_find(&index, w).unwrap(), &seal(&key, w)));
+            let e = index_find(&index, &stable(w)).unwrap();
+            assert!(same(&e.seal, &seal(&key, w, &NO_DIGEST)));
         }
-        assert!(index_find(&index, &cut_short[4]).is_none());
+        assert!(index_find(&index, &stable(&cut_short[4])).is_none());
         let left: Vec<_> = std::fs::read_dir(&dir)
             .unwrap()
             .flatten()
@@ -740,7 +985,10 @@ mod tests {
         write(&dir.join("rec.merging.4000003"), &late, 0);
         merge(&log, &idx, 1000).unwrap();
         let index = read_index(&idx);
-        assert!(late.iter().all(|w| index_find(&index, w).is_some()));
+        assert!(
+            late.iter()
+                .all(|w| index_find(&index, &stable(w)).is_some())
+        );
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -766,8 +1014,7 @@ mod tests {
                 .open(&log)
                 .unwrap();
             for w in ws {
-                f.write_all(&bytes_of(w)).unwrap();
-                f.write_all(&seal(&key, w)).unwrap();
+                f.write_all(&entry_of(&key, w)).unwrap();
             }
         };
         let count = |index: &[u8]| (index.len() - INDEX_MAGIC.len()) / INDEX_ENTRY;
@@ -779,9 +1026,10 @@ mod tests {
         let index = read_index(&idx);
         assert_eq!(count(&index), 50);
         for w in &first {
-            assert!(same(&index_find(&index, w).unwrap(), &seal(&key, w)));
+            let e = index_find(&index, &stable(w)).unwrap();
+            assert!(same(&e.seal, &seal(&key, w, &NO_DIGEST)));
         }
-        assert!(index_find(&index, &ident(1000)).is_none());
+        assert!(index_find(&index, &stable(&ident(1000))).is_none());
         // Seen again, an identity counts once, under the newer merge; past the cap of 60, 20 of the
         // first merge's other 40 go.
         let second: Vec<Words> = (40..80).map(ident).collect();
@@ -789,16 +1037,20 @@ mod tests {
         merge(&log, &idx, 60).unwrap();
         let index = read_index(&idx);
         assert_eq!(count(&index), 60);
-        assert!(second.iter().all(|w| index_find(&index, w).is_some()));
+        assert!(
+            second
+                .iter()
+                .all(|w| index_find(&index, &stable(w)).is_some())
+        );
         assert_eq!(
             (0..40)
-                .filter(|&i| index_find(&index, &ident(i)).is_some())
+                .filter(|&i| index_find(&index, &stable(&ident(i))).is_some())
                 .count(),
             20
         );
         let ws: Vec<Words> = index[INDEX_MAGIC.len()..]
             .chunks_exact(INDEX_ENTRY)
-            .map(words_at)
+            .map(|e| stable(&words_at(e)))
             .collect();
         assert!(ws.windows(2).all(|p| p[0] < p[1]));
         // The lock taken: the log stays.

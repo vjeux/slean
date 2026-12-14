@@ -445,7 +445,13 @@ pub fn parts_validate(parts: &[&str]) -> Result<(), String> {
         let starts = validate(&bytes[HEADER_SIZE..], base, &views, Policy::DATA)
             .map_err(|r| format!("failed to read '{path}': {REFUSED}: {r}"))?;
         if let Some(i) = id {
-            crate::valid_cache::note(i, Policy::DATA);
+            // With the digest of the bytes only when the change time moved since the last
+            // validation (see `finish`).
+            let d = match crate::valid_cache::known_bytes(i, Policy::DATA, &bytes) {
+                crate::valid_cache::Seen::Moved => crate::valid_cache::digest(&bytes),
+                _ => crate::valid_cache::NO_DIGEST,
+            };
+            crate::valid_cache::note(i, Policy::DATA, &d);
         }
         deps.push((
             base,
@@ -677,10 +683,13 @@ unsafe fn finish(
     let data_base = (base_addr + data_off) as u64;
     // A file validated in an earlier process (unchanged since: its identity is the same) is not
     // walked again, and needs nothing of its dependencies.
-    let cached = !policy.allow_code
-        && id
-            .as_ref()
-            .is_some_and(|i| crate::valid_cache::known(i, Policy::DATA));
+    // One whose change time alone moved (a hard link made or removed) and whose bytes have the
+    // digest recorded with it is not walked either.
+    let seen = match &id {
+        Some(i) if !policy.allow_code => crate::valid_cache::known_bytes(i, Policy::DATA, bytes),
+        _ => crate::valid_cache::Seen::New,
+    };
+    let cached = seen == crate::valid_cache::Seen::Known;
     let starts = if policy.allow_code {
         // A heap image: slean-image authenticates it before reading it (spec 003 FR14's image
         // gap, runtime's), and no region is read with an image as a dependency.
@@ -702,6 +711,16 @@ unsafe fn finish(
             Err(r) => return fail(format!("{REFUSED}: {r}")),
         }
     };
+    // Recorded once walked: with the digest of the bytes when the file's change time moved since
+    // it was last validated (taken before the reader relocates them, a region mapped away from
+    // its base address), so that its next move is checked by them; a first walk hashes nothing.
+    let walked = (!cached && policy == Policy::DATA && id.is_some()).then(|| {
+        if seen == crate::valid_cache::Seen::Moved {
+            crate::valid_cache::digest(bytes)
+        } else {
+            crate::valid_cache::NO_DIGEST
+        }
+    });
     let mut r = Reader {
         size: data_sz,
         // SAFETY: in bounds (checked above).
@@ -722,11 +741,8 @@ unsafe fn finish(
                     starts,
                 },
             );
-            if !cached
-                && policy == Policy::DATA
-                && let Some(i) = &id
-            {
-                crate::valid_cache::note(i, policy);
+            if let (Some(d), Some(i)) = (&walked, &id) {
+                crate::valid_cache::note(i, policy, d);
             }
             Ok(Loaded {
                 root,
