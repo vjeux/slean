@@ -2117,7 +2117,10 @@ impl Probe {
                     });
                     if let Some(ty) = ty {
                         if !matches!(
-                            slean_meta::infer_type::is_prop(m.inner_mut(), &ty),
+                            slean_record::unrecorded(|| slean_meta::infer_type::is_prop(
+                                m.inner_mut(),
+                                &ty
+                            )),
                             Ok(true)
                         ) {
                             let core = m.inner_mut().inner_mut();
