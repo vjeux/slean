@@ -24,7 +24,9 @@ pub const USAGE: &str = "  lake-slean-check [--slean BIN]
       them built (a no-op, `--no-build`), and a module's artifact archive (`:ltar`) must hold its
       `.slean` and restore it; traces in Lake's old format (the dependency hash, a number) must be
       accepted with `--no-build`, and a postponed module's IR (`compiler.postponeCompile`) must be
-      `leanir`'s files beside its `.slean`, from which an importer's `leanir` reads it. BIN is a
+      `leanir`'s files beside its `.slean`, from which an importer's `leanir` reads it; and an
+      import's public change must rebuild its importer, an executable then running the new code
+      (Lake's tests/lake/tests/rebuild). BIN is a
       slean toolchain's lake (default
       target/slean-toolchain/bin/lake).
 ";
@@ -446,6 +448,56 @@ pub fn run(args: &Args) -> Result<(), String> {
         format!(
             "update:\n{}{}\nbuild (A.slean, A.ir.sig, A.ir and no A.olean: {laid_out}):\n{}{}",
             pu.out, pu.err, p1.out, p1.err
+        ),
+    );
+    // 12. An importer is built again when its import's public part changes, and the executable
+    // linked from it runs the new code (Lake's tests/lake/tests/rebuild, through Lake's own build:
+    // the workspace has an executable). Right after a module's build its trace on disk is the
+    // previous build's, which must not give the new `.slean`'s part hashes.
+    let rb_ws = scratch.join("rebuild");
+    let rb_write = |rel: &str, text: &str| -> Result<(), String> {
+        let f = rb_ws.join(rel);
+        std::fs::create_dir_all(f.parent().unwrap_or(&rb_ws)).map_err(|e| e.to_string())?;
+        std::fs::write(&f, text).map_err(|e| format!("{}: {e}", f.display()))
+    };
+    rb_write(
+        "lakefile.toml",
+        "name = \"foo\"\ndefaultTargets = [\"foo\"]\n\n[[lean_lib]]\nname = \"Foo\"\n\n[[lean_exe]]\nname = \"foo\"\nroot = \"Main\"\n",
+    )?;
+    rb_write("Foo/Test.lean", "def a := \"a\"\n")?;
+    rb_write("Foo.lean", "import Foo.Test def hello := a\n")?;
+    rb_write(
+        "Main.lean",
+        "import Foo\n\ndef main : IO Unit :=\n  IO.println s!\"Hello, {hello}!\"\n",
+    )?;
+    let exe = rb_ws.join(".lake/build/bin/foo");
+    let run_exe = || -> String {
+        Command::new(&exe)
+            .output()
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+            .unwrap_or_default()
+    };
+    let r1 = run_in(&rb_ws, &lake, &["build"], &native_env)?;
+    let first = run_exe();
+    rb_write("Foo/Test.lean", "def b := \"b\"\n")?;
+    rb_write("Foo.lean", "import Foo.Test def hello := b\n")?;
+    let r2 = run_in(&rb_ws, &lake, &["build", "Foo"], &native_env)?;
+    let r3 = run_in(&rb_ws, &lake, &["build"], &native_env)?;
+    let second = run_exe();
+    let native = rb_ws.join(".lake/build/lib/lean/Foo.slean").is_file()
+        && !rb_ws.join(".lake/build/lib/lean/Foo.olean").exists();
+    step(
+        12,
+        "an import's public change rebuilds its importer",
+        r1.code == 0
+            && r2.code == 0
+            && r3.code == 0
+            && native
+            && first == "Hello, a!"
+            && second == "Hello, b!",
+        format!(
+            "runs: {first:?} then {second:?} (native: {native})\nfirst build:\n{}{}\nlake build Foo:\n{}{}\nlake build:\n{}{}",
+            r1.out, r1.err, r2.out, r2.err, r3.out, r3.err
         ),
     );
     if failures.is_empty() {

@@ -96,7 +96,7 @@ pub fn part_hashes(
     trace_file: &Path,
     rehash: bool,
 ) -> Result<HashMap<String, Hash>, String> {
-    if !rehash && let Some(p) = recorded_part_hashes(trace_file, id) {
+    if !rehash && let Some(p) = recorded_part_hashes(trace_file, id, matches!(held, Held::Own(_))) {
         return Ok(p);
     }
     if let Some(t) = slean_db::native::part_hashes(held, name) {
@@ -122,15 +122,23 @@ pub fn part_hashes(
 }
 
 /// The hashes of a natively held module's parts as a trace file records them (its outputs
-/// descriptor: `o`, `rs`, `r`, by suffix), when it records them for the module `id` (`s`; a
-/// trace without `s`, as a CDN install writes it, is taken as it is: its inputs matched).
-pub fn recorded_part_hashes(trace_file: &Path, id: &[u8; 16]) -> Option<HashMap<String, Hash>> {
+/// descriptor: `o`, `rs`, `r`, by suffix), when it records them for the module `id` (`s`). A trace
+/// without `s` is taken as it is only for a module a package's store holds (`own` false: a CDN
+/// install writes the store and the traces together); a module's own `.slean` is written by a
+/// build, and right after one the trace on disk is the previous build's (Lake writes the new trace
+/// after computing the new artifacts), whose hashes are the old file's (Lake's
+/// tests/lake/tests/rebuild: the importer was replayed with its import's old hash).
+pub fn recorded_part_hashes(
+    trace_file: &Path,
+    id: &[u8; 16],
+    own: bool,
+) -> Option<HashMap<String, Hash>> {
     let tf = TraceFile::read(trace_file).ok()??.ok()?;
     let o = tf.outputs?;
-    if let Some(s) = o.get("s")
-        && s.as_str()? != format!("{}.slean", hex_id(id))
-    {
-        return None;
+    match o.get("s") {
+        Some(s) if s.as_str()? != format!("{}.slean", hex_id(id)) => return None,
+        None if own => return None,
+        _ => {}
     }
     let mut out = HashMap::new();
     let mut add = |v: &serde_json::Value| -> Option<()> {
@@ -182,8 +190,9 @@ mod tests {
     }
 
     /// spec 038 FR2: a natively held module's part hashes come from its trace's outputs descriptor
-    /// when the trace names its content id (or names none, as a CDN install's does), and not when
-    /// it names another.
+    /// when the trace names its content id (or names none, as a CDN install's does, for a module a
+    /// store holds), and not when it names another, nor when it names none for a module's own
+    /// `.slean` (after a build, the trace on disk is the previous build's).
     #[test]
     fn part_hashes_are_read_from_traces_naming_the_module() {
         let dir = std::env::temp_dir().join(format!("slean-parts-{}", std::process::id()));
@@ -205,17 +214,21 @@ mod tests {
             std::fs::write(&f, t.to_string()).unwrap();
         };
         write(Some(&format!("{}.slean", hex_id(&id))));
-        let p = recorded_part_hashes(&f, &id).expect("recorded");
+        let p = recorded_part_hashes(&f, &id, true).expect("recorded");
         assert_eq!(p.len(), 5);
         assert_eq!(
             p[".olean.private"],
             Hash::from_hex("0000000000000003").unwrap()
         );
         assert_eq!(p[".ir"], Hash::from_hex("0000000000000005").unwrap());
+        // A trace without the content id: a CDN install's, taken for a module a store holds, not
+        // for a module's own `.slean` (Lake's tests/lake/tests/rebuild: the previous build's trace).
         write(None);
-        assert!(recorded_part_hashes(&f, &id).is_some());
+        assert!(recorded_part_hashes(&f, &id, false).is_some());
+        assert!(recorded_part_hashes(&f, &id, true).is_none());
         write(Some(&format!("{}.slean", hex_id(&[8u8; 16]))));
-        assert!(recorded_part_hashes(&f, &id).is_none());
+        assert!(recorded_part_hashes(&f, &id, true).is_none());
+        assert!(recorded_part_hashes(&f, &id, false).is_none());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
