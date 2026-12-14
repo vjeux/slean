@@ -1,0 +1,9 @@
+# Local build products, evidence and downloaded tools are never book source.
+.book-qa/
+book-site/
+book-site-qa/
+book-tools/.build/
+**/target/
+**/node_modules/
+*.tmp
+.DS_Store
