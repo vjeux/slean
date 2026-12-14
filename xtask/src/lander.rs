@@ -312,7 +312,7 @@ fn ready(dir: &Path) -> Result<Vec<Branch>, String> {
         let (holder, tip) = (f[0].to_string(), f[1].to_string());
         let landed = git(dir, &["merge-base", "--is-ancestor", &tip, "origin/main"])?.0;
         if landed {
-            delete_land(dir, &holder, &tip);
+            self::landed(dir, &holder, &tip);
             continue;
         }
         out.push(Branch {
@@ -335,6 +335,42 @@ fn delete_land(dir: &Path, holder: &str, tip: &str) {
             &format!(":refs/heads/land/{holder}"),
         ],
     );
+}
+
+/// spec 004 FR16: a landed holder's records go with its branch, so finished submissions leave no
+/// branches behind (the coordinator, Dec 14: 93 `gate/*` and 10 `bounced/*` had piled up on origin):
+/// `gate/<holder>` only while it is still the one this round fetched (a resubmission's new verdict
+/// stays), and `bounced/<holder>`, an earlier bounce's.
+fn delete_records(dir: &Path, holder: &str) {
+    if let Ok((true, sha)) = git(
+        dir,
+        &[
+            "rev-parse",
+            "--verify",
+            "-q",
+            &format!("refs/remotes/origin/gate/{holder}"),
+        ],
+    ) {
+        let _ = git(
+            dir,
+            &[
+                "push",
+                &format!("--force-with-lease=refs/heads/gate/{holder}:{}", sha.trim()),
+                "origin",
+                &format!(":refs/heads/gate/{holder}"),
+            ],
+        );
+    }
+    let _ = git(
+        dir,
+        &["push", "origin", &format!(":refs/heads/bounced/{holder}")],
+    );
+}
+
+/// A holder whose branch is on main: its branch and its records go.
+fn landed(dir: &Path, holder: &str, tip: &str) {
+    delete_land(dir, holder, tip);
+    delete_records(dir, holder);
 }
 
 fn bounce(dir: &Path, b: &Branch, why: &str) {
@@ -805,7 +841,7 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
     }
     if ok {
         for b in &set {
-            delete_land(dir, &b.holder, &b.tip);
+            landed(dir, &b.holder, &b.tip);
         }
         let main = git(dir, &["rev-parse", "--short=12", "HEAD"])
             .map(|r| r.1.trim().to_string())
@@ -1167,7 +1203,7 @@ fn attempt_docs(dir: &Path, b: &Branch) -> usize {
     set_last(&summary);
     crate::push::append_push_log(dir, "origin", &crate::push::auth_options(), &summary);
     if ok {
-        delete_land(dir, &b.holder, &b.tip);
+        landed(dir, &b.holder, &b.tip);
         println!("lander: landed {} (documentation)", b.holder);
         return 1;
     }
@@ -2059,6 +2095,89 @@ mod main_fault_tests {
         git(&["config", "user.email", "t@example.com"]);
         assert_eq!(super::commit_identity_with(&repo, &env), Ok(()));
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// spec 004 FR16: a landed holder's `gate/` and `bounced/` branches are deleted; a `gate/`
+    /// branch that moved since the round fetched it (a resubmission's verdict) stays (positive
+    /// control).
+    #[test]
+    fn a_landed_holders_records_are_deleted() {
+        let base = std::env::temp_dir().join(format!("slean-lander-rec-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let run = |d: &std::path::Path, a: &[&str]| {
+            let o = std::process::Command::new("git")
+                .args(a)
+                .current_dir(d)
+                .output()
+                .unwrap();
+            assert!(
+                o.status.success(),
+                "git {a:?}: {}",
+                String::from_utf8_lossy(&o.stderr)
+            );
+            String::from_utf8_lossy(&o.stdout).to_string()
+        };
+        let origin = base.join("origin.git");
+        run(
+            &base,
+            &[
+                "init",
+                "-q",
+                "--bare",
+                "-b",
+                "main",
+                origin.to_str().unwrap(),
+            ],
+        );
+        let clone = |name: &str| {
+            let d = base.join(name);
+            run(
+                &base,
+                &["clone", "-q", origin.to_str().unwrap(), d.to_str().unwrap()],
+            );
+            run(&d, &["config", "user.email", "t@example.com"]);
+            run(&d, &["config", "user.name", "t"]);
+            d
+        };
+        let lander = clone("lander");
+        std::fs::write(lander.join("f"), "1").unwrap();
+        run(&lander, &["add", "f"]);
+        run(&lander, &["commit", "-q", "-m", "one"]);
+        for r in ["main", "gate/x", "bounced/x", "gate/y"] {
+            run(
+                &lander,
+                &["push", "-q", "origin", &format!("HEAD:refs/heads/{r}")],
+            );
+        }
+        run(
+            &lander,
+            &[
+                "fetch",
+                "-q",
+                "origin",
+                "+refs/heads/gate/*:refs/remotes/origin/gate/*",
+            ],
+        );
+        // y resubmits after the round's fetch: its gate verdict moves.
+        let agent = clone("agent");
+        run(&agent, &["commit", "-q", "--allow-empty", "-m", "verdict"]);
+        run(
+            &agent,
+            &["push", "-q", "-f", "origin", "HEAD:refs/heads/gate/y"],
+        );
+        super::delete_records(&lander, "x");
+        super::delete_records(&lander, "y");
+        let heads = run(&lander, &["ls-remote", "--heads", "origin"]);
+        assert!(
+            !heads.contains("refs/heads/gate/x") && !heads.contains("refs/heads/bounced/x"),
+            "{heads}"
+        );
+        assert!(
+            heads.contains("refs/heads/gate/y") && heads.contains("refs/heads/main"),
+            "{heads}"
+        );
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     /// spec 004 FR19: a failure that isn't a branch's is never named by an empty line: its
