@@ -786,7 +786,8 @@ pub(crate) fn official_toolchain() -> Option<PathBuf> {
 /// toolchain's own tools, `lake`, `leanc`, `leanexport`, `leanir` and `leanchecker`, are not taken
 /// from `base`: they are links to `lean`, spec 004 FR26, made by [`link_tools`]); the other
 /// executables (the bundled C compiler, ...)
-/// are hard links to those of `base`, and `lib` and `include` link to `base`'s. `base` is the
+/// are hard links to those of `base`, `lib` mirrors `base`'s ([`mirror_lib`]) and `include` links
+/// to `base`'s. `base` is the
 /// official release when elan has it (self-contained, with its own C toolchain), else the Lean
 /// build.
 fn assemble_toolchain(
@@ -826,16 +827,97 @@ fn assemble_toolchain(
                 .map_err(|e| format!("{} -> {}: {e}", from.display(), to.display()))?;
         }
     }
-    for sub in ["lib", "include"] {
-        let link = dir.join(sub);
-        let target = base.join(sub);
-        if std::fs::read_link(&link).ok().as_deref() != Some(target.as_path()) {
-            let _ = std::fs::remove_file(&link);
-            std::os::unix::fs::symlink(&target, &link)
-                .map_err(|e| format!("{}: {e}", link.display()))?;
-        }
+    // `lib` is the toolchain's own directory, never a link to `base`'s. Its `lean` is a tree of
+    // hard links to `base`'s files, and its other entries are links to `base`'s. With `lib` a
+    // symlink to `base/lib`, as before Dec 13, any file a tool or a person added to or removed
+    // from the toolchain's `lib/lean` landed in the stock toolchain, which no slean tool may
+    // change. That happened on one box on Dec 13: elan's v4.36.0 was left with a `.store.slean`
+    // and no `.olean`.
+    mirror_lib(&base.join("lib"), &dir.join("lib"))?;
+    let link = dir.join("include");
+    let target = base.join("include");
+    if std::fs::read_link(&link).ok().as_deref() != Some(target.as_path()) {
+        let _ = std::fs::remove_file(&link);
+        std::os::unix::fs::symlink(&target, &link)
+            .map_err(|e| format!("{}: {e}", link.display()))?;
     }
     Ok(dir.to_path_buf())
+}
+
+/// The record in a toolchain's `lib` of the stock `lib` it mirrors: its path and its `lean`
+/// tree's file count, so that an unchanged mirror is kept as it is.
+const LIB_MIRROR_STAMP: &str = ".slean-lib-mirror";
+
+/// `to` as a directory mirroring `from` (a stock toolchain's `lib`): `lean` a tree of hard links
+/// to its files (copies across file systems), every other entry a link to `from`'s. Nothing in
+/// `to` reaches `from` by a link to a directory into which a file could be written. Built beside
+/// `to` and renamed into place; a `to` that is a symlink (the old layout) is replaced, never
+/// followed.
+pub(crate) fn mirror_lib(from: &Path, to: &Path) -> Result<(), String> {
+    let io = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
+    let lean = from.join("lean");
+    let mut files = 0usize;
+    count_files(&lean, &mut files).map_err(|e| io(&lean, e))?;
+    let stamp = format!("{}\n{files}\n", from.display());
+    let is_dir = std::fs::symlink_metadata(to).is_ok_and(|m| m.is_dir());
+    if is_dir
+        && std::fs::read_to_string(to.join(LIB_MIRROR_STAMP))
+            .ok()
+            .as_deref()
+            == Some(&stamp)
+    {
+        return Ok(());
+    }
+    let tmp = to.with_extension(format!("tmp.{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp);
+    std::fs::create_dir_all(&tmp).map_err(|e| io(&tmp, e))?;
+    for e in std::fs::read_dir(from).map_err(|e| io(from, e))? {
+        let e = e.map_err(|e| io(from, e))?;
+        let (src, dst) = (e.path(), tmp.join(e.file_name()));
+        if e.file_name() == "lean" && e.file_type().map_err(|x| io(&src, x))?.is_dir() {
+            link_tree(&src, &dst).map_err(|x| io(&src, x))?;
+        } else {
+            std::os::unix::fs::symlink(&src, &dst).map_err(|x| io(&dst, x))?;
+        }
+    }
+    std::fs::write(tmp.join(LIB_MIRROR_STAMP), &stamp).map_err(|e| io(&tmp, e))?;
+    match std::fs::symlink_metadata(to) {
+        Ok(m) if m.is_dir() => std::fs::remove_dir_all(to).map_err(|e| io(to, e))?,
+        Ok(_) => std::fs::remove_file(to).map_err(|e| io(to, e))?,
+        Err(_) => {}
+    }
+    std::fs::rename(&tmp, to).map_err(|e| io(to, e))
+}
+
+fn count_files(dir: &Path, n: &mut usize) -> std::io::Result<()> {
+    for e in std::fs::read_dir(dir)? {
+        let e = e?;
+        if e.file_type()?.is_dir() {
+            count_files(&e.path(), n)?;
+        } else {
+            *n += 1;
+        }
+    }
+    Ok(())
+}
+
+/// `to` as a tree of hard links to the files under `from` (copies when they are on another file
+/// system); a symlink in it is the same symlink.
+fn link_tree(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::create_dir(to)?;
+    for e in std::fs::read_dir(from)? {
+        let e = e?;
+        let (src, dst) = (e.path(), to.join(e.file_name()));
+        let t = e.file_type()?;
+        if t.is_dir() {
+            link_tree(&src, &dst)?;
+        } else if t.is_symlink() {
+            std::os::unix::fs::symlink(std::fs::read_link(&src)?, &dst)?;
+        } else if std::fs::hard_link(&src, &dst).is_err() {
+            std::fs::copy(&src, &dst)?;
+        }
+    }
+    Ok(())
 }
 
 /// The toolchain's tools that the multi-call `lean` also is (spec 004 FR26), each a link to it in
@@ -2553,6 +2635,49 @@ fn asan_ignorelist(globals: &[String]) -> String {
 
 #[cfg(test)]
 mod tests {
+    /// spec 035 FR4: a toolchain `xtask slean` assembles has a `lib` of its own. Files added to
+    /// or removed from its `lib/lean` never reach the stock toolchain it mirrors. On Dec 13 a gate
+    /// toolchain whose `lib` linked to elan's left elan's v4.36.0 with a `.store.slean` and no
+    /// `.olean`.
+    #[test]
+    fn assembled_toolchains_mirror_the_stock_lib_never_link_it() {
+        let d = std::env::temp_dir().join(format!("slean-lib-mirror-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let stock = d.join("stock/lib");
+        std::fs::create_dir_all(stock.join("lean/Init")).unwrap();
+        std::fs::create_dir_all(stock.join("glibc")).unwrap();
+        std::fs::write(stock.join("lean/Init.olean"), b"i").unwrap();
+        std::fs::write(stock.join("lean/Init/Prelude.olean"), b"p").unwrap();
+        std::fs::write(stock.join("libfoo.so"), b"so").unwrap();
+        let lib = d.join("tc/lib");
+        std::fs::create_dir_all(d.join("tc")).unwrap();
+        // The layout before Dec 13: a link to the stock `lib`, replaced, not followed.
+        std::os::unix::fs::symlink(&stock, &lib).unwrap();
+        super::mirror_lib(&stock, &lib).unwrap();
+        let md = |p: &std::path::Path| std::fs::symlink_metadata(p).unwrap().file_type();
+        assert!(md(&lib).is_dir() && md(&lib.join("lean")).is_dir());
+        assert_eq!(
+            std::fs::read(lib.join("lean/Init/Prelude.olean")).unwrap(),
+            b"p"
+        );
+        assert_eq!(
+            std::fs::read_link(lib.join("libfoo.so")).unwrap(),
+            stock.join("libfoo.so")
+        );
+        // What is written into the mirror stays there.
+        std::fs::write(lib.join("lean/.store.slean"), b"s").unwrap();
+        std::fs::remove_file(lib.join("lean/Init.olean")).unwrap();
+        assert!(!stock.join("lean/.store.slean").exists());
+        assert_eq!(std::fs::read(stock.join("lean/Init.olean")).unwrap(), b"i");
+        // An unchanged mirror is kept; a changed stock `lib` is mirrored again.
+        super::mirror_lib(&stock, &lib).unwrap();
+        assert!(lib.join("lean/.store.slean").exists());
+        std::fs::write(stock.join("lean/New.olean"), b"n").unwrap();
+        super::mirror_lib(&stock, &lib).unwrap();
+        assert!(!lib.join("lean/.store.slean").exists());
+        assert!(lib.join("lean/Init.olean").exists() && lib.join("lean/New.olean").exists());
+        let _ = std::fs::remove_dir_all(d);
+    }
     /// spec 004 FR28: no crate depends on a crate that builds a `staticlib` or a `cdylib`. Such an
     /// output needs every dependency codegen'd, so a library crate with one keeps cargo from
     /// starting its dependents on its dependencies' metadata (slean-rt's did, on lean-types', for
