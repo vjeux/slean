@@ -1022,6 +1022,32 @@ pub fn mk_lambda_fvars_masked(
     xs: &[Expr],
     e: &Expr,
 ) -> MetaResult<(Vec<bool>, Expr)> {
+    mk_lambda_fvars_masked_with(m, xs, e, false)
+}
+
+/// `mkLambdaFVarsMasked xs e (checkTypeCorrect := c)` (v4.37): without the check as before; with
+/// it, when the plain abstraction is not type correct, again skipping each variable whose
+/// abstraction is not (its mask entry `false`, as for a let-bound variable).
+pub fn mk_lambda_fvars_masked_with(
+    m: &mut MetaM<'_>,
+    xs: &[Expr],
+    e: &Expr,
+    check_type_correct: bool,
+) -> MetaResult<(Vec<bool>, Expr)> {
+    let r = mk_lambda_fvars_masked_go(m, xs, e, false)?;
+    if !check_type_correct || slean_meta::check::is_type_correct(m, &r.1)? {
+        return Ok(r);
+    }
+    mk_lambda_fvars_masked_go(m, xs, e, true)
+}
+
+/// `mkLambdaFVarsMasked.go check`.
+fn mk_lambda_fvars_masked_go(
+    m: &mut MetaM<'_>,
+    xs: &[Expr],
+    e: &Expr,
+    check: bool,
+) -> MetaResult<(Vec<bool>, Expr)> {
     let mut e = e.clone();
     let mut xs = xs.to_vec();
     let mut mask = Vec::new();
@@ -1031,9 +1057,14 @@ pub fn mk_lambda_fvars_masked(
                 let is_let =
                     slean_meta::meta_basic::exports::fvar_id_is_let_var(m, fvar_id.clone(), false)?;
                 if !is_let {
-                    e = mk_lambda_fvars(m, std::slice::from_ref(&discr), e)?;
-                    mask.push(true);
-                    continue;
+                    let e2 = mk_lambda_fvars(m, std::slice::from_ref(&discr), e.clone())?;
+                    // Abstracted only when type correct (or unchecked); otherwise the variable stays,
+                    // its mask entry `false` like a let-bound one.
+                    if !check || slean_meta::check::is_type_correct(m, &e2)? {
+                        e = e2;
+                        mask.push(true);
+                        continue;
+                    }
                 }
             }
         }
@@ -1452,7 +1483,13 @@ fn build_induction_body_core(
         {
             let e_type = slean_meta::meta_basic::exports::fvar_id_get_type(m, new_ih.clone())?;
             let motive_body = slean_env::core_m_ops::mk_arrow(m.inner_mut(), e_type, goal.clone())?;
-            let (mask, abs_motive_body) = mk_lambda_fvars_masked(m, &discrs, &motive_body)?;
+            // `(checkTypeCorrect := true)` from v4.37 (spec 036 FR4).
+            let (mask, abs_motive_body) = mk_lambda_fvars_masked_with(
+                m,
+                &discrs,
+                &motive_body,
+                slean_version::if_else_ge_4_37!({ true } else { false }),
+            )?;
             let (te, tc, r) = (to_erase.to_vec(), to_clear.to_vec(), is_rec_call.clone());
             let ds = discrs.clone();
             let on_alt = m2_closure(4, move |m, st, mut args| {
@@ -1527,7 +1564,13 @@ fn build_induction_body_core(
 
         // A match not refining the parameter, still split into separate cases.
         if remaining.is_empty() {
-            let (mask, abs_motive_body) = mk_lambda_fvars_masked(m, &discrs, goal)?;
+            // `(checkTypeCorrect := true)` from v4.37 (spec 036 FR4).
+            let (mask, abs_motive_body) = mk_lambda_fvars_masked_with(
+                m,
+                &discrs,
+                goal,
+                slean_version::if_else_ge_4_37!({ true } else { false }),
+            )?;
             let (te, tc, r) = (to_erase.to_vec(), to_clear.to_vec(), is_rec_call.clone());
             let (o, n) = (old_ih.clone(), new_ih.clone());
             let on_alt = m2_closure(4, move |m, st, mut args| {
@@ -3394,9 +3437,17 @@ fn map_decl_find<T: Value>(
         .to_env_extension()
         .async_mode()
         .clone();
-    lean_calls::lean::env_extension::find_q(inst, ext, env, n.clone(), &mode, 0)
-        .get()
-        .cloned()
+    // `EnvExtension.find?` borrows its `Inhabited` instance from v4.37 (spec 036 FR4).
+    lean_calls::lean::env_extension::find_q(
+        slean_version::if_else_ge_4_37!({ &inst } else { inst }),
+        ext,
+        env,
+        n.clone(),
+        &mode,
+        0,
+    )
+    .get()
+    .cloned()
 }
 
 /// `refinedArguments e`: for `fun x y z => body`, the parameters that are scrutinees of a `match`
@@ -3995,19 +4046,40 @@ pub mod exports {
         super::abstract_independent_mvars(m, &v, slean_tactic::calls::nat_to_usize(&index), &e)
     }
 
-    pub fn mk_lambda_fvars_masked(
-        m: &mut MetaM<'_>,
-        xs: LArray<Expr>,
-        e: Expr,
-    ) -> MetaResult<Prod<LArray<lean_types::Boxed<bool>>, Expr>> {
-        crate::init_ports();
-        let v: Vec<Expr> = xs.iter().cloned().collect();
-        super::mk_lambda_fvars_masked(m, &v, &e).map(|(mask, e)| {
-            Prod::new(
-                LArray::from_vec(mask.into_iter().map(lean_types::Boxed::new).collect()),
-                e,
-            )
-        })
+    slean_version::if_lt_4_37! {
+        pub fn mk_lambda_fvars_masked(
+            m: &mut MetaM<'_>,
+            xs: LArray<Expr>,
+            e: Expr,
+        ) -> MetaResult<Prod<LArray<lean_types::Boxed<bool>>, Expr>> {
+            crate::init_ports();
+            let v: Vec<Expr> = xs.iter().cloned().collect();
+            super::mk_lambda_fvars_masked(m, &v, &e).map(|(mask, e)| {
+                Prod::new(
+                    LArray::from_vec(mask.into_iter().map(lean_types::Boxed::new).collect()),
+                    e,
+                )
+            })
+        }
+    }
+
+    slean_version::if_ge_4_37! {
+        /// v4.37's entry takes `checkTypeCorrect` too.
+        pub fn mk_lambda_fvars_masked(
+            m: &mut MetaM<'_>,
+            xs: LArray<Expr>,
+            e: Expr,
+            check_type_correct: bool,
+        ) -> MetaResult<Prod<LArray<lean_types::Boxed<bool>>, Expr>> {
+            crate::init_ports();
+            let v: Vec<Expr> = xs.iter().cloned().collect();
+            super::mk_lambda_fvars_masked_with(m, &v, &e, check_type_correct).map(|(mask, e)| {
+                Prod::new(
+                    LArray::from_vec(mask.into_iter().map(lean_types::Boxed::new).collect()),
+                    e,
+                )
+            })
+        }
     }
 
     pub fn rw_let_with(m: &mut MetaM<'_>, h: Expr, e: Expr) -> MetaResult<SimpResult> {

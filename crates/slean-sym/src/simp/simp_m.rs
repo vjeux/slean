@@ -256,7 +256,9 @@ pub fn cache_result(d: &mut SimpM<'_>, e: &Expr, r: SResult) -> SResult {
     use lean_containers::PersistentHashMapExt;
     use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
     let key = ExprPtr::mk(e.clone());
-    let cd = result_is_context_dependent(&r);
+    // v4.37 also caches the results of terms with metavariables in `transientCache` (spec 036 FR4).
+    let cd = result_is_context_dependent(&r)
+        || slean_version::if_else_ge_4_37!({ slean_data::vocab::expr::has_mvar(e) } else { false });
     d.inner_mut().state().update(|st| {
         if cd {
             let c = Cache::from_obj(st.transient_cache().clone()).insert(key, r.clone());
@@ -433,9 +435,13 @@ pub fn cache_result_red_arg(
     use lean_containers::PersistentHashMapExt;
     use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
     use lean_types::lean::meta::sym::simp::simp_m::{State, StateApi};
-    let key = ExprPtr::mk(Expr::from_obj(e));
+    let e = Expr::from_obj(e);
+    // v4.37 also caches the results of terms with metavariables in `transientCache` (spec 036 FR4).
+    let has_mvar =
+        slean_version::if_else_ge_4_37!({ slean_data::vocab::expr::has_mvar(&e) } else { false });
+    let key = ExprPtr::mk(e);
     let r = SResult::from_obj(r);
-    let cd = result_is_context_dependent(&r);
+    let cd = result_is_context_dependent(&r) || has_mvar;
     let s = State::from_obj(st_ref_take_sm(st));
     let s = if cd {
         let c = Cache::from_obj(s.transient_cache().clone()).insert(key, r.clone());

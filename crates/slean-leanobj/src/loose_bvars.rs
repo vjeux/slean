@@ -174,7 +174,9 @@ fn lift_wide(e: &Expr, s: u32, d: usize) -> Expr {
             return Some(e.clone());
         }
         if en.kind == ExprKind::BVar && idx_ge(&en.fields[0], s1) {
-            Some(mk_bvar(&Nat::add(Nat::cast_ref(&en.fields[0]), &d).into_obj()))
+            Some(mk_bvar(
+                &Nat::add(Nat::cast_ref(&en.fields[0]), &d).into_obj(),
+            ))
         } else {
             None
         }

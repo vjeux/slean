@@ -1707,9 +1707,22 @@ fn no_fun_ind_theorem<T>(t: &mut TacticM<'_>, cases: bool, fn_name: &Name) -> Ta
     throw_error(meta(t), msg)
 }
 
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `elabFunTargetCall cases stx` (private): v4.37's compiled original (its port is held there).
+        fn elab_fun_target_call_v437(t: &mut TacticM<'_>, cases0: bool, stx1: Syntax) -> core::result::Result<Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_elabFunTargetCall"(cases0, stx1, t..8);
+    }
+}
+
 /// `elabFunTargetCall cases stx`: the call `f` stands for when it is unique in the goal, else the
 /// elaborated term.
+#[allow(unreachable_code)]
 pub fn elab_fun_target_call(t: &mut TacticM<'_>, cases: bool, stx: &Syntax) -> TacticResult<Expr> {
+    // spec 036 FR4: held on v4.37 (its source changed there): Rust callers reach the compiled
+    // original.
+    slean_version::if_ge_4_37! {
+        return elab_fun_target_call_v437(t, cases, stx.clone());
+    }
     if !syntax::is_ident(stx) {
         return crate::elab::tactic::elab_term::elab_term(t, stx, None, false);
     }

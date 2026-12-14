@@ -28,6 +28,8 @@ pub fn try_tactic_elab_attribute_unsafe_1() -> Result<Obj, IoError> {
     .map(lean_obj::Value::into_obj)
 }
 
+// spec 036 FR4: held on v4.37 (ports-compat.txt): v4.37 changed these initFn lambdas' C signatures, so their paps are left out there.
+slean_version::if_lt_4_37! {
 /// `builtin_initialize trySuggestionExtension : SimpleScopedEnvExtension TrySuggestionEntry (Array
 /// TrySuggestionEntry) ← registerSimpleScopedEnvExtension { addEntry := fun entries entry =>
 /// (entries.push entry).qsort (·.prio > ·.prio), initial := #[] }`: its `initFn`, the callbacks the
@@ -50,7 +52,10 @@ pub fn init_fn_try_suggestion_extension() -> Result<Obj, IoError> {
         lean_obj::Shared::new(descr).into_inner(),
     )
 }
+}
 
+// spec 036 FR4: held on v4.37 (ports-compat.txt): v4.37 changed these initFn lambdas' C signatures, so their paps are left out there.
+slean_version::if_lt_4_37! {
 /// `trySuggestionExtension`'s `addEntry` (`initFn._lam_0`): the entry pushed, then Lean's
 /// `qsort` by descending priority.
 pub fn try_suggestion_extension_lam_0(entries: Obj, entry: Obj) -> Obj {
@@ -67,7 +72,10 @@ pub fn try_suggestion_extension_lam_0(entries: Obj, entry: Obj) -> Obj {
     );
     lean_obj::LArray::from_vec(v).into_obj()
 }
+}
 
+// spec 036 FR4: held on v4.37 (ports-compat.txt): v4.37 changed these initFn lambdas' C signatures, so their paps are left out there.
+slean_version::if_lt_4_37! {
 /// `trySuggestionExtension`'s `exportEntry?`, the default (`initFn._lam_1`): the entry at every
 /// `.olean` level.
 pub fn try_suggestion_extension_lam_1(_s: &Obj, e: Obj) -> Obj {
@@ -76,16 +84,23 @@ pub fn try_suggestion_extension_lam_1(_s: &Obj, e: Obj) -> Obj {
     let s = lean_types::Option::<Obj>::some(e);
     OLeanEntries::<lean_types::Option<Obj>>::mk(s.clone(), s.clone(), s).into_obj()
 }
+}
 
+// spec 036 FR4: held on v4.37 (ports-compat.txt): v4.37 changed these initFn lambdas' C signatures, so their paps are left out there.
+slean_version::if_lt_4_37! {
 /// `trySuggestionExtension`'s `finalizeImport := id` (`initFn._lam_2`).
 pub fn try_suggestion_extension_lam_2(s: &Obj) -> Obj {
     s.clone()
 }
+}
 
+// spec 036 FR4: held on v4.37 (ports-compat.txt): v4.37 changed these initFn lambdas' C signatures, so their paps are left out there.
+slean_version::if_lt_4_37! {
 lean_obj::import! {
     pap fn try_suggestion_add_entry() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_Try_initFn___lam__0_00___x40_Lean_Elab_Tactic_Try_1536556303____hygCtx___hyg_2_" / 2;
     pap fn try_suggestion_export_entry() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_Try_initFn___lam__1_00___x40_Lean_Elab_Tactic_Try_1536556303____hygCtx___hyg_2____boxed" / 2;
     pap fn try_suggestion_finalize_import() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_Try_initFn___lam__2_00___x40_Lean_Elab_Tactic_Try_1536556303____hygCtx___hyg_2____boxed" / 1;
+}
 }
 
 /// `builtin_initialize registerBuiltinAttribute { name := `try_suggestion, descr := "…", add :=

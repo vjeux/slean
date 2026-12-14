@@ -536,7 +536,16 @@ fn generalize_match_discrs(
     })
 }
 
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `Lean.Meta.Split.applyMatchSplitter mvarId matcherDeclName us params discrs`: v4.37's
+        /// compiled original (its port is held there).
+        fn apply_match_splitter_v437(m: &mut MetaM<'_>, mvar_id0: MVarId, matcher_decl_name1: Name, us2: lean_obj::LArray<lean_types::lean::level::Level>, params3: &lean_obj::LArray<Expr>, discrs4: lean_obj::LArray<Expr>) -> core::result::Result<List<MVarId>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Split_applyMatchSplitter"(mvar_id0, matcher_decl_name1, us2, params3, discrs4, m..4);
+    }
+}
+
 /// `applyMatchSplitter mvarId matcherDeclName us params discrs`.
+#[allow(unreachable_code)]
 pub fn apply_match_splitter(
     m: &mut MetaM<'_>,
     mvar_id: &MVarId,
@@ -545,6 +554,18 @@ pub fn apply_match_splitter(
     params: &[Expr],
     discrs: &[Expr],
 ) -> MetaResult<List<MVarId>> {
+    // spec 036 FR4: v4.37 split `applyMatchSplitter` into `applyMatchSplitterCore` and a
+    // generalization strategy; it is held there, so Rust callers reach its compiled original.
+    slean_version::if_ge_4_37! {
+        return apply_match_splitter_v437(
+            m,
+            mvar_id.clone(),
+            matcher_decl_name.clone(),
+            lean_obj::LArray::from_vec(us.to_vec()),
+            &lean_obj::LArray::from_vec(params.to_vec()),
+            lean_obj::LArray::from_vec(discrs.to_vec()),
+        );
+    }
     let info = slean_meta_match::match_::matcher_info::env_entries::get_matcher_info_core_q(
         m.env().clone(),
         matcher_decl_name.clone(),

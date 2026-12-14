@@ -646,6 +646,7 @@ fn simp_using_congr_thm(d: &mut SimpM<'_>, e: &Expr, thm: &CongrTheorem) -> Res<
                 0,
                 Vec::new(),
                 false,
+                false,
             )
         })
     } else if num_args < n {
@@ -661,12 +662,14 @@ fn simp_using_congr_thm(d: &mut SimpM<'_>, e: &Expr, thm: &CongrTheorem) -> Res<
             0,
             Vec::new(),
             false,
+            false,
         )
     }
 }
 
-/// `simpUsingCongrThm.simpEqArgs e i numEqs argResults anyCD` (`e0` the term
-/// `simpUsingCongrThm` started from).
+/// `simpUsingCongrThm.simpEqArgs e i numEqs argResults anyCD hasInst` (`e0` the term
+/// `simpUsingCongrThm` started from; `hasInst`, v4.37's, whether a `.subsingletonInst` argument
+/// was passed).
 #[allow(clippy::too_many_arguments)]
 fn simp_eq_args(
     d: &mut SimpM<'_>,
@@ -678,15 +681,37 @@ fn simp_eq_args(
     num_eqs: usize,
     arg_results: Vec<SResult>,
     any_cd: bool,
+    has_inst: bool,
 ) -> Res<SResult> {
     match e.view() {
         ExprView::App { r#fn: f, arg: a } => {
             // `i - 1` on a `Nat`.
             let prev = i.saturating_sub(1);
             match arg_kind(arg_kinds, i) {
-                CongrArgKind::SubsingletonInst | CongrArgKind::Fixed | CongrArgKind::Cast => {
-                    simp_eq_args(d, e0, thm, arg_kinds, f, prev, num_eqs, arg_results, any_cd)
-                }
+                CongrArgKind::SubsingletonInst => simp_eq_args(
+                    d,
+                    e0,
+                    thm,
+                    arg_kinds,
+                    f,
+                    prev,
+                    num_eqs,
+                    arg_results,
+                    any_cd,
+                    true,
+                ),
+                CongrArgKind::Fixed | CongrArgKind::Cast => simp_eq_args(
+                    d,
+                    e0,
+                    thm,
+                    arg_kinds,
+                    f,
+                    prev,
+                    num_eqs,
+                    arg_results,
+                    any_cd,
+                    has_inst,
+                ),
                 CongrArgKind::Eq => {
                     let r = simp(d, a.clone())?;
                     let cd = result_is_context_dependent(&r);
@@ -701,6 +726,7 @@ fn simp_eq_args(
                         num_eqs + 1,
                         arg_results,
                         any_cd || cd,
+                        has_inst,
                     )
                 }
                 _ => unreachable_simp(d, "simpUsingCongrThm.simpEqArgs", 445, 13),
@@ -712,7 +738,7 @@ fn simp_eq_args(
             } else {
                 let mut rs = arg_results;
                 rs.reverse();
-                let r = mk_non_rfl_result(d, e0, thm, arg_kinds, &rs)?;
+                let r = mk_non_rfl_result(d, e0, thm, arg_kinds, &rs, has_inst)?;
                 Ok(if any_cd && !result_is_context_dependent(&r) {
                     result_with_context_dependent(r)
                 } else {
@@ -731,26 +757,53 @@ fn mk_non_rfl_result(
     thm: &CongrTheorem,
     arg_kinds: &LArray<Boxed<CongrArgKind>>,
     arg_results: &[SResult],
+    has_inst: bool,
 ) -> Res<SResult> {
     let mut proof = thm.proof().clone();
     let mut ty = thm.r#type().clone();
     let mut j = 0usize;
     let mut subst: Vec<Expr> = Vec::new();
+    // v4.37: `subst` with the original arguments in place of the simplified ones, kept only when
+    // there is a `.subsingletonInst` argument (its class changed exactly when it differs between
+    // the two instantiations), spec 036 FR4.
+    let v437 = slean_version::if_else_ge_4_37!({ true } else { false });
+    let keep_old = v437 && has_inst;
+    let mut subst_old: Vec<Expr> = Vec::new();
     let args = e.get_app_args();
     for (arg, kind) in args.iter().zip(arg_kinds.iter()) {
         let arg = arg.clone();
         proof = Expr::app(proof, arg.clone());
         ty = binding_body_bang(&ty);
         match kind.get() {
-            CongrArgKind::Fixed | CongrArgKind::Cast => subst.push(arg),
+            CongrArgKind::Fixed | CongrArgKind::Cast => {
+                if keep_old {
+                    subst_old.push(arg.clone());
+                }
+                subst.push(arg)
+            }
             CongrArgKind::SubsingletonInst => {
                 subst.push(arg.clone());
+                if v437 {
+                    subst_old.push(arg.clone());
+                }
                 let cls_new = slean_leanobj::instantiate::instantiate_rev(
                     &binding_domain_bang(&ty),
                     &LArray::from_vec(subst.clone()),
                 );
-                let arg_ty = infer_type(sym(d), arg.clone())?;
-                let inst_new = if is_def_eq_i(sym(d), arg_ty, cls_new.clone())? {
+                // v4.37 reuses the old instance only when its class is unchanged (structural
+                // equality of the two instantiations); v4.36 compares `isDefEqI` with the old
+                // instance's type.
+                let reuse = if v437 {
+                    let cls_old = slean_leanobj::instantiate::instantiate_rev(
+                        &binding_domain_bang(&ty),
+                        &LArray::from_vec(subst_old.clone()),
+                    );
+                    cls_new == cls_old
+                } else {
+                    let arg_ty = infer_type(sym(d), arg.clone())?;
+                    is_def_eq_i(sym(d), arg_ty, cls_new.clone())?
+                };
+                let inst_new = if reuse {
                     arg
                 } else {
                     match slean_meta::synth_instance::exports::try_synth_instance(
@@ -765,11 +818,17 @@ fn mk_non_rfl_result(
                     }
                 };
                 proof = Expr::app(proof, inst_new.clone());
+                if v437 {
+                    subst_old.push(inst_new.clone());
+                }
                 subst.push(inst_new);
                 ty = binding_body_bang(&ty);
             }
             CongrArgKind::Eq => {
                 subst.push(arg.clone());
+                if keep_old {
+                    subst_old.push(arg.clone());
+                }
                 let r = match arg_results.get(j) {
                     Some(r) => r.clone(),
                     None => {
@@ -781,6 +840,10 @@ fn mk_non_rfl_result(
                     ResultView::Rfl { .. } => {
                         let h = mk_eq_refl(sym(d), arg.clone())?;
                         proof = Expr::app(Expr::app(proof, arg.clone()), h.clone());
+                        if keep_old {
+                            subst_old.push(arg.clone());
+                            subst_old.push(h.clone());
+                        }
                         subst.push(arg);
                         subst.push(h);
                     }
@@ -790,6 +853,10 @@ fn mk_non_rfl_result(
                         ..
                     } => {
                         proof = Expr::app(Expr::app(proof, arg2.clone()), h.clone());
+                        if keep_old {
+                            subst_old.push(arg.clone());
+                            subst_old.push(h.clone());
+                        }
                         subst.push(arg2.clone());
                         subst.push(h.clone());
                     }
@@ -820,6 +887,18 @@ fn mk_non_rfl_result(
 /// `simpAppArgs e`: the arguments of `e` simplified by its function's `CongrInfo`.
 pub fn simp_app_args(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
     let f = e.get_app_fn().clone();
+    // v4.37 first replaces an assigned metavariable head (spec 036 FR4).
+    slean_version::if_ge_4_37! {
+        if matches!(f.view(), ExprView::Mvar { .. }) {
+            if let Some(e2) =
+                crate::v437::instantiate_assigned_mvar_head_s_q(sym(d), e.clone())?.get()
+            {
+                let e2 = e2.clone();
+                let h = mk_eq_refl(sym(d), e2.clone())?;
+                return Ok(SResult::step(e2, h, false, false));
+            }
+        }
+    }
     let info = get_congr_info(sym(d), f)?;
     match info.view() {
         CongrInfoView::None => Ok(rfl()),

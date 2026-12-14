@@ -975,9 +975,8 @@ pub fn apply_default_decr_tactic(m: &mut TermM<'_>, mvar_id: MVarId) -> Res<()> 
 /// `Term.Context`'s `{}`, as the compiled code builds it (`autoBoundImplicitForbidden := fun _ =>
 /// false`; the other fields their declared defaults, Lean/Elab/Term/TermElabM.lean).
 fn term_context_default() -> lean_types::lean::elab::term::term_elab_m::Context {
-    use lean_types::lean::elab::term::term_elab_m::{Context as TermContext, ContextApi as _};
     let forbidden = lean_obj::closure::Closure::from_fn(1, |_args| Obj::boxed(0));
-    TermContext::mk(
+    lean_types::compat::term_context_mk(
         lean_types::Option::none(),
         lean_types::List::nil(),
         true,
@@ -1003,15 +1002,29 @@ fn term_context_default() -> lean_types::lean::elab::term::term_elab_m::Context 
 /// `Term.State`'s `{}`.
 fn term_state_default() -> lean_types::lean::elab::term::term_elab_m::TermState {
     use lean_types::lean::elab::term::term_elab_m::{TermState, TermStateApi as _};
-    TermState::mk(
-        lean_types::List::nil(),
-        Obj::boxed(1),
-        lean_types::List::nil(),
-        lean_types::List::nil(),
-        lean_types::List::nil(),
-        Obj::boxed(1),
-        lean_types::List::nil(),
-    )
+    slean_version::if_else_ge_4_37!({
+        // v4.37's `Term.State` gains `stuckTCMVars` (an empty set).
+        TermState::mk(
+            lean_types::List::nil(),
+            Obj::boxed(1),
+            lean_types::List::nil(),
+            lean_types::List::nil(),
+            lean_types::List::nil(),
+            Obj::boxed(1),
+            lean_types::List::nil(),
+            Obj::boxed(1),
+        )
+    } else {
+        TermState::mk(
+            lean_types::List::nil(),
+            Obj::boxed(1),
+            lean_types::List::nil(),
+            lean_types::List::nil(),
+            lean_types::List::nil(),
+            Obj::boxed(1),
+            lean_types::List::nil(),
+        )
+    })
 }
 
 /// `TermElabM.run' x` with the `{}` context and state.

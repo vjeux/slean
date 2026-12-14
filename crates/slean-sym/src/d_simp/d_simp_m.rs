@@ -263,6 +263,9 @@ pub fn d_simp_m_run<R>(
     use lean_types::lean::meta::sym::d_simp::d_simp_m::{Context, ContextApi, StateApi};
     let ctx = Context::mk(config);
     let st = st.with_num_steps(lean_obj::Nat::small(0));
+    // v4.37 also resets `transientCache` (spec 036 FR4).
+    let st =
+        slean_version::if_else_ge_4_37!({ st.with_transient_cache(empty_cache()) } else { st });
     let (r, st) = lean_obj::monad::Layer::run(&ctx, st, s.reborrow(), |l| {
         let mut d = lean_obj::monad::ReaderLayer::new(methods, l.reborrow());
         f(&mut d)
@@ -278,7 +281,12 @@ pub fn d_simp_m_run_prime<R>(
     f: impl for<'b> FnOnce(&mut DSimpM<'b>) -> Res<R>,
 ) -> Res<R> {
     use lean_types::lean::meta::sym::d_simp::d_simp_m::{State, StateApi};
-    let st = State::mk(lean_obj::Nat::small(0), empty_cache());
+    // v4.37's `State` gains `transientCache` (spec 036 FR4).
+    let st = slean_version::if_else_ge_4_37!({
+        State::mk(lean_obj::Nat::small(0), empty_cache(), empty_cache())
+    } else {
+        State::mk(lean_obj::Nat::small(0), empty_cache())
+    });
     d_simp_m_run(s, methods, config, st, f).map(|(r, _)| r)
 }
 

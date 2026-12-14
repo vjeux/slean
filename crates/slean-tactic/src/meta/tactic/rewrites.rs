@@ -972,24 +972,33 @@ fn add_import_closure() -> Obj {
 
 /// `droppedKeys`: `[[.star], [.const `Eq 3, .star, .star, .star]]`, the same keys as LibrarySearch's
 /// (its compiled closed term, value for value).
-fn dropped_keys() -> List<List<lean_types::lean::meta::lazy_discr_tree::Key>> {
-    slean_version::if_else_ge_4_36!({
-        List::from_obj(crate::gen_constants::c_l_lean_meta_librarysearch_droppedkeys())
+pub(crate) fn dropped_keys() -> List<List<lean_types::lean::meta::lazy_discr_tree::Key>> {
+    // v4.37's constants module does not close over it (spec 036 FR4): built, as before v4.36.
+    slean_version::if_else_ge_4_37!({
+        dropped_keys_built()
     } else {
-        {
-            use lean_types::ListApi as _;
-            use lean_types::lean::meta::lazy_discr_tree::{Key, KeyApi as _};
-            let star = || Key::star();
-            let eq = Key::r#const(
-                slean_core::rt::names::name(&["Eq"]),
-                lean_obj::Nat::small(3),
-            );
-            List::from_vec(vec![
-                List::from_vec(vec![star()]),
-                List::from_vec(vec![eq, star(), star(), star()]),
-            ])
-        }
+        slean_version::if_else_ge_4_36!({
+            List::from_obj(crate::gen_constants::c_l_lean_meta_librarysearch_droppedkeys())
+        } else {
+            dropped_keys_built()
+        })
     })
+}
+
+/// `droppedKeys` built value by value.
+#[allow(dead_code)]
+fn dropped_keys_built() -> List<List<lean_types::lean::meta::lazy_discr_tree::Key>> {
+    use lean_types::ListApi as _;
+    use lean_types::lean::meta::lazy_discr_tree::{Key, KeyApi as _};
+    let star = || Key::star();
+    let eq = Key::r#const(
+        slean_core::rt::names::name(&["Eq"]),
+        lean_obj::Nat::small(3),
+    );
+    List::from_vec(vec![
+        List::from_vec(vec![star()]),
+        List::from_vec(vec![eq, star(), star(), star()]),
+    ])
 }
 
 /// `createModuleTreeRef`: the current module's declarations indexed by `addImport`.

@@ -157,25 +157,8 @@ pub fn lib_search_find_decls(
             .map_err(|e| e.into_obj())
     })
     .into_obj();
-    let dropped_keys = slean_version::if_else_ge_4_36!({
-        lean_types::List::<lean_types::List<lean_types::lean::meta::lazy_discr_tree::Key>>::from_obj(
-            crate::gen_constants::c_l_lean_meta_librarysearch_droppedkeys(),
-        )
-    } else {
-        {
-            use lean_types::ListApi as _;
-            use lean_types::lean::meta::lazy_discr_tree::{Key, KeyApi as _};
-            let star = || Key::star();
-            let eq = Key::r#const(
-                slean_core::rt::names::name(&["Eq"]),
-                lean_obj::Nat::small(3),
-            );
-            lean_types::List::from_vec(vec![
-                lean_types::List::from_vec(vec![star()]),
-                lean_types::List::from_vec(vec![eq, star(), star(), star()]),
-            ])
-        }
-    });
+    // `droppedKeys` (Rewrites' are the same keys).
+    let dropped_keys = crate::meta::tactic::rewrites::dropped_keys();
     let r =
         slean_meta::exact_index::with_role("Lean.Meta.LibrarySearch.libSearchFindDecls", || {
             slean_meta::lazy_discr_tree::find_matches(
@@ -939,4 +922,70 @@ pub mod discharger_exports {
 /// `constantsPerImportTask` (private): 6500.
 pub fn constants_per_import_task() -> lean_obj::Nat {
     lean_obj::Nat::small(6500)
+}
+
+/// `({} : Grind.Config)`: bv_decide's frontend builds it up to v4.36; v4.37's fields (`branches`,
+/// `maxChar`, `liaReorders`, `liaReorderCases`, `verbose := false`) are listed here, in declaration
+/// order (Init/Grind/Config.lean), as bv_decide's frontend is held there (spec 036 FR4).
+fn default_grind_config() -> lean_types::init::grind::config::Config {
+    slean_version::if_else_ge_4_37!({{
+        use lean_types::init::grind::config::{Config, ConfigApi};
+        let n = lean_obj::Nat::small;
+        Config::mk(
+            false,                      // trace
+            false,                      // markInstances
+            false,                      // lax
+            false,                      // suggestions
+            false,                      // locals
+            n(1024),                    // branches
+            n(9),                       // splits
+            n(5),                       // ematch
+            n(8),                       // gen
+            n(8),                       // genLocal
+            n(1000),                    // instances
+            true,                       // matchEqs
+            true,                       // splitMatch
+            true,                       // splitIte
+            false,                      // splitIndPred
+            false,                      // splitImp
+            n(1000),                    // canonHeartbeats
+            true,                       // ext
+            false,                      // extAll
+            true,                       // etaStruct
+            true,                       // funext
+            true,                       // lookahead
+            false,                      // verbose
+            true,                       // clean
+            false,                      // qlia
+            true,                       // mbtc
+            true,                       // zetaDelta
+            true,                       // zeta
+            false,                      // distrib
+            n(0),                       // maxChar
+            true,                       // ring
+            n(100_000),                 // ringSteps
+            n(1024),                    // ringMaxDegree
+            true,                       // linarith
+            true,                       // lia
+            n(10_000),                  // liaSteps
+            n(8),                       // liaReorders
+            n(16),                      // liaReorderCases
+            true,                       // hom
+            true,                       // ac
+            n(1000),                    // acSteps
+            n(1_048_576),               // exp
+            true,                       // abstractProof
+            true,                       // inj
+            true,                       // order
+            n(10),                      // min
+            n(50),                      // detailed
+            true,                       // useSorry
+            false,                      // revert
+            true,                       // funCC
+            true,                       // reducible
+            lean_types::Option::none(), // maxSuggestions
+        )
+    }} else {
+        crate::elab::tactic::bv_decide::default_grind_config()
+    })
 }

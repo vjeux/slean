@@ -401,11 +401,16 @@ pub fn get_unfold_for_q(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Option<Name>
         .to_env_extension()
         .async_mode()
         .clone();
-    let Some(info) =
-        lean_calls::lean::env_extension::find_q(inst, &ext, env, decl_name.clone(), &mode, 0)
-            .get()
-            .cloned()
-    else {
+    let Some(info) = lean_calls::lean::env_extension::find_q(
+        slean_version::if_else_ge_4_37!({ &inst } else { inst }),
+        &ext,
+        env,
+        decl_name.clone(),
+        &mode,
+        0,
+    )
+    .get()
+    .cloned() else {
         return Ok(None);
     };
     Ok(Some(mk_unfold_eq(m, decl_name, info)?))
@@ -741,7 +746,14 @@ pub(crate) fn eqn_info_find(
         .to_env_extension()
         .async_mode()
         .clone();
-    lean_calls::lean::env_extension::find_q(inst, &ext, env, n.clone(), &mode, 0)
-        .get()
-        .cloned()
+    lean_calls::lean::env_extension::find_q(
+        slean_version::if_else_ge_4_37!({ &inst } else { inst }),
+        &ext,
+        env,
+        n.clone(),
+        &mode,
+        0,
+    )
+    .get()
+    .cloned()
 }

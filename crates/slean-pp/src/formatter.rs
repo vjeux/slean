@@ -113,6 +113,7 @@ fn kind(stx: &Syntax) -> Name {
 static CHOICE_KIND: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| name(&["choice"]));
 static NULL_KIND: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| name(&["null"]));
 static IDENT_KIND: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| name(&["ident"]));
+#[allow(dead_code)]
 static FOO_CAT: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| name(&["foo"]));
 static RAW_STX_CAT: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| name(&["rawStx"]));
 static INTERPOLATED_STR_LIT_KIND: lean_obj::LeanLazy<Name> =
@@ -554,7 +555,10 @@ pub fn trailing_node_formatter(m: &mut FormatterM<'_>, k: Name, p: Obj) -> FResu
     check_kind(m, &k)?;
     visit_args_with(m, |m| {
         run(m, &closure(&p))?;
-        category_parser_formatter(m, FOO_CAT.get().clone())
+        // The leading term, not produced by `p`: `categoryParser.formatter `foo` up to v4.36,
+        // the category `categoryFormatterCore` recorded from v4.37 (spec 036 FR4).
+        let cat = slean_version::if_else_ge_4_37!({ m.ctx().cat().clone() } else { FOO_CAT.get().clone() });
+        category_parser_formatter(m, cat)
     })
 }
 
@@ -1076,6 +1080,19 @@ lean_obj::import! {
 
 /// `categoryFormatterCore cat`: the antiquotation formatter, else the node kind's formatter.
 pub fn category_formatter_core(m: &mut FormatterM<'_>, cat: &Name) -> FResult<Obj> {
+    // v4.37: `withReader ({ · with cat })`, the category `trailingNode.formatter` formats its
+    // leading term in (spec 036 FR4).
+    slean_version::if_ge_4_37! {
+        let ctx = m.ctx().clone().with_cat(cat.clone());
+        let mut m2 = m.rebind(&ctx);
+        return category_formatter_core_body(&mut m2, cat);
+    }
+    #[allow(unreachable_code)]
+    category_formatter_core_body(m, cat)
+}
+
+/// `categoryFormatterCore cat`'s body (under v4.37's `withReader`).
+fn category_formatter_core_body(m: &mut FormatterM<'_>, cat: &Name) -> FResult<Obj> {
     m.state()
         .update(|st| st.with_must_be_grouped(true).with_is_ungrouped(false));
     let stx = get_cur(m);
@@ -1170,7 +1187,12 @@ pub fn format(
     })?;
     let options = slean_env::core_m_ops::checked_options(m.ctx());
     let table = slean_parser::safe::entries2::get_token_table(m.env());
-    let ctx = Context::mk(options.clone(), table);
+    // spec 036 FR4: v4.37's `Formatter.Context` gains `cat` (`Name.anonymous` in `{ table, options }`).
+    let ctx = slean_version::if_else_ge_4_37!({
+        Context::mk(options.clone(), table, lean_types::init::prelude::Name::anonymous())
+    } else {
+        Context::mk(options.clone(), table)
+    });
     let init = FormatterState::mk(
         slean_data::vocab::syntax::traverser_from_syntax(stx),
         LString::new(""),

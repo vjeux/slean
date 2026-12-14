@@ -8,7 +8,6 @@
 //! `gen/exports.rs`).
 
 use crate::eta::eta_reduce_all;
-use crate::is_class::is_class;
 use crate::name;
 use lean_containers::PersistentHashMapExt;
 use lean_obj::{LArray, Value};
@@ -20,7 +19,6 @@ use lean_types::lean::expr::{Expr, ExprView, FVarId};
 use lean_types::lean::meta::sym::sym_m::{ProofInstArgInfo, ProofInstInfo};
 use lean_types::monad::{MetaM, SymM};
 use lean_types::prelude::*;
-use slean_core::rt::core_m::CoreOps;
 use slean_core::rt::views::ExprExt;
 use slean_meta::basic::MetaOps;
 
@@ -45,12 +43,18 @@ fn app_of_arity<'e>(e: &'e Expr, c: &Name, n: usize) -> Option<(&'e Expr, Vec<Ex
 /// `preprocessType type zetaReduceLHSOnly zetaDelta`: the type with reducible constants
 /// unfolded, beta-reduced, zeta-reduced (only the left-hand side of an equation or `Iff`
 /// under the binders, when `zetaReduceLHSOnly`) and eta-reduced.
+#[allow(unreachable_code)]
 pub fn preprocess_type(
     m: &mut MetaM<'_>,
     ty: Expr,
     zeta_reduce_lhs_only: bool,
     zeta_delta: bool,
 ) -> Res<Expr> {
+    // spec 036 FR4: v4.37's `preprocessType` (instantiateMVars first; domain `have`s kept) is held
+    // there: Rust callers reach its compiled original, `num? := none`.
+    slean_version::if_ge_4_37! {
+        return preprocess_type_v437(m, ty, zeta_reduce_lhs_only, zeta_delta, lean_types::Option::none());
+    }
     let ty = crate::sym_m::entry_unfold_reducible(m, ty)?;
     let ty = slean_meta::transform::exports::beta_reduce(m.inner_mut(), ty)?;
     let ty = if zeta_reduce_lhs_only {
@@ -118,12 +122,12 @@ fn cleanup_annotations(e: &Expr) -> Expr {
 /// `mkProofInstArgInfo? xs`: for each argument, whether it is a proof or an instance; `none`
 /// when none is.
 pub fn mk_proof_inst_arg_info_q(m: &mut MetaM<'_>, xs: &[Expr]) -> Res<LOption<ProofInstInfo>> {
-    let env = m.inner().env();
     let mut args_info = Vec::new();
     let mut found = false;
     for x in xs {
         let ty = m.infer_type(x.clone())?;
-        let is_instance = is_class(env.clone(), &ty).get().is_some();
+        // v4.37's `isClass?` is monadic (spec 036 FR4).
+        let is_instance = crate::is_class::is_class_m(m, &ty)?.get().is_some();
         let is_proof = slean_meta::infer_type::exports::is_prop(m, ty)?;
         if is_instance || is_proof {
             found = true;
@@ -224,4 +228,11 @@ pub fn entry_get_proof_inst_info_of_expr_q(
     e: Expr,
 ) -> Res<LOption<ProofInstInfo>> {
     get_proof_inst_info_of_expr_q(s, &e)
+}
+
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `preprocessType type zetaReduceLHSOnly zetaDelta num?`: v4.37's compiled original.
+        fn preprocess_type_v437(m: &mut MetaM<'_>, ty0: Expr, lhs_only1: bool, zeta_delta2: bool, num3: lean_types::Option<lean_obj::Nat>) -> core::result::Result<Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_preprocessType"(ty0, lhs_only1, zeta_delta2, num3, m..4);
+    }
 }

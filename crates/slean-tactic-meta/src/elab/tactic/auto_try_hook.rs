@@ -279,18 +279,17 @@ fn run_meta_m_in_scope<T: Value + 'static>(
         ),
         lean_types::lean::core_m::Cache::mk(empty_cache_map(), empty_cache_map()),
         slean_version::if_else_ge_4_36!({
-            {
-                use lean_types::lean::core_m::RecordedDepsApi as _;
-                lean_types::lean::core_m::RecordedDeps::mk(
-                    LArray::new(),
-                    slean_data::lean_globals::lean::data::options::EMPTY.get().clone(),
-                    LArray::new(),
-                    Nat::from_u64(0),
-                    Nat::from_u64(0),
-                    Nat::from_u64(0),
-                )
-                .into_obj()
-            }
+            lean_types::compat::recorded_deps_mk(
+                LArray::new(),
+                slean_data::lean_globals::lean::data::options::EMPTY
+                    .get()
+                    .clone(),
+                LArray::new(),
+                Nat::from_u64(0),
+                Nat::from_u64(0),
+                Nat::from_u64(0),
+            )
+            .into_obj()
         } else {
             Obj::boxed(0)
         }),
@@ -957,9 +956,8 @@ fn with_mvar_context_term<T>(
 /// (Lean/Elab/Term/TermElabM.lean, `structure Context`).
 fn default_term_context() -> lean_types::lean::elab::term::term_elab_m::Context {
     use lean_containers::TreeMapExt as _;
-    use lean_types::lean::elab::term::term_elab_m::{Context as TermContext, ContextApi as _};
     use lean_types::lean_std::data::tree_map::basic::TreeMap;
-    TermContext::mk(
+    lean_types::compat::term_context_mk(
         lean_types::Option::none(),
         List::nil(),
         true,
