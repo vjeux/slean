@@ -4,11 +4,9 @@
 //! `slean` binary (`SLEAN_LINK_ARGS`).
 //!
 //! The generated C comes from a Lean build directory (stage 1 of Lean's CMake build, whose
-//! `lib/temp` holds one `.c` per module). Until slean provides them, the C++ parts (runtime,
-//! kernel, library: `libleanrt.a`, `libleancpp.a`, `libleanshell.a`) also come from that build;
-//! they are replaced piece by piece by Rust.
+//! `lib/temp` holds one `.c` per module). The runtime is slean-rt: none of Lean's C++ is linked
+//! but CaDiCaL and its bindings (`libcadical.a`, `cadical.cpp.o` of `libleanrt.a`).
 
-use crate::symbols::Library;
 use crate::util::{self, Args};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -86,7 +84,7 @@ const HOST_TARGET: &str = if cfg!(all(target_os = "macos", target_arch = "aarch6
 
 pub const USAGE: &str =
     "  stdlib [--lean-build DIR] [--include DIR] [--out DIR] [--cc CC] [--ar AR] [--jobs N]
-         [--runtime lean|slean] [--coverage | --memcheck | --asan]
+         [--coverage | --memcheck | --asan]
       Compile Lean's generated C for Init/Std/Lean/LeanExport/Lake, found in the lib/temp of
       a Lean stage-1 build directory (--lean-build, default target/lean4/build/release/stage1),
       against lean/lean.h in --include (default crates/slean-rt/include). Writes
@@ -95,10 +93,9 @@ pub const USAGE: &str =
       Lake's or LeanExport's compiled code is linked (every module of theirs is defined in Rust;
       their archives are still written, for the tools that read them), and the forwarders that
       could only reach it stay out of the dynamic symbol table; Init, Std and the originals of
-      their ported modules stay in. --runtime slean (the default) links
-      slean-rt as the runtime (the `slean-runtime` feature of slean-cli and slean-lake) and none
-      of Lean's C++ but CaDiCaL and its bindings; --runtime lean links Lean's C++ runtime and
-      library instead. --coverage compiles the C with function coverage hooks
+      their ported modules stay in. The runtime is slean-rt (the `slean-runtime` feature of
+      slean-cli and the tools' libraries): none of Lean's C++ is linked but CaDiCaL and its
+      bindings. --coverage compiles the C with function coverage hooks
       (-fsanitize-coverage) into target/slean-coverage; `slean --coverage` builds slean and lake
       with crates/slean-coverage into target/coverage and the toolchain
       target/slean-coverage-toolchain (for `cargo xtask oracle coverage`).
@@ -116,8 +113,8 @@ pub const USAGE: &str =
       with --lto), linked with its output: the multi-call binary (spec 004 FR26), every tool in
       one; the Rust crates' symbols come first from `--lib` of the libraries, same profile and
       features (no link). Then a toolchain directory target/slean-toolchain (bin/lean = slean;
-      bin/lake, bin/leanc, bin/leanexport, bin/leanchecker, bin/leanir and bin/kcheck links to
-      it, symbolic with --runtime slean, hard with --runtime lean; the rest from
+      bin/lake, bin/leanc, bin/leanexport, bin/leanchecker, bin/leanir and bin/kcheck symbolic
+      links to it; the rest from
       --toolchain-base, default elan's v4.36.0 release if installed, else the Lean build)
       for `elan toolchain link slean target/slean-toolchain`.
       Thin-LTO builds (--lto, PGO) compile the binaries with -C relocation-model=static, for
@@ -239,17 +236,13 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     if pgo != Pgo::Off && (coverage || memcheck || asan) {
         return Err("--pgo-generate and --pgo-use are builds of their own, without --coverage, --memcheck or --asan".into());
     }
-    // The C symbols slean's Rust crates define replace Lean's C++ definitions.
-    let features: &[&str] = if slean_runtime(&args)? {
-        &["--features", "slean-runtime"]
-    } else {
-        &[]
-    };
-    if (coverage || memcheck || asan) && features.is_empty() {
+    // slean-rt is the runtime: the C symbols slean's Rust crates define replace Lean's C++.
+    if args.value("runtime").is_some_and(|r| r != "slean") {
         return Err(
-            "--coverage, --memcheck and --asan need --runtime slean (their hooks are Rust)".into(),
+            "--runtime: slean-rt is the only runtime (Lean's C++ runtime was removed)".into(),
         );
     }
+    let features: &[&str] = &["--features", "slean-runtime"];
     // spec 040 FR19: the build stamp goes first, so a build that fails anywhere below leaves a
     // toolchain the oracle refuses; it is written last.
     let root = util::repo_root();
@@ -559,10 +552,8 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         None => official_toolchain_for(minor).unwrap_or(lean_build_dir(&args)?),
     };
     let toolchain = assemble_toolchain(&built, &base, &toolchain_dir)?;
-    // Links to it: symbolic with slean-rt (its `IO.appPath` names the tool started), hard with Lean's
-    // C++ runtime (whose `IO.appPath` resolves a symbolic link to `lean`).
-    let hard = !slean_runtime(&args)?;
-    link_tools(&toolchain.join("bin"), MULTICALL_TOOLS, "lean", hard)?;
+    // Symbolic links to it: slean-rt's `IO.appPath` names the tool started.
+    link_tools(&toolchain.join("bin"), MULTICALL_TOOLS, "lean")?;
     // The toolchain records the lean-patches set it links, for the oracle's check.
     let record = crate::lean_build::PATCH_RECORD;
     std::fs::copy(lean_build.join(record), toolchain.join(record))
@@ -937,30 +928,15 @@ pub const MULTICALL_TOOLS: &[&str] = &[
 /// was there): a relative symbolic link, which keeps the executable's real path, where Lean finds
 /// its library, and which elan unpacks (only links that stay in their own directory), or with
 /// `hard` a hard link, whose own path `/proc/self/exe` gives.
-pub fn link_tools(bin: &Path, tools: &[&str], target: &str, hard: bool) -> Result<(), String> {
+pub fn link_tools(bin: &Path, tools: &[&str], target: &str) -> Result<(), String> {
     for tool in tools {
         let link = bin.join(tool);
-        let current = if hard {
-            use std::os::unix::fs::MetadataExt;
-            let ino = |p: &Path| {
-                std::fs::symlink_metadata(p)
-                    .map(|m| (m.dev(), m.ino()))
-                    .ok()
-            };
-            ino(&link).is_some() && ino(&link) == ino(&bin.join(target))
-        } else {
-            std::fs::read_link(&link).ok().as_deref() == Some(Path::new(target))
-        };
-        if current {
+        if std::fs::read_link(&link).ok().as_deref() == Some(Path::new(target)) {
             continue;
         }
         let _ = std::fs::remove_file(&link);
-        let made = if hard {
-            std::fs::hard_link(bin.join(target), &link)
-        } else {
-            std::os::unix::fs::symlink(target, &link)
-        };
-        made.map_err(|e| format!("{}: {e}", link.display()))?;
+        std::os::unix::fs::symlink(target, &link)
+            .map_err(|e| format!("{}: {e}", link.display()))?;
     }
     Ok(())
 }
@@ -994,16 +970,6 @@ fn lean_build_dir(args: &Args) -> Result<PathBuf, String> {
                 ))
             }
         }
-    }
-}
-
-/// `--runtime lean|slean`: the runtime `slean` and slean's `lake` link, slean-rt (default: the
-/// `slean-runtime` feature of `slean-cli` and `slean-lake`) or Lean's C++ runtime and library.
-fn slean_runtime(args: &Args) -> Result<bool, String> {
-    match args.value("runtime").unwrap_or("slean") {
-        "lean" => Ok(false),
-        "slean" => Ok(true),
-        r => Err(format!("--runtime {r}: expected lean or slean")),
     }
 }
 
@@ -1270,61 +1236,12 @@ fn objcopy_program() -> String {
     })
 }
 
-/// Copies `lib` into `dir` with every definition of a symbol in `replaced` renamed to
-/// `slean_cpp_<symbol>` (references inside the archive follow), so slean's Rust definition
-/// wins at link time while the C++ one stays callable for cross-checking. Returns the archive
-/// to link and the renamed symbols.
-fn rename_replaced(
-    lib: &Path,
-    dir: &Path,
-    replaced: &BTreeSet<String>,
-) -> Result<(PathBuf, Vec<String>), String> {
-    let defined = Library::read(lib)?.defined();
-    let renamed: Vec<String> = defined.intersection(replaced).cloned().collect();
-    if renamed.is_empty() {
-        return Ok((lib.to_path_buf(), renamed));
-    }
-    std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-    let name = lib.file_name().unwrap().to_string_lossy().to_string();
-    let map = dir.join(format!("{name}.redefine"));
-    // objcopy renames object-file symbols: Mach-O's carry a leading underscore (spec 035 FR7).
-    let u = if cfg!(target_vendor = "apple") {
-        "_"
-    } else {
-        ""
-    };
-    let lines: String = renamed
-        .iter()
-        .map(|s| format!("{u}{s} {u}slean_cpp_{s}\n"))
-        .collect();
-    let out = dir.join(&name);
-    // Renamed again only when the library or the renames changed (a fresh copy re-runs the
-    // binaries' build scripts, which watch every archive they link).
-    let same_map = std::fs::read_to_string(&map).ok().as_deref() == Some(lines.as_str());
-    if same_map && matches!((mtime(&out), mtime(lib)), (Some(o), Some(l)) if o > l) {
-        return Ok((out, renamed));
-    }
-    std::fs::write(&map, lines).map_err(|e| e.to_string())?;
-    let objcopy = objcopy_program();
-    let status = Command::new(&objcopy)
-        .arg(format!("--redefine-syms={}", map.display()))
-        .arg(lib)
-        .arg(&out)
-        .status()
-        .map_err(|e| format!("{objcopy}: {e}"))?;
-    if !status.success() {
-        return Err(format!("{objcopy} failed on {}", lib.display()));
-    }
-    Ok((out, renamed))
-}
-
-/// Compiles and archives; returns the link arguments file. Definitions in Lean's C++ archives
-/// of symbols in `replaced` (defined by slean's Rust crates) are renamed out of the way.
+/// Compiles and archives; returns the link arguments file. `replaced` holds the symbols slean's
+/// Rust crates define (the C's own definitions of them are made weak, or left out).
 fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> {
     let root = util::repo_root();
     let minor = parse_minor(args)?;
     let lean_build = lean_build_dir(args)?;
-    let slean_runtime = slean_runtime(args)?;
     let include = args
         .value("include")
         .map(PathBuf::from)
@@ -1685,23 +1602,11 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     for u in &units {
         referenced.extend(crate::symbols::object_undefined(&u.o)?);
     }
-    // With slean-rt as the runtime, Lean's C++ is not linked but for CaDiCaL's bindings (when
-    // present: Lean >= v4.36 links in-process CaDiCaL, <= v4.35 invokes external `cadical`).
+    // Lean's C++ is not linked but for CaDiCaL's bindings (when present: Lean >= v4.36 links
+    // in-process CaDiCaL, <= v4.35 invokes external `cadical`).
     let cadical_a = lean_build.join("lib/lean/libcadical.a");
-    let mut cpp_referencing: Vec<PathBuf> = if slean_runtime {
-        Vec::new()
-    } else {
-        vec![
-            lean_build.join("lib/temp/libleanshell.a"),
-            lean_build.join("lib/lean/libleancpp.a"),
-            lean_build.join("lib/lean/libleanrt.a"),
-        ]
-    };
     if cadical_a.exists() {
-        cpp_referencing.push(cadical_a);
-    }
-    for l in cpp_referencing {
-        for m in crate::symbols::Library::read(&l)?.members {
+        for m in crate::symbols::Library::read(&cadical_a)?.members {
             referenced.extend(m.undefined);
         }
     }
@@ -2108,16 +2013,14 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     }
 
     // Link arguments for `slean`: the Lean libraries in full (the IR interpreter finds compiled
-    // code with `dlsym`, so nothing may be dropped), then Lean's C++ libraries, then the system
-    // libraries Lean's own `leanc --print-ldflags` lists. With slean-rt as the runtime
-    // (`--runtime slean`), Lean's C++ is not linked except CaDiCaL and its bindings
-    // (`src/runtime/cadical.cpp`, which needs only `lean.h`-level runtime functions).
+    // code with `dlsym`, so nothing may be dropped), then CaDiCaL and its bindings
+    // (`src/runtime/cadical.cpp`, which needs only `lean.h`-level runtime functions: none of Lean's
+    // other C++ is linked, slean-rt is the runtime), then the system libraries Lean's own
+    // `leanc --print-ldflags` lists.
     let lean_lib = lean_build.join("lib/lean");
-    let shell = lean_build.join("lib/temp/libleanshell.a");
-    let mut all_renamed = Vec::new();
     let mut cpp_libs = Vec::new();
     let cadical_a = lean_lib.join("libcadical.a");
-    if slean_runtime {
+    {
         if cadical_a.exists() {
             let dir = out.join("cpp");
             std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
@@ -2141,36 +2044,12 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
             cpp_libs.push(member.display().to_string());
             cpp_libs.push(cadical_a.display().to_string());
         }
-    } else {
-        let mut libs = vec![
-            shell,
-            lean_lib.join("libleancpp.a"),
-            lean_lib.join("libleanrt.a"),
-        ];
-        if cadical_a.exists() {
-            libs.push(cadical_a);
-        }
-        for l in libs {
-            if !l.exists() {
-                return Err(format!("{}: missing (incomplete Lean build?)", l.display()));
-            }
-            let (l, renamed) = rename_replaced(&l, &out.join("cpp"), replaced)?;
-            all_renamed.extend(renamed);
-            cpp_libs.push(l.display().to_string());
-        }
     }
     let linker = Linker::host();
     // The renamed C++ originals (`slean_cpp_<sym>`) are linked only when something still pulls
     // their archive members in: nothing cross-checks against them anymore (Phase 1B; the
     // coordinator, Dec 12).
     let mut tail: Vec<String> = linker.group(cpp_libs);
-    if !all_renamed.is_empty() {
-        eprintln!(
-            "stdlib: {} C++ definitions replaced by Rust: {}",
-            all_renamed.len(),
-            all_renamed.join(" ")
-        );
-    }
     tail.extend(system_ldflags(&lean_build, &cc)?);
     tail.extend(linker.drop_unused_dylibs().map(String::from));
     if !minor.is_default() {
@@ -2928,7 +2807,7 @@ mod tests {
 
     /// spec 004 FR26: the toolchain's tools are relative symbolic links to the multi-call binary in
     /// its `bin` (replacing the binaries of an older build), which elan unpacks and which keep
-    /// Lean's library at the binary's real path, or hard links under Lean's C++ runtime.
+    /// Lean's library at the binary's real path.
     #[test]
     fn tools_are_links_to_the_multicall_binary() {
         use std::os::unix::fs::MetadataExt;
@@ -2937,8 +2816,8 @@ mod tests {
         std::fs::create_dir_all(&tmp).unwrap();
         std::fs::write(tmp.join("lean"), "binary").unwrap();
         std::fs::write(tmp.join("lake"), "an older build's lake").unwrap();
-        super::link_tools(&tmp, super::MULTICALL_TOOLS, "lean", false).unwrap();
-        super::link_tools(&tmp, super::MULTICALL_TOOLS, "lean", false).unwrap();
+        super::link_tools(&tmp, super::MULTICALL_TOOLS, "lean").unwrap();
+        super::link_tools(&tmp, super::MULTICALL_TOOLS, "lean").unwrap();
         for tool in super::MULTICALL_TOOLS {
             let link = tmp.join(tool);
             assert_eq!(
@@ -2946,15 +2825,6 @@ mod tests {
                 std::path::Path::new("lean")
             );
             assert_eq!(std::fs::read_to_string(&link).unwrap(), "binary");
-        }
-        // With Lean's C++ runtime: hard links, each a name of the binary itself.
-        super::link_tools(&tmp, super::MULTICALL_TOOLS, "lean", true).unwrap();
-        super::link_tools(&tmp, super::MULTICALL_TOOLS, "lean", true).unwrap();
-        let binary = std::fs::metadata(tmp.join("lean")).unwrap().ino();
-        for tool in super::MULTICALL_TOOLS {
-            let m = std::fs::symlink_metadata(tmp.join(tool)).unwrap();
-            assert!(m.is_file(), "{tool}");
-            assert_eq!(m.ino(), binary, "{tool}");
         }
         let _ = std::fs::remove_dir_all(&tmp);
     }
