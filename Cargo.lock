@@ -1845,6 +1845,7 @@ dependencies = [
  "blake3",
  "lean-obj",
  "lean-types",
+ "rustc-hash",
  "serde_json",
  "slean-db",
  "slean-rt",

@@ -216,8 +216,11 @@ pub struct Walk {
     /// The node digest: BLAKE3 ([`digest`]), or XXH3 for [`Walk::in_memory`].
     hash: fn(&[u8]) -> u128,
     /// The nodes of a diff's `before` met along the diffed paths (each node walked and its
-    /// fields), by address: their path of field indices from `before`'s root.
-    before_paths: AddrMap<Vec<u32>>,
+    /// fields), by address: their path of field indices from `before`'s root, as a range of
+    /// [`Walk::paths`].
+    before_paths: AddrMap<(u32, u32)>,
+    /// The paths of [`Walk::before_paths`], one after the other.
+    paths: Vec<u32>,
     /// Digests of new subtrees in which those nodes are references (see [`Walk::diff`]).
     ref_memo: AddrMap<u128>,
 }
@@ -235,6 +238,7 @@ impl Walk {
             force_thunks: false,
             hash: digest,
             before_paths: AddrMap::default(),
+            paths: Vec::new(),
             ref_memo: AddrMap::default(),
         }
     }
@@ -253,6 +257,32 @@ impl Walk {
     pub fn closures(mut self) -> Walk {
         self.closures = true;
         self
+    }
+
+    /// Readies the walk for another object, with `budget` (spec 030 FR4): its digests by address go,
+    /// since another object may now live at an address it knew; its scalars' digests, functions of
+    /// the raw word, stay; its tables keep their room, unless a big object left them big (clearing
+    /// costs a table's room). A walk reused this way digests exactly as a new one with its options.
+    pub fn reset(&mut self, budget: usize) {
+        const ROOM: usize = 1 << 12;
+        for m in [&mut self.memo, &mut self.ref_memo] {
+            if m.capacity() > ROOM {
+                *m = AddrMap::default();
+            } else {
+                m.clear();
+            }
+        }
+        if self.before_paths.capacity() > ROOM {
+            self.before_paths = AddrMap::default();
+        } else {
+            self.before_paths.clear();
+        }
+        self.paths.clear();
+        if self.scalars.len() > 1 << 16 {
+            self.scalars = AddrMap::default();
+        }
+        self.scratch.clear();
+        self.budget = budget;
     }
 
     /// Digests with XXH3-128 instead of BLAKE3: for digests compared only inside this process
@@ -291,12 +321,8 @@ impl Walk {
             );
         }
         if by_ref {
-            if let Some(p) = self.before_paths.get(&o.addr()) {
-                let mut b = vec![5u8];
-                for i in p {
-                    b.extend_from_slice(&i.to_le_bytes());
-                }
-                return Some((self.hash)(&b));
+            if let Some(&p) = self.before_paths.get(&o.addr()) {
+                return Some(self.path_ref(p));
             }
             if let Some(&f) = self.ref_memo.get(&o.addr()) {
                 return Some(f);
@@ -400,27 +426,53 @@ impl Walk {
     /// object with an identity only.
     pub fn diff(&mut self, after: &Obj, before: &Obj) -> Option<Option<u128>> {
         self.before_paths.clear();
+        self.paths.clear();
         self.ref_memo.clear();
         self.index_diff(after, before)?;
-        self.diff_at(after, before, &mut Vec::new())
+        let start = self.scratch.len();
+        let d = self.diff_at(after, before);
+        self.scratch.truncate(start);
+        d
+    }
+
+    /// The digest of the reference to the path `p` of [`Walk::paths`]: a node of the diff's
+    /// `before`.
+    fn path_ref(&mut self, (start, len): (u32, u32)) -> u128 {
+        let at = self.scratch.len();
+        self.scratch.push(5);
+        for i in &self.paths[start as usize..(start + len) as usize] {
+            self.scratch.extend_from_slice(&i.to_le_bytes());
+        }
+        let d = (self.hash)(&self.scratch[at..]);
+        self.scratch.truncate(at);
+        d
     }
 
     /// The diff's first pass: the nodes of `before` around the paths where the two differ,
     /// level by level (a rebalancing moves a subtree from deeper on one path to another path, so
-    /// the second pass, depth first, must find it already recorded). `None` past the budget.
+    /// the second pass, depth first, must find it already recorded). Every pair the second pass
+    /// walks is a pair of this pass at the same path, so this pass records all it needs. `None`
+    /// past the budget.
     fn index_diff(&mut self, after: &Obj, before: &Obj) -> Option<()> {
-        let mut level = vec![(after.clone(), before.clone(), Vec::new())];
+        // Each pair of a level with its path, a range of `level_paths`.
+        let mut level: Vec<(&Obj, &Obj, u32, u32)> = vec![(after, before, 0, 0)];
+        let mut level_paths: Vec<u32> = Vec::new();
+        let mut path: Vec<u32> = Vec::new();
+        let force = self.force_thunks;
         while !level.is_empty() {
             // The whole level's `before` nodes first: a node moved to one path is found there even
             // when its old place is on a path later in the level.
-            for (a, b, path) in level.iter_mut() {
+            for &(a, b, start, len) in &level {
                 if !a.ptr_eq(b) {
-                    self.index_before(b, path, 3);
+                    path.clear();
+                    path.extend_from_slice(&level_paths[start as usize..(start + len) as usize]);
+                    self.index_before(b, &mut path, 3);
                 }
             }
             let mut next = Vec::new();
-            for (a, b, path) in level {
-                if a.ptr_eq(&b) || a.is_scalar() || b.is_scalar() {
+            let mut next_paths = Vec::new();
+            for &(a, b, start, len) in &level {
+                if a.ptr_eq(b) || a.is_scalar() || b.is_scalar() {
                     continue;
                 }
                 if self.before_paths.contains_key(&a.addr()) {
@@ -430,10 +482,9 @@ impl Walk {
                     return None;
                 }
                 self.budget -= 1;
-                let force = self.force_thunks;
-                let pairs: Vec<(Obj, Obj)> = match (node_in(&a, force), node_in(&b, force)) {
+                let (fa, fb): (&[Obj], &[Obj]) = match (node_in(a, force), node_in(b, force)) {
                     (Node::Thunk(Some(va)), Node::Thunk(Some(vb))) if force => {
-                        vec![(va.clone(), vb.clone())]
+                        (std::slice::from_ref(va), std::slice::from_ref(vb))
                     }
                     (
                         Node::Ctor {
@@ -446,21 +497,20 @@ impl Walk {
                             fields: fb,
                             ..
                         },
-                    ) if ta == tb && fa.len() == fb.len() => {
-                        fa.iter().cloned().zip(fb.iter().cloned()).collect()
-                    }
-                    (Node::Array(fa), Node::Array(fb)) if fa.len() == fb.len() => {
-                        fa.iter().cloned().zip(fb.iter().cloned()).collect()
-                    }
+                    ) if ta == tb && fa.len() == fb.len() => (fa, fb),
+                    (Node::Array(fa), Node::Array(fb)) if fa.len() == fb.len() => (fa, fb),
                     _ => continue,
                 };
-                for (i, (fa, fb)) in pairs.into_iter().enumerate() {
-                    let mut p = path.clone();
-                    p.push(i as u32);
-                    next.push((fa, fb, p));
+                for (i, (x, y)) in fa.iter().zip(fb).enumerate() {
+                    let at = next_paths.len() as u32;
+                    next_paths
+                        .extend_from_slice(&level_paths[start as usize..(start + len) as usize]);
+                    next_paths.push(i as u32);
+                    next.push((x, y, at, len + 1));
                 }
             }
             level = next;
+            level_paths = next_paths;
         }
         Some(())
     }
@@ -472,9 +522,11 @@ impl Walk {
         if o.is_scalar() {
             return;
         }
-        self.before_paths
-            .entry(o.addr())
-            .or_insert_with(|| path.clone());
+        if let std::collections::hash_map::Entry::Vacant(v) = self.before_paths.entry(o.addr()) {
+            let start = self.paths.len() as u32;
+            self.paths.extend_from_slice(path);
+            v.insert((start, path.len() as u32));
+        }
         if depth == 0 {
             return;
         }
@@ -491,20 +543,17 @@ impl Walk {
         }
     }
 
-    fn diff_at(&mut self, after: &Obj, before: &Obj, path: &mut Vec<u32>) -> Option<Option<u128>> {
+    /// The diff's second pass, depth first: [`Walk::diff`] of `after` against `before`, their
+    /// nodes of `before` indexed by the first pass.
+    fn diff_at(&mut self, after: &Obj, before: &Obj) -> Option<Option<u128>> {
         if after.ptr_eq(before) {
             return Some(None);
         }
         // A node of `before` met elsewhere along the diff (a pushed list's old spine, a subtree a
         // rebalancing moved) is that node: the reference to its path.
-        if let Some(p) = self.before_paths.get(&after.addr()) {
-            let mut b = vec![5u8];
-            for i in p {
-                b.extend_from_slice(&i.to_le_bytes());
-            }
-            return Some(Some((self.hash)(&b)));
+        if let Some(&p) = self.before_paths.get(&after.addr()) {
+            return Some(Some(self.path_ref(p)));
         }
-        self.index_before(before, path, 3);
         let whole = |w: &mut Walk| {
             // A leaf rebuilt with the same content (a string, a closure) is no change.
             let leaf = |o: &Obj| {
@@ -522,9 +571,9 @@ impl Walk {
             // The new subtree, its nodes from `before` (met along the diff's paths) as references
             // to their paths: a rebalancing costs the nodes it builds, not the subtrees it moves.
             let f = w.fingerprint_in(after, true)?;
-            let mut v = Vec::with_capacity(48);
-            for x in [2u128, f, 0] {
-                v.extend_from_slice(&x.to_le_bytes());
+            let mut v = [0u8; 48];
+            for (i, x) in [2u128, f, 0].into_iter().enumerate() {
+                v[16 * i..16 * (i + 1)].copy_from_slice(&x.to_le_bytes());
             }
             Some(Some((w.hash)(&v)))
         };
@@ -563,27 +612,34 @@ impl Walk {
                 }
                 _ => return whole(self),
             };
-        let mut buf: Vec<u8> = vec![3, tag];
+        // The node's bytes on the scratch stack, after its parent's: 3, its tag, then each field's
+        // mark (0 unchanged, 1 and its diff), then its scalars.
+        let start = self.scratch.len();
+        self.scratch.push(3);
+        self.scratch.push(tag);
         let mut changed = false;
-        for (i, (fa, fb)) in fields_a.iter().zip(fields_b).enumerate() {
-            path.push(i as u32);
-            let d = self.diff_at(fa, fb, path);
-            path.pop();
-            match d? {
-                None => buf.push(0),
+        for (fa, fb) in fields_a.iter().zip(fields_b) {
+            let d = self.diff_at(fa, fb);
+            let Some(d) = d else {
+                self.scratch.truncate(start);
+                return None;
+            };
+            match d {
+                None => self.scratch.push(0),
                 Some(f) => {
                     changed = true;
-                    buf.push(1);
-                    buf.extend_from_slice(&f.to_le_bytes());
+                    self.scratch.push(1);
+                    self.scratch.extend_from_slice(&f.to_le_bytes());
                 }
             }
         }
         if let Some((sa, sb)) = scalars {
             changed |= sa != sb;
-            buf.extend_from_slice(sa);
+            self.scratch.extend_from_slice(sa);
         }
-        let hash = self.hash;
-        Some(changed.then(|| hash(&buf)))
+        let d = changed.then(|| (self.hash)(&self.scratch[start..]));
+        self.scratch.truncate(start);
+        Some(d)
     }
 }
 
@@ -854,5 +910,88 @@ mod tests {
         assert_eq!(d1, d2);
         let other = pair(s("a"), pair(s("b"), Obj::boxed(3)));
         assert_ne!(d1, Walk::new(100).diff(&other, &before).unwrap().unwrap());
+    }
+
+    /// The diffs of a few shapes of change, each as the hex of its digest (default and in-memory
+    /// walks), for [`diffs_keep_their_digests`].
+    fn diff_samples() -> Vec<String> {
+        let node = |tag: u8, a: Obj, b: Obj| Obj::new_ctor(tag, [a, b], 8).u64(0, 7).finish();
+        let (x, y, z) = (s("x"), s("y"), s("z"));
+        let arr = |v: Vec<Obj>| crate::LArray::from_vec(v).into_obj();
+        let leaf_a = pair(s("p"), Obj::boxed(1));
+        let leaf_b = pair(s("q"), Obj::boxed(2));
+        let leaf_c = pair(s("r"), Obj::boxed(3));
+        let cases: Vec<(Obj, Obj)> = vec![
+            // A changed scalar field two levels down.
+            (
+                pair(x.clone(), pair(y.clone(), Obj::boxed(4))),
+                pair(x.clone(), pair(y.clone(), Obj::boxed(3))),
+            ),
+            // A list pushed onto: the old list is the new tail.
+            (
+                pair(z.clone(), pair(x.clone(), pair(y.clone(), Obj::boxed(0)))),
+                pair(x.clone(), pair(y.clone(), Obj::boxed(0))),
+            ),
+            // A rotation: the same three subtrees, rebalanced.
+            (
+                node(0, leaf_a.clone(), node(0, leaf_b.clone(), leaf_c.clone())),
+                node(0, node(0, leaf_a.clone(), leaf_b.clone()), leaf_c.clone()),
+            ),
+            // An array with one element changed and one appended (different lengths).
+            (
+                arr(vec![x.clone(), s("w"), z.clone()]),
+                arr(vec![x.clone(), y.clone(), z.clone()]),
+            ),
+            (
+                arr(vec![x.clone(), y.clone(), z.clone(), s("v")]),
+                arr(vec![x.clone(), y.clone(), z.clone()]),
+            ),
+            // A leaf rebuilt with the same content, and a different tag.
+            (pair(s("x"), Obj::boxed(1)), pair(x.clone(), Obj::boxed(1))),
+            (node(2, x.clone(), y.clone()), node(0, x.clone(), y.clone())),
+        ];
+        let mut out = Vec::new();
+        for (after, before) in &cases {
+            for w in [Walk::new(1000), Walk::new(1000).in_memory()] {
+                let mut w = w;
+                out.push(match w.diff(after, before) {
+                    None => "none".to_string(),
+                    Some(None) => "same".to_string(),
+                    Some(Some(d)) => format!("{d:032x}"),
+                });
+            }
+        }
+        out
+    }
+
+    /// spec 030 FR4: a diff's digest depends only on the two states (the walk's caches, reuse and
+    /// traversal order never show).
+    #[test]
+    fn diffs_keep_their_digests() {
+        let got = diff_samples();
+        let want = [
+            "a38fa70da049b1616d3f788eccfc4101",
+            "6708834359923772db96a5aec2f590e0",
+            "5b4712ef823f92df360953f1a1d6f51b",
+            "765ae1f9f11e6b299f34f29c9d079a9e",
+            "769aeb5d5d44dca410dcd3185cbf2963",
+            "9b5a149f1e9cc55ecafd7d01a1f84411",
+            "3105cf2353d0d46744b64afd47068b56",
+            "0cd1e0dfdca6711d278430f1cf09afe7",
+            "b2c0261f6dcc8b34377107e5083803ff",
+            "5c36cce2686a467eeb17b05c9761a4c5",
+            "same",
+            "same",
+            "0a899e1a9f137c2ec2a02a5e9a8a2a88",
+            "12ab6aa958abb3c3c4bed5a1b7abeed8",
+        ];
+        assert_eq!(got, want);
+        // A reused walk diffs as a new one.
+        let mut w = Walk::new(1000).in_memory();
+        for _ in 0..2 {
+            w.reset(1000);
+            let (a, b) = (pair(s("x"), Obj::boxed(4)), pair(s("x"), Obj::boxed(3)));
+            assert_eq!(w.diff(&a, &b), Walk::new(1000).in_memory().diff(&a, &b));
+        }
     }
 }

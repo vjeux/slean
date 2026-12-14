@@ -11,6 +11,7 @@
 //! `SLEAN_RECORD_NOOP_DEBUG=1` prints how each state write was versioned (no-op, content diff, or
 //! by the command's inputs), `SLEAN_RECORD_FRAMELESS_DEBUG=1` prints writes made outside frames.
 
+use rustc_hash::FxHashMap;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -28,14 +29,17 @@ pub enum NamePart<'a> {
 /// computes it (DATABASE.md, tag `N`: 0 anonymous; 1 `str`: prefix, string; 2 `num`: prefix,
 /// number as a `u64`): the key every keyed read and write of a declaration uses.
 pub fn name_parts_fp(parts: &[NamePart<'_>]) -> Fp {
-    let mut fp = fp_bytes(b"N\0");
+    // The anonymous name's fingerprint, the root of every name's.
+    static ROOT: std::sync::OnceLock<Fp> = std::sync::OnceLock::new();
+    let mut fp = *ROOT.get_or_init(|| fp_bytes(b"N\0"));
     let hints = hints_enabled();
     let mut text = String::new();
+    let mut b = Vec::with_capacity(64);
     for p in parts {
         if hints && !text.is_empty() {
             text.push('.');
         }
-        let mut b = Vec::with_capacity(64);
+        b.clear();
         match p {
             NamePart::Str(s) => {
                 if hints {
@@ -222,16 +226,30 @@ pub trait ReadSource {
     fn fingerprint(&self, read: &Read) -> Option<Fp>;
 }
 
+/// A read's marks in a frame ([`FrameState::marks`]): it was recorded, or the frame wrote the state
+/// it reads.
+const SEEN: u8 = 1;
+const WRITTEN: u8 = 2;
+
+/// An extension's marks in a frame ([`FrameState::ext_marks`]): in its opaque writes, in its whole
+/// writes.
+const OPAQUE: u8 = 1;
+const WHOLE: u8 = 2;
+
 struct FrameState {
     reads: Vec<(Read, Fp)>,
-    seen: HashMap<Read, ()>,
-    written: HashMap<Read, ()>,
+    /// Each read the frame recorded ([`SEEN`]) or whose state it wrote ([`WRITTEN`]): one table
+    /// (keys are fingerprints already, so a multiply-and-rotate hash), one lookup a read.
+    marks: FxHashMap<Read, u8>,
     writes: Vec<Read>,
     added: Vec<Fp>,
     entries: Vec<(Fp, Fp)>,
     opaque: Vec<Fp>,
     key_writes: Vec<(Fp, Fp, Fp)>,
     whole: Vec<Fp>,
+    /// Which of [`FrameState::opaque`] and [`FrameState::whole`] hold each extension: a write
+    /// adds one once without scanning them (a section's commands write a hundred extensions).
+    ext_marks: FxHashMap<Fp, u8>,
     /// The thread that opened the frame.
     #[cfg(feature = "keyed")]
     thread: std::thread::ThreadId,
@@ -246,18 +264,42 @@ thread_local! {
     static CURRENT: RefCell<Vec<Frame>> = const { RefCell::new(Vec::new()) };
 }
 
+impl FrameState {
+    /// Adds `ext` to the frame's opaque and whole writes (`bits`), each once, in order.
+    fn mark_ext(&mut self, ext: Fp, bits: u8) {
+        let m = self.ext_marks.entry(ext).or_insert(0);
+        let new = bits & !*m;
+        *m |= bits;
+        if new & OPAQUE != 0 {
+            self.opaque.push(ext);
+        }
+        if new & WHOLE != 0 {
+            self.whole.push(ext);
+        }
+    }
+
+    /// Marks `read`'s state written by the frame, the first time as one of its writes.
+    fn mark_written(&mut self, read: Read) {
+        let m = self.marks.entry(read).or_insert(0);
+        if *m & WRITTEN == 0 {
+            *m |= WRITTEN;
+            self.writes.push(read);
+        }
+    }
+}
+
 impl Frame {
     fn new() -> Frame {
         Frame(Arc::new(Mutex::new(FrameState {
             reads: Vec::new(),
-            seen: HashMap::new(),
-            written: HashMap::new(),
+            marks: FxHashMap::default(),
             writes: Vec::new(),
             added: Vec::new(),
             entries: Vec::new(),
             opaque: Vec::new(),
             key_writes: Vec::new(),
             whole: Vec::new(),
+            ext_marks: FxHashMap::default(),
             #[cfg(feature = "keyed")]
             thread: std::thread::current().id(),
         })))
@@ -477,9 +519,13 @@ pub(crate) fn frame_is_local() -> bool {
 #[cfg(feature = "keyed")]
 pub(crate) fn frame_wrote(ext: Fp) -> bool {
     CURRENT.with(|c| {
-        c.borrow()
-            .last()
-            .is_some_and(|f| f.0.lock().unwrap().written.contains_key(&Read::Ext { ext }))
+        c.borrow().last().is_some_and(|f| {
+            f.0.lock()
+                .unwrap()
+                .marks
+                .get(&Read::Ext { ext })
+                .is_some_and(|m| m & WRITTEN != 0)
+        })
     })
 }
 
@@ -494,7 +540,7 @@ pub fn pop_frame() -> Option<Recording> {
 /// fingerprint: what a read of a local constant saw (INCREMENTAL.md 11). Imported constants are
 /// not here: they cannot change while a file elaborates, and the file's dependency on its imports
 /// is its module-level trace.
-static LOCALS: Mutex<Option<HashMap<Fp, Fp>>> = Mutex::new(None);
+static LOCALS: Mutex<Option<FxHashMap<Fp, Fp>>> = Mutex::new(None);
 
 /// Sets the fingerprint of the local constant `name` (the output fingerprint of the command that
 /// added it), called by the command driver as commands add constants.
@@ -502,7 +548,7 @@ pub fn set_local(name: Fp, fp: Fp) {
     LOCALS
         .lock()
         .unwrap()
-        .get_or_insert_with(HashMap::new)
+        .get_or_insert_with(FxHashMap::default)
         .insert(name, fp);
 }
 
@@ -558,7 +604,7 @@ pub fn unrecorded<T>(f: impl FnOnce() -> T) -> T {
 /// runs too. A write outside any frame (none of a command's inputs known) moves it to a value no
 /// other process produces (a per-process nonce and a count), so its readers are not reused across
 /// processes.
-static EXT_VERSIONS: Mutex<Option<HashMap<Fp, Fp>>> = Mutex::new(None);
+static EXT_VERSIONS: Mutex<Option<FxHashMap<Fp, Fp>>> = Mutex::new(None);
 
 fn ext_version(ext: Fp) -> Fp {
     EXT_VERSIONS
@@ -602,7 +648,7 @@ fn mix(a: Fp, b: Fp, c: Fp) -> Fp {
 pub fn record_ext(ext: Fp) {
     if active() {
         trace_whole_read(ext);
-        record(Read::Ext { ext }, ext_version(ext));
+        record_with(Read::Ext { ext }, || ext_version(ext));
     }
 }
 
@@ -623,7 +669,7 @@ fn trace_whole_read(ext: Fp) {
 
 /// The versions of single keys of map-like extensions, by (extension, key): 0 until the file
 /// writes the key ([`write_ext_key`]).
-static KEY_VERSIONS: Mutex<Option<HashMap<(Fp, Fp), Fp>>> = Mutex::new(None);
+static KEY_VERSIONS: Mutex<Option<FxHashMap<(Fp, Fp), Fp>>> = Mutex::new(None);
 
 fn key_version(ext: Fp, key: Fp) -> Fp {
     KEY_VERSIONS
@@ -639,11 +685,10 @@ fn key_version(ext: Fp, key: Fp) -> Fp {
 /// keys do not invalidate it.
 pub fn record_ext_key(ext: Fp, key: Fp) {
     if active() {
-        let (k, e) = (key_version(ext, key), epoch(ext));
-        record(
-            Read::ExtKey { ext, key },
-            if e == 0 { k } else { mix(k, e, key) },
-        );
+        record_with(Read::ExtKey { ext, key }, || {
+            let (k, e) = (key_version(ext, key), epoch(ext));
+            if e == 0 { k } else { mix(k, e, key) }
+        });
     }
 }
 
@@ -659,14 +704,12 @@ pub fn write_ext_key(ext: Fp, key: Fp, value: Fp) {
         let Some(frame) = c.last() else { return false };
         let mut st = frame.0.lock().unwrap();
         st.key_writes.push((ext, key, value));
-        if st.written.insert(Read::ExtKey { ext, key }, ()).is_none() {
-            st.writes.push(Read::ExtKey { ext, key });
-        }
+        st.mark_written(Read::ExtKey { ext, key });
         true
     });
     if !in_frame {
         let mut g = KEY_VERSIONS.lock().unwrap();
-        let m = g.get_or_insert_with(HashMap::new);
+        let m = g.get_or_insert_with(FxHashMap::default);
         let v = m.get(&(ext, key)).copied().unwrap_or(0);
         m.insert((ext, key), mix(v, value, key));
     }
@@ -684,13 +727,7 @@ pub fn write_ext(ext: Fp) {
         wrote(Read::Ext { ext });
         CURRENT.with(|c| {
             if let Some(frame) = c.borrow().last() {
-                let mut st = frame.0.lock().unwrap();
-                if !st.opaque.contains(&ext) {
-                    st.opaque.push(ext);
-                }
-                if !st.whole.contains(&ext) {
-                    st.whole.push(ext);
-                }
+                frame.0.lock().unwrap().mark_ext(ext, OPAQUE | WHOLE);
             }
         });
     } else {
@@ -702,7 +739,7 @@ pub fn write_ext(ext: Fp) {
             );
         }
         let mut g = EXT_VERSIONS.lock().unwrap();
-        let m = g.get_or_insert_with(HashMap::new);
+        let m = g.get_or_insert_with(FxHashMap::default);
         let v = m.get(&ext).copied().unwrap_or(0);
         let v = mix(v, frameless_fp(ext), ext);
         m.insert(ext, v);
@@ -715,7 +752,7 @@ pub fn write_ext(ext: Fp) {
 /// key-by-key read depends on it as well as on its key ([`record_ext_key`]). A write that bypasses
 /// an extension's keyed accessors (a realization's replay, a `modifyState` on a map's state) then
 /// invalidates the keyed readers too, while the keyed writes of [`write_ext_key`] leave it alone.
-static EPOCHS: Mutex<Option<HashMap<Fp, Fp>>> = Mutex::new(None);
+static EPOCHS: Mutex<Option<FxHashMap<Fp, Fp>>> = Mutex::new(None);
 
 fn epoch(ext: Fp) -> Fp {
     EPOCHS
@@ -728,7 +765,7 @@ fn epoch(ext: Fp) -> Fp {
 
 fn bump_epoch(ext: Fp, version: Fp) {
     let mut g = EPOCHS.lock().unwrap();
-    let m = g.get_or_insert_with(HashMap::new);
+    let m = g.get_or_insert_with(FxHashMap::default);
     let e = m.get(&ext).copied().unwrap_or(0);
     m.insert(ext, mix(e, version, ext ^ 1));
 }
@@ -756,14 +793,14 @@ fn write_entry(ext: Fp, entry: Option<Fp>, whole: bool) {
             if let Some(frame) = c.borrow().last() {
                 let mut st = frame.0.lock().unwrap();
                 st.entries.push((ext, efp));
-                if whole && !st.whole.contains(&ext) {
-                    st.whole.push(ext);
+                if whole {
+                    st.mark_ext(ext, WHOLE);
                 }
             }
         });
     } else {
         let mut g = EXT_VERSIONS.lock().unwrap();
-        let m = g.get_or_insert_with(HashMap::new);
+        let m = g.get_or_insert_with(FxHashMap::default);
         let v = m.get(&ext).copied().unwrap_or(0);
         let v = mix(v, efp, ext);
         m.insert(ext, v);
@@ -785,7 +822,7 @@ fn write_entry(ext: Fp, entry: Option<Fp>, whole: bool) {
 /// # Safety
 /// `o` must be a valid Lean object (or scalar).
 pub unsafe fn entry_fp(o: *const u8) -> Option<Fp> {
-    let mut memo = HashMap::new();
+    let mut memo = FxHashMap::default();
     let mut budget = 50_000;
     unsafe { hash_obj(o, &mut memo, &mut budget, true) }
 }
@@ -795,13 +832,13 @@ pub unsafe fn entry_fp(o: *const u8) -> Option<Fp> {
 /// entry or table holds its handlers), else they have only an identity.
 unsafe fn hash_obj(
     o: *const u8,
-    memo: &mut HashMap<usize, Fp>,
+    memo: &mut FxHashMap<usize, Fp>,
     budget: &mut usize,
     closures: bool,
 ) -> Option<Fp> {
     unsafe fn go(
         o: *const u8,
-        memo: &mut HashMap<usize, Fp>,
+        memo: &mut FxHashMap<usize, Fp>,
         budget: &mut usize,
         closures: bool,
     ) -> Option<Fp> {
@@ -903,7 +940,7 @@ pub unsafe fn diff_fp(after: *const u8, before: *const u8) -> Option<Option<Fp>>
     unsafe fn go(
         a: *const u8,
         b: *const u8,
-        memo: &mut HashMap<usize, Fp>,
+        memo: &mut FxHashMap<usize, Fp>,
         budget: &mut usize,
     ) -> Option<Option<Fp>> {
         // SAFETY: `a` and `b` are live Lean objects or boxed scalars (the caller's contract), read
@@ -912,7 +949,7 @@ pub unsafe fn diff_fp(after: *const u8, before: *const u8) -> Option<Option<Fp>>
             if a == b {
                 return Some(None);
             }
-            let whole = |memo: &mut HashMap<usize, Fp>, budget: &mut usize| {
+            let whole = |memo: &mut FxHashMap<usize, Fp>, budget: &mut usize| {
                 let f = hash_obj(a, memo, budget, true)?;
                 // A different object with the same structure (a rebuilt string or closure) is
                 // no change.
@@ -972,7 +1009,7 @@ pub unsafe fn diff_fp(after: *const u8, before: *const u8) -> Option<Option<Fp>>
             Some(changed.then(|| mem_fp(&buf)))
         }
     }
-    let mut memo = HashMap::new();
+    let mut memo = FxHashMap::default();
     let mut budget = 100_000;
     // SAFETY: this function's contract.
     unsafe { go(after, before, &mut memo, &mut budget) }
@@ -997,7 +1034,7 @@ pub fn const_added(name: Fp) {
             ConstPart::Interface,
             ConstPart::Body,
         ] {
-            st.written.insert(Read::Const { name, part }, ());
+            *st.marks.entry(Read::Const { name, part }).or_insert(0) |= WRITTEN;
         }
         true
     });
@@ -1028,7 +1065,7 @@ pub fn finish(syntax: Fp, rec: &Recording) -> Fp {
     let input = input_fp(syntax, rec);
     {
         let mut g = EXT_VERSIONS.lock().unwrap();
-        let m = g.get_or_insert_with(HashMap::new);
+        let m = g.get_or_insert_with(FxHashMap::default);
         for w in &rec.writes {
             if let Read::Ext { ext } = *w {
                 let mut v = m.get(&ext).copied().unwrap_or(0);
@@ -1048,7 +1085,7 @@ pub fn finish(syntax: Fp, rec: &Recording) -> Fp {
     }
     {
         let mut g = KEY_VERSIONS.lock().unwrap();
-        let m = g.get_or_insert_with(HashMap::new);
+        let m = g.get_or_insert_with(FxHashMap::default);
         // Other commands see only the key's last value in this one: a key written twice (a
         // declaration saved, then saved again after a pass) moves by its final value, so an
         // intermediate value that differs (fresh ids before normalization) is not a dependency.
@@ -1082,17 +1119,16 @@ pub fn record_local(name: Fp, part: ConstPart) {
     if !active() {
         return;
     }
-    record(Read::Const { name, part }, local(name).unwrap_or(0));
+    record_with(Read::Const { name, part }, || local(name).unwrap_or(0));
 }
 
 /// Whether recording `read` now would do nothing (no frame, or the frame already read or wrote
 /// it), so that a hook can skip computing its fingerprint.
 pub fn is_recorded(read: &Read) -> bool {
     CURRENT.with(|c| {
-        c.borrow().last().is_none_or(|f| {
-            let st = f.0.lock().unwrap();
-            st.seen.contains_key(read) || st.written.contains_key(read)
-        })
+        c.borrow()
+            .last()
+            .is_none_or(|f| f.0.lock().unwrap().marks.contains_key(read))
     })
 }
 
@@ -1100,15 +1136,22 @@ pub fn is_recorded(read: &Read) -> bool {
 /// frame wrote itself, and repeated reads of the same key, are not recorded.
 #[inline]
 pub fn record(read: Read, fp: Fp) {
+    record_with(read, || fp);
+}
+
+/// [`record`], the fingerprint computed only for a read the frame records (not one it already read
+/// or wrote), under the frame's lock: the versions behind it are looked up once a key.
+#[inline]
+pub fn record_with(read: Read, fp: impl FnOnce() -> Fp) {
     CURRENT.with(|c| {
         let c = c.borrow();
         let Some(frame) = c.last() else { return };
         let mut st = frame.0.lock().unwrap();
-        if st.written.contains_key(&read) || st.seen.contains_key(&read) {
-            return;
+        let FrameState { marks, reads, .. } = &mut *st;
+        if let std::collections::hash_map::Entry::Vacant(v) = marks.entry(read) {
+            v.insert(SEEN);
+            reads.push((read, fp()));
         }
-        st.seen.insert(read, ());
-        st.reads.push((read, fp));
     });
 }
 
@@ -1118,10 +1161,7 @@ pub fn wrote(read: Read) {
     CURRENT.with(|c| {
         let c = c.borrow();
         if let Some(frame) = c.last() {
-            let mut st = frame.0.lock().unwrap();
-            if st.written.insert(read, ()).is_none() {
-                st.writes.push(read);
-            }
+            frame.0.lock().unwrap().mark_written(read);
         }
     });
 }
@@ -1227,7 +1267,7 @@ fn record_log() -> Option<&'static Mutex<std::fs::File>> {
 
 /// Debugging names for fingerprints (`SLEAN_RECORD_NAMES=1`): the text of each name whose
 /// fingerprint was computed, shown next to its reads in `SLEAN_RECORD_LOG`.
-static HINTS: Mutex<Option<HashMap<Fp, String>>> = Mutex::new(None);
+static HINTS: Mutex<Option<FxHashMap<Fp, String>>> = Mutex::new(None);
 
 /// Whether names are kept for the log (`SLEAN_RECORD_NAMES=1`).
 pub fn hints_enabled() -> bool {
@@ -1240,7 +1280,7 @@ pub fn hint(fp: Fp, text: String) {
     HINTS
         .lock()
         .unwrap()
-        .get_or_insert_with(HashMap::new)
+        .get_or_insert_with(FxHashMap::default)
         .insert(fp, text);
 }
 

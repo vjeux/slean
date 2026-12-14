@@ -10,8 +10,38 @@
 use crate::{Fp, NamePart};
 use lean_types::init::prelude::{Name, NameView};
 
-/// The database's fingerprint of a `Name` ([`crate::name_parts_fp`]).
+/// The database's fingerprint of a `Name` ([`crate::name_parts_fp`]), memoized per thread by the
+/// name's cached hash and its structure (a name never changes; with `SLEAN_RECORD_NAMES` each
+/// name is hashed again, so that its text is registered).
 pub fn name_fp(n: &Name) -> Fp {
+    use lean_obj::Value;
+    thread_local! {
+        static MEMO: std::cell::RefCell<rustc_hash::FxHashMap<u64, Vec<(Name, Fp)>>> =
+            std::cell::RefCell::new(rustc_hash::FxHashMap::default());
+    }
+    if crate::hints_enabled() {
+        return name_fp_uncached(n);
+    }
+    // `Name.hash`: the hash a name's constructor caches, 1723 for `anonymous`.
+    let h = n.as_obj().ctor().map_or(1723, |c| c.u64(0));
+    MEMO.with(|memo| {
+        if let Some(bucket) = memo.borrow().get(&h)
+            && let Some((_, fp)) = bucket.iter().find(|(m, _)| same_name(m, n))
+        {
+            return *fp;
+        }
+        let fp = name_fp_uncached(n);
+        let mut memo = memo.borrow_mut();
+        // Bounded: the names of one file's declarations and their dependencies.
+        if memo.len() > 1 << 16 {
+            memo.clear();
+        }
+        memo.entry(h).or_default().push((n.clone(), fp));
+        fp
+    })
+}
+
+fn name_fp_uncached(n: &Name) -> Fp {
     let mut parts = Vec::new();
     let mut cur = n;
     loop {
@@ -37,30 +67,10 @@ pub fn name_fp(n: &Name) -> Fp {
 }
 
 /// The recording key of an extension: the fingerprint of its `EnvExtension`'s name, as the
-/// environment's state accessors key their whole-extension reads and writes. Memoized per
-/// thread, by the name's cached hash and its structure (an extension's name never changes, and
+/// environment's state accessors key their whole-extension reads and writes ([`name_fp`]'s memo:
 /// hashing its parts with blake3 at every keyed read cost about 1% of a recording run).
 pub fn ext_fp(ext_name: &Name) -> Fp {
-    use lean_obj::Value;
-    thread_local! {
-        static MEMO: std::cell::RefCell<std::collections::HashMap<u64, Vec<(Name, Fp)>>> =
-            std::cell::RefCell::new(std::collections::HashMap::new());
-    }
-    // `Name.hash`: the hash a name's constructor caches, 1723 for `anonymous`.
-    let h = ext_name.as_obj().ctor().map_or(1723, |c| c.u64(0));
-    MEMO.with(|memo| {
-        if let Some(bucket) = memo.borrow().get(&h)
-            && let Some((_, fp)) = bucket.iter().find(|(n, _)| same_name(n, ext_name))
-        {
-            return *fp;
-        }
-        let fp = name_fp(ext_name);
-        memo.borrow_mut()
-            .entry(h)
-            .or_default()
-            .push((ext_name.clone(), fp));
-        fp
-    })
+    name_fp(ext_name)
 }
 
 /// Whether two names are equal: the same object, else the same parts.
@@ -104,17 +114,45 @@ pub fn read(ext: Fp, key: &Name) {
     }
 }
 
+thread_local! {
+    /// The walk of this thread's entry and state digests (closures by contents, thunks forced,
+    /// XXH3: the options every digest here takes), reused so that a digest allocates nothing once
+    /// its tables have room.
+    static WALK: std::cell::RefCell<Option<lean_obj::graph::Walk>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Runs `f` with this thread's walk, reset to `budget`; a digest run by a digest (a forced thunk's
+/// code writing an entry) gets a walk of its own.
+fn with_walk<R>(budget: usize, f: impl FnOnce(&mut lean_obj::graph::Walk) -> R) -> R {
+    let fresh = || {
+        lean_obj::graph::Walk::new(budget)
+            .in_memory()
+            .closures()
+            .force_thunks()
+    };
+    WALK.with(|w| match w.try_borrow_mut() {
+        Ok(mut slot) => {
+            let walk = slot.get_or_insert_with(fresh);
+            walk.reset(budget);
+            f(walk)
+        }
+        Err(_) => f(&mut fresh()),
+    })
+}
+
+/// An entry's digest, [`crate::entry_fp`]'s: what an added entry versions its extension by
+/// (`None` past [`ENTRY_BUDGET`] or for an object with an identity only).
+pub fn entry_digest(entry: &lean_obj::Obj) -> Option<Fp> {
+    with_walk(ENTRY_BUDGET, |w| w.fingerprint(entry))
+}
+
 /// A write of extension `ext` at `key` with `entry`, versioned by the entry's structural
 /// fingerprint ([`crate::entry_fp`]'s); an entry too large to fingerprint writes the whole
 /// extension.
 pub fn write(ext: Fp, key: &Name, entry: &lean_obj::Obj) {
     if crate::recording_enabled() {
-        match lean_obj::graph::Walk::new(ENTRY_BUDGET)
-            .in_memory()
-            .closures()
-            .force_thunks()
-            .fingerprint(entry)
-        {
+        match entry_digest(entry) {
             Some(v) => crate::write_ext_key(ext, name_fp(key), v),
             None => crate::write_ext(ext),
         }
@@ -131,11 +169,7 @@ const STATE_BUDGET: usize = 100_000;
 /// (`auxLemmasExt`'s `AuxLemmaKey`): its structural fingerprint (an entry's, [`write_entry`]),
 /// `None` when it is too large to fingerprint.
 pub fn obj_key_fp(key: &lean_obj::Obj) -> Option<Fp> {
-    lean_obj::graph::Walk::new(ENTRY_BUDGET)
-        .in_memory()
-        .closures()
-        .force_thunks()
-        .fingerprint(key)
+    entry_digest(key)
 }
 
 /// A read of extension `ext` at the object key `key` only ([`obj_key_fp`]): `false`, with nothing
@@ -158,14 +192,7 @@ pub fn read_obj(ext: Fp, key: &lean_obj::Obj) -> bool {
 /// fingerprint writes the whole extension.
 pub fn write_entry(ext: Fp, entry: &lean_obj::Obj) {
     if crate::recording_enabled() {
-        crate::write_ext_entry(
-            ext,
-            lean_obj::graph::Walk::new(ENTRY_BUDGET)
-                .in_memory()
-                .closures()
-                .force_thunks()
-                .fingerprint(entry),
-        );
+        crate::write_ext_entry(ext, entry_digest(entry));
     }
 }
 
@@ -224,13 +251,8 @@ pub fn drop_noop_states(rec: &mut crate::Recording, depth: usize, env: &lean_obj
     };
     let mut noop = Vec::new();
     for (_, ext, idx, before) in kept {
-        let diff = state_at(env, idx).and_then(|after| {
-            lean_obj::graph::Walk::new(STATE_BUDGET)
-                .in_memory()
-                .closures()
-                .force_thunks()
-                .diff(&after, &before)
-        });
+        let diff = state_at(env, idx)
+            .and_then(|after| with_walk(STATE_BUDGET, |w| w.diff(&after, &before)));
         match diff {
             Some(None) => noop.push(ext),
             Some(Some(d)) => {

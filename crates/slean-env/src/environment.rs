@@ -35,9 +35,33 @@ use std::cell::Cell;
 
 type LOption<T> = lean_types::Option<T>;
 
-/// The recording key of an extension: its name's fingerprint.
+/// The recording key of an extension: its name's fingerprint, kept per thread by the extension's
+/// index (a name is fixed at registration; the name object is compared, so another extension object
+/// at the same index is hashed again). Every state access of a recorded run asks for it.
 fn ext_key<T: Value>(ext: &EnvExtension<T>) -> Fp {
-    keyed::ext_fp(&env_ext_name(ext))
+    use lean_types::lean::environment::EnvExtensionApi as _;
+    thread_local! {
+        static KEYS: std::cell::RefCell<Vec<Option<(Name, Fp)>>> =
+            const { std::cell::RefCell::new(Vec::new()) };
+    }
+    let name = env_ext_name(ext);
+    let Some(idx) = ext.idx().to_small().filter(|&i| i < 1 << 16) else {
+        return keyed::ext_fp(&name);
+    };
+    KEYS.with(|keys| {
+        if let Some(Some((n, fp))) = keys.borrow().get(idx)
+            && n.as_obj().ptr_eq(name.as_obj())
+        {
+            return *fp;
+        }
+        let fp = keyed::ext_fp(&name);
+        let mut keys = keys.borrow_mut();
+        if keys.len() <= idx {
+            keys.resize(idx + 1, None);
+        }
+        keys[idx] = Some((name, fp));
+        fp
+    })
 }
 
 /// `env.base.get env`: the private kernel environment, or the public one while exporting.
@@ -566,11 +590,7 @@ pub fn add_entry(
     if slean_record::recording_enabled() {
         let fp = ext_key(ext.to_env_extension());
         // Closures by contents: an attribute's entry holds its handler (`macro_rules`, `syntax`).
-        let efp = lean_obj::graph::Walk::new(ENTRY_BUDGET)
-            .in_memory()
-            .closures()
-            .force_thunks()
-            .fingerprint(&b);
+        let efp = slean_record::keyed::entry_digest(&b);
         slean_record::write_ext_entry(fp, efp);
         if efp.is_some() {
             ENTRY_WRITE.with(|e| e.set(Some(fp)));
@@ -582,9 +602,6 @@ pub fn add_entry(
     let e = EnvExtension::<Obj>::from_obj(ext.to_env_extension().clone().into_obj());
     env_ext_modify_state(e, env, f.into_obj(), async_mode, async_decl, true, log)
 }
-
-/// The node budget of an entry's fingerprint, slean-record's.
-const ENTRY_BUDGET: usize = 50_000;
 
 // ----- Persistent extensions (OLeanEntries, PersistentEnvExtension) -----
 
