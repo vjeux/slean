@@ -1,16 +1,19 @@
-//! The running executable's dynamic symbols, looked up through its own GNU hash table (spec 002
-//! FR22): what `dlsym(RTLD_DEFAULT, name)` does for a symbol the executable defines, without the
+//! The dynamic symbols of slean's own object (the executable, or the shared library it runs
+//! from), looked up through that object's GNU hash table (spec 002 FR22): what
+//! `dlsym(RTLD_DEFAULT, name)` does for a symbol the object defines, without the
 //! error handling scaffold `dlsym` sets up around each lookup (`_dlerror_run`,
 //! `_dl_catch_exception`). The ports' initializers resolve the compiled originals
 //! (`slean_lean_<symbol>`) by name, about 17,000 of them per process (`import Lean`, Dec 11:
 //! 12,615 `original_global`, 4,206 `set_original_global`, 460 `original_addr` calls), which
 //! `dlsym` made about 1.6% of a no-image `import Lean`'s instructions.
 //!
-//! The table is found once, from the executable's `PT_DYNAMIC` segment (`dl_iterate_phdr`
-//! reports the executable first), and used only where it finds what `dlsym` finds for a symbol
-//! every slean binary exports. A name the table lacks, or an executable without a GNU hash table,
-//! is the caller's to look up with `dlsym` ([`dlsym_addr`]). On macOS (Mach-O: no GNU hash table,
-//! no `dl_iterate_phdr`) [`lookup`] finds nothing and every lookup is `dlsym`'s.
+//! The table is found once, from the `PT_DYNAMIC` segment of the object this code is in: the
+//! executable, or the shared library slean runs from when another program links it (reverse FFI,
+//! spec 035 FR10), whose originals are its own and not the executable's. It is used only where
+//! it finds what `dlsym` finds for a symbol every slean binary exports. A name the table lacks,
+//! or an object without a GNU hash table, is the caller's to look up with `dlsym`
+//! ([`dlsym_addr`]). On macOS (Mach-O: no GNU hash table, no `dl_iterate_phdr`) [`lookup`] finds
+//! nothing and every lookup is `dlsym`'s.
 
 #[cfg(not(target_os = "macos"))]
 use std::ffi::c_int;
@@ -27,6 +30,8 @@ pub const RTLD_DEFAULT: *mut c_void = std::ptr::null_mut();
 #[cfg(target_os = "macos")]
 pub const RTLD_DEFAULT: *mut c_void = std::ptr::without_provenance_mut(usize::MAX - 1);
 
+#[cfg(not(target_os = "macos"))]
+const PT_LOAD: u32 = 1;
 #[cfg(not(target_os = "macos"))]
 const PT_DYNAMIC: u32 = 2;
 #[cfg(not(target_os = "macos"))]
@@ -89,7 +94,8 @@ unsafe extern "C" {
     fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
 }
 
-/// The executable's GNU hash table, symbol table and string table (addresses in the process).
+/// Slean's own object's GNU hash table, symbol table and string table (addresses in the
+/// process).
 #[cfg(not(target_os = "macos"))]
 struct Table {
     bias: usize,
@@ -104,25 +110,45 @@ struct Table {
     chain: *const u32,
 }
 
-// SAFETY: the tables are the executable's read-only mapped data, valid for the whole process.
+// SAFETY: the tables are the object's read-only mapped data, valid for the whole process (slean
+// is never unloaded).
 #[cfg(not(target_os = "macos"))]
 unsafe impl Send for Table {}
 // SAFETY: as above; they are only read.
 #[cfg(not(target_os = "macos"))]
 unsafe impl Sync for Table {}
 
-/// `dl_iterate_phdr`'s callback: the first object it reports is the executable, whose tables it
-/// writes to `data` (an `Option<Table>`), from its dynamic section; it stops the iteration.
+/// What [`own_object`] looks for: the object whose loaded segments hold `addr` (an address of this
+/// code), and the tables it found there.
 #[cfg(not(target_os = "macos"))]
-unsafe extern "C" fn executable(info: *mut DlPhdrInfo, _size: usize, data: *mut c_void) -> c_int {
-    // SAFETY: `data` is the `Option<Table>` `table` passes and `info` the reported object, which
-    // is loaded: its program headers, dynamic section (ending with `DT_NULL`) and hash table are
+struct Search {
+    addr: usize,
+    out: Option<Table>,
+}
+
+/// `dl_iterate_phdr`'s callback: skips each object until the one holding this code (the
+/// executable, or the shared library slean runs from inside another program: reverse FFI, spec 035
+/// FR10), whose tables it writes to `data` (a [`Search`]), from its dynamic section; that object
+/// stops the iteration.
+#[cfg(not(target_os = "macos"))]
+unsafe extern "C" fn own_object(info: *mut DlPhdrInfo, _size: usize, data: *mut c_void) -> c_int {
+    // SAFETY: `data` is the `Search` `table` passes and `info` the reported object, which is
+    // loaded: its program headers, dynamic section (ending with `DT_NULL`) and hash table are
     // mapped.
     unsafe {
         let info = &*info;
-        let out = &mut *(data as *mut Option<Table>);
+        let search = &mut *(data as *mut Search);
         let bias = info.dlpi_addr;
         let phdrs = std::slice::from_raw_parts(info.dlpi_phdr, info.dlpi_phnum as usize);
+        let holds = phdrs.iter().any(|p| {
+            let start = bias.wrapping_add(p.p_vaddr as usize);
+            p.p_type == PT_LOAD
+                && (start..start.wrapping_add(p.p_memsz as usize)).contains(&search.addr)
+        });
+        if !holds {
+            return 0;
+        }
+        let out = &mut search.out;
         let Some(dynamic) = phdrs.iter().find(|p| p.p_type == PT_DYNAMIC) else {
             return 1;
         };
@@ -184,8 +210,8 @@ pub fn lookup(_name: &[u8]) -> Option<usize> {
     None
 }
 
-/// Whether [`lookup`] has the executable's GNU hash table (validated on its `main`): then a name
-/// it lacks is not one the executable defines, and a caller looking only for the executable's own
+/// Whether [`lookup`] has the GNU hash table of slean's own object (validated on its `main`):
+/// then a name it lacks is not one that object defines, and a caller looking only for its own
 /// symbols (slean-leanobj's `slean_lean_<symbol>` originals) need not ask `dlsym` again. Never on
 /// macOS.
 #[cfg(target_os = "macos")]
@@ -193,7 +219,7 @@ pub fn has_table() -> bool {
     false
 }
 
-/// Whether [`lookup`] has the executable's GNU hash table (see the macOS form).
+/// Whether [`lookup`] has the GNU hash table of slean's own object (see the macOS form).
 #[cfg(not(target_os = "macos"))]
 pub fn has_table() -> bool {
     table().is_some()
@@ -203,9 +229,13 @@ pub fn has_table() -> bool {
 fn table() -> Option<&'static Table> {
     static T: OnceLock<Option<Table>> = OnceLock::new();
     T.get_or_init(|| {
-        let mut t: Option<Table> = None;
-        // SAFETY: `executable` only writes the `Option<Table>` it is given.
-        unsafe { dl_iterate_phdr(executable, &mut t as *mut Option<Table> as *mut c_void) };
+        let mut search = Search {
+            addr: own_object as *const () as usize,
+            out: None,
+        };
+        // SAFETY: `own_object` only writes the `Search` it is given.
+        unsafe { dl_iterate_phdr(own_object, &mut search as *mut Search as *mut c_void) };
+        let t = search.out;
         // The table is used only where it finds what `dlsym` finds for a symbol every slean
         // binary exports, its `main` (a positive control on the load address and the table's
         // layout).
@@ -226,7 +256,7 @@ fn gnu_hash(name: &[u8]) -> u32 {
         .fold(5381u32, |h, &c| h.wrapping_mul(33).wrapping_add(c as u32))
 }
 
-/// The address of the symbol `name` the executable defines, through its GNU hash table: `None`
+/// The address of the symbol `name` slean's own object defines, through its GNU hash table: `None`
 /// when the table says it has none (or there is no table).
 #[cfg(not(target_os = "macos"))]
 pub fn lookup(name: &[u8]) -> Option<usize> {
