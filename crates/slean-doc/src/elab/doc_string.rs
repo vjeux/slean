@@ -3930,9 +3930,9 @@ slean_version::if_ge_4_37! {
     }
 }
 
-/// v4.37's `Linter.checkDeprecatedAt name x` in the `*ExpandersForUnsafe` lookups, once the name
-/// resolves to the constant `x` (a deprecated role, code block, directive or command); nothing up
-/// to v4.36.
+/// v4.37's `Linter.checkDeprecatedAt name x` once `name` resolves to the constant `x`: in the
+/// `*ExpandersForUnsafe` lookups (a deprecated role, code block, directive or command) and in the
+/// `name` role (Builtin.lean); nothing up to v4.36.
 fn check_deprecated_expander(t: &mut TermM<'_>, name: &TSyntax, x: &Name) -> R<()> {
     slean_version::if_else_ge_4_37!({{
         use lean_types::lean::linter::deprecated::{DeprecationHint, DeprecationHintApi as _};
