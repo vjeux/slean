@@ -448,11 +448,46 @@ fn archived_lib_job(kind: Obj, name: LString, file: lean_types::init::system::fi
     ))
 }
 
-/// spec 031 FR18: whether the `Dynlib` `lib` is a library of a package whose build directory came
-/// from a downloaded archive: never loaded (`--load-dynlib`, `--plugin`).
+/// spec 031 FR18: the libraries built from local sources whose native code needs an archive's,
+/// which is never loaded: a module's library one of whose imports' libraries it was linked without
+/// ([`module_rec_build_dynlib`]), a library's shared library some module of which imports an
+/// archive's module ([`crate::build::library::lean_lib_rec_build_shared`]). By path.
+static NEEDS_ARCHIVED: std::sync::LazyLock<Mutex<std::collections::HashSet<String>>> =
+    std::sync::LazyLock::new(|| Mutex::new(std::collections::HashSet::new()));
+
+/// spec 031 FR18: notes that the library at `file`, built from local sources, needs native code of
+/// a package whose build directory came from a downloaded archive ([`archived_lib`]).
+pub(crate) fn note_needs_archived(file: &lean_types::init::system::file_path::FilePath) {
+    NEEDS_ARCHIVED
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(file.to_string().as_str().to_string());
+}
+
+/// spec 031 FR18: whether the `Dynlib` `lib` is never loaded (`--load-dynlib`, `--plugin`): a
+/// library of a package whose build directory came from a downloaded archive, or one whose native
+/// code needs such a library's (its initializers call the archive's, which are not there: Duper's
+/// `Duper_Duper_Interface.so` failed on `initialize_auto_Auto_Tactic`), noted or through a library it
+/// was linked with; their modules' IR runs in the interpreter, as the archive's does.
 fn archived_lib(lib: &Obj) -> bool {
     let path = lean_types::init::system::file_path::FilePath::cast_ref(field(lib, 0));
-    crate::build::archive::in_archive(std::path::Path::new(path.to_string().as_str()))
+    let path = path.to_string().as_str().to_string();
+    crate::build::archive::in_archive(std::path::Path::new(&path))
+        || NEEDS_ARCHIVED
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .contains(&path)
+        || LArray::<Obj>::cast_ref(field(lib, 2))
+            .iter()
+            .any(|d| archived_lib(d))
+}
+
+/// spec 031 FR18: whether one of `imps` belongs to a package whose build directory came from a
+/// downloaded archive.
+pub(crate) fn imports_archived(imps: &LArray<Obj>) -> bool {
+    imps.iter().any(|imp| {
+        crate::build::package::from_archive(&crate::config::module::module_pkg(imp))
+    })
 }
 
 /// `Module.fetchImportLibs`: the import libraries of `this`'s imports. With `trace_archived`, an
@@ -4210,6 +4245,10 @@ pub fn module_rec_build_dynlib(
                     log,
                 ))?;
                 let (imps, log) = parts(crate::build::job_monad::job_await(ij, log))?;
+                // spec 031 FR18: linked without an archive's libraries, it is never loaded.
+                if imports_archived(LArray::<Obj>::cast_ref(&imps)) {
+                    note_needs_archived(&md::module_dynlib_file(m.clone()));
+                }
                 let r = module_fetch_import_libs(
                     &m,
                     LArray::<Obj>::cast_ref(&imps),

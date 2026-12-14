@@ -8,17 +8,21 @@ use std::process::Command;
 
 pub const USAGE: &str = "  lake-archive-check [--toolchain DIR]
       spec 031 FR18: builds a workspace whose path dependency's library precompiles its modules
-      (one importing another), with slean's lake (Lake's own build, SLEAN_LAKE_NATIVE=0), three
-      times: from sources (the dependency's shared library is a plugin of the root module's lean
-      run), with the dependency's build directory as an unpacked downloaded archive leaves it
-      (its native binaries removed as slean-lake removes them, the marker written: no plugin nor
-      dynlib, the interpreter runs the dependency's IR, and the dependency's modules replayed, their
-      traces Lake's) and replayed again by slean's default (native) path, and unmarked again (the
-      plugin is back). Each run must exit 0 and print the root module's #eval. --toolchain defaults to target/slean-toolchain.";
+      (one importing another), imported by a root library that precompiles its modules too, with
+      slean's lake (Lake's own build, SLEAN_LAKE_NATIVE=0): from sources (the dependency's shared
+      library and the root's `Root.A` library are plugins of the root module's lean run); with the
+      dependency's build directory as an unpacked downloaded archive leaves it (its native binaries
+      removed as slean-lake removes them, the marker written: no library of it is loaded, nor
+      `Root.A`'s, linked with it, the interpreter runs their IR, and the dependency's modules
+      replay, their traces Lake's), then again by slean's default (native) path; and unmarked again
+      (the plugins are back). Each run must exit 0 and print the root module's #eval. --toolchain
+      defaults to target/slean-toolchain.";
 
 const DEP_LAKEFILE: &str = "name = \"dep\"\ndefaultTargets = [\"Dep\"]\n\n[[lean_lib]]\nname = \"Dep\"\nprecompileModules = true\n";
 
-const ROOT_LAKEFILE: &str = "name = \"root\"\ndefaultTargets = [\"Root\"]\n\n[[require]]\nname = \"dep\"\npath = \"../dep\"\n\n[[lean_lib]]\nname = \"Root\"\n";
+/// The root library precompiles its modules too, so `Root.A`'s library is linked with the
+/// dependency's (Duper's precompiled modules over lean-auto's release).
+const ROOT_LAKEFILE: &str = "name = \"root\"\ndefaultTargets = [\"Root\"]\n\n[[require]]\nname = \"dep\"\npath = \"../dep\"\n\n[[lean_lib]]\nname = \"Root\"\nprecompileModules = true\n";
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut toolchain = util::repo_root().join("target/slean-toolchain");
@@ -58,7 +62,7 @@ fn write(path: &Path, text: &str) -> Result<(), String> {
 fn build(lake: &Path, root: &Path, k: u32, native: bool) -> Result<(String, String), String> {
     write(
         &root.join("Root.lean"),
-        &format!("import Dep\n#eval depVal + {k}\n"),
+        &format!("import Root.A\n#eval rootVal + {k}\n"),
     )?;
     let mut cmd = Command::new(lake);
     cmd.args(["build", "-v"])
@@ -131,12 +135,17 @@ fn check(lake: &Path, dir: &Path) -> Result<(), String> {
         "import Dep.A\ndef depVal : Nat := a + 1\n",
     )?;
     write(&root.join("lakefile.toml"), ROOT_LAKEFILE)?;
+    write(
+        &root.join("Root/A.lean"),
+        "import Dep\ndef rootVal : Nat := depVal\n",
+    )?;
     let lib = "libdep_Dep";
+    let root_a = "root_Root_A";
     // From sources: the dependency's precompiled library is loaded.
     let (_, setup) = build(lake, &root, 1, false)?;
-    if !setup.contains(lib) {
+    if !setup.contains(lib) || !setup.contains(root_a) {
         return Err(format!(
-            "built from sources, the root module loads no {lib}:\n{setup}"
+            "built from sources, the root module loads no {lib} or no {root_a}:\n{setup}"
         ));
     }
     // As an unpacked downloaded archive leaves it: nothing of it is loaded, and its modules are
@@ -174,9 +183,9 @@ fn check(lake: &Path, dir: &Path) -> Result<(), String> {
     // Unmarked again: loaded again (the control).
     std::fs::remove_file(&marker).map_err(|e| e.to_string())?;
     let (_, setup) = build(lake, &root, 4, false)?;
-    if !setup.contains(lib) {
+    if !setup.contains(lib) || !setup.contains(root_a) {
         return Err(format!(
-            "unmarked again, the root module loads no {lib}:\n{setup}"
+            "unmarked again, the root module loads no {lib} or no {root_a}:\n{setup}"
         ));
     }
     println!(
