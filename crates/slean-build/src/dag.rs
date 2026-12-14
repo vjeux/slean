@@ -119,25 +119,30 @@ mod tests {
         assert!(pos(0) < pos(1) && pos(0) < pos(2) && pos(1) < pos(3) && pos(2) < pos(3));
     }
 
-    /// spec 030 FR17: a second build runs on the first one's worker threads (none started per
-    /// build, so a warm daemon's memory does not grow with its builds' threads).
+    /// spec 030 FR17: a build's jobs run on rayon's threads, which outlive it (none started per
+    /// build, so a warm daemon's memory does not grow with its builds' threads). The threads two
+    /// builds use may differ (a pool of many idle threads hands a build's workers to any of them),
+    /// but every one is a thread of rayon's global pool.
     #[test]
     fn builds_reuse_their_worker_threads() {
         let deps: Vec<Vec<usize>> = vec![vec![]; 64];
         let prio = vec![0; 64];
-        let threads = |_: ()| {
-            let ids = Mutex::new(std::collections::HashSet::new());
+        let pool = rayon::current_num_threads();
+        for _ in 0..2 {
+            let outside = Mutex::new(0usize);
             run(&deps, &prio, 4, |_| {
-                ids.lock().unwrap().insert(std::thread::current().id());
+                if rayon::current_thread_index().is_none() {
+                    *outside.lock().unwrap() += 1;
+                }
                 std::thread::sleep(std::time::Duration::from_millis(1));
             });
-            ids.into_inner().unwrap()
-        };
-        let (first, second) = (threads(()), threads(()));
-        assert!(
-            !first.is_disjoint(&second),
-            "the second build started threads of its own"
-        );
+            assert_eq!(
+                outside.into_inner().unwrap(),
+                0,
+                "a job ran on a thread outside rayon's pool"
+            );
+        }
+        assert_eq!(rayon::current_num_threads(), pool, "the pool grew");
     }
 
     #[test]
