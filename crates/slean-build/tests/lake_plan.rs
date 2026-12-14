@@ -177,8 +177,10 @@ fn import_cycles_go_to_lake() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-/// spec 031 FR15: a dependency that prefers its cloud release (`preferReleaseBuild`) goes to
-/// Lake, whose `extraDep` job fetches the release first (tests/lake/tests/noRelease).
+/// spec 031 FR15: a dependency that prefers its cloud release (`preferReleaseBuild`) and has no
+/// build directory goes to Lake, whose `extraDep` job fetches the release first
+/// (tests/lake/tests/noRelease); once it has a build directory, nothing is fetched
+/// (`Package.maybeFetchBuildCache`).
 #[test]
 fn release_builds_go_to_lake() {
     let root = fresh("release");
@@ -194,6 +196,9 @@ fn release_builds_go_to_lake() {
     write(&root.join("Test.lean"), "import Dep\n");
     let err = plan(&root, &["Test"]).err().expect("planned");
     assert!(err.contains("preferReleaseBuild"), "{err}");
+    // Built (or fetched) once: its build directory is there, and Lake fetches nothing.
+    std::fs::create_dir_all(root.join("dep/.lake/build")).unwrap();
+    assert!(plan(&root, &["Test"]).is_ok());
     // The root's own preference fetches nothing.
     write(
         &root.join("dep/lakefile.toml"),
