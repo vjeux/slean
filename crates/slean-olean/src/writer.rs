@@ -438,39 +438,89 @@ impl<Id: Copy + Eq + Hash> Compactor<Id> {
                 "format version {version} parts cannot be written"
             )));
         }
+        let p = self.begin_part(version);
+        self.compact_root(g, root)?;
+        let header = Header {
+            version,
+            flags,
+            lean_version: lean_version.to_owned(),
+            githash: githash.to_owned(),
+            base_addr: self.part_base(&p),
+        };
+        // Format 4's closure and library tables, both empty: `num_closure_offsets`, `num_libs`.
+        let empty: &[&[u8]] = if version == 4 {
+            &[&[0; 4], &[0; 4]]
+        } else {
+            &[]
+        };
+        Ok(self.end_part(p, &header, empty))
+    }
+
+    /// Starts the chain's next part in format `version` (2 up to v4.36, 3 with closures, 4 from
+    /// v4.37) as `lean_compacted_region_save` lays it out: aligned to 64 KiB, with room for its
+    /// header and, from format 3 on, for its data size. Its objects are compacted next, then
+    /// [`Compactor::end_part`] gives its file.
+    pub fn begin_part(&mut self, version: u8) -> PartStart {
         let rem = self.buf.len() % PART_ALIGN;
         if rem != 0 {
             self.alloc(PART_ALIGN - rem);
         }
         let file_offset = self.buf.len();
         self.alloc(HEADER_SIZE);
-        if version == 4 {
+        if version >= 3 {
             self.alloc(8);
         }
-        self.compact_root(g, root)?;
-        self.parts.push(file_offset);
-        let header = Header {
+        PartStart {
+            file_offset,
             version,
-            flags,
-            lean_version: lean_version.to_owned(),
-            githash: githash.to_owned(),
-            base_addr: self.addr(file_offset),
-        };
-        let mut out = Vec::with_capacity(self.buf.len() - file_offset + 16);
-        out.extend_from_slice(&header.to_bytes());
-        if version == 2 {
-            out.extend_from_slice(&self.buf[file_offset + HEADER_SIZE..]);
-            return Ok(out);
         }
-        let data_offset = file_offset + HEADER_SIZE + 8;
-        let data_size = (self.buf.len() - data_offset) as u64;
-        out.extend_from_slice(&data_size.to_le_bytes());
-        out.extend_from_slice(&self.buf[data_offset..]);
-        // `num_closure_offsets` and `num_libs`, both 0.
-        self.alloc(8);
-        out.extend_from_slice(&[0u8; 8]);
-        Ok(out)
     }
+
+    /// The address a part's header names (`base_addr`): where its file starts in the chain.
+    pub fn part_base(&self, p: &PartStart) -> u64 {
+        self.addr(p.file_offset)
+    }
+
+    /// Where a part's data starts in the buffer: its trailer's closure offsets count from there.
+    pub fn part_data(&self, p: &PartStart) -> usize {
+        p.file_offset + HEADER_SIZE + if p.version >= 3 { 8 } else { 0 }
+    }
+
+    /// Ends the part `p`: its file's bytes, `header` then (format 3 or 4) its data size, its data
+    /// and its trailer's `sections` (the closure offsets' count and offsets, the libraries'
+    /// table), which take room in the buffer too so that the chain's next part starts where
+    /// Lean's does: in format 4 as one reservation, in format 3 each on its own.
+    pub fn end_part(&mut self, p: PartStart, header: &Header, sections: &[&[u8]]) -> Vec<u8> {
+        self.parts.push(p.file_offset);
+        let data = self.part_data(&p);
+        let mut out = Vec::with_capacity(self.buf.len() - p.file_offset + 16);
+        out.extend_from_slice(&header.to_bytes());
+        if p.version < 3 {
+            out.extend_from_slice(&self.buf[data..]);
+            return out;
+        }
+        out.extend_from_slice(&((self.buf.len() - data) as u64).to_le_bytes());
+        out.extend_from_slice(&self.buf[data..]);
+        if p.version >= 4 {
+            self.alloc(sections.iter().map(|s| s.len()).sum());
+        } else {
+            for s in sections {
+                self.alloc(s.len());
+            }
+        }
+        for s in sections {
+            out.extend_from_slice(s);
+        }
+        out
+    }
+}
+
+/// A part of a chain being written ([`Compactor::begin_part`]): where its file starts in the
+/// buffer, and its format.
+#[derive(Clone, Copy, Debug)]
+pub struct PartStart {
+    file_offset: usize,
+    version: u8,
 }
 
 /// The base address Lean derives for a module's chain from the hash of its name

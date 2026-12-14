@@ -379,42 +379,18 @@ impl Archive {
         if !self.inside(e) {
             return None;
         }
+        // At its base address, or (`anywhere`: its base address taken, the region read again while
+        // still mapped, or unavailable) where the kernel puts it, its pointers relocated by the
+        // reader as for a region read into a buffer (a content-addressed archive's region has no file
+        // to read instead).
         let p = self.with_file(|file| {
-            // SAFETY: fresh private mappings of our file; MAP_FIXED_NOREPLACE never replaces an
-            // existing mapping, and without it (not Linux) the address is a hint the kernel may
-            // move.
-            unsafe {
-                let mut p = libc::mmap(
-                    e.base_addr as *mut libc::c_void,
-                    e.size as usize,
-                    libc::PROT_READ | libc::PROT_WRITE,
-                    libc::MAP_PRIVATE | AT_BASE,
-                    file.as_raw_fd(),
-                    e.offset as libc::off_t,
-                );
-                if p != libc::MAP_FAILED && p as u64 != e.base_addr {
-                    libc::munmap(p, e.size as usize);
-                    p = libc::MAP_FAILED;
-                }
-                if p == libc::MAP_FAILED && anywhere {
-                    // Its base address is taken (the region read again while still mapped) or
-                    // unavailable: mapped where the kernel puts it, its pointers relocated by the
-                    // reader as for a region read into a buffer (a content-addressed archive's
-                    // region has no file to read instead).
-                    p = libc::mmap(
-                        std::ptr::null_mut(),
-                        e.size as usize,
-                        libc::PROT_READ | libc::PROT_WRITE,
-                        libc::MAP_PRIVATE,
-                        file.as_raw_fd(),
-                        e.offset as libc::off_t,
-                    );
-                }
-                if p == libc::MAP_FAILED {
-                    return None;
-                }
-                Some(p as *mut u8)
-            }
+            map_at(
+                file.as_raw_fd(),
+                e.offset,
+                e.size as usize,
+                e.base_addr,
+                anywhere,
+            )
         })?;
         // A content-addressed archive closes its file once each of its regions is mapped (the
         // mappings stay).
@@ -498,6 +474,52 @@ fn copy_range_buffered(
 const AT_BASE: libc::c_int = libc::MAP_FIXED_NOREPLACE;
 #[cfg(not(target_os = "linux"))]
 const AT_BASE: libc::c_int = 0;
+
+/// Maps `len` bytes of the file `fd` from `offset` (or anonymous memory, with `fd` negative)
+/// copy-on-write at the address `at` exactly, as Lean's region reader maps a region at its base
+/// address, or, `anywhere`, else where the kernel puts it (the caller relocates its pointers):
+/// `None` when neither can be had ([`AT_BASE`] never replaces a mapping; where it is only a hint,
+/// a mapping the kernel put elsewhere is unmapped). The archive's regions and slean-olean-abi's
+/// region files and bytes are all mapped through it.
+pub fn map_at(
+    fd: std::os::fd::RawFd,
+    offset: u64,
+    len: usize,
+    at: u64,
+    anywhere: bool,
+) -> Option<*mut u8> {
+    let (anon, offset) = if fd < 0 {
+        (libc::MAP_ANONYMOUS, 0)
+    } else {
+        (0, offset as libc::off_t)
+    };
+    let flags = libc::MAP_PRIVATE | anon;
+    let rw = libc::PROT_READ | libc::PROT_WRITE;
+    // SAFETY: fresh private mappings (of the file, or anonymous) at ranges no mapping holds:
+    // `AT_BASE` never replaces one, one the kernel placed elsewhere is unmapped at once, and the
+    // fallback lets the kernel choose.
+    unsafe {
+        let p = libc::mmap(
+            at as *mut libc::c_void,
+            len,
+            rw,
+            flags | AT_BASE,
+            fd,
+            offset,
+        );
+        if p != libc::MAP_FAILED && p as u64 == at {
+            return Some(p as *mut u8);
+        }
+        if p != libc::MAP_FAILED {
+            libc::munmap(p, len);
+        }
+        if !anywhere {
+            return None;
+        }
+        let p = libc::mmap(std::ptr::null_mut(), len, rw, flags, fd, offset);
+        (p != libc::MAP_FAILED).then_some(p as *mut u8)
+    }
+}
 
 /// What [`build`] wrote.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]

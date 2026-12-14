@@ -321,8 +321,9 @@ impl Image {
             .ok_or_else(|| corrupt(format!("pointer {p:?} is outside its chain")))?;
         let end = part.data_end;
         let b = &part.bytes[off..end];
-        let size = object_size(b, part.header.gmp())
-            .ok_or_else(|| corrupt(format!("malformed object at {p:?}")))?;
+        let size = crate::layout::layout(b, part.header.gmp())
+            .map_err(|e| corrupt(format!("malformed object at {p:?}: {e}")))?
+            .size;
         if size > b.len() {
             return Err(corrupt(format!(
                 "object at {p:?} ({size} bytes) runs past the end of its part"
@@ -523,61 +524,6 @@ pub fn add_extension(path: &Path, ext: &str) -> PathBuf {
 pub enum NameComponent<'a> {
     Str(&'a str),
     Num(u64),
-}
-
-/// The size in bytes of the object at the start of `b`, before alignment, or `None` if its
-/// header is malformed (`gmp`: its bignums are GMP's).
-fn object_size(b: &[u8], gmp: bool) -> Option<usize> {
-    if b.len() < 8 {
-        return None;
-    }
-    let cs_sz = u16::from_le_bytes([b[4], b[5]]) as usize;
-    let other = b[6] as usize;
-    let tag = b[7];
-    let size = match tag {
-        0..=TAG_MAX_CTOR => {
-            if cs_sz < 8 + 8 * other {
-                return None;
-            }
-            cs_sz
-        }
-        TAG_ARRAY => {
-            let cap = usize::try_from(read_u64(b, 16)?).ok()?;
-            cap.checked_mul(8)?.checked_add(24)?
-        }
-        TAG_SCALAR_ARRAY => {
-            let cap = usize::try_from(read_u64(b, 16)?).ok()?;
-            cap.checked_mul(other)?.checked_add(24)?
-        }
-        TAG_STRING => {
-            let cap = usize::try_from(read_u64(b, 16)?).ok()?;
-            cap.checked_add(32)?
-        }
-        // From its digit count: Lean's compactor writes a bignum's size into the 16-bit header
-        // field unchecked (`lean_set_non_heap_header`), so a bignum of 64 KiB or more (8,189 GMP
-        // limbs: `2 ^ 2 ^ 19`) holds its size modulo 2^16 there, which must agree.
-        TAG_MPZ => {
-            let size = if gmp {
-                let limbs = i32::from_le_bytes(b.get(12..16)?.try_into().ok()?).unsigned_abs();
-                (limbs as usize).checked_mul(8)?.checked_add(24)?
-            } else {
-                let digits = usize::try_from(read_u64(b, 16)?).ok()?;
-                digits.checked_mul(4)?.checked_add(32)?
-            };
-            if size & 0xFFFF != cs_sz {
-                return None;
-            }
-            size
-        }
-        TAG_THUNK | TAG_TASK => 24,
-        TAG_REF | TAG_PROMISE => 16,
-        TAG_CLOSURE => {
-            let num_fixed = u16::from_le_bytes([*b.get(18)?, *b.get(19)?]) as usize;
-            24 + 8 * num_fixed
-        }
-        _ => return None,
-    };
-    Some(size)
 }
 
 #[inline]

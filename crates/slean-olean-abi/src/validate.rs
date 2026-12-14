@@ -14,17 +14,12 @@
 //! The walk records where objects start ([`Starts`]), which later regions read with this one as
 //! a dependency check their pointers against.
 
-/// Lean's object tags (`lean.h`).
-const MAX_CTOR_TAG: u8 = 243;
-const PROMISE: u8 = 244;
-const CLOSURE: u8 = 245;
-const ARRAY: u8 = 246;
-const SCALAR_ARRAY: u8 = 248;
-const STRING: u8 = 249;
-const MPZ: u8 = 250;
-const THUNK: u8 = 251;
-const TASK: u8 = 252;
-const REF: u8 = 253;
+/// Lean's object tags and layouts (`lean.h`): slean-olean's.
+use slean_olean::image::{
+    TAG_CLOSURE as CLOSURE, TAG_MPZ as MPZ, TAG_PROMISE as PROMISE, TAG_REF as REF,
+    TAG_STRING as STRING, TAG_TASK as TASK, TAG_THUNK as THUNK,
+};
+use slean_olean::layout::{Layout, layout};
 
 /// What a region may hold besides data (slean-olean's, with the record of validated regions).
 pub use slean_olean::valid_cache::Policy;
@@ -84,14 +79,6 @@ impl std::fmt::Display for Refused {
     }
 }
 
-fn u16_at(b: &[u8], o: usize) -> Option<u16> {
-    b.get(o..o + 2)
-        .map(|s| u16::from_le_bytes(s.try_into().unwrap()))
-}
-fn i32_at(b: &[u8], o: usize) -> Option<i32> {
-    b.get(o..o + 4)
-        .map(|s| i32::from_le_bytes(s.try_into().unwrap()))
-}
 fn u64_at(b: &[u8], o: usize) -> Option<u64> {
     b.get(o..o + 8)
         .map(|s| u64::from_le_bytes(s.try_into().unwrap()))
@@ -188,66 +175,34 @@ fn walk(
             return refuse(off, "a truncated object header".into());
         };
         let rc = i32::from_le_bytes(h[0..4].try_into().unwrap());
-        let cs_sz = u16::from_le_bytes(h[4..6].try_into().unwrap()) as usize;
-        let other = h[6];
         let tag = h[7];
         // Persistent objects only: a counted one would be freed into the region.
         if rc != 0 {
             return refuse(off, format!("an object with reference count {rc}"));
         }
         let field = |i: usize| u64_at(data, off + i);
-        // The object's pointer words: `count` of them from byte `first` on, null allowed or not.
-        let (mut first, mut count, mut null_ok) = (0usize, 0usize, false);
-        let sz: usize = match tag {
-            0..=MAX_CTOR_TAG => {
-                let n = other as usize;
-                if cs_sz < 8 + 8 * n {
-                    return refuse(
-                        off,
-                        format!("a constructor of size {cs_sz} with {n} fields"),
-                    );
-                }
-                (first, count) = (8, n);
-                cs_sz
-            }
-            ARRAY => {
-                let (Some(n), Some(cap)) = (field(8), field(16)) else {
-                    return refuse(off, "a truncated array".into());
-                };
-                if n > cap {
-                    return refuse(off, format!("an array of size {n} over its capacity {cap}"));
-                }
-                let Some(sz) = cap.checked_mul(8).and_then(|b| b.checked_add(24)) else {
-                    return refuse(off, "an array too large".into());
-                };
-                (first, count) = (24, n as usize);
-                sz as usize
-            }
-            SCALAR_ARRAY => {
-                let (Some(n), Some(cap)) = (field(8), field(16)) else {
-                    return refuse(off, "a truncated scalar array".into());
-                };
-                let esz = other as u64;
-                if !matches!(esz, 1 | 2 | 4 | 8) || n > cap {
-                    return refuse(
-                        off,
-                        format!("a scalar array of size {n}, capacity {cap}, element size {esz}"),
-                    );
-                }
-                let Some(sz) = cap.checked_mul(esz).and_then(|b| b.checked_add(24)) else {
-                    return refuse(off, "a scalar array too large".into());
-                };
-                sz as usize
-            }
+        // Code and mutable state only where the caller allows code.
+        if matches!(tag, CLOSURE | THUNK | TASK | REF | PROMISE) && !policy.allow_code {
+            return refuse(
+                off,
+                format!("an object with tag {tag} (code or mutable state) in a data region"),
+            );
+        }
+        // Its size and pointer words: Lean's layouts, slean-olean's (regions hold GMP bignums).
+        let Layout {
+            size: sz,
+            first,
+            count,
+            null_ok,
+        } = match layout(&data[off..], true) {
+            Ok(l) => l,
+            Err(reason) => return refuse(off, reason),
+        };
+        // Its own invariants beyond its layout.
+        match tag {
             STRING => {
-                let (Some(n), Some(cap), Some(chars)) = (field(8), field(16), field(24)) else {
+                let (Some(n), Some(chars)) = (field(8), field(24)) else {
                     return refuse(off, "a truncated string".into());
-                };
-                if n == 0 || n > cap {
-                    return refuse(off, format!("a string of size {n}, capacity {cap}"));
-                }
-                let Some(sz) = cap.checked_add(32) else {
-                    return refuse(off, "a string too large".into());
                 };
                 let Some(bytes) = data.get(off + 32..).and_then(|b| b.get(..n as usize)) else {
                     return refuse(off, "a string past the end of the region".into());
@@ -267,46 +222,18 @@ fn walk(
                         format!("a string of {count} characters claiming {chars}"),
                     );
                 }
-                sz as usize
             }
             MPZ => {
-                let (Some(size), Some(digits)) = (i32_at(data, off + 12), field(16)) else {
+                let Some(digits) = field(16) else {
                     return refuse(off, "a truncated bignum".into());
                 };
-                let n = size.unsigned_abs() as usize;
                 // The digits follow the object (its compacted layout).
                 if check && digits != base + off as u64 + 24 {
                     return refuse(off, format!("a bignum whose digits are at {digits:#x}"));
                 }
-                24 + 8 * n
             }
-            CLOSURE | THUNK | TASK | REF | PROMISE if !policy.allow_code => {
-                return refuse(
-                    off,
-                    format!("an object with tag {tag} (code or mutable state) in a data region"),
-                );
-            }
-            CLOSURE => {
-                let Some(fixed) = u16_at(data, off + 18) else {
-                    return refuse(off, "a truncated closure".into());
-                };
-                (first, count) = (24, fixed as usize);
-                24 + 8 * fixed as usize
-            }
-            THUNK => {
-                (first, count, null_ok) = (8, 2, true);
-                24
-            }
-            TASK => {
-                (first, count, null_ok) = (8, 1, true);
-                24
-            }
-            REF | PROMISE => {
-                (first, count, null_ok) = (8, 1, true);
-                16
-            }
-            t => return refuse(off, format!("an object with tag {t} in a compacted region")),
-        };
+            _ => {}
+        }
         if sz < 8 || off.checked_add(sz).is_none_or(|e| e > len) {
             return refuse(
                 off,
@@ -336,6 +263,7 @@ fn walk(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use slean_olean::image::TAG_ARRAY as ARRAY;
 
     const BASE: u64 = 0x1_0000_0000;
 

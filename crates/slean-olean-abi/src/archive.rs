@@ -6,14 +6,13 @@ use rustc_hash::FxHashMap;
 pub use slean_olean::archive::{Archive, BuildStats, Entry, FILE_NAME, FileId, build};
 use std::sync::{Arc, Mutex, OnceLock};
 
-/// The archives seen so far: by directory (`None`: the directory has none), opened once per
-/// process; and, for each directory a looked-up file is in, the archive serving it (the innermost
-/// directory up from it that has one, with the length of that directory's path) or `None`, so a
-/// file's directories are walked once per directory rather than once per file (about 12,000
-/// lookups for a no-image `import Lean`, each hashing every ancestor directory).
+/// For each directory a looked-up file is in, the archive serving it (the innermost directory up
+/// from it that has one, with the length of that directory's path) or `None`, so a file's
+/// directories are walked once per directory rather than once per file (about 12,000 lookups for
+/// a no-image `import Lean`, each hashing every ancestor directory). The archives themselves are
+/// slean-olean's, opened once per process ([`slean_olean::archive::shared`]).
 #[derive(Default)]
 struct Archives {
-    by_dir: FxHashMap<Vec<u8>, Option<Arc<Archive>>>,
     serving: FxHashMap<Vec<u8>, Option<(Arc<Archive>, usize)>>,
 }
 
@@ -63,13 +62,11 @@ fn archived(path: &str) -> Option<(Arc<Archive>, Entry)> {
     let mut st = archives().lock().unwrap();
     let serving = match st.serving.get(&bytes[..first]).cloned() {
         Some(s) if !s.as_ref().is_some_and(|(a, _)| a.is_gone()) => s,
-        stale => {
+        _ => {
             // Not looked up yet, or its archive gone (removed or replaced since its file closed:
-            // spec 017 FR22 reads nothing more from it): looked up afresh.
-            if let Some(Some((_, slash))) = stale {
-                st.by_dir.remove(&bytes[..slash.max(1)]);
-            }
-            let s = serving_archive(&mut st.by_dir, bytes, first);
+            // spec 017 FR22 reads nothing more from it): looked up afresh, a gone archive opened
+            // afresh by slean-olean.
+            let s = serving_archive(bytes, first);
             st.serving.insert(bytes[..first].to_vec(), s.clone());
             s
         }
@@ -82,24 +79,11 @@ fn archived(path: &str) -> Option<(Arc<Archive>, Entry)> {
 
 /// The archive serving the file `bytes` (its last `/` at `first`): that of the innermost of the
 /// file's directories that has one, with the position of the `/` ending that directory.
-fn serving_archive(
-    by_dir: &mut FxHashMap<Vec<u8>, Option<Arc<Archive>>>,
-    bytes: &[u8],
-    first: usize,
-) -> Option<(Arc<Archive>, usize)> {
+fn serving_archive(bytes: &[u8], first: usize) -> Option<(Arc<Archive>, usize)> {
     let mut slash = first;
     loop {
-        let dir = &bytes[..slash.max(1)];
-        let a = match by_dir.get(dir) {
-            Some(a) => a.clone(),
-            None => {
-                // Opened once per process, shared with the region cache (spec 038 DEC-2).
-                let a = slean_olean::archive::shared(dir);
-                by_dir.insert(dir.to_vec(), a.clone());
-                a
-            }
-        };
-        if let Some(a) = a {
+        // Opened once per process, shared with the region cache (spec 038 DEC-2).
+        if let Some(a) = slean_olean::archive::shared(&bytes[..slash.max(1)]) {
             return Some((a, slash));
         }
         if slash == 0 {

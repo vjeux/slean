@@ -26,6 +26,7 @@ pub mod export;
 pub mod ext;
 pub mod header;
 pub mod image;
+pub mod layout;
 pub mod module;
 pub mod print;
 pub mod term;

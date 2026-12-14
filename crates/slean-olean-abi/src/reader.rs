@@ -13,9 +13,8 @@ use slean_rt::lean::*;
 use std::ffi::{CStr, CString};
 use std::sync::OnceLock;
 
-/// `olean_header`: 5-byte marker, version, flags, 33-byte Lean version, 40-byte githash, base
-/// address.
-pub const HEADER_SIZE: usize = 88;
+/// `olean_header`'s size: slean-olean's.
+pub use slean_olean::header::HEADER_SIZE;
 
 /// A loaded region: the whole file's bytes at `buffer` (a mapping at `base_addr` when
 /// `is_mmap`), and its root object.
@@ -27,13 +26,6 @@ pub struct Loaded {
     pub base_addr: usize,
     pub is_mmap: bool,
 }
-
-/// `MAP_FIXED_NOREPLACE` where the kernel has it (Linux); elsewhere (macOS) none: the base address
-/// is a hint, and the caller unmaps a mapping the kernel placed elsewhere.
-#[cfg(target_os = "linux")]
-const MAP_NOREPLACE: libc::c_int = libc::MAP_FIXED_NOREPLACE;
-#[cfg(not(target_os = "linux"))]
-const MAP_NOREPLACE: libc::c_int = 0;
 
 /// The calling thread's `errno` (portable: glibc's `__errno_location`, macOS's `__error`).
 fn errno() -> libc::c_int {
@@ -132,6 +124,20 @@ fn known_version(version: u8) -> bool {
     }
 }
 
+/// A region's header as `lean_compacted_region_read` checks it (lean4 `src/library/module.cpp`):
+/// its marker, then a version this Lean reads and this build's flags. Its version and base
+/// address, or the message Lean gives, `path` naming the file.
+fn region_header(path: &str, header: &[u8]) -> Result<(u8, usize), String> {
+    if header.len() < HEADER_SIZE || &header[..5] != b"olean" {
+        return Err(format!("failed to read file '{path}', invalid header"));
+    }
+    if !known_version(header[5]) || header[6] != crate::FLAGS {
+        return Err(format!("failed to read file '{path}', incompatible header"));
+    }
+    let base = u64::from_le_bytes(header[80..88].try_into().unwrap());
+    Ok((header[5], base as usize))
+}
+
 pub unsafe fn read_file_with(
     path: &str,
     deps: Vec<RegionView>,
@@ -169,36 +175,13 @@ pub unsafe fn read_file_with(
     if n < 0 {
         return Err(format!("failed to read file '{path}': {}", strerror()));
     }
-    if n as usize != HEADER_SIZE || &header[..5] != b"olean" {
-        return Err(format!("failed to read file '{path}', invalid header"));
-    }
-    let version = header[5];
-    if !known_version(version) || header[6] != crate::FLAGS {
-        return Err(format!("failed to read file '{path}', incompatible header"));
-    }
-    let base_addr = u64::from_le_bytes(header[80..88].try_into().unwrap()) as usize;
+    let (version, base_addr) = region_header(path, &header[..n as usize])?;
 
-    // Map copy-on-write at the base address; the fixup walk may write into the mapping.
-    let mut buffer: *mut u8 = std::ptr::null_mut();
-    let mut is_mmap = false;
-    // SAFETY: a fresh private mapping of our file; MAP_FIXED_NOREPLACE never replaces an
-    // existing mapping (without it, the address is a hint: a mapping placed elsewhere is unmapped).
-    unsafe {
-        let p = libc::mmap(
-            base_addr as *mut libc::c_void,
-            size,
-            libc::PROT_READ | libc::PROT_WRITE,
-            libc::MAP_PRIVATE | MAP_NOREPLACE,
-            fd.0,
-            0,
-        );
-        if p != libc::MAP_FAILED && p as usize == base_addr {
-            buffer = p as *mut u8;
-            is_mmap = true;
-        } else if p != libc::MAP_FAILED {
-            libc::munmap(p, size);
-        }
-    }
+    // Map copy-on-write at the base address (slean-olean's mapping, as an archive's regions); the
+    // fixup walk may write into the mapping.
+    let mut buffer = slean_olean::archive::map_at(fd.0, 0, size, base_addr as u64, false)
+        .unwrap_or(std::ptr::null_mut());
+    let is_mmap = !buffer.is_null();
     if buffer.is_null() {
         // SAFETY: a heap buffer of `size` bytes, filled from the file.
         unsafe {
@@ -236,35 +219,15 @@ pub unsafe fn read_bytes_with(
     deps: Vec<RegionView>,
     policy: Policy,
 ) -> Result<Loaded, String> {
-    if bytes.len() < HEADER_SIZE || &bytes[..5] != b"olean" {
-        return Err(format!("failed to read file '{path}', invalid header"));
-    }
-    let version = bytes[5];
-    if !known_version(version) || bytes[6] != crate::FLAGS {
-        return Err(format!("failed to read file '{path}', incompatible header"));
-    }
-    let base_addr = u64::from_le_bytes(bytes[80..88].try_into().unwrap()) as usize;
+    let (version, base_addr) = region_header(path, bytes)?;
     let size = bytes.len();
-    // SAFETY: a fresh private anonymous mapping (MAP_FIXED_NOREPLACE never replaces an existing
-    // mapping; one placed elsewhere is unmapped) or a heap buffer of `size` bytes, filled with
-    // `bytes` before anything reads it, then owned by `finish` (released on its failure).
+    // A fresh private anonymous mapping at the base address (slean-olean's), else a heap buffer.
+    let mut buffer = slean_olean::archive::map_at(-1, 0, size, base_addr as u64, false)
+        .unwrap_or(std::ptr::null_mut());
+    let is_mmap = !buffer.is_null();
+    // SAFETY: the mapping or a heap buffer of `size` bytes, filled with `bytes` before anything
+    // reads it, then owned by `finish` (released on its failure).
     unsafe {
-        let mut buffer: *mut u8 = std::ptr::null_mut();
-        let mut is_mmap = false;
-        let p = libc::mmap(
-            base_addr as *mut libc::c_void,
-            size,
-            libc::PROT_READ | libc::PROT_WRITE,
-            libc::MAP_PRIVATE | libc::MAP_ANONYMOUS | MAP_NOREPLACE,
-            -1,
-            0,
-        );
-        if p != libc::MAP_FAILED && p as usize == base_addr {
-            buffer = p as *mut u8;
-            is_mmap = true;
-        } else if p != libc::MAP_FAILED {
-            libc::munmap(p, size);
-        }
         if buffer.is_null() {
             buffer = libc::malloc(size.max(1)) as *mut u8;
             if buffer.is_null() {
@@ -318,11 +281,7 @@ unsafe fn from_archive(
     unsafe {
         let size = e.size as usize;
         let header = std::slice::from_raw_parts(buffer, size.min(HEADER_SIZE));
-        let ok = size >= HEADER_SIZE
-            && &header[..5] == b"olean"
-            && known_version(header[5])
-            && header[6] == crate::FLAGS
-            && u64::from_le_bytes(header[80..88].try_into().unwrap()) == e.base_addr;
+        let ok = region_header(path, header).is_ok_and(|(_, base)| base as u64 == e.base_addr);
         if !ok {
             libc::munmap(buffer as *mut libc::c_void, size);
             return None;

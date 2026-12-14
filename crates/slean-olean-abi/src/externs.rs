@@ -7,8 +7,8 @@
 
 use crate::libs::{LibInfo, loaded_libs, used_libs};
 use crate::live::LiveGraph;
-use crate::reader::{HEADER_SIZE, read_file_with, release};
-use crate::{ALIGN, FLAGS, LEAN_SHORT_VERSION, RegionView};
+use crate::reader::{read_file_with, release};
+use crate::{FLAGS, LEAN_SHORT_VERSION, RegionView};
 use slean_olean::header::Header;
 use slean_olean::writer::{Child, Compactor, base_address};
 use slean_rt::lean::*;
@@ -136,25 +136,22 @@ pub unsafe fn save_part_as(
     v4: bool,
 ) -> Result<Vec<u8>, String> {
     let c = &mut st.compactor;
-    let rem = c.data().len() % ALIGN;
-    if rem != 0 {
-        c.alloc(ALIGN - rem);
-    }
-    let file_offset = c.data().len();
-    c.alloc(HEADER_SIZE);
     // v4.37 (spec 036 FR3): format 4 only, always laid out as format 3 (module.cpp's OLEAN_VERSION)
+    let version = if v4 {
+        4
+    } else if allow_closures {
+        3
+    } else {
+        2
+    };
+    // The part's layout: slean-olean's, as its own parts'.
+    let p = c.begin_part(version);
     let header = Header {
-        version: if v4 {
-            4
-        } else if allow_closures {
-            3
-        } else {
-            2
-        },
+        version,
         flags: FLAGS,
         lean_version: LEAN_SHORT_VERSION.to_owned(),
         githash: githash(),
-        base_addr: c.base() + file_offset as u64,
+        base_addr: c.part_base(&p),
     };
     let root = if lean_is_scalar(data) {
         Child::Scalar(data as usize as u64)
@@ -167,49 +164,30 @@ pub unsafe fn save_part_as(
         keep_lazy: st.keep_lazy,
         replacements: &st.replacements,
     };
-    let mut out = header.to_bytes().to_vec();
-    if !allow_closures && !v4 {
-        c.compact_root(&graph, root).map_err(|e| e.to_string())?;
-        out.extend_from_slice(&c.data()[file_offset + HEADER_SIZE..]);
-        return Ok(out);
-    }
-    // v3 and v4: data size, data, closure offsets, library table; each section also reserved in
-    // the compactor's buffer so that a chained part stays at the right addresses.
-    c.alloc(8);
     c.compact_root(&graph, root).map_err(|e| e.to_string())?;
-    let data_offset = file_offset + HEADER_SIZE + 8;
-    let data_size = c.data().len() - data_offset;
-    out.extend_from_slice(&(data_size as u64).to_le_bytes());
-    out.extend_from_slice(&c.data()[data_offset..]);
+    if version == 2 {
+        return Ok(c.end_part(p, &header, &[]));
+    }
+    // v3 and v4: the closure offsets (from the part's data) and the library table.
+    let data_offset = c.part_data(&p);
     let offsets = c.take_closure_offsets();
     let funs: Vec<usize> = offsets
         .iter()
         .map(|&o| u64::from_le_bytes(c.data()[o..o + 8].try_into().unwrap()) as usize)
         .collect();
     let libs = used_libs(&st.libs, funs.into_iter())?;
-    let table: usize = 4 + libs.iter().map(|l| 12 + l.id.len()).sum::<usize>();
-    if v4 {
-        // One reservation for the whole trailer (each `alloc` rounds up to 8): without closures the
-        // reserved size is the file's, from which `leantar` places the next part.
-        c.alloc(4 + 8 * offsets.len() + table);
-    } else {
-        c.alloc(4);
-        if !offsets.is_empty() {
-            c.alloc(8 * offsets.len());
-        }
-        c.alloc(table);
-    }
-    out.extend_from_slice(&(offsets.len() as u32).to_le_bytes());
-    for o in &offsets {
-        out.extend_from_slice(&((o - data_offset) as u64).to_le_bytes());
-    }
-    out.extend_from_slice(&(libs.len() as u32).to_le_bytes());
+    let count = (offsets.len() as u32).to_le_bytes();
+    let offs: Vec<u8> = offsets
+        .iter()
+        .flat_map(|o| ((o - data_offset) as u64).to_le_bytes())
+        .collect();
+    let mut table = (libs.len() as u32).to_le_bytes().to_vec();
     for l in &libs {
-        out.extend_from_slice(&(l.base_addr as u64).to_le_bytes());
-        out.extend_from_slice(&(l.id.len() as u32).to_le_bytes());
-        out.extend_from_slice(l.id.as_bytes());
+        table.extend_from_slice(&(l.base_addr as u64).to_le_bytes());
+        table.extend_from_slice(&(l.id.len() as u32).to_le_bytes());
+        table.extend_from_slice(l.id.as_bytes());
     }
-    Ok(out)
+    Ok(c.end_part(p, &header, &[&count, &offs, &table]))
 }
 
 /// A new compactor state for a module named by `key` (whose hash picks the base address).

@@ -36,12 +36,9 @@ pub struct RegionView {
     pub base_addr: usize,
 }
 
-/// `mmap` alignment of regions (`ALIGN` in `lean_compacted_region_save`).
-pub const ALIGN: usize = 1 << 16;
-
 /// The `.olean` header flags of this build: persisted bignums use GMP's layout (as slean-rt and
 /// Lean's release runtime do).
-pub const FLAGS: u8 = 1;
+pub const FLAGS: u8 = slean_olean::header::FLAG_GMP;
 
 /// Lean's short version string, written into headers (`get_short_version_string`).
 pub const LEAN_SHORT_VERSION: &str = slean_version::LEAN_RELEASE_STR;
