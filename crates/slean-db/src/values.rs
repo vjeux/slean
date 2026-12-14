@@ -31,6 +31,9 @@ use slean_olean::writer::{Child, Compactor, Node, ObjGraph};
 use slean_olean::{Image, Ptr};
 use std::sync::{Mutex, OnceLock};
 
+mod lazy;
+pub use lazy::Lazy;
+
 fn corrupt(m: impl Into<String>) -> Error {
     Error::Corrupt(format!("value store: {}", m.into()))
 }
@@ -966,6 +969,173 @@ impl ChainObjs {
     }
 }
 
+/// The objects `lo..hi` (a base's outside its shared table) that `modules`' chains reach, through
+/// objects past them (a delta's) and others of them, in order.
+fn base_own_reached(
+    lo: usize,
+    hi: usize,
+    modules: &[usize],
+    chains: &[ChainObjs],
+    reps: &[(u32, u32)],
+    globals: &[Vec<u32>],
+) -> Vec<u32> {
+    use rayon::prelude::*;
+    use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+    let seen: Vec<AtomicU64> = (0..reps.len().div_ceil(64))
+        .map(|_| AtomicU64::new(0))
+        .collect();
+    modules.par_iter().for_each(|&mi| {
+        let mut stack: Vec<u32> = Vec::new();
+        for (ci, ch) in chains
+            .iter()
+            .enumerate()
+            .filter(|c| c.1.module as usize == mi)
+        {
+            stack.extend(
+                ch.roots
+                    .iter()
+                    .filter(|&&r| r & 1 == 0)
+                    .map(|&r| globals[ci][(r >> 1) as usize]),
+            );
+        }
+        while let Some(id) = stack.pop() {
+            let id = id as usize;
+            if id < lo {
+                continue;
+            }
+            let bit = 1u64 << (id % 64);
+            if seen[id / 64].fetch_or(bit, Relaxed) & bit != 0 {
+                continue;
+            }
+            let (ci, li) = reps[id];
+            let g = &globals[ci as usize];
+            for &w in chains[ci as usize].kids(li as usize) {
+                if w & 1 == 0 {
+                    stack.push(g[(w >> 1) as usize]);
+                }
+            }
+        }
+    });
+    (lo..hi)
+        .filter(|&i| seen[i / 64].load(Relaxed) & (1u64 << (i % 64)) != 0)
+        .map(|i| i as u32)
+        .collect()
+}
+
+/// Layout 4's numbering of objects `lo..hi` (spec 018 FR12): first the ones the chains of several of
+/// `modules` reach (a shared table), then each module's own, in module order, each group in its old
+/// order, so that children still come before their parents (a shared object's children are shared,
+/// a module's own objects' children its own or shared) and a module's files need the shared table
+/// and its own range only. `reps` and `globals` are renumbered in place; returns where the shared
+/// table ends and where each of `modules`' own ranges ends.
+fn renumber(
+    lo: usize,
+    hi: usize,
+    modules: &[usize],
+    chains: &[ChainObjs],
+    reps: &mut [(u32, u32)],
+    globals: &mut [Vec<u32>],
+    front: usize,
+) -> (usize, Vec<usize>, Vec<u32>) {
+    use rayon::prelude::*;
+    use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
+    const NONE: u32 = u32::MAX;
+    const SHARED: u32 = u32::MAX - 1;
+    // Who reaches each object: a module's traversal goes on into an object's children only when it
+    // changes its owner (none to itself, another module to shared), so that each object's children
+    // are visited at most twice, and an object two modules reach is visited by two of them (by
+    // induction from the roots), whatever the threads do.
+    let owner: Vec<AtomicU32> = (lo..hi).map(|_| AtomicU32::new(NONE)).collect();
+    let reps_r: &[(u32, u32)] = reps;
+    let globals_r: &[Vec<u32>] = globals;
+    modules.par_iter().enumerate().for_each(|(k, &mi)| {
+        let me = k as u32;
+        let mut stack: Vec<u32> = Vec::new();
+        for (ci, ch) in chains
+            .iter()
+            .enumerate()
+            .filter(|c| c.1.module as usize == mi)
+        {
+            stack.extend(
+                ch.roots
+                    .iter()
+                    .filter(|&&r| r & 1 == 0)
+                    .map(|&r| globals_r[ci][(r >> 1) as usize]),
+            );
+        }
+        while let Some(id) = stack.pop() {
+            let id = id as usize;
+            if id < lo || id >= hi {
+                continue;
+            }
+            let o = &owner[id - lo];
+            let mut cur = o.load(Relaxed);
+            let changed = loop {
+                let want = match cur {
+                    NONE => me,
+                    SHARED => break false,
+                    c if c == me => break false,
+                    _ => SHARED,
+                };
+                match o.compare_exchange_weak(cur, want, Relaxed, Relaxed) {
+                    Ok(_) => break true,
+                    Err(x) => cur = x,
+                }
+            };
+            if changed {
+                let (ci, li) = reps_r[id];
+                let g = &globals_r[ci as usize];
+                for &w in chains[ci as usize].kids(li as usize) {
+                    if w & 1 == 0 {
+                        stack.push(g[(w >> 1) as usize]);
+                    }
+                }
+            }
+        }
+    });
+    // The new order: the last `front` objects (a delta's copies of its base's objects), then the
+    // shared ones (and any no root reaches), then each module's own.
+    let group = |i: usize| -> usize {
+        if i + front >= hi - lo {
+            return 0;
+        }
+        match owner[i].load(Relaxed) {
+            NONE | SHARED => 1,
+            m => m as usize + 2,
+        }
+    };
+    let mut counts = vec![0usize; modules.len() + 2];
+    for i in 0..hi - lo {
+        counts[group(i)] += 1;
+    }
+    let mut next: Vec<usize> = Vec::with_capacity(counts.len());
+    let mut at = lo;
+    for c in &counts {
+        next.push(at);
+        at += c;
+    }
+    let mut perm = vec![0u32; hi - lo];
+    for (i, p) in perm.iter_mut().enumerate() {
+        let g = group(i);
+        *p = next[g] as u32;
+        next[g] += 1;
+    }
+    let old: Vec<(u32, u32)> = reps[lo..hi].to_vec();
+    for (i, r) in old.into_iter().enumerate() {
+        reps[perm[i] as usize] = r;
+    }
+    globals.par_iter_mut().for_each(|g| {
+        for x in g.iter_mut() {
+            let i = *x as usize;
+            if i >= lo && i < hi {
+                *x = perm[i - lo];
+            }
+        }
+    });
+    // A group ends where the next starts (`next[g]` is now its end).
+    (next[1], next[2..].to_vec(), perm)
+}
+
 /// The parallel pass over one chain: every object normalized, its children resolved to earlier
 /// objects of the chain, its key computed.
 fn chain_objs(module: u32, ir: bool, img: &Image, path: &std::path::Path) -> Result<ChainObjs> {
@@ -1191,6 +1361,74 @@ fn encode_impl(
         ends[ch.module as usize] = reps.len() as u32;
     }
     drop(table);
+    let shared_end: usize;
+    // A delta store's copies of the base objects outside the base's shared table that its modules
+    // reach: base object → its copy.
+    let mut copy_of: FxHashMap<u32, u32> = FxHashMap::default();
+    let mut copies = 0usize;
+    // Pass 2b (layout 4): the objects renumbered, the ones several modules reach first, then each
+    // module's own (a base's objects as its own store numbers them, then a delta's).
+    {
+        let base_end = if base_len == 0 {
+            0
+        } else {
+            ends[base_len - 1] as usize
+        };
+        let base_mods: Vec<usize> = (0..base_len).filter(|&mi| alias[mi].is_none()).collect();
+        let (base_shared, base_own, _) =
+            renumber(0, base_end, &base_mods, &chains, &mut reps, &mut globals, 0);
+        for (&mi, &e) in base_mods.iter().zip(&base_own) {
+            ends[mi] = e as u32;
+        }
+        let mods: Vec<usize> = (base_len..closure.len())
+            .filter(|&mi| alias[mi].is_none())
+            .collect();
+        if base.is_some() {
+            // The base objects outside its shared table that the delta's modules reach, copied into
+            // the delta (in their order, children first) and referenced there: the delta's modules
+            // then need their base's shared table only (Mathlib's reach 0.5 M of the core's objects
+            // so, 13 MB decoded).
+            let reached = base_own_reached(base_shared, base_end, &mods, &chains, &reps, &globals);
+            for &x in &reached {
+                copy_of.insert(x, reps.len() as u32);
+                reps.push(reps[x as usize]);
+            }
+            copies = reached.len();
+            let ours: Vec<bool> = chains
+                .iter()
+                .map(|c| (c.module as usize) >= base_len)
+                .collect();
+            use rayon::prelude::*;
+            globals
+                .par_iter_mut()
+                .zip(&ours)
+                .filter(|(_, o)| **o)
+                .for_each(|(g, _)| {
+                    for x in g.iter_mut() {
+                        if let Some(&c) = copy_of.get(x) {
+                            *x = c;
+                        }
+                    }
+                });
+        }
+        let hi = reps.len();
+        let (shared, own_ends, perm) = renumber(
+            base_end,
+            hi,
+            &mods,
+            &chains,
+            &mut reps,
+            &mut globals,
+            copies,
+        );
+        for (&mi, &e) in mods.iter().zip(&own_ends) {
+            ends[mi] = e as u32;
+        }
+        for c in copy_of.values_mut() {
+            *c = perm[*c as usize - base_end];
+        }
+        shared_end = shared;
+    }
     for (mi, a) in alias.iter().enumerate() {
         if let Some(bi) = *a {
             ends[mi] = ends[bi];
@@ -1206,7 +1444,7 @@ fn encode_impl(
             } else {
                 ends[base_len - 1] as usize
             };
-            let (_, bm) = module_table(b)?;
+            let bm = module_table(b)?.modules;
             let same = b.base.is_none()
                 && b.count as usize == first
                 && bm.len() == base_len
@@ -1230,9 +1468,32 @@ fn encode_impl(
         }));
     }
     // Pass 3: the columns in id order, the references as move-to-front ranks. The list starts over
-    // at each segment of SEGMENT objects (every object so far, in id order), so that a decoder can
-    // take up a segment knowing only where it starts: segments decode in parallel.
+    // at each segment (every object so far, in id order), so that a decoder can take up a segment
+    // knowing only where it starts: segments decode in parallel. The segments (layout 4): the shared
+    // table in segments of `segment` objects, then the modules' own ranges, a segment ending after
+    // the module that brings it to `segment` objects, so that a module's own objects are in its
+    // segment alone.
     let count = reps.len();
+    let starts: Vec<usize> = {
+        let mut s = Vec::new();
+        let mut at = first;
+        while at < shared_end {
+            s.push(at);
+            at = (at + segment).min(shared_end);
+        }
+        let mut open = shared_end.max(first);
+        for mi in (base_len..closure.len()).filter(|&mi| alias[mi].is_none()) {
+            let e = ends[mi] as usize;
+            if e >= open + segment && e < count {
+                s.push(open);
+                open = e;
+            }
+        }
+        if open < count {
+            s.push(open);
+        }
+        s
+    };
     let mut enc = Encoded {
         count: (count - first) as u32,
         base: base.map(|(b, _)| Base {
@@ -1246,17 +1507,19 @@ fn encode_impl(
     // segment is complete, the segments in parallel (refcode: one block per segment).
     let mut segs: Vec<(u32, usize, Vec<(RefCtx, u32, Ref, u64)>)> = Vec::new();
     let mut nrefs = 0usize;
-    let mut seg_starts: Vec<(usize, usize, usize)> = Vec::new();
+    let mut seg_starts: Vec<(usize, usize, usize, usize)> = Vec::new();
     let mut last = vec![0usize; count];
     let mut last_seg = vec![u32::MAX; count];
     let mut fen = Fenwick::new(0);
     let mut now = 0usize;
     let mut seg = 0u32;
+    let mut next_start = 0usize;
     for id in first..count {
-        if (id - first) % segment == 0 {
-            seg = ((id - first) / segment) as u32;
-            seg_starts.push((enc.lens.len(), enc.bodies.len(), nrefs));
-            let end = (id + segment).min(count);
+        if starts.get(next_start) == Some(&id) {
+            seg = next_start as u32;
+            next_start += 1;
+            let end = starts.get(next_start).copied().unwrap_or(count);
+            seg_starts.push((end - id, enc.lens.len(), enc.bodies.len(), nrefs));
             segs.push((id as u32, end - id, Vec::new()));
             let refs_in: usize = reps[id..end]
                 .iter()
@@ -1289,7 +1552,13 @@ fn encode_impl(
             if w & 1 == 1 {
                 refs_here.push((c, id as u32, Ref::Scalar(w), 0));
             } else {
-                let t = globals[ci][(w >> 1) as usize] as usize;
+                let t = globals[ci][(w >> 1) as usize];
+                // A copy of a base object: its children copied too are its copies'.
+                let t = if id < first + copies {
+                    copy_of.get(&t).copied().unwrap_or(t)
+                } else {
+                    t
+                } as usize;
                 // An object last placed before this segment is at its id.
                 let lt = if last_seg[t] == seg { last[t] } else { t };
                 let rank = (fen.sum(now) - fen.sum(lt + 1)) as u64;
@@ -1323,16 +1592,19 @@ fn encode_impl(
             .collect()
     };
     enc.refs = refcode::assemble(&blocks);
-    // The segment table: where each segment starts (its first lens and bodies bytes, its first
-    // reference and block), so that a decoder takes up a segment without reading those before.
+    // The segment table: each segment's objects and where it starts (its first lens and bodies
+    // bytes, its first reference and block), so that a decoder takes up a segment without reading
+    // those before; then where the shared table ends (layout 4).
     put_var(&mut enc.modules, seg_starts.len() as u64);
     // One block per segment: segment k's is block k.
-    for (k, &(lens, bodies, refs)) in seg_starts.iter().enumerate() {
+    for (k, &(objects, lens, bodies, refs)) in seg_starts.iter().enumerate() {
+        put_var(&mut enc.modules, objects as u64);
         put_var(&mut enc.modules, lens as u64);
         put_var(&mut enc.modules, bodies as u64);
         put_var(&mut enc.modules, refs as u64);
         put_var(&mut enc.modules, k as u64);
     }
+    put_var(&mut enc.modules, (shared_end.max(first) - first) as u64);
     // The search-path entries the modules came from, by their packages' names.
     let mut entries: Vec<(String, String)> = Vec::new();
     let entry_ids: Vec<u32> = closure[base_len..]
@@ -1527,14 +1799,21 @@ impl Decoded {
 /// table alone (no column decoded; a delta store's too): what an index of stores lists (spec 037
 /// FR2; perf-db).
 pub fn modules(enc: &Encoded) -> Result<Vec<ModuleParts>> {
-    module_table(enc).map(|(_, m)| m)
+    module_table(enc).map(|t| t.modules)
 }
 
-fn module_table(enc: &Encoded) -> Result<(Vec<SegStart>, Vec<ModuleParts>)> {
+/// A store's module table: its segments, where its shared table ends (layout 4: the objects several
+/// of its modules reach, numbered first), and its modules.
+struct Table {
+    segs: Vec<SegStart>,
+    shared_end: usize,
+    modules: Vec<ModuleParts>,
+}
+
+fn module_table(enc: &Encoded) -> Result<Table> {
     let n = enc.count as usize;
     // A delta store's objects are numbered after its base's.
     let first = enc.base.map_or(0, |b| b.count as usize);
-    let seg = (enc.segment as usize).max(1);
     let mut m = Cursor {
         b: &enc.modules,
         pos: 0,
@@ -1543,15 +1822,20 @@ fn module_table(enc: &Encoded) -> Result<(Vec<SegStart>, Vec<ModuleParts>)> {
         let len = m.var()? as usize;
         String::from_utf8(m.take(len)?.to_vec()).map_err(|_| corrupt("a module table string"))
     };
-    // The segment table.
+    // The segment table: each segment's objects (none empty, all of them the store's).
     let nsegs = m.var()? as usize;
-    if nsegs != n.div_ceil(seg) {
-        return Err(corrupt("a segment table of the wrong length"));
+    if nsegs > n {
+        return Err(corrupt("a segment table longer than the store"));
     }
     let mut segs = Vec::with_capacity(nsegs);
-    for k in 0..nsegs {
+    let mut at = first;
+    for _ in 0..nsegs {
+        let objects = m.var()? as usize;
+        if objects == 0 || objects > first + n - at {
+            return Err(corrupt("a segment's objects"));
+        }
         let s = SegStart {
-            id: first + k * seg,
+            id: at,
             lens: m.var()? as usize,
             bodies: m.var()? as usize,
             refs: m.var()? as usize,
@@ -1564,7 +1848,16 @@ fn module_table(enc: &Encoded) -> Result<(Vec<SegStart>, Vec<ModuleParts>)> {
             return Err(corrupt("a segment's start"));
         }
         segs.push(s);
+        at += objects;
     }
+    if at != first + n {
+        return Err(corrupt("segments that do not cover the store"));
+    }
+    let shared_end = usize::try_from(m.var()?)
+        .ok()
+        .filter(|&s| s <= n)
+        .ok_or_else(|| corrupt("a shared table past the store"))?
+        + first;
     // The search-path entries' packages.
     let nentries = m.var()? as usize;
     if nentries > enc.modules.len() {
@@ -1640,7 +1933,11 @@ fn module_table(enc: &Encoded) -> Result<(Vec<SegStart>, Vec<ModuleParts>)> {
             chains,
         });
     }
-    Ok((segs, modules))
+    Ok(Table {
+        segs,
+        shared_end,
+        modules,
+    })
 }
 
 /// Where a segment of a store starts: its first object, its place in `lens` and `bodies`, its first
@@ -1802,7 +2099,11 @@ impl<'a> Decoder<'a> {
         let first = d.len();
         let blocks = refcode::blocks(&enc.refs)?;
         let total: usize = blocks.iter().map(|b| b.refs).sum();
-        let (segs, modules) = module_table(&enc)?;
+        let Table {
+            segs,
+            shared_end: _,
+            modules,
+        } = module_table(&enc)?;
         let by_name = modules
             .iter()
             .enumerate()
@@ -1855,9 +2156,9 @@ impl<'a> Decoder<'a> {
     /// parallel, then their derived fields in id order.
     pub fn advance_to(&mut self, end: usize) -> Result<()> {
         use rayon::prelude::*;
-        let end = end.min(self.total()).saturating_sub(self.first);
-        let seg = (self.enc.segment as usize).max(1);
-        let need = end.div_ceil(seg).min(self.segs.len());
+        // The segments starting before `end`.
+        let end = end.min(self.total());
+        let need = self.segs.partition_point(|s| s.id < end);
         if need <= self.done {
             return Ok(());
         }
@@ -2243,12 +2544,17 @@ pub fn decode(enc: &Encoded) -> Result<Decoded> {
 impl ObjGraph for Decoded {
     type Id = u32;
     fn node(&self, id: u32) -> slean_olean::Result<Node<'_, u32>> {
-        let i = id as usize;
-        let tag = *self
+        node_in(self.flat(), id as usize, id)
+    }
+}
+
+/// The node of object `i` of `flat` (value `id`, for errors).
+fn node_in(flat: Flat<'_>, i: usize, id: u32) -> slean_olean::Result<Node<'_, u32>> {
+    {
+        let tag = *flat
             .tags
             .get(i)
             .ok_or_else(|| slean_olean::Error::Corrupt(format!("value {id} out of range")))?;
-        let flat = self.flat();
         let kids = || flat.kids(i).map(unpack).collect::<Vec<_>>();
         let data = flat.data(i);
         Ok(match tag {
@@ -2287,6 +2593,13 @@ impl Decoded {
             .modules
             .get(m)
             .ok_or_else(|| corrupt("no such module"))?;
+        files_of(self, mp)
+    }
+}
+
+/// The files of module `mp`'s chains, compacted from `g`, each with its suffix.
+fn files_of(g: &impl ObjGraph<Id = u32>, mp: &ModuleParts) -> Result<Vec<(&'static str, Vec<u8>)>> {
+    {
         let mut out = Vec::new();
         for ch in &mp.chains {
             let suffixes: &[&'static str] = if ch.ir { &IR_SUFFIXES } else { &DATA_SUFFIXES };
@@ -2301,14 +2614,16 @@ impl Decoded {
             c.max_shared = true;
             for (&r, &s) in ch.roots.iter().zip(suffixes) {
                 let bytes = c
-                    .write_part(self, r, &ch.lean_version, &ch.githash, ch.flags, version)
+                    .write_part(g, r, &ch.lean_version, &ch.githash, ch.flags, version)
                     .map_err(|e| corrupt(e.to_string()))?;
                 out.push((s, bytes));
             }
         }
         Ok(out)
     }
+}
 
+impl Decoded {
     /// Writes every module's files under `dir` (`A/B/C.olean` for module `A.B.C`, and so on): a
     /// directory to put on `LEAN_PATH` in place of the files the store was made from.
     pub fn hydrate(&self, dir: &std::path::Path) -> Result<usize> {
@@ -2434,7 +2749,7 @@ pub fn ids_of_path(path: &std::path::Path) -> Result<Option<([u8; 16], Vec<(Stri
     let Some((id, enc)) = table_of_file(m.as_ref())? else {
         return Ok(None);
     };
-    let (_, modules) = module_table(&enc)?;
+    let modules = module_table(&enc)?.modules;
     Ok(Some((
         id,
         modules.into_iter().map(|m| (m.name, m.id)).collect(),
@@ -2513,7 +2828,7 @@ pub fn to_file(enc: Encoded) -> Result<Vec<u8>> {
 /// The bytes of a store file holding `enc` alone, its sections stored as `profile` says.
 pub fn to_file_with(enc: Encoded, profile: Profile) -> Result<Vec<u8>> {
     use crate::format::{codec, sec};
-    let (_, modules) = module_table(&enc)?;
+    let modules = module_table(&enc)?.modules;
     let (v, g) = modules
         .first()
         .and_then(|m| m.chains.first())
@@ -2791,7 +3106,7 @@ fn lazy_init() -> Option<(std::path::PathBuf, std::path::PathBuf)> {
     if !dir.join(COMPLETE).is_file() {
         // The package directories, from the module table alone.
         let modules = match module_table(&table) {
-            Ok(t) => t.1,
+            Ok(t) => t.modules,
             Err(e) => {
                 report(e);
                 return None;
@@ -2925,9 +3240,6 @@ mod tests {
     }
 }
 
-/// How many segments past a module's [`StoreReader`] decodes with it.
-const READ_AHEAD: usize = 15;
-
 /// spec 038 FR1: a store read in memory, module by module (a directory's `.store.slean`, a CDN
 /// store, the toolchain's core store): decoded as far as each module asked for needs, once per
 /// process, each module continuing where the last stopped; a delta store over its base, which
@@ -2941,9 +3253,9 @@ pub struct StoreReader {
     /// whose modules are in the region cache already needs).
     modules: Vec<ModuleParts>,
     by_name: FxHashMap<String, usize>,
-    /// The decoder, made the first time a module's files are asked for (the columns read and
-    /// decoded then, not when the store is opened).
-    dec: Mutex<Option<Decoder<'static>>>,
+    /// The store decoded segment by segment ([`Lazy`]), made the first time a module's files are
+    /// asked for (the columns read then, not when the store is opened).
+    lazy: Mutex<Option<std::sync::Arc<Lazy>>>,
 }
 
 impl StoreReader {
@@ -2957,7 +3269,7 @@ impl StoreReader {
     ) -> Result<StoreReader> {
         let m = crate::map_file(path)?;
         let (id, table) = table_of_file(m.as_ref())?.ok_or_else(|| corrupt("no value store"))?;
-        let (_, modules) = module_table(&table)?;
+        let modules = module_table(&table)?.modules;
         let by_name = modules
             .iter()
             .enumerate()
@@ -2969,19 +3281,19 @@ impl StoreReader {
             find_base: Box::new(find_base),
             modules,
             by_name,
-            dec: Mutex::new(None),
+            lazy: Mutex::new(None),
         })
     }
 
-    /// The decoder, made on first use (the store's columns read and decoded as far as asked).
-    fn decoder(&self) -> Result<std::sync::MutexGuard<'_, Option<Decoder<'static>>>> {
-        let mut d = self.dec.lock().unwrap_or_else(|e| e.into_inner());
+    /// The store decoded segment by segment, made on first use (its columns read then), its shared
+    /// table decoded.
+    fn lazy(&self) -> Result<std::sync::Arc<Lazy>> {
+        let mut d = self.lazy.lock().unwrap_or_else(|e| e.into_inner());
         if d.is_none() {
             let enc = of_path(&self.path)?.ok_or_else(|| corrupt("no value store"))?;
-            // The decoder's own: its columns freed with it.
             let enc = std::sync::Arc::new(enc);
-            *d = Some(match enc.base {
-                None => Decoder::new_owned(enc)?,
+            let lazy = match enc.base {
+                None => Lazy::new(enc, None)?,
                 Some(b) => {
                     let bp = (self.find_base)(b.id).ok_or_else(|| {
                         corrupt(format!(
@@ -2994,11 +3306,14 @@ impl StoreReader {
                     if base.content_id_bytes() != b.id {
                         return Err(corrupt("the base found is not the delta store's"));
                     }
-                    Decoder::with_base_owned(enc, decode(&base)?, b.id)?
+                    let base = Lazy::new(std::sync::Arc::new(base), None)?;
+                    Lazy::new(enc, Some(std::sync::Arc::new(base)))?
                 }
-            });
+            };
+            lazy.decode_shared()?;
+            *d = Some(std::sync::Arc::new(lazy));
         }
-        Ok(d)
+        Ok(d.clone().expect("made"))
     }
 
     /// The store's content id.
@@ -3021,68 +3336,159 @@ impl StoreReader {
         self.modules.iter().map(|m| m.name.clone()).collect()
     }
 
-    /// Calls `f` with the name, own content id and part files of every module whose objects are
-    /// decoded once the store is decoded as far as module `name` needs (and the segments read
-    /// ahead with it), except those `skip` declines, the modules' files built in parallel (spec
-    /// 038 DEC-2: a store's modules written to the region cache together, rather than as each is
-    /// asked for). Nothing when the store does not hold `name`.
+    /// Calls `f` with the name, own content id and part files of module `name` and of every other
+    /// module whose own objects are in its segment, except those `skip` declines, the modules'
+    /// files built in parallel, then drops the segment (spec 038 DEC-2: a store's modules written
+    /// to the region cache a segment at a time, rather than as each is asked for; layout 4: a
+    /// segment holds the modules' own objects, the rest is the shared table). Nothing when the
+    /// store does not hold `name`.
     pub fn for_each_ready(
         &self,
         name: &str,
         skip: impl Fn(&[u8; 16]) -> bool + Sync,
         f: impl Fn(&str, [u8; 16], Vec<(&'static str, Vec<u8>)>) -> Result<()> + Sync,
     ) -> Result<()> {
-        use rayon::prelude::*;
-        if !self.has(name) {
+        let Some(&i) = self.by_name.get(name) else {
             return Ok(());
+        };
+        let lazy = self.lazy()?;
+        // A delta store's unchanged module: from its base, as the base fills it.
+        if lazy.is_base_module(i) {
+            let base = lazy
+                .base()
+                .ok_or_else(|| corrupt("a base module without a base"))?;
+            let bi = base
+                .index_of(name)
+                .ok_or_else(|| corrupt("a base module its base does not hold"))?;
+            return fill_ahead(base, bi, &skip, &f);
         }
-        let mut guard = self.decoder()?;
-        let d = guard.as_mut().expect("made");
-        let i = d
-            .module(name)
-            .ok_or_else(|| corrupt("a module of the table not decoded"))?;
-        let end = d.d.modules[i].end as usize;
-        let ahead = READ_AHEAD * (d.enc.segment as usize).max(1);
-        d.advance_to(end + ahead)?;
-        let decoded = d.d.tags.len();
-        let whole = decoded >= d.total();
-        let dec = &d.d;
-        // On a pool of its own (at most [`fill_threads`] modules built at once: each holds its
-        // regions and its compactor's tables until written).
-        run_on(fill_pool(), || {
-            dec.modules
-                .par_iter()
-                .enumerate()
-                .filter(|(_, m)| (m.end as usize) <= decoded && !skip(&m.id))
-                .try_for_each(|(k, m)| f(&m.name, m.id, dec.module_files(k)?))
-        })?;
-        // The whole store decoded and its modules written: the decoded store is dropped (the
-        // Mathlib store's is 7 GB), the process going on with its import mapping the files.
-        if whole {
-            *guard = None;
+        fill_ahead(&lazy, i, &skip, &f)
+    }
+
+    /// [`Self::for_each_ready`] for every module of the store, a segment at a time (what a store's
+    /// installer fills the region cache with), the decoded store dropped at the end.
+    pub fn for_each_module(
+        &self,
+        skip: impl Fn(&[u8; 16]) -> bool + Sync,
+        f: impl Fn(&str, [u8; 16], Vec<(&'static str, Vec<u8>)>) -> Result<()> + Sync,
+    ) -> Result<()> {
+        let lazy = self.lazy()?;
+        let ks: Vec<usize> = (0..lazy.segments()).collect();
+        fill_segments(&lazy, &ks, &skip, &f)?;
+        // A delta store's unchanged modules: from its base, a segment at a time.
+        if let Some(base) = lazy.base() {
+            let listed: rustc_hash::FxHashSet<[u8; 16]> = (0..lazy.modules().len())
+                .filter(|&i| lazy.is_base_module(i))
+                .map(|i| lazy.modules()[i].id)
+                .collect();
+            let skip_base = |id: &[u8; 16]| !listed.contains(id) || skip(id);
+            let bks: Vec<usize> = (0..base.segments()).collect();
+            fill_segments(base, &bks, &skip_base, &f)?;
+            let brest: Vec<usize> = (0..base.modules().len())
+                .filter(|&bi| base.own_segment(bi).is_none())
+                .collect();
+            fill_modules(base, &brest, &skip_base, &f)?;
         }
+        let rest: Vec<usize> = (0..lazy.modules().len())
+            .filter(|&i| lazy.own_segment(i).is_none() && !lazy.is_base_module(i))
+            .collect();
+        fill_modules(&lazy, &rest, &skip, &f)?;
+        *self.lazy.lock().unwrap_or_else(|e| e.into_inner()) = None;
         Ok(())
     }
 
-    /// The part files of the module `name` (`(suffix, bytes)` per part), decoding as far as it
-    /// needs; `None` when the store does not hold it.
+    /// The part files of the module `name` (`(suffix, bytes)` per part), decoding the segment
+    /// holding its own objects; `None` when the store does not hold it.
     pub fn module_files(&self, name: &str) -> Result<Option<Vec<(&'static str, Vec<u8>)>>> {
-        if !self.has(name) {
+        let Some(&i) = self.by_name.get(name) else {
             return Ok(None);
-        }
-        let mut guard = self.decoder()?;
-        let d = guard.as_mut().expect("made");
-        let i = d
-            .module(name)
-            .ok_or_else(|| corrupt("a module of the table not decoded"))?;
-        // Read ahead: the segments the module needs and the next ones with them, decoded in
-        // parallel (modules are asked for one at a time, in closure order: a segment at a time
-        // would decode them one after another).
-        let end = d.d.modules[i].end as usize;
-        let ahead = READ_AHEAD * (d.enc.segment as usize).max(1);
-        d.advance_to(end + ahead)?;
-        Ok(Some(d.d.module_files(i)?))
+        };
+        Ok(Some(self.lazy()?.module_files(i)?))
     }
+}
+
+/// Module `i` of `lazy` and those after it: its segment and the next ones (the modules after it are
+/// asked for next), but those whose modules are all written already.
+fn fill_ahead(
+    lazy: &Lazy,
+    i: usize,
+    skip: &(impl Fn(&[u8; 16]) -> bool + Sync),
+    f: &(impl Fn(&str, [u8; 16], Vec<(&'static str, Vec<u8>)>) -> Result<()> + Sync),
+) -> Result<()> {
+    match lazy.own_segment(i) {
+        Some(k) => {
+            let ks: Vec<usize> = (k..lazy.segments())
+                .filter(|&s| {
+                    s == k
+                        || lazy
+                            .held_by(s)
+                            .iter()
+                            .any(|&m| !skip(&lazy.modules()[m].id))
+                })
+                .take(READ_AHEAD)
+                .collect();
+            fill_segments(lazy, &ks, skip, f)
+        }
+        None => fill_modules(lazy, &[i], skip, f),
+    }
+}
+
+/// How many segments from a module's a process filling the region cache for it takes with it (the
+/// modules after it are asked for next): filled at most [`fill_threads`] segments at a time.
+const READ_AHEAD: usize = 16;
+
+/// The files of the modules whose own objects segments `ks` hold, given to `f` but for those
+/// `skip` declines: on the fill pool, each thread takes a segment, decodes it, builds its modules'
+/// files one after another and drops it, so that at most [`fill_threads`] segments are held at
+/// once besides the shared table, and decoding and building overlap.
+fn fill_segments(
+    lazy: &Lazy,
+    ks: &[usize],
+    skip: &(impl Fn(&[u8; 16]) -> bool + Sync),
+    f: &(impl Fn(&str, [u8; 16], Vec<(&'static str, Vec<u8>)>) -> Result<()> + Sync),
+) -> Result<()> {
+    use rayon::prelude::*;
+    let mods = lazy.modules();
+    run_on(fill_pool(), || {
+        ks.par_iter().with_max_len(1).try_for_each(|&k| {
+            let todo: Vec<usize> = lazy
+                .held_by(k)
+                .iter()
+                .copied()
+                .filter(|&i| !skip(&mods[i].id))
+                .collect();
+            if todo.is_empty() {
+                return Ok(());
+            }
+            let r = lazy.decode_segment(k).and_then(|()| {
+                todo.iter()
+                    .try_for_each(|&i| f(&mods[i].name, mods[i].id, lazy.module_files(i)?))
+            });
+            lazy.release(k);
+            r
+        })
+    })
+}
+
+/// The files of modules `ms` of `lazy`, given to `f` but for those `skip` declines, built in
+/// parallel on the fill pool (at most [`fill_threads`] at once: each holds its regions and its
+/// compactor's tables until written).
+fn fill_modules(
+    lazy: &Lazy,
+    ms: &[usize],
+    skip: &(impl Fn(&[u8; 16]) -> bool + Sync),
+    f: &(impl Fn(&str, [u8; 16], Vec<(&'static str, Vec<u8>)>) -> Result<()> + Sync),
+) -> Result<()> {
+    use rayon::prelude::*;
+    let mods = lazy.modules();
+    let todo: Vec<usize> = ms.iter().copied().filter(|&i| !skip(&mods[i].id)).collect();
+    if todo.is_empty() {
+        return Ok(());
+    }
+    run_on(fill_pool(), || {
+        todo.par_iter()
+            .try_for_each(|&i| f(&mods[i].name, mods[i].id, lazy.module_files(i)?))
+    })
 }
 
 /// The content id of the store file at `path`, read from its module table alone.
@@ -3219,7 +3625,7 @@ pub fn part_hashes_of_path(
         .get(h.sections[i].1.clone())
         .ok_or_else(|| corrupt("a section past the file"))?;
     let (_, table) = table_of_file(m.as_ref())?.ok_or_else(|| corrupt("no value store"))?;
-    let (_, modules) = module_table(&table)?;
+    let modules = module_table(&table)?.modules;
     let hashes = parse_part_hashes(section)?;
     if hashes.len() != modules.len() {
         return Err(corrupt("part hashes for another module table"));

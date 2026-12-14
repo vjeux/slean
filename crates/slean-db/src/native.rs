@@ -435,9 +435,9 @@ pub fn store_modules(dir: &str) -> Vec<String> {
 pub fn fill_cache(path: &Path, search: &dyn Fn() -> Vec<PathBuf>) -> Result<usize> {
     let store = store_at(path, search)
         .ok_or_else(|| Error::Corrupt(format!("{}: not a readable store", path.display())))?;
-    let Some(last) = store.reader.names().pop() else {
+    if store.reader.names().is_empty() {
         return Ok(0);
-    };
+    }
     if cache_root().is_none() {
         return Err(Error::Corrupt(
             "no region cache (SLEAN_REGION_CACHE=0)".into(),
@@ -446,8 +446,7 @@ pub fn fill_cache(path: &Path, search: &dyn Fn() -> Vec<PathBuf>) -> Result<usiz
     let _lock = fill_lock(&store.reader.content_id());
     let written = std::sync::atomic::AtomicUsize::new(0);
     let unwritable = std::sync::atomic::AtomicBool::new(false);
-    store.reader.for_each_ready(
-        &last,
+    store.reader.for_each_module(
         |id| entry(id).is_none_or(|(_, c)| c),
         |_, id, files| {
             match entry(&id).map(|(d, _)| write_entry(&d, &files)) {
