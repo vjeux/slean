@@ -86,8 +86,16 @@ pub fn has_tag(attr: &TagAttribute, env: LeanEnvironment, decl: Name) -> bool {
             );
             bin_search(&es, decl, |o| Name::cast_ref(o)).is_some()
         }
-        None => TreeSet::<Name>::cast_ref(&local_state(inst(), ext, env, decl))
-            .contains(quick_cmp, decl),
+        None => {
+            // spec 030 FR18: a read of the key `decl` only (whether the local state holds it), as
+            // `TagDeclarationExtension.isTagged` records its reads (slean-env's env_extension).
+            if slean_record::active() {
+                let name = lean_types::compat::env_ext_name(ext.to_env_extension());
+                slean_record::keyed::read(slean_record::keyed::ext_fp(&name), decl);
+            }
+            let s = slean_record::unrecorded(|| local_state(inst(), ext, env, decl));
+            TreeSet::<Name>::cast_ref(&s).contains(quick_cmp, decl)
+        }
     }
 }
 /// `ParametricAttribute.getParamFromExt? ext preserveOrder env decl`.
