@@ -135,6 +135,45 @@ pub struct Solver {
 pub const SATISFIABLE: i32 = 10;
 pub const UNSATISFIABLE: i32 = 20;
 
+/// The options cadical-sys's `QUIET` build of CaDiCaL leaves out (`QUTOPT`), with their ranges:
+/// they govern messages only, and that build prints none.
+const QUIET_OPTIONS: [(&str, i32); 2] = [("quiet", 1), ("verbose", 3)];
+
+/// Whether `arg` sets one of [`QUIET_OPTIONS`] in its range, as Lean's CaDiCaL (built without
+/// `QUIET`) parses a long option (`--name`, `--no-name`, `--name=<value>`, the value an integer,
+/// `true` or `false`): such an option is accepted and changes nothing (spec 028 DEC-3).
+pub fn quiet_option(arg: &str) -> bool {
+    let Some(body) = arg.strip_prefix("--") else {
+        return false;
+    };
+    let (name, value) = match body.split_once('=') {
+        Some((n, v)) => (n, Some(v)),
+        None => (body, None),
+    };
+    let (name, negated) = match name.strip_prefix("no-") {
+        Some(n) if value.is_none() => (n, true),
+        _ => (name, false),
+    };
+    let Some(&(_, max)) = QUIET_OPTIONS.iter().find(|(n, _)| *n == name) else {
+        return false;
+    };
+    let v = match value {
+        None => Some(if negated { 0 } else { 1 }),
+        Some("true") => Some(1),
+        Some("false") => Some(0),
+        Some(v) => v.parse::<i32>().ok(),
+    };
+    v.is_some_and(|v| (0..=max).contains(&v))
+}
+
+/// Whether `name` is one of [`QUIET_OPTIONS`], with `v` in its range.
+pub fn quiet_option_value(name: &str, v: i32) -> Option<bool> {
+    QUIET_OPTIONS
+        .iter()
+        .find(|(n, _)| *n == name)
+        .map(|&(_, max)| (0..=max).contains(&v))
+}
+
 fn cstring(s: &str) -> CString {
     CString::new(s).unwrap_or_else(|_| CString::new("?").expect("no NUL"))
 }
@@ -164,8 +203,12 @@ impl Solver {
         unsafe { solver_configure(self.raw, name.as_ptr()) }
     }
 
-    /// `solver->set_long_option (arg)` (a command line's `--name[=value]`).
+    /// `solver->set_long_option (arg)` (a command line's `--name[=value]`), a [`quiet_option`]
+    /// accepted as Lean's CaDiCaL accepts it (`bv_decide` passes `--quiet`).
     pub fn set_long_option(&mut self, arg: &str) -> bool {
+        if quiet_option(arg) {
+            return true;
+        }
         let arg = cstring(arg);
         // SAFETY: as in `configure`.
         unsafe { solver_set_long_option(self.raw, arg.as_ptr()) }
