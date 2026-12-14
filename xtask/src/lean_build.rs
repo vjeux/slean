@@ -112,6 +112,17 @@ fn fetch_tarball(dir: &Path, name: &str, urls: &[&str]) -> Result<PathBuf, Strin
     Ok(src)
 }
 
+/// macOS (spec 035 FR7): GMP's and libuv's objects target the stock toolchain's floor, 11.0, as Lean's
+/// build does ([`build`]), unless MACOSX_DEPLOYMENT_TARGET says otherwise. Otherwise clang targets
+/// the running macOS, and the link warns "built for newer 'macOS' version (15.0) than being linked
+/// (11.0)" for each of their objects (a macos-15 runner, Dec 14).
+fn deployment_target(cmd: &mut Command) -> &mut Command {
+    if cfg!(target_vendor = "apple") && std::env::var_os("MACOSX_DEPLOYMENT_TARGET").is_none() {
+        cmd.env("MACOSX_DEPLOYMENT_TARGET", "11.0");
+    }
+    cmd
+}
+
 pub fn deps(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args = Args::parse(args, &["prefix", "jobs", "lean-version"])?;
     args.check(&["prefix", "jobs", "lean-version"])?;
@@ -128,22 +139,26 @@ pub fn deps(args: impl Iterator<Item = String>) -> Result<(), String> {
 
     if !prefix.join("lib/libgmp.a").exists() {
         let gmp = fetch_tarball(&work, GMP.0, GMP.1)?;
-        run_cmd(
+        run_cmd(deployment_target(
             Command::new("./configure")
                 .current_dir(&gmp)
                 .arg(format!("--prefix={}", prefix.display()))
                 .args(["--enable-static", "--disable-shared", "--with-pic"])
                 .env("CC", "clang"),
-        )?;
-        run_cmd(Command::new("make").current_dir(&gmp).args(["-j", &jobs]))?;
-        run_cmd(Command::new("make").current_dir(&gmp).arg("install"))?;
+        ))?;
+        run_cmd(deployment_target(
+            Command::new("make").current_dir(&gmp).args(["-j", &jobs]),
+        ))?;
+        run_cmd(deployment_target(
+            Command::new("make").current_dir(&gmp).arg("install"),
+        ))?;
     }
     let uv_installed = ["lib", "lib64"]
         .iter()
         .any(|l| prefix.join(l).join("libuv.a").exists());
     if !uv_installed {
         let uv = fetch_tarball(&work, libuv_for(minor).0, libuv_for(minor).1)?;
-        run_cmd(
+        run_cmd(deployment_target(
             Command::new("cmake")
                 .current_dir(&uv)
                 .args([
@@ -160,12 +175,12 @@ pub fn deps(args: impl Iterator<Item = String>) -> Result<(), String> {
                     "-DCMAKE_C_COMPILER=clang",
                 ])
                 .arg(format!("-DCMAKE_INSTALL_PREFIX={}", prefix.display())),
-        )?;
-        run_cmd(
+        ))?;
+        run_cmd(deployment_target(
             Command::new("cmake")
                 .current_dir(&uv)
                 .args(["--build", "build", "-j", &jobs]),
-        )?;
+        ))?;
         run_cmd(
             Command::new("cmake")
                 .current_dir(&uv)
@@ -390,5 +405,22 @@ mod tests {
         );
         assert!(!reset_to_pristine_tree(&base).unwrap());
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// spec 035 FR7: on macOS, lean-deps' GMP and libuv builds target the stock toolchain's floor
+    /// (11.0) unless MACOSX_DEPLOYMENT_TARGET says otherwise; elsewhere they get no such variable.
+    #[test]
+    fn macos_deps_target_the_stock_floor() {
+        let mut c = Command::new("true");
+        deployment_target(&mut c);
+        let got = c
+            .get_envs()
+            .find(|(k, _)| *k == "MACOSX_DEPLOYMENT_TARGET")
+            .and_then(|(_, v)| v.map(|v| v.to_os_string()));
+        if cfg!(target_vendor = "apple") && std::env::var_os("MACOSX_DEPLOYMENT_TARGET").is_none() {
+            assert_eq!(got.as_deref(), Some(std::ffi::OsStr::new("11.0")));
+        } else {
+            assert_eq!(got, None);
+        }
     }
 }

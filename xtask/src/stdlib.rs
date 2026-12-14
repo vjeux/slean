@@ -2668,6 +2668,20 @@ fn asan_ignorelist(globals: &[String]) -> String {
 
 #[cfg(test)]
 mod tests {
+
+    /// spec 035 FR7: every objcopy this file runs is [`objcopy_program`]'s, llvm-objcopy on macOS: a
+    /// Mac has no GNU objcopy, and the multi-call drivers' copy once ran plain `objcopy` there.
+    #[test]
+    fn every_objcopy_is_the_platforms() {
+        let src = include_str!("stdlib.rs");
+        let reads = src
+            .matches(concat!("std::env::var(\"OB", "JCOPY\")"))
+            .count();
+        assert_eq!(reads, 1, "OBJCOPY is read outside objcopy_program");
+        if cfg!(target_vendor = "apple") && std::env::var_os("OBJCOPY").is_none() {
+            assert_eq!(super::objcopy_program(), "llvm-objcopy");
+        }
+    }
     /// spec 035 FR4: a toolchain `xtask slean` assembles has a `lib` of its own. Files added to
     /// or removed from its `lib/lean` never reach the stock toolchain it mirrors. On Dec 13 a gate
     /// toolchain whose `lib` linked to elan's left elan's v4.36.0 with a `.store.slean` and no
