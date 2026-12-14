@@ -298,16 +298,23 @@ mod tests {
             &[],
             &strings(&["-O3", "-DNDEBUG", "-DLEAN_EXPORTING"]),
         );
+        // The platform's own flags: Lean's macOS build passes no -fPIC (PIC is the default there).
         assert_eq!(
             cmd_log(&cc(&tc), &args),
-            ".> /tc/bin/clang -c -o /w/M.c.o.export /w/M.c -I /tc/include -fstack-clash-protection -ffp-contract=off -fdata-sections -ffunction-sections -fPIC -fvisibility=hidden -Wno-unused-command-line-argument --sysroot /tc -nostdinc -isystem /tc/include/clang -O3 -DNDEBUG -DLEAN_EXPORTING"
+            format!(
+                ".> /tc/bin/clang -c -o /w/M.c.o.export /w/M.c -I /tc/include {LEANC_EXTRA_CC_FLAGS} -Wno-unused-command-line-argument --sysroot /tc -nostdinc -isystem /tc/include/clang -O3 -DNDEBUG -DLEAN_EXPORTING"
+            )
         );
         let link = link_args(&tc, &[PathBuf::from("/w/a.o")], &strings(&["-rdynamic"]));
         assert_eq!(
             &link[..5],
             &strings(&["/w/a.o", "-rdynamic", "-L", "/tc/lib/lean", "--sysroot"])
         );
-        assert_eq!(link.last().map(String::as_str), Some("-pthread"));
+        // The static flags come last: `-pthread` on Linux, `-Wl,-dead_strip` on macOS.
+        assert_eq!(
+            link.last().map(String::as_str),
+            LEANC_STATIC_LINKER_FLAGS.split_whitespace().last()
+        );
         assert_eq!(
             rsp_contents(&strings(&["a b", "c\"d\\"])),
             "\"a b\"\n\"c\\\"d\\\\\"\n"
