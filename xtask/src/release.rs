@@ -15,6 +15,7 @@ use std::collections::BTreeSet;
 use std::ffi::OsStr;
 use std::io::{BufReader, BufWriter, Read, Seek, SeekFrom, Write};
 use std::os::unix::fs::PermissionsExt;
+use std::os::unix::process::CommandExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
@@ -1309,7 +1310,45 @@ type SmokeStep<'a> = (
     &'a Path,
     Vec<String>,
     Vec<(&'a str, &'a str)>,
+    Option<Bar>,
 );
+
+/// spec 038 DEC-2: a smoke step's bar: the most user time (its waited-for children's included)
+/// and peak resident memory a release may take for it, so that a regression of the first run's
+/// region-cache fill, or of a warm import, fails the release instead of reaching users.
+#[derive(Clone, Copy)]
+struct Bar {
+    user_s: f64,
+    rss_mib: u64,
+}
+
+/// The bars of `import Lean`, from v4.36.0-slean.1.3.1 (olean/db, Dec 14): with a cold cache it
+/// fills the whole Lean core, 47-58 s user and 3.8-4.4 GB on quiet machines (56.6 s and 3.0 GiB
+/// in its release verify, on a shared machine at load 172: user time grows with the load), and
+/// warm it takes about 0.2 s and 1 GB. No release does worse.
+const COLD_IMPORT_BAR: Bar = Bar {
+    user_s: 70.0,
+    rss_mib: 4608,
+};
+const WARM_IMPORT_BAR: Bar = Bar {
+    user_s: 1.0,
+    rss_mib: 2048,
+};
+
+/// spec 038 DEC-2: a barred smoke step's report line, or the release's failure when the step took
+/// more user time or memory than its bar.
+fn under_bar(label: &str, secs: f64, user: f64, mib: u64, bar: Bar) -> Result<String, String> {
+    if user > bar.user_s || mib > bar.rss_mib {
+        return Err(format!(
+            "smoke `{label}`: {user:.1} s user and {mib} MiB at its peak, over its bar of {:.1} s and {} MiB (spec 038 DEC-2)",
+            bar.user_s, bar.rss_mib
+        ));
+    }
+    Ok(format!(
+        "ok: {label} ({secs:.1} s; {user:.1} s user, {mib} MiB peak, under {:.1} s and {} MiB)",
+        bar.user_s, bar.rss_mib
+    ))
+}
 
 /// The smoke checks (FR5), in `work`, with a clean environment: `PATH` the toolchain's `bin`
 /// and the system's, `HOME` and `TMPDIR` in `work`.
@@ -1330,6 +1369,7 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
     let w =
         |p: PathBuf, s: &str| std::fs::write(&p, s).map_err(|e| format!("{}: {e}", p.display()));
     w(elab.join("Smoke.lean"), SMOKE_LEAN)?;
+    w(elab.join("ImportLean.lean"), "import Lean\n")?;
     w(proj.join("lakefile.toml"), SMOKE_LAKEFILE)?;
     w(proj.join("Smoke.lean"), "def Smoke.answer : Nat := 6 * 7\n")?;
     // spec 038 FR1: the `.olean` opt-out, `SLEAN_OLEAN=1` (`lake build --olean`), in a project of its own.
@@ -1368,12 +1408,37 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
             work,
             vec![format!("version {lean},")],
             vec![],
+            None,
         ),
         // A shell's open-file limit on macOS (256, launchd's default) while `lean` fills a cold region
         // cache with the Lean core: a fill once kept a file open per module and failed with "Too many
-        // open files" (olean/db, Dec 14). A HOME of its own, so that its cache is cold.
+        // open files" (olean/db, Dec 14). A HOME of its own, so that its cache is cold: this first
+        // run fills it, under the cold bar; the next, warm, under the warm one.
         (
-            "lean Smoke.lean (a cold cache, at most 256 open files)",
+            "lean ImportLean.lean (a cold cache, at most 256 open files)",
+            PathBuf::from("/bin/sh"),
+            vec![
+                "-c",
+                "ulimit -n 256 && exec \"$0\" \"$@\"",
+                &lean_path,
+                "ImportLean.lean",
+            ],
+            &elab,
+            vec![],
+            vec![("HOME", &home256_s)],
+            Some(COLD_IMPORT_BAR),
+        ),
+        (
+            "lean ImportLean.lean (a warm cache)",
+            bin.join("lean"),
+            vec!["ImportLean.lean"],
+            &elab,
+            vec![],
+            vec![("HOME", &home256_s)],
+            Some(WARM_IMPORT_BAR),
+        ),
+        (
+            "lean Smoke.lean (at most 256 open files)",
             PathBuf::from("/bin/sh"),
             vec![
                 "-c",
@@ -1384,6 +1449,7 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
             &elab,
             vec!["slean smoke: true".into(), "slean smoke 45".into()],
             vec![("HOME", &home256_s)],
+            None,
         ),
         (
             "lean Smoke.lean",
@@ -1392,6 +1458,7 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
             &elab,
             vec!["slean smoke: true".into(), "slean smoke 45".into()],
             vec![],
+            None,
         ),
         (
             "lake --version",
@@ -1400,6 +1467,7 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
             work,
             vec![format!("(Lean version {lean})")],
             vec![],
+            None,
         ),
         (
             "lake build",
@@ -1408,6 +1476,7 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
             &proj,
             vec![],
             vec![],
+            None,
         ),
         (
             "lake build (lakefile.lean)",
@@ -1416,6 +1485,7 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
             &projl,
             vec![],
             vec![],
+            None,
         ),
         (
             "smoke executable",
@@ -1424,6 +1494,7 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
             &proj,
             vec!["slean smoke exe 42".into()],
             vec![],
+            None,
         ),
         (
             "leanchecker Init.Data.Nat.Basic",
@@ -1432,6 +1503,7 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
             work,
             vec![],
             vec![],
+            None,
         ),
         (
             "leanc --version",
@@ -1440,6 +1512,7 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
             work,
             vec!["clang version".into()],
             vec![],
+            None,
         ),
         // spec 038 FR1: the `.olean` opt-out on a toolchain whose core is a store: `lean` still reads
         // the core from it, and `lake build` writes `.olean` files (a store-only core once broke
@@ -1451,6 +1524,7 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
             &elab,
             vec!["slean smoke: true".into(), "slean smoke 45".into()],
             vec![("SLEAN_OLEAN", "1")],
+            None,
         ),
         (
             "SLEAN_OLEAN=1 lake build",
@@ -1459,10 +1533,11 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
             &projo,
             vec![],
             vec![("SLEAN_OLEAN", "1")],
+            None,
         ),
     ];
     let mut out = Vec::new();
-    for (label, program, args, cwd, expect, env) in steps {
+    for (label, program, args, cwd, expect, env, bar) in steps {
         let t0 = Instant::now();
         let mut child = Command::new(&program)
             .args(&args)
@@ -1474,6 +1549,7 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
             .envs(env)
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
+            .process_group(0)
             .spawn()
             .map_err(|e| format!("{label}: {}: {e}", program.display()))?;
         let (mut so, mut se) = (child.stdout.take().unwrap(), child.stderr.take().unwrap());
@@ -1482,20 +1558,38 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
             let _ = se.read_to_string(&mut s);
             s
         });
+        // A step that hangs is killed, with its process group, after 15 minutes. A watchdog does it,
+        // not a poll after stdout's end: a hung child keeps stdout open (the 256-file hang of Dec 14
+        // held the smoke until it was killed by hand).
+        let pid = child.id() as i32;
+        let (done, wait_done) = std::sync::mpsc::channel::<()>();
+        let watchdog = std::thread::spawn(move || {
+            let expired = matches!(
+                wait_done.recv_timeout(Duration::from_secs(900)),
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+            );
+            if expired {
+                slean_oracle::process::kill_group(pid);
+            }
+            expired
+        });
         let mut stdout = String::new();
         let _ = so.read_to_string(&mut stdout);
-        let deadline = t0 + Duration::from_secs(900);
-        let st = loop {
-            if let Some(st) = child.try_wait().map_err(|e| e.to_string())? {
-                break st;
-            }
-            if Instant::now() > deadline {
-                let _ = child.kill();
-                return Err(format!("{label}: timed out"));
-            }
-            std::thread::sleep(Duration::from_millis(50));
+        // Reaped with its resource usage (and its waited-for children's).
+        let reaped = {
+            use wait4::Wait4;
+            child.wait4()
         };
+        let _ = done.send(());
+        let timed_out = watchdog.join().unwrap_or(false);
         let stderr = reader.join().unwrap_or_default();
+        if timed_out {
+            return Err(format!(
+                "smoke `{label}`: timed out after 15 minutes\nstdout:\n{stdout}\nstderr:\n{stderr}"
+            ));
+        }
+        let r = reaped.map_err(|e| format!("smoke `{label}`: wait4: {e}"))?;
+        let st = r.status;
         let missing: Vec<&String> = expect
             .iter()
             .filter(|e| !stdout.contains(e.as_str()))
@@ -1505,7 +1599,17 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
                 "smoke `{label}`: {st}, missing {missing:?}\nstdout:\n{stdout}\nstderr:\n{stderr}"
             ));
         }
-        out.push(format!("ok: {label} ({:.1} s)", t0.elapsed().as_secs_f64()));
+        let secs = t0.elapsed().as_secs_f64();
+        out.push(match bar {
+            None => format!("ok: {label} ({secs:.1} s)"),
+            Some(bar) => under_bar(
+                label,
+                secs,
+                r.rusage.utime.as_secs_f64(),
+                r.rusage.maxrss >> 20,
+                bar,
+            )?,
+        });
     }
     let olean = projo.join(".lake/build/lib/lean/Smoke.olean");
     if !olean.is_file() {
@@ -2395,6 +2499,29 @@ mod tests {
 
     /// spec 035 FR2 (DEC-1): tags are `v<lean version>-slean.<major>.<minor>.<patch>`, three
     /// non-negative integers without leading zeros; the single-integer `slean.<N>` is refused.
+    /// spec 038 DEC-2: a smoke step over its bar of user time or peak memory fails the release; one
+    /// under both is reported with its measurements.
+    #[test]
+    fn smoke_steps_over_their_bar_fail_the_release() {
+        let bar = Bar {
+            user_s: 1.0,
+            rss_mib: 2048,
+        };
+        let ok = under_bar("lean X.lean", 2.5, 0.2, 985, bar).unwrap();
+        assert!(ok.contains("0.2 s user, 985 MiB peak"), "{ok}");
+        let slow = under_bar("lean X.lean", 9.0, 1.5, 985, bar).unwrap_err();
+        assert!(
+            slow.contains("1.5 s user") && slow.contains("over its bar"),
+            "{slow}"
+        );
+        let big = under_bar("lean X.lean", 2.5, 0.2, 4096, bar).unwrap_err();
+        assert!(
+            big.contains("4096 MiB") && big.contains("over its bar"),
+            "{big}"
+        );
+        assert!(COLD_IMPORT_BAR.user_s > WARM_IMPORT_BAR.user_s);
+    }
+
     /// spec 035 FR4: a stock toolchain whose lib/lean holds one of slean's Lean-core files (a store,
     /// a first run's marker or lock) is refused, since staging it would ship them as the release's
     /// own (perf-sat, Dec 13).
