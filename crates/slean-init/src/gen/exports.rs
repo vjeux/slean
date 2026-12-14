@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 4c3e6448e057292c
+//! ports.txt fingerprint: 99a2e8e14c3fced3
 
 lean_obj::export! {
     module init_control_basic = "Init.Control.Basic";
@@ -1526,6 +1526,29 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module init_data_bytearray_extra = "Init.Data.ByteArray.Extra";
+    initializers runtime_initialize_Init_Data_ByteArray_Extra, meta_initialize_Init_Data_ByteArray_Extra, initialize_Init_Data_ByteArray_Extra;
+    imports [
+        Init_Data_ByteArray_Basic: runtime_initialize_Init_Data_ByteArray_Basic, initialize_Init_Data_ByteArray_Basic;
+        Init_Data_String_Defs: runtime_initialize_Init_Data_String_Defs, initialize_Init_Data_String_Defs;
+        Init_Data_UInt_Basic: runtime_initialize_Init_Data_UInt_Basic, initialize_Init_Data_UInt_Basic;
+    ];
+    phases runtime [runtime_initialize_Init_Data_ByteArray_Basic, runtime_initialize_Init_Data_String_Defs, runtime_initialize_Init_Data_UInt_Basic] meta [];
+    forward [
+        l_ByteArray_toUInt64BE_x21(O) -> u64; // ByteArray.toUInt64BE! def (@& Object) : UInt64
+        l_ByteArray_toUInt64BE_x21___boxed(O) -> O; // ByteArray.toUInt64BE! (boxed)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    port "ByteArray.toUInt64LE!" = crate::core_data::init::data::byte_array::extra::byte_array_to_uint64_le_bang {
+        fn l_ByteArray_toUInt64LE_x21(x0: &lean_types::ByteArray) -> u64;
+        boxed l_ByteArray_toUInt64LE_x21___boxed;
+    }
+}
+
+lean_obj::export! {
     module init_data_fin_basic = "Init.Data.Fin.Basic";
     initializers runtime_initialize_Init_Data_Fin_Basic, meta_initialize_Init_Data_Fin_Basic, initialize_Init_Data_Fin_Basic;
     imports [
@@ -2444,6 +2467,53 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module init_data_list_basicaux = "Init.Data.List.BasicAux";
+    initializers runtime_initialize_Init_Data_List_BasicAux, meta_initialize_Init_Data_List_BasicAux, initialize_Init_Data_List_BasicAux;
+    imports [
+        Init_GetElem: runtime_initialize_Init_GetElem, initialize_Init_GetElem;
+        Init_WFTactics: runtime_initialize_Init_WFTactics, initialize_Init_WFTactics;
+        Init_ByCases: runtime_initialize_Init_ByCases, initialize_Init_ByCases;
+        Init_Classical: runtime_initialize_Init_Classical, initialize_Init_Classical;
+        Init_Data_Array_Basic: runtime_initialize_Init_Data_Array_Basic, initialize_Init_Data_Array_Basic;
+        Init_Data_Nat_Internal_Linear: runtime_initialize_Init_Data_Nat_Internal_Linear, initialize_Init_Data_Nat_Internal_Linear;
+    ];
+    phases runtime [runtime_initialize_Init_GetElem, runtime_initialize_Init_WFTactics, runtime_initialize_Init_ByCases, runtime_initialize_Init_Classical, runtime_initialize_Init_Data_Array_Basic, runtime_initialize_Init_Data_Nat_Internal_Linear] meta [];
+    forward [
+        l_List_getD(O, O, O, O) -> O; // List.getD def (Erased, @& TObject, TObject, @& TObject) : TObject
+        l_List_getD___boxed(O, O, O, O) -> O; // List.getD (boxed)
+        l_List_getD___redArg(O, O, O) -> O; // List.getD._redArg def (@& TObject, TObject, @& TObject) : TObject
+        l_List_getD___redArg___boxed(O, O, O) -> O; // List.getD._redArg (boxed)
+        l_List_mapMono(O, O, O) -> O; // List.mapMono def (Erased, TObject, TObject) : TObject
+        l_List_mapMonoM(O, O, O, O, O) -> O; // List.mapMonoM def (Erased, Erased, Object, TObject, TObject) : TObject
+        l_List_mapMonoM___redArg(O, O, O) -> O; // List.mapMonoM._redArg def (Object, TObject, TObject) : TObject
+        l_List_mapMono___redArg(O, O) -> O; // List.mapMono._redArg def (TObject, TObject) : TObject
+        l_List_partitionM(O, O, O, O, O) -> O; // List.partitionM def (Erased, Erased, Object, TObject, TObject) : TObject
+        l_List_partitionM___redArg(O, O, O) -> O; // List.partitionM._redArg def (Object, TObject, TObject) : TObject
+        l_List_partitionMap(O, O, O, O, O) -> O; // List.partitionMap def (Erased, Erased, Erased, Object, TObject) : Object
+        l_List_partitionMap___redArg(O, O) -> O; // List.partitionMap._redArg def (Object, TObject) : Object
+        l_List_tail_x21(O, O) -> O; // List.tail! def (Erased, @& TObject) : TObject
+        l_List_tail_x21___boxed(O, O) -> O; // List.tail! (boxed)
+        l_List_tail_x21___redArg(O) -> O; // List.tail!._redArg def (@& TObject) : TObject
+        l_List_tail_x21___redArg___boxed(O) -> O; // List.tail!._redArg (boxed)
+        l___private_Init_Data_List_BasicAux_0__List_mapMonoMImp___at___00List_mapMono_spec__0___redArg(O, O) -> O; // _private.Init.Data.List.BasicAux.0.List.mapMonoMImp._at_.List.mapMono.spec_0._redArg def (TObject, TObject) : TObject
+    ];
+    aliases [l_List_tacticSizeOf__list__dec];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    port "List.head!" = crate::core_data::init::data::list::basic_aux::list_head_bang {
+        fn l_List_head_x21(x0: _ O, x1: &lean_types::init::prelude::Inhabited<lean_obj::Obj>, x2: &lean_types::List<lean_obj::Obj>) -> lean_obj::Obj;
+        boxed l_List_head_x21___boxed;
+        red_arg l_List_head_x21___redArg(x1 borrowed, x2 borrowed) boxed l_List_head_x21___redArg___boxed;
+    }
+    port "List.getLast!" = crate::core_data::init::data::list::basic_aux::list_get_last_bang {
+        fn l_List_getLast_x21(x0: _ O, x1: &lean_types::init::prelude::Inhabited<lean_obj::Obj>, x2: &lean_types::List<lean_obj::Obj>) -> lean_obj::Obj;
+        boxed l_List_getLast_x21___boxed;
+        red_arg l_List_getLast_x21___redArg(x1 borrowed, x2 borrowed) boxed l_List_getLast_x21___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
     module init_data_nat_basic = "Init.Data.Nat.Basic";
     initializers runtime_initialize_Init_Data_Nat_Basic, meta_initialize_Init_Data_Nat_Basic, initialize_Init_Data_Nat_Basic;
     imports [
@@ -2931,6 +3001,139 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module init_data_repr = "Init.Data.Repr";
+    initializers runtime_initialize_Init_Data_Repr, meta_initialize_Init_Data_Repr, initialize_Init_Data_Repr;
+    imports [
+        Init_Data_Format_Basic: runtime_initialize_Init_Data_Format_Basic, initialize_Init_Data_Format_Basic;
+        Init_Control_Id: runtime_initialize_Init_Control_Id, initialize_Init_Control_Id;
+        Init_Data_UInt_BasicAux: runtime_initialize_Init_Data_UInt_BasicAux, initialize_Init_Data_UInt_BasicAux;
+        Init_Data_Char_Basic: runtime_initialize_Init_Data_Char_Basic, initialize_Init_Data_Char_Basic;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Format_Basic, runtime_initialize_Init_Control_Id, runtime_initialize_Init_Data_UInt_BasicAux, runtime_initialize_Init_Data_Char_Basic] meta [];
+    forward [
+        l_Bool_repr(u8, O) -> O; // Bool.repr def (UInt8, @& TObject) : TObject
+        l_Bool_repr___boxed(O, O) -> O; // Bool.repr (boxed)
+        l_Bool_repr___redArg(u8) -> O; // Bool.repr._redArg def (UInt8) : TObject
+        l_Bool_repr___redArg___boxed(O) -> O; // Bool.repr._redArg (boxed)
+        l_Char_quoteCore(u32, u8) -> O; // Char.quoteCore def (UInt32, UInt8) : Object
+        l_Char_quoteCore___boxed(O, O) -> O; // Char.quoteCore (boxed)
+        l_Char_repr(u32) -> O; // Char.repr def (UInt32) : Object
+        l_Char_repr___boxed(O) -> O; // Char.repr (boxed)
+        l_Decidable_repr(O, u8, O) -> O; // Decidable.repr def (Erased, UInt8, @& TObject) : TObject
+        l_Decidable_repr___boxed(O, O, O) -> O; // Decidable.repr (boxed)
+        l_Decidable_repr___redArg(u8, O) -> O; // Decidable.repr._redArg def (UInt8, @& TObject) : TObject
+        l_Decidable_repr___redArg___boxed(O, O) -> O; // Decidable.repr._redArg (boxed)
+        l_List_repr(O, O, O, O) -> O; // List.repr def (Erased, Object, TObject, @& TObject) : TObject
+        l_List_repr___boxed(O, O, O, O) -> O; // List.repr (boxed)
+        l_List_repr___redArg(O, O) -> O; // List.repr._redArg def (Object, TObject) : TObject
+        l_List_repr_x27(O, O, O, O, O) -> O; // List.repr' def (Erased, Object, Tagged, TObject, @& TObject) : TObject
+        l_List_repr_x27___boxed(O, O, O, O, O) -> O; // List.repr' (boxed)
+        l_List_repr_x27___redArg(O, O) -> O; // List.repr'._redArg def (Object, TObject) : TObject
+        l_Nat_digitChar(O) -> u32; // Nat.digitChar def (@& TObject) : UInt32
+        l_Nat_digitChar___boxed(O) -> O; // Nat.digitChar (boxed)
+        l_Nat_subDigitChar(O) -> u32; // Nat.subDigitChar def (@& TObject) : UInt32
+        l_Nat_subDigitChar___boxed(O) -> O; // Nat.subDigitChar (boxed)
+        l_Nat_superDigitChar(O) -> u32; // Nat.superDigitChar def (@& TObject) : UInt32
+        l_Nat_superDigitChar___boxed(O) -> O; // Nat.superDigitChar (boxed)
+        l_Nat_toDigits(O, O) -> O; // Nat.toDigits def (@& TObject, TObject) : TObject
+        l_Nat_toDigitsCore(O, O, O, O) -> O; // Nat.toDigitsCore def (@& TObject, TObject, TObject, TObject) : TObject
+        l_Nat_toDigitsCore___boxed(O, O, O, O) -> O; // Nat.toDigitsCore (boxed)
+        l_Nat_toDigits___boxed(O, O) -> O; // Nat.toDigits (boxed)
+        l_Nat_toSubDigits(O) -> O; // Nat.toSubDigits def (TObject) : TObject
+        l_Nat_toSubDigitsAux(O, O) -> O; // Nat.toSubDigitsAux def (TObject, TObject) : TObject
+        l_Nat_toSubscriptString(O) -> O; // Nat.toSubscriptString def (TObject) : Object
+        l_Nat_toSuperDigits(O) -> O; // Nat.toSuperDigits def (TObject) : TObject
+        l_Nat_toSuperDigitsAux(O, O) -> O; // Nat.toSuperDigitsAux def (TObject, TObject) : TObject
+        l_Option_repr(O, O, O, O) -> O; // Option.repr def (Erased, Object, TObject, @& TObject) : TObject
+        l_Option_repr___boxed(O, O, O, O) -> O; // Option.repr (boxed)
+        l_Option_repr___redArg(O, O, O) -> O; // Option.repr._redArg def (Object, TObject, @& TObject) : TObject
+        l_Option_repr___redArg___boxed(O, O, O) -> O; // Option.repr._redArg (boxed)
+        l_Prod_repr(O, O, O, O, O, O) -> O; // Prod.repr def (Erased, Erased, Object, Object, Object, @& TObject) : TObject
+        l_Prod_reprTuple(O, O, O, O, O, O) -> O; // Prod.reprTuple def (Erased, Erased, Object, Object, Object, TObject) : TObject
+        l_Prod_reprTuple___redArg(O, O, O, O) -> O; // Prod.reprTuple._redArg def (Object, Object, Object, TObject) : TObject
+        l_Prod_repr___boxed(O, O, O, O, O, O) -> O; // Prod.repr (boxed)
+        l_Prod_repr___redArg(O, O, O) -> O; // Prod.repr._redArg def (Object, Object, Object) : TObject
+        l_Repr_addAppParen(O, O) -> O; // Repr.addAppParen def (TObject, @& TObject) : TObject
+        l_Repr_addAppParen___boxed(O, O) -> O; // Repr.addAppParen (boxed)
+        l_Sigma_repr(O, O, O, O, O, O) -> O; // Sigma.repr def (Erased, Erased, Object, Object, Object, @& TObject) : TObject
+        l_Sigma_repr___boxed(O, O, O, O, O, O) -> O; // Sigma.repr (boxed)
+        l_Sigma_repr___redArg(O, O, O) -> O; // Sigma.repr._redArg def (Object, Object, Object) : TObject
+        l_Sum_repr(O, O, O, O, O, O) -> O; // Sum.repr def (Erased, Erased, Object, Object, Object, @& TObject) : TObject
+        l_Sum_repr___boxed(O, O, O, O, O, O) -> O; // Sum.repr (boxed)
+        l_Sum_repr___redArg(O, O, O, O) -> O; // Sum.repr._redArg def (Object, Object, Object, @& TObject) : TObject
+        l_Sum_repr___redArg___boxed(O, O, O, O) -> O; // Sum.repr._redArg (boxed)
+        l_hexDigitRepr(O) -> O; // hexDigitRepr def (@& TObject) : Object
+        l_hexDigitRepr___boxed(O) -> O; // hexDigitRepr (boxed)
+        l_instReprDecidable(O) -> O; // instReprDecidable def (Erased) : Object
+        l_instReprDecidable___redArg() -> O; // instReprDecidable._redArg def (Void) : Object
+        l_instReprDecidable___redArg___boxed(O) -> O; // instReprDecidable._redArg (boxed)
+        l_instReprFin(O) -> O; // instReprFin def (@& TObject) : Object
+        l_instReprFin___boxed(O) -> O; // instReprFin (boxed)
+        l_instReprFin___redArg() -> O; // instReprFin._redArg def (Void) : Object
+        l_instReprFin___redArg___boxed(O) -> O; // instReprFin._redArg (boxed)
+        l_instReprId(O, O) -> O; // instReprId def (Erased, @& Object) : Object
+        l_instReprId__1(O, O) -> O; // instReprId_1 def (Erased, @& Object) : Object
+        l_instReprId__1___boxed(O, O) -> O; // instReprId_1 (boxed)
+        l_instReprId__1___redArg(O) -> O; // instReprId_1._redArg def (@& Object) : Object
+        l_instReprId__1___redArg___boxed(O) -> O; // instReprId_1._redArg (boxed)
+        l_instReprId___boxed(O, O) -> O; // instReprId (boxed)
+        l_instReprId___redArg(O) -> O; // instReprId._redArg def (@& Object) : Object
+        l_instReprId___redArg___boxed(O) -> O; // instReprId._redArg (boxed)
+        l_instReprList(O, O) -> O; // instReprList def (Erased, Object) : Object
+        l_instReprListOfReprAtom(O, O, O) -> O; // instReprListOfReprAtom def (Erased, Object, Tagged) : Object
+        l_instReprListOfReprAtom___redArg(O, O) -> O; // instReprListOfReprAtom._redArg def (Object, Tagged) : Object
+        l_instReprList___redArg(O) -> O; // instReprList._redArg def (Object) : Object
+        l_instReprNat___lam__0___boxed(O, O) -> O; // instReprNat._lam_0 (boxed)
+        l_instReprOption(O, O) -> O; // instReprOption def (Erased, Object) : Object
+        l_instReprOption___redArg(O) -> O; // instReprOption._redArg def (Object) : Object
+        l_instReprProdOfReprTuple(O, O, O, O) -> O; // instReprProdOfReprTuple def (Erased, Erased, Object, Object) : Object
+        l_instReprProdOfReprTuple___redArg(O, O) -> O; // instReprProdOfReprTuple._redArg def (Object, Object) : Object
+        l_instReprSigma(O, O, O, O) -> O; // instReprSigma def (Erased, Erased, Object, Object) : Object
+        l_instReprSigma___redArg(O, O) -> O; // instReprSigma._redArg def (Object, Object) : Object
+        l_instReprSourceInfo_repr(O, O) -> O; // instReprSourceInfo.repr def (TObject, @& TObject) : TObject
+        l_instReprSourceInfo_repr___boxed(O, O) -> O; // instReprSourceInfo.repr (boxed)
+        l_instReprSubtype(O, O, O) -> O; // instReprSubtype def (Erased, Erased, Object) : Object
+        l_instReprSubtype___redArg(O) -> O; // instReprSubtype._redArg def (Object) : Object
+        l_instReprSum(O, O, O, O) -> O; // instReprSum def (Erased, Erased, Object, Object) : Object
+        l_instReprSum___redArg(O, O) -> O; // instReprSum._redArg def (Object, Object) : Object
+        l_instReprTupleOfRepr(O, O) -> O; // instReprTupleOfRepr def (Erased, Object) : Object
+        l_instReprTupleOfRepr___redArg(O) -> O; // instReprTupleOfRepr._redArg def (Object) : Object
+        l_instReprTupleProdOfRepr(O, O, O, O) -> O; // instReprTupleProdOfRepr def (Erased, Erased, Object, Object) : Object
+        l_instReprTupleProdOfRepr___redArg(O, O) -> O; // instReprTupleProdOfRepr._redArg def (Object, Object) : Object
+        l_instReprULift(O, O) -> O; // instReprULift def (Erased, Object) : Object
+        l_instReprULift___redArg(O) -> O; // instReprULift._redArg def (Object) : Object
+        l_repr(O, O, O) -> O; // repr def (Erased, Object, TObject) : TObject
+        l_reprArg(O, O, O) -> O; // reprArg def (Erased, Object, TObject) : TObject
+        l_reprArg___redArg(O, O) -> O; // reprArg._redArg def (Object, TObject) : TObject
+        l_reprStr(O, O, O) -> O; // reprStr def (Erased, Object, TObject) : Object
+        l_reprStr___redArg(O, O) -> O; // reprStr._redArg def (Object, TObject) : Object
+        l_repr___redArg(O, O) -> O; // repr._redArg def (Object, TObject) : TObject
+    ];
+    extern_boxed [
+        l_USize_repr___boxed = lean_string_of_usize(usize) -> O; // USize.repr (boxed, over its extern symbol)
+    ];
+    aliases [l_instReprBool, l_instReprChar, l_instReprEmpty, l_instReprNat, l_instReprPUnit, l_instReprRaw, l_instReprRaw__1, l_instReprSourceInfo, l_instReprString, l_instReprUInt16, l_instReprUInt32, l_instReprUInt64, l_instReprUInt8, l_instReprUSize, l_instReprUnit];
+    globals [l_instReprAtomBool, l_instReprAtomChar, l_instReprAtomInt, l_instReprAtomNat, l_instReprAtomString, l_instReprAtomUInt16, l_instReprAtomUInt32, l_instReprAtomUInt64, l_instReprAtomUInt8, l_instReprAtomUSize, l___private_Init_Data_Repr_0__Nat_reprArray];
+    scalar_globals [];
+    port "Char.quote" = crate::core_data::init::data::repr::char_quote {
+        fn l_Char_quote(x0: char) -> lean_obj::LString;
+        boxed l_Char_quote___boxed;
+    }
+    port "String.quote" = crate::core_data::init::data::repr::string_quote {
+        fn l_String_quote(x0: lean_obj::LString) -> lean_obj::LString;
+    }
+    port "Nat.reprFast" = crate::core_data::init::data::repr::nat_repr_fast {
+        fn l_Nat_reprFast(x0: lean_obj::Nat) -> lean_obj::LString;
+    }
+    port "Nat.toSuperscriptString" = crate::core_data::init::data::repr::nat_to_superscript_string {
+        fn l_Nat_toSuperscriptString(x0: lean_obj::Nat) -> lean_obj::LString;
+    }
+    port "instReprTupleOfRepr._redArg._lam_0" = crate::gen_constants::d_l_instreprtupleofrepr_redarg_lam_0 {
+        fn l_instReprTupleOfRepr___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+}
+
+lean_obj::export! {
     module init_data_sint_basic = "Init.Data.SInt.Basic";
     initializers runtime_initialize_Init_Data_SInt_Basic, meta_initialize_Init_Data_SInt_Basic, initialize_Init_Data_SInt_Basic;
     imports [
@@ -3222,6 +3425,76 @@ lean_obj::export! {
     port "instToStringInt8._lam_0" = crate::arith::init::data::s_int::basic::inst_to_string_int8_lam {
         fn l_instToStringInt8___lam__0(x0: u8) -> lean_obj::Obj;
         boxed l_instToStringInt8___lam__0___boxed;
+    }
+}
+
+lean_obj::export! {
+    module init_data_string_extra = "Init.Data.String.Extra";
+    initializers runtime_initialize_Init_Data_String_Extra, meta_initialize_Init_Data_String_Extra, initialize_Init_Data_String_Extra;
+    imports [
+        Init_Data_ByteArray_Basic: runtime_initialize_Init_Data_ByteArray_Basic, initialize_Init_Data_ByteArray_Basic;
+        Init_Data_String_Basic: runtime_initialize_Init_Data_String_Basic, initialize_Init_Data_String_Basic;
+        Init_Data_String_Search: runtime_initialize_Init_Data_String_Search, initialize_Init_Data_String_Search;
+        Init_Data_String_Termination: runtime_initialize_Init_Data_String_Termination, initialize_Init_Data_String_Termination;
+        Init_Data_String_Length: runtime_initialize_Init_Data_String_Length, initialize_Init_Data_String_Length;
+    ];
+    phases runtime [runtime_initialize_Init_Data_ByteArray_Basic, runtime_initialize_Init_Data_String_Basic, runtime_initialize_Init_Data_String_Search, runtime_initialize_Init_Data_String_Termination, runtime_initialize_Init_Data_String_Length] meta [];
+    forward [
+        l_String_utf8DecodeChar_x3f(O, O) -> O; // String.utf8DecodeChar? def (@& Object, @& TObject) : TObject
+        l_String_utf8DecodeChar_x3f___boxed(O, O) -> O; // String.utf8DecodeChar? (boxed)
+        l_String_validateUTF8(O) -> u8; // String.validateUTF8 def (@& Object) : UInt8
+        l_String_validateUTF8___boxed(O) -> O; // String.validateUTF8 (boxed)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    port "String.crlfToLf" = crate::core_data::init::data::string::extra::string_crlf_to_lf {
+        fn l_String_crlfToLf(x0: &lean_obj::LString) -> lean_obj::LString;
+        boxed l_String_crlfToLf___boxed;
+    }
+    port "String.removeLeadingSpaces" = crate::core_data::init::data::string::extra::string_remove_leading_spaces {
+        fn l_String_removeLeadingSpaces(x0: lean_obj::LString) -> lean_obj::LString;
+    }
+}
+
+lean_obj::export! {
+    module init_data_tostring_name = "Init.Data.ToString.Name";
+    initializers runtime_initialize_Init_Data_ToString_Name, meta_initialize_Init_Data_ToString_Name, initialize_Init_Data_ToString_Name;
+    imports [
+        Init_Data_String_Substring: runtime_initialize_Init_Data_String_Substring, initialize_Init_Data_String_Substring;
+        Init_Data_String_TakeDrop: runtime_initialize_Init_Data_String_TakeDrop, initialize_Init_Data_String_TakeDrop;
+        Init_Data_String_Search: runtime_initialize_Init_Data_String_Search, initialize_Init_Data_String_Search;
+    ];
+    phases runtime [runtime_initialize_Init_Data_String_Substring, runtime_initialize_Init_Data_String_TakeDrop, runtime_initialize_Init_Data_String_Search] meta [];
+    forward [
+        l_Lean_Name_instToString___lam__0(O) -> O; // Lean.Name.instToString._lam_0 def (TObject) : Object
+        l_Lean_Name_toStringWithSep(O, u8, O, O) -> O; // Lean.Name.toStringWithSep def (@& Object, UInt8, TObject, Object) : Object
+        l_Lean_Name_toStringWithSep___boxed(O, O, O, O) -> O; // Lean.Name.toStringWithSep (boxed)
+        l_Lean_Name_toStringWithToken___at___00Lean_Name_toString_spec__0(O, u8) -> O; // Lean.Name.toStringWithToken._at_.Lean.Name.toString.spec_0 def (TObject, UInt8) : Object
+        l_Lean_Name_toStringWithToken___at___00Lean_Name_toString_spec__0___boxed(O, O) -> O; // Lean.Name.toStringWithToken._at_.Lean.Name.toString.spec_0 (boxed)
+        l___private_Init_Data_ToString_Name_0__Lean_Name_needsNoEscapeAsciiRest(O, O) -> u8; // _private.Init.Data.ToString.Name.0.Lean.Name.needsNoEscapeAsciiRest def (@& Object, TObject) : UInt8
+        l___private_Init_Data_ToString_Name_0__Lean_Name_needsNoEscapeAsciiRest___boxed(O, O) -> O; // _private.Init.Data.ToString.Name.0.Lean.Name.needsNoEscapeAsciiRest (boxed)
+        l___private_Init_Data_ToString_Name_0__Lean_Name_toStringWithSep_maybeEscape(u8, O, u8) -> O; // _private.Init.Data.ToString.Name.0.Lean.Name.toStringWithSep.maybeEscape def (UInt8, Object, UInt8) : Object
+        l___private_Init_Data_ToString_Name_0__Lean_Name_toStringWithSep_maybeEscape___boxed(O, O, O) -> O; // _private.Init.Data.ToString.Name.0.Lean.Name.toStringWithSep.maybeEscape (boxed)
+        l___private_Init_Data_ToString_Name_0__Lean_Name_toStringWithToken_maybePseudoSyntax(O) -> u8; // _private.Init.Data.ToString.Name.0.Lean.Name.toStringWithToken.maybePseudoSyntax def (@& TObject) : UInt8
+        l___private_Init_Data_ToString_Name_0__Lean_Name_toStringWithToken_maybePseudoSyntax___boxed(O) -> O; // _private.Init.Data.ToString.Name.0.Lean.Name.toStringWithToken.maybePseudoSyntax (boxed)
+    ];
+    aliases [l_Lean_Name_instToString];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    port "Lean.Name.escapePart" = crate::core_data::init::data::to_string::name::escape_part {
+        fn l_Lean_Name_escapePart(x0: lean_obj::LString, x1: bool) -> lean_types::Option<lean_obj::LString>;
+        boxed l_Lean_Name_escapePart___boxed;
+    }
+    port "Lean.Name.toStringWithToken" = crate::core_data::init::data::to_string::name::name_to_string_with_token {
+        fn l_Lean_Name_toStringWithToken(x0: lean_types::init::prelude::Name, x1: bool, x2: lean_obj::Obj) -> lean_obj::LString;
+        boxed l_Lean_Name_toStringWithToken___boxed;
+    }
+    port "Lean.Name.toString" = crate::core_data::init::data::to_string::name::name_to_string {
+        fn l_Lean_Name_toString(x0: lean_types::init::prelude::Name, x1: bool) -> lean_obj::LString;
+        boxed l_Lean_Name_toString___boxed;
     }
 }
 
@@ -4343,6 +4616,475 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module init_meta_defs = "Init.Meta.Defs";
+    initializers runtime_initialize_Init_Meta_Defs, meta_initialize_Init_Meta_Defs, initialize_Init_Meta_Defs;
+    imports [
+        Init_Prelude: runtime_initialize_Init_Prelude, initialize_Init_Prelude;
+        Init_Data_Array_Basic: runtime_initialize_Init_Data_Array_Basic, initialize_Init_Data_Array_Basic;
+        Init_MetaTypes: runtime_initialize_Init_MetaTypes, initialize_Init_MetaTypes;
+        Init_Data_Array_GetLit: runtime_initialize_Init_Data_Array_GetLit, initialize_Init_Data_Array_GetLit;
+        Init_Data_Char_Basic: runtime_initialize_Init_Data_Char_Basic, initialize_Init_Data_Char_Basic;
+        Init_WFTactics: runtime_initialize_Init_WFTactics, initialize_Init_WFTactics;
+    ];
+    phases runtime [runtime_initialize_Init_Prelude, runtime_initialize_Init_Data_Array_Basic, runtime_initialize_Init_MetaTypes, runtime_initialize_Init_Data_Array_GetLit, runtime_initialize_Init_Data_Char_Basic, runtime_initialize_Init_WFTactics] meta [runtime_initialize_Init_MetaTypes];
+    forward [
+        l_Array_filterSepElems(O, O) -> O; // Array.filterSepElems def (@& Object, Object) : Object
+        l_Array_filterSepElemsM(O, O, O, O) -> O; // Array.filterSepElemsM def (Erased, Object, Object, TObject) : TObject
+        l_Array_filterSepElemsM___redArg(O, O, O) -> O; // Array.filterSepElemsM._redArg def (Object, Object, TObject) : TObject
+        l_Array_filterSepElems___boxed(O, O) -> O; // Array.filterSepElems (boxed)
+        l_Array_getSepElems(O, O) -> O; // Array.getSepElems def (Erased, Object) : Object
+        l_Array_getSepElems___redArg(O) -> O; // Array.getSepElems._redArg def (Object) : Object
+        l_Array_mapSepElems(O, O) -> O; // Array.mapSepElems def (@& Object, Object) : Object
+        l_Array_mapSepElemsM(O, O, O, O) -> O; // Array.mapSepElemsM def (Erased, Object, Object, TObject) : TObject
+        l_Array_mapSepElemsM___redArg(O, O, O) -> O; // Array.mapSepElemsM._redArg def (Object, Object, TObject) : TObject
+        l_Array_mapSepElems___boxed(O, O) -> O; // Array.mapSepElems (boxed)
+        l_Lean_HygieneInfo_mkIdent(O, O, u8) -> O; // Lean.HygieneInfo.mkIdent def (@& TObject, TObject, UInt8) : TObject
+        l_Lean_HygieneInfo_mkIdent___boxed(O, O, O) -> O; // Lean.HygieneInfo.mkIdent (boxed)
+        l_Lean_Internal_isStage0___boxed(O) -> O; // Lean.Internal.isStage0 (boxed)
+        l_Lean_Meta_ApplyNewGoals_all_elim(O, u8, O, O) -> O; // Lean.Meta.ApplyNewGoals.all.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Meta_ApplyNewGoals_all_elim___boxed(O, O, O, O) -> O; // Lean.Meta.ApplyNewGoals.all.elim (boxed)
+        l_Lean_Meta_ApplyNewGoals_all_elim___redArg(O) -> O; // Lean.Meta.ApplyNewGoals.all.elim._redArg def (@& TObject) : TObject
+        l_Lean_Meta_ApplyNewGoals_all_elim___redArg___boxed(O) -> O; // Lean.Meta.ApplyNewGoals.all.elim._redArg (boxed)
+        l_Lean_Meta_ApplyNewGoals_ctorElim(O, O, u8, O, O) -> O; // Lean.Meta.ApplyNewGoals.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Meta_ApplyNewGoals_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Meta.ApplyNewGoals.ctorElim (boxed)
+        l_Lean_Meta_ApplyNewGoals_ctorElim___redArg(O) -> O; // Lean.Meta.ApplyNewGoals.ctorElim._redArg def (@& TObject) : TObject
+        l_Lean_Meta_ApplyNewGoals_ctorElim___redArg___boxed(O) -> O; // Lean.Meta.ApplyNewGoals.ctorElim._redArg (boxed)
+        l_Lean_Meta_ApplyNewGoals_nonDependentFirst_elim(O, u8, O, O) -> O; // Lean.Meta.ApplyNewGoals.nonDependentFirst.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Meta_ApplyNewGoals_nonDependentFirst_elim___boxed(O, O, O, O) -> O; // Lean.Meta.ApplyNewGoals.nonDependentFirst.elim (boxed)
+        l_Lean_Meta_ApplyNewGoals_nonDependentFirst_elim___redArg(O) -> O; // Lean.Meta.ApplyNewGoals.nonDependentFirst.elim._redArg def (@& TObject) : TObject
+        l_Lean_Meta_ApplyNewGoals_nonDependentFirst_elim___redArg___boxed(O) -> O; // Lean.Meta.ApplyNewGoals.nonDependentFirst.elim._redArg (boxed)
+        l_Lean_Meta_ApplyNewGoals_nonDependentOnly_elim(O, u8, O, O) -> O; // Lean.Meta.ApplyNewGoals.nonDependentOnly.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Meta_ApplyNewGoals_nonDependentOnly_elim___boxed(O, O, O, O) -> O; // Lean.Meta.ApplyNewGoals.nonDependentOnly.elim (boxed)
+        l_Lean_Meta_ApplyNewGoals_nonDependentOnly_elim___redArg(O) -> O; // Lean.Meta.ApplyNewGoals.nonDependentOnly.elim._redArg def (@& TObject) : TObject
+        l_Lean_Meta_ApplyNewGoals_nonDependentOnly_elim___redArg___boxed(O) -> O; // Lean.Meta.ApplyNewGoals.nonDependentOnly.elim._redArg (boxed)
+        l_Lean_Meta_Occurrences_contains(O, O) -> u8; // Lean.Meta.Occurrences.contains def (@& TObject, @& TObject) : UInt8
+        l_Lean_Meta_Occurrences_contains___boxed(O, O) -> O; // Lean.Meta.Occurrences.contains (boxed)
+        l_Lean_Meta_Occurrences_isAll(O) -> u8; // Lean.Meta.Occurrences.isAll def (@& TObject) : UInt8
+        l_Lean_Meta_Occurrences_isAll___boxed(O) -> O; // Lean.Meta.Occurrences.isAll (boxed)
+        l_Lean_Meta_instReprConfig__1_repr(O, O) -> O; // Lean.Meta.instReprConfig_1.repr def (Object, @& TObject) : TObject
+        l_Lean_Meta_instReprConfig__1_repr___boxed(O, O) -> O; // Lean.Meta.instReprConfig_1.repr (boxed)
+        l_Lean_Meta_instReprConfig__1_repr___redArg(O) -> O; // Lean.Meta.instReprConfig_1.repr._redArg def (Object) : TObject
+        l_Lean_Meta_instReprConfig_repr(O, O) -> O; // Lean.Meta.instReprConfig.repr def (@& Object, @& TObject) : TObject
+        l_Lean_Meta_instReprConfig_repr___boxed(O, O) -> O; // Lean.Meta.instReprConfig.repr (boxed)
+        l_Lean_Meta_instReprConfig_repr___redArg(O) -> O; // Lean.Meta.instReprConfig.repr._redArg def (@& Object) : TObject
+        l_Lean_Meta_instReprConfig_repr___redArg___boxed(O) -> O; // Lean.Meta.instReprConfig.repr._redArg (boxed)
+        l_Lean_Meta_instReprEtaStructMode_repr(u8, O) -> O; // Lean.Meta.instReprEtaStructMode.repr def (UInt8, @& TObject) : TObject
+        l_Lean_Meta_instReprEtaStructMode_repr___boxed(O, O) -> O; // Lean.Meta.instReprEtaStructMode.repr (boxed)
+        l_Lean_Meta_instReprTransparencyMode_repr(u8, O) -> O; // Lean.Meta.instReprTransparencyMode.repr def (UInt8, @& TObject) : TObject
+        l_Lean_Meta_instReprTransparencyMode_repr___boxed(O, O) -> O; // Lean.Meta.instReprTransparencyMode.repr (boxed)
+        l_Lean_Name_instDecidableEq(O, O) -> u8; // Lean.Name.instDecidableEq def (@& TObject, @& TObject) : UInt8
+        l_Lean_Name_instDecidableEq___boxed(O, O) -> O; // Lean.Name.instDecidableEq (boxed)
+        l_Lean_Name_modifyBase(O, O) -> O; // Lean.Name.modifyBase def (TObject, Object) : TObject
+        l_Lean_Name_reprPrec(O, O) -> O; // Lean.Name.reprPrec def (TObject, @& TObject) : TObject
+        l_Lean_Name_reprPrec___boxed(O, O) -> O; // Lean.Name.reprPrec (boxed)
+        l_Lean_Option_hasQuote(O, O) -> O; // Lean.Option.hasQuote def (Erased, Object) : Object
+        l_Lean_Option_hasQuote___redArg(O) -> O; // Lean.Option.hasQuote._redArg def (Object) : Object
+        l_Lean_Parser_Tactic_appendConfig(O, O) -> O; // Lean.Parser.Tactic.appendConfig def (TObject, TObject) : TObject
+        l_Lean_Parser_Tactic_getConfigItems(O) -> O; // Lean.Parser.Tactic.getConfigItems def (TObject) : Object
+        l_Lean_Parser_Tactic_mkOptConfig(O) -> O; // Lean.Parser.Tactic.mkOptConfig def (Object) : TObject
+        l_Lean_Syntax_SepArray_getElems(O, O) -> O; // Lean.Syntax.SepArray.getElems def (@& Object, @& Object) : Object
+        l_Lean_Syntax_SepArray_getElems___boxed(O, O) -> O; // Lean.Syntax.SepArray.getElems (boxed)
+        l_Lean_Syntax_SepArray_getElems___redArg(O) -> O; // Lean.Syntax.SepArray.getElems._redArg def (@& Object) : Object
+        l_Lean_Syntax_SepArray_getElems___redArg___boxed(O) -> O; // Lean.Syntax.SepArray.getElems._redArg (boxed)
+        l_Lean_Syntax_SepArray_ofElemsUsingRef(O, O, O, O, O) -> O; // Lean.Syntax.SepArray.ofElemsUsingRef def (Erased, Object, Object, Object, Object) : TObject
+        l_Lean_Syntax_SepArray_ofElemsUsingRef___redArg(O, O, O, O) -> O; // Lean.Syntax.SepArray.ofElemsUsingRef._redArg def (Object, Object, Object, Object) : TObject
+        l_Lean_Syntax_TSepArray_getElems(O, O, O) -> O; // Lean.Syntax.TSepArray.getElems def (@& TObject, @& Object, @& Object) : Object
+        l_Lean_Syntax_TSepArray_getElems___boxed(O, O, O) -> O; // Lean.Syntax.TSepArray.getElems (boxed)
+        l_Lean_Syntax_TSepArray_getElems___redArg(O) -> O; // Lean.Syntax.TSepArray.getElems._redArg def (@& Object) : Object
+        l_Lean_Syntax_TSepArray_getElems___redArg___boxed(O) -> O; // Lean.Syntax.TSepArray.getElems._redArg (boxed)
+        l_Lean_Syntax_TSepArray_ofElems(O, O, O) -> O; // Lean.Syntax.TSepArray.ofElems def (@& TObject, Object, @& Object) : Object
+        l_Lean_Syntax_TSepArray_ofElems___boxed(O, O, O) -> O; // Lean.Syntax.TSepArray.ofElems (boxed)
+        l_Lean_Syntax_TSepArray_ofElems___redArg(O, O) -> O; // Lean.Syntax.TSepArray.ofElems._redArg def (Object, @& Object) : Object
+        l_Lean_Syntax_TSepArray_ofElems___redArg___boxed(O, O) -> O; // Lean.Syntax.TSepArray.ofElems._redArg (boxed)
+        l_Lean_Syntax_TSepArray_push(O, O, O, O) -> O; // Lean.Syntax.TSepArray.push def (@& TObject, Object, Object, TObject) : Object
+        l_Lean_Syntax_TSepArray_push___boxed(O, O, O, O) -> O; // Lean.Syntax.TSepArray.push (boxed)
+        l_Lean_Syntax_TSepArray_push___redArg(O, O, O) -> O; // Lean.Syntax.TSepArray.push._redArg def (Object, Object, TObject) : Object
+        l_Lean_Syntax_decodeCharLit(O) -> O; // Lean.Syntax.decodeCharLit def (@& Object) : TObject
+        l_Lean_Syntax_decodeCharLit___boxed(O) -> O; // Lean.Syntax.decodeCharLit (boxed)
+        l_Lean_Syntax_decodeNameLit(O) -> O; // Lean.Syntax.decodeNameLit def (Object) : TObject
+        l_Lean_Syntax_decodeQuotedChar(O, O) -> O; // Lean.Syntax.decodeQuotedChar def (@& Object, @& TObject) : TObject
+        l_Lean_Syntax_decodeQuotedChar___boxed(O, O) -> O; // Lean.Syntax.decodeQuotedChar (boxed)
+        l_Lean_Syntax_decodeRawStrLitAux(O, O, O) -> O; // Lean.Syntax.decodeRawStrLitAux def (@& Object, TObject, TObject) : Object
+        l_Lean_Syntax_decodeRawStrLitAux___boxed(O, O, O) -> O; // Lean.Syntax.decodeRawStrLitAux (boxed)
+        l_Lean_Syntax_decodeStrLitAux(O, O, O) -> O; // Lean.Syntax.decodeStrLitAux def (Object, TObject, Object) : TObject
+        l_Lean_Syntax_decodeStringGap(O, O) -> O; // Lean.Syntax.decodeStringGap def (Object, @& TObject) : TObject
+        l_Lean_Syntax_decodeStringGap___boxed(O, O) -> O; // Lean.Syntax.decodeStringGap (boxed)
+        l_Lean_Syntax_findAux(O, O) -> O; // Lean.Syntax.findAux def (Object, TObject) : TObject
+        l_Lean_Syntax_find_x3f(O, O) -> O; // Lean.Syntax.find? def (TObject, Object) : TObject
+        l_Lean_Syntax_getOptionalIdent_x3f(O) -> O; // Lean.Syntax.getOptionalIdent? def (@& TObject) : TObject
+        l_Lean_Syntax_getOptionalIdent_x3f___boxed(O) -> O; // Lean.Syntax.getOptionalIdent? (boxed)
+        l_Lean_Syntax_hasArgs(O) -> u8; // Lean.Syntax.hasArgs def (@& TObject) : UInt8
+        l_Lean_Syntax_hasArgs___boxed(O) -> O; // Lean.Syntax.hasArgs (boxed)
+        l_Lean_Syntax_instBEqPreresolved_beq(O, O) -> u8; // Lean.Syntax.instBEqPreresolved.beq def (@& Object, @& Object) : UInt8
+        l_Lean_Syntax_instBEqPreresolved_beq___boxed(O, O) -> O; // Lean.Syntax.instBEqPreresolved.beq (boxed)
+        l_Lean_Syntax_instBEqTSyntax(O) -> O; // Lean.Syntax.instBEqTSyntax def (@& TObject) : Object
+        l_Lean_Syntax_instBEqTSyntax___boxed(O) -> O; // Lean.Syntax.instBEqTSyntax (boxed)
+        l_Lean_Syntax_instBEqTSyntax___redArg() -> O; // Lean.Syntax.instBEqTSyntax._redArg def (Void) : Object
+        l_Lean_Syntax_instBEqTSyntax___redArg___boxed(O) -> O; // Lean.Syntax.instBEqTSyntax._redArg (boxed)
+        l_Lean_Syntax_instCoeOutTSepArraySepArray(O, O) -> O; // Lean.Syntax.instCoeOutTSepArraySepArray def (@& TObject, @& Object) : Object
+        l_Lean_Syntax_instCoeOutTSepArraySepArray___boxed(O, O) -> O; // Lean.Syntax.instCoeOutTSepArraySepArray (boxed)
+        l_Lean_Syntax_instCoeOutTSepArraySepArray___redArg() -> O; // Lean.Syntax.instCoeOutTSepArraySepArray._redArg def (Void) : Object
+        l_Lean_Syntax_instCoeOutTSepArraySepArray___redArg___boxed(O) -> O; // Lean.Syntax.instCoeOutTSepArraySepArray._redArg (boxed)
+        l_Lean_Syntax_instCoeOutTSepArrayTSyntaxArray(O, O) -> O; // Lean.Syntax.instCoeOutTSepArrayTSyntaxArray def (TObject, Object) : Object
+        l_Lean_Syntax_instCoeOutTSyntaxArrayArray(O) -> O; // Lean.Syntax.instCoeOutTSyntaxArrayArray def (@& TObject) : Object
+        l_Lean_Syntax_instCoeOutTSyntaxArrayArray___boxed(O) -> O; // Lean.Syntax.instCoeOutTSyntaxArrayArray (boxed)
+        l_Lean_Syntax_instCoeOutTSyntaxArrayArray___redArg() -> O; // Lean.Syntax.instCoeOutTSyntaxArrayArray._redArg def (Void) : Object
+        l_Lean_Syntax_instCoeOutTSyntaxArrayArray___redArg___boxed(O) -> O; // Lean.Syntax.instCoeOutTSyntaxArrayArray._redArg (boxed)
+        l_Lean_Syntax_instCoeTSyntaxArrayOfTSyntax(O, O, O) -> O; // Lean.Syntax.instCoeTSyntaxArrayOfTSyntax def (@& TObject, @& TObject, Object) : Object
+        l_Lean_Syntax_instCoeTSyntaxArrayOfTSyntax___boxed(O, O, O) -> O; // Lean.Syntax.instCoeTSyntaxArrayOfTSyntax (boxed)
+        l_Lean_Syntax_instCoeTSyntaxArrayOfTSyntax___redArg(O) -> O; // Lean.Syntax.instCoeTSyntaxArrayOfTSyntax._redArg def (Object) : Object
+        l_Lean_Syntax_instCoeTSyntaxArrayTSepArray(O, O) -> O; // Lean.Syntax.instCoeTSyntaxArrayTSepArray def (TObject, Object) : Object
+        l_Lean_Syntax_instEmptyCollectionSepArray(O) -> O; // Lean.Syntax.instEmptyCollectionSepArray def (@& Object) : Object
+        l_Lean_Syntax_instEmptyCollectionSepArray___boxed(O) -> O; // Lean.Syntax.instEmptyCollectionSepArray (boxed)
+        l_Lean_Syntax_instEmptyCollectionSepArray___redArg() -> O; // Lean.Syntax.instEmptyCollectionSepArray._redArg def (Void) : Object
+        l_Lean_Syntax_instEmptyCollectionSepArray___redArg___boxed(O) -> O; // Lean.Syntax.instEmptyCollectionSepArray._redArg (boxed)
+        l_Lean_Syntax_instEmptyCollectionTSepArray(O, O) -> O; // Lean.Syntax.instEmptyCollectionTSepArray def (@& TObject, @& Object) : Object
+        l_Lean_Syntax_instEmptyCollectionTSepArray___boxed(O, O) -> O; // Lean.Syntax.instEmptyCollectionTSepArray (boxed)
+        l_Lean_Syntax_instEmptyCollectionTSepArray___redArg() -> O; // Lean.Syntax.instEmptyCollectionTSepArray._redArg def (Void) : Object
+        l_Lean_Syntax_instEmptyCollectionTSepArray___redArg___boxed(O) -> O; // Lean.Syntax.instEmptyCollectionTSepArray._redArg (boxed)
+        l_Lean_Syntax_instReprPreresolved_repr(O, O) -> O; // Lean.Syntax.instReprPreresolved.repr def (Object, @& TObject) : TObject
+        l_Lean_Syntax_instReprPreresolved_repr___boxed(O, O) -> O; // Lean.Syntax.instReprPreresolved.repr (boxed)
+        l_Lean_Syntax_instReprTSyntax(O) -> O; // Lean.Syntax.instReprTSyntax def (TObject) : Object
+        l_Lean_Syntax_instReprTSyntax_repr(O, O, O) -> O; // Lean.Syntax.instReprTSyntax.repr def (@& TObject, TObject, @& TObject) : TObject
+        l_Lean_Syntax_instReprTSyntax_repr___boxed(O, O, O) -> O; // Lean.Syntax.instReprTSyntax.repr (boxed)
+        l_Lean_Syntax_instReprTSyntax_repr___redArg(O) -> O; // Lean.Syntax.instReprTSyntax.repr._redArg def (TObject) : TObject
+        l_Lean_Syntax_instRepr_repr(O, O) -> O; // Lean.Syntax.instRepr.repr def (TObject, @& TObject) : TObject
+        l_Lean_Syntax_instRepr_repr___boxed(O, O) -> O; // Lean.Syntax.instRepr.repr (boxed)
+        l_Lean_Syntax_isInterpolatedStrLit_x3f(O) -> O; // Lean.Syntax.isInterpolatedStrLit? def (@& TObject) : TObject
+        l_Lean_Syntax_isInterpolatedStrLit_x3f___boxed(O) -> O; // Lean.Syntax.isInterpolatedStrLit? (boxed)
+        l_Lean_Syntax_isNameLit_x3f(O) -> O; // Lean.Syntax.isNameLit? def (@& TObject) : TObject
+        l_Lean_Syntax_isNameLit_x3f___boxed(O) -> O; // Lean.Syntax.isNameLit? (boxed)
+        l_Lean_Syntax_isToken(O, O) -> u8; // Lean.Syntax.isToken def (Object, TObject) : UInt8
+        l_Lean_Syntax_isToken___boxed(O, O) -> O; // Lean.Syntax.isToken (boxed)
+        l_Lean_Syntax_mkApp(O, O) -> O; // Lean.Syntax.mkApp def (TObject, Object) : TObject
+        l_Lean_Syntax_mkCApp(O, O) -> O; // Lean.Syntax.mkCApp def (TObject, Object) : TObject
+        l_Lean_Syntax_mkCharLit(u32, O) -> O; // Lean.Syntax.mkCharLit def (UInt32, TObject) : TObject
+        l_Lean_Syntax_mkCharLit___boxed(O, O) -> O; // Lean.Syntax.mkCharLit (boxed)
+        l_Lean_Syntax_mkStrLit(O, O) -> O; // Lean.Syntax.mkStrLit def (Object, TObject) : TObject
+        l_Lean_Syntax_setHeadInfoAux(O, O) -> O; // Lean.Syntax.setHeadInfoAux def (TObject, TObject) : TObject
+        l_Lean_Syntax_setTailInfoAux(O, O) -> O; // Lean.Syntax.setTailInfoAux def (TObject, TObject) : TObject
+        l_Lean_Syntax_splitNameLit(O) -> O; // Lean.Syntax.splitNameLit def (Object) : TObject
+        l_Lean_TSyntax_Compat_instCoeTailArraySyntaxTSepArray(O, O) -> O; // Lean.TSyntax.Compat.instCoeTailArraySyntaxTSepArray def (@& TObject, Object) : Object
+        l_Lean_TSyntax_Compat_instCoeTailArraySyntaxTSepArray___boxed(O, O) -> O; // Lean.TSyntax.Compat.instCoeTailArraySyntaxTSepArray (boxed)
+        l_Lean_TSyntax_Compat_instCoeTailArraySyntaxTSepArray___redArg(O) -> O; // Lean.TSyntax.Compat.instCoeTailArraySyntaxTSepArray._redArg def (Object) : Object
+        l_Lean_TSyntax_Compat_instCoeTailArraySyntaxTSyntaxArray(O) -> O; // Lean.TSyntax.Compat.instCoeTailArraySyntaxTSyntaxArray def (TObject) : Object
+        l_Lean_TSyntax_Compat_instCoeTailSyntax(O) -> O; // Lean.TSyntax.Compat.instCoeTailSyntax def (@& TObject) : Object
+        l_Lean_TSyntax_Compat_instCoeTailSyntax___boxed(O) -> O; // Lean.TSyntax.Compat.instCoeTailSyntax (boxed)
+        l_Lean_TSyntax_Compat_instCoeTailSyntax___redArg() -> O; // Lean.TSyntax.Compat.instCoeTailSyntax._redArg def (Void) : Object
+        l_Lean_TSyntax_Compat_instCoeTailSyntax___redArg___boxed(O) -> O; // Lean.TSyntax.Compat.instCoeTailSyntax._redArg (boxed)
+        l_Lean_TSyntax_expandInterpolatedStr(O, O, O, O, O, O) -> O; // Lean.TSyntax.expandInterpolatedStr def (@& TObject, TObject, TObject, TObject, @& Object, Object) : Object
+        l_Lean_TSyntax_expandInterpolatedStrChunks(O, O, O, O, O, O) -> O; // Lean.TSyntax.expandInterpolatedStrChunks def (@& Object, Object, Object, Object, @& Object, Object) : Object
+        l_Lean_TSyntax_expandInterpolatedStrChunks___boxed(O, O, O, O, O, O) -> O; // Lean.TSyntax.expandInterpolatedStrChunks (boxed)
+        l_Lean_TSyntax_expandInterpolatedStr___boxed(O, O, O, O, O, O) -> O; // Lean.TSyntax.expandInterpolatedStr (boxed)
+        l_Lean_TSyntax_getChar(O) -> u32; // Lean.TSyntax.getChar def (@& TObject) : UInt32
+        l_Lean_TSyntax_getChar___boxed(O) -> O; // Lean.TSyntax.getChar (boxed)
+        l_Lean_TSyntax_getName(O) -> O; // Lean.TSyntax.getName def (@& TObject) : TObject
+        l_Lean_TSyntax_getName___boxed(O) -> O; // Lean.TSyntax.getName (boxed)
+        l_Lean_TSyntax_getScientific(O) -> O; // Lean.TSyntax.getScientific def (@& TObject) : Object
+        l_Lean_TSyntax_getScientific___boxed(O) -> O; // Lean.TSyntax.getScientific (boxed)
+        l_Lean_TSyntax_instCoeConsSyntaxNodeKind(O, O) -> O; // Lean.TSyntax.instCoeConsSyntaxNodeKind def (@& TObject, @& TObject) : Object
+        l_Lean_TSyntax_instCoeConsSyntaxNodeKindNil(O, O) -> O; // Lean.TSyntax.instCoeConsSyntaxNodeKindNil def (@& TObject, @& TObject) : Object
+        l_Lean_TSyntax_instCoeConsSyntaxNodeKindNil___boxed(O, O) -> O; // Lean.TSyntax.instCoeConsSyntaxNodeKindNil (boxed)
+        l_Lean_TSyntax_instCoeConsSyntaxNodeKindNil___redArg() -> O; // Lean.TSyntax.instCoeConsSyntaxNodeKindNil._redArg def (Void) : Object
+        l_Lean_TSyntax_instCoeConsSyntaxNodeKindNil___redArg___boxed(O) -> O; // Lean.TSyntax.instCoeConsSyntaxNodeKindNil._redArg (boxed)
+        l_Lean_TSyntax_instCoeConsSyntaxNodeKind___boxed(O, O) -> O; // Lean.TSyntax.instCoeConsSyntaxNodeKind (boxed)
+        l_Lean_TSyntax_instCoeConsSyntaxNodeKind___redArg() -> O; // Lean.TSyntax.instCoeConsSyntaxNodeKind._redArg def (Void) : Object
+        l_Lean_TSyntax_instCoeConsSyntaxNodeKind___redArg___boxed(O) -> O; // Lean.TSyntax.instCoeConsSyntaxNodeKind._redArg (boxed)
+        l_Lean_TSyntax_instCoeDepTermMkIdentIdent(O, O, O, O) -> O; // Lean.TSyntax.instCoeDepTermMkIdentIdent def (TObject, Object, TObject, TObject) : TObject
+        l_Lean_TSyntax_instCoeIdentTerm___lam__0___boxed(O) -> O; // Lean.TSyntax.instCoeIdentTerm._lam_0 (boxed)
+        l_Lean_evalOptPrio(O, O, O) -> O; // Lean.evalOptPrio def (TObject, @& Object, Object) : Object
+        l_Lean_evalOptPrio___boxed(O, O, O) -> O; // Lean.evalOptPrio (boxed)
+        l_Lean_evalPrec(O, O, O) -> O; // Lean.evalPrec def (TObject, @& Object, Object) : Object
+        l_Lean_evalPrec___boxed(O, O, O) -> O; // Lean.evalPrec (boxed)
+        l_Lean_evalPrio(O, O, O) -> O; // Lean.evalPrio def (TObject, @& Object, Object) : Object
+        l_Lean_evalPrio___boxed(O, O, O) -> O; // Lean.evalPrio (boxed)
+        l_Lean_expandMacros(O, O, O, O) -> O; // Lean.expandMacros def (TObject, Object, Object, Object) : Object
+        l_Lean_instQuoteArrayMkStr1(O, O) -> O; // Lean.instQuoteArrayMkStr1 def (Erased, Object) : Object
+        l_Lean_instQuoteArrayMkStr1___redArg(O) -> O; // Lean.instQuoteArrayMkStr1._redArg def (Object) : Object
+        l_Lean_instQuoteListMkStr1(O, O) -> O; // Lean.instQuoteListMkStr1 def (Erased, Object) : Object
+        l_Lean_instQuoteListMkStr1___redArg(O) -> O; // Lean.instQuoteListMkStr1._redArg def (Object) : Object
+        l_Lean_instQuoteOfCoeHTCTTSyntaxConsSyntaxNodeKindNil(O, O, O, O, O) -> O; // Lean.instQuoteOfCoeHTCTTSyntaxConsSyntaxNodeKindNil def (Erased, @& TObject, @& TObject, Object, Object) : Object
+        l_Lean_instQuoteOfCoeHTCTTSyntaxConsSyntaxNodeKindNil___boxed(O, O, O, O, O) -> O; // Lean.instQuoteOfCoeHTCTTSyntaxConsSyntaxNodeKindNil (boxed)
+        l_Lean_instQuoteOfCoeHTCTTSyntaxConsSyntaxNodeKindNil___redArg(O, O) -> O; // Lean.instQuoteOfCoeHTCTTSyntaxConsSyntaxNodeKindNil._redArg def (Object, Object) : Object
+        l_Lean_instQuoteOfCoeHTCTTSyntaxConsSyntaxNodeKindNil___redArg___lam__0(O, O, O) -> O; // Lean.instQuoteOfCoeHTCTTSyntaxConsSyntaxNodeKindNil._redArg._lam_0 def (Object, Object, TObject) : TObject
+        l_Lean_instQuoteProdMkStr1(O, O, O, O) -> O; // Lean.instQuoteProdMkStr1 def (Erased, Erased, Object, Object) : Object
+        l_Lean_instQuoteProdMkStr1___redArg(O, O) -> O; // Lean.instQuoteProdMkStr1._redArg def (Object, Object) : Object
+        l_Lean_instQuoteStringStrLitKind___lam__0(O) -> O; // Lean.instQuoteStringStrLitKind._lam_0 def (Object) : TObject
+        l_Lean_isGreek(u32) -> u8; // Lean.isGreek def (UInt32) : UInt8
+        l_Lean_isGreek___boxed(O) -> O; // Lean.isGreek (boxed)
+        l_Lean_isIdBeginEscape(u32) -> u8; // Lean.isIdBeginEscape def (UInt32) : UInt8
+        l_Lean_isIdBeginEscape___boxed(O) -> O; // Lean.isIdBeginEscape (boxed)
+        l_Lean_isIdEndEscape(u32) -> u8; // Lean.isIdEndEscape def (UInt32) : UInt8
+        l_Lean_isIdEndEscape___boxed(O) -> O; // Lean.isIdEndEscape (boxed)
+        l_Lean_isIdFirstAscii(u8) -> u8; // Lean.isIdFirstAscii def (UInt8) : UInt8
+        l_Lean_isIdFirstAscii___boxed(O) -> O; // Lean.isIdFirstAscii (boxed)
+        l_Lean_isIdRest(u32) -> u8; // Lean.isIdRest def (UInt32) : UInt8
+        l_Lean_isIdRestAscii(u8) -> u8; // Lean.isIdRestAscii def (UInt8) : UInt8
+        l_Lean_isIdRestAscii___boxed(O) -> O; // Lean.isIdRestAscii (boxed)
+        l_Lean_isIdRest___boxed(O) -> O; // Lean.isIdRest (boxed)
+        l_Lean_isNumericSubscript(u32) -> u8; // Lean.isNumericSubscript def (UInt32) : UInt8
+        l_Lean_isNumericSubscript___boxed(O) -> O; // Lean.isNumericSubscript (boxed)
+        l_Lean_mkCIdent(O) -> O; // Lean.mkCIdent def (TObject) : TObject
+        l_Lean_mkCIdentFrom(O, O, u8) -> O; // Lean.mkCIdentFrom def (@& TObject, TObject, UInt8) : TObject
+        l_Lean_mkCIdentFromRef(O, O, O, O, u8) -> O; // Lean.mkCIdentFromRef def (Erased, Object, Object, TObject, UInt8) : TObject
+        l_Lean_mkCIdentFromRef___boxed(O, O, O, O, O) -> O; // Lean.mkCIdentFromRef (boxed)
+        l_Lean_mkCIdentFromRef___redArg(O, O, O, u8) -> O; // Lean.mkCIdentFromRef._redArg def (Object, Object, TObject, UInt8) : TObject
+        l_Lean_mkCIdentFromRef___redArg___boxed(O, O, O, O) -> O; // Lean.mkCIdentFromRef._redArg (boxed)
+        l_Lean_mkCIdentFrom___boxed(O, O, O) -> O; // Lean.mkCIdentFrom (boxed)
+        l_Lean_mkFreshId(O, O, O) -> O; // Lean.mkFreshId def (Erased, Object, Object) : TObject
+        l_Lean_mkFreshId___redArg(O, O) -> O; // Lean.mkFreshId._redArg def (Object, Object) : TObject
+        l_Lean_mkIdent(O) -> O; // Lean.mkIdent def (TObject) : TObject
+        l_Lean_mkIdentFrom(O, O, u8) -> O; // Lean.mkIdentFrom def (@& TObject, TObject, UInt8) : TObject
+        l_Lean_mkIdentFromRef(O, O, O, O, u8) -> O; // Lean.mkIdentFromRef def (Erased, Object, Object, TObject, UInt8) : TObject
+        l_Lean_mkIdentFromRef___boxed(O, O, O, O, O) -> O; // Lean.mkIdentFromRef (boxed)
+        l_Lean_mkIdentFromRef___redArg(O, O, O, u8) -> O; // Lean.mkIdentFromRef._redArg def (Object, Object, TObject, UInt8) : TObject
+        l_Lean_mkIdentFromRef___redArg___boxed(O, O, O, O) -> O; // Lean.mkIdentFromRef._redArg (boxed)
+        l_Lean_mkIdentFrom___boxed(O, O, O) -> O; // Lean.mkIdentFrom (boxed)
+        l_Lean_mkMarkdownDocComment(O) -> O; // Lean.mkMarkdownDocComment def (Object) : TObject
+        l_Lean_mkMarkdownDocCommentFrom(O, O, u8) -> O; // Lean.mkMarkdownDocCommentFrom def (@& TObject, Object, UInt8) : TObject
+        l_Lean_mkMarkdownDocCommentFrom___boxed(O, O, O) -> O; // Lean.mkMarkdownDocCommentFrom (boxed)
+        l_Lean_monadNameGeneratorLift(O, O, O, O) -> O; // Lean.monadNameGeneratorLift def (Erased, Erased, TObject, Object) : Object
+        l_Lean_monadNameGeneratorLift___redArg(O, O) -> O; // Lean.monadNameGeneratorLift._redArg def (TObject, Object) : Object
+        l_Lean_quoteNameMk(O) -> O; // Lean.quoteNameMk def (TObject) : TObject
+        l_Lean_version_getIsRelease___boxed(O) -> O; // Lean.version.getIsRelease (boxed)
+        l_Lean_version_getSpecialDesc___boxed(O) -> O; // Lean.version.getSpecialDesc (boxed)
+        l_Lean_withHeadRefOnly(O, O, O, O, O) -> O; // Lean.withHeadRefOnly def (Erased, Object, Object, Erased, TObject) : TObject
+        l_Lean_withHeadRefOnly___redArg(O, O, O) -> O; // Lean.withHeadRefOnly._redArg def (Object, Object, TObject) : TObject
+        l_String_toName(O) -> O; // String.toName def (Object) : TObject
+        l_Substring_Raw_toName(O) -> O; // Substring.Raw.toName def (Object) : TObject
+        l___private_Init_Meta_Defs_0__Lean_Name_Internal_Meta_toString(O, u8) -> O; // _private.Init.Meta.Defs.0.Lean.Name.Internal.Meta.toString def (TObject, UInt8) : Object
+        l___private_Init_Meta_Defs_0__Lean_Name_Internal_Meta_toString___boxed(O, O) -> O; // _private.Init.Meta.Defs.0.Lean.Name.Internal.Meta.toString (boxed)
+        l___private_Init_Meta_Defs_0__Lean_getEscapedNameParts_x3f(O, O) -> O; // _private.Init.Meta.Defs.0.Lean.getEscapedNameParts? def (TObject, TObject) : TObject
+        l___private_Init_Meta_Defs_0__Lean_quoteList(O, O, O) -> O; // _private.Init.Meta.Defs.0.Lean.quoteList def (Erased, Object, TObject) : TObject
+    ];
+    extern_boxed [
+        l_Lean_Internal_hasLLVMBackend___boxed = lean_internal_has_llvm_backend(O) -> u8; // Lean.Internal.hasLLVMBackend (boxed, over its extern symbol)
+        l_Lean_getGithash___boxed = lean_get_githash(O) -> O; // Lean.getGithash (boxed, over its extern symbol)
+    ];
+    aliases [l_Lean_Meta_instReprConfig, l_Lean_Meta_instReprConfig__1, l_Lean_Meta_instReprEtaStructMode, l_Lean_Meta_instReprTransparencyMode, l_Lean_Name_instRepr, l_Lean_Syntax_instBEq, l_Lean_Syntax_instBEqPreresolved, l_Lean_Syntax_instCoeIdentTSyntaxConsSyntaxNodeKindMkStr4Nil, l_Lean_Syntax_instCoeTermTSyntaxConsSyntaxNodeKindMkStr4Nil, l_Lean_Syntax_instRepr, l_Lean_Syntax_instReprPreresolved, l_Lean_TSyntax_instCoeCharLitTerm, l_Lean_TSyntax_instCoeIdentLevel, l_Lean_TSyntax_instCoeIdentTerm, l_Lean_TSyntax_instCoeNameLitTerm, l_Lean_TSyntax_instCoeNumLitPrec, l_Lean_TSyntax_instCoeNumLitPrio, l_Lean_TSyntax_instCoeNumLitTerm, l_Lean_TSyntax_instCoeScientificLitTerm, l_Lean_TSyntax_instCoeStrLitTerm, l_Lean_instQuoteBoolMkStr1, l_Lean_instQuoteCharCharLitKind, l_Lean_instQuoteNameMkStr1, l_Lean_instQuoteNatNumLitKind, l_Lean_instQuoteRawMkStr1, l_Lean_instQuoteStringStrLitKind, l_Lean_instQuoteTermMkStr1, l_Lean_origin];
+    globals [l_Lean_githash, l_Lean_toolchain, l_Lean_versionString, l_Lean_versionStringCore, l_Lean_version_major, l_Lean_version_minor, l_Lean_version_patch, l_Lean_version_specialDesc, l_Lean_Syntax_decodeQuotedChar___boxed__const__1, l_Lean_Syntax_decodeQuotedChar___boxed__const__2, l_Lean_Syntax_decodeQuotedChar___boxed__const__3, l_Lean_Syntax_decodeQuotedChar___boxed__const__4, l_Lean_Syntax_decodeQuotedChar___boxed__const__5, l_Lean_Syntax_decodeQuotedChar___boxed__const__6, l___private_Init_Meta_Defs_0__Lean_Syntax_decodeInterpStrQuotedChar___boxed__const__1, l___private_Init_Meta_Defs_0__Lean_Syntax_splitNameLitAux___closed__1___boxed__const__1, l___private_Init_Meta_Defs_0__Lean_Syntax_splitNameLitAux___closed__1___boxed__const__2];
+    scalar_globals [l_Lean_idBeginEscape: u32, l_Lean_idEndEscape: u32, l_Lean_version_isRelease: u8];
+    port "Lean.isLetterLike" = crate::core_data::init::meta::defs::is_letter_like {
+        fn l_Lean_isLetterLike(x0: char) -> bool;
+        boxed l_Lean_isLetterLike___boxed;
+    }
+    port "Lean.isSubScriptAlnum" = crate::core_data::init::meta::defs::is_sub_script_alnum {
+        fn l_Lean_isSubScriptAlnum(x0: char) -> bool;
+        boxed l_Lean_isSubScriptAlnum___boxed;
+    }
+    port "Lean.isIdFirst" = crate::core_data::init::meta::defs::is_id_first {
+        fn l_Lean_isIdFirst(x0: char) -> bool;
+        boxed l_Lean_isIdFirst___boxed;
+    }
+    port "Lean.Name.getRoot" = crate::core_data::init::meta::defs::name_get_root {
+        fn l_Lean_Name_getRoot(x0: &lean_types::init::prelude::Name) -> lean_types::init::prelude::Name;
+        boxed l_Lean_Name_getRoot___boxed;
+    }
+    port "Lean.Name.isInaccessibleUserName" = crate::core_data::init::meta::defs::name_is_inaccessible_user_name {
+        fn l_Lean_Name_isInaccessibleUserName(x0: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_Name_isInaccessibleUserName___boxed;
+    }
+    port "Lean.Name.capitalize" = crate::core_data::init::meta::defs::name_capitalize {
+        fn l_Lean_Name_capitalize(x0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name;
+    }
+    port "Lean.Name.replacePrefix" = crate::core_data::init::meta::defs::name_replace_prefix {
+        fn l_Lean_Name_replacePrefix(x0: lean_types::init::prelude::Name, x1: &lean_types::init::prelude::Name, x2: &lean_types::init::prelude::Name) -> lean_types::init::prelude::Name;
+        boxed l_Lean_Name_replacePrefix___boxed;
+    }
+    port "Lean.Name.eraseSuffix?" = crate::core_data::init::meta::defs::name_erase_suffix_q {
+        fn l_Lean_Name_eraseSuffix_x3f(x0: lean_types::init::prelude::Name, x1: &lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name>;
+        boxed l_Lean_Name_eraseSuffix_x3f___boxed;
+    }
+    port "Lean.Name.appendAfter" = crate::core_data::init::meta::defs::name_append_after {
+        fn lean_name_append_after(x0: lean_types::init::prelude::Name, x1: lean_obj::LString) -> lean_types::init::prelude::Name;
+    }
+    port "Lean.Name.appendIndexAfter" = crate::core_data::init::meta::defs::name_append_index_after {
+        fn lean_name_append_index_after(x0: lean_types::init::prelude::Name, x1: lean_obj::Nat) -> lean_types::init::prelude::Name;
+    }
+    port "Lean.Name.appendBefore" = crate::core_data::init::meta::defs::name_append_before {
+        fn l_Lean_Name_appendBefore(x0: lean_types::init::prelude::Name, x1: lean_obj::LString) -> lean_types::init::prelude::Name;
+    }
+    port "Lean.NameGenerator.curr" = crate::core_data::init::meta::defs::name_generator_curr {
+        fn l_Lean_NameGenerator_curr(x0: lean_types::init::meta_types::NameGenerator) -> lean_types::init::prelude::Name;
+    }
+    port "Lean.NameGenerator.next" = crate::core_data::init::meta::defs::name_generator_next {
+        fn l_Lean_NameGenerator_next(x0: lean_types::init::meta_types::NameGenerator) -> lean_types::init::meta_types::NameGenerator;
+    }
+    port "Lean.NameGenerator.mkChild" = crate::core_data::init::meta::defs::name_generator_mk_child {
+        fn l_Lean_NameGenerator_mkChild(x0: lean_types::init::meta_types::NameGenerator) -> lean_types::Prod<lean_types::init::meta_types::NameGenerator, lean_types::init::meta_types::NameGenerator>;
+    }
+    port "Lean.Syntax.structEq" = crate::core_data::init::meta::defs::syntax_struct_eq {
+        fn l_Lean_Syntax_structEq(x0: &lean_types::init::prelude::Syntax, x1: &lean_types::init::prelude::Syntax) -> bool;
+        boxed l_Lean_Syntax_structEq___boxed;
+    }
+    port "Lean.Syntax.getTailInfo?" = crate::core_data::init::meta::defs::syntax_get_tail_info_q {
+        fn l_Lean_Syntax_getTailInfo_x3f(x0: &lean_types::init::prelude::Syntax) -> lean_types::Option<lean_types::init::prelude::SourceInfo>;
+        boxed l_Lean_Syntax_getTailInfo_x3f___boxed;
+    }
+    port "Lean.Syntax.getTailInfo" = crate::core_data::init::meta::defs::syntax_get_tail_info {
+        fn l_Lean_Syntax_getTailInfo(x0: &lean_types::init::prelude::Syntax) -> lean_types::init::prelude::SourceInfo;
+        boxed l_Lean_Syntax_getTailInfo___boxed;
+    }
+    port "Lean.Syntax.getTrailingSize" = crate::core_data::init::meta::defs::syntax_get_trailing_size {
+        fn l_Lean_Syntax_getTrailingSize(x0: &lean_types::init::prelude::Syntax) -> lean_obj::Nat;
+        boxed l_Lean_Syntax_getTrailingSize___boxed;
+    }
+    port "Lean.Syntax.getTrailing?" = crate::core_data::init::meta::defs::syntax_get_trailing_q {
+        fn l_Lean_Syntax_getTrailing_x3f(x0: &lean_types::init::prelude::Syntax) -> lean_types::Option<lean_types::init::prelude::SubstringRaw>;
+        boxed l_Lean_Syntax_getTrailing_x3f___boxed;
+    }
+    port "Lean.Syntax.getTrailingTailPos?" = crate::core_data::init::meta::defs::syntax_get_trailing_tail_pos_q {
+        fn l_Lean_Syntax_getTrailingTailPos_x3f(x0: &lean_types::init::prelude::Syntax, x1: bool) -> lean_types::Option<lean_types::init::prelude::PosRaw>;
+        boxed l_Lean_Syntax_getTrailingTailPos_x3f___boxed;
+    }
+    port "Lean.Syntax.getSubstring?" = crate::core_data::init::meta::defs::syntax_get_substring_q {
+        fn l_Lean_Syntax_getSubstring_x3f(x0: &lean_types::init::prelude::Syntax, x1: bool, x2: bool) -> lean_types::Option<lean_types::init::prelude::SubstringRaw>;
+        boxed l_Lean_Syntax_getSubstring_x3f___boxed;
+    }
+    port "Lean.Syntax.setTailInfo" = crate::core_data::init::meta::defs::syntax_set_tail_info {
+        fn l_Lean_Syntax_setTailInfo(x0: lean_types::init::prelude::Syntax, x1: lean_types::init::prelude::SourceInfo) -> lean_types::init::prelude::Syntax;
+    }
+    port "Lean.Syntax.unsetTrailing" = crate::core_data::init::meta::defs::syntax_unset_trailing {
+        fn l_Lean_Syntax_unsetTrailing(x0: lean_types::init::prelude::Syntax) -> lean_types::init::prelude::Syntax;
+    }
+    port "Lean.Syntax.setHeadInfo" = crate::core_data::init::meta::defs::syntax_set_head_info {
+        fn l_Lean_Syntax_setHeadInfo(x0: lean_types::init::prelude::Syntax, x1: lean_types::init::prelude::SourceInfo) -> lean_types::init::prelude::Syntax;
+    }
+    port "Lean.Syntax.setInfo" = crate::core_data::init::meta::defs::syntax_set_info {
+        fn l_Lean_Syntax_setInfo(x0: lean_types::init::prelude::SourceInfo, x1: lean_types::init::prelude::Syntax) -> lean_types::init::prelude::Syntax;
+    }
+    port "Lean.Syntax.getHead?" = crate::core_data::init::meta::defs::syntax_get_head_q {
+        fn l_Lean_Syntax_getHead_x3f(x0: lean_types::init::prelude::Syntax) -> lean_types::Option<lean_types::init::prelude::Syntax>;
+    }
+    port "Lean.Syntax.copyHeadTailInfoFrom" = crate::core_data::init::meta::defs::syntax_copy_head_tail_info_from {
+        fn l_Lean_Syntax_copyHeadTailInfoFrom(x0: lean_types::init::prelude::Syntax, x1: &lean_types::init::prelude::Syntax) -> lean_types::init::prelude::Syntax;
+        boxed l_Lean_Syntax_copyHeadTailInfoFrom___boxed;
+    }
+    port "Lean.Syntax.mkSynthetic" = crate::core_data::init::meta::defs::syntax_mk_synthetic {
+        fn l_Lean_Syntax_mkSynthetic(x0: lean_types::init::prelude::Syntax) -> lean_types::init::prelude::Syntax;
+    }
+    port "Lean.mkGroupNode" = crate::core_data::init::meta::defs::mk_group_node {
+        fn l_Lean_mkGroupNode(x0: lean_obj::LArray<lean_types::init::prelude::Syntax>) -> lean_types::init::prelude::Syntax;
+    }
+    port "Lean.mkSepArray" = crate::core_data::init::meta::defs::mk_sep_array {
+        fn l_Lean_mkSepArray(x0: &lean_obj::LArray<lean_types::init::prelude::Syntax>, x1: lean_types::init::prelude::Syntax) -> lean_obj::LArray<lean_types::init::prelude::Syntax>;
+        boxed l_Lean_mkSepArray___boxed;
+    }
+    port "Lean.mkOptionalNode" = crate::core_data::init::meta::defs::mk_optional_node {
+        fn l_Lean_mkOptionalNode(x0: lean_types::Option<lean_types::init::prelude::Syntax>) -> lean_types::init::prelude::Syntax;
+    }
+    port "Lean.mkHole" = crate::core_data::init::meta::defs::mk_hole {
+        fn l_Lean_mkHole(x0: &lean_types::init::prelude::Syntax, x1: bool) -> lean_types::init::prelude::TSyntax;
+        boxed l_Lean_mkHole___boxed;
+    }
+    port "Lean.Syntax.mkSep" = crate::core_data::init::meta::defs::syntax_mk_sep {
+        fn l_Lean_Syntax_mkSep(x0: &lean_obj::LArray<lean_types::init::prelude::Syntax>, x1: lean_types::init::prelude::Syntax) -> lean_types::init::prelude::Syntax;
+        boxed l_Lean_Syntax_mkSep___boxed;
+    }
+    port "Lean.Syntax.SepArray.ofElems" = crate::core_data::init::meta::defs::sep_array_of_elems {
+        fn l_Lean_Syntax_SepArray_ofElems(x0: lean_obj::LString, x1: &lean_obj::LArray<lean_types::init::prelude::Syntax>) -> lean_types::init::prelude::SepArray;
+        boxed l_Lean_Syntax_SepArray_ofElems___boxed;
+    }
+    port "Lean.Syntax.mkLit" = crate::core_data::init::meta::defs::syntax_mk_lit {
+        fn l_Lean_Syntax_mkLit(x0: lean_types::init::prelude::Name, x1: lean_obj::LString, x2: lean_types::init::prelude::SourceInfo) -> lean_types::init::prelude::TSyntax;
+    }
+    port "Lean.Syntax.mkNumLit" = crate::core_data::init::meta::defs::syntax_mk_num_lit {
+        fn l_Lean_Syntax_mkNumLit(x0: lean_obj::LString, x1: lean_types::init::prelude::SourceInfo) -> lean_types::init::prelude::TSyntax;
+    }
+    port "Lean.Syntax.mkNatLit" = crate::core_data::init::meta::defs::syntax_mk_nat_lit {
+        fn l_Lean_Syntax_mkNatLit(x0: lean_obj::Nat, x1: lean_types::init::prelude::SourceInfo) -> lean_types::init::prelude::TSyntax;
+    }
+    port "Lean.Syntax.mkScientificLit" = crate::core_data::init::meta::defs::syntax_mk_scientific_lit {
+        fn l_Lean_Syntax_mkScientificLit(x0: lean_obj::LString, x1: lean_types::init::prelude::SourceInfo) -> lean_types::init::prelude::TSyntax;
+    }
+    port "Lean.Syntax.mkNameLit" = crate::core_data::init::meta::defs::syntax_mk_name_lit {
+        fn l_Lean_Syntax_mkNameLit(x0: lean_obj::LString, x1: lean_types::init::prelude::SourceInfo) -> lean_types::init::prelude::TSyntax;
+    }
+    port "Lean.Syntax.decodeNatLitVal?" = crate::core_data::init::meta::defs::decode_nat_lit_val_q {
+        fn l_Lean_Syntax_decodeNatLitVal_x3f(x0: &lean_obj::LString) -> lean_types::Option<lean_obj::Nat>;
+        boxed l_Lean_Syntax_decodeNatLitVal_x3f___boxed;
+    }
+    port "Lean.Syntax.isLit?" = crate::core_data::init::meta::defs::syntax_is_lit_q {
+        fn l_Lean_Syntax_isLit_x3f(x0: &lean_types::init::prelude::Name, x1: &lean_types::init::prelude::Syntax) -> lean_types::Option<lean_obj::LString>;
+        boxed l_Lean_Syntax_isLit_x3f___boxed;
+    }
+    port "Lean.Syntax.isNatLit?" = crate::core_data::init::meta::defs::syntax_is_nat_lit_q {
+        fn l_Lean_Syntax_isNatLit_x3f(x0: &lean_types::init::prelude::Syntax) -> lean_types::Option<lean_obj::Nat>;
+        boxed l_Lean_Syntax_isNatLit_x3f___boxed;
+    }
+    port "Lean.Syntax.isFieldIdx?" = crate::core_data::init::meta::defs::syntax_is_field_idx_q {
+        fn l_Lean_Syntax_isFieldIdx_x3f(x0: &lean_types::init::prelude::Syntax) -> lean_types::Option<lean_obj::Nat>;
+        boxed l_Lean_Syntax_isFieldIdx_x3f___boxed;
+    }
+    port "Lean.Syntax.toNat" = crate::core_data::init::meta::defs::syntax_to_nat {
+        fn l_Lean_Syntax_toNat(x0: &lean_types::init::prelude::Syntax) -> lean_obj::Nat;
+        boxed l_Lean_Syntax_toNat___boxed;
+    }
+    port "Lean.Syntax.decodeScientificLitVal?" = crate::core_data::init::meta::defs::decode_scientific_lit_val_q {
+        fn l_Lean_Syntax_decodeScientificLitVal_x3f(x0: &lean_obj::LString) -> lean_types::Option<lean_types::Prod<lean_obj::Nat, lean_types::Prod<lean_types::Boxed<bool>, lean_obj::Nat>>>;
+        boxed l_Lean_Syntax_decodeScientificLitVal_x3f___boxed;
+    }
+    port "Lean.Syntax.isScientificLit?" = crate::core_data::init::meta::defs::syntax_is_scientific_lit_q {
+        fn l_Lean_Syntax_isScientificLit_x3f(x0: &lean_types::init::prelude::Syntax) -> lean_types::Option<lean_types::Prod<lean_obj::Nat, lean_types::Prod<lean_types::Boxed<bool>, lean_obj::Nat>>>;
+        boxed l_Lean_Syntax_isScientificLit_x3f___boxed;
+    }
+    port "Lean.Syntax.isIdOrAtom?" = crate::core_data::init::meta::defs::syntax_is_id_or_atom_q {
+        fn l_Lean_Syntax_isIdOrAtom_x3f(x0: lean_types::init::prelude::Syntax) -> lean_types::Option<lean_obj::LString>;
+    }
+    port "Lean.Syntax.decodeStrLit" = crate::core_data::init::meta::defs::decode_str_lit {
+        fn l_Lean_Syntax_decodeStrLit(x0: lean_obj::LString) -> lean_types::Option<lean_obj::LString>;
+    }
+    port "Lean.Syntax.isStrLit?" = crate::core_data::init::meta::defs::syntax_is_str_lit_q {
+        fn l_Lean_Syntax_isStrLit_x3f(x0: &lean_types::init::prelude::Syntax) -> lean_types::Option<lean_obj::LString>;
+        boxed l_Lean_Syntax_isStrLit_x3f___boxed;
+    }
+    port "Lean.Syntax.isCharLit?" = crate::core_data::init::meta::defs::syntax_is_char_lit_q {
+        fn l_Lean_Syntax_isCharLit_x3f(x0: &lean_types::init::prelude::Syntax) -> lean_types::Option<lean_types::Boxed<u32>>;
+        boxed l_Lean_Syntax_isCharLit_x3f___boxed;
+    }
+    port "Lean.Syntax.isAtom" = crate::core_data::init::meta::defs::syntax_is_atom {
+        fn l_Lean_Syntax_isAtom(x0: &lean_types::init::prelude::Syntax) -> bool;
+        boxed l_Lean_Syntax_isAtom___boxed;
+    }
+    port "Lean.Syntax.isNone" = crate::core_data::init::meta::defs::syntax_is_none {
+        fn l_Lean_Syntax_isNone(x0: &lean_types::init::prelude::Syntax) -> bool;
+        boxed l_Lean_Syntax_isNone___boxed;
+    }
+    port "Lean.TSyntax.getNat" = crate::core_data::init::meta::defs::tsyntax_get_nat {
+        fn l_Lean_TSyntax_getNat(x0: &lean_types::init::prelude::TSyntax) -> lean_obj::Nat;
+        boxed l_Lean_TSyntax_getNat___boxed;
+    }
+    port "Lean.TSyntax.getHexNumVal" = crate::core_data::init::meta::defs::tsyntax_get_hex_num_val {
+        fn l_Lean_TSyntax_getHexNumVal(x0: &lean_types::init::prelude::TSyntax) -> lean_obj::Nat;
+        boxed l_Lean_TSyntax_getHexNumVal___boxed;
+    }
+    port "Lean.TSyntax.getHexNumSize" = crate::core_data::init::meta::defs::tsyntax_get_hex_num_size {
+        fn l_Lean_TSyntax_getHexNumSize(x0: &lean_types::init::prelude::TSyntax) -> lean_obj::Nat;
+        boxed l_Lean_TSyntax_getHexNumSize___boxed;
+    }
+    port "Lean.TSyntax.getId" = crate::core_data::init::meta::defs::tsyntax_get_id {
+        fn l_Lean_TSyntax_getId(x0: &lean_types::init::prelude::TSyntax) -> lean_types::init::prelude::Name;
+        boxed l_Lean_TSyntax_getId___boxed;
+    }
+    port "Lean.TSyntax.getString" = crate::core_data::init::meta::defs::tsyntax_get_string {
+        fn l_Lean_TSyntax_getString(x0: &lean_types::init::prelude::TSyntax) -> lean_obj::LString;
+        boxed l_Lean_TSyntax_getString___boxed;
+    }
+    port "Lean.TSyntax.getHygieneInfo" = crate::core_data::init::meta::defs::tsyntax_get_hygiene_info {
+        fn l_Lean_TSyntax_getHygieneInfo(x0: &lean_types::init::prelude::TSyntax) -> lean_types::init::prelude::Name;
+        boxed l_Lean_TSyntax_getHygieneInfo___boxed;
+    }
+    port "Lean.Syntax.getSepArgs" = crate::core_data::init::meta::defs::syntax_get_sep_args {
+        fn l_Lean_Syntax_getSepArgs(x0: &lean_types::init::prelude::Syntax) -> lean_obj::LArray<lean_types::init::prelude::Syntax>;
+        boxed l_Lean_Syntax_getSepArgs___boxed;
+    }
+    port "Lean.TSyntax.getDocString" = crate::core_data::init::meta::defs::tsyntax_get_doc_string {
+        fn l_Lean_TSyntax_getDocString(x0: &lean_types::init::prelude::TSyntax) -> lean_obj::LString;
+        boxed l_Lean_TSyntax_getDocString___boxed;
+    }
+}
+
+lean_obj::export! {
     module init_omega_coeffs = "Init.Omega.Coeffs";
     initializers runtime_initialize_Init_Omega_Coeffs, meta_initialize_Init_Omega_Coeffs, initialize_Init_Omega_Coeffs;
     imports [
@@ -4620,6 +5362,1071 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module init_prelude = "Init.Prelude";
+    initializers runtime_initialize_Init_Prelude, meta_initialize_Init_Prelude, initialize_Init_Prelude;
+    imports [
+    ];
+    phases runtime [] meta [];
+    forward [
+        l_Array_appendCore(O, O, O) -> O; // Array.appendCore def (Erased, Object, @& Object) : Object
+        l_Array_appendCore___boxed(O, O, O) -> O; // Array.appendCore (boxed)
+        l_Array_appendCore___redArg(O, O) -> O; // Array.appendCore._redArg def (Object, @& Object) : Object
+        l_Array_appendCore___redArg___boxed(O, O) -> O; // Array.appendCore._redArg (boxed)
+        l_Array_appendCore_loop(O, O, O, O, O) -> O; // Array.appendCore.loop def (Erased, @& Object, TObject, TObject, Object) : Object
+        l_Array_appendCore_loop___boxed(O, O, O, O, O) -> O; // Array.appendCore.loop (boxed)
+        l_Array_appendCore_loop___redArg(O, O, O, O) -> O; // Array.appendCore.loop._redArg def (@& Object, TObject, TObject, Object) : Object
+        l_Array_appendCore_loop___redArg___boxed(O, O, O, O) -> O; // Array.appendCore.loop._redArg (boxed)
+        l_Array_empty(O) -> O; // Array.empty def (Erased) : Object
+        l_Array_emptyWithCapacity___boxed(O, O) -> O; // Array.emptyWithCapacity (boxed)
+        l_Array_empty___redArg() -> O; // Array.empty._redArg def (Void) : Object
+        l_Array_empty___redArg___boxed(O) -> O; // Array.empty._redArg (boxed)
+        l_Array_extract(O, O, O, O) -> O; // Array.extract def (Erased, @& Object, TObject, TObject) : Object
+        l_Array_extract___boxed(O, O, O, O) -> O; // Array.extract (boxed)
+        l_Array_extract___redArg(O, O, O) -> O; // Array.extract._redArg def (@& Object, TObject, TObject) : Object
+        l_Array_extract___redArg___boxed(O, O, O) -> O; // Array.extract._redArg (boxed)
+        l_Array_extract_loop(O, O, O, O, O) -> O; // Array.extract.loop def (Erased, @& Object, TObject, TObject, Object) : Object
+        l_Array_extract_loop___boxed(O, O, O, O, O) -> O; // Array.extract.loop (boxed)
+        l_Array_extract_loop___redArg(O, O, O, O) -> O; // Array.extract.loop._redArg def (@& Object, TObject, TObject, Object) : Object
+        l_Array_extract_loop___redArg___boxed(O, O, O, O) -> O; // Array.extract.loop._redArg (boxed)
+        l_Array_getD(O, O, O, O) -> O; // Array.getD def (Erased, @& Object, @& TObject, @& TObject) : TObject
+        l_Array_getD___boxed(O, O, O, O) -> O; // Array.getD (boxed)
+        l_Array_getD___redArg(O, O, O) -> O; // Array.getD._redArg def (@& Object, @& TObject, @& TObject) : TObject
+        l_Array_getD___redArg___boxed(O, O, O) -> O; // Array.getD._redArg (boxed)
+        l_Array_getInternalBorrowed___boxed(O, O, O, O) -> O; // Array.getInternalBorrowed (boxed)
+        l_Array_getInternal___boxed(O, O, O, O) -> O; // Array.getInternal (boxed)
+        l_Array_get_x21InternalBorrowed___boxed(O, O, O, O) -> O; // Array.get!InternalBorrowed (boxed)
+        l_Array_get_x21Internal___boxed(O, O, O, O) -> O; // Array.get!Internal (boxed)
+        l_Array_mkArray0(O) -> O; // Array.mkArray0 def (Erased) : Object
+        l_Array_mkArray0___redArg() -> O; // Array.mkArray0._redArg def (Void) : Object
+        l_Array_mkArray0___redArg___boxed(O) -> O; // Array.mkArray0._redArg (boxed)
+        l_Array_mkArray1(O, O) -> O; // Array.mkArray1 def (Erased, TObject) : Object
+        l_Array_mkArray1___redArg(O) -> O; // Array.mkArray1._redArg def (TObject) : Object
+        l_Array_mkArray2(O, O, O) -> O; // Array.mkArray2 def (Erased, TObject, TObject) : Object
+        l_Array_mkArray2___redArg(O, O) -> O; // Array.mkArray2._redArg def (TObject, TObject) : Object
+        l_Array_mkArray3(O, O, O, O) -> O; // Array.mkArray3 def (Erased, TObject, TObject, TObject) : Object
+        l_Array_mkArray3___redArg(O, O, O) -> O; // Array.mkArray3._redArg def (TObject, TObject, TObject) : Object
+        l_Array_mkArray4(O, O, O, O, O) -> O; // Array.mkArray4 def (Erased, TObject, TObject, TObject, TObject) : Object
+        l_Array_mkArray4___redArg(O, O, O, O) -> O; // Array.mkArray4._redArg def (TObject, TObject, TObject, TObject) : Object
+        l_Array_mkArray5(O, O, O, O, O, O) -> O; // Array.mkArray5 def (Erased, TObject, TObject, TObject, TObject, TObject) : Object
+        l_Array_mkArray5___redArg(O, O, O, O, O) -> O; // Array.mkArray5._redArg def (TObject, TObject, TObject, TObject, TObject) : Object
+        l_Array_mkArray6(O, O, O, O, O, O, O) -> O; // Array.mkArray6 def (Erased, TObject, TObject, TObject, TObject, TObject, TObject) : Object
+        l_Array_mkArray6___redArg(O, O, O, O, O, O) -> O; // Array.mkArray6._redArg def (TObject, TObject, TObject, TObject, TObject, TObject) : Object
+        l_Array_mkArray7(O, O, O, O, O, O, O, O) -> O; // Array.mkArray7 def (Erased, TObject, TObject, TObject, TObject, TObject, TObject, TObject) : Object
+        l_Array_mkArray7___redArg(O, O, O, O, O, O, O) -> O; // Array.mkArray7._redArg def (TObject, TObject, TObject, TObject, TObject, TObject, TObject) : Object
+        l_Array_mkArray8(O, O, O, O, O, O, O, O, O) -> O; // Array.mkArray8 def (Erased, TObject, TObject, TObject, TObject, TObject, TObject, TObject, TObject) : Object
+        l_Array_mkArray8___redArg(O, O, O, O, O, O, O, O) -> O; // Array.mkArray8._redArg def (TObject, TObject, TObject, TObject, TObject, TObject, TObject, TObject) : Object
+        l_Array_mkEmpty___boxed(O, O) -> O; // Array.mkEmpty (boxed)
+        l_Array_size___boxed(O, O) -> O; // Array.size (boxed)
+        l_BitVec_decEq(O, O, O) -> u8; // BitVec.decEq def (@& TObject, @& TObject, @& TObject) : UInt8
+        l_BitVec_decEq___boxed(O, O, O) -> O; // BitVec.decEq (boxed)
+        l_BitVec_decEq___redArg(O, O) -> u8; // BitVec.decEq._redArg def (@& TObject, @& TObject) : UInt8
+        l_BitVec_decEq___redArg___boxed(O, O) -> O; // BitVec.decEq._redArg (boxed)
+        l_BitVec_ofNatLT(O, O, O) -> O; // BitVec.ofNatLT def (@& TObject, @& TObject, Erased) : TObject
+        l_BitVec_ofNatLT___boxed(O, O, O) -> O; // BitVec.ofNatLT (boxed)
+        l_BitVec_ofNatLT___redArg(O) -> O; // BitVec.ofNatLT._redArg def (@& TObject) : TObject
+        l_BitVec_ofNatLT___redArg___boxed(O) -> O; // BitVec.ofNatLT._redArg (boxed)
+        l_BitVec_toNat(O, O) -> O; // BitVec.toNat def (@& TObject, @& TObject) : TObject
+        l_BitVec_toNat___boxed(O, O) -> O; // BitVec.toNat (boxed)
+        l_BitVec_toNat___redArg(O) -> O; // BitVec.toNat._redArg def (@& TObject) : TObject
+        l_BitVec_toNat___redArg___boxed(O) -> O; // BitVec.toNat._redArg (boxed)
+        l_Bool_Internal_not(u8) -> u8; // Bool.Internal.not def (UInt8) : UInt8
+        l_Bool_Internal_not___boxed(O) -> O; // Bool.Internal.not (boxed)
+        l_Bool_beq(u8, u8) -> u8; // Bool.beq def (UInt8, UInt8) : UInt8
+        l_Bool_beq___boxed(O, O) -> O; // Bool.beq (boxed)
+        l_Bool_ctorElim(O, O, u8, O, O) -> O; // Bool.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
+        l_Bool_ctorElim___boxed(O, O, O, O, O) -> O; // Bool.ctorElim (boxed)
+        l_Bool_ctorElim___redArg(O) -> O; // Bool.ctorElim._redArg def (@& TObject) : TObject
+        l_Bool_ctorElim___redArg___boxed(O) -> O; // Bool.ctorElim._redArg (boxed)
+        l_Bool_decEq(u8, u8) -> u8; // Bool.decEq def (UInt8, UInt8) : UInt8
+        l_Bool_decEq___boxed(O, O) -> O; // Bool.decEq (boxed)
+        l_Bool_false_elim(O, u8, O, O) -> O; // Bool.false.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Bool_false_elim___boxed(O, O, O, O) -> O; // Bool.false.elim (boxed)
+        l_Bool_false_elim___redArg(O) -> O; // Bool.false.elim._redArg def (@& TObject) : TObject
+        l_Bool_false_elim___redArg___boxed(O) -> O; // Bool.false.elim._redArg (boxed)
+        l_Bool_true_elim(O, u8, O, O) -> O; // Bool.true.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Bool_true_elim___boxed(O, O, O, O) -> O; // Bool.true.elim (boxed)
+        l_Bool_true_elim___redArg(O) -> O; // Bool.true.elim._redArg def (@& TObject) : TObject
+        l_Bool_true_elim___redArg___boxed(O) -> O; // Bool.true.elim._redArg (boxed)
+        l_ByteArray_emptyWithCapacity___boxed(O) -> O; // ByteArray.emptyWithCapacity (boxed)
+        l_ByteArray_size___boxed(O) -> O; // ByteArray.size (boxed)
+        l_Char_ofNatAux___boxed(O, O) -> O; // Char.ofNatAux (boxed)
+        l_Decidable_falseTrueCases(O, O, O, O, u8) -> O; // Decidable.falseTrueCases def (Erased, Erased, TObject, TObject, UInt8) : TObject
+        l_Decidable_falseTrueCases___boxed(O, O, O, O, O) -> O; // Decidable.falseTrueCases (boxed)
+        l_Decidable_falseTrueCases___redArg(O, O, u8) -> O; // Decidable.falseTrueCases._redArg def (TObject, TObject, UInt8) : TObject
+        l_Decidable_falseTrueCases___redArg___boxed(O, O, O) -> O; // Decidable.falseTrueCases._redArg (boxed)
+        l_Decidable_isFalse(O, O) -> u8; // Decidable.isFalse def (Erased, Erased) : UInt8
+        l_Decidable_isFalse___boxed(O, O) -> O; // Decidable.isFalse (boxed)
+        l_Decidable_isFalse___redArg() -> u8; // Decidable.isFalse._redArg def (Void) : UInt8
+        l_Decidable_isFalse___redArg___boxed(O) -> O; // Decidable.isFalse._redArg (boxed)
+        l_Decidable_isTrue(O, O) -> u8; // Decidable.isTrue def (Erased, Erased) : UInt8
+        l_Decidable_isTrue___boxed(O, O) -> O; // Decidable.isTrue (boxed)
+        l_Decidable_isTrue___redArg() -> u8; // Decidable.isTrue._redArg def (Void) : UInt8
+        l_Decidable_isTrue___redArg___boxed(O) -> O; // Decidable.isTrue._redArg (boxed)
+        l_EStateM_Result_ctorElim(O, O, O, O, O, O, O, O) -> O; // EStateM.Result.ctorElim def (Erased, Erased, Erased, Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_EStateM_Result_ctorElim___boxed(O, O, O, O, O, O, O, O) -> O; // EStateM.Result.ctorElim (boxed)
+        l_EStateM_Result_ctorElim___redArg(O, O) -> O; // EStateM.Result.ctorElim._redArg def (Object, TObject) : TObject
+        l_EStateM_Result_error_elim(O, O, O, O, O, O, O) -> O; // EStateM.Result.error.elim def (Erased, Erased, Erased, Erased, Object, Erased, TObject) : TObject
+        l_EStateM_Result_error_elim___redArg(O, O) -> O; // EStateM.Result.error.elim._redArg def (Object, TObject) : TObject
+        l_EStateM_Result_ok_elim(O, O, O, O, O, O, O) -> O; // EStateM.Result.ok.elim def (Erased, Erased, Erased, Erased, Object, Erased, TObject) : TObject
+        l_EStateM_Result_ok_elim___redArg(O, O) -> O; // EStateM.Result.ok.elim._redArg def (Object, TObject) : TObject
+        l_EStateM_adaptExcept(O, O, O, O, O, O, O) -> O; // EStateM.adaptExcept def (Erased, Erased, Erased, Erased, TObject, Object, TObject) : Object
+        l_EStateM_adaptExcept___redArg(O, O, O) -> O; // EStateM.adaptExcept._redArg def (TObject, Object, TObject) : Object
+        l_EStateM_bind(O, O, O, O, O, O, O) -> O; // EStateM.bind def (Erased, Erased, Erased, Erased, Object, Object, TObject) : Object
+        l_EStateM_bind___redArg(O, O, O) -> O; // EStateM.bind._redArg def (Object, Object, TObject) : Object
+        l_EStateM_dummyRestore(O, O, O) -> O; // EStateM.dummyRestore def (Erased, @& TObject, Tagged) : TObject
+        l_EStateM_dummyRestore___boxed(O, O, O) -> O; // EStateM.dummyRestore (boxed)
+        l_EStateM_dummyRestore___redArg(O) -> O; // EStateM.dummyRestore._redArg def (@& TObject) : TObject
+        l_EStateM_dummyRestore___redArg___boxed(O) -> O; // EStateM.dummyRestore._redArg (boxed)
+        l_EStateM_dummySave(O, O) -> O; // EStateM.dummySave def (Erased, @& TObject) : Tagged
+        l_EStateM_dummySave___boxed(O, O) -> O; // EStateM.dummySave (boxed)
+        l_EStateM_dummySave___redArg() -> O; // EStateM.dummySave._redArg def (Void) : Tagged
+        l_EStateM_dummySave___redArg___boxed(O) -> O; // EStateM.dummySave._redArg (boxed)
+        l_EStateM_get(O, O, O) -> O; // EStateM.get def (Erased, Erased, TObject) : Object
+        l_EStateM_get___redArg(O) -> O; // EStateM.get._redArg def (TObject) : Object
+        l_EStateM_instInhabited(O, O, O, O) -> O; // EStateM.instInhabited def (Erased, Erased, Erased, TObject) : Object
+        l_EStateM_instInhabitedResult(O, O, O, O, O) -> O; // EStateM.instInhabitedResult def (Erased, Erased, Erased, TObject, TObject) : Object
+        l_EStateM_instInhabitedResult___redArg(O, O) -> O; // EStateM.instInhabitedResult._redArg def (TObject, TObject) : Object
+        l_EStateM_instInhabited___redArg(O) -> O; // EStateM.instInhabited._redArg def (TObject) : Object
+        l_EStateM_instInhabited___redArg___lam__0(O, O) -> O; // EStateM.instInhabited._redArg._lam_0 def (TObject, TObject) : Object
+        l_EStateM_instMonad(O, O) -> O; // EStateM.instMonad def (Erased, Erased) : Object
+        l_EStateM_instMonadExceptOfOfBacktrackable(O, O, O, O) -> O; // EStateM.instMonadExceptOfOfBacktrackable def (Erased, Erased, Erased, Object) : Object
+        l_EStateM_instMonadExceptOfOfBacktrackable___redArg(O) -> O; // EStateM.instMonadExceptOfOfBacktrackable._redArg def (Object) : Object
+        l_EStateM_instMonadStateOf(O, O) -> O; // EStateM.instMonadStateOf def (Erased, Erased) : Object
+        l_EStateM_instMonadStateOf___redArg() -> O; // EStateM.instMonadStateOf._redArg def (Void) : Object
+        l_EStateM_instMonadStateOf___redArg___boxed(O) -> O; // EStateM.instMonadStateOf._redArg (boxed)
+        l_EStateM_instMonad___redArg() -> O; // EStateM.instMonad._redArg def (Void) : Object
+        l_EStateM_instMonad___redArg___boxed(O) -> O; // EStateM.instMonad._redArg (boxed)
+        l_EStateM_instOrElseOfBacktrackable(O, O, O, O, O) -> O; // EStateM.instOrElseOfBacktrackable def (Erased, Erased, Erased, Erased, Object) : Object
+        l_EStateM_instOrElseOfBacktrackable___redArg(O) -> O; // EStateM.instOrElseOfBacktrackable._redArg def (Object) : Object
+        l_EStateM_map(O, O, O, O, O, O, O) -> O; // EStateM.map def (Erased, Erased, Erased, Erased, TObject, Object, TObject) : Object
+        l_EStateM_map___redArg(O, O, O) -> O; // EStateM.map._redArg def (TObject, Object, TObject) : Object
+        l_EStateM_modifyGet(O, O, O, O, O) -> O; // EStateM.modifyGet def (Erased, Erased, Erased, Object, TObject) : Object
+        l_EStateM_modifyGet___redArg(O, O) -> O; // EStateM.modifyGet._redArg def (Object, TObject) : Object
+        l_EStateM_nonBacktrackable(O) -> O; // EStateM.nonBacktrackable def (Erased) : Object
+        l_EStateM_nonBacktrackable___redArg() -> O; // EStateM.nonBacktrackable._redArg def (Void) : Object
+        l_EStateM_nonBacktrackable___redArg___boxed(O) -> O; // EStateM.nonBacktrackable._redArg (boxed)
+        l_EStateM_orElse(O, O, O, O, O, O, O, O) -> O; // EStateM.orElse def (Erased, Erased, Erased, Erased, Object, Object, Object, TObject) : Object
+        l_EStateM_orElse___redArg(O, O, O, O) -> O; // EStateM.orElse._redArg def (Object, Object, Object, TObject) : Object
+        l_EStateM_pure(O, O, O, O, O) -> O; // EStateM.pure def (Erased, Erased, Erased, TObject, TObject) : Object
+        l_EStateM_pure___redArg(O, O) -> O; // EStateM.pure._redArg def (TObject, TObject) : Object
+        l_EStateM_run(O, O, O, O, O) -> O; // EStateM.run def (Erased, Erased, Erased, Object, TObject) : Object
+        l_EStateM_run___redArg(O, O) -> O; // EStateM.run._redArg def (Object, TObject) : Object
+        l_EStateM_run_x27(O, O, O, O, O) -> O; // EStateM.run' def (Erased, Erased, Erased, Object, TObject) : TObject
+        l_EStateM_run_x27___redArg(O, O) -> O; // EStateM.run'._redArg def (Object, TObject) : TObject
+        l_EStateM_seqRight(O, O, O, O, O, O, O) -> O; // EStateM.seqRight def (Erased, Erased, Erased, Erased, Object, Object, TObject) : Object
+        l_EStateM_seqRight___redArg(O, O, O) -> O; // EStateM.seqRight._redArg def (Object, Object, TObject) : Object
+        l_EStateM_set(O, O, O, O) -> O; // EStateM.set def (Erased, Erased, TObject, @& TObject) : Object
+        l_EStateM_set___boxed(O, O, O, O) -> O; // EStateM.set (boxed)
+        l_EStateM_set___redArg(O) -> O; // EStateM.set._redArg def (TObject) : Object
+        l_EStateM_throw(O, O, O, O, O) -> O; // EStateM.throw def (Erased, Erased, Erased, TObject, TObject) : Object
+        l_EStateM_throw___redArg(O, O) -> O; // EStateM.throw._redArg def (TObject, TObject) : Object
+        l_EStateM_tryCatch(O, O, O, O, O, O, O, O) -> O; // EStateM.tryCatch def (Erased, Erased, Erased, Object, Erased, Object, Object, TObject) : Object
+        l_EStateM_tryCatch___redArg(O, O, O, O) -> O; // EStateM.tryCatch._redArg def (Object, Object, Object, TObject) : Object
+        l_Eq_ndrec(O, O, O, O, O, O) -> O; // Eq.ndrec def (Erased, @& TObject, Erased, @& TObject, @& TObject, Erased) : TObject
+        l_Eq_ndrec___boxed(O, O, O, O, O, O) -> O; // Eq.ndrec (boxed)
+        l_Eq_ndrec___redArg(O) -> O; // Eq.ndrec._redArg def (@& TObject) : TObject
+        l_Eq_ndrec___redArg___boxed(O) -> O; // Eq.ndrec._redArg (boxed)
+        l_Eq_ndrec__symm(O, O, O, O, O, O) -> O; // Eq.ndrec_symm def (Erased, @& TObject, Erased, @& TObject, @& TObject, Erased) : TObject
+        l_Eq_ndrec__symm___boxed(O, O, O, O, O, O) -> O; // Eq.ndrec_symm (boxed)
+        l_Eq_ndrec__symm___redArg(O) -> O; // Eq.ndrec_symm._redArg def (@& TObject) : TObject
+        l_Eq_ndrec__symm___redArg___boxed(O) -> O; // Eq.ndrec_symm._redArg (boxed)
+        l_Except_ctorElim(O, O, O, O, O, O, O) -> O; // Except.ctorElim def (Erased, Erased, Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_Except_ctorElim___boxed(O, O, O, O, O, O, O) -> O; // Except.ctorElim (boxed)
+        l_Except_ctorElim___redArg(O, O) -> O; // Except.ctorElim._redArg def (Object, TObject) : TObject
+        l_Except_error_elim(O, O, O, O, O, O) -> O; // Except.error.elim def (Erased, Erased, Erased, Object, Erased, TObject) : TObject
+        l_Except_error_elim___redArg(O, O) -> O; // Except.error.elim._redArg def (Object, TObject) : TObject
+        l_Except_ok_elim(O, O, O, O, O, O) -> O; // Except.ok.elim def (Erased, Erased, Erased, Object, Erased, TObject) : TObject
+        l_Except_ok_elim___redArg(O, O) -> O; // Except.ok.elim._redArg def (Object, TObject) : TObject
+        l_Fin_Internal_ofNat(O, O, O) -> O; // Fin.Internal.ofNat def (@& TObject, Erased, @& TObject) : TObject
+        l_Fin_Internal_ofNat___boxed(O, O, O) -> O; // Fin.Internal.ofNat (boxed)
+        l_Fin_Internal_ofNat___redArg(O, O) -> O; // Fin.Internal.ofNat._redArg def (@& TObject, @& TObject) : TObject
+        l_Fin_Internal_ofNat___redArg___boxed(O, O) -> O; // Fin.Internal.ofNat._redArg (boxed)
+        l_Fin_decLe(O, O, O) -> u8; // Fin.decLe def (@& TObject, @& TObject, @& TObject) : UInt8
+        l_Fin_decLe___boxed(O, O, O) -> O; // Fin.decLe (boxed)
+        l_Fin_decLe___redArg(O, O) -> u8; // Fin.decLe._redArg def (@& TObject, @& TObject) : UInt8
+        l_Fin_decLe___redArg___boxed(O, O) -> O; // Fin.decLe._redArg (boxed)
+        l_Fin_decLt(O, O, O) -> u8; // Fin.decLt def (@& TObject, @& TObject, @& TObject) : UInt8
+        l_Fin_decLt___boxed(O, O, O) -> O; // Fin.decLt (boxed)
+        l_Fin_decLt___redArg(O, O) -> u8; // Fin.decLt._redArg def (@& TObject, @& TObject) : UInt8
+        l_Fin_decLt___redArg___boxed(O, O) -> O; // Fin.decLt._redArg (boxed)
+        l_Function_comp(O, O, O, O, O, O) -> O; // Function.comp def (Erased, Erased, Erased, TObject, TObject, TObject) : TObject
+        l_Function_comp___redArg(O, O, O) -> O; // Function.comp._redArg def (TObject, TObject, TObject) : TObject
+        l_Function_const(O, O, O, O) -> O; // Function.const def (Erased, Erased, @& TObject, @& TObject) : TObject
+        l_Function_const___boxed(O, O, O, O) -> O; // Function.const (boxed)
+        l_Function_const___redArg(O) -> O; // Function.const._redArg def (@& TObject) : TObject
+        l_Function_const___redArg___boxed(O) -> O; // Function.const._redArg (boxed)
+        l_Lean_Macro_Exception_ctorElim(O, O, O, O, O) -> O; // Lean.Macro.Exception.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
+        l_Lean_Macro_Exception_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Macro.Exception.ctorElim (boxed)
+        l_Lean_Macro_Exception_ctorElim___redArg(O, O) -> O; // Lean.Macro.Exception.ctorElim._redArg def (TObject, TObject) : TObject
+        l_Lean_Macro_Exception_error_elim(O, O, O, O) -> O; // Lean.Macro.Exception.error.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Macro_Exception_error_elim___redArg(O, O) -> O; // Lean.Macro.Exception.error.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Macro_Exception_unsupportedSyntax_elim(O, O, O, O) -> O; // Lean.Macro.Exception.unsupportedSyntax.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Macro_Exception_unsupportedSyntax_elim___redArg(O, O) -> O; // Lean.Macro.Exception.unsupportedSyntax.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Macro_addMacroScope(O, O, O) -> O; // Lean.Macro.addMacroScope def (TObject, @& Object, Object) : Object
+        l_Lean_Macro_addMacroScope___boxed(O, O, O) -> O; // Lean.Macro.addMacroScope (boxed)
+        l_Lean_Macro_expandMacro_x3f(O, O, O) -> O; // Lean.Macro.expandMacro? def (TObject, @& Object, Object) : Object
+        l_Lean_Macro_expandMacro_x3f___boxed(O, O, O) -> O; // Lean.Macro.expandMacro? (boxed)
+        l_Lean_Macro_getCurrNamespace(O, O) -> O; // Lean.Macro.getCurrNamespace def (@& Object, Object) : Object
+        l_Lean_Macro_getCurrNamespace___boxed(O, O) -> O; // Lean.Macro.getCurrNamespace (boxed)
+        l_Lean_Macro_getMethodsImp(O, O) -> O; // Lean.Macro.getMethodsImp def (@& Object, Object) : Object
+        l_Lean_Macro_getMethodsImp___boxed(O, O) -> O; // Lean.Macro.getMethodsImp (boxed)
+        l_Lean_Macro_hasDecl(O, O, O) -> O; // Lean.Macro.hasDecl def (TObject, @& Object, Object) : Object
+        l_Lean_Macro_hasDecl___boxed(O, O, O) -> O; // Lean.Macro.hasDecl (boxed)
+        l_Lean_Macro_mkMethodsImp(O) -> O; // Lean.Macro.mkMethodsImp def (@& Object) : TObject
+        l_Lean_Macro_mkMethodsImp___boxed(O) -> O; // Lean.Macro.mkMethodsImp (boxed)
+        l_Lean_Macro_resolveGlobalName(O, O, O) -> O; // Lean.Macro.resolveGlobalName def (TObject, @& Object, Object) : Object
+        l_Lean_Macro_resolveGlobalName___boxed(O, O, O) -> O; // Lean.Macro.resolveGlobalName (boxed)
+        l_Lean_Macro_resolveNamespace(O, O, O) -> O; // Lean.Macro.resolveNamespace def (TObject, @& Object, Object) : Object
+        l_Lean_Macro_resolveNamespace___boxed(O, O, O) -> O; // Lean.Macro.resolveNamespace (boxed)
+        l_Lean_Macro_throwError(O, O, O, O) -> O; // Lean.Macro.throwError def (Erased, Object, @& Object, Object) : Object
+        l_Lean_Macro_throwErrorAt(O, O, O, O, O) -> O; // Lean.Macro.throwErrorAt def (Erased, @& TObject, Object, @& Object, Object) : Object
+        l_Lean_Macro_throwErrorAt___boxed(O, O, O, O, O) -> O; // Lean.Macro.throwErrorAt (boxed)
+        l_Lean_Macro_throwError___boxed(O, O, O, O) -> O; // Lean.Macro.throwError (boxed)
+        l_Lean_Macro_throwUnsupported(O, O, O) -> O; // Lean.Macro.throwUnsupported def (Erased, @& Object, Object) : Object
+        l_Lean_Macro_throwUnsupported___boxed(O, O, O) -> O; // Lean.Macro.throwUnsupported (boxed)
+        l_Lean_Macro_trace(O, O, O, O) -> O; // Lean.Macro.trace def (TObject, Object, @& Object, Object) : Object
+        l_Lean_Macro_trace___boxed(O, O, O, O) -> O; // Lean.Macro.trace (boxed)
+        l_Lean_Macro_trace___redArg(O, O, O) -> O; // Lean.Macro.trace._redArg def (TObject, Object, Object) : Object
+        l_Lean_Macro_withFreshMacroScope(O, O, O, O) -> O; // Lean.Macro.withFreshMacroScope def (Erased, Object, @& Object, Object) : Object
+        l_Lean_Macro_withFreshMacroScope___boxed(O, O, O, O) -> O; // Lean.Macro.withFreshMacroScope (boxed)
+        l_Lean_Macro_withFreshMacroScope___redArg(O, O, O) -> O; // Lean.Macro.withFreshMacroScope._redArg def (Object, @& Object, Object) : Object
+        l_Lean_Macro_withFreshMacroScope___redArg___boxed(O, O, O) -> O; // Lean.Macro.withFreshMacroScope._redArg (boxed)
+        l_Lean_Macro_withIncRecDepth(O, O, O, O, O) -> O; // Lean.Macro.withIncRecDepth def (Erased, TObject, Object, @& Object, Object) : Object
+        l_Lean_Macro_withIncRecDepth___boxed(O, O, O, O, O) -> O; // Lean.Macro.withIncRecDepth (boxed)
+        l_Lean_Macro_withIncRecDepth___redArg(O, O, O, O) -> O; // Lean.Macro.withIncRecDepth._redArg def (TObject, Object, @& Object, Object) : Object
+        l_Lean_Macro_withIncRecDepth___redArg___boxed(O, O, O, O) -> O; // Lean.Macro.withIncRecDepth._redArg (boxed)
+        l_Lean_MonadQuotation_addMacroScope(O, O, O, O) -> O; // Lean.MonadQuotation.addMacroScope def (Erased, Object, Object, TObject) : TObject
+        l_Lean_MonadQuotation_addMacroScope___redArg(O, O, O) -> O; // Lean.MonadQuotation.addMacroScope._redArg def (Object, Object, TObject) : TObject
+        l_Lean_MonadQuotation_getMainModule(O, O) -> O; // Lean.MonadQuotation.getMainModule def (Erased, @& Object) : TObject
+        l_Lean_MonadQuotation_getMainModule___boxed(O, O) -> O; // Lean.MonadQuotation.getMainModule (boxed)
+        l_Lean_MonadQuotation_getMainModule___redArg(O) -> O; // Lean.MonadQuotation.getMainModule._redArg def (@& Object) : TObject
+        l_Lean_MonadQuotation_getMainModule___redArg___boxed(O) -> O; // Lean.MonadQuotation.getMainModule._redArg (boxed)
+        l_Lean_MonadRef_mkInfoFromRefPos(O, O, O) -> O; // Lean.MonadRef.mkInfoFromRefPos def (Erased, Object, Object) : TObject
+        l_Lean_MonadRef_mkInfoFromRefPos___redArg(O, O) -> O; // Lean.MonadRef.mkInfoFromRefPos._redArg def (Object, Object) : TObject
+        l_Lean_Name_anonymous_elim(O, O, O, O) -> O; // Lean.Name.anonymous.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Name_anonymous_elim___redArg(O, O) -> O; // Lean.Name.anonymous.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Name_ctorElim(O, O, O, O, O) -> O; // Lean.Name.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
+        l_Lean_Name_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Name.ctorElim (boxed)
+        l_Lean_Name_ctorElim___redArg(O, O) -> O; // Lean.Name.ctorElim._redArg def (TObject, TObject) : TObject
+        l_Lean_Name_hash___override___boxed(O) -> O; // Lean.Name.hash._override (boxed)
+        l_Lean_Name_mkStr5(O, O, O, O, O) -> O; // Lean.Name.mkStr5 def (Object, Object, Object, Object, Object) : TObject
+        l_Lean_Name_mkStr6(O, O, O, O, O, O) -> O; // Lean.Name.mkStr6 def (Object, Object, Object, Object, Object, Object) : TObject
+        l_Lean_Name_mkStr7(O, O, O, O, O, O, O) -> O; // Lean.Name.mkStr7 def (Object, Object, Object, Object, Object, Object, Object) : TObject
+        l_Lean_Name_mkStr8(O, O, O, O, O, O, O, O) -> O; // Lean.Name.mkStr8 def (Object, Object, Object, Object, Object, Object, Object, Object) : TObject
+        l_Lean_Name_num___override(O, O) -> O; // Lean.Name.num._override def (TObject, TObject) : TObject
+        l_Lean_Name_num_elim(O, O, O, O) -> O; // Lean.Name.num.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Name_num_elim___redArg(O, O) -> O; // Lean.Name.num.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Name_str___override(O, O) -> O; // Lean.Name.str._override def (TObject, Object) : TObject
+        l_Lean_Name_str_elim(O, O, O, O) -> O; // Lean.Name.str.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Name_str_elim___redArg(O, O) -> O; // Lean.Name.str.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_ParserDescr_binary_elim(O, O, O, O) -> O; // Lean.ParserDescr.binary.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_ParserDescr_binary_elim___redArg(O, O) -> O; // Lean.ParserDescr.binary.elim._redArg def (Object, TObject) : TObject
+        l_Lean_ParserDescr_cat_elim(O, O, O, O) -> O; // Lean.ParserDescr.cat.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_ParserDescr_cat_elim___redArg(O, O) -> O; // Lean.ParserDescr.cat.elim._redArg def (Object, TObject) : TObject
+        l_Lean_ParserDescr_const_elim(O, O, O, O) -> O; // Lean.ParserDescr.const.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_ParserDescr_const_elim___redArg(O, O) -> O; // Lean.ParserDescr.const.elim._redArg def (Object, TObject) : TObject
+        l_Lean_ParserDescr_ctorElim(O, O, O, O, O) -> O; // Lean.ParserDescr.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_Lean_ParserDescr_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.ParserDescr.ctorElim (boxed)
+        l_Lean_ParserDescr_ctorElim___redArg(O, O) -> O; // Lean.ParserDescr.ctorElim._redArg def (Object, TObject) : TObject
+        l_Lean_ParserDescr_nodeWithAntiquot_elim(O, O, O, O) -> O; // Lean.ParserDescr.nodeWithAntiquot.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_ParserDescr_nodeWithAntiquot_elim___redArg(O, O) -> O; // Lean.ParserDescr.nodeWithAntiquot.elim._redArg def (Object, TObject) : TObject
+        l_Lean_ParserDescr_node_elim(O, O, O, O) -> O; // Lean.ParserDescr.node.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_ParserDescr_node_elim___redArg(O, O) -> O; // Lean.ParserDescr.node.elim._redArg def (Object, TObject) : TObject
+        l_Lean_ParserDescr_nonReservedSymbol_elim(O, O, O, O) -> O; // Lean.ParserDescr.nonReservedSymbol.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_ParserDescr_nonReservedSymbol_elim___redArg(O, O) -> O; // Lean.ParserDescr.nonReservedSymbol.elim._redArg def (Object, TObject) : TObject
+        l_Lean_ParserDescr_parser_elim(O, O, O, O) -> O; // Lean.ParserDescr.parser.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_ParserDescr_parser_elim___redArg(O, O) -> O; // Lean.ParserDescr.parser.elim._redArg def (Object, TObject) : TObject
+        l_Lean_ParserDescr_sepBy1_elim(O, O, O, O) -> O; // Lean.ParserDescr.sepBy1.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_ParserDescr_sepBy1_elim___redArg(O, O) -> O; // Lean.ParserDescr.sepBy1.elim._redArg def (Object, TObject) : TObject
+        l_Lean_ParserDescr_sepBy_elim(O, O, O, O) -> O; // Lean.ParserDescr.sepBy.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_ParserDescr_sepBy_elim___redArg(O, O) -> O; // Lean.ParserDescr.sepBy.elim._redArg def (Object, TObject) : TObject
+        l_Lean_ParserDescr_symbol_elim(O, O, O, O) -> O; // Lean.ParserDescr.symbol.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_ParserDescr_symbol_elim___redArg(O, O) -> O; // Lean.ParserDescr.symbol.elim._redArg def (Object, TObject) : TObject
+        l_Lean_ParserDescr_trailingNode_elim(O, O, O, O) -> O; // Lean.ParserDescr.trailingNode.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_ParserDescr_trailingNode_elim___redArg(O, O) -> O; // Lean.ParserDescr.trailingNode.elim._redArg def (Object, TObject) : TObject
+        l_Lean_ParserDescr_unary_elim(O, O, O, O) -> O; // Lean.ParserDescr.unary.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_ParserDescr_unary_elim___redArg(O, O) -> O; // Lean.ParserDescr.unary.elim._redArg def (Object, TObject) : TObject
+        l_Lean_ParserDescr_unicodeSymbol_elim(O, O, O, O) -> O; // Lean.ParserDescr.unicodeSymbol.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_ParserDescr_unicodeSymbol_elim___redArg(O, O) -> O; // Lean.ParserDescr.unicodeSymbol.elim._redArg def (Object, TObject) : TObject
+        l_Lean_SourceInfo_ctorElim(O, O, O, O, O) -> O; // Lean.SourceInfo.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
+        l_Lean_SourceInfo_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.SourceInfo.ctorElim (boxed)
+        l_Lean_SourceInfo_ctorElim___redArg(O, O) -> O; // Lean.SourceInfo.ctorElim._redArg def (TObject, TObject) : TObject
+        l_Lean_SourceInfo_getTrailingTailPos_x3f(O, u8) -> O; // Lean.SourceInfo.getTrailingTailPos? def (@& TObject, UInt8) : TObject
+        l_Lean_SourceInfo_getTrailingTailPos_x3f___boxed(O, O) -> O; // Lean.SourceInfo.getTrailingTailPos? (boxed)
+        l_Lean_SourceInfo_getTrailing_x3f(O) -> O; // Lean.SourceInfo.getTrailing? def (@& TObject) : TObject
+        l_Lean_SourceInfo_getTrailing_x3f___boxed(O) -> O; // Lean.SourceInfo.getTrailing? (boxed)
+        l_Lean_SourceInfo_none_elim(O, O, O, O) -> O; // Lean.SourceInfo.none.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_SourceInfo_none_elim___redArg(O, O) -> O; // Lean.SourceInfo.none.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_SourceInfo_original_elim(O, O, O, O) -> O; // Lean.SourceInfo.original.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_SourceInfo_original_elim___redArg(O, O) -> O; // Lean.SourceInfo.original.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_SourceInfo_synthetic_elim(O, O, O, O) -> O; // Lean.SourceInfo.synthetic.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_SourceInfo_synthetic_elim___redArg(O, O) -> O; // Lean.SourceInfo.synthetic.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Syntax_Preresolved_ctorElim(O, O, O, O, O) -> O; // Lean.Syntax.Preresolved.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_Lean_Syntax_Preresolved_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Syntax.Preresolved.ctorElim (boxed)
+        l_Lean_Syntax_Preresolved_ctorElim___redArg(O, O) -> O; // Lean.Syntax.Preresolved.ctorElim._redArg def (Object, TObject) : TObject
+        l_Lean_Syntax_Preresolved_decl_elim(O, O, O, O) -> O; // Lean.Syntax.Preresolved.decl.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_Syntax_Preresolved_decl_elim___redArg(O, O) -> O; // Lean.Syntax.Preresolved.decl.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Syntax_Preresolved_namespace_elim(O, O, O, O) -> O; // Lean.Syntax.Preresolved.namespace.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_Syntax_Preresolved_namespace_elim___redArg(O, O) -> O; // Lean.Syntax.Preresolved.namespace.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Syntax_atom_elim(O, O, O, O) -> O; // Lean.Syntax.atom.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Syntax_atom_elim___redArg(O, O) -> O; // Lean.Syntax.atom.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Syntax_ctorElim(O, O, O, O, O) -> O; // Lean.Syntax.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
+        l_Lean_Syntax_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Syntax.ctorElim (boxed)
+        l_Lean_Syntax_ctorElim___redArg(O, O) -> O; // Lean.Syntax.ctorElim._redArg def (TObject, TObject) : TObject
+        l_Lean_Syntax_ident_elim(O, O, O, O) -> O; // Lean.Syntax.ident.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Syntax_ident_elim___redArg(O, O) -> O; // Lean.Syntax.ident.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Syntax_isNodeOf(O, O, O) -> u8; // Lean.Syntax.isNodeOf def (TObject, @& TObject, @& TObject) : UInt8
+        l_Lean_Syntax_isNodeOf___boxed(O, O, O) -> O; // Lean.Syntax.isNodeOf (boxed)
+        l_Lean_Syntax_matchesLit(O, O, O) -> u8; // Lean.Syntax.matchesLit def (@& TObject, @& TObject, @& Object) : UInt8
+        l_Lean_Syntax_matchesLit___boxed(O, O, O) -> O; // Lean.Syntax.matchesLit (boxed)
+        l_Lean_Syntax_missing_elim(O, O, O, O) -> O; // Lean.Syntax.missing.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Syntax_missing_elim___redArg(O, O) -> O; // Lean.Syntax.missing.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Syntax_node8(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Syntax.node8 def (TObject, TObject, TObject, TObject, TObject, TObject, TObject, TObject, TObject, TObject) : TObject
+        l_Lean_Syntax_node_elim(O, O, O, O) -> O; // Lean.Syntax.node.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Syntax_node_elim___redArg(O, O) -> O; // Lean.Syntax.node.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_TSyntaxArray_mkImpl(O, O) -> O; // Lean.TSyntaxArray.mkImpl def (@& TObject, @& Object) : Object
+        l_Lean_TSyntaxArray_mkImpl___boxed(O, O) -> O; // Lean.TSyntaxArray.mkImpl (boxed)
+        l_Lean_TSyntaxArray_mkImpl___redArg(O) -> O; // Lean.TSyntaxArray.mkImpl._redArg def (@& Object) : Object
+        l_Lean_TSyntaxArray_mkImpl___redArg___boxed(O) -> O; // Lean.TSyntaxArray.mkImpl._redArg (boxed)
+        l_Lean_TSyntaxArray_rawImpl(O, O) -> O; // Lean.TSyntaxArray.rawImpl def (@& TObject, @& Object) : Object
+        l_Lean_TSyntaxArray_rawImpl___boxed(O, O) -> O; // Lean.TSyntaxArray.rawImpl (boxed)
+        l_Lean_TSyntaxArray_rawImpl___redArg(O) -> O; // Lean.TSyntaxArray.rawImpl._redArg def (@& Object) : Object
+        l_Lean_TSyntaxArray_rawImpl___redArg___boxed(O) -> O; // Lean.TSyntaxArray.rawImpl._redArg (boxed)
+        l_Lean_instInhabitedTSyntax(O) -> O; // Lean.instInhabitedTSyntax def (@& TObject) : TObject
+        l_Lean_instInhabitedTSyntax___boxed(O) -> O; // Lean.instInhabitedTSyntax (boxed)
+        l_Lean_instInhabitedTSyntax___redArg() -> O; // Lean.instInhabitedTSyntax._redArg def (Void) : TObject
+        l_Lean_instInhabitedTSyntax___redArg___boxed(O) -> O; // Lean.instInhabitedTSyntax._redArg (boxed)
+        l_Lean_instMonadQuotationOfMonadFunctorOfMonadLift(O, O, O, O, O) -> O; // Lean.instMonadQuotationOfMonadFunctorOfMonadLift def (Erased, Erased, TObject, TObject, Object) : Object
+        l_Lean_instMonadQuotationOfMonadFunctorOfMonadLift___redArg(O, O, O) -> O; // Lean.instMonadQuotationOfMonadFunctorOfMonadLift._redArg def (TObject, TObject, Object) : Object
+        l_Lean_instMonadRefOfMonadLiftOfMonadFunctor(O, O, O, O, O) -> O; // Lean.instMonadRefOfMonadLiftOfMonadFunctor def (Erased, Erased, TObject, TObject, Object) : Object
+        l_Lean_instMonadRefOfMonadLiftOfMonadFunctor___redArg(O, O, O) -> O; // Lean.instMonadRefOfMonadLiftOfMonadFunctor._redArg def (TObject, TObject, Object) : Object
+        l_Lean_withRef(O, O, O, O, O, O) -> O; // Lean.withRef def (Erased, Object, Object, Erased, TObject, TObject) : TObject
+        l_Lean_withRef___redArg(O, O, O, O) -> O; // Lean.withRef._redArg def (Object, Object, TObject, TObject) : TObject
+        l_Lean_withRef_x3f(O, O, O, O, O, O) -> O; // Lean.withRef? def (Erased, Object, Object, Erased, TObject, TObject) : TObject
+        l_Lean_withRef_x3f___redArg(O, O, O, O) -> O; // Lean.withRef?._redArg def (Object, Object, TObject, TObject) : TObject
+        l_List_append(O, O, O) -> O; // List.append def (Erased, TObject, @& TObject) : TObject
+        l_List_append___boxed(O, O, O) -> O; // List.append (boxed)
+        l_List_append___redArg(O, O) -> O; // List.append._redArg def (TObject, @& TObject) : TObject
+        l_List_append___redArg___boxed(O, O) -> O; // List.append._redArg (boxed)
+        l_List_beq(O, O, O, O) -> u8; // List.beq def (Erased, Object, TObject, TObject) : UInt8
+        l_List_beq___boxed(O, O, O, O) -> O; // List.beq (boxed)
+        l_List_beq___redArg(O, O, O) -> u8; // List.beq._redArg def (Object, TObject, TObject) : UInt8
+        l_List_beq___redArg___boxed(O, O, O) -> O; // List.beq._redArg (boxed)
+        l_List_concat(O, O, O) -> O; // List.concat def (Erased, TObject, TObject) : TObject
+        l_List_concat___redArg(O, O) -> O; // List.concat._redArg def (TObject, TObject) : TObject
+        l_List_cons_elim(O, O, O, O, O) -> O; // List.cons.elim def (Erased, Erased, TObject, Erased, TObject) : TObject
+        l_List_cons_elim___redArg(O, O) -> O; // List.cons.elim._redArg def (TObject, TObject) : TObject
+        l_List_ctorElim(O, O, O, O, O, O) -> O; // List.ctorElim def (Erased, Erased, @& TObject, TObject, Erased, TObject) : TObject
+        l_List_ctorElim___boxed(O, O, O, O, O, O) -> O; // List.ctorElim (boxed)
+        l_List_ctorElim___redArg(O, O) -> O; // List.ctorElim._redArg def (TObject, TObject) : TObject
+        l_List_foldl(O, O, O, O, O) -> O; // List.foldl def (Erased, Erased, TObject, TObject, TObject) : TObject
+        l_List_foldl___at___00Lean_MacroScopesView_review_spec__0(O, O) -> O; // List.foldl._at_.Lean.MacroScopesView.review.spec_0 def (TObject, TObject) : TObject
+        l_List_foldl___redArg(O, O, O) -> O; // List.foldl._redArg def (TObject, TObject, TObject) : TObject
+        l_List_get(O, O, O) -> O; // List.get def (Erased, @& TObject, TObject) : TObject
+        l_List_get___boxed(O, O, O) -> O; // List.get (boxed)
+        l_List_get___redArg(O, O) -> O; // List.get._redArg def (@& TObject, TObject) : TObject
+        l_List_get___redArg___boxed(O, O) -> O; // List.get._redArg (boxed)
+        l_List_hasDecEq(O, O, O, O) -> u8; // List.hasDecEq def (Erased, Object, TObject, TObject) : UInt8
+        l_List_hasDecEq___boxed(O, O, O, O) -> O; // List.hasDecEq (boxed)
+        l_List_hasDecEq___redArg(O, O, O) -> u8; // List.hasDecEq._redArg def (Object, TObject, TObject) : UInt8
+        l_List_hasDecEq___redArg___boxed(O, O, O) -> O; // List.hasDecEq._redArg (boxed)
+        l_List_instDecidableEqNil(O, O) -> u8; // List.instDecidableEqNil def (Erased, @& TObject) : UInt8
+        l_List_instDecidableEqNil___boxed(O, O) -> O; // List.instDecidableEqNil (boxed)
+        l_List_instDecidableEqNil___redArg(O) -> u8; // List.instDecidableEqNil._redArg def (@& TObject) : UInt8
+        l_List_instDecidableEqNil___redArg___boxed(O) -> O; // List.instDecidableEqNil._redArg (boxed)
+        l_List_instDecidableNilEq(O, O) -> u8; // List.instDecidableNilEq def (Erased, @& TObject) : UInt8
+        l_List_instDecidableNilEq___boxed(O, O) -> O; // List.instDecidableNilEq (boxed)
+        l_List_instDecidableNilEq___redArg(O) -> u8; // List.instDecidableNilEq._redArg def (@& TObject) : UInt8
+        l_List_instDecidableNilEq___redArg___boxed(O) -> O; // List.instDecidableNilEq._redArg (boxed)
+        l_List_length(O, O) -> O; // List.length def (Erased, @& TObject) : TObject
+        l_List_lengthTR(O, O) -> O; // List.lengthTR def (Erased, @& TObject) : TObject
+        l_List_lengthTRAux(O, O, O) -> O; // List.lengthTRAux def (Erased, @& TObject, TObject) : TObject
+        l_List_lengthTRAux___boxed(O, O, O) -> O; // List.lengthTRAux (boxed)
+        l_List_lengthTRAux___redArg(O, O) -> O; // List.lengthTRAux._redArg def (@& TObject, TObject) : TObject
+        l_List_lengthTRAux___redArg___boxed(O, O) -> O; // List.lengthTRAux._redArg (boxed)
+        l_List_lengthTR___boxed(O, O) -> O; // List.lengthTR (boxed)
+        l_List_lengthTR___redArg(O) -> O; // List.lengthTR._redArg def (@& TObject) : TObject
+        l_List_lengthTR___redArg___boxed(O) -> O; // List.lengthTR._redArg (boxed)
+        l_List_length___boxed(O, O) -> O; // List.length (boxed)
+        l_List_length___redArg(O) -> O; // List.length._redArg def (@& TObject) : TObject
+        l_List_length___redArg___boxed(O) -> O; // List.length._redArg (boxed)
+        l_List_map(O, O, O, O) -> O; // List.map def (Erased, Erased, TObject, TObject) : TObject
+        l_List_map___redArg(O, O) -> O; // List.map._redArg def (TObject, TObject) : TObject
+        l_List_nil_elim(O, O, O, O, O) -> O; // List.nil.elim def (Erased, Erased, TObject, Erased, TObject) : TObject
+        l_List_nil_elim___redArg(O, O) -> O; // List.nil.elim._redArg def (TObject, TObject) : TObject
+        l_List_set(O, O, O, O) -> O; // List.set def (Erased, TObject, @& TObject, TObject) : TObject
+        l_List_set___boxed(O, O, O, O) -> O; // List.set (boxed)
+        l_List_set___redArg(O, O, O) -> O; // List.set._redArg def (TObject, @& TObject, TObject) : TObject
+        l_List_set___redArg___boxed(O, O, O) -> O; // List.set._redArg (boxed)
+        l_List_toArray(O, O) -> O; // List.toArray def (Erased, TObject) : Object
+        l_List_toArray___redArg(O) -> O; // List.toArray._redArg def (TObject) : Object
+        l_List_toByteArray(O) -> O; // List.toByteArray def (@& TObject) : Object
+        l_List_toByteArray___boxed(O) -> O; // List.toByteArray (boxed)
+        l_List_toByteArray_loop(O, O) -> O; // List.toByteArray.loop def (@& TObject, Object) : Object
+        l_List_toByteArray_loop___boxed(O, O) -> O; // List.toByteArray.loop (boxed)
+        l_MonadExcept_instOrElse(O, O, O, O) -> O; // MonadExcept.instOrElse def (Erased, Erased, Object, Erased) : TObject
+        l_MonadExcept_instOrElse___redArg(O) -> O; // MonadExcept.instOrElse._redArg def (Object) : TObject
+        l_MonadExcept_ofExcept(O, O, O, O, O, O) -> O; // MonadExcept.ofExcept def (Erased, Erased, Erased, Object, Object, Object) : TObject
+        l_MonadExcept_ofExcept___redArg(O, O, O) -> O; // MonadExcept.ofExcept._redArg def (Object, Object, Object) : TObject
+        l_MonadExcept_orElse(O, O, O, O, O, O) -> O; // MonadExcept.orElse def (Erased, Erased, Object, Erased, TObject, TObject) : TObject
+        l_MonadExcept_orElse___redArg(O, O, O) -> O; // MonadExcept.orElse._redArg def (Object, TObject, TObject) : TObject
+        l_Nat_add___boxed(O, O) -> O; // Nat.add (boxed)
+        l_Nat_beq___boxed(O, O) -> O; // Nat.beq (boxed)
+        l_Nat_ble___boxed(O, O) -> O; // Nat.ble (boxed)
+        l_Nat_ctorElim(O, O, O, O, O) -> O; // Nat.ctorElim def (Erased, @& TObject, @& TObject, Erased, TObject) : TObject
+        l_Nat_ctorElim___boxed(O, O, O, O, O) -> O; // Nat.ctorElim (boxed)
+        l_Nat_ctorElim___redArg(O, O) -> O; // Nat.ctorElim._redArg def (@& TObject, TObject) : TObject
+        l_Nat_ctorElim___redArg___boxed(O, O) -> O; // Nat.ctorElim._redArg (boxed)
+        l_Nat_ctorIdx(O) -> O; // Nat.ctorIdx def (@& TObject) : TObject
+        l_Nat_ctorIdx___boxed(O) -> O; // Nat.ctorIdx (boxed)
+        l_Nat_decEq___boxed(O, O) -> O; // Nat.decEq (boxed)
+        l_Nat_decLe___boxed(O, O) -> O; // Nat.decLe (boxed)
+        l_Nat_decLt___boxed(O, O) -> O; // Nat.decLt (boxed)
+        l_Nat_div___boxed(O, O) -> O; // Nat.div (boxed)
+        l_Nat_div_go(O, O, O, O, O) -> O; // Nat.div.go def (@& TObject, Erased, @& TObject, @& TObject, Erased) : TObject
+        l_Nat_div_go___boxed(O, O, O, O, O) -> O; // Nat.div.go (boxed)
+        l_Nat_div_go___redArg(O, O, O) -> O; // Nat.div.go._redArg def (@& TObject, @& TObject, @& TObject) : TObject
+        l_Nat_div_go___redArg___boxed(O, O, O) -> O; // Nat.div.go._redArg (boxed)
+        l_Nat_mod___boxed(O, O) -> O; // Nat.mod (boxed)
+        l_Nat_mul___boxed(O, O) -> O; // Nat.mul (boxed)
+        l_Nat_pred___boxed(O) -> O; // Nat.pred (boxed)
+        l_Nat_sub___boxed(O, O) -> O; // Nat.sub (boxed)
+        l_Nat_succ_elim(O, O, O, O) -> O; // Nat.succ.elim def (Erased, @& TObject, Erased, TObject) : TObject
+        l_Nat_succ_elim___boxed(O, O, O, O) -> O; // Nat.succ.elim (boxed)
+        l_Nat_succ_elim___redArg(O, O) -> O; // Nat.succ.elim._redArg def (@& TObject, TObject) : TObject
+        l_Nat_succ_elim___redArg___boxed(O, O) -> O; // Nat.succ.elim._redArg (boxed)
+        l_Nat_zero_elim(O, O, O, O) -> O; // Nat.zero.elim def (Erased, @& TObject, Erased, TObject) : TObject
+        l_Nat_zero_elim___boxed(O, O, O, O) -> O; // Nat.zero.elim (boxed)
+        l_Nat_zero_elim___redArg(O, O) -> O; // Nat.zero.elim._redArg def (@& TObject, TObject) : TObject
+        l_Nat_zero_elim___redArg___boxed(O, O) -> O; // Nat.zero.elim._redArg (boxed)
+        l_Option_ctorElim(O, O, O, O, O, O) -> O; // Option.ctorElim def (Erased, Erased, @& TObject, TObject, Erased, TObject) : TObject
+        l_Option_ctorElim___boxed(O, O, O, O, O, O) -> O; // Option.ctorElim (boxed)
+        l_Option_ctorElim___redArg(O, O) -> O; // Option.ctorElim._redArg def (TObject, TObject) : TObject
+        l_Option_map(O, O, O, O) -> O; // Option.map def (Erased, Erased, TObject, TObject) : TObject
+        l_Option_map___redArg(O, O) -> O; // Option.map._redArg def (TObject, TObject) : TObject
+        l_Option_none_elim(O, O, O, O, O) -> O; // Option.none.elim def (Erased, Erased, TObject, Erased, TObject) : TObject
+        l_Option_none_elim___redArg(O, O) -> O; // Option.none.elim._redArg def (TObject, TObject) : TObject
+        l_Option_some_elim(O, O, O, O, O) -> O; // Option.some.elim def (Erased, Erased, TObject, Erased, TObject) : TObject
+        l_Option_some_elim___redArg(O, O) -> O; // Option.some.elim._redArg def (TObject, TObject) : TObject
+        l_Pi_instInhabited(O, O, O) -> O; // Pi.instInhabited def (Erased, Erased, TObject) : TObject
+        l_Pi_instInhabited___redArg(O) -> O; // Pi.instInhabited._redArg def (TObject) : TObject
+        l_Pi_instInhabited___redArg___lam__0(O, O) -> O; // Pi.instInhabited._redArg._lam_0 def (TObject, TObject) : TObject
+        l_Quot_liftOn(O, O, O, O, O, O) -> O; // Quot.liftOn def (Erased, Erased, Erased, TObject, TObject, Erased) : TObject
+        l_Quot_liftOn___redArg(O, O) -> O; // Quot.liftOn._redArg def (TObject, TObject) : TObject
+        l_ReaderT_adapt(O, O, O, O, O, O, O) -> O; // ReaderT.adapt def (Erased, Erased, Erased, Erased, TObject, TObject, @& TObject) : TObject
+        l_ReaderT_adapt___boxed(O, O, O, O, O, O, O) -> O; // ReaderT.adapt (boxed)
+        l_ReaderT_adapt___redArg(O, O, O) -> O; // ReaderT.adapt._redArg def (TObject, TObject, @& TObject) : TObject
+        l_ReaderT_adapt___redArg___boxed(O, O, O) -> O; // ReaderT.adapt._redArg (boxed)
+        l_ReaderT_bind(O, O, O, O, O, O, O, O) -> O; // ReaderT.bind def (Erased, Erased, Object, Erased, Erased, TObject, TObject, @& TObject) : TObject
+        l_ReaderT_bind___boxed(O, O, O, O, O, O, O, O) -> O; // ReaderT.bind (boxed)
+        l_ReaderT_bind___redArg(O, O, O, O) -> O; // ReaderT.bind._redArg def (Object, TObject, TObject, @& TObject) : TObject
+        l_ReaderT_bind___redArg___boxed(O, O, O, O) -> O; // ReaderT.bind._redArg (boxed)
+        l_ReaderT_instApplicativeOfMonad(O, O, O) -> O; // ReaderT.instApplicativeOfMonad def (Erased, Erased, Object) : Object
+        l_ReaderT_instApplicativeOfMonad___redArg(O) -> O; // ReaderT.instApplicativeOfMonad._redArg def (Object) : Object
+        l_ReaderT_instFunctorOfMonad(O, O, O) -> O; // ReaderT.instFunctorOfMonad def (Erased, Erased, Object) : Object
+        l_ReaderT_instMonad(O, O, O) -> O; // ReaderT.instMonad def (Erased, Erased, Object) : Object
+        l_ReaderT_instMonadExceptOf(O, O, O, O) -> O; // ReaderT.instMonadExceptOf def (Erased, Erased, Erased, Object) : Object
+        l_ReaderT_instMonadExceptOf___redArg(O) -> O; // ReaderT.instMonadExceptOf._redArg def (Object) : Object
+        l_ReaderT_instMonadFunctor(O, O) -> O; // ReaderT.instMonadFunctor def (Erased, Erased) : TObject
+        l_ReaderT_instMonadFunctor___redArg() -> O; // ReaderT.instMonadFunctor._redArg def (Void) : TObject
+        l_ReaderT_instMonadFunctor___redArg___boxed(O) -> O; // ReaderT.instMonadFunctor._redArg (boxed)
+        l_ReaderT_instMonadLift(O, O) -> O; // ReaderT.instMonadLift def (Erased, Erased) : TObject
+        l_ReaderT_instMonadLift___redArg() -> O; // ReaderT.instMonadLift._redArg def (Void) : TObject
+        l_ReaderT_instMonadLift___redArg___boxed(O) -> O; // ReaderT.instMonadLift._redArg (boxed)
+        l_ReaderT_instMonad___redArg(O) -> O; // ReaderT.instMonad._redArg def (Object) : Object
+        l_ReaderT_mk(O, O, O, O, O) -> O; // ReaderT.mk def (Erased, Erased, Erased, TObject, @& TObject) : TObject
+        l_ReaderT_mk___boxed(O, O, O, O, O) -> O; // ReaderT.mk (boxed)
+        l_ReaderT_mk___redArg(O, O) -> O; // ReaderT.mk._redArg def (TObject, @& TObject) : TObject
+        l_ReaderT_mk___redArg___boxed(O, O) -> O; // ReaderT.mk._redArg (boxed)
+        l_ReaderT_pure(O, O, O, O, O, O) -> O; // ReaderT.pure def (Erased, Erased, Object, Erased, TObject, @& TObject) : TObject
+        l_ReaderT_pure___boxed(O, O, O, O, O, O) -> O; // ReaderT.pure (boxed)
+        l_ReaderT_pure___redArg(O, O) -> O; // ReaderT.pure._redArg def (Object, TObject) : TObject
+        l_ReaderT_read(O, O, O, O) -> O; // ReaderT.read def (Erased, Erased, Object, @& TObject) : TObject
+        l_ReaderT_read___boxed(O, O, O, O) -> O; // ReaderT.read (boxed)
+        l_ReaderT_read___redArg(O, O) -> O; // ReaderT.read._redArg def (Object, @& TObject) : TObject
+        l_ReaderT_read___redArg___boxed(O, O) -> O; // ReaderT.read._redArg (boxed)
+        l_ReaderT_run(O, O, O, O, O) -> O; // ReaderT.run def (Erased, Erased, Erased, TObject, TObject) : TObject
+        l_ReaderT_run___redArg(O, O) -> O; // ReaderT.run._redArg def (TObject, TObject) : TObject
+        l_String_decEq___boxed(O, O) -> O; // String.decEq (boxed)
+        l_String_rawEndPos(O) -> O; // String.rawEndPos def (@& Object) : TObject
+        l_String_rawEndPos___boxed(O) -> O; // String.rawEndPos (boxed)
+        l_String_utf8ByteSize___boxed(O) -> O; // String.utf8ByteSize (boxed)
+        l_String_utf8EncodeChar(u32) -> O; // String.utf8EncodeChar def (UInt32) : TObject
+        l_String_utf8EncodeChar___boxed(O) -> O; // String.utf8EncodeChar (boxed)
+        l_UInt16_decEq___boxed(O, O) -> O; // UInt16.decEq (boxed)
+        l_UInt16_ofBitVec___boxed(O) -> O; // UInt16.ofBitVec (boxed)
+        l_UInt16_ofNatLT___boxed(O, O) -> O; // UInt16.ofNatLT (boxed)
+        l_UInt16_toBitVec___boxed(O) -> O; // UInt16.toBitVec (boxed)
+        l_UInt32_decEq___boxed(O, O) -> O; // UInt32.decEq (boxed)
+        l_UInt32_decLe___boxed(O, O) -> O; // UInt32.decLe (boxed)
+        l_UInt32_decLt___boxed(O, O) -> O; // UInt32.decLt (boxed)
+        l_UInt32_ofBitVec___boxed(O) -> O; // UInt32.ofBitVec (boxed)
+        l_UInt32_ofNatLT___boxed(O, O) -> O; // UInt32.ofNatLT (boxed)
+        l_UInt32_toBitVec___boxed(O) -> O; // UInt32.toBitVec (boxed)
+        l_UInt32_toNat___boxed(O) -> O; // UInt32.toNat (boxed)
+        l_UInt64_decEq___boxed(O, O) -> O; // UInt64.decEq (boxed)
+        l_UInt64_ofBitVec___boxed(O) -> O; // UInt64.ofBitVec (boxed)
+        l_UInt64_ofNatLT___boxed(O, O) -> O; // UInt64.ofNatLT (boxed)
+        l_UInt64_toBitVec___boxed(O) -> O; // UInt64.toBitVec (boxed)
+        l_UInt8_decEq___boxed(O, O) -> O; // UInt8.decEq (boxed)
+        l_UInt8_decLe___boxed(O, O) -> O; // UInt8.decLe (boxed)
+        l_UInt8_decLt___boxed(O, O) -> O; // UInt8.decLt (boxed)
+        l_UInt8_ofBitVec___boxed(O) -> O; // UInt8.ofBitVec (boxed)
+        l_UInt8_ofNatLT___boxed(O, O) -> O; // UInt8.ofNatLT (boxed)
+        l_UInt8_ofNat___boxed(O) -> O; // UInt8.ofNat (boxed)
+        l_UInt8_toBitVec___boxed(O) -> O; // UInt8.toBitVec (boxed)
+        l_USize_decEq___boxed(O, O) -> O; // USize.decEq (boxed)
+        l_USize_ofBitVec___boxed(O) -> O; // USize.ofBitVec (boxed)
+        l_USize_ofNatLT___boxed(O, O) -> O; // USize.ofNatLT (boxed)
+        l_USize_toBitVec___boxed(O) -> O; // USize.toBitVec (boxed)
+        l_decEq(O, O, O, O) -> u8; // decEq def (Erased, Object, TObject, TObject) : UInt8
+        l_decEq___boxed(O, O, O, O) -> O; // decEq (boxed)
+        l_decEq___redArg(O, O, O) -> u8; // decEq._redArg def (Object, TObject, TObject) : UInt8
+        l_decEq___redArg___boxed(O, O, O) -> O; // decEq._redArg (boxed)
+        l_getModify(O, O, O, O) -> O; // getModify def (Erased, Erased, Object, TObject) : TObject
+        l_getModify___redArg(O, O) -> O; // getModify._redArg def (Object, TObject) : TObject
+        l_getObjTagNat___boxed(O, O) -> O; // getObjTagNat (boxed)
+        l_getThe(O, O, O) -> O; // getThe def (Erased, Erased, @& Object) : TObject
+        l_getThe___boxed(O, O, O) -> O; // getThe (boxed)
+        l_getThe___redArg(O) -> O; // getThe._redArg def (@& Object) : TObject
+        l_getThe___redArg___boxed(O) -> O; // getThe._redArg (boxed)
+        l_id(O, O) -> O; // id def (Erased, @& TObject) : TObject
+        l_id___boxed(O, O) -> O; // id (boxed)
+        l_id___redArg(O) -> O; // id._redArg def (@& TObject) : TObject
+        l_id___redArg___boxed(O) -> O; // id._redArg (boxed)
+        l_inferInstance(O, O) -> O; // inferInstance def (Erased, @& TObject) : TObject
+        l_inferInstanceAs(O, O) -> O; // inferInstanceAs def (Erased, @& TObject) : TObject
+        l_inferInstanceAs___boxed(O, O) -> O; // inferInstanceAs (boxed)
+        l_inferInstanceAs___redArg(O) -> O; // inferInstanceAs._redArg def (@& TObject) : TObject
+        l_inferInstanceAs___redArg___boxed(O) -> O; // inferInstanceAs._redArg (boxed)
+        l_inferInstance___boxed(O, O) -> O; // inferInstance (boxed)
+        l_inferInstance___redArg(O) -> O; // inferInstance._redArg def (@& TObject) : TObject
+        l_inferInstance___redArg___boxed(O) -> O; // inferInstance._redArg (boxed)
+        l_instBEqOfDecidableEq(O, O) -> O; // instBEqOfDecidableEq def (Erased, Object) : Object
+        l_instBEqOfDecidableEq___redArg(O) -> O; // instBEqOfDecidableEq._redArg def (Object) : Object
+        l_instDecidableEqBitVec(O, O, O) -> u8; // instDecidableEqBitVec def (@& TObject, @& TObject, @& TObject) : UInt8
+        l_instDecidableEqBitVec___boxed(O, O, O) -> O; // instDecidableEqBitVec (boxed)
+        l_instDecidableEqBitVec___redArg(O, O) -> u8; // instDecidableEqBitVec._redArg def (@& TObject, @& TObject) : UInt8
+        l_instDecidableEqBitVec___redArg___boxed(O, O) -> O; // instDecidableEqBitVec._redArg (boxed)
+        l_instDecidableEqChar(u32, u32) -> u8; // instDecidableEqChar def (UInt32, UInt32) : UInt8
+        l_instDecidableEqChar___boxed(O, O) -> O; // instDecidableEqChar (boxed)
+        l_instDecidableEqFin(O, O, O) -> u8; // instDecidableEqFin def (@& TObject, @& TObject, @& TObject) : UInt8
+        l_instDecidableEqFin___boxed(O, O, O) -> O; // instDecidableEqFin (boxed)
+        l_instDecidableEqFin___redArg(O, O) -> u8; // instDecidableEqFin._redArg def (@& TObject, @& TObject) : UInt8
+        l_instDecidableEqFin___redArg___boxed(O, O) -> O; // instDecidableEqFin._redArg (boxed)
+        l_instDecidableEqList(O, O, O, O) -> u8; // instDecidableEqList def (Erased, Object, TObject, TObject) : UInt8
+        l_instDecidableEqList___boxed(O, O, O, O) -> O; // instDecidableEqList (boxed)
+        l_instDecidableEqList___redArg(O, O, O) -> u8; // instDecidableEqList._redArg def (Object, TObject, TObject) : UInt8
+        l_instDecidableEqList___redArg___boxed(O, O, O) -> O; // instDecidableEqList._redArg (boxed)
+        l_instDecidableEqRaw(O, O) -> u8; // instDecidableEqRaw def (@& TObject, @& TObject) : UInt8
+        l_instDecidableEqRaw___boxed(O, O) -> O; // instDecidableEqRaw (boxed)
+        l_instDecidableEqString(O, O) -> u8; // instDecidableEqString def (@& Object, @& Object) : UInt8
+        l_instDecidableEqString___boxed(O, O) -> O; // instDecidableEqString (boxed)
+        l_instDecidableEqUInt16(u16, u16) -> u8; // instDecidableEqUInt16 def (UInt16, UInt16) : UInt8
+        l_instDecidableEqUInt16___boxed(O, O) -> O; // instDecidableEqUInt16 (boxed)
+        l_instDecidableEqUInt32(u32, u32) -> u8; // instDecidableEqUInt32 def (UInt32, UInt32) : UInt8
+        l_instDecidableEqUInt32___boxed(O, O) -> O; // instDecidableEqUInt32 (boxed)
+        l_instDecidableEqUInt64(u64, u64) -> u8; // instDecidableEqUInt64 def (UInt64, UInt64) : UInt8
+        l_instDecidableEqUInt64___boxed(O, O) -> O; // instDecidableEqUInt64 (boxed)
+        l_instDecidableEqUInt8(u8, u8) -> u8; // instDecidableEqUInt8 def (UInt8, UInt8) : UInt8
+        l_instDecidableEqUInt8___boxed(O, O) -> O; // instDecidableEqUInt8 (boxed)
+        l_instDecidableEqUSize(usize, usize) -> u8; // instDecidableEqUSize def (USize, USize) : UInt8
+        l_instDecidableEqUSize___boxed(O, O) -> O; // instDecidableEqUSize (boxed)
+        l_instDecidableLeBitVec(O, O, O) -> u8; // instDecidableLeBitVec def (@& TObject, @& TObject, @& TObject) : UInt8
+        l_instDecidableLeBitVec___boxed(O, O, O) -> O; // instDecidableLeBitVec (boxed)
+        l_instDecidableLeBitVec___redArg(O, O) -> u8; // instDecidableLeBitVec._redArg def (@& TObject, @& TObject) : UInt8
+        l_instDecidableLeBitVec___redArg___boxed(O, O) -> O; // instDecidableLeBitVec._redArg (boxed)
+        l_instDecidableLtBitVec(O, O, O) -> u8; // instDecidableLtBitVec def (@& TObject, @& TObject, @& TObject) : UInt8
+        l_instDecidableLtBitVec___boxed(O, O, O) -> O; // instDecidableLtBitVec (boxed)
+        l_instDecidableLtBitVec___redArg(O, O) -> u8; // instDecidableLtBitVec._redArg def (@& TObject, @& TObject) : UInt8
+        l_instDecidableLtBitVec___redArg___boxed(O, O) -> O; // instDecidableLtBitVec._redArg (boxed)
+        l_instDecidableNot(O, u8) -> u8; // instDecidableNot def (Erased, UInt8) : UInt8
+        l_instDecidableNot___boxed(O, O) -> O; // instDecidableNot (boxed)
+        l_instDecidableNot___redArg(u8) -> u8; // instDecidableNot._redArg def (UInt8) : UInt8
+        l_instDecidableNot___redArg___boxed(O) -> O; // instDecidableNot._redArg (boxed)
+        l_instHAdd(O, O) -> O; // instHAdd def (Erased, TObject) : TObject
+        l_instHAdd___redArg(O) -> O; // instHAdd._redArg def (TObject) : TObject
+        l_instHAdd___redArg___lam__0(O, O, O) -> O; // instHAdd._redArg._lam_0 def (TObject, TObject, TObject) : TObject
+        l_instHAndOfAndOp(O, O) -> O; // instHAndOfAndOp def (Erased, TObject) : TObject
+        l_instHAndOfAndOp___redArg(O) -> O; // instHAndOfAndOp._redArg def (TObject) : TObject
+        l_instHAndThenOfAndThen(O, O) -> O; // instHAndThenOfAndThen def (Erased, TObject) : TObject
+        l_instHAndThenOfAndThen___redArg(O) -> O; // instHAndThenOfAndThen._redArg def (TObject) : TObject
+        l_instHAppendOfAppend(O, O) -> O; // instHAppendOfAppend def (Erased, TObject) : TObject
+        l_instHAppendOfAppend___redArg(O) -> O; // instHAppendOfAppend._redArg def (TObject) : TObject
+        l_instHDiv(O, O) -> O; // instHDiv def (Erased, TObject) : TObject
+        l_instHDiv___redArg(O) -> O; // instHDiv._redArg def (TObject) : TObject
+        l_instHMod(O, O) -> O; // instHMod def (Erased, TObject) : TObject
+        l_instHMod___redArg(O) -> O; // instHMod._redArg def (TObject) : TObject
+        l_instHMul(O, O) -> O; // instHMul def (Erased, TObject) : TObject
+        l_instHMul___redArg(O) -> O; // instHMul._redArg def (TObject) : TObject
+        l_instHOrElseOfOrElse(O, O) -> O; // instHOrElseOfOrElse def (Erased, TObject) : TObject
+        l_instHOrElseOfOrElse___redArg(O) -> O; // instHOrElseOfOrElse._redArg def (TObject) : TObject
+        l_instHOrOfOrOp(O, O) -> O; // instHOrOfOrOp def (Erased, TObject) : TObject
+        l_instHOrOfOrOp___redArg(O) -> O; // instHOrOfOrOp._redArg def (TObject) : TObject
+        l_instHPow(O, O, O) -> O; // instHPow def (Erased, Erased, TObject) : TObject
+        l_instHPow___redArg(O) -> O; // instHPow._redArg def (TObject) : TObject
+        l_instHSMul(O, O, O) -> O; // instHSMul def (Erased, Erased, @& TObject) : TObject
+        l_instHSMul___boxed(O, O, O) -> O; // instHSMul (boxed)
+        l_instHSMul___redArg(O) -> O; // instHSMul._redArg def (@& TObject) : TObject
+        l_instHSMul___redArg___boxed(O) -> O; // instHSMul._redArg (boxed)
+        l_instHShiftLeftOfShiftLeft(O, O) -> O; // instHShiftLeftOfShiftLeft def (Erased, TObject) : TObject
+        l_instHShiftLeftOfShiftLeft___redArg(O) -> O; // instHShiftLeftOfShiftLeft._redArg def (TObject) : TObject
+        l_instHShiftRightOfShiftRight(O, O) -> O; // instHShiftRightOfShiftRight def (Erased, TObject) : TObject
+        l_instHShiftRightOfShiftRight___redArg(O) -> O; // instHShiftRightOfShiftRight._redArg def (TObject) : TObject
+        l_instHSub(O, O) -> O; // instHSub def (Erased, TObject) : TObject
+        l_instHSub___redArg(O) -> O; // instHSub._redArg def (TObject) : TObject
+        l_instHXorOfXorOp(O, O) -> O; // instHXorOfXorOp def (Erased, TObject) : TObject
+        l_instHXorOfXorOp___redArg(O) -> O; // instHXorOfXorOp._redArg def (TObject) : TObject
+        l_instHashableSubtype(O, O, O) -> O; // instHashableSubtype def (Erased, Object, Erased) : Object
+        l_instHashableSubtype___redArg(O) -> O; // instHashableSubtype._redArg def (Object) : Object
+        l_instInhabitedExcept(O, O, O) -> O; // instInhabitedExcept def (Erased, Erased, TObject) : Object
+        l_instInhabitedExcept___redArg(O) -> O; // instInhabitedExcept._redArg def (TObject) : Object
+        l_instInhabitedForall(O, O, O) -> O; // instInhabitedForall def (Erased, Erased, TObject) : TObject
+        l_instInhabitedForallOfMonad(O, O, O) -> O; // instInhabitedForallOfMonad def (Erased, Erased, Object) : TObject
+        l_instInhabitedForallOfMonad___redArg(O) -> O; // instInhabitedForallOfMonad._redArg def (Object) : TObject
+        l_instInhabitedForall___redArg(O) -> O; // instInhabitedForall._redArg def (TObject) : TObject
+        l_instInhabitedForall___redArg___lam__0___boxed(O, O) -> O; // instInhabitedForall._redArg._lam_0 (boxed)
+        l_instInhabitedList(O) -> O; // instInhabitedList def (Erased) : TObject
+        l_instInhabitedList___redArg() -> O; // instInhabitedList._redArg def (Void) : TObject
+        l_instInhabitedList___redArg___boxed(O) -> O; // instInhabitedList._redArg (boxed)
+        l_instInhabitedOfMonad(O, O, O, O) -> O; // instInhabitedOfMonad def (Erased, Erased, Object, TObject) : TObject
+        l_instInhabitedOption(O) -> O; // instInhabitedOption def (Erased) : TObject
+        l_instInhabitedOption___redArg() -> O; // instInhabitedOption._redArg def (Void) : TObject
+        l_instInhabitedOption___redArg___boxed(O) -> O; // instInhabitedOption._redArg (boxed)
+        l_instInhabitedReaderT(O, O, O, O) -> O; // instInhabitedReaderT def (Erased, Erased, Erased, TObject) : TObject
+        l_instInhabitedReaderT___redArg(O) -> O; // instInhabitedReaderT._redArg def (TObject) : TObject
+        l_instInhabitedULift(O, O) -> O; // instInhabitedULift def (Erased, @& TObject) : TObject
+        l_instInhabitedULift___boxed(O, O) -> O; // instInhabitedULift (boxed)
+        l_instInhabitedULift___redArg(O) -> O; // instInhabitedULift._redArg def (@& TObject) : TObject
+        l_instInhabitedULift___redArg___boxed(O) -> O; // instInhabitedULift._redArg (boxed)
+        l_instLEBitVec(O) -> O; // instLEBitVec def (@& TObject) : Tagged
+        l_instLEBitVec___boxed(O) -> O; // instLEBitVec (boxed)
+        l_instLEBitVec___redArg() -> O; // instLEBitVec._redArg def (Void) : Tagged
+        l_instLEBitVec___redArg___boxed(O) -> O; // instLEBitVec._redArg (boxed)
+        l_instLEFin(O) -> O; // instLEFin def (@& TObject) : Tagged
+        l_instLEFin___boxed(O) -> O; // instLEFin (boxed)
+        l_instLEFin___redArg() -> O; // instLEFin._redArg def (Void) : Tagged
+        l_instLEFin___redArg___boxed(O) -> O; // instLEFin._redArg (boxed)
+        l_instLTBitVec(O) -> O; // instLTBitVec def (@& TObject) : Tagged
+        l_instLTBitVec___boxed(O) -> O; // instLTBitVec (boxed)
+        l_instLTBitVec___redArg() -> O; // instLTBitVec._redArg def (Void) : Tagged
+        l_instLTBitVec___redArg___boxed(O) -> O; // instLTBitVec._redArg (boxed)
+        l_instLTFin(O) -> O; // instLTFin def (@& TObject) : Tagged
+        l_instLTFin___boxed(O) -> O; // instLTFin (boxed)
+        l_instLTFin___redArg() -> O; // instLTFin._redArg def (Void) : Tagged
+        l_instLTFin___redArg___boxed(O) -> O; // instLTFin._redArg (boxed)
+        l_instMaxUInt32___lam__0___boxed(O, O) -> O; // instMaxUInt32._lam_0 (boxed)
+        l_instMinUInt32___lam__0___boxed(O, O) -> O; // instMinUInt32._lam_0 (boxed)
+        l_instMonadEvalOfMonadLift(O, O, O) -> O; // instMonadEvalOfMonadLift def (Erased, Erased, TObject) : TObject
+        l_instMonadEvalOfMonadLift___redArg(O) -> O; // instMonadEvalOfMonadLift._redArg def (TObject) : TObject
+        l_instMonadEvalT(O) -> O; // instMonadEvalT def (Erased) : TObject
+        l_instMonadEvalTOfMonadEval(O, O, O, O, O) -> O; // instMonadEvalTOfMonadEval def (Erased, Erased, Erased, TObject, TObject) : TObject
+        l_instMonadEvalTOfMonadEval___redArg(O, O) -> O; // instMonadEvalTOfMonadEval._redArg def (TObject, TObject) : TObject
+        l_instMonadEvalT___redArg() -> O; // instMonadEvalT._redArg def (Void) : TObject
+        l_instMonadEvalT___redArg___boxed(O) -> O; // instMonadEvalT._redArg (boxed)
+        l_instMonadExceptOfMonadExceptOf(O, O, O) -> O; // instMonadExceptOfMonadExceptOf def (Erased, Erased, Object) : Object
+        l_instMonadExceptOfMonadExceptOf___redArg(O) -> O; // instMonadExceptOfMonadExceptOf._redArg def (Object) : Object
+        l_instMonadFunctorTOfMonadFunctor(O, O, O, O, O) -> O; // instMonadFunctorTOfMonadFunctor def (Erased, Erased, Erased, TObject, TObject) : TObject
+        l_instMonadFunctorTOfMonadFunctor___redArg(O, O) -> O; // instMonadFunctorTOfMonadFunctor._redArg def (TObject, TObject) : TObject
+        l_instMonadLiftT(O) -> O; // instMonadLiftT def (Erased) : TObject
+        l_instMonadLiftTOfMonadLift(O, O, O, O, O) -> O; // instMonadLiftTOfMonadLift def (Erased, Erased, Erased, TObject, TObject) : TObject
+        l_instMonadLiftTOfMonadLift___redArg(O, O) -> O; // instMonadLiftTOfMonadLift._redArg def (TObject, TObject) : TObject
+        l_instMonadLiftT___redArg() -> O; // instMonadLiftT._redArg def (Void) : TObject
+        l_instMonadLiftT___redArg___boxed(O) -> O; // instMonadLiftT._redArg (boxed)
+        l_instMonadReaderOfMonadReaderOf(O, O, O) -> O; // instMonadReaderOfMonadReaderOf def (Erased, Erased, @& TObject) : TObject
+        l_instMonadReaderOfMonadReaderOf___boxed(O, O, O) -> O; // instMonadReaderOfMonadReaderOf (boxed)
+        l_instMonadReaderOfMonadReaderOf___redArg(O) -> O; // instMonadReaderOfMonadReaderOf._redArg def (@& TObject) : TObject
+        l_instMonadReaderOfMonadReaderOf___redArg___boxed(O) -> O; // instMonadReaderOfMonadReaderOf._redArg (boxed)
+        l_instMonadReaderOfOfMonadLift(O, O, O, O, O) -> O; // instMonadReaderOfOfMonadLift def (Erased, Erased, Erased, TObject, TObject) : TObject
+        l_instMonadReaderOfOfMonadLift___redArg(O, O) -> O; // instMonadReaderOfOfMonadLift._redArg def (TObject, TObject) : TObject
+        l_instMonadReaderOfReaderTOfMonad(O, O, O) -> O; // instMonadReaderOfReaderTOfMonad def (Erased, Erased, Object) : TObject
+        l_instMonadReaderOfReaderTOfMonad___redArg(O) -> O; // instMonadReaderOfReaderTOfMonad._redArg def (Object) : TObject
+        l_instMonadStateOfMonadStateOf(O, O, O) -> O; // instMonadStateOfMonadStateOf def (Erased, Erased, Object) : Object
+        l_instMonadStateOfOfMonadLift(O, O, O, O, O) -> O; // instMonadStateOfOfMonadLift def (Erased, Erased, Erased, TObject, Object) : Object
+        l_instMonadWithReaderOfMonadWithReaderOf(O, O, O) -> O; // instMonadWithReaderOfMonadWithReaderOf def (Erased, Erased, TObject) : TObject
+        l_instMonadWithReaderOfMonadWithReaderOf___redArg(O) -> O; // instMonadWithReaderOfMonadWithReaderOf._redArg def (TObject) : TObject
+        l_instMonadWithReaderOfOfMonadFunctor(O, O, O, O, O) -> O; // instMonadWithReaderOfOfMonadFunctor def (Erased, Erased, Erased, TObject, TObject) : TObject
+        l_instMonadWithReaderOfOfMonadFunctor___redArg(O, O) -> O; // instMonadWithReaderOfOfMonadFunctor._redArg def (TObject, TObject) : TObject
+        l_instMonadWithReaderOfReaderT(O, O) -> O; // instMonadWithReaderOfReaderT def (Erased, Erased) : TObject
+        l_instMonadWithReaderOfReaderT___redArg() -> O; // instMonadWithReaderOfReaderT._redArg def (Void) : TObject
+        l_instMonadWithReaderOfReaderT___redArg___boxed(O) -> O; // instMonadWithReaderOfReaderT._redArg (boxed)
+        l_instOfNatNat(O) -> O; // instOfNatNat def (@& TObject) : TObject
+        l_instOfNatNat___boxed(O) -> O; // instOfNatNat (boxed)
+        l_instPowNat(O, O) -> O; // instPowNat def (Erased, TObject) : TObject
+        l_instPowNat___redArg(O) -> O; // instPowNat._redArg def (TObject) : TObject
+        l_instPowNat___redArg___lam__0(O, O, O) -> O; // instPowNat._redArg._lam_0 def (TObject, TObject, TObject) : TObject
+        l_instPowOfHomogeneousPow(O, O) -> O; // instPowOfHomogeneousPow def (Erased, TObject) : TObject
+        l_instPowOfHomogeneousPow___redArg(O) -> O; // instPowOfHomogeneousPow._redArg def (TObject) : TObject
+        l_instSMulOfMul(O, O) -> O; // instSMulOfMul def (Erased, TObject) : TObject
+        l_instSMulOfMul___redArg(O) -> O; // instSMulOfMul._redArg def (TObject) : TObject
+        l_instSMulOfMul___redArg___lam__0(O, O, O) -> O; // instSMulOfMul._redArg._lam_0 def (TObject, TObject, TObject) : TObject
+        l_instTransEq(O, O, O) -> O; // instTransEq def (Erased, Erased, Erased) : TObject
+        l_instTransEq__1(O, O, O) -> O; // instTransEq_1 def (Erased, Erased, Erased) : TObject
+        l_instTransEq__1___redArg() -> O; // instTransEq_1._redArg def (Void) : TObject
+        l_instTransEq__1___redArg___boxed(O) -> O; // instTransEq_1._redArg (boxed)
+        l_instTransEq___redArg() -> O; // instTransEq._redArg def (Void) : TObject
+        l_instTransEq___redArg___boxed(O) -> O; // instTransEq._redArg (boxed)
+        l_isScalarObj___boxed(O, O) -> O; // isScalarObj (boxed)
+        l_liftM(O, O, O, O, O) -> O; // liftM def (Erased, Erased, TObject, Erased, TObject) : TObject
+        l_liftM___redArg(O, O) -> O; // liftM._redArg def (TObject, TObject) : TObject
+        l_maxOfLe(O, O, O) -> O; // maxOfLe def (Erased, Tagged, Object) : TObject
+        l_maxOfLe___redArg(O) -> O; // maxOfLe._redArg def (Object) : TObject
+        l_minOfLe(O, O, O) -> O; // minOfLe def (Erased, Tagged, Object) : TObject
+        l_minOfLe___redArg(O) -> O; // minOfLe._redArg def (Object) : TObject
+        l_mixHash___boxed(O, O) -> O; // mixHash (boxed)
+        l_modify(O, O, O, O) -> O; // modify def (Erased, Erased, Object, TObject) : TObject
+        l_modifyGetThe(O, O, O, O, O) -> O; // modifyGetThe def (Erased, Erased, Erased, Object, Object) : TObject
+        l_modifyGetThe___redArg(O, O) -> O; // modifyGetThe._redArg def (Object, Object) : TObject
+        l_modifyThe(O, O, O, O) -> O; // modifyThe def (Erased, Erased, Object, TObject) : TObject
+        l_modifyThe___redArg(O, O) -> O; // modifyThe._redArg def (Object, TObject) : TObject
+        l_modify___redArg(O, O) -> O; // modify._redArg def (Object, TObject) : TObject
+        l_monadFunctorRefl(O) -> O; // monadFunctorRefl def (Erased) : TObject
+        l_monadFunctorRefl___redArg() -> O; // monadFunctorRefl._redArg def (Void) : TObject
+        l_monadFunctorRefl___redArg___boxed(O) -> O; // monadFunctorRefl._redArg (boxed)
+        l_namedPattern(O, O, O, O) -> O; // namedPattern def (Erased, @& TObject, @& TObject, Erased) : TObject
+        l_namedPattern___boxed(O, O, O, O) -> O; // namedPattern (boxed)
+        l_namedPattern___redArg(O) -> O; // namedPattern._redArg def (@& TObject) : TObject
+        l_namedPattern___redArg___boxed(O) -> O; // namedPattern._redArg (boxed)
+        l_panic(O, O, O) -> O; // panic def (Erased, @& TObject, Object) : TObject
+        l_panic___at___00__private_Init_Prelude_0__Lean_assembleParts_spec__0(O) -> O; // panic._at_._private.Init.Prelude.0.Lean.assembleParts.spec_0 def (Object) : TObject
+        l_panic___boxed(O, O, O) -> O; // panic (boxed)
+        l_panic___redArg(O, O) -> O; // panic._redArg def (@& TObject, Object) : TObject
+        l_panic___redArg___boxed(O, O) -> O; // panic._redArg (boxed)
+        l_readThe(O, O, O) -> O; // readThe def (Erased, Erased, @& TObject) : TObject
+        l_readThe___boxed(O, O, O) -> O; // readThe (boxed)
+        l_readThe___redArg(O) -> O; // readThe._redArg def (@& TObject) : TObject
+        l_readThe___redArg___boxed(O) -> O; // readThe._redArg (boxed)
+        l_throwThe(O, O, O, O, O) -> O; // throwThe def (Erased, Erased, Object, Erased, TObject) : TObject
+        l_throwThe___redArg(O, O) -> O; // throwThe._redArg def (Object, TObject) : TObject
+        l_tryCatchThe(O, O, O, O, O, O) -> O; // tryCatchThe def (Erased, Erased, Object, Erased, TObject, TObject) : TObject
+        l_tryCatchThe___redArg(O, O, O) -> O; // tryCatchThe._redArg def (Object, TObject, TObject) : TObject
+        l_unsafeCast(O, O, O) -> O; // unsafeCast def (Erased, Erased, @& TObject) : TObject
+        l_unsafeCast___boxed(O, O, O) -> O; // unsafeCast (boxed)
+        l_unsafeCast___redArg(O) -> O; // unsafeCast._redArg def (@& TObject) : TObject
+        l_unsafeCast___redArg___boxed(O) -> O; // unsafeCast._redArg (boxed)
+        l_withTheReader(O, O, O, O, O, O) -> O; // withTheReader def (Erased, Erased, TObject, Erased, TObject, TObject) : TObject
+        l_withTheReader___redArg(O, O, O) -> O; // withTheReader._redArg def (TObject, TObject, TObject) : TObject
+    ];
+    extern_boxed [
+        l_Array_mk___boxed = lean_array_mk(void, O) -> O; // Array.mk (boxed, over its extern symbol)
+        l_Array_push___boxed = lean_array_push(void, O, O) -> O; // Array.push (boxed, over its extern symbol)
+        l_Array_toList___boxed = lean_array_to_list(void, O) -> O; // Array.toList (boxed, over its extern symbol)
+        l_ByteArray_data___boxed = lean_byte_array_data(O) -> O; // ByteArray.data (boxed, over its extern symbol)
+        l_ByteArray_mk___boxed = lean_byte_array_mk(O) -> O; // ByteArray.mk (boxed, over its extern symbol)
+        l_ByteArray_push___boxed = lean_byte_array_push(O, u8) -> O; // ByteArray.push (boxed, over its extern symbol)
+        l_Lean_Name_beq___boxed = lean_name_eq(O borrowed, O borrowed) -> u8; // Lean.Name.beq (boxed, over its extern symbol)
+        l_Nat_pow___boxed = lean_nat_pow(O borrowed, O borrowed) -> O; // Nat.pow (boxed, over its extern symbol)
+        l_String_hash___boxed = lean_string_hash(O borrowed) -> u64; // String.hash (boxed, over its extern symbol)
+        l_String_ofByteArray___boxed = lean_string_from_utf8_unchecked(O, void) -> O; // String.ofByteArray (boxed, over its extern symbol)
+        l_String_ofList___boxed = lean_string_mk(O) -> O; // String.ofList (boxed, over its extern symbol)
+        l_String_toByteArray___boxed = lean_string_to_utf8(O) -> O; // String.toByteArray (boxed, over its extern symbol)
+        l_System_Platform_getNumBits___boxed = lean_system_platform_nbits(O) -> O; // System.Platform.getNumBits (boxed, over its extern symbol)
+        l_panicCore___boxed = lean_panic_fn_borrowed(void, O borrowed, O) -> O; // panicCore (boxed, over its extern symbol)
+        l_sorryAx___boxed = lean_sorry(void, u8) -> O; // sorryAx (boxed, over its extern symbol)
+    ];
+    aliases [l_Lean_Macro_instInhabitedMethods, l_Lean_Macro_instInhabitedMethodsRef, l_Lean_Macro_instInhabitedMethods_default, l_Lean_Macro_instInhabitedState, l_Lean_Macro_instInhabitedState_default, l_Lean_Macro_instMonadQuotationMacroM, l_Lean_Macro_instMonadRefMacroM, l_Lean_Name_instBEq, l_Lean_PrettyPrinter_instMonadQuotationUnexpandM, l_Lean_instAppendName, l_Lean_instHashableName, l_Lean_instInhabitedMacroScopesView, l_Lean_instInhabitedParserDescr, l_Nat_instDiv, l_Nat_instMod, l_instAddNat, l_instHashableString, l_instInhabitedRaw__1, l_instMaxUInt32, l_instMinNat, l_instMinUInt32, l_instMulNat, l_instNatPowNat, l_instSubNat];
+    globals [l_ByteArray_empty, l_Lean_Macro_MethodsRefPointed, l_Lean_defaultMaxRecDepth, l_Lean_instInhabitedName, l_Lean_instInhabitedSourceInfo, l_Lean_instInhabitedSyntax, l_Lean_reservedMacroScope, l_UInt16_size, l_UInt32_size, l_UInt64_size, l_UInt8_size, l_USize_size, l_Unit_unit, l_instInhabitedNat, l_instInhabitedNonemptyType, l_instInhabitedRaw, l_instInhabitedSort, l_instLENat, l_instLEUInt32, l_instLEUInt8, l_instLTNat, l_instLTUInt32, l_instLTUInt8, l_Lean_Name_anonymous___override];
+    scalar_globals [l_instInhabitedBool: u8, l_instInhabitedBool_default: u8, l_instInhabitedUInt16: u16, l_instInhabitedUInt32: u32, l_instInhabitedUInt64: u64, l_instInhabitedUInt8: u8, l_instInhabitedUSize: usize];
+    global l_Lean_choiceKind = crate::core_data::init::prelude::choice_kind;
+    global l_Lean_nullKind = crate::core_data::init::prelude::null_kind;
+    global l_Lean_groupKind = crate::core_data::init::prelude::group_kind;
+    global l_Lean_identKind = crate::core_data::init::prelude::ident_kind;
+    global l_Lean_strLitKind = crate::core_data::init::prelude::str_lit_kind;
+    global l_Lean_charLitKind = crate::core_data::init::prelude::char_lit_kind;
+    global l_Lean_numLitKind = crate::core_data::init::prelude::num_lit_kind;
+    global l_Lean_hexnumKind = crate::core_data::init::prelude::hexnum_kind;
+    global l_Lean_scientificLitKind = crate::core_data::init::prelude::scientific_lit_kind;
+    global l_Lean_nameLitKind = crate::core_data::init::prelude::name_lit_kind;
+    global l_Lean_fieldIdxKind = crate::core_data::init::prelude::field_idx_kind;
+    global l_Lean_hygieneInfoKind = crate::core_data::init::prelude::hygiene_info_kind;
+    global l_Lean_interpolatedStrLitKind = crate::core_data::init::prelude::interpolated_str_lit_kind;
+    global l_Lean_interpolatedStrKind = crate::core_data::init::prelude::interpolated_str_kind;
+    global l_Lean_maxRecDepthErrorMessage = crate::core_data::init::prelude::max_rec_depth_error_message;
+    global l_Lean_firstFrontendMacroScope = crate::core_data::init::prelude::first_frontend_macro_scope;
+    global l_System_Platform_numBits = crate::core_data::init::prelude::system_platform_num_bits;
+    port "instDecidableEqNat" = crate::core_data::init::prelude::inst_decidable_eq_nat {
+        fn l_instDecidableEqNat(x0: &lean_obj::Nat, x1: &lean_obj::Nat) -> bool;
+        boxed l_instDecidableEqNat___boxed;
+    }
+    port "BitVec.ofNat" = crate::core_data::init::prelude::bit_vec_of_nat {
+        fn l_BitVec_ofNat(x0: &lean_obj::Nat, x1: &lean_obj::Nat) -> lean_types::init::prelude::BitVec;
+        boxed l_BitVec_ofNat___boxed;
+    }
+    port "Char.ofNat" = crate::core_data::init::prelude::char_of_nat {
+        fn l_Char_ofNat(x0: &lean_obj::Nat) -> char;
+        boxed l_Char_ofNat___boxed;
+    }
+    port "Char.utf8Size" = crate::core_data::init::prelude::char_utf8_size {
+        fn l_Char_utf8Size(x0: char) -> lean_obj::Nat;
+        boxed l_Char_utf8Size___boxed;
+    }
+    port "Substring.Raw.bsize" = crate::core_data::init::prelude::substring_raw_bsize {
+        fn l_Substring_Raw_bsize(x0: &lean_types::init::prelude::SubstringRaw) -> lean_obj::Nat;
+        boxed l_Substring_Raw_bsize___boxed;
+    }
+    port "String.toRawSubstring" = crate::core_data::init::prelude::string_to_raw_substring {
+        fn l_String_toRawSubstring(x0: lean_obj::LString) -> lean_types::init::prelude::SubstringRaw;
+    }
+    port "String.toRawSubstring'" = crate::core_data::init::prelude::string_to_raw_substring_prime {
+        fn l_String_toRawSubstring_x27(x0: lean_obj::LString) -> lean_types::init::prelude::SubstringRaw;
+    }
+    port "Lean.Name.mkStr" = crate::core_data::init::prelude::name_mk_str {
+        fn lean_name_mk_string(x0: lean_types::init::prelude::Name, x1: lean_obj::LString) -> lean_types::init::prelude::Name;
+    }
+    port "Lean.Name.mkNum" = crate::core_data::init::prelude::name_mk_num {
+        fn lean_name_mk_numeral(x0: lean_types::init::prelude::Name, x1: lean_obj::Nat) -> lean_types::init::prelude::Name;
+    }
+    port "Lean.Name.mkSimple" = crate::core_data::init::prelude::name_mk_simple {
+        fn l_Lean_Name_mkSimple(x0: lean_obj::LString) -> lean_types::init::prelude::Name;
+    }
+    port "Lean.Name.mkStr1" = crate::core_data::init::prelude::name_mk_str1 {
+        fn l_Lean_Name_mkStr1(x0: lean_obj::LString) -> lean_types::init::prelude::Name;
+    }
+    port "Lean.Name.mkStr2" = crate::core_data::init::prelude::name_mk_str2 {
+        fn l_Lean_Name_mkStr2(x0: lean_obj::LString, x1: lean_obj::LString) -> lean_types::init::prelude::Name;
+    }
+    port "Lean.Name.mkStr3" = crate::core_data::init::prelude::name_mk_str3 {
+        fn l_Lean_Name_mkStr3(x0: lean_obj::LString, x1: lean_obj::LString, x2: lean_obj::LString) -> lean_types::init::prelude::Name;
+    }
+    port "Lean.Name.mkStr4" = crate::core_data::init::prelude::name_mk_str4 {
+        fn l_Lean_Name_mkStr4(x0: lean_obj::LString, x1: lean_obj::LString, x2: lean_obj::LString, x3: lean_obj::LString) -> lean_types::init::prelude::Name;
+    }
+    port "Lean.Name.appendCore" = crate::core_data::init::prelude::name_append_core {
+        fn l_Lean_Name_appendCore(x0: &lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name;
+        boxed l_Lean_Name_appendCore___boxed;
+    }
+    port "Lean.Name.hasMacroScopes" = crate::core_data::init::prelude::name_has_macro_scopes {
+        fn l_Lean_Name_hasMacroScopes(x0: &lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_Name_hasMacroScopes___boxed;
+    }
+    port "Lean.Name.eraseMacroScopes" = crate::core_data::init::prelude::name_erase_macro_scopes {
+        fn l_Lean_Name_eraseMacroScopes(x0: &lean_types::init::prelude::Name) -> lean_types::init::prelude::Name;
+        boxed l_Lean_Name_eraseMacroScopes___boxed;
+    }
+    port "Lean.Name.simpMacroScopes" = crate::core_data::init::prelude::name_simp_macro_scopes {
+        fn l_Lean_Name_simpMacroScopes(x0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name;
+    }
+    port "Lean.extractMacroScopes" = crate::core_data::init::prelude::extract_macro_scopes {
+        fn l_Lean_extractMacroScopes(x0: lean_types::init::prelude::Name) -> lean_types::init::prelude::MacroScopesView;
+    }
+    port "Lean.MacroScopesView.review" = crate::core_data::init::prelude::macro_scopes_view_review {
+        fn l_Lean_MacroScopesView_review(x0: lean_types::init::prelude::MacroScopesView) -> lean_types::init::prelude::Name;
+    }
+    port "Lean.addMacroScope" = crate::core_data::init::prelude::add_macro_scope {
+        fn l_Lean_addMacroScope(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: lean_obj::Nat) -> lean_types::init::prelude::Name;
+    }
+    port "Lean.Name.append" = crate::core_data::init::prelude::name_append {
+        fn l_Lean_Name_append(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name;
+    }
+    port "Lean.SourceInfo.getPos?" = crate::core_data::init::prelude::source_info_get_pos_q {
+        fn l_Lean_SourceInfo_getPos_x3f(x0: &lean_types::init::prelude::SourceInfo, x1: bool) -> lean_types::Option<lean_types::init::prelude::PosRaw>;
+        boxed l_Lean_SourceInfo_getPos_x3f___boxed;
+    }
+    port "Lean.SourceInfo.getTailPos?" = crate::core_data::init::prelude::source_info_get_tail_pos_q {
+        fn l_Lean_SourceInfo_getTailPos_x3f(x0: &lean_types::init::prelude::SourceInfo, x1: bool) -> lean_types::Option<lean_types::init::prelude::PosRaw>;
+        boxed l_Lean_SourceInfo_getTailPos_x3f___boxed;
+    }
+    port "Lean.Syntax.node1" = crate::core_data::init::prelude::syntax_node1 {
+        fn l_Lean_Syntax_node1(x0: lean_types::init::prelude::SourceInfo, x1: lean_types::init::prelude::Name, x2: lean_types::init::prelude::Syntax) -> lean_types::init::prelude::Syntax;
+    }
+    port "Lean.Syntax.node2" = crate::core_data::init::prelude::syntax_node2 {
+        fn l_Lean_Syntax_node2(x0: lean_types::init::prelude::SourceInfo, x1: lean_types::init::prelude::Name, x2: lean_types::init::prelude::Syntax, x3: lean_types::init::prelude::Syntax) -> lean_types::init::prelude::Syntax;
+    }
+    port "Lean.Syntax.node3" = crate::core_data::init::prelude::syntax_node3 {
+        fn l_Lean_Syntax_node3(x0: lean_types::init::prelude::SourceInfo, x1: lean_types::init::prelude::Name, x2: lean_types::init::prelude::Syntax, x3: lean_types::init::prelude::Syntax, x4: lean_types::init::prelude::Syntax) -> lean_types::init::prelude::Syntax;
+    }
+    port "Lean.Syntax.node4" = crate::core_data::init::prelude::syntax_node4 {
+        fn l_Lean_Syntax_node4(x0: lean_types::init::prelude::SourceInfo, x1: lean_types::init::prelude::Name, x2: lean_types::init::prelude::Syntax, x3: lean_types::init::prelude::Syntax, x4: lean_types::init::prelude::Syntax, x5: lean_types::init::prelude::Syntax) -> lean_types::init::prelude::Syntax;
+    }
+    port "Lean.Syntax.node5" = crate::core_data::init::prelude::syntax_node5 {
+        fn l_Lean_Syntax_node5(x0: lean_types::init::prelude::SourceInfo, x1: lean_types::init::prelude::Name, x2: lean_types::init::prelude::Syntax, x3: lean_types::init::prelude::Syntax, x4: lean_types::init::prelude::Syntax, x5: lean_types::init::prelude::Syntax, x6: lean_types::init::prelude::Syntax) -> lean_types::init::prelude::Syntax;
+    }
+    port "Lean.Syntax.node6" = crate::core_data::init::prelude::syntax_node6 {
+        fn l_Lean_Syntax_node6(x0: lean_types::init::prelude::SourceInfo, x1: lean_types::init::prelude::Name, x2: lean_types::init::prelude::Syntax, x3: lean_types::init::prelude::Syntax, x4: lean_types::init::prelude::Syntax, x5: lean_types::init::prelude::Syntax, x6: lean_types::init::prelude::Syntax, x7: lean_types::init::prelude::Syntax) -> lean_types::init::prelude::Syntax;
+    }
+    port "Lean.Syntax.node7" = crate::core_data::init::prelude::syntax_node7 {
+        fn l_Lean_Syntax_node7(x0: lean_types::init::prelude::SourceInfo, x1: lean_types::init::prelude::Name, x2: lean_types::init::prelude::Syntax, x3: lean_types::init::prelude::Syntax, x4: lean_types::init::prelude::Syntax, x5: lean_types::init::prelude::Syntax, x6: lean_types::init::prelude::Syntax, x7: lean_types::init::prelude::Syntax, x8: lean_types::init::prelude::Syntax) -> lean_types::init::prelude::Syntax;
+    }
+    port "Lean.mkNode" = crate::core_data::init::prelude::mk_node {
+        fn l_Lean_mkNode(x0: lean_types::init::prelude::Name, x1: lean_obj::LArray<lean_types::init::prelude::Syntax>) -> lean_types::init::prelude::TSyntax;
+    }
+    port "Lean.mkNullNode" = crate::core_data::init::prelude::mk_null_node {
+        fn l_Lean_mkNullNode(x0: lean_obj::LArray<lean_types::init::prelude::Syntax>) -> lean_types::init::prelude::Syntax;
+    }
+    port "Lean.Syntax.getKind" = crate::core_data::init::prelude::syntax_get_kind {
+        fn l_Lean_Syntax_getKind(x0: lean_types::init::prelude::Syntax) -> lean_types::init::prelude::Name;
+    }
+    port "Lean.Syntax.setKind" = crate::core_data::init::prelude::syntax_set_kind {
+        fn l_Lean_Syntax_setKind(x0: lean_types::init::prelude::Syntax, x1: lean_types::init::prelude::Name) -> lean_types::init::prelude::Syntax;
+    }
+    port "Lean.Syntax.isOfKind" = crate::core_data::init::prelude::syntax_is_of_kind {
+        fn l_Lean_Syntax_isOfKind(x0: lean_types::init::prelude::Syntax, x1: &lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_Syntax_isOfKind___boxed;
+    }
+    port "Lean.Syntax.getArg" = crate::core_data::init::prelude::syntax_get_arg {
+        fn l_Lean_Syntax_getArg(x0: &lean_types::init::prelude::Syntax, x1: &lean_obj::Nat) -> lean_types::init::prelude::Syntax;
+        boxed l_Lean_Syntax_getArg___boxed;
+    }
+    port "Lean.Syntax.getArgs" = crate::core_data::init::prelude::syntax_get_args {
+        fn l_Lean_Syntax_getArgs(x0: &lean_types::init::prelude::Syntax) -> lean_obj::LArray<lean_types::init::prelude::Syntax>;
+        boxed l_Lean_Syntax_getArgs___boxed;
+    }
+    port "Lean.Syntax.getNumArgs" = crate::core_data::init::prelude::syntax_get_num_args {
+        fn l_Lean_Syntax_getNumArgs(x0: &lean_types::init::prelude::Syntax) -> lean_obj::Nat;
+        boxed l_Lean_Syntax_getNumArgs___boxed;
+    }
+    port "Lean.Syntax.getOptional?" = crate::core_data::init::prelude::syntax_get_optional_q {
+        fn l_Lean_Syntax_getOptional_x3f(x0: &lean_types::init::prelude::Syntax) -> lean_types::Option<lean_types::init::prelude::Syntax>;
+        boxed l_Lean_Syntax_getOptional_x3f___boxed;
+    }
+    port "Lean.Syntax.isMissing" = crate::core_data::init::prelude::syntax_is_missing {
+        fn l_Lean_Syntax_isMissing(x0: &lean_types::init::prelude::Syntax) -> bool;
+        boxed l_Lean_Syntax_isMissing___boxed;
+    }
+    port "Lean.Syntax.isIdent" = crate::core_data::init::prelude::syntax_is_ident {
+        fn l_Lean_Syntax_isIdent(x0: &lean_types::init::prelude::Syntax) -> bool;
+        boxed l_Lean_Syntax_isIdent___boxed;
+    }
+    port "Lean.Syntax.getId" = crate::core_data::init::prelude::syntax_get_id {
+        fn l_Lean_Syntax_getId(x0: &lean_types::init::prelude::Syntax) -> lean_types::init::prelude::Name;
+        boxed l_Lean_Syntax_getId___boxed;
+    }
+    port "Lean.Syntax.getInfo?" = crate::core_data::init::prelude::syntax_get_info_q {
+        fn l_Lean_Syntax_getInfo_x3f(x0: &lean_types::init::prelude::Syntax) -> lean_types::Option<lean_types::init::prelude::SourceInfo>;
+        boxed l_Lean_Syntax_getInfo_x3f___boxed;
+    }
+    port "Lean.Syntax.getHeadInfo?" = crate::core_data::init::prelude::syntax_get_head_info_q {
+        fn l_Lean_Syntax_getHeadInfo_x3f(x0: &lean_types::init::prelude::Syntax) -> lean_types::Option<lean_types::init::prelude::SourceInfo>;
+        boxed l_Lean_Syntax_getHeadInfo_x3f___boxed;
+    }
+    port "Lean.Syntax.getHeadInfo" = crate::core_data::init::prelude::syntax_get_head_info {
+        fn l_Lean_Syntax_getHeadInfo(x0: &lean_types::init::prelude::Syntax) -> lean_types::init::prelude::SourceInfo;
+        boxed l_Lean_Syntax_getHeadInfo___boxed;
+    }
+    port "Lean.Syntax.getPos?" = crate::core_data::init::prelude::syntax_get_pos_q {
+        fn l_Lean_Syntax_getPos_x3f(x0: &lean_types::init::prelude::Syntax, x1: bool) -> lean_types::Option<lean_types::init::prelude::PosRaw>;
+        boxed l_Lean_Syntax_getPos_x3f___boxed;
+    }
+    port "Lean.Syntax.getTailPos?" = crate::core_data::init::prelude::syntax_get_tail_pos_q {
+        fn l_Lean_Syntax_getTailPos_x3f(x0: &lean_types::init::prelude::Syntax, x1: bool) -> lean_types::Option<lean_types::init::prelude::PosRaw>;
+        boxed l_Lean_Syntax_getTailPos_x3f___boxed;
+    }
+    port "Lean.SourceInfo.fromRef" = crate::core_data::init::prelude::source_info_from_ref {
+        fn l_Lean_SourceInfo_fromRef(x0: &lean_types::init::prelude::Syntax, x1: bool) -> lean_types::init::prelude::SourceInfo;
+        boxed l_Lean_SourceInfo_fromRef___boxed;
+    }
+    port "Lean.mkAtom" = crate::core_data::init::prelude::mk_atom {
+        fn l_Lean_mkAtom(x0: lean_obj::LString) -> lean_types::init::prelude::Syntax;
+    }
+    port "Lean.mkAtomFrom" = crate::core_data::init::prelude::mk_atom_from {
+        fn l_Lean_mkAtomFrom(x0: &lean_types::init::prelude::Syntax, x1: lean_obj::LString, x2: bool) -> lean_types::init::prelude::Syntax;
+        boxed l_Lean_mkAtomFrom___boxed;
+    }
+    port "Lean.replaceRef" = crate::core_data::init::prelude::replace_ref {
+        fn l_Lean_replaceRef(x0: &lean_types::init::prelude::Syntax, x1: &lean_types::init::prelude::Syntax) -> lean_types::init::prelude::Syntax;
+        boxed l_Lean_replaceRef___boxed;
+    }
+    port "Lean.Syntax.matchesNull" = crate::core_data::init::prelude::syntax_matches_null {
+        fn l_Lean_Syntax_matchesNull(x0: lean_types::init::prelude::Syntax, x1: &lean_obj::Nat) -> bool;
+        boxed l_Lean_Syntax_matchesNull___boxed;
+    }
+    port "Lean.Syntax.matchesIdent" = crate::core_data::init::prelude::syntax_matches_ident {
+        fn l_Lean_Syntax_matchesIdent(x0: &lean_types::init::prelude::Syntax, x1: &lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_Syntax_matchesIdent___boxed;
+    }
+    port "ReaderT.instMonadFunctor._redArg._lam_0" = crate::gen_constants::d_l_readert_instmonadfunctor_redarg_lam_0 {
+        fn l_ReaderT_instMonadFunctor___redArg___lam__0(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Macro.throwUnsupported._redArg" = crate::gen_constants::d_l_lean_macro_throwunsupported_redarg {
+        fn l_Lean_Macro_throwUnsupported___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "instBEqOfDecidableEq._redArg._lam_0" = crate::gen_constants::d_l_instbeqofdecidableeq_redarg_lam_0 {
+        fn l_instBEqOfDecidableEq___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> u8;
+        boxed l_instBEqOfDecidableEq___redArg___lam__0___boxed;
+    }
+    port "ReaderT.instFunctorOfMonad._redArg._lam_1" = crate::gen_constants::d_l_readert_instfunctorofmonad_redarg_lam_1 {
+        fn l_ReaderT_instFunctorOfMonad___redArg___lam__1(x0: lean_obj::Obj, x1: _ O, x2: _ O, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "ReaderT.instApplicativeOfMonad._redArg._lam_3" = crate::gen_constants::d_l_readert_instapplicativeofmonad_redarg_lam_3 {
+        fn l_ReaderT_instApplicativeOfMonad___redArg___lam__3(x0: lean_obj::Obj, x1: _ O, x2: _ O, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "ReaderT.instApplicativeOfMonad._redArg._lam_0" = crate::gen_constants::d_l_readert_instapplicativeofmonad_redarg_lam_0 {
+        fn l_ReaderT_instApplicativeOfMonad___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "ReaderT.instMonadLift._redArg._lam_0" = crate::gen_constants::d_l_readert_instmonadlift_redarg_lam_0 {
+        fn l_ReaderT_instMonadLift___redArg___lam__0(x0: _ O, x1: &lean_obj::Obj, x2: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_ReaderT_instMonadLift___redArg___lam__0___boxed;
+    }
+    port "instMonadLiftT._redArg._lam_0" = crate::gen_constants::d_l_instmonadliftt_redarg_lam_0 {
+        fn l_instMonadLiftT___redArg___lam__0(x0: _ O, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_instMonadLiftT___redArg___lam__0___boxed;
+    }
+    port "instMonadStateOfOfMonadLift._redArg" = crate::gen_constants::d_l_instmonadstateofofmonadlift_redarg {
+        fn l_instMonadStateOfOfMonadLift___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "instMonadStateOfOfMonadLift._redArg._lam_1" = crate::gen_constants::d_l_instmonadstateofofmonadlift_redarg_lam_1 {
+        fn l_instMonadStateOfOfMonadLift___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "instMonadStateOfOfMonadLift._redArg._lam_0" = crate::gen_constants::d_l_instmonadstateofofmonadlift_redarg_lam_0 {
+        fn l_instMonadStateOfOfMonadLift___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "EStateM.instMonad._redArg._lam_2" = crate::gen_constants::d_l_estatem_instmonad_redarg_lam_2 {
+        fn l_EStateM_instMonad___redArg___lam__2(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "ReaderT.instApplicativeOfMonad._redArg._lam_1" = crate::gen_constants::d_l_readert_instapplicativeofmonad_redarg_lam_1 {
+        fn l_ReaderT_instApplicativeOfMonad___redArg___lam__1(x0: lean_obj::Obj, x1: _ O, x2: _ O, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "instInhabitedOfMonad._redArg" = crate::gen_constants::d_l_instinhabitedofmonad_redarg {
+        fn l_instInhabitedOfMonad___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "EStateM.instMonad._redArg._lam_0" = crate::gen_constants::d_l_estatem_instmonad_redarg_lam_0 {
+        fn l_EStateM_instMonad___redArg___lam__0(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "ReaderT.instMonadExceptOf._redArg._lam_0" = crate::gen_constants::d_l_readert_instmonadexceptof_redarg_lam_0 {
+        fn l_ReaderT_instMonadExceptOf___redArg___lam__0(x0: lean_obj::Obj, x1: _ O, x2: lean_obj::Obj, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_ReaderT_instMonadExceptOf___redArg___lam__0___boxed;
+    }
+    port "Lean.Macro.throwError._redArg" = crate::gen_constants::d_l_lean_macro_throwerror_redarg {
+        fn l_Lean_Macro_throwError___redArg(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Macro_throwError___redArg___boxed;
+    }
+    port "ReaderT.instFunctorOfMonad._redArg" = crate::gen_constants::d_l_readert_instfunctorofmonad_redarg {
+        fn l_ReaderT_instFunctorOfMonad___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "ReaderT.instFunctorOfMonad._redArg._lam_0" = crate::gen_constants::d_l_readert_instfunctorofmonad_redarg_lam_0 {
+        fn l_ReaderT_instFunctorOfMonad___redArg___lam__0(x0: lean_obj::Obj, x1: _ O, x2: _ O, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "ReaderT.instMonadExceptOf._redArg._lam_2" = crate::gen_constants::d_l_readert_instmonadexceptof_redarg_lam_2 {
+        fn l_ReaderT_instMonadExceptOf___redArg___lam__2(x0: lean_obj::Obj, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "ReaderT.instMonadExceptOf._redArg._lam_1" = crate::gen_constants::d_l_readert_instmonadexceptof_redarg_lam_1 {
+        fn l_ReaderT_instMonadExceptOf___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "instMonadStateOfMonadStateOf._redArg" = crate::gen_constants::d_l_instmonadstateofmonadstateof_redarg {
+        fn l_instMonadStateOfMonadStateOf___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "instMonadStateOfMonadStateOf._redArg._lam_0" = crate::gen_constants::d_l_instmonadstateofmonadstateof_redarg_lam_0 {
+        fn l_instMonadStateOfMonadStateOf___redArg___lam__0(x0: lean_obj::Obj, x1: _ O, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "ReaderT.instApplicativeOfMonad._redArg._lam_4" = crate::gen_constants::d_l_readert_instapplicativeofmonad_redarg_lam_4 {
+        fn l_ReaderT_instApplicativeOfMonad___redArg___lam__4(x0: lean_obj::Obj, x1: _ O, x2: _ O, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "ReaderT.instApplicativeOfMonad._redArg._lam_2" = crate::gen_constants::d_l_readert_instapplicativeofmonad_redarg_lam_2 {
+        fn l_ReaderT_instApplicativeOfMonad___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "EStateM.instMonad._redArg._lam_1" = crate::gen_constants::d_l_estatem_instmonad_redarg_lam_1 {
+        fn l_EStateM_instMonad___redArg___lam__1(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Macro.throwErrorAt._redArg" = crate::gen_constants::d_l_lean_macro_throwerrorat_redarg {
+        fn l_Lean_Macro_throwErrorAt___redArg(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Macro_throwErrorAt___redArg___boxed;
+    }
+    port "instMonadLiftTOfMonadLift._redArg._lam_0" = crate::gen_constants::d_l_instmonadlifttofmonadlift_redarg_lam_0 {
+        fn l_instMonadLiftTOfMonadLift___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+}
+
+lean_obj::export! {
     module init_sharecommon = "Init.ShareCommon";
     initializers runtime_initialize_Init_ShareCommon, meta_initialize_Init_ShareCommon, initialize_Init_ShareCommon;
     imports [
@@ -4669,6 +6476,29 @@ lean_obj::export! {
         fn l_ShareCommon_mkStateImpl(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
     global l_ShareCommon_StateFactoryPointed = crate::gen_constants::c_l_sharecommon_statefactorypointed;
+}
+
+lean_obj::export! {
+    module init_syntax = "Init.Syntax";
+    initializers runtime_initialize_Init_Syntax, meta_initialize_Init_Syntax, initialize_Init_Syntax;
+    imports [
+        Init_Prelude: runtime_initialize_Init_Prelude, initialize_Init_Prelude;
+        Init_Data_Array_Set: runtime_initialize_Init_Data_Array_Set, initialize_Init_Data_Array_Set;
+    ];
+    phases runtime [runtime_initialize_Init_Prelude, runtime_initialize_Init_Data_Array_Set] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    port "Lean.Syntax.setArgs" = crate::core_data::init::syntax::syntax_set_args {
+        fn l_Lean_Syntax_setArgs(x0: lean_types::init::prelude::Syntax, x1: lean_obj::LArray<lean_types::init::prelude::Syntax>) -> lean_types::init::prelude::Syntax;
+    }
+    port "Lean.Syntax.setArg" = crate::core_data::init::syntax::syntax_set_arg {
+        fn l_Lean_Syntax_setArg(x0: lean_types::init::prelude::Syntax, x1: &lean_obj::Nat, x2: lean_types::init::prelude::Syntax) -> lean_types::init::prelude::Syntax;
+        boxed l_Lean_Syntax_setArg___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -8130,6 +9960,11 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending init_data_list_basicaux_pending;
+    global l_List_tacticSizeOf__list__dec = crate::gen_constants::c_l_list_tacticsizeof_list_dec;
+}
+
+lean_obj::export! {
     pending init_data_nat_basic_pending;
     global l_Nat_instMax = crate::gen_constants::c_l_nat_instmax;
 }
@@ -8196,6 +10031,34 @@ lean_obj::export! {
     global l_Rat_den__nz___autoParam = crate::gen_constants::c_l_rat_den_nz_autoparam;
     global l_Rat_normalize___auto__1 = crate::gen_constants::c_l_rat_normalize_auto_1;
     global l_Rat_reduced___autoParam = crate::gen_constants::c_l_rat_reduced_autoparam;
+}
+
+lean_obj::export! {
+    pending init_data_repr_pending;
+    global l_instReprAtomBool = crate::gen_constants::c_l_instrepratombool;
+    global l_instReprAtomChar = crate::gen_constants::c_l_instrepratomchar;
+    global l_instReprAtomInt = crate::gen_constants::c_l_instrepratomint;
+    global l_instReprAtomNat = crate::gen_constants::c_l_instrepratomnat;
+    global l_instReprAtomString = crate::gen_constants::c_l_instrepratomstring;
+    global l_instReprAtomUInt16 = crate::gen_constants::c_l_instrepratomuint16;
+    global l_instReprAtomUInt32 = crate::gen_constants::c_l_instrepratomuint32;
+    global l_instReprAtomUInt64 = crate::gen_constants::c_l_instrepratomuint64;
+    global l_instReprAtomUInt8 = crate::gen_constants::c_l_instrepratomuint8;
+    global l_instReprAtomUSize = crate::gen_constants::c_l_instrepratomusize;
+    global l_instReprBool = crate::gen_constants::c_l_instreprbool;
+    global l_instReprChar = crate::gen_constants::c_l_instreprchar;
+    global l_instReprEmpty = crate::gen_constants::c_l_instreprempty;
+    global l_instReprNat = crate::gen_constants::c_l_instreprnat;
+    global l_instReprPUnit = crate::gen_constants::c_l_instreprpunit;
+    global l_instReprRaw = crate::gen_constants::c_l_instreprraw;
+    global l_instReprRaw__1 = crate::gen_constants::c_l_instreprraw_1;
+    global l_instReprString = crate::gen_constants::c_l_instreprstring;
+    global l_instReprUInt16 = crate::gen_constants::c_l_instrepruint16;
+    global l_instReprUInt32 = crate::gen_constants::c_l_instrepruint32;
+    global l_instReprUInt64 = crate::gen_constants::c_l_instrepruint64;
+    global l_instReprUInt8 = crate::gen_constants::c_l_instrepruint8;
+    global l_instReprUSize = crate::gen_constants::c_l_instreprusize;
+    global l_instReprUnit = crate::gen_constants::c_l_instreprunit;
 }
 
 lean_obj::export! {
@@ -8318,6 +10181,11 @@ lean_obj::export! {
     global l_instXorOpInt32 = crate::gen_constants::c_l_instxoropint32;
     global l_instXorOpInt64 = crate::gen_constants::c_l_instxoropint64;
     global l_instXorOpInt8 = crate::gen_constants::c_l_instxoropint8;
+}
+
+lean_obj::export! {
+    pending init_data_tostring_name_pending;
+    global l_Lean_Name_instToString = crate::gen_constants::c_l_lean_name_insttostring;
 }
 
 lean_obj::export! {
@@ -8552,6 +10420,42 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending init_meta_defs_pending;
+    global l_Lean_Name_instRepr = crate::gen_constants::c_l_lean_name_instrepr;
+    global l_Lean_Syntax_instBEq = crate::gen_constants::c_l_lean_syntax_instbeq;
+    global l_Lean_Syntax_instCoeIdentTSyntaxConsSyntaxNodeKindMkStr4Nil = crate::gen_constants::c_l_lean_syntax_instcoeidenttsyntaxconssyntaxnodekindmkstr4nil;
+    global l_Lean_Syntax_instCoeTermTSyntaxConsSyntaxNodeKindMkStr4Nil = crate::gen_constants::c_l_lean_syntax_instcoetermtsyntaxconssyntaxnodekindmkstr4nil;
+    global l_Lean_TSyntax_instCoeCharLitTerm = crate::gen_constants::c_l_lean_tsyntax_instcoecharlitterm;
+    global l_Lean_TSyntax_instCoeIdentLevel = crate::gen_constants::c_l_lean_tsyntax_instcoeidentlevel;
+    global l_Lean_TSyntax_instCoeIdentTerm = crate::gen_constants::c_l_lean_tsyntax_instcoeidentterm;
+    global l_Lean_TSyntax_instCoeNameLitTerm = crate::gen_constants::c_l_lean_tsyntax_instcoenamelitterm;
+    global l_Lean_TSyntax_instCoeNumLitPrec = crate::gen_constants::c_l_lean_tsyntax_instcoenumlitprec;
+    global l_Lean_TSyntax_instCoeNumLitPrio = crate::gen_constants::c_l_lean_tsyntax_instcoenumlitprio;
+    global l_Lean_TSyntax_instCoeNumLitTerm = crate::gen_constants::c_l_lean_tsyntax_instcoenumlitterm;
+    global l_Lean_TSyntax_instCoeScientificLitTerm = crate::gen_constants::c_l_lean_tsyntax_instcoescientificlitterm;
+    global l_Lean_TSyntax_instCoeStrLitTerm = crate::gen_constants::c_l_lean_tsyntax_instcoestrlitterm;
+    global l_Lean_idBeginEscape: u32 = crate::gen_constants::c_l_lean_idbeginescape;
+    global l_Lean_idEndEscape: u32 = crate::gen_constants::c_l_lean_idendescape;
+    global l_Lean_instQuoteBoolMkStr1 = crate::gen_constants::c_l_lean_instquoteboolmkstr1;
+    global l_Lean_instQuoteCharCharLitKind = crate::gen_constants::c_l_lean_instquotecharcharlitkind;
+    global l_Lean_instQuoteNameMkStr1 = crate::gen_constants::c_l_lean_instquotenamemkstr1;
+    global l_Lean_instQuoteNatNumLitKind = crate::gen_constants::c_l_lean_instquotenatnumlitkind;
+    global l_Lean_instQuoteRawMkStr1 = crate::gen_constants::c_l_lean_instquoterawmkstr1;
+    global l_Lean_instQuoteStringStrLitKind = crate::gen_constants::c_l_lean_instquotestringstrlitkind;
+    global l_Lean_instQuoteTermMkStr1 = crate::gen_constants::c_l_lean_instquotetermmkstr1;
+    global l_Lean_origin = crate::gen_constants::c_l_lean_origin;
+    global l_Lean_Syntax_decodeQuotedChar___boxed__const__1 = crate::gen_constants::c_l_lean_syntax_decodequotedchar_boxed_const_1;
+    global l_Lean_Syntax_decodeQuotedChar___boxed__const__2 = crate::gen_constants::c_l_lean_syntax_decodequotedchar_boxed_const_2;
+    global l_Lean_Syntax_decodeQuotedChar___boxed__const__3 = crate::gen_constants::c_l_lean_syntax_decodequotedchar_boxed_const_3;
+    global l_Lean_Syntax_decodeQuotedChar___boxed__const__4 = crate::gen_constants::c_l_lean_syntax_decodequotedchar_boxed_const_4;
+    global l_Lean_Syntax_decodeQuotedChar___boxed__const__5 = crate::gen_constants::c_l_lean_syntax_decodequotedchar_boxed_const_5;
+    global l_Lean_Syntax_decodeQuotedChar___boxed__const__6 = crate::gen_constants::c_l_lean_syntax_decodequotedchar_boxed_const_6;
+    global l___private_Init_Meta_Defs_0__Lean_Syntax_decodeInterpStrQuotedChar___boxed__const__1 = crate::gen_constants::c_l_private_init_meta_defs_0_lean_syntax_decodeinterpstrquotedchar_boxed_const_1;
+    global l___private_Init_Meta_Defs_0__Lean_Syntax_splitNameLitAux___closed__1___boxed__const__1 = crate::gen_constants::c_l_private_init_meta_defs_0_lean_syntax_splitnamelitaux_closed_1_boxed_const_1;
+    global l___private_Init_Meta_Defs_0__Lean_Syntax_splitNameLitAux___closed__1___boxed__const__2 = crate::gen_constants::c_l_private_init_meta_defs_0_lean_syntax_splitnamelitaux_closed_1_boxed_const_2;
+}
+
+lean_obj::export! {
     pending init_omega_constraint_pending;
     port "Lean.Omega.instBEqConstraint.beq" = crate::derived::lean_omega_inst_beq_constraint_beq {
         fn l_Lean_Omega_instBEqConstraint_beq(x0: &lean_types::init::omega::constraint::Constraint, x1: &lean_types::init::omega::constraint::Constraint) -> bool;
@@ -8598,6 +10502,57 @@ lean_obj::export! {
     global l_Lean_Omega_LinearCombo_instNeg = crate::gen_constants::c_l_lean_omega_linearcombo_instneg;
     global l_Lean_Omega_LinearCombo_instSub = crate::gen_constants::c_l_lean_omega_linearcombo_instsub;
     global l_Lean_Omega_LinearCombo_instToString = crate::gen_constants::c_l_lean_omega_linearcombo_insttostring;
+}
+
+lean_obj::export! {
+    pending init_prelude_pending;
+    global l_Lean_Macro_MethodsRefPointed = crate::gen_constants::c_l_lean_macro_methodsrefpointed;
+    global l_Lean_Macro_instInhabitedMethodsRef = crate::gen_constants::c_l_lean_macro_instinhabitedmethodsref;
+    global l_Lean_Macro_instMonadQuotationMacroM = crate::gen_constants::c_l_lean_macro_instmonadquotationmacrom;
+    global l_Lean_Macro_instMonadRefMacroM = crate::gen_constants::c_l_lean_macro_instmonadrefmacrom;
+    global l_Lean_Name_anonymous___override = crate::gen_constants::c_l_lean_name_anonymous_override;
+    global l_Lean_Name_instBEq = crate::gen_constants::c_l_lean_name_instbeq;
+    global l_Lean_PrettyPrinter_instMonadQuotationUnexpandM = crate::gen_constants::c_l_lean_prettyprinter_instmonadquotationunexpandm;
+    global l_Lean_defaultMaxRecDepth = crate::gen_constants::c_l_lean_defaultmaxrecdepth;
+    global l_Lean_instAppendName = crate::gen_constants::c_l_lean_instappendname;
+    global l_Lean_instHashableName = crate::gen_constants::c_l_lean_insthashablename;
+    global l_Lean_instInhabitedMacroScopesView = crate::gen_constants::c_l_lean_instinhabitedmacroscopesview;
+    global l_Lean_instInhabitedName = crate::gen_constants::c_l_lean_instinhabitedname;
+    global l_Lean_instInhabitedParserDescr = crate::gen_constants::c_l_lean_instinhabitedparserdescr;
+    global l_Lean_instInhabitedSourceInfo = crate::gen_constants::c_l_lean_instinhabitedsourceinfo;
+    global l_Lean_instInhabitedSyntax = crate::gen_constants::c_l_lean_instinhabitedsyntax;
+    global l_Lean_reservedMacroScope = crate::gen_constants::c_l_lean_reservedmacroscope;
+    global l_Nat_instDiv = crate::gen_constants::c_l_nat_instdiv;
+    global l_Nat_instMod = crate::gen_constants::c_l_nat_instmod;
+    global l_UInt16_size = crate::gen_constants::c_l_uint16_size;
+    global l_UInt32_size = crate::gen_constants::c_l_uint32_size;
+    global l_UInt64_size = crate::gen_constants::c_l_uint64_size;
+    global l_UInt8_size = crate::gen_constants::c_l_uint8_size;
+    global l_Unit_unit = crate::gen_constants::c_l_unit_unit;
+    global l_instAddNat = crate::gen_constants::c_l_instaddnat;
+    global l_instHashableString = crate::gen_constants::c_l_insthashablestring;
+    global l_instInhabitedNat = crate::gen_constants::c_l_instinhabitednat;
+    global l_instInhabitedNonemptyType = crate::gen_constants::c_l_instinhabitednonemptytype;
+    global l_instInhabitedRaw = crate::gen_constants::c_l_instinhabitedraw;
+    global l_instInhabitedRaw__1 = crate::gen_constants::c_l_instinhabitedraw_1;
+    global l_instInhabitedSort = crate::gen_constants::c_l_instinhabitedsort;
+    global l_instInhabitedUInt16: u16 = crate::gen_constants::c_l_instinhabiteduint16;
+    global l_instInhabitedUInt32: u32 = crate::gen_constants::c_l_instinhabiteduint32;
+    global l_instInhabitedUInt64: u64 = crate::gen_constants::c_l_instinhabiteduint64;
+    global l_instInhabitedUInt8: u8 = crate::gen_constants::c_l_instinhabiteduint8;
+    global l_instInhabitedUSize: usize = crate::gen_constants::c_l_instinhabitedusize;
+    global l_instLENat = crate::gen_constants::c_l_instlenat;
+    global l_instLEUInt32 = crate::gen_constants::c_l_instleuint32;
+    global l_instLEUInt8 = crate::gen_constants::c_l_instleuint8;
+    global l_instLTNat = crate::gen_constants::c_l_instltnat;
+    global l_instLTUInt32 = crate::gen_constants::c_l_instltuint32;
+    global l_instLTUInt8 = crate::gen_constants::c_l_instltuint8;
+    global l_instMaxUInt32 = crate::gen_constants::c_l_instmaxuint32;
+    global l_instMinNat = crate::gen_constants::c_l_instminnat;
+    global l_instMinUInt32 = crate::gen_constants::c_l_instminuint32;
+    global l_instMulNat = crate::gen_constants::c_l_instmulnat;
+    global l_instNatPowNat = crate::gen_constants::c_l_instnatpownat;
+    global l_instSubNat = crate::gen_constants::c_l_instsubnat;
 }
 
 lean_obj::export! {
@@ -9095,5 +11050,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [init_control_basic, init_control_except, init_control_id, init_control_option, init_control_state, init_control_stateref, init_data_ac, init_data_bitvec_basic, init_data_bitvec_basicaux, init_data_fin_basic, init_data_float_model_float, init_data_float_model_float32, init_data_float_model_format_basic, init_data_float_model_unpacked_operations_ofnat, init_data_float_model_unpacked_pack_basic, init_data_float_model_unpacked_round, init_data_float_model_unpacked_sign, init_data_int_basic, init_data_int_bitwise_basic, init_data_int_divmod_basic, init_data_int_linear, init_data_int_repr, init_data_nat_basic, init_data_nat_bitwise_basic, init_data_nat_div_basic, init_data_nat_fold, init_data_nat_internal_linear, init_data_nat_internal_som, init_data_nat_power2_basic, init_data_random, init_data_rat_basic, init_data_sint_basic, init_data_uint_basic, init_data_uint_basicaux, init_dynamic, init_grind_ac, init_grind_module_natmodulenorm, init_grind_ordered_linarith, init_grind_ring_commsemiringadapter, init_grind_ring_commsolver, init_grind_ring_fieldsolver, init_omega_coeffs, init_omega_constraint, init_omega_intlist, init_omega_linearcombo, init_sharecommon, init_system_canceltoken, init_system_filepath, init_system_io, init_system_ioerror, init_system_platform, init_system_promise, init_system_st, init_system_uri, init_util, std_internal_parsec_basic, std_internal_parsec_bytearray, std_internal_parsec_string, std_sat_aig_basic, std_sat_aig_cnf, std_sat_aig_cached, std_sat_aig_cachedgates, std_sat_aig_if, std_sync_mutex, std_sync_recursivemutex, std_sync_sharedmutex, std_tactic_bvdecide_bitblast_bvexpr_basic, std_tactic_bvdecide_bitblast_bvexpr_circuit_impl_substructure, std_tactic_bvdecide_lrat_parser, std_time_date_basic, std_time_date_plaindate, std_time_date_unit_day, std_time_date_unit_month, std_time_date_unit_week, std_time_date_unit_year, std_time_datetime_timestamp, std_time_datetime_walltime, std_time_format, std_time_format_basic, std_time_time_unit_hour, std_time_time_unit_millisecond, std_time_time_unit_minute, std_time_time_unit_nanosecond, std_time_time_unit_second, std_time_zoned_database_windows, std_time_zoned_zonerules];
+    entry_points [init_control_basic, init_control_except, init_control_id, init_control_option, init_control_state, init_control_stateref, init_data_ac, init_data_bitvec_basic, init_data_bitvec_basicaux, init_data_bytearray_extra, init_data_fin_basic, init_data_float_model_float, init_data_float_model_float32, init_data_float_model_format_basic, init_data_float_model_unpacked_operations_ofnat, init_data_float_model_unpacked_pack_basic, init_data_float_model_unpacked_round, init_data_float_model_unpacked_sign, init_data_int_basic, init_data_int_bitwise_basic, init_data_int_divmod_basic, init_data_int_linear, init_data_int_repr, init_data_list_basicaux, init_data_nat_basic, init_data_nat_bitwise_basic, init_data_nat_div_basic, init_data_nat_fold, init_data_nat_internal_linear, init_data_nat_internal_som, init_data_nat_power2_basic, init_data_random, init_data_rat_basic, init_data_repr, init_data_sint_basic, init_data_string_extra, init_data_tostring_name, init_data_uint_basic, init_data_uint_basicaux, init_dynamic, init_grind_ac, init_grind_module_natmodulenorm, init_grind_ordered_linarith, init_grind_ring_commsemiringadapter, init_grind_ring_commsolver, init_grind_ring_fieldsolver, init_meta_defs, init_omega_coeffs, init_omega_constraint, init_omega_intlist, init_omega_linearcombo, init_prelude, init_sharecommon, init_syntax, init_system_canceltoken, init_system_filepath, init_system_io, init_system_ioerror, init_system_platform, init_system_promise, init_system_st, init_system_uri, init_util, std_internal_parsec_basic, std_internal_parsec_bytearray, std_internal_parsec_string, std_sat_aig_basic, std_sat_aig_cnf, std_sat_aig_cached, std_sat_aig_cachedgates, std_sat_aig_if, std_sync_mutex, std_sync_recursivemutex, std_sync_sharedmutex, std_tactic_bvdecide_bitblast_bvexpr_basic, std_tactic_bvdecide_bitblast_bvexpr_circuit_impl_substructure, std_tactic_bvdecide_lrat_parser, std_time_date_basic, std_time_date_plaindate, std_time_date_unit_day, std_time_date_unit_month, std_time_date_unit_week, std_time_date_unit_year, std_time_datetime_timestamp, std_time_datetime_walltime, std_time_format, std_time_format_basic, std_time_time_unit_hour, std_time_time_unit_millisecond, std_time_time_unit_minute, std_time_time_unit_nanosecond, std_time_time_unit_second, std_time_zoned_database_windows, std_time_zoned_zonerules];
 }
