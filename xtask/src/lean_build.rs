@@ -228,6 +228,11 @@ pub fn build(args: impl Iterator<Item = String>) -> Result<(), String> {
                 .args(["clone", "--depth", "1", "--branch", &tag, LEAN_REPO])
                 .arg(&src),
         )?;
+    } else {
+        // spec 031 FR16: an existing checkout created before lean-patches/ was removed may still
+        // hold modified/untracked patched source files; reset it back to pristine upstream HEAD
+        // while keeping gitignored `build/` intact so incremental CMake builds stay fast.
+        reset_to_pristine_tree(&src)?;
     }
     let mut env: Vec<(&str, String)> = Vec::new();
     if let Some(d) = &deps {
@@ -270,4 +275,120 @@ pub fn build(args: impl Iterator<Item = String>) -> Result<(), String> {
     let stage1 = src.join("build/release/stage1");
     eprintln!("lean-build: {}", stage1.display());
     Ok(())
+}
+
+/// Reset a dirty Lean git checkout back to pristine `HEAD` (clearing modified tracked files,
+/// non-ignored untracked files such as leftover Phase-1 `lean-patches/` additions, and any legacy
+/// `.git/slean-lean-patches/` record) while leaving gitignored `build/` untouched. Returns
+/// `Ok(true)` if the working tree was dirty and reset, `Ok(false)` if already clean.
+fn reset_to_pristine_tree(src: &Path) -> Result<bool, String> {
+    let git_dir_out = Command::new("git")
+        .current_dir(src)
+        .args(["rev-parse", "--absolute-git-dir"])
+        .output()
+        .map_err(|e| format!("git rev-parse {}: {e}", src.display()))?;
+    if !git_dir_out.status.success() {
+        return Ok(false);
+    }
+    let git_dir = PathBuf::from(String::from_utf8_lossy(&git_dir_out.stdout).trim());
+    let legacy_record = git_dir.join("slean-lean-patches");
+    if legacy_record.exists() {
+        let _ = std::fs::remove_dir_all(&legacy_record);
+    }
+    let status = Command::new("git")
+        .current_dir(src)
+        .args(["status", "--porcelain", "--untracked-files=normal"])
+        .output()
+        .map_err(|e| format!("git status {}: {e}", src.display()))?;
+    if !status.status.success() {
+        return Err(format!(
+            "git status {}: {}",
+            src.display(),
+            String::from_utf8_lossy(&status.stderr).trim()
+        ));
+    }
+    let dirty: Vec<&str> = std::str::from_utf8(&status.stdout)
+        .unwrap_or_default()
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .collect();
+    if dirty.is_empty() {
+        return Ok(false);
+    }
+    eprintln!(
+        "lean-build: resetting dirty {} back to pristine HEAD ({} path(s): {})",
+        src.display(),
+        dirty.len(),
+        dirty.iter().take(5).copied().collect::<Vec<_>>().join(", ")
+    );
+    run_cmd(
+        Command::new("git")
+            .current_dir(src)
+            .args(["checkout", "--force", "HEAD", "--", "."]),
+    )?;
+    run_cmd(Command::new("git").current_dir(src).args(["clean", "-fd"]))?;
+    Ok(true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn git(dir: &Path, args: &[&str]) -> String {
+        let out = Command::new("git")
+            .current_dir(dir)
+            .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "git {:?}: {}",
+            args,
+            String::from_utf8_lossy(&out.stderr)
+        );
+        String::from_utf8_lossy(&out.stdout).into_owned()
+    }
+
+    /// spec 031 FR16: `lean-build` resets an existing dirty Lean checkout (modified tracked files,
+    /// untracked leftover patch files, and legacy `.git/slean-lean-patches/`) back to pristine
+    /// `HEAD` while preserving gitignored `build/`, and is a no-op on a clean checkout.
+    #[test]
+    fn dirty_lean_checkout_is_reset_preserving_build_dir() {
+        let base = std::env::temp_dir().join(format!("slean-lean-reset-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(base.join("src")).unwrap();
+        git(&base, &["init", "-q"]);
+        std::fs::write(base.join(".gitignore"), "build/\n").unwrap();
+        std::fs::write(base.join("src/A.lean"), "upstream\n").unwrap();
+        git(&base, &["add", ".gitignore", "src/A.lean"]);
+        git(&base, &["commit", "-q", "-m", "base"]);
+
+        // Clean checkout: positive control (no-op).
+        assert!(!reset_to_pristine_tree(&base).unwrap());
+
+        // Simulate a leftover Phase-1 patched checkout plus an existing gitignored build dir.
+        let legacy = PathBuf::from(git(&base, &["rev-parse", "--absolute-git-dir"]).trim())
+            .join("slean-lean-patches");
+        std::fs::create_dir_all(&legacy).unwrap();
+        std::fs::write(legacy.join("0071.patch"), "old").unwrap();
+        std::fs::write(base.join("src/A.lean"), "patched\n").unwrap();
+        std::fs::write(base.join("src/Leftover.lean"), "untracked\n").unwrap();
+        std::fs::create_dir_all(base.join("build/release/stage1")).unwrap();
+        std::fs::write(base.join("build/release/stage1/keep.txt"), "keep\n").unwrap();
+
+        assert!(reset_to_pristine_tree(&base).unwrap());
+        assert_eq!(
+            std::fs::read_to_string(base.join("src/A.lean")).unwrap(),
+            "upstream\n"
+        );
+        assert!(!base.join("src/Leftover.lean").exists());
+        assert!(!legacy.exists());
+        assert_eq!(
+            std::fs::read_to_string(base.join("build/release/stage1/keep.txt")).unwrap(),
+            "keep\n"
+        );
+        assert!(!reset_to_pristine_tree(&base).unwrap());
+        let _ = std::fs::remove_dir_all(&base);
+    }
 }
