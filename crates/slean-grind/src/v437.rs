@@ -6,17 +6,15 @@
 #![forbid(unsafe_code)]
 
 use crate::handles::Res;
-use lean_obj::{Nat, Obj};
+use lean_obj::Obj;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
-use lean_types::lean::meta::tactic::grind::order::types::Weight;
 use lean_types::lean::meta::tactic::simp::types::Result as SimpResult;
-use lean_types::monad::{GoalM, OrderM};
+use lean_types::monad::GoalM;
 
 type R<T> = core::result::Result<T, Exception>;
 
 lean_obj::import! {
-    fn order_add_edge_c(m: &mut OrderM<'_>, u0: Nat, v1: Nat, k2: Weight, h3: Expr) -> R<Obj> = "l_Lean_Meta_Grind_Order_addEdge"(u0, v1, k2, h3, m..11);
     fn linear_propagate_ineq_c(m: &mut GoalM<'_>, e0: Expr, eq_true1: bool) -> R<Obj> = "l_Lean_Meta_Grind_Arith_Linear_propagateIneq"(e0, eq_true1, m..10);
     fn solvers_mk_action_core_c() -> core::result::Result<Obj, lean_types::init::system::io_error::Error> = "l_Lean_Meta_Grind_Solvers_mkActionCore";
     fn preprocess_hypothesis_c(m: &mut GoalM<'_>, e0: Expr) -> R<SimpResult> = "l_Lean_Meta_Grind_preprocessHypothesis"(e0, m..10);
@@ -26,10 +24,6 @@ lean_obj::import! {
 
 
 
-/// `Order.addEdge u v k h`.
-pub fn order_add_edge(m: &mut OrderM<'_>, u: Nat, v: Nat, k: Weight, h: Expr) -> Res<()> {
-    order_add_edge_c(m, u, v, k, h).map(drop)
-}
 
 /// `Arith.Linear.propagateIneq e eqTrue`.
 pub fn linear_propagate_ineq(g: &mut GoalM<'_>, e: Expr, eq_true: bool) -> Res<()> {
@@ -61,14 +55,9 @@ pub fn is_morally_iff(e: &Expr) -> bool {
 }
 
 lean_obj::import! {
-    fn order_mk_node_c(m: &mut OrderM<'_>, e0: Expr) -> R<Nat> = "l___private_Lean_Meta_Tactic_Grind_Order_Internalize_0__Lean_Meta_Grind_Order_mkNode"(e0, m..11);
     fn mk_grind_attr_c(attr_name0: lean_types::init::prelude::Name, min_indexable1: bool, show_info2: bool, ext3: Obj, ref4: lean_types::init::prelude::Name) -> core::result::Result<Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_mkGrindAttr";
 }
 
-/// `Order.mkNode e` (private).
-pub fn order_mk_node(m: &mut OrderM<'_>, e: Expr) -> Res<Nat> {
-    order_mk_node_c(m, e)
-}
 
 
 
