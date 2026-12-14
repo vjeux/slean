@@ -195,6 +195,13 @@ pub struct Checker<'a> {
     /// session (spec 014 FR12).
     theorem_values: Option<crate::TheoremSource>,
     loaded: FxHashMap<NameId, ExprId>,
+    /// Where the constants `env` does not hold come from ([`Checker::set_loader`]), and what
+    /// this session loaded (`None`: no such constant).
+    loader: Option<&'a dyn crate::loader::DynLoading>,
+    loaded_consts: FxHashMap<NameId, Option<Rc<ConstantInfo>>>,
+    /// A lookup found no constant where the loader may have had one: a rejection that follows
+    /// is no verdict.
+    missed: std::cell::Cell<bool>,
     success: FxHashSet<u64>,
     failure: FxHashSet<u64>,
     depth: u32,
@@ -286,6 +293,9 @@ impl<'a> Checker<'a> {
             unfold_cache: FxHashMap::default(),
             theorem_values: None,
             loaded: FxHashMap::default(),
+            loader: None,
+            loaded_consts: FxHashMap::default(),
+            missed: std::cell::Cell::new(false),
             success: FxHashSet::default(),
             failure: FxHashSet::default(),
             depth: 0,
@@ -334,6 +344,7 @@ impl<'a> Checker<'a> {
         self.fvar_cache.clear();
         self.overlay.clear();
         self.loaded.clear();
+        self.loaded_consts.clear();
         self.st.clear();
         self.names = Names::new(&mut self.st);
         self.e = WellKnown::new(&mut self.st, &self.names);
@@ -373,7 +384,132 @@ impl<'a> Checker<'a> {
         let env: &'a Env = self.env;
         match env.get(n) {
             Some(e) if e.order < self.limit => Some(CRef::Env(&e.info)),
-            _ => None,
+            Some(_) => None,
+            None if self.loader.is_some() => match self.loaded_consts.get(&n) {
+                Some(c) => c.clone().map(CRef::Over),
+                None => {
+                    self.missed.set(true);
+                    None
+                }
+            },
+            None => None,
+        }
+    }
+
+    /// Loads the constants this checker's environment does not hold from `loading` (spec 014
+    /// FR15): each the first time a check needs it in a session, its terms in `st`, with
+    /// order 0. A rejection that follows a lookup no load answered declines
+    /// ([`Checker::loaded_verdict`]).
+    pub fn set_loader<L: crate::loader::EnvLoader + 'a>(
+        &mut self,
+        loading: &'a crate::loader::Loading<L>,
+    ) {
+        if L::LOADS {
+            self.loader = Some(loading);
+        }
+    }
+
+    /// [`Checker::new`] with a loader ([`Checker::set_loader`]).
+    pub fn with_loader<L: crate::loader::EnvLoader + 'a>(
+        base: &'a Frozen,
+        env: &'a Env,
+        loading: &'a crate::loader::Loading<L>,
+    ) -> Checker<'a> {
+        let mut c = Checker::new(base, env);
+        c.set_loader(loading);
+        c
+    }
+
+    /// Loads constant `n` unless the environment, the block or this session has it already
+    /// (nothing without a loader), with the constants its record names (an inductive's
+    /// constructors and block, a constructor's inductive, a recursor's block and its rules'
+    /// constructors).
+    #[inline]
+    pub(crate) fn ensure(&mut self, n: NameId) -> R<()> {
+        if self.loader.is_none()
+            || self.env.get(n).is_some()
+            || self.overlay.contains_key(&n)
+            || self.loaded_consts.contains_key(&n)
+        {
+            return Ok(());
+        }
+        self.load_const(n)
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn load_const(&mut self, n: NameId) -> R<()> {
+        let Some(loader) = self.loader else {
+            return Ok(());
+        };
+        let c = match loader.load_info(n, &mut self.st) {
+            Ok(c) => c.map(Rc::new),
+            Err(m) => {
+                return decline(format!(
+                    "constant '{}' could not be loaded: {m}",
+                    self.st.name_to_string(n)
+                ));
+            }
+        };
+        self.loaded_consts.insert(n, c.clone());
+        let Some(c) = c else {
+            return Ok(());
+        };
+        let mut terms = vec![c.cval().ty];
+        match &*c {
+            ConstantInfo::Defn(d) => terms.push(d.value),
+            ConstantInfo::Thm(t) => terms.push(t.value),
+            ConstantInfo::Opaque(o) => terms.push(o.value),
+            ConstantInfo::Rec(r) => terms.extend(r.rules.iter().map(|x| x.rhs)),
+            _ => {}
+        }
+        for e in terms {
+            if e != ExprId::NONE && self.st.expr(e).loose_bvar_range() == u32::MAX {
+                return decline(crate::TOO_DEEP);
+            }
+        }
+        let related: Vec<NameId> = match &*c {
+            ConstantInfo::Induct(v) => v.ctors.iter().chain(&v.all).copied().collect(),
+            ConstantInfo::Ctor(v) => vec![v.induct],
+            ConstantInfo::Rec(v) => v
+                .all
+                .iter()
+                .copied()
+                .chain(v.rules.iter().map(|x| x.ctor))
+                .collect(),
+            _ => Vec::new(),
+        };
+        for m in related {
+            self.ensure(m)?;
+        }
+        Ok(())
+    }
+
+    /// [`Checker::ensure`] of the constant at the head of `e`'s application spine, if any.
+    pub(crate) fn ensure_head(&mut self, e: ExprId) -> R<()> {
+        if self.loader.is_none() {
+            return Ok(());
+        }
+        let mut f = e;
+        while let ExprView::App(g, _) = self.st.expr_view(f) {
+            f = g;
+        }
+        match self.st.expr_view(f) {
+            ExprView::Const(n, _) => self.ensure(n),
+            _ => Ok(()),
+        }
+    }
+
+    /// `r` as a verdict: with a loader, a rejection after a lookup no load answered is a
+    /// decline. Clears the mark.
+    pub(crate) fn loaded_verdict<T>(&self, r: R<T>) -> R<T> {
+        let missed = self.missed.replace(false);
+        match r {
+            Err(mut e) if missed && e.failure != Failure::Decline => {
+                e.failure = Failure::Decline;
+                Err(e)
+            }
+            r => r,
         }
     }
 
@@ -818,6 +954,7 @@ impl<'a> Checker<'a> {
         let ExprView::Const(c, us) = self.view(e) else {
             unreachable!()
         };
+        self.ensure(c)?;
         let info = self.get_const(c)?;
         let ls: Vec<LevelId> = self.st.levels(us).to_vec();
         let cv = info.cval();
@@ -1023,6 +1160,7 @@ impl<'a> Checker<'a> {
         if i_name != sname {
             return reject("invalid projection");
         }
+        self.ensure(i_name)?;
         let i_info = self.get_const(i_name)?;
         let ConstantInfo::Induct(i_val) = &*i_info else {
             return reject("invalid projection");
@@ -1287,6 +1425,7 @@ impl<'a> Checker<'a> {
         let ExprView::Const(d_name, ls) = self.view(d) else {
             return None;
         };
+        self.ensure(d_name).ok()?;
         let ctor = match self.find_const(d_name).as_deref() {
             Some(ConstantInfo::Induct(v)) => *v.ctors.first()?,
             _ => return None,
@@ -1326,6 +1465,9 @@ impl<'a> Checker<'a> {
         let ExprView::Const(i_name, ls) = self.view(i) else {
             return e;
         };
+        if self.ensure(i_name).is_err() {
+            return e;
+        }
         let ctor = match self.find_const(i_name).as_deref() {
             Some(ConstantInfo::Induct(v)) => match v.ctors.first() {
                 Some(&c) => c,
@@ -1358,6 +1500,7 @@ impl<'a> Checker<'a> {
         cheap_rec: bool,
         cheap_proj: bool,
     ) -> R<ExprId> {
+        self.ensure(induct)?;
         if !self.is_non_rec_structure(induct) {
             return Ok(e);
         }
@@ -1367,6 +1510,7 @@ impl<'a> Checker<'a> {
             }
             _ => false,
         };
+        self.ensure_head(e)?;
         let h = self.st.app_head(e);
         if let ExprView::Const(c, _) = self.view(h)
             && self.is_constructor(c)
@@ -1420,6 +1564,7 @@ impl<'a> Checker<'a> {
         let ExprView::Const(rec_name, rec_ls) = self.view(rec_fn) else {
             return Ok(None);
         };
+        self.ensure(rec_name)?;
         let Some(info) = self.find_const(rec_name) else {
             return Ok(None);
         };
@@ -1502,6 +1647,7 @@ impl<'a> Checker<'a> {
         let ExprView::Const(mk_name, _) = self.view(mk) else {
             return Ok(None);
         };
+        self.ensure(mk_name)?;
         let Some(info) = self.find_const(mk_name) else {
             return Ok(None);
         };
@@ -1520,6 +1666,7 @@ impl<'a> Checker<'a> {
     /// leaving a constant folded can only lose definitional equalities (spec 014 FR15).
     pub(crate) fn settle<T>(&mut self, r: R<T>) -> R<T> {
         let missing = std::mem::take(&mut self.value_missing);
+        let r = self.loaded_verdict(r);
         match r {
             Err(e) if missing && e.failure == Failure::Reject => {
                 decline("the value of a theorem is not available")
@@ -1549,6 +1696,7 @@ impl<'a> Checker<'a> {
         let ExprView::Const(_, us) = self.view(e) else {
             return None;
         };
+        self.ensure_head(e).ok()?;
         let d = self.is_delta(e)?;
         let value = match &*d {
             // A theorem value left out of the store that cannot be loaded is not unfolded, and a
@@ -1879,6 +2027,7 @@ impl<'a> Checker<'a> {
         let ExprView::Const(c, _) = self.view(f) else {
             return Ok(false);
         };
+        self.ensure(c)?;
         let Some(info) = self.find_const(c) else {
             return Ok(false);
         };
@@ -1959,6 +2108,8 @@ impl<'a> Checker<'a> {
                 hint(self, *s_n)
             );
         }
+        self.ensure_head(*t_n)?;
+        self.ensure_head(*s_n)?;
         let d_t = self.is_delta(*t_n);
         let d_s = self.is_delta(*s_n);
         match (d_t, d_s) {
@@ -2114,6 +2265,7 @@ impl<'a> Checker<'a> {
         let ExprView::Const(i_name, _) = self.view(i) else {
             return Ok(false);
         };
+        self.ensure(i_name)?;
         if !self.is_non_rec_structure(i_name) {
             return Ok(false);
         }

@@ -206,7 +206,8 @@ pub(crate) fn is_prefix_of<T: Terms>(st: &T, p: NameId, mut n: NameId) -> bool {
 
 impl Checker<'_> {
     /// `check_name`: the name must not be declared yet.
-    pub fn check_name(&self, n: NameId) -> R<()> {
+    pub fn check_name(&mut self, n: NameId) -> R<()> {
+        self.ensure(n)?;
         if self.find_const(n).is_some() {
             return reject(format!("already declared '{}'", self.st.name_to_string(n)));
         }
@@ -332,7 +333,8 @@ impl Checker<'_> {
         Ok(())
     }
 
-    fn get_overlay_or_env(&self, n: NameId) -> R<Rc<ConstantInfo>> {
+    fn get_overlay_or_env(&mut self, n: NameId) -> R<Rc<ConstantInfo>> {
+        self.ensure(n)?;
         match self.find_const(n) {
             Some(c) => Ok(Rc::new((*c).clone())),
             None => reject(format!("unknown constant '{}'", self.st.name_to_string(n))),
@@ -1506,6 +1508,8 @@ impl ElimState<'_> {
         loop {
             let r = append_index_after(&mut tc.st, n, self.next_idx);
             self.next_idx += 1;
+            // A load that fails leaves the name unknown, and marks the check.
+            let _ = tc.ensure(r);
             if tc.find_const(r).is_none() {
                 return r;
             }
@@ -1577,6 +1581,7 @@ impl ElimState<'_> {
         as_: &[ExprId],
         e: ExprId,
     ) -> R<Option<ExprId>> {
+        tc.ensure_head(e)?;
         let Some(iv) = self.is_nested_inductive_app(tc, e)? else {
             return Ok(None);
         };

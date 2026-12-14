@@ -70,6 +70,26 @@ impl<L: EnvLoader> Loading<L> {
     }
 }
 
+/// A [`Loading`] as the reference port's `Checker` keeps it (whatever the loader's type).
+pub(crate) trait DynLoading {
+    /// [`EnvLoader::load`].
+    fn load_info(
+        &self,
+        name: NameId,
+        local: &mut Local<'_>,
+    ) -> Result<Option<ConstantInfo>, String>;
+}
+
+impl<L: EnvLoader> DynLoading for Loading<L> {
+    fn load_info(
+        &self,
+        name: NameId,
+        local: &mut Local<'_>,
+    ) -> Result<Option<ConstantInfo>, String> {
+        self.loader.load(name, local)
+    }
+}
+
 /// Append-only storage: an entry is never moved or dropped before the arena, so references
 /// to it last as long as the arena's borrow.
 struct ConstArena {

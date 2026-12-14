@@ -104,6 +104,7 @@ impl Checker<'_> {
     /// `check_eq_type` of `quot.cpp`.
     fn check_eq_type(&mut self) -> R<()> {
         let eq = self.names.eq;
+        self.ensure(eq)?;
         let info = self.get_const(eq)?;
         let ConstantInfo::Induct(eqv) = &*info else {
             return reject("failed to initialize quot module, environment does not have 'Eq' type");
@@ -270,6 +271,11 @@ impl Checker<'_> {
     /// Lean's kernel declares them (universe parameters `u`, and `v` for `Quot.lift`), once `Eq`
     /// is checked to be the expected type; the environment is not changed (spec 014 FR15).
     pub fn add_quot(&mut self) -> R<Vec<ConstantInfo>> {
+        let r = self.add_quot_core();
+        self.loaded_verdict(r)
+    }
+
+    fn add_quot_core(&mut self) -> R<Vec<ConstantInfo>> {
         self.begin_declaration(None, DefinitionSafety::Safe);
         self.check_eq_type()?;
         let n = self.names.clone();

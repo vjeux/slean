@@ -111,13 +111,15 @@ impl EnvLoader for Copying<'_> {
 
 type Verdict = Result<(), (Failure, String)>;
 
-/// The verdicts on the export's constant declarations: with every constant in the
-/// environment, and with only the declaration checked there and the others from a loader
-/// (`refuse` and `fail` as for [`Copying`]); and the names each loader was asked for.
+/// The verdicts on the export's declarations (with `blocks`, its inductive blocks and quotient
+/// package too, which the reference port checks): with every constant in the environment, and
+/// with only the declaration's own there and the others from a loader (`refuse` and `fail` as
+/// for [`Copying`]); and the names each loader was asked for.
 fn verdicts(
     text: &'static str,
     refuse: Option<&'static str>,
     fail: Option<&'static str>,
+    blocks: bool,
 ) -> Vec<(Verdict, Verdict, Vec<NameId>)> {
     std::thread::Builder::new()
         .stack_size(64 << 20)
@@ -135,18 +137,25 @@ fn verdicts(
             let (refuse, fail) = (named(refuse), named(fail));
             let mut out = Vec::new();
             for (k, d) in ex.decls.iter().enumerate() {
-                // The quotient package is the reference port's.
-                let ExportDecl::Constant(c) = d else {
-                    continue;
+                let own = match d {
+                    ExportDecl::Constant(ConstantInfo::Quot(_)) if !blocks => continue,
+                    ExportDecl::Constant(c) => vec![c.clone()],
+                    ExportDecl::Inductive { .. } if !blocks => continue,
+                    ExportDecl::Inductive { types, ctors, recs } => {
+                        let mut own: Vec<ConstantInfo> =
+                            types.iter().cloned().map(ConstantInfo::Induct).collect();
+                        own.extend(ctors.iter().cloned().map(ConstantInfo::Ctor));
+                        own.extend(recs.iter().cloned().map(ConstantInfo::Rec));
+                        own
+                    }
                 };
-                if matches!(c, ConstantInfo::Quot(_)) {
-                    continue;
-                }
                 let mut w = Worker::<true>::new(&ex.store, &full);
                 w.set_stack_room(64 << 20);
                 let want = w.check(&ex.decls, k).map_err(|e| (e.failure, e.msg));
                 let mut env = Env::new();
-                env.add(c.clone(), k as u32);
+                for c in own {
+                    env.add(c, k as u32);
+                }
                 let loading = Loading::new(Copying {
                     env: &full,
                     asked: RefCell::new(Vec::new()),
@@ -173,11 +182,13 @@ fn verdicts(
 
 /// spec 014 FR15: a worker whose environment holds only the declaration it checks gets the
 /// constants that declaration names from its loader, each asked for once, and gives the
-/// verdicts of a worker whose environment holds them all.
+/// verdicts of a worker whose environment holds them all: on its constants, and through its
+/// reference port (which loads from the same loader) on its inductive blocks and quotient
+/// package.
 #[test]
 fn a_loader_serves_the_constants_the_environment_lacks() {
     for text in [AND, AND_NO_WHNF] {
-        let vs = verdicts(text, None, None);
+        let vs = verdicts(text, None, None, true);
         assert!(vs.iter().any(|(_, _, asked)| asked.len() > 4));
         for (want, got, asked) in vs {
             assert_eq!(want, Ok(()));
@@ -193,13 +204,13 @@ fn a_loader_serves_the_constants_the_environment_lacks() {
 /// leaves the check without a verdict (a decline).
 #[test]
 fn a_constant_the_loader_lacks_is_unknown_and_one_it_cannot_load_declines() {
-    for (want, got, _) in verdicts(AND, Some("And"), None) {
+    for (want, got, _) in verdicts(AND, Some("And"), None, false) {
         assert_eq!(want, Ok(()));
         let (failure, msg) = got.expect_err("And is unknown");
         assert_eq!(failure, Failure::Reject, "{msg}");
         assert!(msg.contains("unknown constant"), "{msg}");
     }
-    for (want, got, _) in verdicts(AND, None, Some("And")) {
+    for (want, got, _) in verdicts(AND, None, Some("And"), false) {
         assert_eq!(want, Ok(()));
         let (failure, msg) = got.expect_err("And cannot be loaded");
         assert_eq!(failure, Failure::Decline, "{msg}");
@@ -208,10 +219,10 @@ fn a_constant_the_loader_lacks_is_unknown_and_one_it_cannot_load_declines() {
 }
 
 /// spec 014 FR15: with a loader, a declaration the evaluation-based checker leaves to the
-/// reference port (here an unsafe definition), which has no loader, is declined, not
-/// rejected for a constant the port cannot find.
+/// reference port (here an unsafe definition) is checked by the port, which loads what it
+/// names from the same loader, with the verdict of a full environment.
 #[test]
-fn a_declaration_for_the_reference_port_is_declined_with_a_loader() {
+fn a_declaration_for_the_reference_port_is_checked_with_a_loader() {
     let r = std::thread::Builder::new()
         .stack_size(64 << 20)
         .spawn(|| {
@@ -264,6 +275,5 @@ fn a_declaration_for_the_reference_port_is_declined_with_a_loader() {
         Ok(()),
         "the reference port accepts it with every constant"
     );
-    let (failure, msg) = got.expect_err("declined");
-    assert_eq!(failure, Failure::Decline, "{msg}");
+    assert_eq!(got, want);
 }
