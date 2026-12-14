@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 8abc405a91717a99
+//! ports.txt fingerprint: cdb5dbe48141f933
 
 lean_obj::export! {
     module lean_elab = "Lean.Elab";
@@ -9663,8 +9663,6 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lean_Meta_Coe, runtime_initialize_Lean_Util_CollectLevelMVars, runtime_initialize_Lean_Linter_Deprecated, runtime_initialize_Lean_Elab_DeprecatedSyntax, runtime_initialize_Lean_Elab_Attributes, runtime_initialize_Lean_Elab_Level, runtime_initialize_Lean_Elab_PreDefinition_TerminationHint, runtime_initialize_Lean_Elab_DeclarationRange, runtime_initialize_Lean_Elab_WhereFinally, runtime_initialize_Lean_Elab_InfoTree_InlayHints] meta [runtime_initialize_Lean_Parser_Term];
     forward [
         l_Lean_Elab_Term_withRestoreOrSaveFull___redArg(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.withRestoreOrSaveFull._redArg def (TObject, TObject, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Option_get___at___00Lean_Elab_addMacroStack___at___00Lean_throwError___at___00Lean_Elab_Term_throwErrorIfErrors_spec__0_spec__1_spec__2(O, O) -> u8; // Lean.Option.get._at_.Lean.Elab.addMacroStack._at_.Lean.throwError._at_.Lean.Elab.Term.throwErrorIfErrors.spec_0.spec_1.spec_2 def (@& Object, @& Object) : UInt8
-        l_Lean_Option_get___at___00Lean_Elab_addMacroStack___at___00Lean_throwError___at___00Lean_Elab_Term_throwErrorIfErrors_spec__0_spec__1_spec__2___boxed(O, O) -> O; // Lean.Option.get._at_.Lean.Elab.addMacroStack._at_.Lean.throwError._at_.Lean.Elab.Term.throwErrorIfErrors.spec_0.spec_1.spec_2 (boxed)
         l_Lean_Option_register___at___00__private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_initFn_00___x40_Lean_Elab_Term_TermElabM_3465893884____hygCtx___hyg_4__spec__0(O, O, O) -> O; // Lean.Option.register._at_._private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.initFn.«_@».Lean.Elab.Term.TermElabM.3465893884._hygCtx._hyg.4.spec_0 def (TObject, @& Object, TObject, Void) : Object
         l_Lean_Option_register___at___00__private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_initFn_00___x40_Lean_Elab_Term_TermElabM_3465893884____hygCtx___hyg_4__spec__0___boxed(O, O, O, O) -> O; // Lean.Option.register._at_._private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.initFn.«_@».Lean.Elab.Term.TermElabM.3465893884._hygCtx._hyg.4.spec_0 (boxed)
     ];
@@ -10638,6 +10636,101 @@ lean_obj::export! {
     global l_Lean_Parser_Term_elabToSyntax = crate::gen_constants::c_l_lean_parser_term_elabtosyntax;
     global l_Lean_Elab_Term_wrapAsyncAsSnapshot___auto__1 = crate::gen_constants::c_l_lean_elab_term_wrapasyncassnapshot_auto_1;
     global l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_FixedTermElabRefPointed = crate::gen_constants::c_l_private_lean_elab_term_termelabm_0_lean_elab_term_fixedtermelabrefpointed;
+    port "Lean.resolveLocalName._at_.Lean.Elab.Term.isLocalIdent?.spec_0" = crate::gen_constants::d_l_lean_resolvelocalname_at_00lean_elab_term_islocalident_x3f_spec_0 {
+        fn l_Lean_resolveLocalName___at___00Lean_Elab_Term_isLocalIdent_x3f_spec__0(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: void) -> lean_obj::Obj;
+        boxed l_Lean_resolveLocalName___at___00Lean_Elab_Term_isLocalIdent_x3f_spec__0___boxed;
+    }
+    port "Lean.resolveLocalName._at_.Lean.Elab.Term.isLocalIdent?.spec_0._lam_0" = crate::gen_constants::d_l_lean_resolvelocalname_at_00lean_elab_term_islocalident_x3f_spec_0_lam_0 {
+        fn l_Lean_resolveLocalName___at___00Lean_Elab_Term_isLocalIdent_x3f_spec__0___lam__0(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: lean_obj::Obj, x4: u8) -> lean_obj::Obj;
+        boxed l_Lean_resolveLocalName___at___00Lean_Elab_Term_isLocalIdent_x3f_spec__0___lam__0___boxed;
+    }
+    port "Lean.PersistentArray.findSomeRevM?._at_.Lean.resolveLocalName._at_.Lean.Elab.Term.isLocalIdent?.spec_0.spec_2" = crate::gen_constants::d_l_lean_persistentarray_findsomerevm_x3f_at_00lean_resolvelocalname_at_00lean_elab_term_islocalident_x3f_spec_0_spec_2 {
+        fn l_Lean_PersistentArray_findSomeRevM_x3f___at___00Lean_resolveLocalName___at___00Lean_Elab_Term_isLocalIdent_x3f_spec__0_spec__2(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_PersistentArray_findSomeRevM_x3f___at___00Lean_resolveLocalName___at___00Lean_Elab_Term_isLocalIdent_x3f_spec__0_spec__2___boxed;
+    }
+    port "_private.Init.Data.Array.Basic.0.Array.findSomeRevM?.find._at_.Lean.PersistentArray.findSomeRevM?._at_.Lean.resolveLocalName._at_.Lean.Elab.Term.isLocalIdent?.spec_0.spec_2.spec_5._redArg" = crate::gen_constants::d_l_private_init_data_array_basic_0_array_findsomerevm_x3f_find_at_00lean_persistentarray_findsomerevm_x3f_at_00lean_resolvelocalname_at_00lean_elab_term_islocalident_x3f_spec_0_spec_2_spec_5_redarg {
+        fn l___private_Init_Data_Array_Basic_0__Array_findSomeRevM_x3f_find___at___00Lean_PersistentArray_findSomeRevM_x3f___at___00Lean_resolveLocalName___at___00Lean_Elab_Term_isLocalIdent_x3f_spec__0_spec__2_spec__5___redArg(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Init_Data_Array_Basic_0__Array_findSomeRevM_x3f_find___at___00Lean_PersistentArray_findSomeRevM_x3f___at___00Lean_resolveLocalName___at___00Lean_Elab_Term_isLocalIdent_x3f_spec__0_spec__2_spec__5___redArg___boxed;
+    }
+    port "Lean.PersistentArray.findSomeRevMAux._at_.Lean.PersistentArray.findSomeRevM?._at_.Lean.resolveLocalName._at_.Lean.Elab.Term.isLocalIdent?.spec_0.spec_2.spec_6" = crate::gen_constants::d_l_lean_persistentarray_findsomerevmaux_at_00lean_persistentarray_findsomerevm_x3f_at_00lean_resolvelocalname_at_00lean_elab_term_islocalident_x3f_spec_0_spec_2_spec_6 {
+        fn l_Lean_PersistentArray_findSomeRevMAux___at___00Lean_PersistentArray_findSomeRevM_x3f___at___00Lean_resolveLocalName___at___00Lean_Elab_Term_isLocalIdent_x3f_spec__0_spec__2_spec__6(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_PersistentArray_findSomeRevMAux___at___00Lean_PersistentArray_findSomeRevM_x3f___at___00Lean_resolveLocalName___at___00Lean_Elab_Term_isLocalIdent_x3f_spec__0_spec__2_spec__6___boxed;
+    }
+    port "_private.Init.Data.Array.Basic.0.Array.findSomeRevM?.find._at_.Lean.PersistentArray.findSomeRevMAux._at_.Lean.PersistentArray.findSomeRevM?._at_.Lean.resolveLocalName._at_.Lean.Elab.Term.isLocalIdent?.spec_0.spec_2.spec_6.spec_8._redArg" = crate::gen_constants::d_l_private_init_data_array_basic_0_array_findsomerevm_x3f_find_at_00lean_persistentarray_findsomerevmaux_at_00lean_persistentarray_findsomerevm_x3f_at_00lean_resolvelocalname_at_00lean_elab_term_islocalident_x3f_spec_0_spec_2_spec_6_spec_8_redarg {
+        fn l___private_Init_Data_Array_Basic_0__Array_findSomeRevM_x3f_find___at___00Lean_PersistentArray_findSomeRevMAux___at___00Lean_PersistentArray_findSomeRevM_x3f___at___00Lean_resolveLocalName___at___00Lean_Elab_Term_isLocalIdent_x3f_spec__0_spec__2_spec__6_spec__8___redArg(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Init_Data_Array_Basic_0__Array_findSomeRevM_x3f_find___at___00Lean_PersistentArray_findSomeRevMAux___at___00Lean_PersistentArray_findSomeRevM_x3f___at___00Lean_resolveLocalName___at___00Lean_Elab_Term_isLocalIdent_x3f_spec__0_spec__2_spec__6_spec__8___redArg___boxed;
+    }
+    port "Lean.PersistentArray.findSomeRevM?._at_.Lean.resolveLocalName._at_.Lean.Elab.Term.isLocalIdent?.spec_0.spec_1" = crate::gen_constants::d_l_lean_persistentarray_findsomerevm_x3f_at_00lean_resolvelocalname_at_00lean_elab_term_islocalident_x3f_spec_0_spec_1 {
+        fn l_Lean_PersistentArray_findSomeRevM_x3f___at___00Lean_resolveLocalName___at___00Lean_Elab_Term_isLocalIdent_x3f_spec__0_spec__1(x0: &lean_obj::Obj, x1: u8, x2: &lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_PersistentArray_findSomeRevM_x3f___at___00Lean_resolveLocalName___at___00Lean_Elab_Term_isLocalIdent_x3f_spec__0_spec__1___boxed;
+    }
+    port "_private.Init.Data.Array.Basic.0.Array.findSomeRevM?.find._at_.Lean.PersistentArray.findSomeRevM?._at_.Lean.resolveLocalName._at_.Lean.Elab.Term.isLocalIdent?.spec_0.spec_1.spec_2._redArg" = crate::gen_constants::d_l_private_init_data_array_basic_0_array_findsomerevm_x3f_find_at_00lean_persistentarray_findsomerevm_x3f_at_00lean_resolvelocalname_at_00lean_elab_term_islocalident_x3f_spec_0_spec_1_spec_2_redarg {
+        fn l___private_Init_Data_Array_Basic_0__Array_findSomeRevM_x3f_find___at___00Lean_PersistentArray_findSomeRevM_x3f___at___00Lean_resolveLocalName___at___00Lean_Elab_Term_isLocalIdent_x3f_spec__0_spec__1_spec__2___redArg(x0: &lean_obj::Obj, x1: u8, x2: &lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: &lean_obj::Obj, x6: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Init_Data_Array_Basic_0__Array_findSomeRevM_x3f_find___at___00Lean_PersistentArray_findSomeRevM_x3f___at___00Lean_resolveLocalName___at___00Lean_Elab_Term_isLocalIdent_x3f_spec__0_spec__1_spec__2___redArg___boxed;
+    }
+    port "Std.DTreeMap.Internal.Impl.Const.get?._at_.Lean.resolveLocalName._at_.Lean.Elab.Term.isLocalIdent?.spec_0.spec_0._redArg" = crate::gen_constants::d_l_std_dtreemap_internal_impl_const_get_x3f_at_00lean_resolvelocalname_at_00lean_elab_term_islocalident_x3f_spec_0_spec_0_redarg {
+        fn l_Std_DTreeMap_Internal_Impl_Const_get_x3f___at___00Lean_resolveLocalName___at___00Lean_Elab_Term_isLocalIdent_x3f_spec__0_spec__0___redArg(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_DTreeMap_Internal_Impl_Const_get_x3f___at___00Lean_resolveLocalName___at___00Lean_Elab_Term_isLocalIdent_x3f_spec__0_spec__0___redArg___boxed;
+    }
+    port "_private.Init.Data.Array.Basic.0.Array.findSomeRevM?.find._at_.Lean.PersistentArray.findSomeRevM?._at_.Lean.resolveLocalName._at_.Lean.Elab.Term.isLocalIdent?.spec_0.spec_1.spec_2._redArg._lam_0" = crate::gen_constants::d_l_private_init_data_array_basic_0_array_findsomerevm_x3f_find_at_00lean_persistentarray_findsomerevm_x3f_at_00lean_resolvelocalname_at_00lean_elab_term_islocalident_x3f_spec_0_spec_1_spec_2_redarg_lam_0 {
+        fn l___private_Init_Data_Array_Basic_0__Array_findSomeRevM_x3f_find___at___00Lean_PersistentArray_findSomeRevM_x3f___at___00Lean_resolveLocalName___at___00Lean_Elab_Term_isLocalIdent_x3f_spec__0_spec__1_spec__2___redArg___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Init_Data_Array_Basic_0__Array_findSomeRevM_x3f_find___at___00Lean_PersistentArray_findSomeRevM_x3f___at___00Lean_resolveLocalName___at___00Lean_Elab_Term_isLocalIdent_x3f_spec__0_spec__1_spec__2___redArg___lam__0___boxed;
+    }
+    port "Lean.PersistentArray.findSomeRevMAux._at_.Lean.PersistentArray.findSomeRevM?._at_.Lean.resolveLocalName._at_.Lean.Elab.Term.isLocalIdent?.spec_0.spec_1.spec_3" = crate::gen_constants::d_l_lean_persistentarray_findsomerevmaux_at_00lean_persistentarray_findsomerevm_x3f_at_00lean_resolvelocalname_at_00lean_elab_term_islocalident_x3f_spec_0_spec_1_spec_3 {
+        fn l_Lean_PersistentArray_findSomeRevMAux___at___00Lean_PersistentArray_findSomeRevM_x3f___at___00Lean_resolveLocalName___at___00Lean_Elab_Term_isLocalIdent_x3f_spec__0_spec__1_spec__3(x0: &lean_obj::Obj, x1: u8, x2: &lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_PersistentArray_findSomeRevMAux___at___00Lean_PersistentArray_findSomeRevM_x3f___at___00Lean_resolveLocalName___at___00Lean_Elab_Term_isLocalIdent_x3f_spec__0_spec__1_spec__3___boxed;
+    }
+    port "_private.Init.Data.Array.Basic.0.Array.findSomeRevM?.find._at_.Lean.PersistentArray.findSomeRevMAux._at_.Lean.PersistentArray.findSomeRevM?._at_.Lean.resolveLocalName._at_.Lean.Elab.Term.isLocalIdent?.spec_0.spec_1.spec_3.spec_4._redArg" = crate::gen_constants::d_l_private_init_data_array_basic_0_array_findsomerevm_x3f_find_at_00lean_persistentarray_findsomerevmaux_at_00lean_persistentarray_findsomerevm_x3f_at_00lean_resolvelocalname_at_00lean_elab_term_islocalident_x3f_spec_0_spec_1_spec_3_spec_4_redarg {
+        fn l___private_Init_Data_Array_Basic_0__Array_findSomeRevM_x3f_find___at___00Lean_PersistentArray_findSomeRevMAux___at___00Lean_PersistentArray_findSomeRevM_x3f___at___00Lean_resolveLocalName___at___00Lean_Elab_Term_isLocalIdent_x3f_spec__0_spec__1_spec__3_spec__4___redArg(x0: &lean_obj::Obj, x1: u8, x2: &lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: &lean_obj::Obj, x6: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Init_Data_Array_Basic_0__Array_findSomeRevM_x3f_find___at___00Lean_PersistentArray_findSomeRevMAux___at___00Lean_PersistentArray_findSomeRevM_x3f___at___00Lean_resolveLocalName___at___00Lean_Elab_Term_isLocalIdent_x3f_spec__0_spec__1_spec__3_spec__4___redArg___boxed;
+    }
+    port "_private.Lean.ResolveName.0.Lean.resolveLocalName.loop._at_.Lean.resolveLocalName._at_.Lean.Elab.Term.isLocalIdent?.spec_0.spec_3" = crate::gen_constants::d_l_private_lean_resolvename_0_lean_resolvelocalname_loop_at_00lean_resolvelocalname_at_00lean_elab_term_islocalident_x3f_spec_0_spec_3 {
+        fn l___private_Lean_ResolveName_0__Lean_resolveLocalName_loop___at___00Lean_resolveLocalName___at___00Lean_Elab_Term_isLocalIdent_x3f_spec__0_spec__3(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: u8, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: &lean_obj::Obj, x10: &lean_obj::Obj, x11: void) -> lean_obj::Obj;
+        boxed l___private_Lean_ResolveName_0__Lean_resolveLocalName_loop___at___00Lean_resolveLocalName___at___00Lean_Elab_Term_isLocalIdent_x3f_spec__0_spec__3___boxed;
+    }
+    port "List.filterTR.loop._at_._private.Lean.ResolveName.0.Lean.resolveLocalName.loop._at_.Lean.resolveLocalName._at_.Lean.Elab.Term.isLocalIdent?.spec_0.spec_3.spec_9" = crate::gen_constants::d_l_list_filtertr_loop_at_00_private_lean_resolvename_0_lean_resolvelocalname_loop_at_00lean_resolvelocalname_at_00lean_elab_term_islocalident_x3f_spec_0_spec_3_spec_9 {
+        fn l_List_filterTR_loop___at___00__private_Lean_ResolveName_0__Lean_resolveLocalName_loop___at___00Lean_resolveLocalName___at___00Lean_Elab_Term_isLocalIdent_x3f_spec__0_spec__3_spec__9(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.resolveGlobalName._at_._private.Lean.ResolveName.0.Lean.resolveLocalName.loop._at_.Lean.resolveLocalName._at_.Lean.Elab.Term.isLocalIdent?.spec_0.spec_3.spec_8" = crate::gen_constants::d_l_lean_resolveglobalname_at_00_private_lean_resolvename_0_lean_resolvelocalname_loop_at_00lean_resolvelocalname_at_00lean_elab_term_islocalident_x3f_spec_0_spec_3_spec_8 {
+        fn l_Lean_resolveGlobalName___at___00__private_Lean_ResolveName_0__Lean_resolveLocalName_loop___at___00Lean_resolveLocalName___at___00Lean_Elab_Term_isLocalIdent_x3f_spec__0_spec__3_spec__8(x0: lean_obj::Obj, x1: u8, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: void) -> lean_obj::Obj;
+        boxed l_Lean_resolveGlobalName___at___00__private_Lean_ResolveName_0__Lean_resolveLocalName_loop___at___00Lean_resolveLocalName___at___00Lean_Elab_Term_isLocalIdent_x3f_spec__0_spec__3_spec__8___boxed;
+    }
+    port "List.find?._at_.Lean.resolveGlobalName._at_._private.Lean.ResolveName.0.Lean.resolveLocalName.loop._at_.Lean.resolveLocalName._at_.Lean.Elab.Term.isLocalIdent?.spec_0.spec_3.spec_8.spec_11" = crate::gen_constants::d_l_list_find_x3f_at_00lean_resolveglobalname_at_00_private_lean_resolvename_0_lean_resolvelocalname_loop_at_00lean_resolvelocalname_at_00lean_elab_term_islocalident_x3f_spec_0_spec_3_spec_8_spec_11 {
+        fn l_List_find_x3f___at___00Lean_resolveGlobalName___at___00__private_Lean_ResolveName_0__Lean_resolveLocalName_loop___at___00Lean_resolveLocalName___at___00Lean_Elab_Term_isLocalIdent_x3f_spec__0_spec__3_spec__8_spec__11(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_List_find_x3f___at___00Lean_resolveGlobalName___at___00__private_Lean_ResolveName_0__Lean_resolveLocalName_loop___at___00Lean_resolveLocalName___at___00Lean_Elab_Term_isLocalIdent_x3f_spec__0_spec__3_spec__8_spec__11___boxed;
+    }
+    port "Lean.checkPrivateInPublic._at_.Lean.resolveGlobalName._at_._private.Lean.ResolveName.0.Lean.resolveLocalName.loop._at_.Lean.resolveLocalName._at_.Lean.Elab.Term.isLocalIdent?.spec_0.spec_3.spec_8.spec_12" = crate::gen_constants::d_l_lean_checkprivateinpublic_at_00lean_resolveglobalname_at_00_private_lean_resolvename_0_lean_resolvelocalname_loop_at_00lean_resolvelocalname_at_00lean_elab_term_islocalident_x3f_spec_0_spec_3_spec_8_spec_12 {
+        fn l_Lean_checkPrivateInPublic___at___00Lean_resolveGlobalName___at___00__private_Lean_ResolveName_0__Lean_resolveLocalName_loop___at___00Lean_resolveLocalName___at___00Lean_Elab_Term_isLocalIdent_x3f_spec__0_spec__3_spec__8_spec__12(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: void) -> lean_obj::Obj;
+        boxed l_Lean_checkPrivateInPublic___at___00Lean_resolveGlobalName___at___00__private_Lean_ResolveName_0__Lean_resolveLocalName_loop___at___00Lean_resolveLocalName___at___00Lean_Elab_Term_isLocalIdent_x3f_spec__0_spec__3_spec__8_spec__12___boxed;
+    }
+    port "Lean.Option.getM._at_.Lean.checkPrivateInPublic._at_.Lean.resolveGlobalName._at_._private.Lean.ResolveName.0.Lean.resolveLocalName.loop._at_.Lean.resolveLocalName._at_.Lean.Elab.Term.isLocalIdent?.spec_0.spec_3.spec_8.spec_12.spec_13._redArg" = crate::gen_constants::d_l_lean_option_getm_at_00lean_checkprivateinpublic_at_00lean_resolveglobalname_at_00_private_lean_resolvename_0_lean_resolvelocalname_loop_at_00lean_resolvelocalname_at_00lean_elab_term_islocalident_x3f_spec_0_spec_3_spec_8_spec_12_spec_13_redarg {
+        fn l_Lean_Option_getM___at___00Lean_checkPrivateInPublic___at___00Lean_resolveGlobalName___at___00__private_Lean_ResolveName_0__Lean_resolveLocalName_loop___at___00Lean_resolveLocalName___at___00Lean_Elab_Term_isLocalIdent_x3f_spec__0_spec__3_spec__8_spec__12_spec__13___redArg(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Lean_Option_getM___at___00Lean_checkPrivateInPublic___at___00Lean_resolveGlobalName___at___00__private_Lean_ResolveName_0__Lean_resolveLocalName_loop___at___00Lean_resolveLocalName___at___00Lean_Elab_Term_isLocalIdent_x3f_spec__0_spec__3_spec__8_spec__12_spec__13___redArg___boxed;
+    }
+    port "Lean.Option.get._at_.Lean.Elab.addMacroStack._at_.Lean.throwError._at_.Lean.Elab.Term.throwErrorIfErrors.spec_0.spec_1.spec_2" = crate::gen_constants::d_l_lean_option_get_at_00lean_elab_addmacrostack_at_00lean_throwerror_at_00lean_elab_term_throwerroriferrors_spec_0_spec_1_spec_2 {
+        fn l_Lean_Option_get___at___00Lean_Elab_addMacroStack___at___00Lean_throwError___at___00Lean_Elab_Term_throwErrorIfErrors_spec__0_spec__1_spec__2(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
+        boxed l_Lean_Option_get___at___00Lean_Elab_addMacroStack___at___00Lean_throwError___at___00Lean_Elab_Term_throwErrorIfErrors_spec__0_spec__1_spec__2___boxed;
+    }
+    port "Lean.logWarning._at_.Lean.checkPrivateInPublic._at_.Lean.resolveGlobalName._at_._private.Lean.ResolveName.0.Lean.resolveLocalName.loop._at_.Lean.resolveLocalName._at_.Lean.Elab.Term.isLocalIdent?.spec_0.spec_3.spec_8.spec_12.spec_14._redArg" = crate::gen_constants::d_l_lean_logwarning_at_00lean_checkprivateinpublic_at_00lean_resolveglobalname_at_00_private_lean_resolvename_0_lean_resolvelocalname_loop_at_00lean_resolvelocalname_at_00lean_elab_term_islocalident_x3f_spec_0_spec_3_spec_8_spec_12_spec_14_redarg {
+        fn l_Lean_logWarning___at___00Lean_checkPrivateInPublic___at___00Lean_resolveGlobalName___at___00__private_Lean_ResolveName_0__Lean_resolveLocalName_loop___at___00Lean_resolveLocalName___at___00Lean_Elab_Term_isLocalIdent_x3f_spec__0_spec__3_spec__8_spec__12_spec__14___redArg(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: void) -> lean_obj::Obj;
+        boxed l_Lean_logWarning___at___00Lean_checkPrivateInPublic___at___00Lean_resolveGlobalName___at___00__private_Lean_ResolveName_0__Lean_resolveLocalName_loop___at___00Lean_resolveLocalName___at___00Lean_Elab_Term_isLocalIdent_x3f_spec__0_spec__3_spec__8_spec__12_spec__14___redArg___boxed;
+    }
+    port "Lean.log._at_.Lean.logError._at_.Lean.Elab.logException._at_.Lean.Elab.withLogging._at_._private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.applyAttributesCore.spec_4.spec_9.spec_13.spec_15._redArg" = crate::gen_constants::d_l_lean_log_at_00lean_logerror_at_00lean_elab_logexception_at_00lean_elab_withlogging_at_00_private_lean_elab_term_termelabm_0_lean_elab_term_applyattributescore_spec_4_spec_9_spec_13_spec_15_redarg {
+        fn l_Lean_log___at___00Lean_logError___at___00Lean_Elab_logException___at___00Lean_Elab_withLogging___at___00__private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_applyAttributesCore_spec__4_spec__9_spec__13_spec__15___redArg(x0: lean_obj::Obj, x1: u8, x2: u8, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: void) -> lean_obj::Obj;
+        boxed l_Lean_log___at___00Lean_logError___at___00Lean_Elab_logException___at___00Lean_Elab_withLogging___at___00__private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_applyAttributesCore_spec__4_spec__9_spec__13_spec__15___redArg___boxed;
+    }
+    port "Lean.logAt._at_.Lean.logErrorAt._at_.Lean.Elab.Term.MVarErrorInfo.logError.spec_1.spec_1._redArg" = crate::gen_constants::d_l_lean_logat_at_00lean_logerrorat_at_00lean_elab_term_mvarerrorinfo_logerror_spec_1_spec_1_redarg {
+        fn l_Lean_logAt___at___00Lean_logErrorAt___at___00Lean_Elab_Term_MVarErrorInfo_logError_spec__1_spec__1___redArg(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: u8, x3: u8, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: void) -> lean_obj::Obj;
+        boxed l_Lean_logAt___at___00Lean_logErrorAt___at___00Lean_Elab_Term_MVarErrorInfo_logError_spec__1_spec__1___redArg___boxed;
+    }
+    port "Lean.logAt._at_.Lean.logErrorAt._at_.Lean.Elab.Term.MVarErrorInfo.logError.spec_1.spec_1._redArg._lam_0" = crate::gen_constants::d_l_lean_logat_at_00lean_logerrorat_at_00lean_elab_term_mvarerrorinfo_logerror_spec_1_spec_1_redarg_lam_0 {
+        fn l_Lean_logAt___at___00Lean_logErrorAt___at___00Lean_Elab_Term_MVarErrorInfo_logError_spec__1_spec__1___redArg___lam__0(x0: u8, x1: &lean_obj::Obj) -> u8;
+        boxed l_Lean_logAt___at___00Lean_logErrorAt___at___00Lean_Elab_Term_MVarErrorInfo_logError_spec__1_spec__1___redArg___lam__0___boxed;
+    }
+    port "Lean.addMessageContextFull._at_.Lean.throwError._at_.Lean.Elab.Term.throwErrorIfErrors.spec_0.spec_0" = crate::gen_constants::d_l_lean_addmessagecontextfull_at_00lean_throwerror_at_00lean_elab_term_throwerroriferrors_spec_0_spec_0 {
+        fn l_Lean_addMessageContextFull___at___00Lean_throwError___at___00Lean_Elab_Term_throwErrorIfErrors_spec__0_spec__0(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: void) -> lean_obj::Obj;
+        boxed l_Lean_addMessageContextFull___at___00Lean_throwError___at___00Lean_Elab_Term_throwErrorIfErrors_spec__0_spec__0___boxed;
+    }
 }
 
 lean_obj::export! {
