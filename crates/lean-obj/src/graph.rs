@@ -160,7 +160,11 @@ fn digest(bytes: &[u8]) -> u128 {
     u128::from_le_bytes(blake3::hash(bytes).as_bytes()[..16].try_into().unwrap())
 }
 
-/// XXH3-128 of `bytes`: [`Walk::in_memory`]'s digest, for comparisons inside one process.
+/// XXH3-128 of `bytes`: [`Walk::in_memory`]'s digest, for comparisons inside one process. Not
+/// BLAKE3 even with its SIMD backends: a node's bytes are tens of bytes, below the 1 KiB chunk
+/// BLAKE3 needs before SIMD helps, and an in-memory walk of a 262,143-node object graph took
+/// 17-22 ms with XXH3 against 51-54 ms with BLAKE3 (415 more instructions:u per node; Dec 14,
+/// same machine). Nothing it computes outlives the process.
 fn fast_digest(bytes: &[u8]) -> u128 {
     xxhash_rust::xxh3::xxh3_128(bytes)
 }

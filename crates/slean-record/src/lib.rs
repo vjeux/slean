@@ -81,7 +81,9 @@ pub fn fp_bytes(bytes: &[u8]) -> Fp {
 /// XXH3-128 of `bytes`: the digest of what recording compares inside one process (entries,
 /// state diffs, versions; lean-obj's `Walk::in_memory`, so that `keyed::write`'s versions equal
 /// [`entry_fp`]'s). Nothing recorded outlives the process; names, inputs and syntax keep
-/// [`fp_bytes`] (BLAKE3), the database's.
+/// [`fp_bytes`] (BLAKE3), the database's. XXH3 rather than SIMD BLAKE3 for these short inputs:
+/// 98 against 514 instructions:u for 48 bytes, 781 against 6,197 for 1 KiB (BLAKE3's SIMD needs
+/// several 1 KiB chunks), and 2.6x faster over a whole object graph (lean-obj's `fast_digest`).
 pub fn mem_fp(bytes: &[u8]) -> Fp {
     xxhash_rust::xxh3::xxh3_128(bytes)
 }
