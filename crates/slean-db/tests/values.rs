@@ -731,10 +731,13 @@ fn version_4_parts_round_trip() {
 /// whole, rather than aborting on the allocation.
 #[test]
 fn a_store_declaring_sizes_it_does_not_hold_is_refused() {
-    let bytes = std::fs::read(
+    let mut bytes = std::fs::read(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/huge-scalar-array.slean"),
     )
     .unwrap();
+    // Written at database format 6: its header brought to this build's, so that the decoder reads
+    // it.
+    bytes[8..12].copy_from_slice(&slean_db::format::VERSION.to_le_bytes());
     let enc = std::sync::Arc::new(slean_db::values::of_file(&bytes).unwrap().unwrap());
     if let Ok(lazy) = slean_db::values::Lazy::new(enc.clone(), None) {
         let lazy_failed = lazy.decode_shared().is_err()

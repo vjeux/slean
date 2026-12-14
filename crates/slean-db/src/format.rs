@@ -19,7 +19,11 @@ use crate::error::{Error, Result};
 pub const MAGIC: &[u8; 8] = b"SLEANDB1";
 /// 6 (Dec 12, 2026): coded sections (spec 018 FR10), the compact term store (FR11), no level or
 /// expression fingerprint tables.
-pub const VERSION: u32 = 6;
+/// 7 (Dec 14, 2026): value store layout 4 (spec 018 FR10, FR12: references as predicted streams
+/// under libzstd, the shared table first and module-aligned segments, a delta's copies of what
+/// it reaches in its base), no import tables (spec 018 FR9 retired), no brotli: a file of 6 or
+/// before is refused whole (an older slean reading a 7 refuses it the same way).
+pub const VERSION: u32 = 7;
 pub const HEADER_SIZE: usize = 4096;
 pub const ALIGN: usize = 4096;
 pub const NONE: u32 = u32::MAX;
