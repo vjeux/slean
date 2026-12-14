@@ -1,7 +1,8 @@
 //! spec 038 FR6 (DEC-3): a machine-local, content-addressed cache of theorem proof terms, on by
 //! default in batch elaboration (`dir`: `SLEAN_PROOF_CACHE=<dir>` moves it, `SLEAN_PROOF_CACHE=0`
-//! or `--no-proof-cache` turns it off; `SLEAN_PROOF_CACHE_LOG=1` writes one line per theorem to
-//! standard error, `SLEAN_PROOF_CACHE_LOG=<absolute path>` appends it to that file).
+//! or `--no-proof-cache` turns it off; `SLEAN_PROOF_CACHE_MAX_GB` bounds it, least recently used
+//! entries first; `SLEAN_PROOF_CACHE_LOG=1` writes one line per theorem to standard error,
+//! `SLEAN_PROOF_CACHE_LOG=<absolute path>` appends it to that file).
 //!
 //! A theorem's body is keyed by its instantiated type closed over the telescope it is elaborated
 //! under (section variables, then its binders), the syntax of its whole declaration (positions
@@ -929,6 +930,7 @@ fn lookup(dir: &Path, key: &Key) -> Option<Entry> {
         .ok()
         .and_then(|bytes| entry_of_file(&bytes))
     {
+        mark_used(&key.path(dir));
         return Some(e);
     }
     // The second tier: the entries an imported module's `.slean` ships (olean/db's
@@ -1043,7 +1045,145 @@ fn write_entry(path: &Path, enc: &[u8]) -> bool {
         path.file_name().and_then(|s| s.to_str()).unwrap_or("x"),
         std::process::id()
     ));
-    std::fs::write(&tmp, file_bytes(enc)).is_ok() && std::fs::rename(&tmp, path).is_ok()
+    let bytes = file_bytes(enc);
+    let ok = std::fs::write(&tmp, &bytes).is_ok() && std::fs::rename(&tmp, path).is_ok();
+    if ok {
+        note_written(bytes.len() as u64);
+    }
+    ok
+}
+
+// -------------------------------------------------------------------------------------------------
+// The local directory's bound (spec 038 DEC-3): least recently used entries go first.
+
+/// The most bytes of entries the local directory keeps: `SLEAN_PROOF_CACHE_MAX_GB` gibibytes
+/// (a decimal; default 8; 0 sets no bound).
+fn max_bytes() -> u64 {
+    static MAX: OnceLock<u64> = OnceLock::new();
+    *MAX.get_or_init(|| {
+        std::env::var("SLEAN_PROOF_CACHE_MAX_GB")
+            .ok()
+            .and_then(|v| v.trim().parse::<f64>().ok())
+            .filter(|g| g.is_finite() && *g >= 0.0)
+            .map_or(8 << 30, |g| (g * (1u64 << 30) as f64) as u64)
+    })
+}
+
+/// How long a hit leaves its entry's last-use time alone, and how often (machine-wide) a process
+/// that writes an entry collects the directory.
+const USE_GRAIN: std::time::Duration = std::time::Duration::from_secs(3600);
+
+/// Bytes this process wrote since it last collected the directory.
+static WRITTEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+/// Whether this process looked at the directory's collection marker yet.
+static MARKER_SEEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// One collection at a time in this process.
+static COLLECTING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// After an entry of `len` bytes was written: once this process wrote a tenth of the bound since
+/// it last collected, it collects the directory (in the writing thread); the first time it
+/// writes, it collects in the background when no process did for an hour (`<dir>/.gc`). The
+/// directory thus exceeds the bound by at most a tenth of it per writing process.
+fn note_written(len: u64) {
+    use std::sync::atomic::Ordering::Relaxed;
+    let max = max_bytes();
+    let Some(dir) = dir().filter(|_| max > 0) else {
+        return;
+    };
+    let written = WRITTEN.fetch_add(len, Relaxed) + len;
+    let marker = dir.join(".gc");
+    if written >= (max / 10).max(1) {
+        if let Ok(_one) = COLLECTING.try_lock() {
+            WRITTEN.store(0, Relaxed);
+            let _ = std::fs::write(&marker, b"");
+            collect(dir, max);
+        }
+    } else if !MARKER_SEEN.swap(true, Relaxed) {
+        let due = std::fs::metadata(&marker)
+            .and_then(|m| m.modified())
+            .map_or(true, |t| t.elapsed().is_ok_and(|e| e > USE_GRAIN));
+        if due {
+            let _ = std::fs::write(&marker, b"");
+            std::thread::spawn(move || {
+                if let Ok(_one) = COLLECTING.try_lock() {
+                    collect(dir, max);
+                }
+            });
+        }
+    }
+}
+
+/// Removes, while the entries of `dir` hold more than `max` bytes, the least recently used ones
+/// (by modification time: a write, or a hit at most [`USE_GRAIN`] after its last), until they hold
+/// nine tenths of it; also the temporary files of interrupted writes older than [`USE_GRAIN`]. An
+/// entry being read keeps working (its file is open); the next to ask for it elaborates again.
+fn collect(dir: &Path, max: u64) {
+    let stale = |m: &std::fs::Metadata| {
+        m.modified()
+            .ok()
+            .and_then(|t| t.elapsed().ok())
+            .is_some_and(|e| e > USE_GRAIN)
+    };
+    let mut entries: Vec<(std::time::SystemTime, u64, PathBuf)> = Vec::new();
+    let Ok(subs) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for sub in subs.flatten() {
+        let name = sub.file_name();
+        let name = name.to_string_lossy();
+        if name.starts_with('.') {
+            if name.starts_with(".probe.") && sub.metadata().is_ok_and(|m| stale(&m)) {
+                let _ = std::fs::remove_file(sub.path());
+            }
+            continue;
+        }
+        if name.len() != 2 || !sub.file_type().is_ok_and(|t| t.is_dir()) {
+            continue;
+        }
+        let Ok(files) = std::fs::read_dir(sub.path()) else {
+            continue;
+        };
+        for f in files.flatten() {
+            let Ok(m) = f.metadata() else {
+                continue;
+            };
+            if f.file_name().to_string_lossy().starts_with('.') {
+                if stale(&m) {
+                    let _ = std::fs::remove_file(f.path());
+                }
+                continue;
+            }
+            let used = m.modified().unwrap_or(std::time::UNIX_EPOCH);
+            entries.push((used, m.len(), f.path()));
+        }
+    }
+    let mut total: u64 = entries.iter().map(|e| e.1).sum();
+    if total <= max {
+        return;
+    }
+    entries.sort_by_key(|e| e.0);
+    for (_, len, path) in entries {
+        if total <= max / 10 * 9 {
+            break;
+        }
+        if std::fs::remove_file(&path).is_ok() {
+            total -= len;
+        }
+    }
+}
+
+/// Marks the entry at `path` used (its modification time), unless it was marked within
+/// [`USE_GRAIN`].
+fn mark_used(path: &Path) {
+    let now = std::time::SystemTime::now();
+    let recent = std::fs::metadata(path)
+        .and_then(|m| m.modified())
+        .is_ok_and(|t| now.duration_since(t).is_ok_and(|d| d <= USE_GRAIN));
+    if !recent {
+        if let Ok(f) = std::fs::File::options().write(true).open(path) {
+            let _ = f.set_modified(now);
+        }
+    }
 }
 
 /// The telescope as one array (section variables first).
@@ -2575,6 +2715,20 @@ fn replay_refs(
     Some(children)
 }
 
+static WRITES_MODULE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Called by `runFrontend` with whether it writes the module's file (`-o`): only then are the
+/// entries the process stores handed to the module's `.slean` (`native_slean::add_proof_entries`,
+/// held in memory until the module is written). A process that writes none (`verify-batch`'s
+/// warm pool, `lean` without `-o`) would otherwise hold every stored entry until it exits.
+pub fn set_writes_module(writes: bool) {
+    WRITES_MODULE.store(writes, std::sync::atomic::Ordering::Relaxed);
+}
+
+fn writes_module() -> bool {
+    WRITES_MODULE.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 // -------------------------------------------------------------------------------------------------
 // The command's linters over cached bodies.
 
@@ -2781,8 +2935,11 @@ pub fn after_linters(m: &mut lean_types::monad::CommandM<'_>, stx: &Syntax, mark
             let enc = entry_payload(data, &refs, &encode_uses(&uses));
             write_entry(path, &enc);
             unstored("stored");
-            // The second tier: the module's `.slean` ships the entry (written with it).
-            written.push((*key, file_bytes(&enc)));
+            // The second tier: the module's `.slean` ships the entry (written with it), when
+            // this process writes one.
+            if writes_module() {
+                written.push((*key, file_bytes(&enc)));
+            }
         }
     }
     if !written.is_empty() {

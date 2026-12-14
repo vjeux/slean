@@ -591,6 +591,9 @@ pub fn run_frontend(
     incr_header_save_file_name_q: LOption<FilePath>,
 ) -> Result<LOption<lean_types::lean::environment::LeanEnvironment>, IoError> {
     use lean_containers::TreeMapExt;
+    // spec 038 FR6: the proof-term cache hands its entries to the module's `.slean` only when the
+    // module's file is written.
+    crate::proof_cache::set_writes_module(olean_file_name_q.get().is_some());
     let start_time = {
         let n = lean_calls::init::system::io::mono_nanos_now();
         n.to_u64().map_or(f64::MAX, |n| n as f64) / 1_000_000_000.0

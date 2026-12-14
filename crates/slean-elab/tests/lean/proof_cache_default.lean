@@ -3,9 +3,9 @@ spec 038 FR6, DEC-3: the proof-term cache is on by default in batch elaboration,
 `$XDG_CACHE_HOME/slean/proofs`; `SLEAN_PROOF_CACHE=0` (`off`, `false`) and `--no-proof-cache` turn
 it off; `SLEAN_PROOF_CACHE=<dir>` moves it; an unwritable directory turns it off without failing;
 `SLEAN_PROOF_CACHE_LOG=<absolute path>` appends each theorem's outcome to that file (a cached run
-logs a hit for each of the four theorems). Every run prints what the run with the cache off
-prints. A slean-only selftest (`lean --run`):
-child `lean` processes elaborate a small file under each setting, each with its own cache home.
+logs a hit for each of the four theorems); `SLEAN_PROOF_CACHE_MAX_GB` bounds the directory. Every
+run prints what the run with the cache off prints. A slean-only selftest (`lean --run`): child
+`lean` processes elaborate a small file under each setting, each with its own cache home.
 -/
 
 def child : String := "\n".intercalate [
@@ -34,6 +34,21 @@ def entries (d : System.FilePath) : IO Nat := do
   let files ← all.filterM fun p => do
     return !(← p.isDir) && !(p.fileName.getD ".").startsWith "."
   return files.size
+
+/-- The bytes the entries under `d` take (dot files left out). -/
+def entryBytes (d : System.FilePath) : IO Nat := do
+  if !(← d.pathExists) then
+    return 0
+  let mut total := 0
+  for p in ← d.walkDir do
+    if !(← p.isDir) && !(p.fileName.getD ".").startsWith "." then
+      total := total + (← p.metadata).byteSize.toNat
+  return total
+
+/-- `bytes` in gibibytes, as a decimal with twelve places (`SLEAN_PROOF_CACHE_MAX_GB`). -/
+def gibString (bytes : Nat) : String :=
+  let q := toString (bytes * 1000000000000 / 1073741824)
+  "0." ++ "".pushn '0' (12 - q.length) ++ q
 
 def check (what : String) (ok : Bool) : IO Unit :=
   unless ok do throw (IO.userError s!"proof cache selftest: {what}")
@@ -72,6 +87,18 @@ def main : IO Unit := do
   check "the logged cached run prints differently" (logged == off)
   let hits := ((← IO.FS.readFile logFile).splitOn "proof-cache hit ").length - 1
   check s!"the log file records {hits} hits, not 4" (hits == 4)
+  -- `SLEAN_PROOF_CACHE_MAX_GB`: under a bound of half what the four entries take, the run that
+  -- stores them keeps the directory within it (it collects whenever it wrote a tenth of the
+  -- bound, least recently used entries first) and prints what the run with the cache off prints.
+  let full ← entryBytes (proofs "default")
+  let bound := full / 2
+  let bounded ← run file #[] #[("XDG_CACHE_HOME", some (home "bounded").toString),
+    ("SLEAN_PROOF_CACHE", none), ("SLEAN_PROOF_CACHE_LOG", none),
+    ("SLEAN_PROOF_CACHE_MAX_GB", some (gibString bound))]
+  check "the bounded run prints differently" (bounded == off)
+  let kept ← entryBytes (proofs "bounded")
+  check s!"the bounded directory holds {kept} bytes, over its bound {bound} of {full}"
+    (kept ≤ bound + bound / 10 && kept < full)
   -- `--no-proof-cache`.
   let flag ← run file #["--no-proof-cache"] (env "flag" none)
   check "--no-proof-cache prints differently" (flag == off)
