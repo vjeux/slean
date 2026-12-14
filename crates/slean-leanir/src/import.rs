@@ -249,7 +249,7 @@ pub(crate) fn core_run<R>(
     init_heartbeats: Nat,
     f: impl for<'b> FnOnce(&mut CoreM<'b>) -> R,
 ) -> (R, lean_types::lean::core_m::State) {
-    use lean_types::lean::core_m::{Cold, ColdApi as _, Context, ContextApi as _, State};
+    use lean_types::lean::core_m::{Context, ContextApi as _, State};
     let cold = lean_types::compat::core_cold_mk(
         LString::new(file_name),
         lc::data::position::INST_INHABITED_FILE_MAP_DEFAULT
@@ -285,13 +285,22 @@ pub(crate) fn core_run<R>(
             false,
         )
     } else {
-        Context::mk(
-            cold,
-            Nat::from_u64(0),
-            lean_types::init::prelude::Syntax::from_obj(Obj::boxed(0)),
-            (flags & slean_core::rt::core_m::OPTION_FLAG_DIAG) != 0,
-            false,
-        )
+        {
+            let diag = (flags & slean_core::rt::core_m::OPTION_FLAG_DIAG) != 0;
+            slean_version::if_else_ge_4_35!({
+                Context::mk(
+                    cold,
+                    Nat::from_u64(0),
+                    lean_types::init::prelude::Syntax::from_obj(Obj::boxed(0)),
+                    diag,
+                    false,
+                )
+            } else {
+                // v4.33 and v4.34: `Core.Context` is flat (no `Core.Cold`), and `core_cold_mk`
+                // built it with depth 0 and `ref := .missing`.
+                cold.with_diag(diag)
+            })
+        }
     });
     let state = crate::exts::core_state_of_env(env);
     let (r, s) = Layer::run(&ctx, state, Io::new(), |m| {
