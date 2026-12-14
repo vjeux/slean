@@ -186,14 +186,6 @@ lean_obj::export! {
         fn l_Lean_Expr_headNumArgs(x0: &lean_types::lean::expr::Expr) -> lean_obj::Nat;
         boxed l_Lean_Expr_headNumArgs___boxed;
     }
-    port "_private.Lean.HeadIndex.0.Lean.Expr.headNumArgs.go" = crate::head_index::head_num_args_go {
-        fn l___private_Lean_HeadIndex_0__Lean_Expr_headNumArgs_go(x0: &lean_types::lean::expr::Expr, x1: lean_obj::Nat) -> lean_obj::Nat;
-        boxed l___private_Lean_HeadIndex_0__Lean_Expr_headNumArgs_go___boxed;
-    }
-    port "_private.Lean.HeadIndex.0.Lean.Expr.toHeadIndexQuick?" = crate::head_index::to_head_index_quick_q {
-        fn l___private_Lean_HeadIndex_0__Lean_Expr_toHeadIndexQuick_x3f(x0: &lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::lean::head_index::HeadIndex>;
-        boxed l___private_Lean_HeadIndex_0__Lean_Expr_toHeadIndexQuick_x3f___boxed;
-    }
     port "_private.Lean.HeadIndex.0.Lean.Expr.toHeadIndexSlow" = crate::head_index::to_head_index_slow {
         fn l___private_Lean_HeadIndex_0__Lean_Expr_toHeadIndexSlow(x0: lean_types::lean::expr::Expr) -> lean_types::lean::head_index::HeadIndex;
     }
@@ -294,22 +286,11 @@ lean_obj::export! {
         fn l_Lean_isPrivatePrefix(x0: &lean_types::init::prelude::Name) -> bool;
         boxed l_Lean_isPrivatePrefix___boxed;
     }
-    port "_private.Lean.PrivateName.0.Lean.isPrivatePrefix.go" = crate::private_name::is_private_prefix_go {
-        fn l___private_Lean_PrivateName_0__Lean_isPrivatePrefix_go(x0: &lean_types::init::prelude::Name) -> bool;
-        boxed l___private_Lean_PrivateName_0__Lean_isPrivatePrefix_go___boxed;
-    }
-    port "_private.Lean.PrivateName.0.Lean.privateToUserNameAux" = crate::private_name::private_to_user_name_aux {
-        fn l___private_Lean_PrivateName_0__Lean_privateToUserNameAux(x0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name;
-    }
     port "Lean.privateToUserName?" = crate::private_name::private_to_user_name_q {
         fn l_Lean_privateToUserName_x3f(x0: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name>;
     }
     port "Lean.privateToUserName" = crate::private_name::private_to_user_name {
         fn l_Lean_privateToUserName(x0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name;
-    }
-    port "_private.Lean.PrivateName.0.Lean.privatePrefixAux" = crate::private_name::private_prefix_aux {
-        fn l___private_Lean_PrivateName_0__Lean_privatePrefixAux(x0: &lean_types::init::prelude::Name) -> lean_types::init::prelude::Name;
-        boxed l___private_Lean_PrivateName_0__Lean_privatePrefixAux___boxed;
     }
     port "Lean.privatePrefix?" = crate::private_name::private_prefix_q {
         fn l_Lean_privatePrefix_x3f(x0: &lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name>;

@@ -9,110 +9,32 @@ lean_obj::import! {
 
 /// `Lean.Linter.EnvLinter.builtin_env_linter`
 pub fn c_l_lean_linter_envlinter_builtin_env_linter() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| c_l_lean_linter_envlinter_builtin_env_linter_closed_10());
-    V.get().clone()
-}
-
-/// `Lean.Linter.EnvLinter.builtin_env_linter._closed_0`
-pub fn c_l_lean_linter_envlinter_builtin_env_linter_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(lean_obj::LString::new("builtin_env_linter"))
-    });
-    V.get().clone()
-}
-
-/// `Lean.Linter.EnvLinter.builtin_env_linter._closed_1`
-pub fn c_l_lean_linter_envlinter_builtin_env_linter_closed_1() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_linter_envlinter_builtin_env_linter_closed_0();
-        let x_2 = c_l_private_lean_linter_envlinter_basic_0_lean_linter_envlinter_getenvlinter_unsafe_1_closed_6();
-        let x_3 = c_l_private_lean_linter_envlinter_basic_0_lean_linter_envlinter_getenvlinter_unsafe_1_closed_5();
-        let x_4 = c_l_private_lean_linter_envlinter_basic_0_lean_linter_envlinter_getenvlinter_unsafe_1_closed_4();
-        f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
-    });
-    V.get().clone()
-}
-
-/// `Lean.Linter.EnvLinter.builtin_env_linter._closed_10`
-pub fn c_l_lean_linter_envlinter_builtin_env_linter_closed_10() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_linter_envlinter_builtin_env_linter_closed_9();
-        let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1022));
-        let x_3 = c_l_lean_linter_envlinter_builtin_env_linter_closed_1();
-        lean_obj::Obj::new_ctor(3, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Linter.EnvLinter.builtin_env_linter._closed_2`
-pub fn c_l_lean_linter_envlinter_builtin_env_linter_closed_2() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("andthen")));
-    V.get().clone()
-}
-
-/// `Lean.Linter.EnvLinter.builtin_env_linter._closed_3`
-pub fn c_l_lean_linter_envlinter_builtin_env_linter_closed_3() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_linter_envlinter_builtin_env_linter_closed_2();
-        f_l_lean_name_mkstr1(x_1.clone())
-    });
-    V.get().clone()
-}
-
-/// `Lean.Linter.EnvLinter.builtin_env_linter._closed_4`
-pub fn c_l_lean_linter_envlinter_builtin_env_linter_closed_4() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(lean_obj::LString::new("builtin_env_linter "))
-    });
-    V.get().clone()
-}
-
-/// `Lean.Linter.EnvLinter.builtin_env_linter._closed_5`
-pub fn c_l_lean_linter_envlinter_builtin_env_linter_closed_5() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = 0u8;
-        let x_2 = c_l_lean_linter_envlinter_builtin_env_linter_closed_4();
-        lean_obj::Obj::new_ctor(6, [x_2.clone()], 1)
-            .u8(0, x_1)
-            .finish()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Linter.EnvLinter.builtin_env_linter._closed_6`
-pub fn c_l_lean_linter_envlinter_builtin_env_linter_closed_6() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("ident")));
-    V.get().clone()
-}
-
-/// `Lean.Linter.EnvLinter.builtin_env_linter._closed_7`
-pub fn c_l_lean_linter_envlinter_builtin_env_linter_closed_7() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_linter_envlinter_builtin_env_linter_closed_6();
-        f_l_lean_name_mkstr1(x_1.clone())
-    });
-    V.get().clone()
-}
-
-/// `Lean.Linter.EnvLinter.builtin_env_linter._closed_8`
-pub fn c_l_lean_linter_envlinter_builtin_env_linter_closed_8() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_linter_envlinter_builtin_env_linter_closed_7();
-        lean_obj::Obj::new_ctor(0, [x_1.clone()], 0).finish()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Linter.EnvLinter.builtin_env_linter._closed_9`
-pub fn c_l_lean_linter_envlinter_builtin_env_linter_closed_9() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_linter_envlinter_builtin_env_linter_closed_8();
-        let x_2 = c_l_lean_linter_envlinter_builtin_env_linter_closed_5();
-        let x_3 = c_l_lean_linter_envlinter_builtin_env_linter_closed_3();
-        lean_obj::Obj::new_ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+        let v9_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("ident"));
+        let v10_x_1 = f_l_lean_name_mkstr1(v9_x_1.clone());
+        let v11_x_1 = lean_obj::Obj::new_ctor(0, [v10_x_1.clone()], 0).finish();
+        let v7_x_1 = 0u8;
+        let v7_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new("builtin_env_linter "));
+        let v11_x_2 = lean_obj::Obj::new_ctor(6, [v7_x_2.clone()], 1)
+            .u8(0, v7_x_1)
+            .finish();
+        let v5_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("andthen"));
+        let v11_x_3 = f_l_lean_name_mkstr1(v5_x_1.clone());
+        let v3_x_1 =
+            lean_obj::Obj::new_ctor(2, [v11_x_3.clone(), v11_x_2.clone(), v11_x_1.clone()], 0)
+                .finish();
+        let v3_x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1022));
+        let v2_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("builtin_env_linter"));
+        let v2_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new("EnvLinter"));
+        let v2_x_3 = lean_obj::Value::into_obj(lean_obj::LString::new("Linter"));
+        let v2_x_4 = lean_obj::Value::into_obj(lean_obj::LString::new("Lean"));
+        let v3_x_3 = f_l_lean_name_mkstr4(
+            v2_x_4.clone(),
+            v2_x_3.clone(),
+            v2_x_2.clone(),
+            v2_x_1.clone(),
+        );
+        lean_obj::Obj::new_ctor(3, [v3_x_3.clone(), v3_x_2.clone(), v3_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
@@ -142,29 +64,5 @@ pub fn c_l_lean_linter_instinhabitedlintersets() -> lean_obj::Obj {
 pub fn c_l_lean_linter_instinhabitedlintersets_aux_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Obj::boxed(1));
-    V.get().clone()
-}
-
-/// `_private.Lean.Linter.EnvLinter.Basic.0.Lean.Linter.EnvLinter.getEnvLinter.unsafe_1._closed_4`
-pub fn c_l_private_lean_linter_envlinter_basic_0_lean_linter_envlinter_getenvlinter_unsafe_1_closed_4()
--> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Lean")));
-    V.get().clone()
-}
-
-/// `_private.Lean.Linter.EnvLinter.Basic.0.Lean.Linter.EnvLinter.getEnvLinter.unsafe_1._closed_5`
-pub fn c_l_private_lean_linter_envlinter_basic_0_lean_linter_envlinter_getenvlinter_unsafe_1_closed_5()
--> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Linter")));
-    V.get().clone()
-}
-
-/// `_private.Lean.Linter.EnvLinter.Basic.0.Lean.Linter.EnvLinter.getEnvLinter.unsafe_1._closed_6`
-pub fn c_l_private_lean_linter_envlinter_basic_0_lean_linter_envlinter_getenvlinter_unsafe_1_closed_6()
--> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("EnvLinter")));
     V.get().clone()
 }

@@ -211,27 +211,6 @@ lean_obj::export! {
     port "Lean.VersoModuleDocs.Snippet.addPart" = crate::safe::doc_extension::rest::snippet_add_part {
         fn l_Lean_VersoModuleDocs_Snippet_addPart(x0: lean_types::lean::doc_string::extension::Snippet, x1: lean_obj::Nat, x2: lean_types::lean::data::declaration_range::DeclarationRange, x3: lean_types::lean::doc_string::types::Part<lean_types::lean::doc_string::extension::ElabInline, lean_types::lean::doc_string::extension::ElabBlock, lean_obj::Obj>) -> lean_types::lean::doc_string::extension::Snippet;
     }
-    port "_private.Lean.DocString.Extension.0.Lean.VersoModuleDocs.DocContext.level" = crate::safe::doc_extension::rest::doc_context_level {
-        fn l___private_Lean_DocString_Extension_0__Lean_VersoModuleDocs_DocContext_level(x0: &lean_types::lean::doc_string::extension::DocContext) -> lean_obj::Nat;
-        boxed l___private_Lean_DocString_Extension_0__Lean_VersoModuleDocs_DocContext_level___boxed;
-    }
-    port "_private.Lean.DocString.Extension.0.Lean.VersoModuleDocs.DocContext.close" = crate::safe::doc_extension::rest::doc_context_close {
-        fn l___private_Lean_DocString_Extension_0__Lean_VersoModuleDocs_DocContext_close(x0: lean_types::lean::doc_string::extension::DocContext) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::doc_string::extension::DocContext>;
-    }
-    port "_private.Lean.DocString.Extension.0.Lean.VersoModuleDocs.DocContext.closeAll" = crate::safe::doc_extension::rest::doc_context_close_all {
-        fn l___private_Lean_DocString_Extension_0__Lean_VersoModuleDocs_DocContext_closeAll(x0: lean_types::lean::doc_string::extension::DocContext) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::doc_string::extension::DocContext>;
-    }
-    port "_private.Lean.DocString.Extension.0.Lean.VersoModuleDocs.DocContext.addPart" = crate::safe::doc_extension::rest::doc_context_add_part {
-        fn l___private_Lean_DocString_Extension_0__Lean_VersoModuleDocs_DocContext_addPart(x0: lean_types::lean::doc_string::extension::DocContext, x1: lean_obj::Nat, x2: lean_types::lean::doc_string::types::Part<lean_types::lean::doc_string::extension::ElabInline, lean_types::lean::doc_string::extension::ElabBlock, lean_obj::Obj>) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::doc_string::extension::DocContext>;
-    }
-    port "_private.Lean.DocString.Extension.0.Lean.VersoModuleDocs.DocContext.addBlocks" = crate::safe::doc_extension::rest::doc_context_add_blocks {
-        fn l___private_Lean_DocString_Extension_0__Lean_VersoModuleDocs_DocContext_addBlocks(x0: lean_types::lean::doc_string::extension::DocContext, x1: &lean_obj::LArray<lean_types::lean::doc_string::types::Block<lean_types::lean::doc_string::extension::ElabInline, lean_types::lean::doc_string::extension::ElabBlock>>) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::doc_string::extension::DocContext>;
-        boxed l___private_Lean_DocString_Extension_0__Lean_VersoModuleDocs_DocContext_addBlocks___boxed;
-    }
-    port "_private.Lean.DocString.Extension.0.Lean.VersoModuleDocs.DocContext.addSnippet" = crate::safe::doc_extension::rest::doc_context_add_snippet {
-        fn l___private_Lean_DocString_Extension_0__Lean_VersoModuleDocs_DocContext_addSnippet(x0: lean_types::lean::doc_string::extension::DocContext, x1: &lean_types::lean::doc_string::extension::Snippet) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::doc_string::extension::DocContext>;
-        boxed l___private_Lean_DocString_Extension_0__Lean_VersoModuleDocs_DocContext_addSnippet___boxed;
-    }
     port "Lean.VersoModuleDocs.assemble" = crate::safe::doc_extension::rest::assemble {
         fn l_Lean_VersoModuleDocs_assemble(x0: &lean_types::lean::doc_string::extension::VersoModuleDocs) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::doc_string::extension::VersoDocString>;
         boxed l_Lean_VersoModuleDocs_assemble___boxed;
@@ -407,53 +386,6 @@ lean_obj::export! {
         fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_instBEqListKind_beq(x0: u8 as lean_types::lean::doc_string::formatter::ListKind, x1: u8 as lean_types::lean::doc_string::formatter::ListKind) -> bool;
         boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_instBEqListKind_beq___boxed;
     }
-    global l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_instBEqListKind = crate::derived::_private_lean_doc_string_formatter_0_lean_doc_parser_inst_beq_list_kind;
-    port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.ListKind.unordered.elim" = crate::derived::_private_lean_doc_string_formatter_0_lean_doc_parser_list_kind_unordered_elim {
-        fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_ListKind_unordered_elim(x0: _ O, x1: u8 as lean_types::lean::doc_string::formatter::ListKind, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_ListKind_unordered_elim___boxed;
-        red_arg l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_ListKind_unordered_elim___redArg(x3 borrowed) boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_ListKind_unordered_elim___redArg___boxed;
-    }
-    port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.ListKind.ordered.elim" = crate::derived::_private_lean_doc_string_formatter_0_lean_doc_parser_list_kind_ordered_elim {
-        fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_ListKind_ordered_elim(x0: _ O, x1: u8 as lean_types::lean::doc_string::formatter::ListKind, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_ListKind_ordered_elim___boxed;
-        red_arg l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_ListKind_ordered_elim___redArg(x3 borrowed) boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_ListKind_ordered_elim___redArg___boxed;
-    }
-    port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.ListKind.ctorElim" = crate::derived::_private_lean_doc_string_formatter_0_lean_doc_parser_list_kind_ctor_elim {
-        fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_ListKind_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: u8 as lean_types::lean::doc_string::formatter::ListKind, x3: _ O, x4: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_ListKind_ctorElim___boxed;
-        red_arg l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_ListKind_ctorElim___redArg(x4 borrowed) boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_ListKind_ctorElim___redArg___boxed;
-    }
-    port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.textString" = crate::safe::doc_formatter::entries::text_string {
-        fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_textString(x0: bool, x1: lean_obj::LString) -> lean_obj::LString;
-        boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_textString___boxed;
-    }
-    port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.codeString" = crate::safe::doc_formatter::entries::code_string {
-        fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_codeString(x0: lean_obj::LString) -> lean_obj::LString;
-    }
-    port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.endsWithEscapedNewline" = crate::safe::doc_formatter::entries2::ends_with_escaped_newline {
-        fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_endsWithEscapedNewline(x0: lean_types::init::data::string::defs::Slice) -> bool;
-        boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_endsWithEscapedNewline___boxed;
-    }
-    port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.trailingLineEndings" = crate::safe::doc_formatter::entries2::trailing_line_endings {
-        fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_trailingLineEndings(x0: lean_types::init::data::string::defs::Slice) -> lean_obj::Nat;
-    }
-    port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.blank" = crate::safe::doc_formatter::entries2::blank {
-        fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_blank(x0: &lean_types::init::data::string::defs::Slice) -> bool;
-        boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_blank___boxed;
-    }
-    port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.indentation" = crate::safe::doc_formatter::entries2::indentation {
-        fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_indentation(x0: &lean_types::init::data::string::defs::Slice) -> lean_obj::Nat;
-        boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_indentation___boxed;
-    }
-    port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.reindented" = crate::safe::doc_formatter::entries2::reindented {
-        fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_reindented(x0: lean_obj::Nat, x1: lean_obj::LString) -> lean_obj::LString;
-    }
-    port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.atomString" = crate::safe::doc_formatter::entries2::atom_string {
-        fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_atomString(x0: lean_types::init::prelude::Syntax) -> lean_obj::LString;
-    }
-    port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.identString" = crate::safe::doc_formatter::entries2::ident_string {
-        fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_identString(x0: lean_types::init::prelude::Syntax) -> lean_obj::LString;
-    }
     port "Lean.Doc.Parser.versoSyntaxToString" = crate::safe::doc_printer::entries::verso_syntax_to_string {
         fn l_Lean_Doc_Parser_versoSyntaxToString(x0: lean_types::init::prelude::Syntax, x1: bool) -> lean_obj::LString;
         boxed l_Lean_Doc_Parser_versoSyntaxToString___boxed;
@@ -461,98 +393,6 @@ lean_obj::export! {
     port "Lean.Doc.Parser.versoDocumentToString" = crate::safe::doc_printer::entries::verso_document_to_string {
         fn l_Lean_Doc_Parser_versoDocumentToString(x0: &lean_obj::Obj) -> lean_obj::LString;
         boxed l_Lean_Doc_Parser_versoDocumentToString___boxed;
-    }
-    port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.separatedToString" = crate::safe::doc_printer::entries::separated_to_string {
-        fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_separatedToString(x0: lean_types::init::prelude::Syntax, x1: bool) -> lean_obj::LString;
-        boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_separatedToString___boxed;
-    }
-    port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.versoBlocksToString" = crate::safe::doc_printer::entries::verso_blocks_to_string {
-        fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_versoBlocksToString(x0: &lean_obj::Obj) -> lean_types::init::data::vector::basic::Vector<lean_obj::LString>;
-        boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_versoBlocksToString___boxed;
-    }
-    port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.oneTrailingNewline" = crate::safe::doc_printer::entries::one_trailing_newline {
-        fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_oneTrailingNewline(x0: lean_obj::LString) -> lean_obj::LString;
-    }
-    port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.emphRun" = crate::safe::doc_printer::entries::emph_run {
-        fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_emphRun(x0: char, x1: &lean_obj::Obj) -> lean_obj::Nat;
-        boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_emphRun___boxed;
-    }
-    port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.directiveRun" = crate::safe::doc_printer::entries::directive_run {
-        fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_directiveRun(x0: &lean_obj::Obj) -> lean_obj::Nat;
-        boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_directiveRun___boxed;
-    }
-    port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.printsBlank" = crate::safe::doc_printer::entries::prints_blank {
-        fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_printsBlank(x0: lean_types::init::prelude::TSyntax) -> bool;
-        boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_printsBlank___boxed;
-    }
-    port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.needsLineStart" = crate::safe::doc_printer::entries::needs_line_start {
-        fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_needsLineStart(x0: lean_types::init::prelude::TSyntax) -> bool;
-        boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_needsLineStart___boxed;
-    }
-    port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.blankInline" = crate::safe::doc_printer::entries::blank_inline {
-        fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_blankInline(x0: lean_types::init::prelude::TSyntax) -> bool;
-        boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_blankInline___boxed;
-    }
-    port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.blankParagraph" = crate::safe::doc_printer::entries::blank_paragraph {
-        fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_blankParagraph(x0: lean_types::init::prelude::Syntax) -> bool;
-        boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_blankParagraph___boxed;
-    }
-    port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.isLinebreak" = crate::safe::doc_printer::entries::is_linebreak {
-        fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_isLinebreak(x0: lean_types::init::prelude::Syntax) -> bool;
-        boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_isLinebreak___boxed;
-    }
-    port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.closerChar" = crate::safe::doc_printer::entries::closer_char {
-        fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_closerChar(x0: lean_types::init::prelude::TSyntax) -> lean_types::Option<lean_types::Boxed<u32>>;
-    }
-    port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.openerChar" = crate::safe::doc_printer::entries::opener_char {
-        fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_openerChar(x0: lean_types::init::prelude::Syntax) -> lean_types::Option<lean_types::Boxed<u32>>;
-    }
-    port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.runsInto" = crate::safe::doc_printer::entries::runs_into {
-        fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_runsInto(x0: lean_types::init::prelude::TSyntax, x1: lean_types::Option<lean_types::init::prelude::Syntax>) -> bool;
-        boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_runsInto___boxed;
-    }
-    port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.mergesInto" = crate::safe::doc_printer::entries::merges_into {
-        fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_mergesInto(x0: lean_types::init::prelude::TSyntax, x1: lean_types::Option<lean_types::init::prelude::Syntax>) -> bool;
-        boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_mergesInto___boxed;
-    }
-    port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.leadingSpace" = crate::safe::doc_printer::entries::leading_space {
-        fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_leadingSpace(x0: &lean_obj::Obj) -> bool;
-        boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_leadingSpace___boxed;
-    }
-    global l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_zwsp = crate::safe::doc_printer::entries3::zwsp;
-    port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.listKind?" = crate::safe::doc_printer::entries3::list_kind_q {
-        fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_listKind_x3f(x0: lean_types::init::prelude::Syntax) -> lean_types::Option<lean_types::Boxed<lean_types::lean::doc_string::formatter::ListKind>>;
-    }
-    port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.markerFor" = crate::safe::doc_printer::entries3::marker_for {
-        fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_markerFor(x0: &lean_types::Option<lean_types::lean::doc_string::formatter::MarkerChoice>, x1: lean_types::init::prelude::Syntax) -> lean_types::Option<lean_types::lean::doc_string::formatter::MarkerChoice>;
-        boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_markerFor___boxed;
-    }
-    port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.selfDelimiting?" = crate::safe::doc_printer::entries3::self_delimiting_q {
-        fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_selfDelimiting_x3f(x0: &lean_obj::Obj) -> lean_types::Option<lean_types::init::prelude::TSyntax>;
-        boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_selfDelimiting_x3f___boxed;
-    }
-    port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.out" = crate::safe::doc_printer::entries3::out {
-        fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_out(x0: &lean_obj::LString, x1: &lean_obj::Nat, x2: lean_obj::LString) -> lean_obj::Obj;
-        boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_out___boxed;
-        red_arg l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_out___redArg(x0 borrowed, x2) boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_out___redArg___boxed;
-    }
-    port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.startBlock" = crate::safe::doc_printer::entries3::start_block {
-        fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_startBlock(x0: &lean_obj::Nat, x1: lean_obj::LString) -> lean_obj::Obj;
-        boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_startBlock___boxed;
-    }
-    port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.endBlock" = crate::safe::doc_printer::entries3::end_block {
-        fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_endBlock(x0: &lean_obj::Nat, x1: lean_obj::LString) -> lean_obj::Obj;
-        boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_endBlock___boxed;
-        red_arg l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_endBlock___redArg(x1);
-    }
-    port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.linkTargetToString" = crate::safe::doc_printer::entries3::link_target_to_string {
-        fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_linkTargetToString(x0: &lean_types::lean::doc_string::view::LinkTargetView, x1: &lean_obj::Nat, x2: lean_obj::LString) -> lean_obj::Obj;
-        boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_linkTargetToString___boxed;
-        red_arg l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_linkTargetToString___redArg(x0 borrowed, x2) boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_linkTargetToString___redArg___boxed;
-    }
-    port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.versoSyntaxToString'" = crate::safe::doc_printer::entries3::verso_syntax_to_string_prime {
-        fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_versoSyntaxToString_x27(x0: lean_types::init::prelude::Syntax, x1: lean_types::Option<lean_types::init::prelude::Syntax>, x2: bool, x3: bool, x4: &lean_obj::Nat, x5: lean_obj::LString) -> lean_obj::Obj;
-        boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_versoSyntaxToString_x27___boxed;
     }
     port "Lean.Doc.Parser.document.formatter" = crate::safe::doc_printer::document_formatter::document_formatter {
         fn l_Lean_Doc_Parser_document_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
@@ -595,18 +435,10 @@ lean_obj::export! {
         fn l_Lean_rewriteManualLinks(x0: lean_obj::LString, x1: void) -> lean_obj::LString;
         boxed l_Lean_rewriteManualLinks___boxed;
     }
-    port "_private.Lean.DocString.Links.0.Lean.rw" = crate::safe::links::entries::rw {
-        fn l___private_Lean_DocString_Links_0__Lean_rw(x0: lean_obj::LString) -> lean_types::init::prelude::Except<lean_obj::LString, lean_obj::LString>;
-    }
-    port "_private.Lean.DocString.Links.0.Lean.rewriteManualLinksCore.urlChar" = crate::safe::links::entries::url_char {
-        fn l___private_Lean_DocString_Links_0__Lean_rewriteManualLinksCore_urlChar(x0: char) -> bool;
-        boxed l___private_Lean_DocString_Links_0__Lean_rewriteManualLinksCore_urlChar___boxed;
-    }
     port "Lean.validateBuiltinDocString" = crate::safe::links::entries::validate_builtin_doc_string {
         fn l_Lean_validateBuiltinDocString(x0: lean_obj::LString, x1: void) -> eio ();
         boxed l_Lean_validateBuiltinDocString___boxed;
     }
-    global l___private_Lean_DocString_Links_0__Lean_fallbackManualRoot = crate::safe::links::fallback_manual_root;
     port "List.forIn'.loop._at_.Std.DHashMap.Internal.Raw₀.Const.insertMany._at_._private.Lean.DocString.Links.0.Lean.domainMap.spec_0.spec_1._redArg" = crate::safe::links::domain_map_insert_many_loop {
         fn l_List_forIn_x27_loop___at___00Std_DHashMap_Internal_Raw_u2080_Const_insertMany___at___00__private_Lean_DocString_Links_0__Lean_domainMap_spec__0_spec__1___redArg(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
         boxed l_List_forIn_x27_loop___at___00Std_DHashMap_Internal_Raw_u2080_Const_insertMany___at___00__private_Lean_DocString_Links_0__Lean_domainMap_spec__0_spec__1___redArg___boxed;
@@ -744,65 +576,19 @@ lean_obj::export! {
         fn l___private_Lean_DocString_Markdown_0__Lean_Doc_initFn___lam__5_00___x40_Lean_DocString_Markdown_92810654____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
         boxed l___private_Lean_DocString_Markdown_0__Lean_Doc_initFn___lam__5_00___x40_Lean_DocString_Markdown_92810654____hygCtx___hyg_2____boxed;
     }
-    port "_private.Lean.DocString.Markdown.0.Lean.Doc.trimEndSpaces" = crate::safe::markdown::entries::trim_end_spaces {
-        fn l___private_Lean_DocString_Markdown_0__Lean_Doc_trimEndSpaces(x0: lean_obj::LString) -> lean_obj::LString;
-    }
-    port "_private.Lean.DocString.Markdown.0.Lean.Doc.glueInlineBoundary" = crate::safe::markdown::entries::glue_inline_boundary {
-        fn l___private_Lean_DocString_Markdown_0__Lean_Doc_glueInlineBoundary(x0: lean_obj::LString, x1: &lean_obj::LString) -> lean_obj::LString;
-        boxed l___private_Lean_DocString_Markdown_0__Lean_Doc_glueInlineBoundary___boxed;
-    }
     port "_private.Lean.DocString.Markdown.0.Lean.Doc.escape" = crate::safe::markdown::entries::escape {
         fn l___private_Lean_DocString_Markdown_0__Lean_Doc_escape(x0: &lean_obj::LString) -> lean_obj::LString;
         boxed l___private_Lean_DocString_Markdown_0__Lean_Doc_escape___boxed;
     }
-    port "_private.Lean.DocString.Markdown.0.Lean.Doc.longestBacktickRun" = crate::safe::markdown::entries::longest_backtick_run {
-        fn l___private_Lean_DocString_Markdown_0__Lean_Doc_longestBacktickRun(x0: &lean_obj::LString) -> lean_obj::Nat;
-        boxed l___private_Lean_DocString_Markdown_0__Lean_Doc_longestBacktickRun___boxed;
-    }
-    port "_private.Lean.DocString.Markdown.0.Lean.Doc.fenceFor" = crate::safe::markdown::entries::fence_for {
-        fn l___private_Lean_DocString_Markdown_0__Lean_Doc_fenceFor(x0: lean_obj::Nat, x1: &lean_obj::LString) -> lean_obj::LString;
-        boxed l___private_Lean_DocString_Markdown_0__Lean_Doc_fenceFor___boxed;
-    }
     port "_private.Lean.DocString.Markdown.0.Lean.Doc.quoteCode" = crate::safe::markdown::entries::quote_code {
         fn l___private_Lean_DocString_Markdown_0__Lean_Doc_quoteCode(x0: lean_obj::LString) -> lean_obj::LString;
-    }
-    port "_private.Lean.DocString.Markdown.0.Lean.Doc.splitNewlines" = crate::safe::markdown::entries::split_newlines {
-        fn l___private_Lean_DocString_Markdown_0__Lean_Doc_splitNewlines(x0: lean_obj::LString) -> lean_obj::LArray<lean_obj::LString>;
     }
     port "_private.Lean.DocString.Markdown.0.Lean.Doc.codeBlockLines" = crate::safe::markdown::entries::code_block_lines {
         fn l___private_Lean_DocString_Markdown_0__Lean_Doc_codeBlockLines(x0: lean_obj::LString) -> lean_obj::LArray<lean_obj::LString>;
     }
-    port "_private.Lean.DocString.Markdown.0.Lean.Doc.midLineSpecial" = crate::safe::markdown::entries2::mid_line_special {
-        fn l___private_Lean_DocString_Markdown_0__Lean_Doc_midLineSpecial(x0: char, x1: &lean_types::Option<lean_types::Boxed<u32>>) -> bool;
-        boxed l___private_Lean_DocString_Markdown_0__Lean_Doc_midLineSpecial___boxed;
-    }
-    port "_private.Lean.DocString.Markdown.0.Lean.Doc.markerPrefixSpecial" = crate::safe::markdown::entries2::marker_prefix_special {
-        fn l___private_Lean_DocString_Markdown_0__Lean_Doc_markerPrefixSpecial(x0: &lean_types::Option<lean_types::Boxed<u32>>, x1: char, x2: &lean_types::Option<lean_types::Boxed<u32>>) -> bool;
-        boxed l___private_Lean_DocString_Markdown_0__Lean_Doc_markerPrefixSpecial___boxed;
-    }
-    port "_private.Lean.DocString.Markdown.0.Lean.Doc.trimLeft.go" = crate::safe::markdown::entries2::trim_left_go {
-        fn l___private_Lean_DocString_Markdown_0__Lean_Doc_trimLeft_go(x0: _ O, x1: lean_types::List<lean_types::lean::doc_string::types::Inline<lean_obj::Obj>>) -> lean_types::Prod<lean_obj::LString, lean_types::lean::doc_string::types::Inline<lean_obj::Obj>>;
-        red_arg l___private_Lean_DocString_Markdown_0__Lean_Doc_trimLeft_go___redArg(x1);
-    }
-    port "_private.Lean.DocString.Markdown.0.Lean.Doc.trimLeft" = crate::safe::markdown::entries2::trim_left {
-        fn l___private_Lean_DocString_Markdown_0__Lean_Doc_trimLeft(x0: _ O, x1: lean_types::lean::doc_string::types::Inline<lean_obj::Obj>) -> lean_types::Prod<lean_obj::LString, lean_types::lean::doc_string::types::Inline<lean_obj::Obj>>;
-        red_arg l___private_Lean_DocString_Markdown_0__Lean_Doc_trimLeft___redArg(x1);
-    }
-    port "_private.Lean.DocString.Markdown.0.Lean.Doc.trimRight.go" = crate::safe::markdown::entries2::trim_right_go {
-        fn l___private_Lean_DocString_Markdown_0__Lean_Doc_trimRight_go(x0: _ O, x1: lean_obj::LArray<lean_types::lean::doc_string::types::Inline<lean_obj::Obj>>) -> lean_types::Prod<lean_types::lean::doc_string::types::Inline<lean_obj::Obj>, lean_obj::LString>;
-        red_arg l___private_Lean_DocString_Markdown_0__Lean_Doc_trimRight_go___redArg(x1);
-    }
-    port "_private.Lean.DocString.Markdown.0.Lean.Doc.trimRight" = crate::safe::markdown::entries2::trim_right {
-        fn l___private_Lean_DocString_Markdown_0__Lean_Doc_trimRight(x0: _ O, x1: lean_types::lean::doc_string::types::Inline<lean_obj::Obj>) -> lean_types::Prod<lean_types::lean::doc_string::types::Inline<lean_obj::Obj>, lean_obj::LString>;
-        red_arg l___private_Lean_DocString_Markdown_0__Lean_Doc_trimRight___redArg(x1);
-    }
     port "_private.Lean.DocString.Markdown.0.Lean.Doc.trim" = crate::safe::markdown::entries2::trim {
         fn l___private_Lean_DocString_Markdown_0__Lean_Doc_trim(x0: _ O, x1: lean_types::lean::doc_string::types::Inline<lean_obj::Obj>) -> lean_types::Prod<lean_obj::LString, lean_types::Prod<lean_types::lean::doc_string::types::Inline<lean_obj::Obj>, lean_obj::LString>>;
         red_arg l___private_Lean_DocString_Markdown_0__Lean_Doc_trim___redArg(x1);
-    }
-    port "_private.Lean.DocString.Markdown.0.Lean.Doc.foldEntries" = crate::safe::markdown::entries2::fold_entries {
-        fn l___private_Lean_DocString_Markdown_0__Lean_Doc_foldEntries(x0: lean_obj::Obj, x1: &lean_obj::LArray<lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::Name, lean_types::init::prelude::Name>>>) -> lean_obj::Obj;
-        boxed l___private_Lean_DocString_Markdown_0__Lean_Doc_foldEntries___boxed;
     }
     port "Lean.Doc.MarkdownM.run'" = crate::safe::markdown::render::run_prime {
         fn l_Lean_Doc_MarkdownM_run_x27(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::LString via lean_types::monad::CoreM<'_>;
@@ -1005,191 +791,6 @@ lean_obj::export! {
     port "Lean.Doc.Parser.asTokenFn" = crate::safe::doc_entries::as_token_fn {
         fn l_Lean_Doc_Parser_asTokenFn(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_types::lean::parser::types::ParserContext, x3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
     }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.atomicFn'" = crate::safe::doc_entries::atomic_fn_prime {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_atomicFn_x27(x0: lean_obj::Obj, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.atLeastAux" = crate::safe::doc_entries::at_least_aux {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_atLeastAux(x0: lean_obj::Nat, x1: lean_obj::Obj, x2: lean_types::lean::parser::types::ParserContext, x3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.atLeastFn" = crate::safe::doc_entries::at_least_fn {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_atLeastFn(x0: lean_obj::Nat, x1: lean_obj::Obj, x2: lean_types::lean::parser::types::ParserContext, x3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.eatSpaces" = crate::safe::doc_entries::eat_spaces {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_eatSpaces(x0: &lean_types::lean::parser::types::ParserContext, x1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_eatSpaces___boxed;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.repFn" = crate::safe::doc_entries::rep_fn {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_repFn(x0: &lean_obj::Nat, x1: lean_obj::Obj, x2: lean_types::lean::parser::types::ParserContext, x3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_repFn___boxed;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.describeChar" = crate::safe::doc_entries::describe_char {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_describeChar(x0: char) -> lean_obj::LString;
-        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_describeChar___boxed;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.expectFn" = crate::safe::doc_entries::expect_fn {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_expectFn(x0: lean_obj::Obj, x1: lean_obj::LString, x2: &lean_types::lean::parser::types::ParserContext, x3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_expectFn___boxed;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.expectChFn" = crate::safe::doc_entries::expect_ch_fn {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_expectChFn(x0: char, x1: bool, x2: lean_types::lean::parser::types::ParserContext, x3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_expectChFn___boxed;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.expectedFn" = crate::safe::doc_entries::expected_fn {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_expectedFn(x0: lean_obj::LString, x1: lean_obj::Obj, x2: lean_types::lean::parser::types::ParserContext, x3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.atMostAux" = crate::safe::doc_entries::at_most_aux {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_atMostAux(x0: lean_obj::Nat, x1: lean_obj::Obj, x2: &lean_obj::LString, x3: lean_types::lean::parser::types::ParserContext, x4: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_atMostAux___boxed;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.atMostFn" = crate::safe::doc_entries::at_most_fn {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_atMostFn(x0: lean_obj::Nat, x1: lean_obj::Obj, x2: &lean_obj::LString, x3: lean_types::lean::parser::types::ParserContext, x4: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_atMostFn___boxed;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.satisfyEscFn" = crate::safe::doc_entries::satisfy_esc_fn {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_satisfyEscFn(x0: lean_obj::Obj, x1: lean_obj::LString, x2: &lean_types::lean::parser::types::ParserContext, x3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_satisfyEscFn___boxed;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.takeUntilEscFn" = crate::safe::doc_entries::take_until_esc_fn {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_takeUntilEscFn(x0: lean_obj::Obj, x1: &lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_takeUntilEscFn___boxed;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.extendLastTrailing" = crate::safe::doc_entries::extend_last_trailing {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_extendLastTrailing(x0: lean_obj::LString, x1: lean_types::init::prelude::PosRaw, x2: lean_types::init::prelude::Syntax) -> lean_types::Prod<lean_types::init::prelude::Syntax, lean_types::Boxed<bool>>;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.extendTrailingAbove" = crate::safe::doc_entries::extend_trailing_above {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_extendTrailingAbove(x0: lean_obj::LString, x1: &lean_obj::Nat, x2: lean_types::init::prelude::PosRaw, x3: lean_types::lean::parser::types::ParserState) -> lean_types::Prod<lean_types::lean::parser::types::ParserState, lean_types::Boxed<bool>>;
-        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_extendTrailingAbove___boxed;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.wsFallback" = crate::safe::doc_entries::ws_fallback {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_wsFallback(x0: lean_obj::Obj, x1: &lean_obj::Nat, x2: lean_types::lean::parser::types::ParserContext, x3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_wsFallback___boxed;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.withTrailing" = crate::safe::doc_entries::with_trailing {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_withTrailing(x0: lean_obj::Obj, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.eatIndent" = crate::safe::doc_entries::eat_indent {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_eatIndent(x0: &lean_obj::Nat, x1: &lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_eatIndent___boxed;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.afterLineEnd" = crate::safe::doc_entries::after_line_end {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_afterLineEnd(x0: &lean_types::lean::parser::types::ParserContext, x1: &lean_types::lean::parser::types::ParserState) -> bool;
-        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_afterLineEnd___boxed;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.codeLineTailWs" = crate::safe::doc_entries::code_line_tail_ws {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_codeLineTailWs(x0: &lean_obj::Nat, x1: &lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_codeLineTailWs___boxed;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.consumedLineEnd" = crate::safe::doc_entries::consumed_line_end {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_consumedLineEnd(x0: &lean_types::lean::parser::types::ParserState) -> bool;
-        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_consumedLineEnd___boxed;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.atNewLine" = crate::safe::doc_entries::at_new_line {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_atNewLine(x0: &lean_types::lean::parser::types::ParserContext, x1: &lean_types::lean::parser::types::ParserState) -> bool;
-        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_atNewLine___boxed;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.unlessLineEndConsumed" = crate::safe::doc_entries::unless_line_end_consumed {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_unlessLineEndConsumed(x0: lean_obj::Obj, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.optNlWs" = crate::safe::doc_entries::opt_nl_ws {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_optNlWs(x0: lean_obj::Obj, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.docEndWs" = crate::safe::doc_entries::doc_end_ws {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_docEndWs(x0: lean_types::lean::parser::types::ParserContext, x1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.asTokenAux" = crate::safe::doc_entries::as_token_aux {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_asTokenAux(x0: lean_obj::Obj, x1: lean_types::init::prelude::PosRaw, x2: lean_types::lean::parser::types::ParserContext, x3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.withCurrentColumn" = crate::safe::doc_entries::with_current_column {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_withCurrentColumn(x0: lean_obj::Obj, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.withPositionAt" = crate::safe::doc_entries::with_position_at {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_withPositionAt(x0: lean_types::init::prelude::PosRaw, x1: lean_obj::Obj, x2: lean_types::lean::parser::types::ParserContext, x3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.withPositionHere" = crate::safe::doc_entries::with_position_here {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_withPositionHere(x0: lean_obj::Obj, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.withNoPosition" = crate::safe::doc_entries::with_no_position {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_withNoPosition(x0: lean_obj::Obj, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.checkIndent" = crate::safe::doc_entries::check_indent {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_checkIndent(x0: lean_obj::Nat, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.checkIndentGe" = crate::safe::doc_entries::check_indent_ge {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_checkIndentGe(x0: lean_obj::LString, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.checkIndentEq" = crate::safe::doc_entries::check_indent_eq {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_checkIndentEq(x0: lean_obj::LString, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.withStartPos" = crate::safe::doc_entries::with_start_pos {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_withStartPos(x0: lean_obj::Obj, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.atomAt" = crate::safe::doc_entries::atom_at {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_atomAt(x0: lean_types::lean::parser::types::ParserContext, x1: lean_types::init::prelude::PosRaw, x2: lean_types::init::prelude::PosRaw) -> lean_types::init::prelude::Syntax;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Parser.ParserContext.currentColumn" = crate::safe::doc_entries::current_column {
-        fn l___private_Lean_DocString_Parser_0__Lean_Parser_ParserContext_currentColumn(x0: lean_types::lean::parser::types::ParserContext, x1: &lean_types::lean::parser::types::ParserState) -> lean_obj::Nat;
-        boxed l___private_Lean_DocString_Parser_0__Lean_Parser_ParserContext_currentColumn___boxed;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.unterminatedError" = crate::safe::doc_entries::unterminated_error {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_unterminatedError(x0: lean_types::lean::parser::types::ParserContext, x1: lean_types::init::prelude::PosRaw, x2: lean_types::init::prelude::PosRaw, x3: lean_obj::LString, x4: bool) -> lean_types::lean::parser::types::Error;
-        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_unterminatedError___boxed;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.unterminatedAtEnd" = crate::safe::doc_entries::unterminated_at_end {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_unterminatedAtEnd(x0: lean_types::init::prelude::PosRaw, x1: lean_types::init::prelude::PosRaw, x2: lean_obj::LString, x3: bool, x4: lean_types::lean::parser::types::ParserContext, x5: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_unterminatedAtEnd___boxed;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.findCharSeqEnd" = crate::safe::doc_entries::find_char_seq_end {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_findCharSeqEnd(x0: &lean_types::lean::parser::types::InputContext, x1: char, x2: lean_types::init::prelude::PosRaw) -> lean_types::init::prelude::PosRaw;
-        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_findCharSeqEnd___boxed;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.longerBackticks?" = crate::safe::doc_entries::longer_backticks {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_longerBackticks_x3f(x0: &lean_types::lean::parser::types::ParserContext, x1: &lean_obj::Nat, x2: lean_types::init::prelude::PosRaw) -> lean_types::Option<lean_types::Prod<lean_types::init::prelude::PosRaw, lean_types::init::prelude::PosRaw>>;
-        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_longerBackticks_x3f___boxed;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.unclosedCodeError" = crate::safe::doc_entries::unclosed_code_error {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_unclosedCodeError(x0: lean_types::lean::parser::types::ParserContext, x1: lean_types::init::prelude::PosRaw, x2: lean_types::init::prelude::PosRaw, x3: lean_obj::Nat) -> lean_types::lean::parser::types::Error;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.unterminatedDelimiterAtEnd" = crate::safe::doc_entries::unterminated_delimiter_at_end {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_unterminatedDelimiterAtEnd(x0: lean_types::init::prelude::PosRaw, x1: &lean_obj::LString, x2: lean_obj::LString, x3: lean_types::lean::parser::types::ParserContext, x4: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_unterminatedDelimiterAtEnd___boxed;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.atBlockStart" = crate::safe::doc_entries::at_block_start {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_atBlockStart(x0: lean_types::lean::parser::types::ParserContext, x1: &lean_types::lean::parser::types::ParserState) -> bool;
-        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_atBlockStart___boxed;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.onlyBlockOpeners" = crate::safe::doc_entries::only_block_openers {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_onlyBlockOpeners(x0: lean_types::lean::parser::types::ParserContext, x1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.nl" = crate::safe::doc_entries::nl {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_nl(x0: &lean_types::lean::parser::types::ParserContext, x1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_nl___boxed;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.lineEnd" = crate::safe::doc_entries::line_end {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_lineEnd(x0: &lean_types::lean::parser::types::ParserContext, x1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_lineEnd___boxed;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.pushMissing" = crate::safe::doc_entries::push_missing {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_pushMissing(x0: &lean_types::lean::parser::types::ParserContext, x1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_pushMissing___boxed;
-        red_arg l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_pushMissing___redArg(x1);
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.strFn" = crate::safe::doc_entries::str_fn {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_strFn(x0: lean_obj::LString, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.unorderedListMarker" = crate::safe::doc_entries::unordered_list_marker {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_unorderedListMarker(x0: u8 as lean_types::lean::doc_string::parser::UnorderedListType, x1: lean_obj::Obj, x2: lean_types::lean::parser::types::ParserContext, x3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_unorderedListMarker___boxed;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.orderedListMarker" = crate::safe::doc_entries::ordered_list_marker {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_orderedListMarker(x0: u8 as lean_types::lean::doc_string::parser::OrderedListType, x1: lean_obj::Obj, x2: lean_types::lean::parser::types::ParserContext, x3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_orderedListMarker___boxed;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.unorderedMarkersFn" = crate::safe::doc_entries::unordered_markers_fn {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_unorderedMarkersFn(x0: lean_types::lean::parser::types::ParserContext, x1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.numberingFn" = crate::safe::doc_entries::numbering_fn {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_numberingFn(x0: lean_types::lean::parser::types::ParserContext, x1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
     port "Lean.Doc.Parser.inlineTextCharFn" = crate::safe::doc_entries::inline_text_char_fn {
         fn l_Lean_Doc_Parser_inlineTextCharFn(x0: &lean_types::lean::parser::types::ParserContext, x1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
         boxed l_Lean_Doc_Parser_inlineTextCharFn___boxed;
@@ -1203,65 +804,6 @@ lean_obj::export! {
     port "Lean.Doc.Parser.recoverBlockAtErrPos" = crate::safe::doc_entries::recover_block_at_err_pos {
         fn l_Lean_Doc_Parser_recoverBlockAtErrPos(x0: lean_obj::Obj, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
     }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.lineContinues" = crate::safe::doc_entries::line_continues {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_lineContinues(x0: lean_types::lean::parser::types::ParserContext, x1: lean_types::lean::parser::types::ParserState) -> bool;
-        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_lineContinues___boxed;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.blockTailWs" = crate::safe::doc_entries::block_tail_ws {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_blockTailWs(x0: bool, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_blockTailWs___boxed;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.valFn.onOneLine" = crate::safe::doc_entries::val_fn_on_one_line {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_valFn_onOneLine(x0: lean_types::init::prelude::PosRaw, x1: &lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_valFn_onOneLine___boxed;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.withCurrentStackSize" = crate::safe::doc_entries::with_current_stack_size {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_withCurrentStackSize(x0: lean_obj::Obj, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.skipChFn" = crate::safe::doc_entries::skip_ch_fn {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_skipChFn(x0: char, x1: &lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_skipChFn___boxed;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.skipToNewline" = crate::safe::doc_entries::skip_to_newline {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_skipToNewline(x0: &lean_types::lean::parser::types::ParserContext, x1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_skipToNewline___boxed;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.skipRestOfLine" = crate::safe::doc_entries::skip_rest_of_line {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_skipRestOfLine(x0: lean_types::lean::parser::types::ParserContext, x1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.skipBlock" = crate::safe::doc_entries::skip_block {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_skipBlock(x0: lean_types::lean::parser::types::ParserContext, x1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.skipBlock.nonEmptyLine" = crate::safe::doc_entries::skip_block_non_empty_line {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_skipBlock_nonEmptyLine(x0: lean_types::lean::parser::types::ParserContext, x1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.recoverPendingError" = crate::safe::doc_entries::recover_pending_error {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_recoverPendingError(x0: lean_obj::Obj, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.recoverAtErrPos" = crate::safe::doc_entries::recover_at_err_pos {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_recoverAtErrPos(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_types::lean::parser::types::ParserContext, x3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.recoverWsAtErrPos" = crate::safe::doc_entries::recover_ws_at_err_pos {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_recoverWsAtErrPos(x0: lean_obj::Obj, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.recoverNonSpaceAtErrPos" = crate::safe::doc_entries::recover_non_space_at_err_pos {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_recoverNonSpaceAtErrPos(x0: lean_obj::Obj, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.recoverEol" = crate::safe::doc_entries::recover_eol {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_recoverEol(x0: lean_obj::Obj, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.recoverEolAtErrPos" = crate::safe::doc_entries::recover_eol_at_err_pos {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_recoverEolAtErrPos(x0: lean_obj::Obj, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.recoverLineAtErrPos" = crate::safe::doc_entries::recover_line_at_err_pos {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_recoverLineAtErrPos(x0: lean_obj::Obj, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.closeRefNameWith" = crate::safe::doc_entries::close_ref_name_with {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_closeRefNameWith(x0: lean_obj::LString, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.closeRefName" = crate::safe::doc_entries::close_ref_name {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_closeRefName(x0: lean_types::lean::parser::types::ParserContext, x1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
     port "Lean.Doc.Parser.argEndWs" = crate::safe::doc_entries::arg_end_ws {
         fn l_Lean_Doc_Parser_argEndWs(x0: &lean_types::lean::parser::types::ParserContext, x1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
         boxed l_Lean_Doc_Parser_argEndWs___boxed;
@@ -1274,53 +816,6 @@ lean_obj::export! {
     }
     port "Lean.Doc.Parser.nameAndArgsFn" = crate::safe::doc_entries::name_and_args_fn {
         fn l_Lean_Doc_Parser_nameAndArgsFn(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_types::lean::parser::types::ParserContext, x3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.recoverArgAtErrPos" = crate::safe::doc_entries::recover_arg_at_err_pos {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_recoverArgAtErrPos(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_types::lean::parser::types::ParserContext, x3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.recoverEolWithAtErrPos" = crate::safe::doc_entries::recover_eol_with_at_err_pos {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_recoverEolWithAtErrPos(x0: &lean_obj::LArray<lean_types::init::prelude::Syntax>, x1: lean_obj::Obj, x2: lean_types::lean::parser::types::ParserContext, x3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_recoverEolWithAtErrPos___boxed;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.recoverSkip" = crate::safe::doc_entries::recover_skip {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_recoverSkip(x0: lean_obj::Obj, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.recoverHereWith" = crate::safe::doc_entries::recover_here_with {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_recoverHereWith(x0: lean_obj::LArray<lean_types::init::prelude::Syntax>, x1: lean_obj::Obj, x2: lean_types::lean::parser::types::ParserContext, x3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.argFn.flag" = crate::safe::doc_entries::arg_fn_flag {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_argFn_flag(x0: lean_obj::Obj, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.argFn.flagName" = crate::safe::doc_entries::arg_fn_flag_name {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_argFn_flagName(x0: lean_types::lean::parser::types::ParserContext, x1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.argFn.noSpace" = crate::safe::doc_entries::arg_fn_no_space {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_argFn_noSpace(x0: &lean_types::lean::parser::types::ParserContext, x1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_argFn_noSpace___boxed;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.argFn.potentiallyNamed" = crate::safe::doc_entries::arg_fn_potentially_named {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_argFn_potentiallyNamed(x0: lean_obj::Obj, x1: lean_obj::Nat, x2: lean_types::lean::parser::types::ParserContext, x3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.argFn.recovering" = crate::safe::doc_entries::arg_fn_recovering {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_argFn_recovering(x0: lean_obj::Obj, x1: lean_obj::Nat, x2: lean_obj::Obj, x3: lean_types::lean::parser::types::ParserContext, x4: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.argFn.withParens" = crate::safe::doc_entries::arg_fn_with_parens {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_argFn_withParens(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Nat, x3: lean_types::lean::parser::types::ParserContext, x4: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.guardSameLine" = crate::safe::doc_entries::guard_same_line {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_guardSameLine(x0: &lean_types::lean::parser::types::ParserContext, x1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_guardSameLine___boxed;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.nameArgWhitespace" = crate::safe::doc_entries::name_arg_whitespace {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_nameArgWhitespace(x0: &lean_types::lean::parser::types::ParserContext, x1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_nameArgWhitespace___boxed;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.refNameFn" = crate::safe::doc_entries::ref_name_fn {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_refNameFn(x0: lean_obj::LString, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.newlineOrUnexpected" = crate::safe::doc_entries::newline_or_unexpected {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_newlineOrUnexpected(x0: lean_obj::LString, x1: &lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_newlineOrUnexpected___boxed;
     }
     port "Lean.Doc.Parser.emphFn" = crate::safe::doc_entries::emph_fn {
         fn l_Lean_Doc_Parser_emphFn(x0: lean_types::lean::doc_string::parser::InlineCtxt, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
@@ -1359,71 +854,9 @@ lean_obj::export! {
         fn l_Lean_Doc_Parser_textLineFn(x0: lean_types::lean::doc_string::parser::InlineCtxt, x1: bool, x2: lean_types::lean::parser::types::ParserContext, x3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
         boxed l_Lean_Doc_Parser_textLineFn___boxed;
     }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.codeBoundarySpacesToWs" = crate::safe::doc_entries::code_boundary_spaces_to_ws {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_codeBoundarySpacesToWs(x0: lean_types::lean::parser::types::ParserContext, x1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.linebreakFn" = crate::safe::doc_entries::linebreak_fn {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_linebreakFn(x0: &lean_types::lean::doc_string::parser::InlineCtxt, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_linebreakFn___boxed;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.notInLink" = crate::safe::doc_entries::not_in_link {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_notInLink(x0: &lean_types::lean::doc_string::parser::InlineCtxt, x1: &lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_notInLink___boxed;
-        red_arg l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_notInLink___redArg(x0 borrowed, x2) boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_notInLink___redArg___boxed;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.InlineCtxt.inner" = crate::safe::doc_entries::inline_ctxt_inner {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_InlineCtxt_inner(x0: lean_types::lean::doc_string::parser::InlineCtxt) -> lean_types::lean::doc_string::parser::InlineCtxt;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.linkTargetFn" = crate::safe::doc_entries::link_target_fn {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_linkTargetFn(x0: lean_obj::Obj, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.linkTargetFn.notUrlEnd" = crate::safe::doc_entries::link_target_fn_not_url_end {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_linkTargetFn_notUrlEnd(x0: lean_types::lean::parser::types::ParserContext, x1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.codeFn.codeContentsFn" = crate::safe::doc_entries::code_fn_code_contents_fn {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_codeFn_codeContentsFn(x0: lean_obj::Nat, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.codeFn.codeLine" = crate::safe::doc_entries::code_fn_code_line {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_codeFn_codeLine(x0: lean_types::lean::doc_string::parser::InlineCtxt, x1: lean_obj::Nat, x2: lean_types::lean::parser::types::ParserContext, x3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
     port "Lean.Doc.Parser.BlockCtxt.forDocString" = crate::safe::doc_entries::block_ctxt_for_doc_string {
         fn l_Lean_Doc_Parser_BlockCtxt_forDocString(x0: lean_types::lean::data::position::FileMap, x1: &lean_types::init::prelude::PosRaw, x2: lean_types::init::prelude::PosRaw, x3: lean_types::init::prelude::PosRaw) -> lean_types::lean::doc_string::parser::BlockCtxt;
         boxed l_Lean_Doc_Parser_BlockCtxt_forDocString___boxed;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.blockTrailingWs" = crate::safe::doc_entries::block_trailing_ws {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_blockTrailingWs(x0: &lean_types::lean::doc_string::parser::BlockCtxt, x1: &lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_blockTrailingWs___boxed;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.blockSepFallback" = crate::safe::doc_entries::block_sep_fallback {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_blockSepFallback(x0: &lean_obj::Nat, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_blockSepFallback___boxed;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.minContentIndent" = crate::safe::doc_entries::min_content_indent {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_minContentIndent(x0: lean_types::lean::data::position::FileMap, x1: lean_types::init::prelude::PosRaw, x2: lean_types::init::prelude::PosRaw, x3: lean_obj::Nat) -> lean_obj::Nat;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.atDocStart" = crate::safe::doc_entries::at_doc_start {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_atDocStart(x0: &lean_types::lean::doc_string::parser::BlockCtxt, x1: lean_types::lean::parser::types::ParserContext, x2: &lean_types::init::prelude::PosRaw) -> bool;
-        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_atDocStart___boxed;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.atBolAt" = crate::safe::doc_entries::at_bol_at {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_atBolAt(x0: &lean_types::lean::doc_string::parser::BlockCtxt, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::init::prelude::PosRaw) -> bool;
-        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_atBolAt___boxed;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.atBol" = crate::safe::doc_entries::at_bol {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_atBol(x0: &lean_types::lean::doc_string::parser::BlockCtxt, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> bool;
-        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_atBol___boxed;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.atBaseColumn" = crate::safe::doc_entries::at_base_column {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_atBaseColumn(x0: &lean_types::lean::doc_string::parser::BlockCtxt, x1: lean_types::lean::parser::types::ParserContext, x2: &lean_types::init::prelude::PosRaw) -> bool;
-        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_atBaseColumn___boxed;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.bol" = crate::safe::doc_entries::bol {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_bol(x0: &lean_types::lean::doc_string::parser::BlockCtxt, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_bol___boxed;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.bolThen" = crate::safe::doc_entries::bol_then {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_bolThen(x0: &lean_types::lean::doc_string::parser::BlockCtxt, x1: lean_obj::Obj, x2: lean_obj::LString, x3: lean_types::lean::parser::types::ParserContext, x4: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_bolThen___boxed;
     }
     port "Lean.Doc.Parser.lookaheadOrderedListMarker" = crate::safe::doc_entries::lookahead_ordered_list_marker {
         fn l_Lean_Doc_Parser_lookaheadOrderedListMarker(x0: lean_obj::Obj, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
@@ -1433,12 +866,6 @@ lean_obj::export! {
     }
     port "Lean.Doc.Parser.setStartLeading" = crate::safe::doc_entries::set_start_leading {
         fn l_Lean_Doc_Parser_setStartLeading(x0: lean_types::init::prelude::PosRaw, x1: lean_types::init::prelude::Syntax) -> lean_types::init::prelude::Syntax;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.skipUntilDedent" = crate::safe::doc_entries::skip_until_dedent {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_skipUntilDedent(x0: lean_obj::Nat, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.recoverUnindent" = crate::safe::doc_entries::recover_unindent {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_recoverUnindent(x0: lean_obj::Nat, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_types::lean::parser::types::ParserContext, x4: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
     }
     port "Lean.Doc.Parser.listItemFn" = crate::safe::doc_entries::list_item_fn {
         fn l_Lean_Doc_Parser_listItemFn(x0: lean_types::lean::doc_string::parser::BlockCtxt, x1: lean_types::lean::doc_string::parser::ListStyle, x2: lean_types::lean::parser::types::ParserContext, x3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
@@ -1494,9 +921,6 @@ lean_obj::export! {
     port "Lean.Doc.Parser.metadataBlockFn" = crate::safe::doc_entries::metadata_block_fn {
         fn l_Lean_Doc_Parser_metadataBlockFn(x0: lean_types::lean::doc_string::parser::BlockCtxt, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
     }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.earlyStopErrorFn" = crate::safe::doc_entries::early_stop_error_fn {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_earlyStopErrorFn(x0: lean_types::lean::doc_string::parser::BlockCtxt, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
     port "Lean.Doc.Parser.ifVersoFn" = crate::safe::doc_entries::if_verso_fn {
         fn l_Lean_Doc_Parser_ifVersoFn(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_types::lean::parser::types::ParserContext, x3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
     }
@@ -1511,10 +935,6 @@ lean_obj::export! {
     }
     port "Lean.Doc.Parser.withoutVersoSyntax" = crate::safe::doc_entries::without_verso_syntax {
         fn l_Lean_Doc_Parser_withoutVersoSyntax(x0: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.isGrowableVersoDelimiter" = crate::safe::doc_entries::is_growable_verso_delimiter {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_isGrowableVersoDelimiter(x0: char) -> bool;
-        boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_isGrowableVersoDelimiter___boxed;
     }
     port "Lean.Doc.Parser.withoutVersoSyntax.formatter" = crate::gen_pp_doc_parser::lean_doc_parser_without_verso_syntax_formatter {
         fn l_Lean_Doc_Parser_withoutVersoSyntax_formatter(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::FormatterM<'_>;
@@ -1552,14 +972,9 @@ lean_obj::export! {
         fn l_Lean_Doc_Parser_ifVersoModuleDocs_parenthesizer(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_Doc_Parser_ifVersoModuleDocs_parenthesizer___boxed;
     }
-    global l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_OrderedListType_all = crate::safe::doc_parser_rest::ordered_list_type_all;
-    global l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_UnorderedListType_all = crate::safe::doc_parser_rest::unordered_list_type_all;
     global l_Lean_Doc_Parser_instOrdOrderedListType = crate::safe::doc_parser_rest::inst_ord_ordered_list_type;
     global l_Lean_Doc_Parser_instOrdUnorderedListType = crate::safe::doc_parser_rest::inst_ord_unordered_list_type;
     global l_Lean_Doc_Parser_metadataContents = crate::safe::doc_parser_rest::metadata_contents;
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.withPercents" = crate::safe::doc_parser_rest::with_percents {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_withPercents(x0: lean_obj::Obj, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
     global l_Lean_Doc_Parser_documentKinds = crate::safe::doc_parser_rest::document_kinds;
     global l_Lean_Doc_Parser_documentInfo = crate::safe::doc_parser_rest::document_info;
     port "Lean.Doc.Parser.documentInfo._lam_0" = crate::safe::doc_parser_rest::document_info_lam_0 {
@@ -1587,18 +1002,6 @@ lean_obj::export! {
     port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.strFn._lam_1" = crate::safe::doc_entries::str_fn_lam_1 {
         fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_strFn___lam__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_strFn___lam__1___boxed;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.afterMarker" = crate::safe::doc::after_marker_entry {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_afterMarker(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_types::lean::parser::types::ParserContext, x4: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.afterMarker._lam_0" = crate::safe::doc::after_marker_lam_0 {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_afterMarker___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.afterMarker._lam_1" = crate::safe::doc::after_marker_lam_1 {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_afterMarker___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.afterMarker._lam_2" = crate::safe::doc::after_marker_lam_2 {
-        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_afterMarker___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
     }
     global l_Lean_Doc_Parser_instInhabitedInlineCtxt = crate::gen_constants::c_l_lean_doc_parser_instinhabitedinlinectxt;
     global l_Lean_Doc_Parser_instInhabitedInlineCtxt_default = crate::gen_constants::c_l_lean_doc_parser_instinhabitedinlinectxt_default;
@@ -1700,10 +1103,6 @@ lean_obj::export! {
     port "Lean.Doc.VersoCodeBlock.view" = crate::safe::doc_syntax::entries::verso_code_block_view {
         fn l_Lean_Doc_VersoCodeBlock_view(x0: &lean_types::init::prelude::TSyntax) -> lean_obj::LString;
         boxed l_Lean_Doc_VersoCodeBlock_view___boxed;
-    }
-    port "_private.Lean.DocString.Syntax.0.Lean.Doc.unescapeVerso" = crate::safe::doc_syntax::entries::unescape_verso {
-        fn l___private_Lean_DocString_Syntax_0__Lean_Doc_unescapeVerso(x0: &lean_obj::LString) -> lean_obj::LString;
-        boxed l___private_Lean_DocString_Syntax_0__Lean_Doc_unescapeVerso___boxed;
     }
     port "Lean.Doc.Parser.versoText._lam_1" = crate::safe::doc_constants::lam_entries::default_info_lam_1 {
         fn l_Lean_Doc_Parser_versoText___lam__1(x0: &lean_obj::Obj) -> lean_obj::Obj;
@@ -1814,27 +1213,12 @@ lean_obj::export! {
     global l_Lean_Doc_versoCodeLineKind = crate::safe::doc_quot::verso_code_line_kind;
     global l_Lean_Doc_versoCodeBlockKind = crate::safe::doc_quot::verso_code_block_kind;
     global l_Lean_Doc_parseFailureKind = crate::safe::doc_quot::parse_failure_kind;
-    port "_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.atomOf" = crate::safe::doc_quot::entries::atom_of {
-        fn l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_atomOf(x0: lean_obj::LString) -> lean_types::lean::parser::types::Parser;
-    }
-    port "_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.charRun" = crate::safe::doc_quot::entries::char_run {
-        fn l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_charRun(x0: char) -> lean_types::lean::parser::types::Parser;
-        boxed l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_charRun___boxed;
-    }
     global l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_bulletAtom = crate::safe::doc_quot::bullet_atom;
     global l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_numberAtom = crate::safe::doc_quot::number_atom;
     global l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_metadataContentsLit = crate::safe::doc_quot::metadata_contents_lit;
     global l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_unorderedListMarker = crate::safe::doc_quot::unordered_list_marker;
     global l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_orderedListMarker = crate::safe::doc_quot::ordered_list_marker;
     global l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_descItemMarker = crate::safe::doc_quot::desc_item_marker;
-    port "_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.runLength" = crate::safe::doc_quot::entries::run_length {
-        fn l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_runLength(x0: &lean_types::init::prelude::Syntax) -> lean_types::Option<lean_obj::Nat>;
-        boxed l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_runLength___boxed;
-    }
-    port "_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.matchingDelimiterLengths" = crate::safe::doc_quot::entries::matching_delimiter_lengths {
-        fn l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_matchingDelimiterLengths(x0: lean_types::lean::parser::types::Parser, x1: char, x2: lean_types::lean::parser::types::Parser, x3: lean_types::lean::parser::types::ParserContext, x4: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-        boxed l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_matchingDelimiterLengths___boxed;
-    }
     global l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_inlineCode = crate::safe::doc_quot::inline_code;
     port "_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.listItemQuot" = crate::safe::doc_quot::entries::list_item_quot {
         fn l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_listItemQuot(x0: lean_types::lean::parser::types::Parser, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
@@ -2306,18 +1690,6 @@ lean_obj::export! {
         fn l_Lean_Doc_mkVersoLinebreakFrom(x0: &lean_types::init::prelude::Syntax, x1: bool) -> lean_types::init::prelude::TSyntax;
         boxed l_Lean_Doc_mkVersoLinebreakFrom___boxed;
     }
-    port "_private.Lean.DocString.View.0.Lean.Doc.emptyContentInfo" = crate::safe::view::entries::empty_content_info {
-        fn l___private_Lean_DocString_View_0__Lean_Doc_emptyContentInfo(x0: &lean_types::init::prelude::Syntax) -> lean_types::init::prelude::SourceInfo;
-        boxed l___private_Lean_DocString_View_0__Lean_Doc_emptyContentInfo___boxed;
-    }
-    port "_private.Lean.DocString.View.0.Lean.Doc.escapeVersoText" = crate::safe::view::entries::escape_verso_text {
-        fn l___private_Lean_DocString_View_0__Lean_Doc_escapeVersoText(x0: &lean_obj::LString) -> lean_obj::LString;
-        boxed l___private_Lean_DocString_View_0__Lean_Doc_escapeVersoText___boxed;
-    }
-    port "_private.Lean.DocString.View.0.Lean.Doc.codeLinesFrom" = crate::safe::view::entries::code_lines_from {
-        fn l___private_Lean_DocString_View_0__Lean_Doc_codeLinesFrom(x0: lean_types::init::prelude::SourceInfo, x1: &lean_obj::LString) -> lean_obj::LArray<lean_types::init::prelude::Syntax>;
-        boxed l___private_Lean_DocString_View_0__Lean_Doc_codeLinesFrom___boxed;
-    }
     port "Lean.Doc.instCoeTextViewInlineView._lam_0" = crate::safe::view::coe_constants::inst_coe_text_lam_0 {
         fn l_Lean_Doc_instCoeTextViewInlineView___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
@@ -2710,10 +2082,6 @@ lean_obj::export! {
         fn l_Lean_Parser_indexed(x0: _ O, x1: &lean_obj::Obj, x2: lean_types::lean::parser::types::ParserContext, x3: lean_types::lean::parser::types::ParserState, x4: u8 as lean_types::lean::parser::basic::LeadingIdentBehavior) -> lean_types::Prod<lean_types::lean::parser::types::ParserState, lean_types::List<lean_obj::Obj>>;
         boxed l_Lean_Parser_indexed___boxed;
         red_arg l_Lean_Parser_indexed___redArg(x1 borrowed, x2, x3, x4) boxed l_Lean_Parser_indexed___redArg___boxed;
-    }
-    port "_private.Lean.Parser.Basic.0.Lean.Parser.isHexDigit" = crate::safe::entries::is_hex_digit {
-        fn l___private_Lean_Parser_Basic_0__Lean_Parser_isHexDigit(x0: char) -> bool;
-        boxed l___private_Lean_Parser_Basic_0__Lean_Parser_isHexDigit___boxed;
     }
     port "_private.Lean.Parser.Basic.0.Lean.Parser.initFn._@.Lean.Parser.Basic.367397207._hygCtx._hyg.2" = crate::options_startup::init_fn_category_parser_fn_ref {
         fn l___private_Lean_Parser_Basic_0__Lean_Parser_initFn_00___x40_Lean_Parser_Basic_367397207____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
@@ -3289,9 +2657,6 @@ lean_obj::export! {
         fn l_Lean_Parser_isQuotableCharDefault(x0: char) -> bool;
         boxed l_Lean_Parser_isQuotableCharDefault___boxed;
     }
-    port "_private.Lean.Parser.Basic.0.Lean.Parser.addQuotDepth" = crate::safe::entries2::add_quot_depth {
-        fn l___private_Lean_Parser_Basic_0__Lean_Parser_addQuotDepth(x0: lean_obj::Int, x1: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser;
-    }
     port "_private.Lean.Parser.Basic.0.Lean.Parser.addQuotDepth._lam_0" = crate::safe::entries2::add_quot_depth_lam_0 {
         fn l___private_Lean_Parser_Basic_0__Lean_Parser_addQuotDepth___lam__0(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
         boxed l___private_Lean_Parser_Basic_0__Lean_Parser_addQuotDepth___lam__0___boxed;
@@ -3571,22 +2936,6 @@ lean_obj::export! {
         fn l_Lean_Parser_parserOfStackFn(x0: &lean_obj::Nat, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
         boxed l_Lean_Parser_parserOfStackFn___boxed;
     }
-    port "_private.Lean.Parser.Extension.0.Lean.Parser.optionValueToDataValue?" = crate::safe::extension::ext_entries::option_value_to_data_value {
-        fn l___private_Lean_Parser_Extension_0__Lean_Parser_optionValueToDataValue_x3f(x0: &lean_types::init::prelude::Syntax) -> lean_types::Option<lean_types::lean::data::kv_map::DataValue>;
-        boxed l___private_Lean_Parser_Extension_0__Lean_Parser_optionValueToDataValue_x3f___boxed;
-    }
-    port "_private.Lean.Parser.Extension.0.Lean.Parser.withSetOptionValueFnCore" = crate::safe::extension::ext_entries::with_set_option_value_fn_core {
-        fn l___private_Lean_Parser_Extension_0__Lean_Parser_withSetOptionValueFnCore(x0: lean_types::init::prelude::Syntax, x1: &lean_types::init::prelude::Syntax, x2: lean_obj::Obj, x3: lean_types::lean::parser::types::ParserContext, x4: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-        boxed l___private_Lean_Parser_Extension_0__Lean_Parser_withSetOptionValueFnCore___boxed;
-    }
-    port "_private.Lean.Parser.Extension.0.Lean.Parser.withNamespaces" = crate::safe::extension::ext_entries::with_namespaces {
-        fn l___private_Lean_Parser_Extension_0__Lean_Parser_withNamespaces(x0: lean_obj::LArray<lean_types::init::prelude::Name>, x1: bool, x2: lean_obj::Obj, x3: lean_types::lean::parser::types::ParserContext, x4: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-        boxed l___private_Lean_Parser_Extension_0__Lean_Parser_withNamespaces___boxed;
-    }
-    port "_private.Lean.Parser.Extension.0.Lean.Parser.resolveParserNameCore" = crate::safe::extension::ext_entries::resolve_parser_name_core {
-        fn l___private_Lean_Parser_Extension_0__Lean_Parser_resolveParserNameCore(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::lean::data::options::Options, x2: lean_types::init::prelude::Name, x3: lean_types::List<lean_types::lean::data::open_decl::OpenDecl>, x4: lean_types::init::prelude::TSyntax) -> lean_types::List<lean_types::lean::parser::extension::ParserResolution>;
-        boxed l___private_Lean_Parser_Extension_0__Lean_Parser_resolveParserNameCore___boxed;
-    }
     port "Lean.Parser.mkInputContext" = crate::safe::extension::ext_entries3::mk_input_context {
         fn l_Lean_Parser_mkInputContext(x0: lean_obj::LString, x1: lean_obj::LString, x2: bool, x3: lean_types::init::prelude::PosRaw, x4: _ O) -> lean_types::lean::parser::types::InputContext;
         boxed l_Lean_Parser_mkInputContext___boxed;
@@ -3598,19 +2947,6 @@ lean_obj::export! {
     port "Lean.Parser.addParserCategory" = crate::safe::extension::ext_entries3::add_parser_category {
         fn l_Lean_Parser_addParserCategory(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: lean_types::init::prelude::Name, x3: u8 as lean_types::lean::parser::basic::LeadingIdentBehavior) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::environment::LeanEnvironment>;
         boxed l_Lean_Parser_addParserCategory___boxed;
-    }
-    port "_private.Lean.Parser.Extension.0.Lean.Parser.throwParserCategoryAlreadyDefined" = crate::safe::extension::ext_entries4::throw_parser_category_already_defined {
-        fn l___private_Lean_Parser_Extension_0__Lean_Parser_throwParserCategoryAlreadyDefined(x0: _ O, x1: lean_types::init::prelude::Name) -> lean_obj::Obj;
-        red_arg l___private_Lean_Parser_Extension_0__Lean_Parser_throwParserCategoryAlreadyDefined___redArg(x1);
-    }
-    port "_private.Lean.Parser.Extension.0.Lean.Parser.addParserCategoryCore" = crate::safe::extension::ext_entries4::add_parser_category_core {
-        fn l___private_Lean_Parser_Extension_0__Lean_Parser_addParserCategoryCore(x0: lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_types::init::prelude::Name, lean_types::lean::parser::basic::ParserCategory>, x1: lean_types::init::prelude::Name, x2: lean_types::lean::parser::basic::ParserCategory) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_types::init::prelude::Name, lean_types::lean::parser::basic::ParserCategory>>;
-    }
-    port "_private.Lean.Parser.Extension.0.Lean.Parser.addTokenConfig" = crate::safe::extension::ext_entries4::add_token_config {
-        fn l___private_Lean_Parser_Extension_0__Lean_Parser_addTokenConfig(x0: lean_types::lean::data::trie::Trie<lean_obj::LString>, x1: lean_obj::LString) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::trie::Trie<lean_obj::LString>>;
-    }
-    port "_private.Lean.Parser.Extension.0.Lean.Parser.addTrailingParserAux" = crate::safe::extension::ext_entries4::add_trailing_parser_aux {
-        fn l___private_Lean_Parser_Extension_0__Lean_Parser_addTrailingParserAux(x0: lean_types::lean::parser::basic::PrattParsingTables, x1: lean_types::lean::parser::types::Parser, x2: lean_obj::Nat) -> lean_types::lean::parser::basic::PrattParsingTables;
     }
     port "Lean.Parser.throwUnknownParserCategory" = crate::safe::extension::ext_entries4::throw_unknown_parser_category {
         fn l_Lean_Parser_throwUnknownParserCategory(x0: _ O, x1: lean_types::init::prelude::Name) -> lean_obj::Obj;
@@ -3677,17 +3013,9 @@ lean_obj::export! {
         fn l_Lean_Parser_registerParserAttributeHook(x0: lean_types::lean::parser::extension::ParserAttributeHook, x1: void) -> eio ();
         boxed l_Lean_Parser_registerParserAttributeHook___boxed;
     }
-    port "_private.Lean.Parser.Extension.0.Lean.Parser.addBuiltinParserCategory" = crate::safe::extension::builtin_entries::add_builtin_parser_category {
-        fn l___private_Lean_Parser_Extension_0__Lean_Parser_addBuiltinParserCategory(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: u8 as lean_types::lean::parser::basic::LeadingIdentBehavior, x3: void) -> eio ();
-        boxed l___private_Lean_Parser_Extension_0__Lean_Parser_addBuiltinParserCategory___boxed;
-    }
     port "_private.Lean.Parser.Extension.0.Lean.Parser.ParserExtension.mkInitial" = crate::safe::extension::builtin_entries::parser_extension_mk_initial {
         fn l___private_Lean_Parser_Extension_0__Lean_Parser_ParserExtension_mkInitial(x0: void) -> eio lean_types::lean::parser::extension::State;
         boxed l___private_Lean_Parser_Extension_0__Lean_Parser_ParserExtension_mkInitial___boxed;
-    }
-    port "_private.Lean.Parser.Extension.0.Lean.Parser.updateBuiltinTokens" = crate::safe::extension::builtin_entries::update_builtin_tokens {
-        fn l___private_Lean_Parser_Extension_0__Lean_Parser_updateBuiltinTokens(x0: lean_types::lean::parser::types::ParserInfo, x1: lean_types::init::prelude::Name, x2: void) -> eio ();
-        boxed l___private_Lean_Parser_Extension_0__Lean_Parser_updateBuiltinTokens___boxed;
     }
     port "Lean.Parser.addBuiltinParser" = crate::safe::extension::builtin_entries::add_builtin_parser {
         fn l_Lean_Parser_addBuiltinParser(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: bool, x3: lean_types::lean::parser::types::Parser, x4: lean_obj::Nat, x5: void) -> eio ();
@@ -3753,11 +3081,6 @@ lean_obj::export! {
     port "_private.Lean.Parser.Extension.0.Lean.Parser.ParserExtension.OLeanEntry.toEntry" = crate::safe::extension::olean_entries::olean_entry_to_entry {
         fn l___private_Lean_Parser_Extension_0__Lean_Parser_ParserExtension_OLeanEntry_toEntry(x0: lean_types::lean::parser::extension::State, x1: lean_types::lean::parser::extension::OLeanEntry, x2: &lean_types::lean::environment::Context, x3: void) -> eio lean_types::lean::parser::extension::Entry;
         boxed l___private_Lean_Parser_Extension_0__Lean_Parser_ParserExtension_OLeanEntry_toEntry___boxed;
-    }
-    port "_private.Lean.Parser.Extension.0.Lean.Parser.ParserAttribute.add" = crate::safe::extension::attr_entries::parser_attribute_add {
-        fn l___private_Lean_Parser_Extension_0__Lean_Parser_ParserAttribute_add(x0: &lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: lean_types::init::prelude::Name, x3: lean_types::init::prelude::Syntax, x4: u8 as lean_types::lean::attributes::AttributeKind, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::CoreM<'_>;
-        boxed l___private_Lean_Parser_Extension_0__Lean_Parser_ParserAttribute_add___boxed;
-        red_arg l___private_Lean_Parser_Extension_0__Lean_Parser_ParserAttribute_add___redArg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, void) boxed l___private_Lean_Parser_Extension_0__Lean_Parser_ParserAttribute_add___redArg___boxed;
     }
     port "Lean.Parser.declareBuiltinParser" = crate::safe::extension::declare_entries::declare_builtin_parser {
         fn l_Lean_Parser_declareBuiltinParser(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: lean_types::init::prelude::Name, x3: lean_obj::Nat, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::CoreM<'_>;
@@ -4027,12 +3350,6 @@ lean_obj::export! {
     init_steps runtime [init l___private_Lean_Parser_Term_Doc_0__Lean_Parser_Term_Doc_initFn_00___x40_Lean_Parser_Term_Doc_383197578____hygCtx___hyg_2_ -> l_Lean_Parser_Term_Doc_recommendedSpellingByNameExt, init l___private_Lean_Parser_Term_Doc_0__Lean_Parser_Term_Doc_initFn_00___x40_Lean_Parser_Term_Doc_205972326____hygCtx___hyg_2_ -> l_Lean_Parser_Term_Doc_recommendedSpellingExt] meta [];
     port "Lean.Parser.Term.Doc.getRecommendedSpellingString" = crate::safe::term_doc::entries::get_recommended_spelling_string {
         fn l_Lean_Parser_Term_Doc_getRecommendedSpellingString(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_obj::LString;
-    }
-    port "_private.Lean.Parser.Term.Doc.0.Lean.Parser.Term.Doc.getRecommendedSpellingString.bullet" = crate::safe::term_doc::entries::bullet {
-        fn l___private_Lean_Parser_Term_Doc_0__Lean_Parser_Term_Doc_getRecommendedSpellingString_bullet(x0: lean_types::lean::parser::term::doc::RecommendedSpelling) -> lean_obj::LString;
-    }
-    port "_private.Lean.Parser.Term.Doc.0.Lean.Parser.Term.Doc.getRecommendedSpellingString.indentLine" = crate::safe::term_doc::entries::indent_line {
-        fn l___private_Lean_Parser_Term_Doc_0__Lean_Parser_Term_Doc_getRecommendedSpellingString_indentLine(x0: lean_obj::LString) -> lean_obj::LString;
     }
     port "Lean.Parser.Term.Doc.getRecommendedSpellingsForName" = crate::safe::term_doc::get_recommended_spellings_for_name {
         fn l_Lean_Parser_Term_Doc_getRecommendedSpellingsForName(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_obj::LArray<lean_types::lean::parser::term::doc::RecommendedSpelling>;
@@ -4389,9 +3706,6 @@ lean_obj::export! {
     }
     port "Lean.Parser.withResetCacheFn" = crate::safe::entries::with_reset_cache_fn {
         fn l_Lean_Parser_withResetCacheFn(x0: lean_obj::Obj, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
-    }
-    port "_private.Lean.Parser.Types.0.Lean.Parser.withStackDrop" = crate::safe::entries::with_stack_drop {
-        fn l___private_Lean_Parser_Types_0__Lean_Parser_withStackDrop(x0: lean_obj::Nat, x1: lean_obj::Obj, x2: lean_types::lean::parser::types::ParserContext, x3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
     }
     global l_Lean_Parser_Error_instToString = crate::safe::constants::error_inst_to_string;
     global l_Lean_Parser_FirstTokens_instToString = crate::safe::constants::first_tokens_inst_to_string;

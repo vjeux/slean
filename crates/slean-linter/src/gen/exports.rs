@@ -419,10 +419,6 @@ lean_obj::export! {
         fn l_Lean_Linter_checkDeprecated(x0: lean_types::init::prelude::Name, x1: bool, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Linter_checkDeprecated___boxed;
     }
-    port "_private.Lean.Linter.Deprecated.0.Lean.Linter.currentDate" = crate::deprecated::hint_entries::current_date {
-        fn l___private_Lean_Linter_Deprecated_0__Lean_Linter_currentDate(x0: void) -> eio lean_types::lean_std::time::date::plain_date::PlainDate;
-        boxed l___private_Lean_Linter_Deprecated_0__Lean_Linter_currentDate___boxed;
-    }
     port "Lean.Linter.mkSinceHint" = crate::deprecated::hint_entries::mk_since_hint {
         fn l_Lean_Linter_mkSinceHint(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio lean_types::lean::message::MessageData via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Linter_mkSinceHint___boxed;
@@ -430,14 +426,6 @@ lean_obj::export! {
     port "Lean.Linter.mkSinceHint._lam_0" = crate::deprecated::hint_entries::mk_since_hint_lam_0 {
         fn l_Lean_Linter_mkSinceHint___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Linter_mkSinceHint___lam__0___boxed;
-    }
-    port "_private.Lean.Linter.Deprecated.0.Lean.Linter.areTypesReduciblyDefEq" = crate::deprecated::hint_entries::are_types_reducibly_def_eq {
-        fn l___private_Lean_Linter_Deprecated_0__Lean_Linter_areTypesReduciblyDefEq(x0: &lean_types::lean::declaration::ConstantInfo, x1: &lean_types::lean::declaration::ConstantInfo, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio bool via lean_types::monad::MetaM<'_>;
-        boxed l___private_Lean_Linter_Deprecated_0__Lean_Linter_areTypesReduciblyDefEq___boxed;
-    }
-    port "_private.Lean.Linter.Deprecated.0.Lean.Linter.mkDeprecationHint?" = crate::deprecated::hint_entries::mk_deprecation_hint_q {
-        fn l___private_Lean_Linter_Deprecated_0__Lean_Linter_mkDeprecationHint_x3f(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Option<lean_types::lean::message::MessageData> via lean_types::monad::MetaM<'_>;
-        boxed l___private_Lean_Linter_Deprecated_0__Lean_Linter_mkDeprecationHint_x3f___boxed;
     }
     port "_private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._@.Lean.Linter.Deprecated.651724526._hygCtx._hyg.4" = crate::options_startup::init_fn_linter_deprecated_deprecated_target {
         fn l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn_00___x40_Lean_Linter_Deprecated_651724526____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
@@ -486,14 +474,6 @@ lean_obj::export! {
     globals [l_Lean_Linter_linter_tactic_docsOnAlt];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Linter_DocsOnAlt_0__Lean_Linter_initFn_00___x40_Lean_Linter_DocsOnAlt_861232146____hygCtx___hyg_4_ -> l_Lean_Linter_linter_tactic_docsOnAlt, init l___private_Lean_Linter_DocsOnAlt_0__Lean_Linter_DocsOnAlt_initFn_00___x40_Lean_Linter_DocsOnAlt_3556210182____hygCtx___hyg_2_] meta [];
-    port "_private.Lean.Linter.DocsOnAlt.0.Lean.Linter.getLinterDocsOnAlt" = crate::docs_on_alt::entries::get_linter_docs_on_alt {
-        fn l___private_Lean_Linter_DocsOnAlt_0__Lean_Linter_getLinterDocsOnAlt(x0: &lean_types::lean::linter::init::LinterOptions) -> bool;
-        boxed l___private_Lean_Linter_DocsOnAlt_0__Lean_Linter_getLinterDocsOnAlt___boxed;
-    }
-    port "_private.Lean.Linter.DocsOnAlt.0.Lean.Linter.DocsOnAlt.docsOnAlt.isAltAttr" = crate::docs_on_alt::entries::is_alt_attr {
-        fn l___private_Lean_Linter_DocsOnAlt_0__Lean_Linter_DocsOnAlt_docsOnAlt_isAltAttr(x0: lean_types::init::prelude::Syntax) -> bool;
-        boxed l___private_Lean_Linter_DocsOnAlt_0__Lean_Linter_DocsOnAlt_docsOnAlt_isAltAttr___boxed;
-    }
     port "_private.Lean.Linter.DocsOnAlt.0.Lean.Linter.DocsOnAlt.docsOnAlt._lam_0" = crate::docs_on_alt::entries::lam_0 {
         fn l___private_Lean_Linter_DocsOnAlt_0__Lean_Linter_DocsOnAlt_docsOnAlt___lam__0(x0: lean_obj::Obj) -> u8;
         boxed l___private_Lean_Linter_DocsOnAlt_0__Lean_Linter_DocsOnAlt_docsOnAlt___lam__0___boxed;
@@ -826,54 +806,14 @@ lean_obj::export! {
     globals [l_Lean_Linter_Extra_linter_extra_unusedDecidableInType];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Linter_Extra_UnusedDecidableInType_0__Lean_Linter_Extra_initFn_00___x40_Lean_Linter_Extra_UnusedDecidableInType_3995904732____hygCtx___hyg_4_ -> l_Lean_Linter_Extra_linter_extra_unusedDecidableInType, init l___private_Lean_Linter_Extra_UnusedDecidableInType_0__Lean_Linter_Extra_UnusedDecidableInType_initFn_00___x40_Lean_Linter_Extra_UnusedDecidableInType_1360886744____hygCtx___hyg_2_] meta [];
-    port "_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Expr.isAppOrForallOfConstP" = crate::unused_decidable_in_type::entries::is_app_or_forall_of_const_p {
-        fn l___private_Lean_Linter_Extra_UnusedDecidableInType_0__Lean_Expr_isAppOrForallOfConstP(x0: lean_obj::Obj, x1: lean_types::lean::expr::Expr) -> bool;
-        boxed l___private_Lean_Linter_Extra_UnusedDecidableInType_0__Lean_Expr_isAppOrForallOfConstP___boxed;
-    }
-    port "_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Expr.hasInstanceBinderOf" = crate::unused_decidable_in_type::entries::has_instance_binder_of {
-        fn l___private_Lean_Linter_Extra_UnusedDecidableInType_0__Lean_Expr_hasInstanceBinderOf(x0: lean_obj::Obj, x1: lean_types::lean::expr::Expr) -> bool;
-        boxed l___private_Lean_Linter_Extra_UnusedDecidableInType_0__Lean_Expr_hasInstanceBinderOf___boxed;
-    }
-    port "_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Expr.getUnusedForallInstanceBinderIdxsWhere.go" = crate::unused_decidable_in_type::entries::get_unused_forall_instance_binder_idxs_where_go {
-        fn l___private_Lean_Linter_Extra_UnusedDecidableInType_0__Lean_Expr_getUnusedForallInstanceBinderIdxsWhere_go(x0: lean_obj::Obj, x1: lean_types::lean::expr::Expr, x2: lean_obj::Nat, x3: lean_obj::LArray<lean_obj::Nat>) -> lean_obj::LArray<lean_obj::Nat>;
-    }
-    port "_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Expr.getUnusedForallInstanceBinderIdxsWhere" = crate::unused_decidable_in_type::entries::get_unused_forall_instance_binder_idxs_where {
-        fn l___private_Lean_Linter_Extra_UnusedDecidableInType_0__Lean_Expr_getUnusedForallInstanceBinderIdxsWhere(x0: lean_obj::Obj, x1: lean_types::lean::expr::Expr) -> lean_obj::LArray<lean_obj::Nat>;
-    }
-    port "_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Environment.findTheoremConstVal?" = crate::unused_decidable_in_type::entries::find_theorem_const_val_q {
-        fn l___private_Lean_Linter_Extra_UnusedDecidableInType_0__Lean_Environment_findTheoremConstVal_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: bool) -> lean_types::Option<lean_types::lean::declaration::ConstantVal>;
-        boxed l___private_Lean_Linter_Extra_UnusedDecidableInType_0__Lean_Environment_findTheoremConstVal_x3f___boxed;
-    }
-    port "_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Linter.Extra.UnusedDecidableInType.getTheorems" = crate::unused_decidable_in_type::entries::get_theorems {
-        fn l___private_Lean_Linter_Extra_UnusedDecidableInType_0__Lean_Linter_Extra_UnusedDecidableInType_getTheorems(x0: lean_types::lean::elab::info_tree::types::InfoTree, x1: lean_types::lean::environment::LeanEnvironment) -> lean_types::List<lean_types::lean::declaration::ConstantVal>;
-    }
-    port "_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Linter.Extra.UnusedDecidableInType.isDecidableVariant" = crate::unused_decidable_in_type::entries::is_decidable_variant {
-        fn l___private_Lean_Linter_Extra_UnusedDecidableInType_0__Lean_Linter_Extra_UnusedDecidableInType_isDecidableVariant(x0: lean_types::lean::expr::Expr) -> bool;
-        boxed l___private_Lean_Linter_Extra_UnusedDecidableInType_0__Lean_Linter_Extra_UnusedDecidableInType_isDecidableVariant___boxed;
-    }
-    port "_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Linter.Extra.UnusedDecidableInType.unusedInstancesMsg" = crate::unused_decidable_in_type::entries::unused_instances_msg {
-        fn l___private_Lean_Linter_Extra_UnusedDecidableInType_0__Lean_Linter_Extra_UnusedDecidableInType_unusedInstancesMsg(x0: lean_types::init::prelude::Name, x1: lean_obj::LArray<lean_types::lean::linter::extra::unused_decidable_in_type::Parameter>) -> lean_types::lean::message::MessageData;
-    }
     port "Lean.Linter.Extra.UnusedDecidableInType.unusedDecidableInTypeLinter._lam_0" = crate::unused_decidable_in_type::entries::lam_0 {
         fn l_Lean_Linter_Extra_UnusedDecidableInType_unusedDecidableInTypeLinter___lam__0(x0: &lean_obj::Obj, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CommandM<'_>;
         boxed l_Lean_Linter_Extra_UnusedDecidableInType_unusedDecidableInTypeLinter___lam__0___boxed;
     }
     global l_Lean_Linter_Extra_UnusedDecidableInType_unusedDecidableInTypeLinter = crate::constants::unused_decidable_in_type_linter;
-    port "_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Environment.findConstValOfKind?" = crate::unused_decidable_in_type::entries::find_const_val_of_kind_q {
-        fn l___private_Lean_Linter_Extra_UnusedDecidableInType_0__Lean_Environment_findConstValOfKind_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_obj::Obj, x2: lean_types::init::prelude::Name, x3: bool) -> lean_types::Option<lean_types::lean::declaration::ConstantVal>;
-        boxed l___private_Lean_Linter_Extra_UnusedDecidableInType_0__Lean_Environment_findConstValOfKind_x3f___boxed;
-    }
     port "_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Linter.Extra.initFn._@.Lean.Linter.Extra.UnusedDecidableInType.3995904732._hygCtx._hyg.4" = crate::options_startup::init_fn_linter_extra_unused_decidable_in_type {
         fn l___private_Lean_Linter_Extra_UnusedDecidableInType_0__Lean_Linter_Extra_initFn_00___x40_Lean_Linter_Extra_UnusedDecidableInType_3995904732____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
         boxed l___private_Lean_Linter_Extra_UnusedDecidableInType_0__Lean_Linter_Extra_initFn_00___x40_Lean_Linter_Extra_UnusedDecidableInType_3995904732____hygCtx___hyg_4____boxed;
-    }
-    port "_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Linter.Extra.UnusedDecidableInType.onUnusedInstancesWhere" = crate::unused_decidable_in_type::entries::on_unused_instances_where {
-        fn l___private_Lean_Linter_Extra_UnusedDecidableInType_0__Lean_Linter_Extra_UnusedDecidableInType_onUnusedInstancesWhere(x0: lean_types::lean::declaration::ConstantVal, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TermM<'_>;
-        boxed l___private_Lean_Linter_Extra_UnusedDecidableInType_0__Lean_Linter_Extra_UnusedDecidableInType_onUnusedInstancesWhere___boxed;
-    }
-    port "_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Linter.Extra.UnusedDecidableInType.collectUnnecessaryInstanceBinderIdxsWhere" = crate::unused_decidable_in_type::entries::collect_unnecessary_instance_binder_idxs_where {
-        fn l___private_Lean_Linter_Extra_UnusedDecidableInType_0__Lean_Linter_Extra_UnusedDecidableInType_collectUnnecessaryInstanceBinderIdxsWhere(x0: lean_obj::Obj, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::LArray<lean_obj::Nat> via lean_types::monad::MetaM<'_>;
-        boxed l___private_Lean_Linter_Extra_UnusedDecidableInType_0__Lean_Linter_Extra_UnusedDecidableInType_collectUnnecessaryInstanceBinderIdxsWhere___boxed;
     }
     port "_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Linter.Extra.UnusedDecidableInType.initFn._@.Lean.Linter.Extra.UnusedDecidableInType.1360886744._hygCtx._hyg.2" = crate::extra_startup::init_fn_unused_decidable_in_type {
         fn l___private_Lean_Linter_Extra_UnusedDecidableInType_0__Lean_Linter_Extra_UnusedDecidableInType_initFn_00___x40_Lean_Linter_Extra_UnusedDecidableInType_1360886744____hygCtx___hyg_2_(x0: void) -> eio ();
@@ -895,9 +835,6 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Linter_GlobalAttributeIn_0__Lean_Linter_initFn_00___x40_Lean_Linter_GlobalAttributeIn_801426259____hygCtx___hyg_2_] meta [];
-    port "_private.Lean.Linter.GlobalAttributeIn.0.Lean.Linter.getGlobalAttributesIn?" = crate::global_attribute_in::entries::get_global_attributes_in {
-        fn l___private_Lean_Linter_GlobalAttributeIn_0__Lean_Linter_getGlobalAttributesIn_x3f(x0: lean_types::init::prelude::Syntax) -> lean_types::Option<lean_types::Prod<lean_types::init::prelude::TSyntax, lean_obj::LArray<lean_types::init::prelude::TSyntax>>>;
-    }
     port "_private.Lean.Linter.GlobalAttributeIn.0.Lean.Linter.globalAttributeIn._lam_0" = crate::global_attribute_in::entries::lam_0 {
         fn l___private_Lean_Linter_GlobalAttributeIn_0__Lean_Linter_globalAttributeIn___lam__0(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CommandM<'_>;
         boxed l___private_Lean_Linter_GlobalAttributeIn_0__Lean_Linter_globalAttributeIn___lam__0___boxed;
@@ -906,7 +843,6 @@ lean_obj::export! {
         fn l___private_Lean_Linter_GlobalAttributeIn_0__Lean_Linter_initFn_00___x40_Lean_Linter_GlobalAttributeIn_801426259____hygCtx___hyg_2_(x0: void) -> eio ();
         boxed l___private_Lean_Linter_GlobalAttributeIn_0__Lean_Linter_initFn_00___x40_Lean_Linter_GlobalAttributeIn_801426259____hygCtx___hyg_2____boxed;
     }
-    global l___private_Lean_Linter_GlobalAttributeIn_0__Lean_Linter_globalAttributeIn = crate::constants::global_attribute_in_linter;
 }
 
 lean_obj::export! {
@@ -1495,7 +1431,6 @@ lean_obj::export! {
         fn l___private_Lean_Linter_TacticTypeCheck_0__Lean_Linter_initFn_00___x40_Lean_Linter_TacticTypeCheck_490307252____hygCtx___hyg_2_(x0: void) -> eio ();
         boxed l___private_Lean_Linter_TacticTypeCheck_0__Lean_Linter_initFn_00___x40_Lean_Linter_TacticTypeCheck_490307252____hygCtx___hyg_2____boxed;
     }
-    global l___private_Lean_Linter_TacticTypeCheck_0__Lean_Linter_tacticCheckInstances = crate::tactic_type_check::entries::tactic_check_instances;
 }
 
 lean_obj::export! {
@@ -1561,10 +1496,6 @@ lean_obj::export! {
     port "Lean.Linter.UnusedVariables.followAliases" = crate::unused_variables::entries::follow_aliases {
         fn l_Lean_Linter_UnusedVariables_followAliases(x0: &lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::expr::FVarId, lean_types::lean::expr::FVarId>, x1: lean_types::lean::expr::FVarId) -> lean_types::lean::expr::FVarId;
         boxed l_Lean_Linter_UnusedVariables_followAliases___boxed;
-    }
-    port "_private.Lean.Linter.UnusedVariables.0.Lean.Linter.UnusedVariables.hasSorry" = crate::unused_variables::entries::has_sorry {
-        fn l___private_Lean_Linter_UnusedVariables_0__Lean_Linter_UnusedVariables_hasSorry(x0: lean_types::init::prelude::Syntax) -> bool;
-        boxed l___private_Lean_Linter_UnusedVariables_0__Lean_Linter_UnusedVariables_hasSorry___boxed;
     }
     port "Lean.Linter.UnusedVariables.collectReferences" = crate::unused_variables::entries::collect_references {
         fn l_Lean_Linter_UnusedVariables_collectReferences(x0: &lean_obj::LArray<lean_types::lean::elab::info_tree::types::InfoTree>, x1: lean_types::lean::syntax::Range, x2: lean_obj::Obj, x3: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::linter::unused_variables::References>, x4: void) -> eio ();

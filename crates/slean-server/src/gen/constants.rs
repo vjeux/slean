@@ -71,136 +71,78 @@ lean_obj::global! {
 
 /// `Lean.IR.EmitLLVM.instToStringRefcountKind`
 pub fn c_l_lean_ir_emitllvm_insttostringrefcountkind() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| c_l_lean_ir_emitllvm_insttostringrefcountkind_closed_0());
-    V.get().clone()
-}
-
-/// `Lean.IR.EmitLLVM.instToStringRefcountKind._closed_0`
-pub fn c_l_lean_ir_emitllvm_insttostringrefcountkind_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(p_l_lean_ir_emitllvm_insttostringrefcountkind_lam_0_boxed_0())
     });
     V.get().clone()
 }
 
-/// `Lean.mkUnknownIdentifierMessageCore._at_.Lean.mkUnknownIdentifierMessage._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1.spec_10.spec_11.spec_12._redArg._closed_0`
-pub fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_0()
--> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| f_l_lean_persistenthashmap_mkemptyentriesarray_redarg());
-    V.get().clone()
-}
-
 /// `Lean.mkUnknownIdentifierMessageCore._at_.Lean.mkUnknownIdentifierMessage._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1.spec_10.spec_11.spec_12._redArg._closed_1`
-pub fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_1()
+fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_1()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_0();
+        let x_1 = f_l_lean_persistenthashmap_mkemptyentriesarray_redarg();
         lean_obj::Obj::new_ctor(0, [x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
 
-/// `Lean.mkUnknownIdentifierMessageCore._at_.Lean.mkUnknownIdentifierMessage._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1.spec_10.spec_11.spec_12._redArg._closed_10`
-pub fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_10()
--> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(lean_obj::LString::new("A public declaration `"))
-    });
-    V.get().clone()
-}
-
 /// `Lean.mkUnknownIdentifierMessageCore._at_.Lean.mkUnknownIdentifierMessage._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1.spec_10.spec_11.spec_12._redArg._closed_11`
-pub fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_11()
+fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_11()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_10();
+        let x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("A public declaration `"));
         f_l_lean_stringtomessagedata(x_1.clone())
-    });
-    V.get().clone()
-}
-
-/// `Lean.mkUnknownIdentifierMessageCore._at_.Lean.mkUnknownIdentifierMessage._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1.spec_10.spec_11.spec_12._redArg._closed_12`
-pub fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_12()
--> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(lean_obj::LString::new(
-            "` exists but is imported privately; consider adding `public import ",
-        ))
     });
     V.get().clone()
 }
 
 /// `Lean.mkUnknownIdentifierMessageCore._at_.Lean.mkUnknownIdentifierMessage._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1.spec_10.spec_11.spec_12._redArg._closed_13`
-pub fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_13()
+fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_13()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_12();
+        let x_1 = lean_obj::Value::into_obj(lean_obj::LString::new(
+            "` exists but is imported privately; consider adding `public import ",
+        ));
         f_l_lean_stringtomessagedata(x_1.clone())
     });
-    V.get().clone()
-}
-
-/// `Lean.mkUnknownIdentifierMessageCore._at_.Lean.mkUnknownIdentifierMessage._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1.spec_10.spec_11.spec_12._redArg._closed_14`
-pub fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_14()
--> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("`.")));
     V.get().clone()
 }
 
 /// `Lean.mkUnknownIdentifierMessageCore._at_.Lean.mkUnknownIdentifierMessage._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1.spec_10.spec_11.spec_12._redArg._closed_15`
-pub fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_15()
+fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_15()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_14();
+        let x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("`."));
         f_l_lean_stringtomessagedata(x_1.clone())
     });
-    V.get().clone()
-}
-
-/// `Lean.mkUnknownIdentifierMessageCore._at_.Lean.mkUnknownIdentifierMessage._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1.spec_10.spec_11.spec_12._redArg._closed_16`
-pub fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_16()
--> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("` (from `")));
     V.get().clone()
 }
 
 /// `Lean.mkUnknownIdentifierMessageCore._at_.Lean.mkUnknownIdentifierMessage._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1.spec_10.spec_11.spec_12._redArg._closed_17`
-pub fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_17()
+fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_17()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_16();
+        let x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("` (from `"));
         f_l_lean_stringtomessagedata(x_1.clone())
-    });
-    V.get().clone()
-}
-
-/// `Lean.mkUnknownIdentifierMessageCore._at_.Lean.mkUnknownIdentifierMessage._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1.spec_10.spec_11.spec_12._redArg._closed_18`
-pub fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_18()
--> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(lean_obj::LString::new(
-            "`) exists but would need to be public to access here.",
-        ))
     });
     V.get().clone()
 }
 
 /// `Lean.mkUnknownIdentifierMessageCore._at_.Lean.mkUnknownIdentifierMessage._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1.spec_10.spec_11.spec_12._redArg._closed_19`
-pub fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_19()
+fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_19()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_18();
+        let x_1 = lean_obj::Value::into_obj(lean_obj::LString::new(
+            "`) exists but would need to be public to access here.",
+        ));
         f_l_lean_stringtomessagedata(x_1.clone())
     });
     V.get().clone()
 }
 
 /// `Lean.mkUnknownIdentifierMessageCore._at_.Lean.mkUnknownIdentifierMessage._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1.spec_10.spec_11.spec_12._redArg._closed_2`
-pub fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_2()
+fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_2()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = G_L_LEAN_INSTINHABITEDSYNTHNORMMEMOSLOT_DEFAULT
@@ -231,161 +173,54 @@ pub fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermess
     V.get().clone()
 }
 
-/// `Lean.mkUnknownIdentifierMessageCore._at_.Lean.mkUnknownIdentifierMessage._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1.spec_10.spec_11.spec_12._redArg._closed_3`
-pub fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_3()
--> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let _x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(32));
-        let x_2 = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
-        lean_obj::Obj::new_ctor(0, [x_2.clone()], 0).finish()
-    });
-    V.get().clone()
-}
-
-/// `Lean.mkUnknownIdentifierMessageCore._at_.Lean.mkUnknownIdentifierMessage._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1.spec_10.spec_11.spec_12._redArg._closed_4`
-pub fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_4()
--> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = 5usize;
-        let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
-        let _x_3 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(32));
-        let x_4 = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
-        let x_5 = c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_3();
-        lean_obj::Obj::new_ctor(0, [x_5.clone(), x_4.clone(), x_2.clone(), x_2.clone()], 8)
-            .usize(0, x_1)
-            .finish()
-    });
-    V.get().clone()
-}
-
 /// `Lean.mkUnknownIdentifierMessageCore._at_.Lean.mkUnknownIdentifierMessage._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1.spec_10.spec_11.spec_12._redArg._closed_5`
-pub fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_5()
+fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_5()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = lean_obj::Obj::boxed(1);
-        let x_2 = c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_4();
+        let v9_x_1 = 5usize;
+        let v9_x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        let _x_3 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(32));
+        let v9_x_4 = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
+        let _x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(32));
+        let v8_x_2 = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
+        let v9_x_5 = lean_obj::Obj::new_ctor(0, [v8_x_2.clone()], 0).finish();
+        let x_2 = lean_obj::Obj::new_ctor(
+            0,
+            [
+                v9_x_5.clone(),
+                v9_x_4.clone(),
+                v9_x_2.clone(),
+                v9_x_2.clone(),
+            ],
+            8,
+        )
+        .usize(0, v9_x_1)
+        .finish();
         let x_3 = c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_1();
         lean_obj::Obj::new_ctor(0, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
 
-/// `Lean.mkUnknownIdentifierMessageCore._at_.Lean.mkUnknownIdentifierMessage._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1.spec_10.spec_11.spec_12._redArg._closed_6`
-pub fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_6()
--> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(lean_obj::LString::new("A private declaration `"))
-    });
-    V.get().clone()
-}
-
 /// `Lean.mkUnknownIdentifierMessageCore._at_.Lean.mkUnknownIdentifierMessage._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1.spec_10.spec_11.spec_12._redArg._closed_7`
-pub fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_7()
+fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_7()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_6();
+        let x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("A private declaration `"));
         f_l_lean_stringtomessagedata(x_1.clone())
-    });
-    V.get().clone()
-}
-
-/// `Lean.mkUnknownIdentifierMessageCore._at_.Lean.mkUnknownIdentifierMessage._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1.spec_10.spec_11.spec_12._redArg._closed_8`
-pub fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_8()
--> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(lean_obj::LString::new(
-            "` (from the current module) exists but would need to be public to access here.",
-        ))
     });
     V.get().clone()
 }
 
 /// `Lean.mkUnknownIdentifierMessageCore._at_.Lean.mkUnknownIdentifierMessage._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1.spec_10.spec_11.spec_12._redArg._closed_9`
-pub fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_9()
+fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_9()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_8();
+        let x_1 = lean_obj::Value::into_obj(lean_obj::LString::new(
+            "` (from the current module) exists but would need to be public to access here.",
+        ));
         f_l_lean_stringtomessagedata(x_1.clone())
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.FileWorker.instFromJsonAbsoluteLspSemanticToken.fromJson._closed_1`
-pub fn c_l_lean_server_fileworker_instfromjsonabsolutelspsemantictoken_fromjson_closed_1()
--> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Server")));
-    V.get().clone()
-}
-
-/// `Lean.Server.FileWorker.instFromJsonAbsoluteLspSemanticToken.fromJson._closed_2`
-pub fn c_l_lean_server_fileworker_instfromjsonabsolutelspsemantictoken_fromjson_closed_2()
--> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("FileWorker")));
-    V.get().clone()
-}
-
-/// `Lean.Server.FileWorker.instImpl._@.Lean.Server.FileWorker.3439114125._hygCtx._hyg.9`
-pub fn c_l_lean_server_fileworker_instimpl_00_x40_lean_server_fileworker_3439114125_hygctx_hyg_9()
--> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        c_l_lean_server_fileworker_instimpl_closed_1_00_x40_lean_server_fileworker_3439114125_hygctx_hyg_9()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.FileWorker.instImpl._@.Lean.Server.FileWorker.SemanticHighlighting.607881837._hygCtx._hyg.7`
-pub fn c_l_lean_server_fileworker_instimpl_00_x40_lean_server_fileworker_semantichighlighting_607881837_hygctx_hyg_7()
--> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        c_l_lean_server_fileworker_instimpl_closed_1_00_x40_lean_server_fileworker_semantichighlighting_607881837_hygctx_hyg_7()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.FileWorker.instImpl._closed_0._@.Lean.Server.FileWorker.3439114125._hygCtx._hyg.9`
-pub fn c_l_lean_server_fileworker_instimpl_closed_0_00_x40_lean_server_fileworker_3439114125_hygctx_hyg_9()
--> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(lean_obj::LString::new("MemorizedInteractiveDiagnostics"))
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.FileWorker.instImpl._closed_0._@.Lean.Server.FileWorker.SemanticHighlighting.607881837._hygCtx._hyg.7`
-pub fn c_l_lean_server_fileworker_instimpl_closed_0_00_x40_lean_server_fileworker_semantichighlighting_607881837_hygctx_hyg_7()
--> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(lean_obj::LString::new("SemanticTokensState"))
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.FileWorker.instImpl._closed_1._@.Lean.Server.FileWorker.3439114125._hygCtx._hyg.9`
-pub fn c_l_lean_server_fileworker_instimpl_closed_1_00_x40_lean_server_fileworker_3439114125_hygctx_hyg_9()
--> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_server_fileworker_instimpl_closed_0_00_x40_lean_server_fileworker_3439114125_hygctx_hyg_9();
-        let x_2 = c_l_private_lean_server_fileworker_0_lean_server_fileworker_initfn_closed_7_00_x40_lean_server_fileworker_3591085687_hygctx_hyg_4();
-        let x_3 = c_l_private_lean_server_fileworker_0_lean_server_fileworker_initfn_closed_6_00_x40_lean_server_fileworker_3591085687_hygctx_hyg_4();
-        let x_4 = c_l_private_lean_server_fileworker_0_lean_server_fileworker_initfn_closed_5_00_x40_lean_server_fileworker_3591085687_hygctx_hyg_4();
-        f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.FileWorker.instImpl._closed_1._@.Lean.Server.FileWorker.SemanticHighlighting.607881837._hygCtx._hyg.7`
-pub fn c_l_lean_server_fileworker_instimpl_closed_1_00_x40_lean_server_fileworker_semantichighlighting_607881837_hygctx_hyg_7()
--> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_server_fileworker_instimpl_closed_0_00_x40_lean_server_fileworker_semantichighlighting_607881837_hygctx_hyg_7();
-        let x_2 =
-            c_l_lean_server_fileworker_instfromjsonabsolutelspsemantictoken_fromjson_closed_2();
-        let x_3 =
-            c_l_lean_server_fileworker_instfromjsonabsolutelspsemantictoken_fromjson_closed_1();
-        let x_4 = c_l_lean_server_fileworker_nohighlightkinds_closed_0();
-        f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
     });
     V.get().clone()
 }
@@ -393,7 +228,17 @@ pub fn c_l_lean_server_fileworker_instimpl_closed_1_00_x40_lean_server_fileworke
 /// `Lean.Server.FileWorker.instTypeNameMemorizedInteractiveDiagnostics`
 pub fn c_l_lean_server_fileworker_insttypenamememorizedinteractivediagnostics() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        c_l_lean_server_fileworker_instimpl_00_x40_lean_server_fileworker_3439114125_hygctx_hyg_9()
+        let v18_x_1 =
+            lean_obj::Value::into_obj(lean_obj::LString::new("MemorizedInteractiveDiagnostics"));
+        let v18_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new("FileWorker"));
+        let v18_x_3 = lean_obj::Value::into_obj(lean_obj::LString::new("Server"));
+        let v18_x_4 = lean_obj::Value::into_obj(lean_obj::LString::new("Lean"));
+        f_l_lean_name_mkstr4(
+            v18_x_4.clone(),
+            v18_x_3.clone(),
+            v18_x_2.clone(),
+            v18_x_1.clone(),
+        )
     });
     V.get().clone()
 }
@@ -401,15 +246,17 @@ pub fn c_l_lean_server_fileworker_insttypenamememorizedinteractivediagnostics() 
 /// `Lean.Server.FileWorker.instTypeNameSemanticTokensState`
 pub fn c_l_lean_server_fileworker_insttypenamesemantictokensstate() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        c_l_lean_server_fileworker_instimpl_00_x40_lean_server_fileworker_semantichighlighting_607881837_hygctx_hyg_7()
+        let v19_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("SemanticTokensState"));
+        let v19_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new("FileWorker"));
+        let v19_x_3 = lean_obj::Value::into_obj(lean_obj::LString::new("Server"));
+        let v19_x_4 = lean_obj::Value::into_obj(lean_obj::LString::new("Lean"));
+        f_l_lean_name_mkstr4(
+            v19_x_4.clone(),
+            v19_x_3.clone(),
+            v19_x_2.clone(),
+            v19_x_1.clone(),
+        )
     });
-    V.get().clone()
-}
-
-/// `Lean.Server.FileWorker.noHighlightKinds._closed_0`
-pub fn c_l_lean_server_fileworker_nohighlightkinds_closed_0() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Lean")));
     V.get().clone()
 }
 
@@ -428,7 +275,7 @@ pub fn c_l_lean_server_instinhabitedrpcprocedure_default() -> lean_obj::Obj {
 }
 
 /// `Lean.Server.instInhabitedRpcProcedure.default._closed_0`
-pub fn c_l_lean_server_instinhabitedrpcprocedure_default_closed_0() -> lean_obj::Obj {
+fn c_l_lean_server_instinhabitedrpcprocedure_default_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(p_l_lean_server_instinhabitedrpcprocedure_default_lam_0_boxed_0())
     });
@@ -438,127 +285,41 @@ pub fn c_l_lean_server_instinhabitedrpcprocedure_default_closed_0() -> lean_obj:
 /// `Lean.Server.Test.Cancel.commandWait_for_cancel_once_command_`
 pub fn c_l_lean_server_test_cancel_commandwait_for_cancel_once_command() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        c_l_lean_server_test_cancel_commandwait_for_cancel_once_command_00_closed_10()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.commandWait_for_cancel_once_command_._closed_0`
-pub fn c_l_lean_server_test_cancel_commandwait_for_cancel_once_command_00_closed_0() -> lean_obj::Obj
-{
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(lean_obj::LString::new(
+        let v28_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("num"));
+        let v29_x_1 = f_l_lean_name_mkstr1(v28_x_1.clone());
+        let v30_x_1 = lean_obj::Obj::new_ctor(0, [v29_x_1.clone()], 0).finish();
+        let v26_x_1 =
+            lean_obj::Value::into_obj(lean_obj::LString::new("wait_for_cancel_once_command"));
+        let v30_x_2 = lean_obj::Obj::new_ctor(5, [v26_x_1.clone()], 0).finish();
+        let v30_x_3 = c_l_lean_server_test_cancel_commandwait_for_cancel_once_command_00_closed_3();
+        let v23_x_1 =
+            lean_obj::Obj::new_ctor(2, [v30_x_3.clone(), v30_x_2.clone(), v30_x_1.clone()], 0)
+                .finish();
+        let v23_x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1022));
+        let v22_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new(
             "commandWait_for_cancel_once_command_",
-        ))
+        ));
+        let v22_x_2 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_3();
+        let v22_x_3 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_2();
+        let v22_x_4 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_1();
+        let v22_x_5 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_0();
+        let v23_x_3 = f_l_lean_name_mkstr5(
+            v22_x_5.clone(),
+            v22_x_4.clone(),
+            v22_x_3.clone(),
+            v22_x_2.clone(),
+            v22_x_1.clone(),
+        );
+        lean_obj::Obj::new_ctor(3, [v23_x_3.clone(), v23_x_2.clone(), v23_x_1.clone()], 0).finish()
     });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.commandWait_for_cancel_once_command_._closed_1`
-pub fn c_l_lean_server_test_cancel_commandwait_for_cancel_once_command_00_closed_1() -> lean_obj::Obj
-{
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_server_test_cancel_commandwait_for_cancel_once_command_00_closed_0();
-        let x_2 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_3();
-        let x_3 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_2();
-        let x_4 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_1();
-        let x_5 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_0();
-        f_l_lean_name_mkstr5(
-            x_5.clone(),
-            x_4.clone(),
-            x_3.clone(),
-            x_2.clone(),
-            x_1.clone(),
-        )
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.commandWait_for_cancel_once_command_._closed_10`
-pub fn c_l_lean_server_test_cancel_commandwait_for_cancel_once_command_00_closed_10()
--> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_server_test_cancel_commandwait_for_cancel_once_command_00_closed_9();
-        let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1022));
-        let x_3 = c_l_lean_server_test_cancel_commandwait_for_cancel_once_command_00_closed_1();
-        lean_obj::Obj::new_ctor(3, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.commandWait_for_cancel_once_command_._closed_2`
-pub fn c_l_lean_server_test_cancel_commandwait_for_cancel_once_command_00_closed_2() -> lean_obj::Obj
-{
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("andthen")));
     V.get().clone()
 }
 
 /// `Lean.Server.Test.Cancel.commandWait_for_cancel_once_command_._closed_3`
-pub fn c_l_lean_server_test_cancel_commandwait_for_cancel_once_command_00_closed_3() -> lean_obj::Obj
-{
+fn c_l_lean_server_test_cancel_commandwait_for_cancel_once_command_00_closed_3() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_server_test_cancel_commandwait_for_cancel_once_command_00_closed_2();
+        let x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("andthen"));
         f_l_lean_name_mkstr1(x_1.clone())
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.commandWait_for_cancel_once_command_._closed_4`
-pub fn c_l_lean_server_test_cancel_commandwait_for_cancel_once_command_00_closed_4() -> lean_obj::Obj
-{
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(lean_obj::LString::new("wait_for_cancel_once_command"))
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.commandWait_for_cancel_once_command_._closed_5`
-pub fn c_l_lean_server_test_cancel_commandwait_for_cancel_once_command_00_closed_5() -> lean_obj::Obj
-{
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_server_test_cancel_commandwait_for_cancel_once_command_00_closed_4();
-        lean_obj::Obj::new_ctor(5, [x_1.clone()], 0).finish()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.commandWait_for_cancel_once_command_._closed_6`
-pub fn c_l_lean_server_test_cancel_commandwait_for_cancel_once_command_00_closed_6() -> lean_obj::Obj
-{
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("num")));
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.commandWait_for_cancel_once_command_._closed_7`
-pub fn c_l_lean_server_test_cancel_commandwait_for_cancel_once_command_00_closed_7() -> lean_obj::Obj
-{
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_server_test_cancel_commandwait_for_cancel_once_command_00_closed_6();
-        f_l_lean_name_mkstr1(x_1.clone())
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.commandWait_for_cancel_once_command_._closed_8`
-pub fn c_l_lean_server_test_cancel_commandwait_for_cancel_once_command_00_closed_8() -> lean_obj::Obj
-{
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_server_test_cancel_commandwait_for_cancel_once_command_00_closed_7();
-        lean_obj::Obj::new_ctor(0, [x_1.clone()], 0).finish()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.commandWait_for_cancel_once_command_._closed_9`
-pub fn c_l_lean_server_test_cancel_commandwait_for_cancel_once_command_00_closed_9() -> lean_obj::Obj
-{
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_server_test_cancel_commandwait_for_cancel_once_command_00_closed_8();
-        let x_2 = c_l_lean_server_test_cancel_commandwait_for_cancel_once_command_00_closed_5();
-        let x_3 = c_l_lean_server_test_cancel_commandwait_for_cancel_once_command_00_closed_3();
-        lean_obj::Obj::new_ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
@@ -566,140 +327,57 @@ pub fn c_l_lean_server_test_cancel_commandwait_for_cancel_once_command_00_closed
 /// `Lean.Server.Test.Cancel.tacticBlock_until_cancelled_`
 pub fn c_l_lean_server_test_cancel_tacticblock_until_cancelled() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        c_l_lean_server_test_cancel_tacticblock_until_cancelled_00_closed_5()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.tacticBlock_until_cancelled_._closed_0`
-pub fn c_l_lean_server_test_cancel_tacticblock_until_cancelled_00_closed_0() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(lean_obj::LString::new("tacticBlock_until_cancelled_"))
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.tacticBlock_until_cancelled_._closed_1`
-pub fn c_l_lean_server_test_cancel_tacticblock_until_cancelled_00_closed_1() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_server_test_cancel_tacticblock_until_cancelled_00_closed_0();
-        let x_2 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_3();
-        let x_3 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_2();
-        let x_4 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_1();
-        let x_5 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_0();
-        f_l_lean_name_mkstr5(
-            x_5.clone(),
-            x_4.clone(),
-            x_3.clone(),
-            x_2.clone(),
-            x_1.clone(),
-        )
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.tacticBlock_until_cancelled_._closed_2`
-pub fn c_l_lean_server_test_cancel_tacticblock_until_cancelled_00_closed_2() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(lean_obj::LString::new("block_until_cancelled"))
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.tacticBlock_until_cancelled_._closed_3`
-pub fn c_l_lean_server_test_cancel_tacticblock_until_cancelled_00_closed_3() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = 0u8;
-        let x_2 = c_l_lean_server_test_cancel_tacticblock_until_cancelled_00_closed_2();
-        lean_obj::Obj::new_ctor(6, [x_2.clone()], 1)
-            .u8(0, x_1)
-            .finish()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.tacticBlock_until_cancelled_._closed_4`
-pub fn c_l_lean_server_test_cancel_tacticblock_until_cancelled_00_closed_4() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_server_test_cancel_tacticwait_for_test_task_00_closed_6();
-        let x_2 = c_l_lean_server_test_cancel_tacticblock_until_cancelled_00_closed_3();
-        let x_3 = c_l_lean_server_test_cancel_commandwait_for_cancel_once_command_00_closed_3();
-        lean_obj::Obj::new_ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.tacticBlock_until_cancelled_._closed_5`
-pub fn c_l_lean_server_test_cancel_tacticblock_until_cancelled_00_closed_5() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_server_test_cancel_tacticblock_until_cancelled_00_closed_4();
-        let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1022));
-        let x_3 = c_l_lean_server_test_cancel_tacticblock_until_cancelled_00_closed_1();
-        lean_obj::Obj::new_ctor(3, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+        let v35_x_1 = c_l_lean_server_test_cancel_tacticwait_for_test_task_00_closed_6();
+        let v34_x_1 = 0u8;
+        let v34_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new("block_until_cancelled"));
+        let v35_x_2 = lean_obj::Obj::new_ctor(6, [v34_x_2.clone()], 1)
+            .u8(0, v34_x_1)
+            .finish();
+        let v35_x_3 = c_l_lean_server_test_cancel_commandwait_for_cancel_once_command_00_closed_3();
+        let v36_x_1 =
+            lean_obj::Obj::new_ctor(2, [v35_x_3.clone(), v35_x_2.clone(), v35_x_1.clone()], 0)
+                .finish();
+        let v36_x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1022));
+        let v32_x_1 =
+            lean_obj::Value::into_obj(lean_obj::LString::new("tacticBlock_until_cancelled_"));
+        let v32_x_2 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_3();
+        let v32_x_3 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_2();
+        let v32_x_4 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_1();
+        let v32_x_5 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_0();
+        let v36_x_3 = f_l_lean_name_mkstr5(
+            v32_x_5.clone(),
+            v32_x_4.clone(),
+            v32_x_3.clone(),
+            v32_x_2.clone(),
+            v32_x_1.clone(),
+        );
+        lean_obj::Obj::new_ctor(3, [v36_x_3.clone(), v36_x_2.clone(), v36_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
 
 /// `Lean.Server.Test.Cancel.tacticUnblock`
 pub fn c_l_lean_server_test_cancel_tacticunblock() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| c_l_lean_server_test_cancel_tacticunblock_closed_4());
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.tacticUnblock._closed_0`
-pub fn c_l_lean_server_test_cancel_tacticunblock_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(lean_obj::LString::new("tacticUnblock"))
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.tacticUnblock._closed_1`
-pub fn c_l_lean_server_test_cancel_tacticunblock_closed_1() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_server_test_cancel_tacticunblock_closed_0();
-        let x_2 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_3();
-        let x_3 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_2();
-        let x_4 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_1();
-        let x_5 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_0();
-        f_l_lean_name_mkstr5(
-            x_5.clone(),
-            x_4.clone(),
-            x_3.clone(),
-            x_2.clone(),
-            x_1.clone(),
-        )
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.tacticUnblock._closed_2`
-pub fn c_l_lean_server_test_cancel_tacticunblock_closed_2() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("unblock")));
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.tacticUnblock._closed_3`
-pub fn c_l_lean_server_test_cancel_tacticunblock_closed_3() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = 0u8;
-        let x_2 = c_l_lean_server_test_cancel_tacticunblock_closed_2();
-        lean_obj::Obj::new_ctor(6, [x_2.clone()], 1)
-            .u8(0, x_1)
-            .finish()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.tacticUnblock._closed_4`
-pub fn c_l_lean_server_test_cancel_tacticunblock_closed_4() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_server_test_cancel_tacticunblock_closed_3();
-        let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1024));
-        let x_3 = c_l_lean_server_test_cancel_tacticunblock_closed_1();
-        lean_obj::Obj::new_ctor(3, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+        let v40_x_1 = 0u8;
+        let v40_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new("unblock"));
+        let v41_x_1 = lean_obj::Obj::new_ctor(6, [v40_x_2.clone()], 1)
+            .u8(0, v40_x_1)
+            .finish();
+        let v41_x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1024));
+        let v38_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("tacticUnblock"));
+        let v38_x_2 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_3();
+        let v38_x_3 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_2();
+        let v38_x_4 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_1();
+        let v38_x_5 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_0();
+        let v41_x_3 = f_l_lean_name_mkstr5(
+            v38_x_5.clone(),
+            v38_x_4.clone(),
+            v38_x_3.clone(),
+            v38_x_2.clone(),
+            v38_x_1.clone(),
+        );
+        lean_obj::Obj::new_ctor(3, [v41_x_3.clone(), v41_x_2.clone(), v41_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
@@ -707,7 +385,26 @@ pub fn c_l_lean_server_test_cancel_tacticunblock_closed_4() -> lean_obj::Obj {
 /// `Lean.Server.Test.Cancel.tacticWait_for_cancel_once`
 pub fn c_l_lean_server_test_cancel_tacticwait_for_cancel_once() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_8()
+        let v50_x_1 = 0u8;
+        let v50_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new("wait_for_cancel_once"));
+        let v51_x_1 = lean_obj::Obj::new_ctor(6, [v50_x_2.clone()], 1)
+            .u8(0, v50_x_1)
+            .finish();
+        let v51_x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1024));
+        let v48_x_1 =
+            lean_obj::Value::into_obj(lean_obj::LString::new("tacticWait_for_cancel_once"));
+        let v48_x_2 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_3();
+        let v48_x_3 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_2();
+        let v48_x_4 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_1();
+        let v48_x_5 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_0();
+        let v51_x_3 = f_l_lean_name_mkstr5(
+            v48_x_5.clone(),
+            v48_x_4.clone(),
+            v48_x_3.clone(),
+            v48_x_2.clone(),
+            v48_x_1.clone(),
+        );
+        lean_obj::Obj::new_ctor(3, [v51_x_3.clone(), v51_x_2.clone(), v51_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
@@ -715,300 +412,115 @@ pub fn c_l_lean_server_test_cancel_tacticwait_for_cancel_once() -> lean_obj::Obj
 /// `Lean.Server.Test.Cancel.tacticWait_for_cancel_once_async`
 pub fn c_l_lean_server_test_cancel_tacticwait_for_cancel_once_async() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        c_l_lean_server_test_cancel_tacticwait_for_cancel_once_async_closed_4()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.tacticWait_for_cancel_once_async._closed_0`
-pub fn c_l_lean_server_test_cancel_tacticwait_for_cancel_once_async_closed_0() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(lean_obj::LString::new("tacticWait_for_cancel_once_async"))
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.tacticWait_for_cancel_once_async._closed_1`
-pub fn c_l_lean_server_test_cancel_tacticwait_for_cancel_once_async_closed_1() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_async_closed_0();
-        let x_2 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_3();
-        let x_3 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_2();
-        let x_4 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_1();
-        let x_5 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_0();
-        f_l_lean_name_mkstr5(
-            x_5.clone(),
-            x_4.clone(),
-            x_3.clone(),
-            x_2.clone(),
-            x_1.clone(),
-        )
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.tacticWait_for_cancel_once_async._closed_2`
-pub fn c_l_lean_server_test_cancel_tacticwait_for_cancel_once_async_closed_2() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(lean_obj::LString::new("wait_for_cancel_once_async"))
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.tacticWait_for_cancel_once_async._closed_3`
-pub fn c_l_lean_server_test_cancel_tacticwait_for_cancel_once_async_closed_3() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = 0u8;
-        let x_2 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_async_closed_2();
-        lean_obj::Obj::new_ctor(6, [x_2.clone()], 1)
-            .u8(0, x_1)
-            .finish()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.tacticWait_for_cancel_once_async._closed_4`
-pub fn c_l_lean_server_test_cancel_tacticwait_for_cancel_once_async_closed_4() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_async_closed_3();
-        let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1024));
-        let x_3 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_async_closed_1();
-        lean_obj::Obj::new_ctor(3, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+        let v45_x_1 = 0u8;
+        let v45_x_2 =
+            lean_obj::Value::into_obj(lean_obj::LString::new("wait_for_cancel_once_async"));
+        let v46_x_1 = lean_obj::Obj::new_ctor(6, [v45_x_2.clone()], 1)
+            .u8(0, v45_x_1)
+            .finish();
+        let v46_x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1024));
+        let v43_x_1 =
+            lean_obj::Value::into_obj(lean_obj::LString::new("tacticWait_for_cancel_once_async"));
+        let v43_x_2 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_3();
+        let v43_x_3 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_2();
+        let v43_x_4 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_1();
+        let v43_x_5 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_0();
+        let v46_x_3 = f_l_lean_name_mkstr5(
+            v43_x_5.clone(),
+            v43_x_4.clone(),
+            v43_x_3.clone(),
+            v43_x_2.clone(),
+            v43_x_1.clone(),
+        );
+        lean_obj::Obj::new_ctor(3, [v46_x_3.clone(), v46_x_2.clone(), v46_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
 
 /// `Lean.Server.Test.Cancel.tacticWait_for_cancel_once._closed_0`
-pub fn c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_0() -> lean_obj::Obj {
+fn c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Lean")));
     V.get().clone()
 }
 
 /// `Lean.Server.Test.Cancel.tacticWait_for_cancel_once._closed_1`
-pub fn c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_1() -> lean_obj::Obj {
+fn c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Server")));
     V.get().clone()
 }
 
 /// `Lean.Server.Test.Cancel.tacticWait_for_cancel_once._closed_2`
-pub fn c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_2() -> lean_obj::Obj {
+fn c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_2() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Test")));
     V.get().clone()
 }
 
 /// `Lean.Server.Test.Cancel.tacticWait_for_cancel_once._closed_3`
-pub fn c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_3() -> lean_obj::Obj {
+fn c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_3() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Cancel")));
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.tacticWait_for_cancel_once._closed_4`
-pub fn c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_4() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(lean_obj::LString::new("tacticWait_for_cancel_once"))
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.tacticWait_for_cancel_once._closed_5`
-pub fn c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_5() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_4();
-        let x_2 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_3();
-        let x_3 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_2();
-        let x_4 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_1();
-        let x_5 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_0();
-        f_l_lean_name_mkstr5(
-            x_5.clone(),
-            x_4.clone(),
-            x_3.clone(),
-            x_2.clone(),
-            x_1.clone(),
-        )
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.tacticWait_for_cancel_once._closed_6`
-pub fn c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_6() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(lean_obj::LString::new("wait_for_cancel_once"))
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.tacticWait_for_cancel_once._closed_7`
-pub fn c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_7() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = 0u8;
-        let x_2 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_6();
-        lean_obj::Obj::new_ctor(6, [x_2.clone()], 1)
-            .u8(0, x_1)
-            .finish()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.tacticWait_for_cancel_once._closed_8`
-pub fn c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_8() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_7();
-        let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1024));
-        let x_3 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_5();
-        lean_obj::Obj::new_ctor(3, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
-    });
     V.get().clone()
 }
 
 /// `Lean.Server.Test.Cancel.tacticWait_for_main_cancel_once_async`
 pub fn c_l_lean_server_test_cancel_tacticwait_for_main_cancel_once_async() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        c_l_lean_server_test_cancel_tacticwait_for_main_cancel_once_async_closed_4()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.tacticWait_for_main_cancel_once_async._closed_0`
-pub fn c_l_lean_server_test_cancel_tacticwait_for_main_cancel_once_async_closed_0() -> lean_obj::Obj
-{
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(lean_obj::LString::new(
+        let v55_x_1 = 0u8;
+        let v55_x_2 =
+            lean_obj::Value::into_obj(lean_obj::LString::new("wait_for_main_cancel_once_async"));
+        let v56_x_1 = lean_obj::Obj::new_ctor(6, [v55_x_2.clone()], 1)
+            .u8(0, v55_x_1)
+            .finish();
+        let v56_x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1024));
+        let v53_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new(
             "tacticWait_for_main_cancel_once_async",
-        ))
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.tacticWait_for_main_cancel_once_async._closed_1`
-pub fn c_l_lean_server_test_cancel_tacticwait_for_main_cancel_once_async_closed_1() -> lean_obj::Obj
-{
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_server_test_cancel_tacticwait_for_main_cancel_once_async_closed_0();
-        let x_2 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_3();
-        let x_3 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_2();
-        let x_4 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_1();
-        let x_5 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_0();
-        f_l_lean_name_mkstr5(
-            x_5.clone(),
-            x_4.clone(),
-            x_3.clone(),
-            x_2.clone(),
-            x_1.clone(),
-        )
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.tacticWait_for_main_cancel_once_async._closed_2`
-pub fn c_l_lean_server_test_cancel_tacticwait_for_main_cancel_once_async_closed_2() -> lean_obj::Obj
-{
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(lean_obj::LString::new("wait_for_main_cancel_once_async"))
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.tacticWait_for_main_cancel_once_async._closed_3`
-pub fn c_l_lean_server_test_cancel_tacticwait_for_main_cancel_once_async_closed_3() -> lean_obj::Obj
-{
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = 0u8;
-        let x_2 = c_l_lean_server_test_cancel_tacticwait_for_main_cancel_once_async_closed_2();
-        lean_obj::Obj::new_ctor(6, [x_2.clone()], 1)
-            .u8(0, x_1)
-            .finish()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.tacticWait_for_main_cancel_once_async._closed_4`
-pub fn c_l_lean_server_test_cancel_tacticwait_for_main_cancel_once_async_closed_4() -> lean_obj::Obj
-{
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_server_test_cancel_tacticwait_for_main_cancel_once_async_closed_3();
-        let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1024));
-        let x_3 = c_l_lean_server_test_cancel_tacticwait_for_main_cancel_once_async_closed_1();
-        lean_obj::Obj::new_ctor(3, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+        ));
+        let v53_x_2 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_3();
+        let v53_x_3 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_2();
+        let v53_x_4 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_1();
+        let v53_x_5 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_0();
+        let v56_x_3 = f_l_lean_name_mkstr5(
+            v53_x_5.clone(),
+            v53_x_4.clone(),
+            v53_x_3.clone(),
+            v53_x_2.clone(),
+            v53_x_1.clone(),
+        );
+        lean_obj::Obj::new_ctor(3, [v56_x_3.clone(), v56_x_2.clone(), v56_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
 
 /// `Lean.Server.Test.Cancel.tacticWait_for_sync_`
 pub fn c_l_lean_server_test_cancel_tacticwait_for_sync() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| c_l_lean_server_test_cancel_tacticwait_for_sync_00_closed_5());
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.tacticWait_for_sync_._closed_0`
-pub fn c_l_lean_server_test_cancel_tacticwait_for_sync_00_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(lean_obj::LString::new("tacticWait_for_sync_"))
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.tacticWait_for_sync_._closed_1`
-pub fn c_l_lean_server_test_cancel_tacticwait_for_sync_00_closed_1() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_server_test_cancel_tacticwait_for_sync_00_closed_0();
-        let x_2 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_3();
-        let x_3 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_2();
-        let x_4 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_1();
-        let x_5 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_0();
-        f_l_lean_name_mkstr5(
-            x_5.clone(),
-            x_4.clone(),
-            x_3.clone(),
-            x_2.clone(),
-            x_1.clone(),
-        )
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.tacticWait_for_sync_._closed_2`
-pub fn c_l_lean_server_test_cancel_tacticwait_for_sync_00_closed_2() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(lean_obj::LString::new("wait_for_sync "))
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.tacticWait_for_sync_._closed_3`
-pub fn c_l_lean_server_test_cancel_tacticwait_for_sync_00_closed_3() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = 0u8;
-        let x_2 = c_l_lean_server_test_cancel_tacticwait_for_sync_00_closed_2();
-        lean_obj::Obj::new_ctor(6, [x_2.clone()], 1)
-            .u8(0, x_1)
-            .finish()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.tacticWait_for_sync_._closed_4`
-pub fn c_l_lean_server_test_cancel_tacticwait_for_sync_00_closed_4() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_server_test_cancel_tacticwait_for_test_task_00_closed_6();
-        let x_2 = c_l_lean_server_test_cancel_tacticwait_for_sync_00_closed_3();
-        let x_3 = c_l_lean_server_test_cancel_commandwait_for_cancel_once_command_00_closed_3();
-        lean_obj::Obj::new_ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.tacticWait_for_sync_._closed_5`
-pub fn c_l_lean_server_test_cancel_tacticwait_for_sync_00_closed_5() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_server_test_cancel_tacticwait_for_sync_00_closed_4();
-        let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1022));
-        let x_3 = c_l_lean_server_test_cancel_tacticwait_for_sync_00_closed_1();
-        lean_obj::Obj::new_ctor(3, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+        let v61_x_1 = c_l_lean_server_test_cancel_tacticwait_for_test_task_00_closed_6();
+        let v60_x_1 = 0u8;
+        let v60_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new("wait_for_sync "));
+        let v61_x_2 = lean_obj::Obj::new_ctor(6, [v60_x_2.clone()], 1)
+            .u8(0, v60_x_1)
+            .finish();
+        let v61_x_3 = c_l_lean_server_test_cancel_commandwait_for_cancel_once_command_00_closed_3();
+        let v62_x_1 =
+            lean_obj::Obj::new_ctor(2, [v61_x_3.clone(), v61_x_2.clone(), v61_x_1.clone()], 0)
+                .finish();
+        let v62_x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1022));
+        let v58_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("tacticWait_for_sync_"));
+        let v58_x_2 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_3();
+        let v58_x_3 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_2();
+        let v58_x_4 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_1();
+        let v58_x_5 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_0();
+        let v62_x_3 = f_l_lean_name_mkstr5(
+            v58_x_5.clone(),
+            v58_x_4.clone(),
+            v58_x_3.clone(),
+            v58_x_2.clone(),
+            v58_x_1.clone(),
+        );
+        lean_obj::Obj::new_ctor(3, [v62_x_3.clone(), v62_x_2.clone(), v62_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
@@ -1016,268 +528,113 @@ pub fn c_l_lean_server_test_cancel_tacticwait_for_sync_00_closed_5() -> lean_obj
 /// `Lean.Server.Test.Cancel.tacticWait_for_test_task_`
 pub fn c_l_lean_server_test_cancel_tacticwait_for_test_task() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        c_l_lean_server_test_cancel_tacticwait_for_test_task_00_closed_8()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.tacticWait_for_test_task_._closed_0`
-pub fn c_l_lean_server_test_cancel_tacticwait_for_test_task_00_closed_0() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(lean_obj::LString::new("tacticWait_for_test_task_"))
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.tacticWait_for_test_task_._closed_1`
-pub fn c_l_lean_server_test_cancel_tacticwait_for_test_task_00_closed_1() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_server_test_cancel_tacticwait_for_test_task_00_closed_0();
-        let x_2 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_3();
-        let x_3 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_2();
-        let x_4 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_1();
-        let x_5 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_0();
-        f_l_lean_name_mkstr5(
-            x_5.clone(),
-            x_4.clone(),
-            x_3.clone(),
-            x_2.clone(),
-            x_1.clone(),
-        )
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.tacticWait_for_test_task_._closed_2`
-pub fn c_l_lean_server_test_cancel_tacticwait_for_test_task_00_closed_2() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(lean_obj::LString::new("wait_for_test_task "))
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.tacticWait_for_test_task_._closed_3`
-pub fn c_l_lean_server_test_cancel_tacticwait_for_test_task_00_closed_3() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = 0u8;
-        let x_2 = c_l_lean_server_test_cancel_tacticwait_for_test_task_00_closed_2();
-        lean_obj::Obj::new_ctor(6, [x_2.clone()], 1)
-            .u8(0, x_1)
-            .finish()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.tacticWait_for_test_task_._closed_4`
-pub fn c_l_lean_server_test_cancel_tacticwait_for_test_task_00_closed_4() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("str")));
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.tacticWait_for_test_task_._closed_5`
-pub fn c_l_lean_server_test_cancel_tacticwait_for_test_task_00_closed_5() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_server_test_cancel_tacticwait_for_test_task_00_closed_4();
-        f_l_lean_name_mkstr1(x_1.clone())
+        let v69_x_1 = c_l_lean_server_test_cancel_tacticwait_for_test_task_00_closed_6();
+        let v66_x_1 = 0u8;
+        let v66_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new("wait_for_test_task "));
+        let v69_x_2 = lean_obj::Obj::new_ctor(6, [v66_x_2.clone()], 1)
+            .u8(0, v66_x_1)
+            .finish();
+        let v69_x_3 = c_l_lean_server_test_cancel_commandwait_for_cancel_once_command_00_closed_3();
+        let v70_x_1 =
+            lean_obj::Obj::new_ctor(2, [v69_x_3.clone(), v69_x_2.clone(), v69_x_1.clone()], 0)
+                .finish();
+        let v70_x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1022));
+        let v64_x_1 =
+            lean_obj::Value::into_obj(lean_obj::LString::new("tacticWait_for_test_task_"));
+        let v64_x_2 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_3();
+        let v64_x_3 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_2();
+        let v64_x_4 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_1();
+        let v64_x_5 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_0();
+        let v70_x_3 = f_l_lean_name_mkstr5(
+            v64_x_5.clone(),
+            v64_x_4.clone(),
+            v64_x_3.clone(),
+            v64_x_2.clone(),
+            v64_x_1.clone(),
+        );
+        lean_obj::Obj::new_ctor(3, [v70_x_3.clone(), v70_x_2.clone(), v70_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
 
 /// `Lean.Server.Test.Cancel.tacticWait_for_test_task_._closed_6`
-pub fn c_l_lean_server_test_cancel_tacticwait_for_test_task_00_closed_6() -> lean_obj::Obj {
+fn c_l_lean_server_test_cancel_tacticwait_for_test_task_00_closed_6() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_server_test_cancel_tacticwait_for_test_task_00_closed_5();
+        let v68_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("str"));
+        let x_1 = f_l_lean_name_mkstr1(v68_x_1.clone());
         lean_obj::Obj::new_ctor(0, [x_1.clone()], 0).finish()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.tacticWait_for_test_task_._closed_7`
-pub fn c_l_lean_server_test_cancel_tacticwait_for_test_task_00_closed_7() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_server_test_cancel_tacticwait_for_test_task_00_closed_6();
-        let x_2 = c_l_lean_server_test_cancel_tacticwait_for_test_task_00_closed_3();
-        let x_3 = c_l_lean_server_test_cancel_commandwait_for_cancel_once_command_00_closed_3();
-        lean_obj::Obj::new_ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.tacticWait_for_test_task_._closed_8`
-pub fn c_l_lean_server_test_cancel_tacticwait_for_test_task_00_closed_8() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_server_test_cancel_tacticwait_for_test_task_00_closed_7();
-        let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1022));
-        let x_3 = c_l_lean_server_test_cancel_tacticwait_for_test_task_00_closed_1();
-        lean_obj::Obj::new_ctor(3, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
 
 /// `Lean.Server.Test.Cancel.tacticWait_for_unblock`
 pub fn c_l_lean_server_test_cancel_tacticwait_for_unblock() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| c_l_lean_server_test_cancel_tacticwait_for_unblock_closed_4());
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let v79_x_1 = 0u8;
+        let v79_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new("wait_for_unblock"));
+        let v80_x_1 = lean_obj::Obj::new_ctor(6, [v79_x_2.clone()], 1)
+            .u8(0, v79_x_1)
+            .finish();
+        let v80_x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1024));
+        let v77_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("tacticWait_for_unblock"));
+        let v77_x_2 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_3();
+        let v77_x_3 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_2();
+        let v77_x_4 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_1();
+        let v77_x_5 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_0();
+        let v80_x_3 = f_l_lean_name_mkstr5(
+            v77_x_5.clone(),
+            v77_x_4.clone(),
+            v77_x_3.clone(),
+            v77_x_2.clone(),
+            v77_x_1.clone(),
+        );
+        lean_obj::Obj::new_ctor(3, [v80_x_3.clone(), v80_x_2.clone(), v80_x_1.clone()], 0).finish()
+    });
     V.get().clone()
 }
 
 /// `Lean.Server.Test.Cancel.tacticWait_for_unblock_async`
 pub fn c_l_lean_server_test_cancel_tacticwait_for_unblock_async() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        c_l_lean_server_test_cancel_tacticwait_for_unblock_async_closed_4()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.tacticWait_for_unblock_async._closed_0`
-pub fn c_l_lean_server_test_cancel_tacticwait_for_unblock_async_closed_0() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(lean_obj::LString::new("tacticWait_for_unblock_async"))
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.tacticWait_for_unblock_async._closed_1`
-pub fn c_l_lean_server_test_cancel_tacticwait_for_unblock_async_closed_1() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_server_test_cancel_tacticwait_for_unblock_async_closed_0();
-        let x_2 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_3();
-        let x_3 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_2();
-        let x_4 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_1();
-        let x_5 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_0();
-        f_l_lean_name_mkstr5(
-            x_5.clone(),
-            x_4.clone(),
-            x_3.clone(),
-            x_2.clone(),
-            x_1.clone(),
-        )
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.tacticWait_for_unblock_async._closed_2`
-pub fn c_l_lean_server_test_cancel_tacticwait_for_unblock_async_closed_2() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(lean_obj::LString::new("wait_for_unblock_async"))
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.tacticWait_for_unblock_async._closed_3`
-pub fn c_l_lean_server_test_cancel_tacticwait_for_unblock_async_closed_3() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = 0u8;
-        let x_2 = c_l_lean_server_test_cancel_tacticwait_for_unblock_async_closed_2();
-        lean_obj::Obj::new_ctor(6, [x_2.clone()], 1)
-            .u8(0, x_1)
-            .finish()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.tacticWait_for_unblock_async._closed_4`
-pub fn c_l_lean_server_test_cancel_tacticwait_for_unblock_async_closed_4() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_server_test_cancel_tacticwait_for_unblock_async_closed_3();
-        let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1024));
-        let x_3 = c_l_lean_server_test_cancel_tacticwait_for_unblock_async_closed_1();
-        lean_obj::Obj::new_ctor(3, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.tacticWait_for_unblock._closed_0`
-pub fn c_l_lean_server_test_cancel_tacticwait_for_unblock_closed_0() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(lean_obj::LString::new("tacticWait_for_unblock"))
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.tacticWait_for_unblock._closed_1`
-pub fn c_l_lean_server_test_cancel_tacticwait_for_unblock_closed_1() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_server_test_cancel_tacticwait_for_unblock_closed_0();
-        let x_2 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_3();
-        let x_3 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_2();
-        let x_4 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_1();
-        let x_5 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_0();
-        f_l_lean_name_mkstr5(
-            x_5.clone(),
-            x_4.clone(),
-            x_3.clone(),
-            x_2.clone(),
-            x_1.clone(),
-        )
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.tacticWait_for_unblock._closed_2`
-pub fn c_l_lean_server_test_cancel_tacticwait_for_unblock_closed_2() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(lean_obj::LString::new("wait_for_unblock"))
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.tacticWait_for_unblock._closed_3`
-pub fn c_l_lean_server_test_cancel_tacticwait_for_unblock_closed_3() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = 0u8;
-        let x_2 = c_l_lean_server_test_cancel_tacticwait_for_unblock_closed_2();
-        lean_obj::Obj::new_ctor(6, [x_2.clone()], 1)
-            .u8(0, x_1)
-            .finish()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Server.Test.Cancel.tacticWait_for_unblock._closed_4`
-pub fn c_l_lean_server_test_cancel_tacticwait_for_unblock_closed_4() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_server_test_cancel_tacticwait_for_unblock_closed_3();
-        let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1024));
-        let x_3 = c_l_lean_server_test_cancel_tacticwait_for_unblock_closed_1();
-        lean_obj::Obj::new_ctor(3, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
-    });
-    V.get().clone()
-}
-
-/// `Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1._redArg._closed_0`
-pub fn c_l_lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_redarg_closed_0()
--> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(lean_obj::LString::new("Unknown constant `"))
+        let v74_x_1 = 0u8;
+        let v74_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new("wait_for_unblock_async"));
+        let v75_x_1 = lean_obj::Obj::new_ctor(6, [v74_x_2.clone()], 1)
+            .u8(0, v74_x_1)
+            .finish();
+        let v75_x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1024));
+        let v72_x_1 =
+            lean_obj::Value::into_obj(lean_obj::LString::new("tacticWait_for_unblock_async"));
+        let v72_x_2 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_3();
+        let v72_x_3 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_2();
+        let v72_x_4 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_1();
+        let v72_x_5 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_0();
+        let v75_x_3 = f_l_lean_name_mkstr5(
+            v72_x_5.clone(),
+            v72_x_4.clone(),
+            v72_x_3.clone(),
+            v72_x_2.clone(),
+            v72_x_1.clone(),
+        );
+        lean_obj::Obj::new_ctor(3, [v75_x_3.clone(), v75_x_2.clone(), v75_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
 
 /// `Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1._redArg._closed_1`
-pub fn c_l_lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_redarg_closed_1()
+fn c_l_lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_redarg_closed_1()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_redarg_closed_0();
+        let x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("Unknown constant `"));
         f_l_lean_stringtomessagedata(x_1.clone())
     });
     V.get().clone()
 }
 
-/// `Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1._redArg._closed_2`
-pub fn c_l_lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_redarg_closed_2()
--> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("`")));
-    V.get().clone()
-}
-
 /// `Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1._redArg._closed_3`
-pub fn c_l_lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_redarg_closed_3()
+fn c_l_lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_redarg_closed_3()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_redarg_closed_2();
+        let x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("`"));
         f_l_lean_stringtomessagedata(x_1.clone())
     });
     V.get().clone()
@@ -1285,156 +642,65 @@ pub fn c_l_lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_
 
 /// `Lean.Widget.addWidgetSpec`
 pub fn c_l_lean_widget_addwidgetspec() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| c_l_lean_widget_addwidgetspec_closed_6());
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let v87_x_1 = c_l_lean_widget_widgetinstancespec();
+        let v85_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("attrKind"));
+        let v85_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new("Term"));
+        let v85_x_3 = lean_obj::Value::into_obj(lean_obj::LString::new("Parser"));
+        let v85_x_4 = c_l_lean_widget_widgetinstancespec_closed_1();
+        let v86_x_1 = f_l_lean_name_mkstr4(
+            v85_x_4.clone(),
+            v85_x_3.clone(),
+            v85_x_2.clone(),
+            v85_x_1.clone(),
+        );
+        let v87_x_2 = lean_obj::Obj::new_ctor(8, [v86_x_1.clone()], 0).finish();
+        let v87_x_3 = c_l_lean_widget_widgetinstancespec_closed_5();
+        let v88_x_1 =
+            lean_obj::Obj::new_ctor(2, [v87_x_3.clone(), v87_x_2.clone(), v87_x_1.clone()], 0)
+                .finish();
+        let v83_x_1 = c_l_lean_widget_addwidgetspec_closed_0();
+        let v83_x_2 = c_l_lean_widget_widgetinstancespec_closed_2();
+        let v83_x_3 = c_l_lean_widget_widgetinstancespec_closed_1();
+        let v88_x_2 = f_l_lean_name_mkstr3(v83_x_3.clone(), v83_x_2.clone(), v83_x_1.clone());
+        let v88_x_3 = c_l_lean_widget_addwidgetspec_closed_0();
+        lean_obj::Obj::new_ctor(9, [v88_x_3.clone(), v88_x_2.clone(), v88_x_1.clone()], 0).finish()
+    });
     V.get().clone()
 }
 
 /// `Lean.Widget.addWidgetSpec._closed_0`
-pub fn c_l_lean_widget_addwidgetspec_closed_0() -> lean_obj::Obj {
+fn c_l_lean_widget_addwidgetspec_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(lean_obj::LString::new("addWidgetSpec"))
     });
     V.get().clone()
 }
 
-/// `Lean.Widget.addWidgetSpec._closed_1`
-pub fn c_l_lean_widget_addwidgetspec_closed_1() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_addwidgetspec_closed_0();
-        let x_2 = c_l_lean_widget_widgetinstancespec_closed_2();
-        let x_3 = c_l_lean_widget_widgetinstancespec_closed_1();
-        f_l_lean_name_mkstr3(x_3.clone(), x_2.clone(), x_1.clone())
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.addWidgetSpec._closed_2`
-pub fn c_l_lean_widget_addwidgetspec_closed_2() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("attrKind")));
-    V.get().clone()
-}
-
-/// `Lean.Widget.addWidgetSpec._closed_3`
-pub fn c_l_lean_widget_addwidgetspec_closed_3() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_addwidgetspec_closed_2();
-        let x_2 =
-            c_l_private_lean_widget_commands_0_lean_widget_elabwidgetinstancespecaux_closed_1();
-        let x_3 =
-            c_l_private_lean_widget_commands_0_lean_widget_elabwidgetinstancespecaux_closed_0();
-        let x_4 = c_l_lean_widget_widgetinstancespec_closed_1();
-        f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.addWidgetSpec._closed_4`
-pub fn c_l_lean_widget_addwidgetspec_closed_4() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_addwidgetspec_closed_3();
-        lean_obj::Obj::new_ctor(8, [x_1.clone()], 0).finish()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.addWidgetSpec._closed_5`
-pub fn c_l_lean_widget_addwidgetspec_closed_5() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_widgetinstancespec();
-        let x_2 = c_l_lean_widget_addwidgetspec_closed_4();
-        let x_3 = c_l_lean_widget_widgetinstancespec_closed_5();
-        lean_obj::Obj::new_ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.addWidgetSpec._closed_6`
-pub fn c_l_lean_widget_addwidgetspec_closed_6() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_addwidgetspec_closed_5();
-        let x_2 = c_l_lean_widget_addwidgetspec_closed_1();
-        let x_3 = c_l_lean_widget_addwidgetspec_closed_0();
-        lean_obj::Obj::new_ctor(9, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.elabWidgetInstanceSpec._closed_10`
-pub fn c_l_lean_widget_elabwidgetinstancespec_closed_10() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("[")));
-    V.get().clone()
-}
-
-/// `Lean.Widget.elabWidgetInstanceSpec._closed_11`
-pub fn c_l_lean_widget_elabwidgetinstancespec_closed_11() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("]")));
-    V.get().clone()
-}
-
 /// `Lean.Widget.eraseWidgetSpec`
 pub fn c_l_lean_widget_erasewidgetspec() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| c_l_lean_widget_erasewidgetspec_closed_5());
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let v94_x_1 = c_l_lean_widget_widgetinstancespec_closed_8();
+        let v93_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("-"));
+        let v94_x_2 = lean_obj::Obj::new_ctor(5, [v93_x_1.clone()], 0).finish();
+        let v94_x_3 = c_l_lean_widget_widgetinstancespec_closed_5();
+        let v95_x_1 =
+            lean_obj::Obj::new_ctor(2, [v94_x_3.clone(), v94_x_2.clone(), v94_x_1.clone()], 0)
+                .finish();
+        let v91_x_1 = c_l_lean_widget_erasewidgetspec_closed_0();
+        let v91_x_2 = c_l_lean_widget_widgetinstancespec_closed_2();
+        let v91_x_3 = c_l_lean_widget_widgetinstancespec_closed_1();
+        let v95_x_2 = f_l_lean_name_mkstr3(v91_x_3.clone(), v91_x_2.clone(), v91_x_1.clone());
+        let v95_x_3 = c_l_lean_widget_erasewidgetspec_closed_0();
+        lean_obj::Obj::new_ctor(9, [v95_x_3.clone(), v95_x_2.clone(), v95_x_1.clone()], 0).finish()
+    });
     V.get().clone()
 }
 
 /// `Lean.Widget.eraseWidgetSpec._closed_0`
-pub fn c_l_lean_widget_erasewidgetspec_closed_0() -> lean_obj::Obj {
+fn c_l_lean_widget_erasewidgetspec_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(lean_obj::LString::new("eraseWidgetSpec"))
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.eraseWidgetSpec._closed_1`
-pub fn c_l_lean_widget_erasewidgetspec_closed_1() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_erasewidgetspec_closed_0();
-        let x_2 = c_l_lean_widget_widgetinstancespec_closed_2();
-        let x_3 = c_l_lean_widget_widgetinstancespec_closed_1();
-        f_l_lean_name_mkstr3(x_3.clone(), x_2.clone(), x_1.clone())
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.eraseWidgetSpec._closed_2`
-pub fn c_l_lean_widget_erasewidgetspec_closed_2() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("-")));
-    V.get().clone()
-}
-
-/// `Lean.Widget.eraseWidgetSpec._closed_3`
-pub fn c_l_lean_widget_erasewidgetspec_closed_3() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_erasewidgetspec_closed_2();
-        lean_obj::Obj::new_ctor(5, [x_1.clone()], 0).finish()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.eraseWidgetSpec._closed_4`
-pub fn c_l_lean_widget_erasewidgetspec_closed_4() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_widgetinstancespec_closed_8();
-        let x_2 = c_l_lean_widget_erasewidgetspec_closed_3();
-        let x_3 = c_l_lean_widget_widgetinstancespec_closed_5();
-        lean_obj::Obj::new_ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.eraseWidgetSpec._closed_5`
-pub fn c_l_lean_widget_erasewidgetspec_closed_5() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_erasewidgetspec_closed_4();
-        let x_2 = c_l_lean_widget_erasewidgetspec_closed_1();
-        let x_3 = c_l_lean_widget_erasewidgetspec_closed_0();
-        lean_obj::Obj::new_ctor(9, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
@@ -1442,7 +708,12 @@ pub fn c_l_lean_widget_erasewidgetspec_closed_5() -> lean_obj::Obj {
 /// `Lean.Widget.instImpl._@.Lean.Widget.Basic.173954553._hygCtx._hyg.3`
 pub fn c_l_lean_widget_instimpl_00_x40_lean_widget_basic_173954553_hygctx_hyg_3() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        c_l_lean_widget_instimpl_closed_1_00_x40_lean_widget_basic_173954553_hygctx_hyg_3()
+        let v101_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("TermInfo"));
+        let v101_x_2 =
+            c_l_lean_widget_instimpl_closed_1_00_x40_lean_widget_basic_2038268869_hygctx_hyg_3();
+        let v101_x_3 =
+            c_l_lean_widget_instimpl_closed_0_00_x40_lean_widget_basic_2038268869_hygctx_hyg_3();
+        f_l_lean_name_mkstr3(v101_x_3.clone(), v101_x_2.clone(), v101_x_1.clone())
     });
     V.get().clone()
 }
@@ -1451,7 +722,12 @@ pub fn c_l_lean_widget_instimpl_00_x40_lean_widget_basic_173954553_hygctx_hyg_3(
 pub fn c_l_lean_widget_instimpl_00_x40_lean_widget_basic_2038268869_hygctx_hyg_3() -> lean_obj::Obj
 {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        c_l_lean_widget_instimpl_closed_3_00_x40_lean_widget_basic_2038268869_hygctx_hyg_3()
+        let v107_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("InfoWithCtx"));
+        let v107_x_2 =
+            c_l_lean_widget_instimpl_closed_1_00_x40_lean_widget_basic_2038268869_hygctx_hyg_3();
+        let v107_x_3 =
+            c_l_lean_widget_instimpl_closed_0_00_x40_lean_widget_basic_2038268869_hygctx_hyg_3();
+        f_l_lean_name_mkstr3(v107_x_3.clone(), v107_x_2.clone(), v107_x_1.clone())
     });
     V.get().clone()
 }
@@ -1460,16 +736,12 @@ pub fn c_l_lean_widget_instimpl_00_x40_lean_widget_basic_2038268869_hygctx_hyg_3
 pub fn c_l_lean_widget_instimpl_00_x40_lean_widget_basic_2318528980_hygctx_hyg_3() -> lean_obj::Obj
 {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        c_l_lean_widget_instimpl_closed_1_00_x40_lean_widget_basic_2318528980_hygctx_hyg_3()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.instImpl._@.Lean.Widget.Basic.4075166457._hygCtx._hyg.3`
-pub fn c_l_lean_widget_instimpl_00_x40_lean_widget_basic_4075166457_hygctx_hyg_3() -> lean_obj::Obj
-{
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        c_l_lean_widget_instimpl_closed_1_00_x40_lean_widget_basic_4075166457_hygctx_hyg_3()
+        let v102_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("ContextInfo"));
+        let v102_x_2 =
+            c_l_lean_widget_instimpl_closed_1_00_x40_lean_widget_basic_2038268869_hygctx_hyg_3();
+        let v102_x_3 =
+            c_l_lean_widget_instimpl_closed_0_00_x40_lean_widget_basic_2038268869_hygctx_hyg_3();
+        f_l_lean_name_mkstr3(v102_x_3.clone(), v102_x_2.clone(), v102_x_1.clone())
     });
     V.get().clone()
 }
@@ -1478,253 +750,56 @@ pub fn c_l_lean_widget_instimpl_00_x40_lean_widget_basic_4075166457_hygctx_hyg_3
 pub fn c_l_lean_widget_instimpl_00_x40_lean_widget_interactivediagnostic_72002168_hygctx_hyg_14()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        c_l_lean_widget_instimpl_closed_3_00_x40_lean_widget_interactivediagnostic_72002168_hygctx_hyg_14()
+        let v108_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("LazyTraceChildren"));
+        let v108_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new("Widget"));
+        let v108_x_3 = lean_obj::Value::into_obj(lean_obj::LString::new("Lean"));
+        f_l_lean_name_mkstr3(v108_x_3.clone(), v108_x_2.clone(), v108_x_1.clone())
     });
-    V.get().clone()
-}
-
-/// `Lean.Widget.instImpl._closed_0._@.Lean.Widget.Basic.173954553._hygCtx._hyg.3`
-pub fn c_l_lean_widget_instimpl_closed_0_00_x40_lean_widget_basic_173954553_hygctx_hyg_3()
--> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("TermInfo")));
     V.get().clone()
 }
 
 /// `Lean.Widget.instImpl._closed_0._@.Lean.Widget.Basic.2038268869._hygCtx._hyg.3`
-pub fn c_l_lean_widget_instimpl_closed_0_00_x40_lean_widget_basic_2038268869_hygctx_hyg_3()
+fn c_l_lean_widget_instimpl_closed_0_00_x40_lean_widget_basic_2038268869_hygctx_hyg_3()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Lean")));
-    V.get().clone()
-}
-
-/// `Lean.Widget.instImpl._closed_0._@.Lean.Widget.Basic.2318528980._hygCtx._hyg.3`
-pub fn c_l_lean_widget_instimpl_closed_0_00_x40_lean_widget_basic_2318528980_hygctx_hyg_3()
--> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(lean_obj::LString::new("ContextInfo"))
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.instImpl._closed_0._@.Lean.Widget.Basic.4075166457._hygCtx._hyg.3`
-pub fn c_l_lean_widget_instimpl_closed_0_00_x40_lean_widget_basic_4075166457_hygctx_hyg_3()
--> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(lean_obj::LString::new("LocalContext"))
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.instImpl._closed_0._@.Lean.Widget.InteractiveDiagnostic.72002168._hygCtx._hyg.14`
-pub fn c_l_lean_widget_instimpl_closed_0_00_x40_lean_widget_interactivediagnostic_72002168_hygctx_hyg_14()
--> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Lean")));
-    V.get().clone()
-}
-
-/// `Lean.Widget.instImpl._closed_1._@.Lean.Widget.Basic.173954553._hygCtx._hyg.3`
-pub fn c_l_lean_widget_instimpl_closed_1_00_x40_lean_widget_basic_173954553_hygctx_hyg_3()
--> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 =
-            c_l_lean_widget_instimpl_closed_0_00_x40_lean_widget_basic_173954553_hygctx_hyg_3();
-        let x_2 =
-            c_l_lean_widget_instimpl_closed_1_00_x40_lean_widget_basic_2038268869_hygctx_hyg_3();
-        let x_3 =
-            c_l_lean_widget_instimpl_closed_0_00_x40_lean_widget_basic_2038268869_hygctx_hyg_3();
-        f_l_lean_name_mkstr3(x_3.clone(), x_2.clone(), x_1.clone())
-    });
     V.get().clone()
 }
 
 /// `Lean.Widget.instImpl._closed_1._@.Lean.Widget.Basic.2038268869._hygCtx._hyg.3`
-pub fn c_l_lean_widget_instimpl_closed_1_00_x40_lean_widget_basic_2038268869_hygctx_hyg_3()
+fn c_l_lean_widget_instimpl_closed_1_00_x40_lean_widget_basic_2038268869_hygctx_hyg_3()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Elab")));
     V.get().clone()
 }
 
-/// `Lean.Widget.instImpl._closed_1._@.Lean.Widget.Basic.2318528980._hygCtx._hyg.3`
-pub fn c_l_lean_widget_instimpl_closed_1_00_x40_lean_widget_basic_2318528980_hygctx_hyg_3()
--> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 =
-            c_l_lean_widget_instimpl_closed_0_00_x40_lean_widget_basic_2318528980_hygctx_hyg_3();
-        let x_2 =
-            c_l_lean_widget_instimpl_closed_1_00_x40_lean_widget_basic_2038268869_hygctx_hyg_3();
-        let x_3 =
-            c_l_lean_widget_instimpl_closed_0_00_x40_lean_widget_basic_2038268869_hygctx_hyg_3();
-        f_l_lean_name_mkstr3(x_3.clone(), x_2.clone(), x_1.clone())
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.instImpl._closed_1._@.Lean.Widget.Basic.4075166457._hygCtx._hyg.3`
-pub fn c_l_lean_widget_instimpl_closed_1_00_x40_lean_widget_basic_4075166457_hygctx_hyg_3()
--> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 =
-            c_l_lean_widget_instimpl_closed_0_00_x40_lean_widget_basic_4075166457_hygctx_hyg_3();
-        let x_2 =
-            c_l_lean_widget_instimpl_closed_0_00_x40_lean_widget_basic_2038268869_hygctx_hyg_3();
-        f_l_lean_name_mkstr2(x_2.clone(), x_1.clone())
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.instImpl._closed_1._@.Lean.Widget.InteractiveDiagnostic.72002168._hygCtx._hyg.14`
-pub fn c_l_lean_widget_instimpl_closed_1_00_x40_lean_widget_interactivediagnostic_72002168_hygctx_hyg_14()
--> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Widget")));
-    V.get().clone()
-}
-
-/// `Lean.Widget.instImpl._closed_2._@.Lean.Widget.Basic.2038268869._hygCtx._hyg.3`
-pub fn c_l_lean_widget_instimpl_closed_2_00_x40_lean_widget_basic_2038268869_hygctx_hyg_3()
--> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(lean_obj::LString::new("InfoWithCtx"))
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.instImpl._closed_2._@.Lean.Widget.InteractiveDiagnostic.72002168._hygCtx._hyg.14`
-pub fn c_l_lean_widget_instimpl_closed_2_00_x40_lean_widget_interactivediagnostic_72002168_hygctx_hyg_14()
--> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(lean_obj::LString::new("LazyTraceChildren"))
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.instImpl._closed_3._@.Lean.Widget.Basic.2038268869._hygCtx._hyg.3`
-pub fn c_l_lean_widget_instimpl_closed_3_00_x40_lean_widget_basic_2038268869_hygctx_hyg_3()
--> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 =
-            c_l_lean_widget_instimpl_closed_2_00_x40_lean_widget_basic_2038268869_hygctx_hyg_3();
-        let x_2 =
-            c_l_lean_widget_instimpl_closed_1_00_x40_lean_widget_basic_2038268869_hygctx_hyg_3();
-        let x_3 =
-            c_l_lean_widget_instimpl_closed_0_00_x40_lean_widget_basic_2038268869_hygctx_hyg_3();
-        f_l_lean_name_mkstr3(x_3.clone(), x_2.clone(), x_1.clone())
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.instImpl._closed_3._@.Lean.Widget.InteractiveDiagnostic.72002168._hygCtx._hyg.14`
-pub fn c_l_lean_widget_instimpl_closed_3_00_x40_lean_widget_interactivediagnostic_72002168_hygctx_hyg_14()
--> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_instimpl_closed_2_00_x40_lean_widget_interactivediagnostic_72002168_hygctx_hyg_14();
-        let x_2 = c_l_lean_widget_instimpl_closed_1_00_x40_lean_widget_interactivediagnostic_72002168_hygctx_hyg_14();
-        let x_3 = c_l_lean_widget_instimpl_closed_0_00_x40_lean_widget_interactivediagnostic_72002168_hygctx_hyg_14();
-        f_l_lean_name_mkstr3(x_3.clone(), x_2.clone(), x_1.clone())
-    });
-    V.get().clone()
-}
-
 /// `Lean.Widget.instRpcEncodableGetGoToLocationParams`
 pub fn c_l_lean_widget_instrpcencodablegetgotolocationparams() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        c_l_lean_widget_instrpcencodablegetgotolocationparams_closed_2()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.instRpcEncodableGetGoToLocationParams._closed_0`
-pub fn c_l_lean_widget_instrpcencodablegetgotolocationparams_closed_0() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodablegetgotolocationparams_enc_00_x40_lean_server_fileworker_widgetrequests_1564534894_hygctx_hyg_1_boxed_0())
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.instRpcEncodableGetGoToLocationParams._closed_1`
-pub fn c_l_lean_widget_instrpcencodablegetgotolocationparams_closed_1() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodablegetgotolocationparams_dec_00_x40_lean_server_fileworker_widgetrequests_1564534894_hygctx_hyg_1_boxed_0())
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.instRpcEncodableGetGoToLocationParams._closed_2`
-pub fn c_l_lean_widget_instrpcencodablegetgotolocationparams_closed_2() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_instrpcencodablegetgotolocationparams_closed_1();
-        let x_2 = c_l_lean_widget_instrpcencodablegetgotolocationparams_closed_0();
-        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+        let v111_x_1 = lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodablegetgotolocationparams_dec_00_x40_lean_server_fileworker_widgetrequests_1564534894_hygctx_hyg_1_boxed_0());
+        let v111_x_2 = lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodablegetgotolocationparams_enc_00_x40_lean_server_fileworker_widgetrequests_1564534894_hygctx_hyg_1_boxed_0());
+        lean_obj::Obj::new_ctor(0, [v111_x_2.clone(), v111_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
 
 /// `Lean.Widget.instRpcEncodableGetWidgetsResponse`
 pub fn c_l_lean_widget_instrpcencodablegetwidgetsresponse() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| c_l_lean_widget_instrpcencodablegetwidgetsresponse_closed_2());
-    V.get().clone()
-}
-
-/// `Lean.Widget.instRpcEncodableGetWidgetsResponse._closed_0`
-pub fn c_l_lean_widget_instrpcencodablegetwidgetsresponse_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodablegetwidgetsresponse_enc_00_x40_lean_widget_userwidget_577854155_hygctx_hyg_1_0())
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.instRpcEncodableGetWidgetsResponse._closed_1`
-pub fn c_l_lean_widget_instrpcencodablegetwidgetsresponse_closed_1() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodablegetwidgetsresponse_dec_00_x40_lean_widget_userwidget_577854155_hygctx_hyg_1_boxed_0())
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.instRpcEncodableGetWidgetsResponse._closed_2`
-pub fn c_l_lean_widget_instrpcencodablegetwidgetsresponse_closed_2() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_instrpcencodablegetwidgetsresponse_closed_1();
-        let x_2 = c_l_lean_widget_instrpcencodablegetwidgetsresponse_closed_0();
-        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+        let v114_x_1 = lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodablegetwidgetsresponse_dec_00_x40_lean_widget_userwidget_577854155_hygctx_hyg_1_boxed_0());
+        let v114_x_2 = lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodablegetwidgetsresponse_enc_00_x40_lean_widget_userwidget_577854155_hygctx_hyg_1_0());
+        lean_obj::Obj::new_ctor(0, [v114_x_2.clone(), v114_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
 
 /// `Lean.Widget.instRpcEncodableHighlightedMsgEmbed`
 pub fn c_l_lean_widget_instrpcencodablehighlightedmsgembed() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| c_l_lean_widget_instrpcencodablehighlightedmsgembed_closed_2());
-    V.get().clone()
-}
-
-/// `Lean.Widget.instRpcEncodableHighlightedMsgEmbed._closed_0`
-pub fn c_l_lean_widget_instrpcencodablehighlightedmsgembed_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodablehighlightedmsgembed_enc_00_x40_lean_server_fileworker_widgetrequests_2377472685_hygctx_hyg_1_0())
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.instRpcEncodableHighlightedMsgEmbed._closed_1`
-pub fn c_l_lean_widget_instrpcencodablehighlightedmsgembed_closed_1() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodablehighlightedmsgembed_dec_00_x40_lean_server_fileworker_widgetrequests_2377472685_hygctx_hyg_1_boxed_0())
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.instRpcEncodableHighlightedMsgEmbed._closed_2`
-pub fn c_l_lean_widget_instrpcencodablehighlightedmsgembed_closed_2() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_instrpcencodablehighlightedmsgembed_closed_1();
-        let x_2 = c_l_lean_widget_instrpcencodablehighlightedmsgembed_closed_0();
-        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+        let v117_x_1 = lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodablehighlightedmsgembed_dec_00_x40_lean_server_fileworker_widgetrequests_2377472685_hygctx_hyg_1_boxed_0());
+        let v117_x_2 = lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodablehighlightedmsgembed_enc_00_x40_lean_server_fileworker_widgetrequests_2377472685_hygctx_hyg_1_0());
+        lean_obj::Obj::new_ctor(0, [v117_x_2.clone(), v117_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
@@ -1732,132 +807,39 @@ pub fn c_l_lean_widget_instrpcencodablehighlightedmsgembed_closed_2() -> lean_ob
 /// `Lean.Widget.instRpcEncodableHighlightMatchesParams`
 pub fn c_l_lean_widget_instrpcencodablehighlightmatchesparams() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        c_l_lean_widget_instrpcencodablehighlightmatchesparams_closed_2()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.instRpcEncodableHighlightMatchesParams._closed_0`
-pub fn c_l_lean_widget_instrpcencodablehighlightmatchesparams_closed_0() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodablehighlightmatchesparams_enc_00_x40_lean_server_fileworker_widgetrequests_4177755762_hygctx_hyg_1_0())
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.instRpcEncodableHighlightMatchesParams._closed_1`
-pub fn c_l_lean_widget_instrpcencodablehighlightmatchesparams_closed_1() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodablehighlightmatchesparams_dec_00_x40_lean_server_fileworker_widgetrequests_4177755762_hygctx_hyg_1_boxed_0())
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.instRpcEncodableHighlightMatchesParams._closed_2`
-pub fn c_l_lean_widget_instrpcencodablehighlightmatchesparams_closed_2() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_instrpcencodablehighlightmatchesparams_closed_1();
-        let x_2 = c_l_lean_widget_instrpcencodablehighlightmatchesparams_closed_0();
-        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+        let v120_x_1 = lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodablehighlightmatchesparams_dec_00_x40_lean_server_fileworker_widgetrequests_4177755762_hygctx_hyg_1_boxed_0());
+        let v120_x_2 = lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodablehighlightmatchesparams_enc_00_x40_lean_server_fileworker_widgetrequests_4177755762_hygctx_hyg_1_0());
+        lean_obj::Obj::new_ctor(0, [v120_x_2.clone(), v120_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
 
 /// `Lean.Widget.instRpcEncodableInfoPopup`
 pub fn c_l_lean_widget_instrpcencodableinfopopup() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| c_l_lean_widget_instrpcencodableinfopopup_closed_2());
-    V.get().clone()
-}
-
-/// `Lean.Widget.instRpcEncodableInfoPopup._closed_0`
-pub fn c_l_lean_widget_instrpcencodableinfopopup_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodableinfopopup_enc_00_x40_lean_server_fileworker_widgetrequests_2734021171_hygctx_hyg_1_0())
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.instRpcEncodableInfoPopup._closed_1`
-pub fn c_l_lean_widget_instrpcencodableinfopopup_closed_1() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodableinfopopup_dec_00_x40_lean_server_fileworker_widgetrequests_2734021171_hygctx_hyg_1_boxed_0())
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.instRpcEncodableInfoPopup._closed_2`
-pub fn c_l_lean_widget_instrpcencodableinfopopup_closed_2() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_instrpcencodableinfopopup_closed_1();
-        let x_2 = c_l_lean_widget_instrpcencodableinfopopup_closed_0();
-        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+        let v123_x_1 = lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodableinfopopup_dec_00_x40_lean_server_fileworker_widgetrequests_2734021171_hygctx_hyg_1_boxed_0());
+        let v123_x_2 = lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodableinfopopup_enc_00_x40_lean_server_fileworker_widgetrequests_2734021171_hygctx_hyg_1_0());
+        lean_obj::Obj::new_ctor(0, [v123_x_2.clone(), v123_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
 
 /// `Lean.Widget.instRpcEncodableInteractiveGoal`
 pub fn c_l_lean_widget_instrpcencodableinteractivegoal() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| c_l_lean_widget_instrpcencodableinteractivegoal_closed_2());
-    V.get().clone()
-}
-
-/// `Lean.Widget.instRpcEncodableInteractiveGoal._closed_0`
-pub fn c_l_lean_widget_instrpcencodableinteractivegoal_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodableinteractivegoal_enc_00_x40_lean_widget_interactivegoal_3114798910_hygctx_hyg_1_0())
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.instRpcEncodableInteractiveGoal._closed_1`
-pub fn c_l_lean_widget_instrpcencodableinteractivegoal_closed_1() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodableinteractivegoal_dec_00_x40_lean_widget_interactivegoal_3114798910_hygctx_hyg_1_boxed_0())
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.instRpcEncodableInteractiveGoal._closed_2`
-pub fn c_l_lean_widget_instrpcencodableinteractivegoal_closed_2() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_instrpcencodableinteractivegoal_closed_1();
-        let x_2 = c_l_lean_widget_instrpcencodableinteractivegoal_closed_0();
-        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+        let v126_x_1 = lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodableinteractivegoal_dec_00_x40_lean_widget_interactivegoal_3114798910_hygctx_hyg_1_boxed_0());
+        let v126_x_2 = lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodableinteractivegoal_enc_00_x40_lean_widget_interactivegoal_3114798910_hygctx_hyg_1_0());
+        lean_obj::Obj::new_ctor(0, [v126_x_2.clone(), v126_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
 
 /// `Lean.Widget.instRpcEncodableInteractiveGoals`
 pub fn c_l_lean_widget_instrpcencodableinteractivegoals() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| c_l_lean_widget_instrpcencodableinteractivegoals_closed_2());
-    V.get().clone()
-}
-
-/// `Lean.Widget.instRpcEncodableInteractiveGoals._closed_0`
-pub fn c_l_lean_widget_instrpcencodableinteractivegoals_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodableinteractivegoals_enc_00_x40_lean_widget_interactivegoal_1490754142_hygctx_hyg_1_0())
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.instRpcEncodableInteractiveGoals._closed_1`
-pub fn c_l_lean_widget_instrpcencodableinteractivegoals_closed_1() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodableinteractivegoals_dec_00_x40_lean_widget_interactivegoal_1490754142_hygctx_hyg_1_boxed_0())
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.instRpcEncodableInteractiveGoals._closed_2`
-pub fn c_l_lean_widget_instrpcencodableinteractivegoals_closed_2() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_instrpcencodableinteractivegoals_closed_1();
-        let x_2 = c_l_lean_widget_instrpcencodableinteractivegoals_closed_0();
-        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+        let v129_x_1 = lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodableinteractivegoals_dec_00_x40_lean_widget_interactivegoal_1490754142_hygctx_hyg_1_boxed_0());
+        let v129_x_2 = lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodableinteractivegoals_enc_00_x40_lean_widget_interactivegoal_1490754142_hygctx_hyg_1_0());
+        lean_obj::Obj::new_ctor(0, [v129_x_2.clone(), v129_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
@@ -1865,231 +847,69 @@ pub fn c_l_lean_widget_instrpcencodableinteractivegoals_closed_2() -> lean_obj::
 /// `Lean.Widget.instRpcEncodableInteractiveHypothesisBundle`
 pub fn c_l_lean_widget_instrpcencodableinteractivehypothesisbundle() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        c_l_lean_widget_instrpcencodableinteractivehypothesisbundle_closed_2()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.instRpcEncodableInteractiveHypothesisBundle._closed_0`
-pub fn c_l_lean_widget_instrpcencodableinteractivehypothesisbundle_closed_0() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodableinteractivehypothesisbundle_enc_00_x40_lean_widget_interactivegoal_562241082_hygctx_hyg_1_0())
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.instRpcEncodableInteractiveHypothesisBundle._closed_1`
-pub fn c_l_lean_widget_instrpcencodableinteractivehypothesisbundle_closed_1() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodableinteractivehypothesisbundle_dec_00_x40_lean_widget_interactivegoal_562241082_hygctx_hyg_1_boxed_0())
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.instRpcEncodableInteractiveHypothesisBundle._closed_2`
-pub fn c_l_lean_widget_instrpcencodableinteractivehypothesisbundle_closed_2() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_instrpcencodableinteractivehypothesisbundle_closed_1();
-        let x_2 = c_l_lean_widget_instrpcencodableinteractivehypothesisbundle_closed_0();
-        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+        let v132_x_1 = lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodableinteractivehypothesisbundle_dec_00_x40_lean_widget_interactivegoal_562241082_hygctx_hyg_1_boxed_0());
+        let v132_x_2 = lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodableinteractivehypothesisbundle_enc_00_x40_lean_widget_interactivegoal_562241082_hygctx_hyg_1_0());
+        lean_obj::Obj::new_ctor(0, [v132_x_2.clone(), v132_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
 
 /// `Lean.Widget.instRpcEncodableInteractiveTermGoal`
 pub fn c_l_lean_widget_instrpcencodableinteractivetermgoal() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| c_l_lean_widget_instrpcencodableinteractivetermgoal_closed_2());
-    V.get().clone()
-}
-
-/// `Lean.Widget.instRpcEncodableInteractiveTermGoal._closed_0`
-pub fn c_l_lean_widget_instrpcencodableinteractivetermgoal_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodableinteractivetermgoal_enc_00_x40_lean_widget_interactivegoal_2553565095_hygctx_hyg_1_0())
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.instRpcEncodableInteractiveTermGoal._closed_1`
-pub fn c_l_lean_widget_instrpcencodableinteractivetermgoal_closed_1() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodableinteractivetermgoal_dec_00_x40_lean_widget_interactivegoal_2553565095_hygctx_hyg_1_boxed_0())
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.instRpcEncodableInteractiveTermGoal._closed_2`
-pub fn c_l_lean_widget_instrpcencodableinteractivetermgoal_closed_2() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_instrpcencodableinteractivetermgoal_closed_1();
-        let x_2 = c_l_lean_widget_instrpcencodableinteractivetermgoal_closed_0();
-        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+        let v135_x_1 = lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodableinteractivetermgoal_dec_00_x40_lean_widget_interactivegoal_2553565095_hygctx_hyg_1_boxed_0());
+        let v135_x_2 = lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodableinteractivetermgoal_enc_00_x40_lean_widget_interactivegoal_2553565095_hygctx_hyg_1_0());
+        lean_obj::Obj::new_ctor(0, [v135_x_2.clone(), v135_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
 
 /// `Lean.Widget.instRpcEncodableMsgEmbed`
 pub fn c_l_lean_widget_instrpcencodablemsgembed() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| c_l_lean_widget_instrpcencodablemsgembed_closed_2());
-    V.get().clone()
-}
-
-/// `Lean.Widget.instRpcEncodableMsgEmbed._closed_0`
-pub fn c_l_lean_widget_instrpcencodablemsgembed_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodablemsgembed_enc_00_x40_lean_widget_interactivediagnostic_1765450820_hygctx_hyg_1_0())
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.instRpcEncodableMsgEmbed._closed_1`
-pub fn c_l_lean_widget_instrpcencodablemsgembed_closed_1() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodablemsgembed_dec_00_x40_lean_widget_interactivediagnostic_1765450820_hygctx_hyg_1_boxed_0())
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.instRpcEncodableMsgEmbed._closed_2`
-pub fn c_l_lean_widget_instrpcencodablemsgembed_closed_2() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_instrpcencodablemsgembed_closed_1();
-        let x_2 = c_l_lean_widget_instrpcencodablemsgembed_closed_0();
-        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+        let v138_x_1 = lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodablemsgembed_dec_00_x40_lean_widget_interactivediagnostic_1765450820_hygctx_hyg_1_boxed_0());
+        let v138_x_2 = lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodablemsgembed_enc_00_x40_lean_widget_interactivediagnostic_1765450820_hygctx_hyg_1_0());
+        lean_obj::Obj::new_ctor(0, [v138_x_2.clone(), v138_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
 
 /// `Lean.Widget.instRpcEncodableMsgToInteractive`
 pub fn c_l_lean_widget_instrpcencodablemsgtointeractive() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| c_l_lean_widget_instrpcencodablemsgtointeractive_closed_2());
-    V.get().clone()
-}
-
-/// `Lean.Widget.instRpcEncodableMsgToInteractive._closed_0`
-pub fn c_l_lean_widget_instrpcencodablemsgtointeractive_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodablemsgtointeractive_enc_00_x40_lean_server_fileworker_widgetrequests_1923616455_hygctx_hyg_1_0())
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.instRpcEncodableMsgToInteractive._closed_1`
-pub fn c_l_lean_widget_instrpcencodablemsgtointeractive_closed_1() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodablemsgtointeractive_dec_00_x40_lean_server_fileworker_widgetrequests_1923616455_hygctx_hyg_1_boxed_0())
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.instRpcEncodableMsgToInteractive._closed_2`
-pub fn c_l_lean_widget_instrpcencodablemsgtointeractive_closed_2() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_instrpcencodablemsgtointeractive_closed_1();
-        let x_2 = c_l_lean_widget_instrpcencodablemsgtointeractive_closed_0();
-        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+        let v141_x_1 = lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodablemsgtointeractive_dec_00_x40_lean_server_fileworker_widgetrequests_1923616455_hygctx_hyg_1_boxed_0());
+        let v141_x_2 = lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodablemsgtointeractive_enc_00_x40_lean_server_fileworker_widgetrequests_1923616455_hygctx_hyg_1_0());
+        lean_obj::Obj::new_ctor(0, [v141_x_2.clone(), v141_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
 
 /// `Lean.Widget.instRpcEncodablePanelWidgetInstance`
 pub fn c_l_lean_widget_instrpcencodablepanelwidgetinstance() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| c_l_lean_widget_instrpcencodablepanelwidgetinstance_closed_2());
-    V.get().clone()
-}
-
-/// `Lean.Widget.instRpcEncodablePanelWidgetInstance._closed_0`
-pub fn c_l_lean_widget_instrpcencodablepanelwidgetinstance_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodablepanelwidgetinstance_enc_00_x40_lean_widget_userwidget_3433604829_hygctx_hyg_1_0())
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.instRpcEncodablePanelWidgetInstance._closed_1`
-pub fn c_l_lean_widget_instrpcencodablepanelwidgetinstance_closed_1() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodablepanelwidgetinstance_dec_00_x40_lean_widget_userwidget_3433604829_hygctx_hyg_1_boxed_0())
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.instRpcEncodablePanelWidgetInstance._closed_2`
-pub fn c_l_lean_widget_instrpcencodablepanelwidgetinstance_closed_2() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_instrpcencodablepanelwidgetinstance_closed_1();
-        let x_2 = c_l_lean_widget_instrpcencodablepanelwidgetinstance_closed_0();
-        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+        let v144_x_1 = lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodablepanelwidgetinstance_dec_00_x40_lean_widget_userwidget_3433604829_hygctx_hyg_1_boxed_0());
+        let v144_x_2 = lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodablepanelwidgetinstance_enc_00_x40_lean_widget_userwidget_3433604829_hygctx_hyg_1_0());
+        lean_obj::Obj::new_ctor(0, [v144_x_2.clone(), v144_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
 
 /// `Lean.Widget.instRpcEncodableSubexprInfo`
 pub fn c_l_lean_widget_instrpcencodablesubexprinfo() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| c_l_lean_widget_instrpcencodablesubexprinfo_closed_2());
-    V.get().clone()
-}
-
-/// `Lean.Widget.instRpcEncodableSubexprInfo._closed_0`
-pub fn c_l_lean_widget_instrpcencodablesubexprinfo_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodablesubexprinfo_enc_00_x40_lean_widget_interactivecode_3233133395_hygctx_hyg_1_0())
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.instRpcEncodableSubexprInfo._closed_1`
-pub fn c_l_lean_widget_instrpcencodablesubexprinfo_closed_1() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodablesubexprinfo_dec_00_x40_lean_widget_interactivecode_3233133395_hygctx_hyg_1_boxed_0())
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.instRpcEncodableSubexprInfo._closed_2`
-pub fn c_l_lean_widget_instrpcencodablesubexprinfo_closed_2() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_instrpcencodablesubexprinfo_closed_1();
-        let x_2 = c_l_lean_widget_instrpcencodablesubexprinfo_closed_0();
-        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+        let v147_x_1 = lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodablesubexprinfo_dec_00_x40_lean_widget_interactivecode_3233133395_hygctx_hyg_1_boxed_0());
+        let v147_x_2 = lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodablesubexprinfo_enc_00_x40_lean_widget_interactivecode_3233133395_hygctx_hyg_1_0());
+        lean_obj::Obj::new_ctor(0, [v147_x_2.clone(), v147_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
 
 /// `Lean.Widget.instRpcEncodableWidgetInstance`
 pub fn c_l_lean_widget_instrpcencodablewidgetinstance() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| c_l_lean_widget_instrpcencodablewidgetinstance_closed_2());
-    V.get().clone()
-}
-
-/// `Lean.Widget.instRpcEncodableWidgetInstance._closed_0`
-pub fn c_l_lean_widget_instrpcencodablewidgetinstance_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodablewidgetinstance_enc_00_x40_lean_widget_types_2243429567_hygctx_hyg_1_0())
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.instRpcEncodableWidgetInstance._closed_1`
-pub fn c_l_lean_widget_instrpcencodablewidgetinstance_closed_1() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodablewidgetinstance_dec_00_x40_lean_widget_types_2243429567_hygctx_hyg_1_boxed_0())
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.instRpcEncodableWidgetInstance._closed_2`
-pub fn c_l_lean_widget_instrpcencodablewidgetinstance_closed_2() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_instrpcencodablewidgetinstance_closed_1();
-        let x_2 = c_l_lean_widget_instrpcencodablewidgetinstance_closed_0();
-        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+        let v150_x_1 = lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodablewidgetinstance_dec_00_x40_lean_widget_types_2243429567_hygctx_hyg_1_boxed_0());
+        let v150_x_2 = lean_obj::Value::into_obj(p_l_lean_widget_instrpcencodablewidgetinstance_enc_00_x40_lean_widget_types_2243429567_hygctx_hyg_1_0());
+        lean_obj::Obj::new_ctor(0, [v150_x_2.clone(), v150_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
@@ -2121,7 +941,10 @@ pub fn c_l_lean_widget_insttypenamelazytracechildren() -> lean_obj::Obj {
 /// `Lean.Widget.instTypeNameLocalContext`
 pub fn c_l_lean_widget_insttypenamelocalcontext() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        c_l_lean_widget_instimpl_00_x40_lean_widget_basic_4075166457_hygctx_hyg_3()
+        let v103_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("LocalContext"));
+        let v103_x_2 =
+            c_l_lean_widget_instimpl_closed_0_00_x40_lean_widget_basic_2038268869_hygctx_hyg_3();
+        f_l_lean_name_mkstr2(v103_x_2.clone(), v103_x_1.clone())
     });
     V.get().clone()
 }
@@ -2136,275 +959,139 @@ pub fn c_l_lean_widget_insttypenameterminfo() -> lean_obj::Obj {
 
 /// `Lean.Widget.showPanelWidgetsCmd`
 pub fn c_l_lean_widget_showpanelwidgetscmd() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| c_l_lean_widget_showpanelwidgetscmd_closed_12());
-    V.get().clone()
-}
-
-/// `Lean.Widget.showPanelWidgetsCmd._closed_0`
-pub fn c_l_lean_widget_showpanelwidgetscmd_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(lean_obj::LString::new("showPanelWidgetsCmd"))
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.showPanelWidgetsCmd._closed_1`
-pub fn c_l_lean_widget_showpanelwidgetscmd_closed_1() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_showpanelwidgetscmd_closed_0();
-        let x_2 = c_l_lean_widget_widgetinstancespec_closed_2();
-        let x_3 = c_l_lean_widget_widgetinstancespec_closed_1();
-        f_l_lean_name_mkstr3(x_3.clone(), x_2.clone(), x_1.clone())
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.showPanelWidgetsCmd._closed_10`
-pub fn c_l_lean_widget_showpanelwidgetscmd_closed_10() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_elabwidgetinstancespec_closed_11();
-        lean_obj::Obj::new_ctor(5, [x_1.clone()], 0).finish()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.showPanelWidgetsCmd._closed_11`
-pub fn c_l_lean_widget_showpanelwidgetscmd_closed_11() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_showpanelwidgetscmd_closed_10();
-        let x_2 = c_l_lean_widget_showpanelwidgetscmd_closed_9();
-        let x_3 = c_l_lean_widget_widgetinstancespec_closed_5();
-        lean_obj::Obj::new_ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.showPanelWidgetsCmd._closed_12`
-pub fn c_l_lean_widget_showpanelwidgetscmd_closed_12() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_showpanelwidgetscmd_closed_11();
-        let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1024));
-        let x_3 = c_l_lean_widget_showpanelwidgetscmd_closed_1();
-        lean_obj::Obj::new_ctor(3, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.showPanelWidgetsCmd._closed_2`
-pub fn c_l_lean_widget_showpanelwidgetscmd_closed_2() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(lean_obj::LString::new("show_panel_widgets "))
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.showPanelWidgetsCmd._closed_3`
-pub fn c_l_lean_widget_showpanelwidgetscmd_closed_3() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_showpanelwidgetscmd_closed_2();
-        lean_obj::Obj::new_ctor(5, [x_1.clone()], 0).finish()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.showPanelWidgetsCmd._closed_4`
-pub fn c_l_lean_widget_showpanelwidgetscmd_closed_4() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_elabwidgetinstancespec_closed_10();
-        lean_obj::Obj::new_ctor(5, [x_1.clone()], 0).finish()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.showPanelWidgetsCmd._closed_5`
-pub fn c_l_lean_widget_showpanelwidgetscmd_closed_5() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_showpanelwidgetscmd_closed_4();
-        let x_2 = c_l_lean_widget_showpanelwidgetscmd_closed_3();
-        let x_3 = c_l_lean_widget_widgetinstancespec_closed_5();
-        lean_obj::Obj::new_ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.showPanelWidgetsCmd._closed_6`
-pub fn c_l_lean_widget_showpanelwidgetscmd_closed_6() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new(", ")));
-    V.get().clone()
-}
-
-/// `Lean.Widget.showPanelWidgetsCmd._closed_7`
-pub fn c_l_lean_widget_showpanelwidgetscmd_closed_7() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_showpanelwidgetscmd_closed_6();
-        lean_obj::Obj::new_ctor(5, [x_1.clone()], 0).finish()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.showPanelWidgetsCmd._closed_8`
-pub fn c_l_lean_widget_showpanelwidgetscmd_closed_8() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = 0u8;
-        let x_2 = c_l_lean_widget_showpanelwidgetscmd_closed_7();
-        let x_3 = c_l_lean_widget_showpanelwidgetscmd_closed_6();
-        let x_4 = c_l_lean_widget_showwidgetspec();
-        lean_obj::Obj::new_ctor(11, [x_4.clone(), x_3.clone(), x_2.clone()], 1)
-            .u8(0, x_1)
+        let v153_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("]"));
+        let v154_x_1 = lean_obj::Obj::new_ctor(5, [v153_x_1.clone()], 0).finish();
+        let v161_x_1 = 0u8;
+        let v160_x_1 = c_l_lean_widget_showpanelwidgetscmd_closed_6();
+        let v161_x_2 = lean_obj::Obj::new_ctor(5, [v160_x_1.clone()], 0).finish();
+        let v161_x_3 = c_l_lean_widget_showpanelwidgetscmd_closed_6();
+        let v161_x_4 = c_l_lean_widget_showwidgetspec();
+        let v162_x_1 = lean_obj::Obj::new_ctor(
+            11,
+            [v161_x_4.clone(), v161_x_3.clone(), v161_x_2.clone()],
+            1,
+        )
+        .u8(0, v161_x_1)
+        .finish();
+        let v158_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("["));
+        let v159_x_1 = lean_obj::Obj::new_ctor(5, [v158_x_1.clone()], 0).finish();
+        let v157_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("show_panel_widgets "));
+        let v159_x_2 = lean_obj::Obj::new_ctor(5, [v157_x_1.clone()], 0).finish();
+        let v159_x_3 = c_l_lean_widget_widgetinstancespec_closed_5();
+        let v162_x_2 =
+            lean_obj::Obj::new_ctor(2, [v159_x_3.clone(), v159_x_2.clone(), v159_x_1.clone()], 0)
+                .finish();
+        let v162_x_3 = c_l_lean_widget_widgetinstancespec_closed_5();
+        let v154_x_2 =
+            lean_obj::Obj::new_ctor(2, [v162_x_3.clone(), v162_x_2.clone(), v162_x_1.clone()], 0)
+                .finish();
+        let v154_x_3 = c_l_lean_widget_widgetinstancespec_closed_5();
+        let v155_x_1 =
+            lean_obj::Obj::new_ctor(2, [v154_x_3.clone(), v154_x_2.clone(), v154_x_1.clone()], 0)
+                .finish();
+        let v155_x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1024));
+        let v152_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("showPanelWidgetsCmd"));
+        let v152_x_2 = c_l_lean_widget_widgetinstancespec_closed_2();
+        let v152_x_3 = c_l_lean_widget_widgetinstancespec_closed_1();
+        let v155_x_3 = f_l_lean_name_mkstr3(v152_x_3.clone(), v152_x_2.clone(), v152_x_1.clone());
+        lean_obj::Obj::new_ctor(3, [v155_x_3.clone(), v155_x_2.clone(), v155_x_1.clone()], 0)
             .finish()
     });
     V.get().clone()
 }
 
-/// `Lean.Widget.showPanelWidgetsCmd._closed_9`
-pub fn c_l_lean_widget_showpanelwidgetscmd_closed_9() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_showpanelwidgetscmd_closed_8();
-        let x_2 = c_l_lean_widget_showpanelwidgetscmd_closed_5();
-        let x_3 = c_l_lean_widget_widgetinstancespec_closed_5();
-        lean_obj::Obj::new_ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
-    });
+/// `Lean.Widget.showPanelWidgetsCmd._closed_6`
+fn c_l_lean_widget_showpanelwidgetscmd_closed_6() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new(", ")));
     V.get().clone()
 }
 
 /// `Lean.Widget.showWidgetSpec`
 pub fn c_l_lean_widget_showwidgetspec() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| c_l_lean_widget_showwidgetspec_closed_5());
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let v166_x_1 = c_l_lean_widget_erasewidgetspec();
+        let v166_x_2 = c_l_lean_widget_addwidgetspec();
+        let v165_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("orelse"));
+        let v166_x_3 = f_l_lean_name_mkstr1(v165_x_1.clone());
+        let v167_x_1 =
+            lean_obj::Obj::new_ctor(2, [v166_x_3.clone(), v166_x_2.clone(), v166_x_1.clone()], 0)
+                .finish();
+        let v163_x_1 = c_l_lean_widget_showwidgetspec_closed_0();
+        let v163_x_2 = c_l_lean_widget_widgetinstancespec_closed_2();
+        let v163_x_3 = c_l_lean_widget_widgetinstancespec_closed_1();
+        let v167_x_2 = f_l_lean_name_mkstr3(v163_x_3.clone(), v163_x_2.clone(), v163_x_1.clone());
+        let v167_x_3 = c_l_lean_widget_showwidgetspec_closed_0();
+        lean_obj::Obj::new_ctor(9, [v167_x_3.clone(), v167_x_2.clone(), v167_x_1.clone()], 0)
+            .finish()
+    });
     V.get().clone()
 }
 
 /// `Lean.Widget.showWidgetSpec._closed_0`
-pub fn c_l_lean_widget_showwidgetspec_closed_0() -> lean_obj::Obj {
+fn c_l_lean_widget_showwidgetspec_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(lean_obj::LString::new("showWidgetSpec"))
     });
     V.get().clone()
 }
 
-/// `Lean.Widget.showWidgetSpec._closed_1`
-pub fn c_l_lean_widget_showwidgetspec_closed_1() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_showwidgetspec_closed_0();
-        let x_2 = c_l_lean_widget_widgetinstancespec_closed_2();
-        let x_3 = c_l_lean_widget_widgetinstancespec_closed_1();
-        f_l_lean_name_mkstr3(x_3.clone(), x_2.clone(), x_1.clone())
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.showWidgetSpec._closed_2`
-pub fn c_l_lean_widget_showwidgetspec_closed_2() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("orelse")));
-    V.get().clone()
-}
-
-/// `Lean.Widget.showWidgetSpec._closed_3`
-pub fn c_l_lean_widget_showwidgetspec_closed_3() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_showwidgetspec_closed_2();
-        f_l_lean_name_mkstr1(x_1.clone())
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.showWidgetSpec._closed_4`
-pub fn c_l_lean_widget_showwidgetspec_closed_4() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_erasewidgetspec();
-        let x_2 = c_l_lean_widget_addwidgetspec();
-        let x_3 = c_l_lean_widget_showwidgetspec_closed_3();
-        lean_obj::Obj::new_ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.showWidgetSpec._closed_5`
-pub fn c_l_lean_widget_showwidgetspec_closed_5() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_showwidgetspec_closed_4();
-        let x_2 = c_l_lean_widget_showwidgetspec_closed_1();
-        let x_3 = c_l_lean_widget_showwidgetspec_closed_0();
-        lean_obj::Obj::new_ctor(9, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
-    });
-    V.get().clone()
-}
-
 /// `Lean.Widget.widgetCmd`
 pub fn c_l_lean_widget_widgetcmd() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| c_l_lean_widget_widgetcmd_closed_5());
-    V.get().clone()
-}
-
-/// `Lean.Widget.widgetCmd._closed_0`
-pub fn c_l_lean_widget_widgetcmd_closed_0() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("widgetCmd")));
-    V.get().clone()
-}
-
-/// `Lean.Widget.widgetCmd._closed_1`
-pub fn c_l_lean_widget_widgetcmd_closed_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_widgetcmd_closed_0();
-        let x_2 = c_l_lean_widget_widgetinstancespec_closed_2();
-        let x_3 = c_l_lean_widget_widgetinstancespec_closed_1();
-        f_l_lean_name_mkstr3(x_3.clone(), x_2.clone(), x_1.clone())
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.widgetCmd._closed_2`
-pub fn c_l_lean_widget_widgetcmd_closed_2() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("#widget ")));
-    V.get().clone()
-}
-
-/// `Lean.Widget.widgetCmd._closed_3`
-pub fn c_l_lean_widget_widgetcmd_closed_3() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_widgetcmd_closed_2();
-        lean_obj::Obj::new_ctor(5, [x_1.clone()], 0).finish()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.widgetCmd._closed_4`
-pub fn c_l_lean_widget_widgetcmd_closed_4() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_widgetinstancespec();
-        let x_2 = c_l_lean_widget_widgetcmd_closed_3();
-        let x_3 = c_l_lean_widget_widgetinstancespec_closed_5();
-        lean_obj::Obj::new_ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.widgetCmd._closed_5`
-pub fn c_l_lean_widget_widgetcmd_closed_5() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_widgetcmd_closed_4();
-        let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1022));
-        let x_3 = c_l_lean_widget_widgetcmd_closed_1();
-        lean_obj::Obj::new_ctor(3, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+        let v172_x_1 = c_l_lean_widget_widgetinstancespec();
+        let v171_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("#widget "));
+        let v172_x_2 = lean_obj::Obj::new_ctor(5, [v171_x_1.clone()], 0).finish();
+        let v172_x_3 = c_l_lean_widget_widgetinstancespec_closed_5();
+        let v173_x_1 =
+            lean_obj::Obj::new_ctor(2, [v172_x_3.clone(), v172_x_2.clone(), v172_x_1.clone()], 0)
+                .finish();
+        let v173_x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1022));
+        let v169_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("widgetCmd"));
+        let v169_x_2 = c_l_lean_widget_widgetinstancespec_closed_2();
+        let v169_x_3 = c_l_lean_widget_widgetinstancespec_closed_1();
+        let v173_x_3 = f_l_lean_name_mkstr3(v169_x_3.clone(), v169_x_2.clone(), v169_x_1.clone());
+        lean_obj::Obj::new_ctor(3, [v173_x_3.clone(), v173_x_2.clone(), v173_x_1.clone()], 0)
+            .finish()
     });
     V.get().clone()
 }
 
 /// `Lean.Widget.widgetInstanceSpec`
 pub fn c_l_lean_widget_widgetinstancespec() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| c_l_lean_widget_widgetinstancespec_closed_19());
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let v179_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        let v178_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("term"));
+        let v179_x_2 = f_l_lean_name_mkstr1(v178_x_1.clone());
+        let v180_x_1 = lean_obj::Obj::new_ctor(7, [v179_x_2.clone(), v179_x_1.clone()], 0).finish();
+        let v176_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("with "));
+        let v180_x_2 = lean_obj::Obj::new_ctor(5, [v176_x_1.clone()], 0).finish();
+        let v180_x_3 = c_l_lean_widget_widgetinstancespec_closed_5();
+        let v181_x_1 =
+            lean_obj::Obj::new_ctor(2, [v180_x_3.clone(), v180_x_2.clone(), v180_x_1.clone()], 0)
+                .finish();
+        let v174_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("optional"));
+        let v181_x_2 = f_l_lean_name_mkstr1(v174_x_1.clone());
+        let v182_x_1 = lean_obj::Obj::new_ctor(1, [v181_x_2.clone(), v181_x_1.clone()], 0).finish();
+        let v182_x_2 = c_l_lean_widget_widgetinstancespec_closed_8();
+        let v182_x_3 = c_l_lean_widget_widgetinstancespec_closed_5();
+        let v183_x_1 =
+            lean_obj::Obj::new_ctor(2, [v182_x_3.clone(), v182_x_2.clone(), v182_x_1.clone()], 0)
+                .finish();
+        let v184_x_1 = c_l_lean_widget_widgetinstancespec_closed_0();
+        let v184_x_2 = c_l_lean_widget_widgetinstancespec_closed_2();
+        let v184_x_3 = c_l_lean_widget_widgetinstancespec_closed_1();
+        let v183_x_2 = f_l_lean_name_mkstr3(v184_x_3.clone(), v184_x_2.clone(), v184_x_1.clone());
+        let v183_x_3 = c_l_lean_widget_widgetinstancespec_closed_0();
+        lean_obj::Obj::new_ctor(9, [v183_x_3.clone(), v183_x_2.clone(), v183_x_1.clone()], 0)
+            .finish()
+    });
     V.get().clone()
 }
 
 /// `Lean.Widget.widgetInstanceSpec._closed_0`
-pub fn c_l_lean_widget_widgetinstancespec_closed_0() -> lean_obj::Obj {
+fn c_l_lean_widget_widgetinstancespec_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(lean_obj::LString::new("widgetInstanceSpec"))
     });
@@ -2412,209 +1099,35 @@ pub fn c_l_lean_widget_widgetinstancespec_closed_0() -> lean_obj::Obj {
 }
 
 /// `Lean.Widget.widgetInstanceSpec._closed_1`
-pub fn c_l_lean_widget_widgetinstancespec_closed_1() -> lean_obj::Obj {
+fn c_l_lean_widget_widgetinstancespec_closed_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Lean")));
     V.get().clone()
 }
 
-/// `Lean.Widget.widgetInstanceSpec._closed_10`
-pub fn c_l_lean_widget_widgetinstancespec_closed_10() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_widgetinstancespec_closed_9();
-        f_l_lean_name_mkstr1(x_1.clone())
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.widgetInstanceSpec._closed_11`
-pub fn c_l_lean_widget_widgetinstancespec_closed_11() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("with ")));
-    V.get().clone()
-}
-
-/// `Lean.Widget.widgetInstanceSpec._closed_12`
-pub fn c_l_lean_widget_widgetinstancespec_closed_12() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_widgetinstancespec_closed_11();
-        lean_obj::Obj::new_ctor(5, [x_1.clone()], 0).finish()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.widgetInstanceSpec._closed_13`
-pub fn c_l_lean_widget_widgetinstancespec_closed_13() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("term")));
-    V.get().clone()
-}
-
-/// `Lean.Widget.widgetInstanceSpec._closed_14`
-pub fn c_l_lean_widget_widgetinstancespec_closed_14() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_widgetinstancespec_closed_13();
-        f_l_lean_name_mkstr1(x_1.clone())
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.widgetInstanceSpec._closed_15`
-pub fn c_l_lean_widget_widgetinstancespec_closed_15() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
-        let x_2 = c_l_lean_widget_widgetinstancespec_closed_14();
-        lean_obj::Obj::new_ctor(7, [x_2.clone(), x_1.clone()], 0).finish()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.widgetInstanceSpec._closed_16`
-pub fn c_l_lean_widget_widgetinstancespec_closed_16() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_widgetinstancespec_closed_15();
-        let x_2 = c_l_lean_widget_widgetinstancespec_closed_12();
-        let x_3 = c_l_lean_widget_widgetinstancespec_closed_5();
-        lean_obj::Obj::new_ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.widgetInstanceSpec._closed_17`
-pub fn c_l_lean_widget_widgetinstancespec_closed_17() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_widgetinstancespec_closed_16();
-        let x_2 = c_l_lean_widget_widgetinstancespec_closed_10();
-        lean_obj::Obj::new_ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.widgetInstanceSpec._closed_18`
-pub fn c_l_lean_widget_widgetinstancespec_closed_18() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_widgetinstancespec_closed_17();
-        let x_2 = c_l_lean_widget_widgetinstancespec_closed_8();
-        let x_3 = c_l_lean_widget_widgetinstancespec_closed_5();
-        lean_obj::Obj::new_ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.widgetInstanceSpec._closed_19`
-pub fn c_l_lean_widget_widgetinstancespec_closed_19() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_widgetinstancespec_closed_18();
-        let x_2 = c_l_lean_widget_widgetinstancespec_closed_3();
-        let x_3 = c_l_lean_widget_widgetinstancespec_closed_0();
-        lean_obj::Obj::new_ctor(9, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
-    });
-    V.get().clone()
-}
-
 /// `Lean.Widget.widgetInstanceSpec._closed_2`
-pub fn c_l_lean_widget_widgetinstancespec_closed_2() -> lean_obj::Obj {
+fn c_l_lean_widget_widgetinstancespec_closed_2() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Widget")));
     V.get().clone()
 }
 
-/// `Lean.Widget.widgetInstanceSpec._closed_3`
-pub fn c_l_lean_widget_widgetinstancespec_closed_3() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_widgetinstancespec_closed_0();
-        let x_2 = c_l_lean_widget_widgetinstancespec_closed_2();
-        let x_3 = c_l_lean_widget_widgetinstancespec_closed_1();
-        f_l_lean_name_mkstr3(x_3.clone(), x_2.clone(), x_1.clone())
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.widgetInstanceSpec._closed_4`
-pub fn c_l_lean_widget_widgetinstancespec_closed_4() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("andthen")));
-    V.get().clone()
-}
-
 /// `Lean.Widget.widgetInstanceSpec._closed_5`
-pub fn c_l_lean_widget_widgetinstancespec_closed_5() -> lean_obj::Obj {
+fn c_l_lean_widget_widgetinstancespec_closed_5() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_widgetinstancespec_closed_4();
-        f_l_lean_name_mkstr1(x_1.clone())
-    });
-    V.get().clone()
-}
-
-/// `Lean.Widget.widgetInstanceSpec._closed_6`
-pub fn c_l_lean_widget_widgetinstancespec_closed_6() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("ident")));
-    V.get().clone()
-}
-
-/// `Lean.Widget.widgetInstanceSpec._closed_7`
-pub fn c_l_lean_widget_widgetinstancespec_closed_7() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_widgetinstancespec_closed_6();
+        let x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("andthen"));
         f_l_lean_name_mkstr1(x_1.clone())
     });
     V.get().clone()
 }
 
 /// `Lean.Widget.widgetInstanceSpec._closed_8`
-pub fn c_l_lean_widget_widgetinstancespec_closed_8() -> lean_obj::Obj {
+fn c_l_lean_widget_widgetinstancespec_closed_8() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = c_l_lean_widget_widgetinstancespec_closed_7();
+        let v187_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("ident"));
+        let x_1 = f_l_lean_name_mkstr1(v187_x_1.clone());
         lean_obj::Obj::new_ctor(0, [x_1.clone()], 0).finish()
     });
-    V.get().clone()
-}
-
-/// `Lean.Widget.widgetInstanceSpec._closed_9`
-pub fn c_l_lean_widget_widgetinstancespec_closed_9() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("optional")));
-    V.get().clone()
-}
-
-/// `_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.initFn._closed_5._@.Lean.Server.FileWorker.3591085687._hygCtx._hyg.4`
-pub fn c_l_private_lean_server_fileworker_0_lean_server_fileworker_initfn_closed_5_00_x40_lean_server_fileworker_3591085687_hygctx_hyg_4()
--> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Lean")));
-    V.get().clone()
-}
-
-/// `_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.initFn._closed_6._@.Lean.Server.FileWorker.3591085687._hygCtx._hyg.4`
-pub fn c_l_private_lean_server_fileworker_0_lean_server_fileworker_initfn_closed_6_00_x40_lean_server_fileworker_3591085687_hygctx_hyg_4()
--> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Server")));
-    V.get().clone()
-}
-
-/// `_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.initFn._closed_7._@.Lean.Server.FileWorker.3591085687._hygCtx._hyg.4`
-pub fn c_l_private_lean_server_fileworker_0_lean_server_fileworker_initfn_closed_7_00_x40_lean_server_fileworker_3591085687_hygctx_hyg_4()
--> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("FileWorker")));
-    V.get().clone()
-}
-
-/// `_private.Lean.Widget.Commands.0.Lean.Widget.elabWidgetInstanceSpecAux._closed_0`
-pub fn c_l_private_lean_widget_commands_0_lean_widget_elabwidgetinstancespecaux_closed_0()
--> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Parser")));
-    V.get().clone()
-}
-
-/// `_private.Lean.Widget.Commands.0.Lean.Widget.elabWidgetInstanceSpecAux._closed_1`
-pub fn c_l_private_lean_widget_commands_0_lean_widget_elabwidgetinstancespecaux_closed_1()
--> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Term")));
     V.get().clone()
 }
 

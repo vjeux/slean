@@ -89,10 +89,6 @@ lean_obj::export! {
         fn l_Lean_Compiler_CSimp_replaceConstant_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: void) -> eio lean_types::Option<lean_types::lean::expr::Expr> via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Compiler_CSimp_replaceConstant_x3f___boxed;
     }
-    port "_private.Lean.Compiler.CSimpAttr.0.Lean.Compiler.CSimp.isConstantReplacement?" = crate::compiler::c_simp_attr::is_constant_replacement {
-        fn l___private_Lean_Compiler_CSimpAttr_0__Lean_Compiler_CSimp_isConstantReplacement_x3f(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio lean_types::Option<lean_types::lean::compiler::c_simp_attr::Entry> via lean_types::monad::CoreM<'_>;
-        boxed l___private_Lean_Compiler_CSimpAttr_0__Lean_Compiler_CSimp_isConstantReplacement_x3f___boxed;
-    }
     port "_private.Lean.Compiler.CSimpAttr.0.Lean.Compiler.CSimp.initFn" = crate::compiler::c_simp_attr::init_fn {
         fn l___private_Lean_Compiler_CSimpAttr_0__Lean_Compiler_CSimp_initFn(x0: void) -> eio ();
         boxed l___private_Lean_Compiler_CSimpAttr_0__Lean_Compiler_CSimp_initFn___boxed;
@@ -258,10 +254,6 @@ lean_obj::export! {
     port "Lean.ExternEntry.adhoc.elim" = crate::derived::lean_extern_entry_adhoc_elim {
         fn l_Lean_ExternEntry_adhoc_elim(x0: _ O, x1: lean_types::lean::compiler::extern_attr::ExternEntry, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_ExternEntry_adhoc_elim___redArg(x1, x3);
-    }
-    port "_private.Lean.Compiler.ExternAttr.0.Lean.syntaxToExternAttrData" = crate::compiler::extern_attr::syntax_to_extern_attr_data {
-        fn l___private_Lean_Compiler_ExternAttr_0__Lean_syntaxToExternAttrData(x0: &lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio lean_types::lean::compiler::extern_attr::ExternAttrData via lean_types::monad::CoreM<'_>;
-        boxed l___private_Lean_Compiler_ExternAttr_0__Lean_syntaxToExternAttrData___boxed;
     }
     port "Lean.getExternAttrData?" = crate::compiler::extern_attr::get_extern_attr_data_q {
         fn l_Lean_getExternAttrData_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::compiler::extern_attr::ExternAttrData>;
@@ -1056,10 +1048,6 @@ lean_obj::export! {
         fn l_Lean_IR_log(x0: lean_types::lean::compiler::ir::compiler_m::LogEntry, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CoreM<'_>;
         boxed l_Lean_IR_log___boxed;
     }
-    port "_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.isLogEnabledFor" = crate::compiler::ir::compiler_m::is_log_enabled_for {
-        fn l___private_Lean_Compiler_IR_CompilerM_0__Lean_IR_isLogEnabledFor(x0: &lean_types::lean::data::options::Options, x1: &lean_types::init::prelude::Name) -> bool;
-        boxed l___private_Lean_Compiler_IR_CompilerM_0__Lean_IR_isLogEnabledFor___boxed;
-    }
     port "_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.logDeclsAux" = crate::compiler::ir::compiler_m::log_decls_aux {
         fn l___private_Lean_Compiler_IR_CompilerM_0__Lean_IR_logDeclsAux(x0: &lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: lean_obj::LArray<lean_types::lean::compiler::ir::basic::Decl>, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::CoreM<'_>;
         boxed l___private_Lean_Compiler_IR_CompilerM_0__Lean_IR_logDeclsAux___boxed;
@@ -1067,17 +1055,6 @@ lean_obj::export! {
     port "Lean.IR.logDecls" = crate::compiler::ir::compiler_m::log_decls {
         fn l_Lean_IR_logDecls(x0: lean_types::init::prelude::Name, x1: lean_obj::LArray<lean_types::lean::compiler::ir::basic::Decl>, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CoreM<'_>;
         boxed l_Lean_IR_logDecls___boxed;
-    }
-    port "_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.declLt" = crate::compiler::ir::compiler_m::decl_lt {
-        fn l___private_Lean_Compiler_IR_CompilerM_0__Lean_IR_declLt(x0: &lean_types::lean::compiler::ir::basic::Decl, x1: &lean_types::lean::compiler::ir::basic::Decl) -> bool;
-        boxed l___private_Lean_Compiler_IR_CompilerM_0__Lean_IR_declLt___boxed;
-    }
-    port "_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.sortDecls" = crate::compiler::ir::compiler_m::sort_decls {
-        fn l___private_Lean_Compiler_IR_CompilerM_0__Lean_IR_sortDecls(x0: lean_obj::LArray<lean_types::lean::compiler::ir::basic::Decl>) -> lean_obj::LArray<lean_types::lean::compiler::ir::basic::Decl>;
-    }
-    port "_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.findAtSorted?" = crate::compiler::ir::compiler_m::find_at_sorted_q {
-        fn l___private_Lean_Compiler_IR_CompilerM_0__Lean_IR_findAtSorted_x3f(x0: &lean_obj::LArray<lean_types::lean::compiler::ir::basic::Decl>, x1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::compiler::ir::basic::Decl>;
-        boxed l___private_Lean_Compiler_IR_CompilerM_0__Lean_IR_findAtSorted_x3f___boxed;
     }
     port "_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.exportIREntries" = crate::compiler::ir::compiler_m::export_ir_entries {
         fn lean_ir_export_entries(x0: lean_types::lean::environment::LeanEnvironment) -> lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::Name, lean_obj::LArray<lean_obj::Obj>>>;
@@ -1220,23 +1197,11 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
-    port "_private.Lean.Compiler.IR.Format.0.Lean.IR.formatArg" = crate::compiler::ir::format::format_arg_entry {
-        fn l___private_Lean_Compiler_IR_Format_0__Lean_IR_formatArg(x0: lean_types::lean::compiler::ir::basic::Arg) -> lean_types::init::data::format::basic::Format;
-    }
-    port "_private.Lean.Compiler.IR.Format.0.Lean.IR.formatLitVal" = crate::compiler::ir::format::format_lit_val_entry {
-        fn l___private_Lean_Compiler_IR_Format_0__Lean_IR_formatLitVal(x0: lean_types::lean::compiler::ir::basic::LitVal) -> lean_types::init::data::format::basic::Format;
-    }
-    port "_private.Lean.Compiler.IR.Format.0.Lean.IR.formatCtorInfo" = crate::compiler::ir::format::format_ctor_info_entry {
-        fn l___private_Lean_Compiler_IR_Format_0__Lean_IR_formatCtorInfo(x0: lean_types::lean::compiler::ir::basic::CtorInfo) -> lean_types::init::data::format::basic::Format;
-    }
     port "_private.Lean.Compiler.IR.Format.0.Lean.IR.formatExpr" = crate::compiler::ir::format::format_expr_entry {
         fn l___private_Lean_Compiler_IR_Format_0__Lean_IR_formatExpr(x0: lean_types::lean::compiler::ir::basic::Expr) -> lean_types::init::data::format::basic::Format;
     }
     port "_private.Lean.Compiler.IR.Format.0.Lean.IR.formatIRType" = crate::compiler::ir::format::format_ir_type_entry {
         fn l___private_Lean_Compiler_IR_Format_0__Lean_IR_formatIRType(x0: lean_types::lean::compiler::ir::basic::IRType) -> lean_types::init::data::format::basic::Format;
-    }
-    port "_private.Lean.Compiler.IR.Format.0.Lean.IR.formatParam" = crate::compiler::ir::format::format_param_entry {
-        fn l___private_Lean_Compiler_IR_Format_0__Lean_IR_formatParam(x0: lean_types::lean::compiler::ir::basic::Param) -> lean_types::init::data::format::basic::Format;
     }
     port "Lean.IR.formatAlt" = crate::compiler::ir::format::format_alt {
         fn l_Lean_IR_formatAlt(x0: lean_obj::Obj, x1: lean_obj::Nat, x2: lean_types::lean::compiler::ir::basic::Alt) -> lean_types::init::data::format::basic::Format;
@@ -1253,9 +1218,6 @@ lean_obj::export! {
     }
     port "Lean.IR.formatFnBody" = crate::compiler::ir::format::format_fn_body {
         fn l_Lean_IR_formatFnBody(x0: lean_types::lean::compiler::ir::basic::FnBody, x1: lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-    }
-    port "_private.Lean.Compiler.IR.Format.0.Lean.IR.formatFnBody.loop" = crate::compiler::ir::format::format_fn_body_loop_entry {
-        fn l___private_Lean_Compiler_IR_Format_0__Lean_IR_formatFnBody_loop(x0: lean_obj::Nat, x1: lean_types::lean::compiler::ir::basic::FnBody) -> lean_types::init::data::format::basic::Format;
     }
     port "Lean.IR.formatDecl" = crate::compiler::ir::format::format_decl {
         fn l_Lean_IR_formatDecl(x0: lean_types::lean::compiler::ir::basic::Decl, x1: lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
@@ -1527,10 +1489,6 @@ lean_obj::export! {
         fn l_Lean_IR_inferMeta(x0: &lean_obj::LArray<lean_types::lean::compiler::ir::basic::Decl>, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CoreM<'_>;
         boxed l_Lean_IR_inferMeta___boxed;
     }
-    port "_private.Lean.Compiler.IR.Meta.0.Lean.IR.setClosureMeta" = crate::compiler::ir::meta::set_closure_meta_entry {
-        fn l___private_Lean_Compiler_IR_Meta_0__Lean_IR_setClosureMeta(x0: lean_types::lean::compiler::ir::basic::Decl, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CoreM<'_>;
-        boxed l___private_Lean_Compiler_IR_Meta_0__Lean_IR_setClosureMeta___boxed;
-    }
     port "_private.Lean.Compiler.IR.Meta.0.Lean.IR.evalCheckMeta" = crate::compiler::ir::meta::eval_check_meta {
         fn lean_eval_check_meta(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::init::prelude::Except<lean_obj::LString, lean_obj::Obj>;
     }
@@ -1712,22 +1670,6 @@ lean_obj::export! {
     globals [l_Lean_interpretedModInits, l_Lean_regularInitAttr, l_Lean_builtinInitAttr];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Compiler_InitAttr_0__Lean_initFn_00___x40_Lean_Compiler_InitAttr_3590725331____hygCtx___hyg_2_ -> l_Lean_interpretedModInits, init l___private_Lean_Compiler_InitAttr_0__Lean_initFn_00___x40_Lean_Compiler_InitAttr_3980671908____hygCtx___hyg_2_ -> l_Lean_regularInitAttr, builtin l___private_Lean_Compiler_InitAttr_0__Lean_regularInitAttr___regBuiltin_Lean_regularInitAttr_docString__1 "Lean.regularInitAttr" DocString, builtin l___private_Lean_Compiler_InitAttr_0__Lean_regularInitAttr___regBuiltin_Lean_regularInitAttr_declRange__3 "Lean.regularInitAttr" DeclRange, init l___private_Lean_Compiler_InitAttr_0__Lean_initFn_00___x40_Lean_Compiler_InitAttr_1632222590____hygCtx___hyg_2_ -> l_Lean_builtinInitAttr, builtin l___private_Lean_Compiler_InitAttr_0__Lean_builtinInitAttr___regBuiltin_Lean_builtinInitAttr_docString__1 "Lean.builtinInitAttr" DocString, builtin l___private_Lean_Compiler_InitAttr_0__Lean_builtinInitAttr___regBuiltin_Lean_builtinInitAttr_declRange__3 "Lean.builtinInitAttr" DeclRange] meta [constant l_Lean_registerInitAttr___auto__1 "Lean.registerInitAttr._auto_1"];
-    port "_private.Lean.Compiler.InitAttr.0.Lean.getIOTypeArg" = crate::compiler::init_attr::get_io_type_arg_entry {
-        fn l___private_Lean_Compiler_InitAttr_0__Lean_getIOTypeArg(x0: &lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::lean::expr::Expr>;
-        boxed l___private_Lean_Compiler_InitAttr_0__Lean_getIOTypeArg___boxed;
-    }
-    port "_private.Lean.Compiler.InitAttr.0.Lean.isUnitType" = crate::compiler::init_attr::is_unit_type {
-        fn l___private_Lean_Compiler_InitAttr_0__Lean_isUnitType(x0: &lean_types::lean::expr::Expr) -> bool;
-        boxed l___private_Lean_Compiler_InitAttr_0__Lean_isUnitType___boxed;
-    }
-    port "_private.Lean.Compiler.InitAttr.0.Lean.isIOUnit" = crate::compiler::init_attr::is_io_unit {
-        fn l___private_Lean_Compiler_InitAttr_0__Lean_isIOUnit(x0: &lean_types::lean::expr::Expr) -> bool;
-        boxed l___private_Lean_Compiler_InitAttr_0__Lean_isIOUnit___boxed;
-    }
-    port "_private.Lean.Compiler.InitAttr.0.Lean.runModInit" = crate::compiler::init_attr::run_mod_init {
-        fn l___private_Lean_Compiler_InitAttr_0__Lean_runModInit(x0: lean_types::init::prelude::Name, x1: &lean_types::Option<lean_obj::LString>, x2: u8 as lean_types::lean::setup::IRPhases, x3: void) -> eio bool;
-        boxed l___private_Lean_Compiler_InitAttr_0__Lean_runModInit___boxed;
-    }
     port "Lean.getInitFnNameForCore?" = crate::compiler::init_attr::get_init_fn_name_for_core_q {
         fn l_Lean_getInitFnNameForCore_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::lean::attributes::ParametricAttribute<lean_types::init::prelude::Name>, x2: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name>;
         boxed l_Lean_getInitFnNameForCore_x3f___boxed;
@@ -1768,10 +1710,6 @@ lean_obj::export! {
         fn l_Lean_declareBuiltin(x0: lean_types::init::prelude::Name, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CoreM<'_>;
         boxed l_Lean_declareBuiltin___boxed;
     }
-    port "_private.Lean.Compiler.InitAttr.0.Lean.runInitAttrForMod" = crate::compiler::init_attr::run_init_attr_for_mod {
-        fn l___private_Lean_Compiler_InitAttr_0__Lean_runInitAttrForMod(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::lean::data::options::Options, x2: lean_types::lean::environment::EffectiveImport, x3: &lean_obj::Nat, x4: void) -> eio ();
-        boxed l___private_Lean_Compiler_InitAttr_0__Lean_runInitAttrForMod___boxed;
-    }
     port "Lean.runInitAttrsForModules" = crate::compiler::init_attr::run_init_attrs_for_modules {
         fn l_Lean_runInitAttrsForModules(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_obj::LArray<lean_obj::Nat>, x2: &lean_types::lean::data::options::Options, x3: void) -> eio ();
         boxed l_Lean_runInitAttrsForModules___boxed;
@@ -1787,10 +1725,6 @@ lean_obj::export! {
     port "Lean.registerInitAttrUnsafe" = crate::compiler::init_attr::register_init_attr_unsafe {
         fn l_Lean_registerInitAttrUnsafe(x0: lean_types::init::prelude::Name, x1: bool, x2: lean_types::init::prelude::Name, x3: void) -> eio lean_types::lean::attributes::ParametricAttribute<lean_types::init::prelude::Name>;
         boxed l_Lean_registerInitAttrUnsafe___boxed;
-    }
-    port "Lean.registerInitAttrUnsafe._lam_0" = crate::compiler::init_attr::register_init_attr_unsafe_lam_0 {
-        fn l_Lean_registerInitAttrUnsafe___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
-        boxed l_Lean_registerInitAttrUnsafe___lam__0___boxed;
     }
     port "Lean.registerInitAttrUnsafe._lam_1" = crate::compiler::init_attr::register_init_attr_unsafe_lam_1 {
         fn l_Lean_registerInitAttrUnsafe___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
@@ -1881,10 +1815,6 @@ lean_obj::export! {
     }
     port "Lean.Compiler.getInlineAttribute?" = crate::compiler::inline_attrs::get_inline_attribute_q {
         fn l_Lean_Compiler_getInlineAttribute_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::Boxed<lean_types::lean::compiler::inline_attrs::InlineAttributeKind>>;
-    }
-    port "_private.Lean.Compiler.InlineAttrs.0.Lean.Compiler.hasInlineAttrCore" = crate::compiler::inline_attrs::has_inline_attr_core {
-        fn l___private_Lean_Compiler_InlineAttrs_0__Lean_Compiler_hasInlineAttrCore(x0: lean_types::lean::environment::LeanEnvironment, x1: u8 as lean_types::lean::compiler::inline_attrs::InlineAttributeKind, x2: lean_types::init::prelude::Name) -> bool;
-        boxed l___private_Lean_Compiler_InlineAttrs_0__Lean_Compiler_hasInlineAttrCore___boxed;
     }
     port "Lean.Compiler.hasInlineAttribute" = crate::compiler::inline_attrs::has_inline_attribute {
         fn l_Lean_Compiler_hasInlineAttribute(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
@@ -2404,10 +2334,6 @@ lean_obj::export! {
     port "_private.Lean.Compiler.Specialize.0.Lean.Compiler.initFn._lam_2._@.Lean.Compiler.Specialize.149776412._hygCtx._hyg.2" = crate::compiler::attrs_startup::specialize_filter_export {
         fn l___private_Lean_Compiler_Specialize_0__Lean_Compiler_initFn___lam__2_00___x40_Lean_Compiler_Specialize_149776412____hygCtx___hyg_2_(x0: u8, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj) -> u8;
         boxed l___private_Lean_Compiler_Specialize_0__Lean_Compiler_initFn___lam__2_00___x40_Lean_Compiler_Specialize_149776412____hygCtx___hyg_2____boxed;
-    }
-    port "_private.Lean.Compiler.Specialize.0.Lean.Compiler.elabSpecArgs" = crate::compiler::attrs_startup::elab_spec_args {
-        fn l___private_Lean_Compiler_Specialize_0__Lean_Compiler_elabSpecArgs(x0: lean_types::init::prelude::Name, x1: lean_obj::LArray<lean_types::init::prelude::Syntax>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::LArray<lean_obj::Nat> via lean_types::monad::MetaM<'_>;
-        boxed l___private_Lean_Compiler_Specialize_0__Lean_Compiler_elabSpecArgs___boxed;
     }
 }
 

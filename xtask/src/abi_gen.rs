@@ -1660,6 +1660,21 @@ fn write_exports(
     }
     // spec 016 FR53: the C symbols slean's Rust imports (`import!`, `global!`, `pap`).
     let rust_refs = rust_referenced_symbols(std::path::Path::new("crates"));
+    // spec 016 FR62: internal symbols (private / `_lam_` / `spec_` / `_hyg`) that MUST remain
+    // C-ABI exported in `exports.rs` (referenced by Rust crates, generated constants/derived/
+    // encoders/decoders/lean-calls, `#[lean_obj::builtin_*]` attributes, `downstream-refs.tsv`,
+    // `translate.tsv`, or cross-module `.ir` calls).
+    let (live_internal_syms, live_internal_decls) = if is_default && !constants {
+        collect_live_internal_symbols(
+            std::path::Path::new("crates"),
+            &search[0],
+            &env,
+            &downstream,
+            &translate,
+        )?
+    } else {
+        Default::default()
+    };
     stamp("referenced_symbols", t1);
     if !monads.is_empty() {
         // spec 016 FR41/FR42: a port is in a changed monad's crate when its type mentions every
@@ -2069,10 +2084,96 @@ fn write_exports(
         );
         let mut mods = Vec::new();
         let mut entries = 0;
+        let mut pruned_internal = 0usize;
         for (module, ports) in &by_module {
             let ir = lean_abi_gen::calls::module_ir(&search, module)?;
+            let sched = lean_abi_gen::calls::init_schedule(&search, module)?;
             let filtered_ports: Vec<lean_abi_gen::calls::exports::Port>;
-            let active_ports: &[lean_abi_gen::calls::exports::Port] = if is_default {
+            let all_module_symbols: Vec<String>;
+            let had_non_native_ports: bool;
+            let active_ports: &[lean_abi_gen::calls::exports::Port] = if is_default && !constants {
+                use slean_ir::interp::Env as _;
+                let mut sched_syms: std::collections::HashSet<String> = Default::default();
+                let mut sched_decls: std::collections::HashSet<String> = Default::default();
+                for step in &sched {
+                    match step {
+                        lean_abi_gen::calls::Step::Init(e) => {
+                            sched_syms.insert(
+                                env.export_name(&e.decl)
+                                    .unwrap_or_else(|| env.symbol_stem(&e.decl)),
+                            );
+                            if let Some(f) = &e.init_fn {
+                                sched_syms.insert(
+                                    env.export_name(f).unwrap_or_else(|| env.symbol_stem(f)),
+                                );
+                            } else if let Some((reg_decl, _)) = builtin_registration(
+                                &e.decl.to_string(),
+                                ir.decls
+                                    .iter()
+                                    .find(|d| d.name() == &e.decl)
+                                    .and_then(declared_registration_callee)
+                                    .as_deref(),
+                            ) {
+                                sched_decls.insert(reg_decl);
+                            }
+                        }
+                        lean_abi_gen::calls::Step::Constant { name, .. } => {
+                            sched_syms.insert(
+                                env.export_name(name)
+                                    .unwrap_or_else(|| env.symbol_stem(name)),
+                            );
+                        }
+                    }
+                }
+                let ir_by_name: std::collections::HashMap<String, &slean_ir::types::Decl> =
+                    ir.decls.iter().map(|d| (d.name().to_string(), d)).collect();
+                let mut kept = Vec::with_capacity(ports.len());
+                let mut all_syms = Vec::with_capacity(ports.len() * 2);
+                let mut non_native = false;
+                for p in ports {
+                    let decl = ir_by_name.get(&p.lean).copied().or_else(|| {
+                        let n = slean_ir::name::Name::from_dotted(&p.lean);
+                        ir.decls.iter().find(|d| d.name() == &n)
+                    });
+                    let is_extern = matches!(decl, Some(slean_ir::types::Decl::Extern { .. }));
+                    if !is_extern && !p.pending {
+                        non_native = true;
+                    }
+                    let c_sym = decl.map(|d| {
+                        env.export_name(d.name())
+                            .unwrap_or_else(|| env.symbol_stem(d.name()))
+                    });
+                    if let Some(s) = &c_sym {
+                        all_syms.push(s.clone());
+                        all_syms.push(format!("{s}___boxed"));
+                    }
+                    let has_explicit_export =
+                        decl.is_some_and(|d| env.export_name(d.name()).is_some());
+                    let keep = should_keep_export(
+                        &p.lean,
+                        p.pending
+                            || is_extern
+                            || has_explicit_export
+                            || init_std_package(module).is_some()
+                            || sched_decls.contains(&p.lean),
+                        c_sym.as_deref(),
+                        &sched_syms,
+                        &live_internal_syms,
+                        &live_internal_decls,
+                    );
+                    if keep {
+                        kept.push(p.clone());
+                    } else {
+                        pruned_internal += 1;
+                    }
+                }
+                filtered_ports = kept;
+                all_module_symbols = all_syms;
+                had_non_native_ports = non_native;
+                &filtered_ports
+            } else if is_default {
+                all_module_symbols = Vec::new();
+                had_non_native_ports = false;
                 ports
             } else {
                 let ir_names: BTreeSet<String> =
@@ -2090,6 +2191,8 @@ fn write_exports(
                     })
                     .cloned()
                     .collect();
+                all_module_symbols = Vec::new();
+                had_non_native_ports = false;
                 &filtered_ports
             };
             let pi = match lean_abi_gen::calls::exports::port_items(
@@ -2147,12 +2250,12 @@ fn write_exports(
                     symbols.extend(syms.iter().cloned());
                 }
             }
-            if items.is_empty() && !module_only.contains(module) {
+            if items.is_empty() && !module_only.contains(module) && !had_non_native_ports {
                 // Every port is an `@[extern]`: the module itself is not swapped.
                 continue;
             }
-            let skip: BTreeSet<String> = symbols.iter().cloned().collect();
-            let sched = lean_abi_gen::calls::init_schedule(&search, module)?;
+            let mut skip: BTreeSet<String> = symbols.iter().cloned().collect();
+            skip.extend(all_module_symbols.iter().cloned());
             let import_order = import_orders
                 .get(module.as_str())
                 .cloned()
@@ -2841,9 +2944,14 @@ fn write_exports(
         std::fs::write(&path, final_out).map_err(|e| e.to_string())?;
         if is_default {
             eprintln!(
-                "abi-gen: {}: {} modules, {entries} port entries, {pending} pending",
+                "abi-gen: {}: {} modules, {entries} port entries, {pending} pending{}",
                 path.display(),
-                mods.len()
+                mods.len(),
+                if pruned_internal > 0 {
+                    format!(" ({pruned_internal} unreferenced internal C-ABI exports pruned)")
+                } else {
+                    String::new()
+                }
             );
         } else {
             eprintln!(
@@ -7430,6 +7538,303 @@ fn rust_referenced_symbols(crates: &std::path::Path) -> std::collections::BTreeS
         }
     }
     out
+}
+
+/// spec 016 FR62: whether `decl` is a module-internal Lean declaration whose C-ABI export in
+/// `exports.rs` can be omitted when nothing outside its own module references its C symbol.
+/// Excludes `._auto` / `._autoParam` (elaborated by name) and `initFn` (module initialization).
+fn is_internal_export_decl(decl: &str) -> bool {
+    decl.starts_with("_private.")
+        || decl.contains("._lam_")
+        || decl.contains(".spec_")
+        || decl.contains("._at_.")
+        || decl.contains("._hyg")
+        || decl.contains("._@.")
+        || decl.contains("._closed_")
+        || decl.contains("._boxed_const_")
+}
+
+/// spec 016 FR62: whether a `ports.txt` entry should emit a C-ABI `port`/`global` export in
+/// `exports.rs`. Public declarations, explicit `@[export]`/`@[extern]`/pending entries, `initFn`,
+/// `._auto*`, `init_schedule` steps, and any internal symbol referenced by Rust crates,
+/// `#[lean_obj::builtin_*]`, `downstream-refs.tsv`, `translate.tsv`, or cross-module `.ir` stay.
+fn should_keep_export(
+    decl: &str,
+    always_keep: bool,
+    c_sym: Option<&str>,
+    sched_syms: &std::collections::HashSet<String>,
+    live_internal_syms: &std::collections::HashSet<String>,
+    live_internal_decls: &std::collections::HashSet<String>,
+) -> bool {
+    if always_keep
+        || !is_internal_export_decl(decl)
+        || decl.contains("initFn")
+        || decl.contains("._auto")
+        || live_internal_decls.contains(decl)
+    {
+        return true;
+    }
+    let Some(sym) = c_sym else {
+        return true;
+    };
+    let base = sym.strip_suffix("___boxed").unwrap_or(sym);
+    sched_syms.contains(sym)
+        || sched_syms.contains(base)
+        || live_internal_syms.contains(sym)
+        || live_internal_syms.contains(base)
+}
+
+/// spec 016 FR62: collect every base C symbol (`___boxed` and `___redArg` stripped) and dotted
+/// Lean declaration name that internal C-ABI exports must preserve across `crates/` (excluding
+/// `src/gen/exports.rs`), `downstream-refs.tsv`, `translate.tsv`, and cross-module `.ir` calls in
+/// `lib_dir`.
+fn collect_live_internal_symbols(
+    crates: &std::path::Path,
+    lib_dir: &std::path::Path,
+    env: &slean_ir::fileenv::FileEnv,
+    downstream: &std::collections::BTreeMap<String, Vec<String>>,
+    translate: &std::collections::BTreeMap<String, Vec<String>>,
+) -> Result<
+    (
+        std::collections::HashSet<String>,
+        std::collections::HashSet<String>,
+    ),
+    String,
+> {
+    use slean_ir::interp::Env as _;
+    use slean_ir::types::{Alt, Decl, Expr, FnBody, Instr, Terminal};
+    let mut live_syms: std::collections::HashSet<String> = Default::default();
+    let mut live_decls: std::collections::HashSet<String> = Default::default();
+    let mut add_sym = |s: &str| {
+        let base = s.strip_suffix("___boxed").unwrap_or(s);
+        live_syms.insert(base.to_string());
+        if let Some(r) = base.strip_suffix("___redArg") {
+            live_syms.insert(r.to_string());
+        }
+    };
+
+    // 1. Downstream (Mathlib + packages) and explicit translate.tsv symbols.
+    for s in downstream
+        .values()
+        .flatten()
+        .chain(translate.values().flatten())
+    {
+        add_sym(s);
+    }
+
+    // 2. All `.rs` files under `crates/` EXCEPT `src/gen/exports.rs`:
+    //    - `"l_..."`, `"lean_..."`, `"lake_..."` C symbol string literals (imports, globals, PAPs,
+    //      constants.rs, derived/, encoders.rs, decoders.rs, lean-calls/, hand code),
+    //    - `::l_...` direct Rust paths (`src/gen/lean_globals.rs`, spec 016 FR59),
+    //    - `"_private...."` Lean name literals (evalConst / registerBuiltin / builtin_*),
+    //    - `decl = "..."` and `value = "..."` attributes in `#[lean_obj::builtin_*]`.
+    let mut files = Vec::new();
+    crate::util::walk(crates, &mut files);
+    for f in files
+        .iter()
+        .filter(|f| f.extension().is_some_and(|e| e == "rs") && !f.ends_with("src/gen/exports.rs"))
+    {
+        let Ok(text) = std::fs::read_to_string(f) else {
+            continue;
+        };
+        for prefix in ["\"l_", "\"lean_", "\"lake_"] {
+            let lead = &prefix[1..];
+            for piece in text.split(prefix).skip(1) {
+                let sym: String = piece
+                    .chars()
+                    .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                    .collect();
+                if !sym.is_empty() && piece[sym.len()..].starts_with('"') {
+                    let full = format!("{lead}{sym}");
+                    add_sym(&full);
+                }
+            }
+        }
+        // spec 016 FR59: `src/gen/lean_globals.rs` (and any direct Rust path) references
+        // `crate::exports::<mod>::l_…` without string quotes.
+        for piece in text.split("::l_").skip(1) {
+            let sym: String = piece
+                .chars()
+                .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                .collect();
+            if !sym.is_empty() {
+                let full = format!("l_{sym}");
+                add_sym(&full);
+            }
+        }
+        for piece in text.split("\"_private.").skip(1) {
+            if let Some(end) = piece.find('"') {
+                let name = format!("_private.{}", &piece[..end]);
+                if !name.contains(char::is_whitespace) {
+                    live_decls.insert(name);
+                }
+            }
+        }
+        for key in ["decl = \"", "value = \""] {
+            for piece in text.split(key).skip(1) {
+                if let Some(end) = piece.find('"') {
+                    let name = &piece[..end];
+                    if !name.is_empty() && !name.contains(char::is_whitespace) {
+                        live_decls.insert(name.to_string());
+                    }
+                }
+            }
+        }
+    }
+
+    // 3. Cross-module `.ir` callees across all modules in `lib_dir` (e.g. `@[inline]` public
+    //    functions inlining a private helper into another module's IR).
+    fn walk_body(
+        b: &FnBody,
+        defined: &std::collections::HashSet<&slean_ir::name::Name>,
+        out: &mut Vec<slean_ir::name::Name>,
+    ) {
+        for i in &b.instrs {
+            match i {
+                Instr::Vdecl(_, _, Expr::Fap(f, _) | Expr::Pap(f, _)) => {
+                    if !defined.contains(f) {
+                        out.push(f.clone());
+                    }
+                }
+                Instr::Jdecl(_, _, jb) => walk_body(jb, defined, out),
+                _ => {}
+            }
+        }
+        if let Terminal::Case { alts, .. } = &b.term {
+            for a in alts {
+                match a {
+                    Alt::Ctor(_, b) | Alt::Default(b) => walk_body(b, defined, out),
+                }
+            }
+        }
+    }
+    let jobs = std::thread::available_parallelism()
+        .map(|n| n.get().min(16))
+        .unwrap_or(8);
+    let per_file = crate::port_sigs::for_each_ir(lib_dir, jobs, |decls| {
+        let defined: std::collections::HashSet<&slean_ir::name::Name> =
+            decls.iter().map(|d| d.name()).collect();
+        let mut ext = Vec::new();
+        for d in decls {
+            if let Decl::Fdecl { body, .. } = d {
+                walk_body(body, &defined, &mut ext);
+            }
+        }
+        ext
+    })?;
+    for names in per_file {
+        for n in names {
+            let s = env.export_name(&n).unwrap_or_else(|| env.symbol_stem(&n));
+            add_sym(&s);
+        }
+    }
+
+    Ok((live_syms, live_decls))
+}
+
+#[cfg(test)]
+mod fr62_tests {
+    use super::{is_internal_export_decl, should_keep_export};
+    use std::collections::HashSet;
+
+    /// spec 016 FR62: unreferenced internal C-ABI exports are pruned while public declarations,
+    /// `initFn`, `._auto*`, explicit `@[export]`, `init_schedule` steps, `#[lean_obj::builtin_*]`
+    /// decls, and referenced internal symbols stay exported.
+    #[test]
+    fn unreferenced_internal_exports_are_pruned_safely() {
+        let sched: HashSet<String> = ["l___private_M_0__M_step".into()].into();
+        let live_syms: HashSet<String> = ["l___private_M_0__M_used".into()].into();
+        let live_decls: HashSet<String> = ["_private.M.0.M.builtinElab".into()].into();
+        assert!(!is_internal_export_decl("Lean.Expr.app"));
+        assert!(is_internal_export_decl("_private.M.0.M.helper"));
+        assert!(is_internal_export_decl("Lean.M.f._lam_0"));
+        assert!(is_internal_export_decl("Lean.M.f.spec_0"));
+        assert!(is_internal_export_decl("Lean.M.f._@.M.123._hyg.4"));
+
+        // Public, initFn, _auto, always_keep (@[export]/@[extern]/pending), scheduled, builtin decl, and live stay.
+        assert!(should_keep_export(
+            "Lean.Expr.app",
+            false,
+            Some("l_Lean_Expr_app"),
+            &sched,
+            &live_syms,
+            &live_decls
+        ));
+        assert!(should_keep_export(
+            "_private.M.0.M.initFn",
+            false,
+            Some("l___private_M_0__M_initFn"),
+            &sched,
+            &live_syms,
+            &live_decls
+        ));
+        assert!(should_keep_export(
+            "_private.M.0.M.f._auto_1",
+            false,
+            Some("l___private_M_0__M_f___auto__1"),
+            &sched,
+            &live_syms,
+            &live_decls
+        ));
+        assert!(should_keep_export(
+            "_private.M.0.M.fmt",
+            true,
+            Some("lean_ir_format_fn_body_head"),
+            &sched,
+            &live_syms,
+            &live_decls
+        ));
+        assert!(should_keep_export(
+            "_private.M.0.M.step",
+            false,
+            Some("l___private_M_0__M_step"),
+            &sched,
+            &live_syms,
+            &live_decls
+        ));
+        assert!(should_keep_export(
+            "_private.M.0.M.used",
+            false,
+            Some("l___private_M_0__M_used___boxed"),
+            &sched,
+            &live_syms,
+            &live_decls
+        ));
+        assert!(should_keep_export(
+            "_private.M.0.M.builtinElab",
+            false,
+            Some("l___private_M_0__M_builtinElab"),
+            &sched,
+            &live_syms,
+            &live_decls
+        ));
+
+        // Unreferenced internal helpers, lambdas, specializations, and hygienic decls are pruned.
+        assert!(!should_keep_export(
+            "_private.M.0.M.dead",
+            false,
+            Some("l___private_M_0__M_dead"),
+            &sched,
+            &live_syms,
+            &live_decls
+        ));
+        assert!(!should_keep_export(
+            "Lean.M.f._lam_0",
+            false,
+            Some("l_Lean_M_f___lam__0"),
+            &sched,
+            &live_syms,
+            &live_decls
+        ));
+        assert!(!should_keep_export(
+            "Lean.M.f.spec_0",
+            false,
+            Some("l_Lean_M_f_spec__0"),
+            &sched,
+            &live_syms,
+            &live_decls
+        ));
+    }
 }
 
 /// spec 016 FR60: the Lean types the workspace names, from which `abi-gen --safe` prunes the
