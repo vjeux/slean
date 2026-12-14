@@ -5,10 +5,13 @@
 
 use lean_obj::{LArray, LString, LeanLazy, Nat, Value};
 use lean_types::init::prelude::{
-    BEq, BEqApi, BitVec, BitVecApi, Fin, FinApi, Hashable, HashableApi, Inhabited, InhabitedApi,
-    MacroScopesView, MacroScopesViewApi, Name, NameApi, NameView, PosRaw, PosRawApi, SourceInfo,
-    SourceInfoApi, SourceInfoView, SubstringRaw, SubstringRawApi, Syntax, SyntaxApi, SyntaxView,
-    TSyntax, TSyntaxApi,
+    ApplicativeApi, BEq, BEqApi, BindApi, BitVec, BitVecApi, Context as MacroContext, ContextApi,
+    Exception as MacroException, ExceptionApi, Fin, FinApi, Hashable, HashableApi, Inhabited,
+    InhabitedApi, MacroScopesView, MacroScopesViewApi, Methods, MethodsApi, Monad, MonadApi,
+    MonadRef, MonadRefApi, Name, NameApi, NameView, PosRaw, PosRawApi, PureApi,
+    Result as EStateResult, ResultApi, SourceInfo, SourceInfoApi, SourceInfoView,
+    State as MacroState, SubstringRaw, SubstringRawApi, Syntax, SyntaxApi, SyntaxView, TSyntax,
+    TSyntaxApi,
 };
 use lean_types::prelude::*;
 use lean_types::{List, ListApi};
@@ -804,4 +807,135 @@ static BYTE_ARRAY_EMPTY: LeanLazy<lean_types::ByteArray> =
 /// `ByteArray.empty`: `ByteArray.emptyWithCapacity 0`.
 pub fn byte_array_empty() -> lean_types::ByteArray {
     BYTE_ARRAY_EMPTY.get().clone()
+}
+
+// ----- Monadic helpers: `withRef`, `MacroM`'s methods -----
+
+/// `bind x k` with a `Monad` instance (its erased type arguments boxed, as compiled code passes
+/// them).
+pub(crate) fn monad_bind(
+    inst: &Monad<lean_obj::Obj>,
+    x: lean_obj::Obj,
+    k: lean_obj::closure::Closure,
+) -> lean_obj::Obj {
+    let bind = inst.to_bind().bind();
+    lean_obj::closure::Closure::cast_ref(bind).apply4(
+        lean_obj::Obj::boxed(0),
+        lean_obj::Obj::boxed(0),
+        x,
+        k.into_obj(),
+    )
+}
+
+/// `pure a` with a `Monad` instance.
+pub(crate) fn monad_pure(inst: &Monad<lean_obj::Obj>, a: lean_obj::Obj) -> lean_obj::Obj {
+    let pure = inst.to_applicative().to_pure().pure();
+    lean_obj::closure::Closure::cast_ref(pure).apply2(lean_obj::Obj::boxed(0), a)
+}
+
+/// `Lean.withRef ref x`: `x` under `ref`, or under the current reference when `ref` has no
+/// position (`replaceRef`).
+pub fn with_ref(
+    inst: Monad<lean_obj::Obj>,
+    inst_ref: MonadRef<lean_obj::Obj>,
+    r: Syntax,
+    x: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let get_ref = inst_ref.get_ref().clone();
+    let caps = vec![inst_ref.into_obj(), r.into_obj(), x];
+    let k = lean_obj::closure::Closure::from_fn_with(caps, 1, |c, mut args| {
+        let old = Syntax::from_obj(args.remove(0));
+        let r = replace_ref(Syntax::cast_ref(&c[1]), &old);
+        let with_ref = MonadRef::<lean_obj::Obj>::cast_ref(&c[0]).with_ref();
+        lean_obj::closure::Closure::cast_ref(with_ref).apply3(
+            lean_obj::Obj::boxed(0),
+            r.into_obj(),
+            c[2].clone(),
+        )
+    });
+    monad_bind(&inst, get_ref, k)
+}
+
+/// `Lean.withRef? ref? x`.
+pub fn with_ref_q(
+    inst: Monad<lean_obj::Obj>,
+    inst_ref: MonadRef<lean_obj::Obj>,
+    r: LOption<Syntax>,
+    x: lean_obj::Obj,
+) -> lean_obj::Obj {
+    match r.get() {
+        Some(r) => with_ref(inst, inst_ref, r.clone(), x),
+        None => x,
+    }
+}
+
+/// The context's methods (`getMethods`: `unsafeCast ctx.methods`).
+fn macro_methods(ctx: &MacroContext) -> &Methods {
+    Methods::cast_ref(ctx.methods())
+}
+
+/// A `MacroM` method's result.
+fn macro_result<T: Value>(o: lean_obj::Obj) -> EStateResult<MacroException, MacroState, T> {
+    EStateResult::from_obj(o)
+}
+
+/// `Lean.Macro.expandMacro? stx`: the methods' `expandMacro?`.
+pub fn macro_expand_macro_q(
+    stx: Syntax,
+    ctx: &MacroContext,
+    s: MacroState,
+) -> EStateResult<MacroException, MacroState, LOption<Syntax>> {
+    let f = macro_methods(ctx).expand_macro_q();
+    macro_result(lean_obj::closure::Closure::cast_ref(f).apply3(
+        stx.into_obj(),
+        ctx.clone().into_obj(),
+        s.into_obj(),
+    ))
+}
+
+/// `Lean.Macro.getCurrNamespace`: the methods' `getCurrNamespace`.
+pub fn macro_get_curr_namespace(
+    ctx: &MacroContext,
+    s: MacroState,
+) -> EStateResult<MacroException, MacroState, Name> {
+    let f = macro_methods(ctx).get_curr_namespace();
+    macro_result(
+        lean_obj::closure::Closure::cast_ref(f).apply2(ctx.clone().into_obj(), s.into_obj()),
+    )
+}
+
+/// `Lean.Macro.hasDecl declName`: the methods' `hasDecl`.
+pub fn macro_has_decl(
+    decl_name: Name,
+    ctx: &MacroContext,
+    s: MacroState,
+) -> EStateResult<MacroException, MacroState, lean_types::Boxed<bool>> {
+    let f = macro_methods(ctx).has_decl();
+    macro_result(lean_obj::closure::Closure::cast_ref(f).apply3(
+        decl_name.into_obj(),
+        ctx.clone().into_obj(),
+        s.into_obj(),
+    ))
+}
+
+/// `Lean.Macro.resolveGlobalName n`: the methods' `resolveGlobalName`.
+pub fn macro_resolve_global_name(
+    n: Name,
+    ctx: &MacroContext,
+    s: MacroState,
+) -> EStateResult<MacroException, MacroState, List<lean_types::Prod<Name, List<LString>>>> {
+    let f = macro_methods(ctx).resolve_global_name();
+    macro_result(lean_obj::closure::Closure::cast_ref(f).apply3(
+        n.into_obj(),
+        ctx.clone().into_obj(),
+        s.into_obj(),
+    ))
+}
+
+/// `Lean.Macro.throwUnsupported`: `throw Exception.unsupportedSyntax`.
+pub fn macro_throw_unsupported(
+    _ctx: &MacroContext,
+    s: MacroState,
+) -> EStateResult<MacroException, MacroState, lean_obj::Obj> {
+    EStateResult::error(MacroException::unsupported_syntax(), s)
 }

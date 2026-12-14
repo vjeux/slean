@@ -1286,3 +1286,193 @@ fn meta_types_defaults_match_lean() {
         ]
     );
 }
+
+// ----- withRef, mkFreshId, MacroM's methods -----
+
+/// A state monad: `m α = σ → α × σ`.
+fn state_monad() -> Monad<lean_obj::Obj> {
+    let pure = Closure::from_fn(2, |mut a| {
+        let v = a.remove(1);
+        Closure::from_fn_with(vec![v], 1, |c, mut s| {
+            Prod::<lean_obj::Obj, lean_obj::Obj>::new(c[0].clone(), s.remove(0)).into_obj()
+        })
+        .into_obj()
+    });
+    let bind = Closure::from_fn(4, |mut a| {
+        let k = a.remove(3);
+        let x = a.remove(2);
+        Closure::from_fn_with(vec![x, k], 1, |c, mut s| {
+            let r = Prod::<lean_obj::Obj, lean_obj::Obj>::from_obj(
+                Closure::cast_ref(&c[0]).apply1(s.remove(0)),
+            );
+            let next = Closure::cast_ref(&c[1]).apply1(r.fst().clone());
+            Closure::cast_ref(&next).apply1(r.snd().clone())
+        })
+        .into_obj()
+    });
+    let unused = || Closure::from_fn(1, |_| panic!("not used")).into_obj();
+    Monad::mk(
+        Applicative::mk(
+            Functor::mk(unused(), unused()),
+            Pure::mk(pure.into_obj()),
+            Seq::mk(unused()),
+            SeqLeft::mk(unused()),
+            SeqRight::mk(unused()),
+        ),
+        Bind::mk(bind.into_obj()),
+    )
+}
+
+/// spec 002 FR29: `mkFreshId` returns the generator's current name and stores the next one;
+/// `withRef` hands `MonadRef.withRef` its reference, or the current one when the reference has
+/// no position; `withRef?` without a reference runs the action as it is.
+#[test]
+fn fresh_ids_and_refs_match_lean() {
+    use lean_types::init::meta::defs::{MonadNameGenerator, MonadNameGeneratorApi};
+    use lean_types::init::meta_types::{NameGenerator, NameGeneratorApi};
+    use lean_types::init::prelude::{MonadRef, MonadRefApi};
+    let m = state_monad();
+    let get = Closure::from_fn(1, |mut s| {
+        let s = s.remove(0);
+        Prod::<lean_obj::Obj, lean_obj::Obj>::new(s.clone(), s).into_obj()
+    });
+    let set = Closure::from_fn(1, |mut a| {
+        let g = a.remove(0);
+        Closure::from_fn_with(vec![g], 1, |c, _| {
+            Prod::<lean_obj::Obj, lean_obj::Obj>::new(lean_obj::Obj::boxed(0), c[0].clone())
+                .into_obj()
+        })
+        .into_obj()
+    });
+    let gen_inst = MonadNameGenerator::<lean_obj::Obj>::mk(get.into_obj(), set.into_obj());
+    let action = d::mk_fresh_id(m.clone(), gen_inst);
+    let g0 = NameGenerator::mk(name(&["_uniq"]), Nat::small(1));
+    let r = Prod::<lean_obj::Obj, lean_obj::Obj>::from_obj(
+        Closure::cast_ref(&action).apply1(g0.into_obj()),
+    );
+    assert_eq!(show(Name::cast_ref(r.fst())), "_uniq.1");
+    assert_eq!(NameGenerator::cast_ref(r.snd()).idx().to_string(), "2");
+
+    // MonadRef over the state monad (the state is the current reference): `withRef r x` runs
+    // `x` with `r` as the state, and `x` returns the state.
+    let get_ref = Closure::from_fn(1, |mut s| {
+        let s = s.remove(0);
+        Prod::<lean_obj::Obj, lean_obj::Obj>::new(s.clone(), s).into_obj()
+    });
+    let with_ref = Closure::from_fn(3, |mut a| {
+        let x = a.remove(2);
+        let r = a.remove(1);
+        Closure::from_fn_with(vec![x, r], 1, |c, mut s| {
+            let old = s.remove(0);
+            let out = Prod::<lean_obj::Obj, lean_obj::Obj>::from_obj(
+                Closure::cast_ref(&c[0]).apply1(c[1].clone()),
+            );
+            Prod::<lean_obj::Obj, lean_obj::Obj>::new(out.fst().clone(), old).into_obj()
+        })
+        .into_obj()
+    });
+    let ref_inst = MonadRef::<lean_obj::Obj>::mk(get_ref.into_obj(), with_ref.into_obj());
+    let read_state = Closure::from_fn(1, |mut s| {
+        let s = s.remove(0);
+        Prod::<lean_obj::Obj, lean_obj::Obj>::new(s.clone(), s).into_obj()
+    })
+    .into_obj();
+    let pos = |i: usize| lean_types::init::prelude::PosRaw::mk(Nat::small(i));
+    let positioned = Syntax::atom(SourceInfo::synthetic(pos(1), pos(2), false), s("new"));
+    let unpositioned = p::mk_atom(s("plain"));
+    let old = p::mk_atom(s("old"));
+    let run_with = |r: Syntax| {
+        let act = p::with_ref(m.clone(), ref_inst.clone(), r, read_state.clone());
+        let out = Prod::<lean_obj::Obj, lean_obj::Obj>::from_obj(
+            Closure::cast_ref(&act).apply1(old.clone().into_obj()),
+        );
+        d::syntax_is_id_or_atom_q(Syntax::from_obj(out.fst().clone()))
+            .get()
+            .map(|v| v.as_str().to_string())
+    };
+    assert_eq!(run_with(positioned).as_deref(), Some("new"));
+    assert_eq!(run_with(unpositioned).as_deref(), Some("old"));
+    let same = p::with_ref_q(m, ref_inst, lean_types::Option::none(), read_state.clone());
+    assert!(same.ptr_eq(&read_state));
+}
+
+/// spec 002 FR29: `MacroM`'s `getCurrNamespace`, `hasDecl`, `expandMacro?` and
+/// `resolveGlobalName` call the context's methods with the context and state;
+/// `throwUnsupported` throws `unsupportedSyntax`.
+#[test]
+fn macro_methods_are_the_contexts() {
+    use lean_types::init::prelude::{
+        Context, ContextApi, Exception, Methods, MethodsApi, Result as Res, ResultApi, State,
+        StateApi,
+    };
+    let ok = |v: lean_obj::Obj, s: lean_obj::Obj| {
+        Res::<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>::ok(v, s).into_obj()
+    };
+    let methods = Methods::mk(
+        Closure::from_fn(3, move |mut a| {
+            let s = a.remove(2);
+            let stx = a.remove(0);
+            ok(lean_types::Option::some(stx).into_obj(), s)
+        })
+        .into_obj(),
+        Closure::from_fn(2, move |mut a| {
+            ok(name(&["Cur", "Ns"]).into_obj(), a.remove(1))
+        })
+        .into_obj(),
+        Closure::from_fn(3, move |mut a| {
+            let s = a.remove(2);
+            let n = Name::from_obj(a.remove(0));
+            ok(Boxed::new(show(&n) == "Nat.add").into_obj(), s)
+        })
+        .into_obj(),
+        Closure::from_fn(3, |_| panic!("resolveNamespace is not called")).into_obj(),
+        Closure::from_fn(3, move |mut a| {
+            let s = a.remove(2);
+            let n = Name::from_obj(a.remove(0));
+            let alt = Prod::<lean_obj::Obj, lean_obj::Obj>::new(
+                n.into_obj(),
+                List::<lean_obj::Obj>::nil().into_obj(),
+            );
+            ok(List::from_vec(vec![alt.into_obj()]).into_obj(), s)
+        })
+        .into_obj(),
+    );
+    let ctx = Context::mk(
+        methods.into_obj(),
+        name(&["M"]),
+        Nat::small(0),
+        Nat::small(0),
+        Nat::small(512),
+        Syntax::missing(),
+    );
+    let st = State::mk(Nat::small(7), List::nil(), List::nil());
+    let value = |r: lean_obj::Obj| -> lean_obj::Obj {
+        let c = r.ctor().expect("a result");
+        assert_eq!(c.tag(), 0, "ok");
+        c.field(0).clone()
+    };
+    let ns = p::macro_get_curr_namespace(&ctx, st.clone());
+    assert_eq!(show(Name::cast_ref(&value(ns.into_obj()))), "Cur.Ns");
+    let has = p::macro_has_decl(name(&["Nat", "add"]), &ctx, st.clone());
+    assert_eq!(value(has.into_obj()).unbox(), Some(1));
+    let exp = p::macro_expand_macro_q(p::mk_atom(s("x")), &ctx, st.clone());
+    assert!(
+        lean_types::Option::<Syntax>::from_obj(value(exp.into_obj()))
+            .get()
+            .is_some()
+    );
+    let res = p::macro_resolve_global_name(name(&["f"]), &ctx, st.clone());
+    assert_eq!(
+        List::<lean_obj::Obj>::from_obj(value(res.into_obj())).len(),
+        1
+    );
+    let thrown = p::macro_throw_unsupported(&ctx, st).into_obj();
+    let c = thrown.ctor().expect("a result");
+    assert_eq!(c.tag(), 1, "error");
+    let e = Exception::cast_ref(c.field(0));
+    assert_eq!(
+        e.obj().ctor().map_or(Some(1), |_| None),
+        Some(1),
+        "unsupportedSyntax is a scalar"
+    );
+}
