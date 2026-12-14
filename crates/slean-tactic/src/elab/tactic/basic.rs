@@ -231,7 +231,31 @@ pub fn with_main_context<R>(
 
 /// `evalTactic stx` (the compiled original).
 pub fn eval_tactic(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
-    eval_tactic_impl(t, &stx)
+    // spec 036 FR4: v4.37 reworked `evalTactic`'s deprecated-syntax checks (`withDeprecatedSyntaxCheck`,
+    // `throwNotAccepted`); it is held there, so Rust callers reach its compiled original.
+    slean_version::if_else_ge_4_37!({
+        lean_calls::lean::elab::tactic::basic::eval_tactic(t, stx).map(drop) // lean-calls: spec 036 FR4 (v4.37 held)
+    } else {
+        eval_tactic_impl(t, &stx)
+    })
+}
+
+/// `Term.withoutCheckDeprecated x` at `TacticM`: up to v4.36 the term context's
+/// `checkDeprecated := false`; v4.37 moved the switch to Core's context (`checkDeprecated := .none`).
+pub(crate) fn without_check_deprecated_tactic<R>(
+    t: &mut TacticM<'_>,
+    x: impl FnOnce(&mut TacticM<'_>) -> R,
+) -> R {
+    slean_version::if_else_ge_4_37!({{
+        use lean_types::lean::core_m::ContextApi as _;
+        let ctx = core(t)
+            .ctx()
+            .clone()
+            .with_check_deprecated(lean_types::lean::core_m::DeprecationCheck::None);
+        with_core_ctx(t, &ctx, x)
+    }} else {{
+        with_term_ctx(t, |ctx| ctx.with_check_deprecated(false), x)
+    }})
 }
 
 /// `evalTacticAt tac mvarId`: the goals `tac` leaves on `mvarId`; the goal list is restored.
@@ -714,6 +738,7 @@ pub fn eval_tactic_impl(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 }
 
 fn eval_tactic_body(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    #[allow(unused_imports)]
     use lean_types::lean::elab::term::term_elab_m::ContextApi;
     match stx.view() {
         SyntaxView::Node { kind, args, .. } => {
@@ -737,25 +762,29 @@ fn eval_tactic_body(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                 slean_core::rt::trace::default_trace_result,
                 move |_, _| Ok(slean_data::vocab::message_format::of_syntax(stx_msg)),
                 |t| {
-                    let term_ctx = t.inner().ctx().clone();
-                    // v4.33 checks deprecated syntax unconditionally (spec 036).
-                    if slean_version::if_else_ge_4_34!({ term_ctx.check_deprecated() } else { true })
-                    {
-                        let env = meta(t).env();
-                        slean_elab::deprecated_syntax::check_deprecated_syntax_with(
-                            env,
-                            &stx,
-                            term_ctx.macro_stack(),
-                            |r, msg| {
-                                log_lint_if(
-                                    t,
-                                    slean_elab::lean_globals::lean::elab::deprecated_syntax::SYNTAX
-                                        .get(),
-                                    r,
-                                    msg,
-                                )
-                            },
-                        )?;
+                    // v4.37 checks deprecated syntax elsewhere (`withDeprecatedSyntaxCheck`), and
+                    // its `evalTactic` runs compiled (see `eval_tactic`).
+                    slean_version::if_lt_4_37! {
+                        let term_ctx = t.inner().ctx().clone();
+                        // v4.33 checks deprecated syntax unconditionally (spec 036).
+                        if slean_version::if_else_ge_4_34!({ term_ctx.check_deprecated() } else { true })
+                        {
+                            let env = meta(t).env();
+                            slean_elab::deprecated_syntax::check_deprecated_syntax_with(
+                                env,
+                                &stx,
+                                term_ctx.macro_stack(),
+                                |r, msg| {
+                                    log_lint_if(
+                                        t,
+                                        slean_elab::lean_globals::lean::elab::deprecated_syntax::SYNTAX
+                                            .get(),
+                                        r,
+                                        msg,
+                                    )
+                                },
+                            )?;
+                        }
                     }
                     let env = meta(t).env();
                     let eval_fns = slean_env::keyed_decls_attribute::get_entries(
@@ -782,18 +811,21 @@ fn eval_tactic_body(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                         );
                     }
                     let s = t.save_state()?;
-                    // v4.33-v4.35 do not turn the check off under a deprecated tactic (spec 036).
-                    let deprecated = slean_version::if_else_ge_4_36!({
-                        slean_elab::deprecated_syntax::is_deprecated_syntax(meta(t).env(), &kind)
-                    } else {
+                    // v4.33-v4.35 do not turn the check off under a deprecated tactic; v4.37
+                    // runs `evalTactic` compiled (spec 036).
+                    let deprecated = slean_version::if_else_ge_4_37!({
                         false
+                    } else {
+                        slean_version::if_else_ge_4_36!({
+                            slean_elab::deprecated_syntax::is_deprecated_syntax(meta(t).env(), &kind)
+                        } else {
+                            false
+                        })
                     });
                     if deprecated {
-                        with_term_ctx(
-                            t,
-                            |ctx| ctx.with_check_deprecated(false),
-                            |t| expand_eval_entry(t, stx, s, macros, eval_fns),
-                        )
+                        without_check_deprecated_tactic(t, |t| {
+                            expand_eval_entry(t, stx, s, macros, eval_fns)
+                        })
                     } else {
                         expand_eval_entry(t, stx, s, macros, eval_fns)
                     }

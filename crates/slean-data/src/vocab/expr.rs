@@ -83,10 +83,16 @@ pub fn is_strict_implicit(bi: BinderInfo) -> bool {
 
 // ----- Expr.Data -----
 
-/// `Expr.Data.hash`.
-pub fn data_hash(c: u64) -> u64 {
-    c as u32 as u64
-}
+/// `Expr.Data.hash` (`UInt32` from v4.37, `UInt64` up to v4.36, spec 036 FR3).
+slean_version::if_else_ge_4_37!({
+    pub fn data_hash(c: u64) -> u32 {
+        c as u32
+    }
+} else {
+    pub fn data_hash(c: u64) -> u64 {
+        c as u32 as u64
+    }
+});
 /// `Expr.Data.approxDepth`.
 pub fn data_approx_depth(c: u64) -> u8 {
     ((c >> 32) & 255) as u8
@@ -1254,9 +1260,9 @@ pub fn inst_singleton_fvar_id_fvar_id_set_lam_0(id: lean_obj::Obj) -> lean_obj::
 }
 
 /// `Expr.appFnCleanup e h`: the function of an application, without annotations.
-pub fn app_fn_cleanup(e: Expr) -> Expr {
+pub fn app_fn_cleanup(e: impl std::borrow::Borrow<Expr>) -> Expr {
     // `h : e.isApp`: an application (tag 5), its function in field 0
-    let o = e.as_obj();
+    let o = e.borrow().as_obj();
     assert_eq!(o.tag(), Some(5), "appFnCleanup of a non-application");
     let f = o.ctor().expect("an application").field(0);
     super::expr2::cleanup_annotations(Expr::cast_ref(f).clone())

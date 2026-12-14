@@ -644,27 +644,47 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         return Ok(());
     }
     // --init-interp: the modules whose init_steps compute constants with the interpreter.
+    // `--lean-version M` reads that minor's generated exports (target/lean-abi/<minor>/exports, as
+    // `xtask slean --lean-version M` links them) instead of the default minor's src/gen ones.
     if args.iter().any(|a| a == "--init-interp") {
-        let mut per: BTreeMap<(String, String), usize> = BTreeMap::new();
+        let minor = args
+            .iter()
+            .position(|a| a == "--lean-version")
+            .and_then(|i| args.get(i + 1))
+            .map(|v| slean_version::LeanMinor::parse(v))
+            .transpose()?
+            .filter(|m| !m.is_default());
+        let mut per: BTreeMap<(String, String), (usize, Vec<String>)> = BTreeMap::new();
         if let Ok(dirs) = std::fs::read_dir(root.join("crates")) {
             for d in dirs.flatten() {
-                if let Ok(t) = std::fs::read_to_string(d.path().join("src/gen/exports.rs")) {
-                    for (m, _) in interpreted_constants(&t) {
-                        *per.entry((crate::porting::owner(&m).to_string(), m))
-                            .or_default() += 1;
+                let path = match minor {
+                    Some(m) => root
+                        .join("target/lean-abi")
+                        .join(m.minor_str())
+                        .join("exports")
+                        .join(format!("{}.rs", d.file_name().to_string_lossy())),
+                    None => d.path().join("src/gen/exports.rs"),
+                };
+                if let Ok(t) = std::fs::read_to_string(path) {
+                    for (m, s) in interpreted_constants(&t) {
+                        let e = per
+                            .entry((crate::porting::owner(&m).to_string(), m))
+                            .or_default();
+                        e.0 += 1;
+                        e.1.push(s);
                     }
                 }
             }
         }
-        let total: usize = per.values().sum();
+        let total: usize = per.values().map(|v| v.0).sum();
         println!(
-            "Modules whose init! computes constants with the interpreter at {head} (spec 016 FR22; ~0.6 s each at startup): {} modules, {total} constants\n\n| owner | module | interpreted constants |\n|---|---|--:|",
+            "Modules whose init! computes constants with the interpreter at {head} (spec 016 FR22; ~0.6 s each at startup): {} modules, {total} constants\n\n| owner | module | interpreted constants | symbols |\n|---|---|--:|---|",
             per.len()
         );
         let mut rows: Vec<_> = per.into_iter().collect();
-        rows.sort_by(|a, b| a.0.0.cmp(&b.0.0).then(b.1.cmp(&a.1)));
-        for ((o, m), n) in rows {
-            println!("| {o} | {m} | {n} |");
+        rows.sort_by(|a, b| a.0.0.cmp(&b.0.0).then(b.1.0.cmp(&a.1.0)));
+        for ((o, m), (n, syms)) in rows {
+            println!("| {o} | {m} | {n} | {} |", syms.join(", "));
         }
         return Ok(());
     }

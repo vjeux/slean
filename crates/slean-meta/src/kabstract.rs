@@ -4,14 +4,23 @@
 
 #![forbid(unsafe_code)]
 
-use crate::basic::{MetaM, MetaOps};
+use crate::basic::MetaM;
 use crate::imports::MetaResult;
-use lean_obj::{LArray, Nat};
-use lean_types::expr_data::ExprDataApi as _;
-use lean_types::init::meta_types::{Occurrences, OccurrencesView};
-use lean_types::lean::head_index::HeadIndex;
+slean_version::if_ge_4_37! {
+    use lean_calls::lean as lc;
+}
+use lean_types::init::meta_types::Occurrences;
+slean_version::if_lt_4_37! {
+    // Used up to v4.36 only (the ports below are held on v4.37).
+    use crate::basic::MetaOps;
+    use lean_obj::{LArray, Nat};
+    use lean_types::expr_data::ExprDataApi as _;
+    use lean_types::init::meta_types::OccurrencesView;
+    use lean_types::lean::head_index::HeadIndex;
+}
 use slean_core::rt::views::*;
 
+slean_version::if_lt_4_37! {
 /// `occs.contains i`.
 fn occs_contains(occs: &Occurrences, i: usize) -> bool {
     match occs.view() {
@@ -21,7 +30,9 @@ fn occs_contains(occs: &Occurrences, i: usize) -> bool {
         _ => unreachable!("Occurrences has three constructors"),
     }
 }
+}
 
+slean_version::if_lt_4_37! {
 struct Abstracter<'a> {
     p: &'a Expr,
     p_head_idx: HeadIndex,
@@ -30,7 +41,9 @@ struct Abstracter<'a> {
     /// The `StateRefT Nat`: the next occurrence's index (from 1).
     next: usize,
 }
+}
 
+slean_version::if_lt_4_37! {
 impl Abstracter<'_> {
     fn visit_children(&mut self, m: &mut MetaM<'_>, e: &Expr, offset: u32) -> MetaResult<Expr> {
         Ok(match e.view() {
@@ -101,9 +114,14 @@ impl Abstracter<'_> {
         }
     }
 }
+}
 
 /// `kabstract e p occs`.
 pub fn kabstract(m: &mut MetaM<'_>, e: &Expr, p: &Expr, occs: &Occurrences) -> MetaResult<Expr> {
+    // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
+    slean_version::if_else_ge_4_37!({
+        lc::meta::k_abstract::kabstract(m, e.clone(), p.clone(), occs.clone()) // lean-calls: spec 036 FR4 (v4.37 held)
+    } else {{
     let e = m.instantiate_mvars(e.clone());
     if p.is_fvar() && matches!(occs.view(), OccurrencesView::All) {
         return Ok(slean_leanobj::abstract_::abstract_(
@@ -119,6 +137,7 @@ pub fn kabstract(m: &mut MetaM<'_>, e: &Expr, p: &Expr, occs: &Occurrences) -> M
         next: 1,
     };
     a.visit(m, &e, 0)
+    }})
 }
 
 /// The compiled entries.

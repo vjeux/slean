@@ -83,7 +83,10 @@ pub fn with_rec_funs_as_axioms<R>(
     slean_meta::imports::meta_modify_env(m, |_| unlocked);
     let r = (|| -> Res<R> {
         for p in pre_defs {
-            lean_calls::lean::elab::pre_definition::basic::add_as_axiom(m, p)?;
+            lean_calls::lean::elab::pre_definition::basic::add_as_axiom(
+                m,
+                slean_version::if_else_ge_4_37!({ (*p).clone() } else { p }),
+            )?;
         }
         k(m)
     })();
@@ -138,8 +141,17 @@ fn pre_def_bang(pre_defs: &[PreDefinition], i: usize) -> PreDefinition {
     }
 }
 
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `elimMutualRecursion preDefs fixedParamPerms xs recArgInfos` (private): v4.37's compiled
+        /// original (its port is held there).
+        fn elim_mutual_recursion_v437(m: &mut MetaM<'_>, pre_defs0: LArray<PreDefinition>, fixed_param_perms1: FixedParamPerms, xs2: LArray<Expr>, rec_arg_infos3: LArray<RecArgInfo>) -> core::result::Result<LArray<PreDefinition>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_PreDefinition_Structural_Main_0__Lean_Elab_Structural_elimMutualRecursion"(pre_defs0, fixed_param_perms1, xs2, rec_arg_infos3, m..4);
+    }
+}
+
 /// `elimMutualRecursion preDefs fixedParamPerms xs recArgInfos`: the functions' new, non
 /// recursive values.
+#[allow(unreachable_code)]
 pub fn elim_mutual_recursion(
     m: &mut MetaM<'_>,
     pre_defs: &[PreDefinition],
@@ -147,6 +159,18 @@ pub fn elim_mutual_recursion(
     xs: &[Expr],
     rec_arg_infos: &[RecArgInfo],
 ) -> Res<Vec<PreDefinition>> {
+    // spec 036 FR4: `elimMutualRecursion` is held on v4.37 (its source changed): Rust callers reach
+    // the compiled original.
+    slean_version::if_ge_4_37! {
+        return elim_mutual_recursion_v437(
+            m,
+            LArray::from_vec(pre_defs.to_vec()),
+            fixed_param_perms.clone(),
+            LArray::from_vec(xs.to_vec()),
+            LArray::from_vec(rec_arg_infos.to_vec()),
+        )
+        .map(|a| a.iter().cloned().collect());
+    }
     let xs_arr = LArray::from_vec(xs.to_vec());
     let mut values = Vec::with_capacity(pre_defs.len());
     for (i, p) in pre_defs.iter().enumerate() {
@@ -746,6 +770,32 @@ pub fn structural_recursion(
     pre_defs: &[PreDefinition],
     term_measure_qs: &[lean_types::Option<TerminationMeasure>],
 ) -> Res<()> {
+    // spec 036 FR4: `structuralRecursion` is held on v4.37 (its smart unfolding takes every
+    // function's argument position there): Rust callers reach the compiled original.
+    slean_version::if_ge_4_37! {
+        return lean_calls::lean::elab::pre_definition::structural::main::structural_recursion( // lean-calls: spec 036 FR4 (v4.37 held)
+            m,
+            doc_ctx.clone(),
+            LArray::from_vec(pre_defs.to_vec()),
+            LArray::from_vec(term_measure_qs.to_vec()),
+        )
+        .map(drop);
+    }
+    #[allow(unreachable_code)]
+    structural_recursion_v436(m, doc_ctx, pre_defs, term_measure_qs)
+}
+
+/// `structuralRecursion` as v4.36 has it.
+#[allow(dead_code)]
+fn structural_recursion_v436(
+    m: &mut lean_types::monad::TermM<'_>,
+    doc_ctx: &lean_types::Prod<
+        lean_types::lean::local_context::LocalContext,
+        LArray<lean_types::lean::metavar_context::LocalInstance>,
+    >,
+    pre_defs: &[PreDefinition],
+    term_measure_qs: &[lean_types::Option<TerminationMeasure>],
+) -> Res<()> {
     use lean_calls::lean::elab::pre_definition::basic as pb;
     let names: Vec<Name> = pre_defs.iter().map(|p| p.decl_name().clone()).collect();
     let names_list = names.iter().rev().fold(lean_types::List::nil(), |l, n| {
@@ -816,12 +866,14 @@ pub fn structural_recursion(
                 &fpp,
             )?;
         }
-        crate::elab::pre_definition::structural::smart_unfolding::add_smart_unfolding_def(
-            m,
-            doc_ctx.clone(),
-            pre_def,
-            rec_arg_pos.clone(),
-        )?;
+        slean_version::if_lt_4_37! {
+            crate::elab::pre_definition::structural::smart_unfolding::add_smart_unfolding_def(
+                m,
+                doc_ctx.clone(),
+                pre_def,
+                rec_arg_pos.clone(),
+            )?;
+        }
     }
     for p in &erased {
         slean_meta::eqns::exports::save_eqn_affecting_options(

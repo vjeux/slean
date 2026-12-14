@@ -401,7 +401,7 @@ fn loop_body(m: &mut StructInstM<'_>) -> Result<Expr> {
                 ),
                 has_type,
             );
-            return lean_calls::lean::elab::term::term_elab_m::term_throw_error(m.inner_mut(), msg)
+            return crate::term::term_elab_m::throw_error_spec(m.inner_mut(), msg)
                 .map(|_| unreachable!("throwError returns no value"));
         }
         add_struct_field_aux(m, field_name, field_value)?;
@@ -1365,12 +1365,34 @@ pub fn get_field_default_value_q(
 
 /// `elabStructInstView s structName structType?`: the structure instance elaborated by `main` in
 /// `StructInstM`, over the constructor header and the expanded fields.
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        fn elab_struct_inst_view_v437(
+            m: &mut lean_types::monad::TermM<'_>,
+            s: lean_types::lean::elab::struct_inst::StructInstView,
+            struct_name: Name,
+            struct_type_q: LOption<Expr>,
+        ) -> Result<Expr> =
+            "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_elabStructInstView"(
+                s,
+                struct_name,
+                struct_type_q,
+                m..6
+            );
+    }
+}
+
 pub fn elab_struct_inst_view(
     m: &mut lean_types::monad::TermM<'_>,
     s: lean_types::lean::elab::struct_inst::StructInstView,
     struct_name: Name,
     struct_type_q: LOption<Expr>,
 ) -> Result<Expr> {
+    // spec 036 FR4: v4.37 checks deprecated structure fields in `elabStructInstView` (held there):
+    // Rust callers reach its compiled original.
+    slean_version::if_ge_4_37! {
+        return elab_struct_inst_view_v437(m, s, struct_name, struct_type_q);
+    }
     use lean_obj::monad::MonadHandle as _;
     use lean_types::lean::core_m::StateApi as _;
     use lean_types::lean::declaration::{ConstantValApi as _, ConstructorValApi as _};

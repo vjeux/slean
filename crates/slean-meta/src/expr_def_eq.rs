@@ -8,9 +8,11 @@ use crate::imports::{self as lean, MetaResult};
 use crate::infer_type::LBool;
 use lean_calls::lean as lc;
 use lean_obj::except::catch_internal_id;
-use lean_types::lean::declaration::{
-    ConstantInfo, ConstantInfoView, ConstructorVal, ReducibilityHints,
-};
+use lean_types::lean::declaration::{ConstantInfo, ConstantInfoView, ReducibilityHints};
+slean_version::if_lt_4_37! {
+    // Used up to v4.36 only (the ports below are held on v4.37).
+    use lean_types::lean::declaration::ConstructorVal;
+}
 use lean_types::lean::exception::Exception;
 use slean_core::m;
 use slean_core::rt::message::{MessageData, indent_expr};
@@ -172,6 +174,7 @@ fn info_name(c: &ConstantInfo) -> Name {
     }
 }
 
+slean_version::if_lt_4_37! {
 fn match_const_ctor(m: &MetaM<'_>, e: &Expr) -> Option<(ConstructorVal, List<Level>)> {
     let ExprView::Const { decl_name, us } = e.view() else {
         return None;
@@ -180,6 +183,7 @@ fn match_const_ctor(m: &MetaM<'_>, e: &Expr) -> Option<(ConstructorVal, List<Lev
         ConstantInfoView::CtorInfo { val } => Some((val.clone(), us.clone())),
         _ => None,
     })
+}
 }
 
 fn nat_usize(n: &Nat) -> usize {
@@ -326,8 +330,22 @@ pub fn is_abstracted_unassigned_mvar(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<
     }
 }
 
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `isDefEqEtaStruct a b` (private): v4.37's compiled original (its port is held there, as
+        /// is `isExprDefEqExpensive`'s).
+        fn is_def_eq_eta_struct_v437(m: &mut lean_types::monad::MetaM<'_>, a0: Expr, b1: Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_isDefEqEtaStruct"(a0, b1, m..4);
+        /// `isExprDefEqExpensive t s` (private).
+        fn is_expr_def_eq_expensive_v437(m: &mut lean_types::monad::MetaM<'_>, t0: Expr, s1: Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_isExprDefEqExpensive"(t0, s1, m..4);
+    }
+}
+
 /// `isDefEqEtaStruct a b`.
 fn is_def_eq_eta_struct(m: &mut MetaM<'_>, a: &Expr, b: &Expr) -> MetaResult<bool> {
+    // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
+    slean_version::if_else_ge_4_37!({
+        is_def_eq_eta_struct_v437(m, a.clone(), b.clone())
+    } else {{
     let Some((ctor_val, us)) = match_const_ctor(m, b.get_app_fn()) else {
         return Ok(false);
     };
@@ -399,6 +417,7 @@ fn is_def_eq_eta_struct(m: &mut MetaM<'_>, a: &Expr, b: &Expr) -> MetaResult<boo
         }
         Ok(true)
     })
+    }})
 }
 
 /// `isDefEqEta a b`.
@@ -3296,6 +3315,10 @@ fn is_def_eq_app_fallback(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult<b
 
 /// `isExprDefEqExpensive t s`.
 fn is_expr_def_eq_expensive(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult<bool> {
+    // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
+    slean_version::if_else_ge_4_37!({
+        is_expr_def_eq_expensive_v437(m, t.clone(), s.clone())
+    } else {{
     let r = is_def_eq_eta(m, t, s)?;
     when_undef_do(m, r, |m| {
         let r = is_def_eq_eta(m, s, t)?;
@@ -3339,14 +3362,17 @@ fn is_expr_def_eq_expensive(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult
             })
         })
     })
+    }})
 }
 
+slean_version::if_lt_4_37! {
 fn lbool_of_u8(b: u8) -> LBool {
     match b {
         0 => LBool::False,
         1 => LBool::True,
         _ => LBool::Undef,
     }
+}
 }
 
 // ---------------------------------------------------------------------------------------------

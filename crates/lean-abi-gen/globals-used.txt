@@ -71,6 +71,7 @@ lean::compiler::mod_pkg_ext::MOD_PKG_EXT
 lean::compiler::never_extract_attr::NEVER_EXTRACT_ATTR
 lean::compiler::noncomputable_attr::NONCOMPUTABLE_EXT
 lean::compiler::options::IN_LEAN_IR
+lean::compiler::options::POSTPONE_COMPILE
 lean::compiler::specialize::NOSPECIALIZE_ATTR
 lean::compiler::specialize::SPECIALIZE_ATTR
 lean::compiler::specialize::WEAK_SPECIALIZE_ATTR
@@ -460,6 +461,7 @@ lean::elab::r#do::basic::INST_INHABITED_MUT_VAR_DEFAULT
 lean::elab::r#do::basic::INST_TO_MESSAGE_DATA_MUT_VAR
 lean::elab::r#do::basic::INTRINSIC
 lean::elab::r#do::infer_control_info::CONTROL_INFO_ELEM_ATTRIBUTE
+lean::elab::r#do::infer_control_info::INST_INHABITED_CONTROL_INFO
 lean::elab::r#do::switch::LEGACY
 lean::elab::r#match::IGNORE_UNUSED_ALTS
 lean::elab::r#match::INST_INHABITED_DISCR
@@ -605,6 +607,7 @@ lean::library_suggestions::sine_qua_non::SINE_QUA_NON_TRIGGERS_REF
 lean::library_suggestions::sine_qua_non::TRIGGER_DENY_LIST_EXT
 lean::library_suggestions::symbol_frequency::IMPORTED_RELEVANT_CONSTANTS_REF
 lean::library_suggestions::symbol_frequency::SYMBOL_FREQUENCY_MAP_REF
+lean::linter::deprecated::DEPRECATED
 lean::linter::deprecated::DEPRECATED_ATTR
 lean::linter::env_linter::basic::ENV_LINTER_EXT
 lean::local_context::EMPTY
@@ -738,6 +741,7 @@ lean::meta::tactic::grind::attr::NORM_EXT
 lean::meta::tactic::grind::e_match_theorem::CODE_ACTION
 lean::meta::tactic::grind::e_match_theorem::INFER_PATTERN
 lean::meta::tactic::grind::e_match_theorem::SYMBOL_PRIO_EXT
+lean::meta::tactic::grind::extension::INST_INHABITED_CASES_TYPES_DEFAULT
 lean::meta::tactic::grind::extension::INST_INHABITED_EXTENSION_STATE
 lean::meta::tactic::grind::extension::INST_INHABITED_EXTENSION_STATE_DEFAULT
 lean::meta::tactic::grind::extension::INST_INHABITED_E_MATCH_THEOREM
@@ -794,9 +798,11 @@ lean::meta::tactic::simp::simproc::SIMPROC_EXTENSION
 lean::meta::tactic::simp::simproc::SIMPROC_EXTENSION_MAP_REF
 lean::meta::tactic::simp::simproc::SIMPROC_S_EVAL_EXTENSION
 lean::meta::tactic::simp::types::INSTANCES
+lean::meta::tactic::simp::types::INST_INHABITED_DIAGNOSTICS_DEFAULT
 lean::meta::tactic::simp::types::INST_INHABITED_SIMPROCS
 lean::meta::tactic::simp::types::INST_INHABITED_SIMPROCS_DEFAULT
 lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
+lean::meta::tactic::simp::types::INST_INHABITED_USED_SIMPS_DEFAULT
 lean::meta::tactic::split::DISCR_GEN_EX_ID
 lean::meta::tactic::symm::SYMM_EXT
 lean::meta::unification_hint::CONFIG
@@ -832,6 +838,7 @@ lean::parser::command::AXIOM
 lean::parser::command::CLASS_INDUCTIVE
 lean::parser::command::CLASS_TK
 lean::parser::command::COINDUCTIVE
+lean::parser::command::COMMAND_SET_OPTION
 lean::parser::command::COMPUTED_FIELD
 lean::parser::command::COMPUTED_FIELDS
 lean::parser::command::CONTRACT_DECL_VAL
@@ -1002,6 +1009,7 @@ lean::parser::term::FUN_STRICT_IMPLICIT_BINDER
 lean::parser::term::GENERALIZING_PARAM
 lean::parser::term::HYGIENIC_L_PAREN
 lean::parser::term::IDENT
+lean::parser::term::IDENT_PROJ_KIND
 lean::parser::term::INDUCTIVE_FIXPOINT
 lean::parser::term::LET_CONFIG
 lean::parser::term::LET_CONFIG_ITEM
@@ -1140,6 +1148,7 @@ lean::resolve_name::PRIVATE_IN_PUBLIC
 lean::resolve_name::RESERVED_NAME_PREDICATES_EXT
 lean::resolve_name::RESERVED_NAME_PREDICATES_REF
 lean::resolve_name::WARN
+lean::runtime
 lean::runtime::CLOSURE_MAX_ARGS
 lean::runtime::MAX_CTOR_NUM_OBJS
 lean::runtime::MAX_CTOR_SCALARS_SIZE
@@ -1219,6 +1228,7 @@ lean::to_expr::INST_TO_EXPR_INT16
 lean::to_expr::INST_TO_EXPR_INT32
 lean::to_expr::INST_TO_EXPR_INT64
 lean::to_expr::INST_TO_EXPR_INT8
+lean::to_expr::INST_TO_EXPR_NAME
 lean::to_expr::INST_TO_EXPR_NAT
 lean::to_expr::INST_TO_EXPR_STRING
 lean::to_expr::INST_TO_EXPR_U_INT16

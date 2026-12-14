@@ -8,6 +8,4 @@ lean_obj::import! {
 lean_obj::global! {
     /// `Lean.Meta.Grind.instInhabitedExtensionState`
     pub static INST_INHABITED_EXTENSION_STATE: lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::extension::ExtensionState> = "l_Lean_Meta_Grind_instInhabitedExtensionState";
-    /// `Lean.Meta.Grind.instInhabitedCasesTypes.default`
-    pub static INST_INHABITED_CASES_TYPES_DEFAULT: lean_types::lean::meta::tactic::grind::extension::CasesTypes = "l_Lean_Meta_Grind_instInhabitedCasesTypes_default";
 }

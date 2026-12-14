@@ -55,7 +55,7 @@ pub fn get_projection_fn_info_q(
         crate::lean_globals::lean::proj_fns::INST_INHABITED_PROJECTION_FUNCTION_INFO_DEFAULT
             .get()
             .clone();
-    find_q(
+    crate::ext_calls::find_q(
         Inhabited::mk(default),
         ext,
         env,
@@ -125,7 +125,7 @@ pub fn get_aux_parent_projection_info_q(
         crate::lean_globals::lean::proj_fns::INST_INHABITED_AUX_PARENT_PROJECTION_INFO_DEFAULT
             .get()
             .clone();
-    find_q(
+    crate::ext_calls::find_q(
         Inhabited::mk(default),
         ext,
         env,

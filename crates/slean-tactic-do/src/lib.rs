@@ -17,25 +17,26 @@
 pub mod derived;
 slean_version::abi_non_default_leaf_mod!(pub mod derived = "derived/slean-tactic-do.rs";);
 
-// spec 036: every port is held on <= v4.35 (ports-compat.txt), the compiled originals run there;
-// the modules below are left out of those builds.
+// spec 036: every port is held on <= v4.35 and >= v4.37 (ports-compat.txt), the compiled originals
+// run there; the modules below are built on v4.36 only.
 slean_version::if_ge_4_36! {
-pub mod compat_entries;
-pub mod do_;
+    slean_version::if_lt_4_37! {
+        pub mod compat_entries;
+        pub mod do_;
+        pub mod vc_gen;
+        pub mod attr_startup;
+        pub mod options_startup;
+        pub mod trace_startup;
+    }
 }
+/// Name and constant helpers (`name!`, `cexpr!`): exported macros, so not behind a version macro.
 pub mod util;
-slean_version::if_ge_4_36! {
-pub mod vc_gen;
-}
 
 /// The entry points of every port, referenced from the binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {
     exports::entry_points()
 }
 
-slean_version::if_ge_4_36! {
-pub mod attr_startup;
-}
 #[cfg(not(slean_non_default_abi))]
 #[path = "gen/exports.rs"]
 pub mod exports;
@@ -44,11 +45,6 @@ slean_version::abi_non_default_leaf_mod!(pub mod exports = "exports/slean-tactic
 #[path = "gen/lean_globals.rs"]
 pub mod lean_globals;
 slean_version::abi_non_default_leaf_mod!(pub mod lean_globals = "lean_globals/slean-tactic-do.rs";);
-
-slean_version::if_ge_4_36! {
-pub mod options_startup;
-pub mod trace_startup;
-}
 
 #[cfg(not(slean_non_default_abi))]
 #[path = "gen/constants.rs"]

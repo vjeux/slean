@@ -1,6 +1,6 @@
 # Multi-version overrides for slean-linter (spec 036 FR2, FR4).
 # Read ONLY by `cargo xtask abi-gen --exports --lean-version <V>` when V != 4.36.
-# `hold`: the version's own compiled declaration runs (its source drifted from v4.36's port).
+# `hold` / `pending`: the version's own compiled declaration runs (its source drifted from v4.36's port).
 # v4.33 and v4.34 (port-drift 4.33 -> 4.35; 4.34 matches 4.33):
 <=4.34 Lean.Linter.checkDeprecated = hold
 <=4.34 Lean.Linter.constructorNameAsVariable._lam_0 = hold
@@ -24,3 +24,21 @@
 <=4.34 _private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2 = hold
 <=4.33 _private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._@.Lean.Linter.Deprecated.1161159230._hygCtx._hyg.2 = hold
 ==4.34 _private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._@.Lean.Linter.Deprecated.2338762012._hygCtx._hyg.2 = hold
+# ---- port-drift 4.36 → 4.37: ports whose Lean source 4.37 changed, held there until re-ported (cargo xtask port-drift --write-compat) ----
+>=4.37 Lean.Linter.EnvLinter.getAllDecls = pending
+>=4.37 Lean.Linter.EnvLinter.getDeclsInPackage = pending
+>=4.37 Lean.Linter.checkDeprecated = pending
+>=4.37 _private.Lean.Linter.CoreInternal.0.Lean.Linter.initFn._@.Lean.Linter.CoreInternal.1031680685._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Linter.Deprecated.0.Lean.Linter.areTypesReduciblyDefEq = pending
+>=4.37 _private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2 = pending
+# ---- end of port-drift 4.37 ----
+# v4.37 rewrote Lean.Linter.Deprecated's `deprecatedAttr` initFn (v4.37.0-rc2: findConstVal?, lambdas under
+# another hygiene hash): with the initFn (held above) its v4.36 Rust lambdas are held too, v4.37's compiled
+# ones run.
+>=4.37 _private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._lam_1._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._lam_2._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._lam_3._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2 = pending
+# CoreInternal's initFn redone for v4.37 (its linter set gains linter.csimpNoncomputable and
+# linter.redundantVisibility under if_else_ge_4_37!): the Rust port runs there too.
+>=4.37 _private.Lean.Linter.CoreInternal.0.Lean.Linter.initFn._@.Lean.Linter.CoreInternal.1031680685._hygCtx._hyg.2 = init_startup::init_fn_core_internal_linter_set

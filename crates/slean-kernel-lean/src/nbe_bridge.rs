@@ -7,7 +7,8 @@
 //!   the reference, which generates its constants); a rejected one goes to the reference, whose
 //!   verdict stands (its exception and message, or its acceptance, the disagreement logged); one
 //!   the fast kernel declines or does not handle (the quotient package) goes to the reference.
-//! - `SLEAN_KERNEL=ref`, and by default in a long-lived process ([`default_mode`]): the reference
+//! - `SLEAN_KERNEL=ref`, and by default in a long-lived process or on a Lean version whose kernel
+//!   rules differ from the fast kernel's (v4.37; [`default_mode`]): the reference
 //!   kernel alone.
 //! - `SLEAN_FAST_KERNEL_CHECK=1`: the reference's result stands, and the fast kernel checks the
 //!   same declaration beside it; a different verdict (one accepts, the other rejects) is written
@@ -101,8 +102,33 @@ fn mode_from(kernel: Option<&str>, shadow: Option<&str>) -> Option<Mode> {
 /// elaborates edit after edit or command after command, the fast kernel doubled the peak memory
 /// (perf-sat, Dec 13: lean-bench tactic-tree 384 -> 913 MiB, repl-multi-client 1,465 ->
 /// 2,916 MiB, a file worker's growth over an edit session +133 -> +270 MiB).
+///
+/// spec 036 FR3: on a Lean version whose kernel rules differ from the fast kernel's, the reference
+/// alone. The fast kernel decides definitional equality as the kernels up to v4.36 do (it passed
+/// the GRH and oracle runs on v4.35, kernel-perf), while the reference port follows the version
+/// (`slean_version::V4_37` in this crate: v4.37 eta-expands partially applied structure
+/// constructors, checks proof irrelevance before `whnf_core`, and refuses loose bound variables).
+/// So on v4.37 the fast kernel rejected `tests/elab/12520_1.lean`'s examples, which the reference
+/// accepts, and its acceptance of a declaration v4.37 refuses would stand. `SLEAN_KERNEL=nbe`
+/// still asks for it.
 fn default_mode(batch: bool) -> Mode {
-    if batch { Mode::Nbe } else { Mode::Off }
+    default_mode_for(
+        batch,
+        fast_kernel_rules_match(slean_version::TARGET.minor()),
+    )
+}
+
+/// Whether the fast kernel's definitional-equality rules are those of Lean 4.`minor`'s kernel.
+fn fast_kernel_rules_match(minor: usize) -> bool {
+    minor < 37
+}
+
+fn default_mode_for(batch: bool, rules_match: bool) -> Mode {
+    if batch && rules_match {
+        Mode::Nbe
+    } else {
+        Mode::Off
+    }
 }
 
 /// The fast kernel's verdict on a declaration.
@@ -1898,5 +1924,28 @@ mod tests {
         assert_eq!(mode_from(Some("ref"), Some("1")), Some(Mode::Off));
         assert_eq!(mode_from(None, Some("1")), Some(Mode::Shadow));
         assert_eq!(mode_from(Some("nbe"), Some("1")), Some(Mode::Nbe));
+    }
+
+    /// spec 036 FR3 with spec 014 FR15: on a Lean version whose kernel rules differ from the fast
+    /// kernel's (v4.37), the reference kernel alone checks unasked, even in a batch elaboration
+    /// (v4.37's tests/elab/12520_1.lean); up to v4.36 the fast kernel stays the batch default.
+    #[test]
+    fn the_reference_alone_is_the_default_where_the_kernel_rules_differ() {
+        for minor in 33..=36 {
+            assert!(fast_kernel_rules_match(minor), "4.{minor}");
+        }
+        assert!(!fast_kernel_rules_match(37));
+        assert_eq!(default_mode_for(true, true), Mode::Nbe);
+        assert_eq!(default_mode_for(true, false), Mode::Off);
+        assert_eq!(default_mode_for(false, true), Mode::Off);
+        assert_eq!(default_mode_for(false, false), Mode::Off);
+        assert_eq!(
+            default_mode(true),
+            if slean_version::TARGET.minor() < 37 {
+                Mode::Nbe
+            } else {
+                Mode::Off
+            }
+        );
     }
 }

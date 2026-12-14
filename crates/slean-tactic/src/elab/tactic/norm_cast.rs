@@ -830,8 +830,12 @@ pub fn elab_add_elim(
                 let mut m = m2.reborrow();
                 let decl = slean_meta::reserved_name_action::realize_global_const_no_overload(
                     m.inner_mut(),
-                    id,
+                    id.clone(),
                 )?;
+                // v4.37: `Linter.checkDeprecatedAt id declName` (spec 036 FR4).
+                slean_version::if_ge_4_37! {
+                    crate::v437::check_deprecated_at(&mut m, &id, decl.clone())?;
+                }
                 crate::meta::tactic::norm_cast::add_elim(&mut m, &decl, 0, &Nat::small(1000))
             });
             r.map(|()| lean_obj::Obj::boxed(0)).map_err(Value::into_obj)

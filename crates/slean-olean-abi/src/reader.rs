@@ -121,6 +121,17 @@ pub unsafe fn release(buffer: *mut u8, size: usize, is_mmap: bool) {
 ///
 /// # Safety
 /// `deps` must describe regions that stay loaded as long as the result is used.
+/// Lean's `OLEAN_VERSION` check: v4.37 writes and reads only version 4 (length-prefixed, its `Expr`
+/// hashes); earlier releases version 2 (plain data) and version 3 (`allowClosures`). Region files and
+/// archived regions alike.
+fn known_version(version: u8) -> bool {
+    if slean_version::HAS_OLEAN_V4 {
+        version == 4
+    } else {
+        version == 2 || version == 3
+    }
+}
+
 pub unsafe fn read_file_with(
     path: &str,
     deps: Vec<RegionView>,
@@ -168,7 +179,7 @@ pub unsafe fn read_file_with(
         return Err(format!("failed to read file '{path}', invalid header"));
     }
     let version = header[5];
-    if (version != 2 && version != 3) || header[6] != crate::FLAGS {
+    if !known_version(version) || header[6] != crate::FLAGS {
         return Err(format!("failed to read file '{path}', incompatible header"));
     }
     let base_addr = u64::from_le_bytes(header[80..88].try_into().unwrap()) as usize;
@@ -235,7 +246,7 @@ pub unsafe fn read_bytes_with(
         return Err(format!("failed to read file '{path}', invalid header"));
     }
     let version = bytes[5];
-    if (version != 2 && version != 3) || bytes[6] != crate::FLAGS {
+    if !known_version(version) || bytes[6] != crate::FLAGS {
         return Err(format!("failed to read file '{path}', incompatible header"));
     }
     let base_addr = u64::from_le_bytes(bytes[80..88].try_into().unwrap()) as usize;
@@ -370,7 +381,7 @@ unsafe fn from_archive(
         let header = std::slice::from_raw_parts(buffer, size.min(HEADER_SIZE));
         let ok = size >= HEADER_SIZE
             && &header[..5] == b"olean"
-            && (header[5] == 2 || header[5] == 3)
+            && known_version(header[5])
             && header[6] == crate::FLAGS
             && u64::from_le_bytes(header[80..88].try_into().unwrap()) == e.base_addr;
         if !ok {
@@ -597,24 +608,6 @@ unsafe fn finish(
         unsafe { release(buffer, size, is_mmap) };
         Err(format!("failed to read '{path}': {m}"))
     };
-    // A version-3 region holds closures: only a snapshot this user's slean saved (Lean's
-    // `--incr-save`, sealed when written) and unchanged since is read with them, as its own.
-    let policy = if version == 3
-        && !policy.allow_code
-        && id
-            .as_ref()
-            .is_some_and(|i| crate::valid_cache::snapshot_sealed(path, i))
-    {
-        Policy::IMAGE
-    } else {
-        policy
-    };
-    if version == 3 && !policy.allow_code {
-        return fail(format!(
-            "{REFUSED}: a version 3 region (closures) that this user's slean did not save"
-        ));
-    }
-
     // SAFETY: `buffer` holds `size` bytes.
     let bytes = unsafe { std::slice::from_raw_parts(buffer, size) };
     let mut data_off = HEADER_SIZE;
@@ -622,7 +615,9 @@ unsafe fn finish(
     // The closure table (8-byte offsets), read in place: a heap image has one entry per closure.
     let mut closure_table: &[u8] = &[];
     let mut lib_relocs: Vec<(usize, isize)> = Vec::new();
-    if version == 3 {
+    let mut has_closures = version == 3;
+    // Versions 3 and 4 hold the data length-prefixed, then the closure and library tables (spec 036 FR3).
+    if version >= 3 {
         let u32_at = |o: usize| {
             bytes
                 .get(o..o + 4)
@@ -634,7 +629,7 @@ unsafe fn finish(
                 .map(|b| u64::from_le_bytes(b.try_into().unwrap()))
         };
         let Some(ds) = u64_at(HEADER_SIZE) else {
-            return fail("truncated v3 header".into());
+            return fail(format!("truncated v{version} header"));
         };
         data_off = HEADER_SIZE + 8;
         data_sz = ds as usize;
@@ -644,6 +639,7 @@ unsafe fn finish(
         };
         p += 4;
         if nc > 0 {
+            has_closures = true;
             let len = 8 * nc as usize;
             let Some(t) = p.checked_add(len).and_then(|e| bytes.get(p..e)) else {
                 return fail("truncated closure table".into());
@@ -674,6 +670,24 @@ unsafe fn finish(
             }
             lib_relocs.sort();
         }
+    }
+    // A version-3 region, or a version-4 region carrying closures (`nc > 0`), holds code pointers:
+    // only a snapshot this user's slean saved (Lean's `--incr-save`, sealed when written) and
+    // unchanged since is read with them, as its own (spec 017 FR22, spec 036 FR3).
+    let policy = if has_closures
+        && !policy.allow_code
+        && id
+            .as_ref()
+            .is_some_and(|i| crate::valid_cache::snapshot_sealed(path, i))
+    {
+        Policy::IMAGE
+    } else {
+        policy
+    };
+    if has_closures && !policy.allow_code {
+        return fail(format!(
+            "{REFUSED}: a version {version} region (closures) that this user's slean did not save"
+        ));
     }
     if data_off.checked_add(data_sz).is_none_or(|e| e > size) {
         return fail("data section out of bounds".into());

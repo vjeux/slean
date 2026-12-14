@@ -24,12 +24,46 @@ pub fn boxed_bases(exports: &str) -> BTreeSet<String> {
         .collect()
 }
 
+/// The minor version a line's `if_ge_4_<minor>!` gate opens, if any: the block it opens compiles
+/// only on that Lean version and later.
+fn gate_minor(line: &str) -> Option<usize> {
+    let rest = &line[line.find("if_ge_4_")? + "if_ge_4_".len()..];
+    let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
+    if !rest[digits.len()..].starts_with('!') {
+        return None;
+    }
+    digits.parse().ok()
+}
+
 /// The `pap fn` items of a source file that name the plain form of a function in `boxed`: (line,
-/// symbol). An item may span lines up to its `;`.
-pub fn unboxed_paps(src: &str, boxed: &BTreeSet<String>) -> Vec<(usize, String)> {
+/// symbol). An item may span lines up to its `;`. Items inside an `if_ge_4_<minor>!` block for a
+/// newer Lean than `default_minor` (the version whose generated exports give `boxed`) name that
+/// version's symbols, whose boxed forms differ (v4.37's `realizeConst._lam_4` is v4.36's `_lam_6`
+/// and has no boxed form), so they are not judged against `boxed`.
+pub fn unboxed_paps(
+    src: &str,
+    boxed: &BTreeSet<String>,
+    default_minor: usize,
+) -> Vec<(usize, String)> {
     let mut out = vec![];
+    let mut depth: i64 = 0;
+    // The brace depth outside the innermost newer-version block being skipped.
+    let mut skip_outside: Option<i64> = None;
     for (i, line) in src.lines().enumerate() {
-        if !line.contains("pap fn ") {
+        if skip_outside.is_none() && gate_minor(line).is_some_and(|m| m > default_minor) {
+            skip_outside = Some(depth);
+        }
+        let opens = line.matches('{').count() as i64;
+        let closes = line.matches('}').count() as i64;
+        let skipping = skip_outside.is_some();
+        depth += opens - closes;
+        if let Some(d) = skip_outside
+            && depth <= d
+            && (opens > 0 || closes > 0)
+        {
+            skip_outside = None;
+        }
+        if skipping || !line.contains("pap fn ") {
             continue;
         }
         let item: String = src.lines().skip(i).take(4).collect::<Vec<_>>().join(" ");
@@ -83,7 +117,7 @@ pub fn tree_violations(root: &Path) -> Vec<String> {
         if !src.contains("pap fn ") {
             continue;
         }
-        for (line, sym) in unboxed_paps(&src, &boxed) {
+        for (line, sym) in unboxed_paps(&src, &boxed, slean_version::TARGET.minor()) {
             let rel = f.strip_prefix(root).unwrap_or(f);
             out.push(format!(
                 "{}:{line}: {sym} (use {sym}___boxed)",
@@ -108,9 +142,28 @@ mod tests {
         assert_eq!(boxed, BTreeSet::from(["l_A_f".to_string()]));
         let src = "lean_obj::import! {\n    pap fn f_pap() -> Closure = \"l_A_f\" / 1;\n    pap fn g_pap() -> Closure = \"l_A_f___boxed\" / 1;\n    pap fn h_pap() -> Closure = \"l_A_h\" / 1;\n    pap fn long_pap() -> Closure =\n        \"l_A_f\" / 1;\n}\n";
         assert_eq!(
-            unboxed_paps(src, &boxed),
+            unboxed_paps(src, &boxed, 36),
             vec![(2, "l_A_f".to_string()), (5, "l_A_f".to_string())]
         );
+    }
+
+    /// spec 016 FR57 with spec 036 FR2: a `pap` inside an `if_ge_4_<minor>!` block for a newer Lean
+    /// names that version's symbol, so it is not judged by the default version's boxed forms
+    /// (v4.37's `realizeConst._lam_4` has none, v4.36's does); one in a block for the default
+    /// version or older, or after the newer block closes, still is.
+    #[test]
+    fn a_pap_gated_to_a_newer_lean_is_not_judged_by_the_default_boxed_forms() {
+        let boxed = BTreeSet::from(["l_A_f".to_string()]);
+        let src = "slean_version::if_ge_4_37! {\n    lean_obj::import! {\n        pap fn f37_pap(x: Obj) -> Closure = \"l_A_f\" / 2;\n    }\n}\nslean_version::if_ge_4_36! {\n    lean_obj::import! {\n        pap fn f36_pap() -> Closure = \"l_A_f\" / 1;\n    }\n}\nlean_obj::import! {\n    pap fn f_pap() -> Closure =\n        \"l_A_f\" / 1;\n}\nslean_version::if_ge_4_37! { lean_obj::import! { pap fn g_pap() -> Closure = \"l_A_f\" / 1; } }\n";
+        assert_eq!(
+            unboxed_paps(src, &boxed, 36),
+            vec![(8, "l_A_f".to_string()), (12, "l_A_f".to_string())]
+        );
+        // Built for v4.37, the v4.37 block is the default's and is judged.
+        assert_eq!(unboxed_paps(src, &boxed, 37).len(), 4);
+        assert_eq!(gate_minor("slean_version::if_ge_4_37! {"), Some(37));
+        assert_eq!(gate_minor("if_ge_4_3x! {"), None);
+        assert_eq!(gate_minor("let x = 1;"), None);
     }
 
     /// spec 016 FR57: no `pap` item of the tree names the plain form of a function with a boxed

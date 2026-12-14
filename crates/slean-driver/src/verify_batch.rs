@@ -673,7 +673,13 @@ fn split_header(code: &str, file_name: &str) -> Result<Split, String> {
         true,
         PosRaw::mk(Nat::small(code.len())),
     );
-    let r = lean_calls::lean::parser::module::parse_header(input_ctx.clone()).map_err(|e| {
+    // v4.37 adds `startPos := 0`.
+    let r = slean_version::if_else_ge_4_37!({
+        lean_calls::lean::parser::module::parse_header(input_ctx.clone(), PosRaw::mk(Nat::small(0))) // lean-calls: spec 036 FR4 (v4.37 arity)
+    } else {
+        lean_calls::lean::parser::module::parse_header(input_ctx.clone())
+    })
+    .map_err(|e| {
         lean_calls::init::system::io_error::to_string(e)
             .as_str()
             .to_string()

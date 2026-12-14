@@ -30,6 +30,12 @@ use std::fmt::Write as _;
 /// time on grind's cluster).
 const HOT_VIEWS: &[&str] = &["Lean.Expr", "Lean.Level", "Lean.Name"];
 
+/// Structures whose runtime objects hold object fields after the ones they declare: their views
+/// accept any number of object fields from the declared ones on. v4.37's `IO.Process.Child` holds
+/// its process object after its three handles (uv/process.cpp), which a view checking for exactly
+/// three refused ("Child: not a Child", every server test spawning a worker; spec 036 FR3).
+const RUNTIME_EXTENDED: &[&str] = &["IO.Process.Child"];
+
 /// A type in an object position (a container element, a generic argument): scalars boxed.
 pub(crate) fn sty(ty: &RustTy, g: &[u32]) -> String {
     match ty {
@@ -655,6 +661,12 @@ impl TypeDb {
 
     fn safe_structure(&self, ind: &Inductive, rust_name: &str, g: &[u32], c: &CtorView) -> String {
         let mut s = String::new();
+        // the shape check of the views and accessors
+        let shape = if RUNTIME_EXTENDED.contains(&ind.name.as_str()) {
+            format!("c.num_objs() >= {}", c.num_objs)
+        } else {
+            format!("c.has_shape({}, {})", c.num_objs, c.scalar_sz)
+        };
         let gd = generic_decl(g);
         let gb = gen_bounds(g);
         let lt = lt_gen(g);
@@ -721,17 +733,14 @@ impl TypeDb {
             )
         } else {
             format!(
-                "let c = o.ctor().filter(|c| c.tag() == {} && c.has_shape({}, {})).unwrap_or_else(|| panic!(\"{rust_name}: not a {rust_name}: {{o:?}}\"));",
-                c.cidx, c.num_objs, c.scalar_sz
+                "let c = o.ctor().filter(|c| c.tag() == {} && {shape}).unwrap_or_else(|| panic!(\"{rust_name}: not a {rust_name}: {{o:?}}\"));",
+                c.cidx
             )
         };
         let matches = if boxed {
             format!("o.unbox() == Some({})", c.cidx)
         } else {
-            format!(
-                "o.ctor().is_some_and(|c| c.tag() == {} && c.has_shape({}, {}))",
-                c.cidx, c.num_objs, c.scalar_sz
-            )
+            format!("o.ctor().is_some_and(|c| c.tag() == {} && {shape})", c.cidx)
         };
         let _ = writeln!(
             s,
@@ -767,8 +776,8 @@ impl TypeDb {
             );
             let _ = writeln!(
                 impls,
-                "    fn {}(&self) -> {ret} {{\n        let c = self.obj().ctor().filter(|c| c.tag() == {} && c.has_shape({}, {})).unwrap_or_else(|| panic!(\"{rust_name}: not a {rust_name}: {{:?}}\", self.obj()));\n        {r}\n    }}",
-                f.ident, c.cidx, c.num_objs, c.scalar_sz
+                "    fn {}(&self) -> {ret} {{\n        let c = self.obj().ctor().filter(|c| c.tag() == {} && {shape}).unwrap_or_else(|| panic!(\"{rust_name}: not a {rust_name}: {{:?}}\", self.obj()));\n        {r}\n    }}",
+                f.ident, c.cidx
             );
             if c.override_sym.is_none() {
                 if let Some((d, i)) = updater(f, c, g) {

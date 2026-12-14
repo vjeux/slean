@@ -262,7 +262,7 @@ pub fn file_worker_kill_proc_and_wait(fw: FileWorker) -> Result<u32, IoError> {
         // The process is already dead.
         Some(code) => Ok(code.get()),
         None => {
-            io_calls::kill(&worker_cfg(), fw.proc())?;
+            kill_child(&worker_cfg(), fw.proc())?;
             let code = io_calls::child_wait(&worker_cfg(), fw.proc())?;
             r.set(LOption::some(lean_types::Boxed::new(code)));
             Ok(code)
@@ -1260,7 +1260,7 @@ pub fn forward_messages_loop(fw: FileWorker, ctx: &ServerContext) -> Result<Work
             Err(_) => {
                 let exit_code = file_worker_wait_for_proc(fw.clone())?;
                 // Remove surviving descendant processes, if any, such as from nested builds.
-                let _ = io_calls::kill(&worker_cfg(), fw.proc());
+                let _ = kill_child(&worker_cfg(), fw.proc());
                 return Ok(match exit_code {
                     0 => WorkerEvent::terminated(),
                     2 => WorkerEvent::imports_changed(),
@@ -4233,4 +4233,17 @@ pub mod hashed {
             LString::cast_ref(a).as_str() == LString::cast_ref(b).as_str()
         }
     }
+}
+
+/// `child.kill` (`IO.Process.Child.kill`): from v4.37 with `force := true`, its default (the
+/// kill v4.36 always did).
+fn kill_child(
+    cfg: &lean_types::init::system::io::StdioConfig,
+    child: &lean_types::init::system::io::Child,
+) -> Result<Obj, IoError> {
+    slean_version::if_else_ge_4_37!({
+        io_calls::kill(cfg, child, true)
+    } else {
+        io_calls::kill(cfg, child)
+    })
 }

@@ -2065,6 +2065,103 @@ fn delegations(
     out
 }
 
+/// Blanks out `slean_version::if_*!` arms that are compiled out on the default Lean version
+/// (v4.36.0), preserving newlines so reported line numbers stay exact (spec 036 FR4, spec 040 FR41).
+/// A port that forwards to a version's compiled original inside `if_ge_4_37!` or the then-arm of
+/// `if_else_ge_4_37!` (or inside `if_lt_4_36!` / `if_lt_4_35!` / `if_lt_4_34!` / the else-arm of
+/// `if_else_ge_4_36!`) does not recurse in the default all-Rust binary (and is held on that version).
+fn blank_non_default_version_arms(code: &str) -> String {
+    let mut out = code.as_bytes().to_vec();
+    let blank_span = |buf: &mut [u8], start: usize, end: usize| {
+        for c in &mut buf[start..end] {
+            if *c != b'\n' {
+                *c = b' ';
+            }
+        }
+    };
+    let matching_close = |buf: &[u8], open: usize| -> Option<usize> {
+        let (o, c) = match buf.get(open).copied()? {
+            b'{' => (b'{', b'}'),
+            b'(' => (b'(', b')'),
+            b'[' => (b'[', b']'),
+            _ => return None,
+        };
+        let mut depth = 0usize;
+        for (idx, &ch) in buf.iter().enumerate().skip(open) {
+            if ch == o {
+                depth += 1;
+            } else if ch == c {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(idx + 1);
+                }
+            }
+        }
+        None
+    };
+    let skip_ws = |buf: &[u8], mut i: usize| -> usize {
+        while i < buf.len() && buf[i].is_ascii_whitespace() {
+            i += 1;
+        }
+        i
+    };
+    // Single-arm macros compiled out on default v4.36.0.
+    for pat in ["if_ge_4_37!", "if_lt_4_36!", "if_lt_4_35!", "if_lt_4_34!"] {
+        let mut pos = 0;
+        while let Some(k) = std::str::from_utf8(&out[pos..])
+            .ok()
+            .and_then(|s| s.find(pat))
+        {
+            let at = pos + k;
+            pos = at + pat.len();
+            if at > 0 && is_ident(out[at - 1]) {
+                continue;
+            }
+            let open = skip_ws(&out, pos);
+            if let Some(end) = matching_close(&out, open) {
+                blank_span(&mut out, open + 1, end - 1);
+                pos = end;
+            }
+        }
+    }
+    // Two-arm macros: `if_else_ge_4_37!({ <blank> } else { <keep> })` (then-arm compiled out)
+    // and `if_else_ge_4_36!({ <keep> } else { <blank> })` (else-arm compiled out).
+    for (pat, blank_then) in [("if_else_ge_4_37!", true), ("if_else_ge_4_36!", false)] {
+        let mut pos = 0;
+        while let Some(k) = std::str::from_utf8(&out[pos..])
+            .ok()
+            .and_then(|s| s.find(pat))
+        {
+            let at = pos + k;
+            pos = at + pat.len();
+            if at > 0 && is_ident(out[at - 1]) {
+                continue;
+            }
+            let outer = skip_ws(&out, pos);
+            let Some(outer_end) = matching_close(&out, outer) else {
+                continue;
+            };
+            let then_open = skip_ws(&out, outer + 1);
+            let Some(then_end) = matching_close(&out, then_open) else {
+                continue;
+            };
+            if blank_then {
+                blank_span(&mut out, then_open + 1, then_end - 1);
+            } else {
+                let after_then = skip_ws(&out, then_end);
+                if out.get(after_then..after_then + 4) == Some(b"else") {
+                    let else_open = skip_ws(&out, after_then + 4);
+                    if let Some(else_end) = matching_close(&out, else_open) {
+                        blank_span(&mut out, else_open + 1, else_end - 1);
+                    }
+                }
+            }
+            pos = outer_end.min(out.len());
+        }
+    }
+    String::from_utf8(out).unwrap_or_default()
+}
+
 /// The finish tree's self-recursive delegations (spec 040 FR41).
 pub fn recursions(root: &Path, table: &Originals) -> Vec<Recursion> {
     let provs = providers(root);
@@ -2091,7 +2188,7 @@ pub fn recursions(root: &Path, table: &Originals) -> Vec<Recursion> {
             .entry(file.clone())
             .or_insert_with(|| {
                 std::fs::read_to_string(&file)
-                    .map(|t| blank_comments(&t))
+                    .map(|t| blank_non_default_version_arms(&blank_comments(&t)))
                     .unwrap_or_default()
             })
             .clone();
@@ -2221,5 +2318,40 @@ fn jit_imports(root: &Path, rows: &mut Vec<Row>) {
                 symbol: name.to_string(),
             });
         }
+    }
+}
+
+#[cfg(test)]
+mod version_arm_tests {
+    use super::blank_non_default_version_arms;
+
+    /// spec 036 FR4, spec 040 FR41: version-gated branches compiled out on default v4.36.0 are
+    /// blanked for the self-recursion check while preserving line numbers and v4.36.0's own calls.
+    #[test]
+    fn non_default_version_arms_are_blanked_for_recursion_check() {
+        let src = "\
+fn f() {
+    slean_version::if_ge_4_37! {
+        return v437_orig();
+    }
+    slean_version::if_else_ge_4_37!({
+        v437_held()
+    } else {
+        v436_port()
+    });
+    slean_version::if_else_ge_4_36!({
+        v436_kept()
+    } else {
+        v435_held()
+    });
+}
+";
+        let out = blank_non_default_version_arms(src);
+        assert_eq!(out.lines().count(), src.lines().count());
+        assert!(!out.contains("v437_orig"));
+        assert!(!out.contains("v437_held"));
+        assert!(!out.contains("v435_held"));
+        assert!(out.contains("v436_port"));
+        assert!(out.contains("v436_kept"));
     }
 }

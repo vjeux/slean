@@ -4,8 +4,14 @@
 
 use crate::basic::{LocalDeclExt, MetaM, MetaOps, TransparencyMode, expr_array};
 use crate::imports::{self as lean, MetaResult};
-use lean_containers::PersistentHashMapExt;
+slean_version::if_ge_4_37! {
+    use lean_calls::lean as lc;
+}
 use lean_types::lean::meta::basic::ExprConfigCacheKey;
+slean_version::if_lt_4_37! {
+    // `checkInferTypeCache`'s (held on v4.37).
+    use lean_containers::PersistentHashMapExt;
+}
 use slean_core::m;
 use slean_core::rt::message::indent_expr;
 use slean_core::rt::views::*;
@@ -434,8 +440,38 @@ fn infer_fvar_type(m: &mut MetaM<'_>, id: &FVarId) -> MetaResult<Expr> {
     }
 }
 
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `Lean.Meta.isProofQuick e`: v4.37's compiled original (its port is held there, as is
+        /// `isTypeQuick`'s).
+        fn is_proof_quick_v437(m: &mut lean_types::monad::MetaM<'_>, e0: Expr) -> core::result::Result<u8, lean_types::lean::exception::Exception> = "l_Lean_Meta_isProofQuick"(e0, m..4);
+        /// `Lean.Meta.isTypeQuick e`.
+        fn is_type_quick_v437(m: &mut lean_types::monad::MetaM<'_>, e0: Expr) -> core::result::Result<u8, lean_types::lean::exception::Exception> = "l_Lean_Meta_isTypeQuick"(e0, m..4);
+    }
+}
+
 /// `checkInferTypeCache e inferType`.
 fn check_infer_type_cache(
+    m: &mut MetaM<'_>,
+    e: &Expr,
+    infer: impl FnOnce(&mut MetaM<'_>) -> MetaResult<Expr>,
+) -> MetaResult<Expr> {
+    // v4.37's cache is a `BudgetedCache` (lookups by hash, verified by a budgeted comparison) this
+    // port does not read: `inferTypeImp` and `inferTypeImp.infer` are held there (ports-compat.txt),
+    // so this runs only up to v4.36.
+    slean_version::if_else_ge_4_37!({{
+        let _ = e;
+        lean::core_check_interrupted(m.inner_mut())?;
+        infer(m)
+    }} else {
+        check_infer_type_cache_v436(m, e, infer)
+    })
+}
+
+slean_version::if_lt_4_37! {
+/// `checkInferTypeCache e inferType` up to v4.36 (a `PersistentHashMap` keyed by expression and
+/// configuration).
+fn check_infer_type_cache_v436(
     m: &mut MetaM<'_>,
     e: &Expr,
     infer: impl FnOnce(&mut MetaM<'_>) -> MetaResult<Expr>,
@@ -444,7 +480,10 @@ fn check_infer_type_cache(
         lean::core_check_interrupted(m.inner_mut())?;
         return infer(m);
     }
-    let key = ExprConfigCacheKey::mk(e.clone(), m.context().keyed_config().key());
+    let key = lean_types::lean::meta::basic::ExprConfigCacheKey::mk(
+        e.clone(),
+        m.context().keyed_config().key(),
+    );
     if let Some(t) = m.with_state(|s| s.cache().infer_type().find(&key).cloned()) {
         return Ok(t);
     }
@@ -456,12 +495,13 @@ fn check_infer_type_cache(
             m,
             lean::CACHE_INFER_TYPE,
             |c: lean_types::lean::data::persistent_hash_map::PersistentHashMap<
-                ExprConfigCacheKey,
+                lean_types::lean::meta::basic::ExprConfigCacheKey,
                 Expr,
             >| c.insert(key, t),
         );
     }
     Ok(ty)
+}
 }
 
 /// `withInferTypeConfig x`.
@@ -496,7 +536,13 @@ pub fn with_infer_type_config<R>(
 
 /// `inferTypeImp e` (`@[export lean_infer_type]`).
 pub fn infer_type_imp(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
-    m.with_inc_rec_depth(|m| with_infer_type_config(m, |m| infer(m, &e)))
+    // Held on v4.37 (its inference cache changed, see `check_infer_type_cache`): Rust callers reach
+    // the compiled original there.
+    slean_version::if_else_ge_4_37!({
+        lc::meta::basic::infer_type(m, e) // lean-calls: spec 036 FR4 (v4.37 held)
+    } else {
+        m.with_inc_rec_depth(|m| with_infer_type_config(m, |m| infer(m, &e)))
+    })
 }
 
 /// `inferTypeImp.infer e`.
@@ -596,6 +642,14 @@ fn is_prop_quick_app(m: &mut MetaM<'_>, e: &Expr, arity: usize) -> MetaResult<LB
 
 /// `isPropQuick e`.
 pub fn is_prop_quick(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<LBool> {
+    // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
+    slean_version::if_else_ge_4_37!({
+        Ok(match lc::meta::infer_type::is_prop_quick(m, e.clone())? { // lean-calls: spec 036 FR4 (v4.37 held)
+            0 => LBool::False,
+            1 => LBool::True,
+            _ => LBool::Undef,
+        })
+    } else {{
     match e.view() {
         ExprView::Bvar { .. } | ExprView::Proj { .. } => Ok(LBool::Undef),
         ExprView::Lit { .. } | ExprView::Sort { .. } | ExprView::Lam { .. } => Ok(LBool::False),
@@ -616,6 +670,7 @@ pub fn is_prop_quick(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<LBool> {
         ExprView::App { r#fn, .. } => is_prop_quick_app(m, r#fn, 1),
         _ => unreachable!("Expr: a constructor"),
     }
+    }})
 }
 
 /// `isProp e`.
@@ -754,6 +809,14 @@ fn is_proof_quick_app(m: &mut MetaM<'_>, e: &Expr, arity: usize) -> MetaResult<L
 
 /// `isProofQuick e`.
 pub fn is_proof_quick(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<LBool> {
+    // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
+    slean_version::if_else_ge_4_37!({
+        Ok(match is_proof_quick_v437(m, e.clone())? {
+            0 => LBool::False,
+            1 => LBool::True,
+            _ => LBool::Undef,
+        })
+    } else {{
     match e.view() {
         ExprView::Bvar { .. } | ExprView::Proj { .. } => Ok(LBool::Undef),
         ExprView::Lit { .. } | ExprView::Sort { .. } | ExprView::ForallE { .. } => Ok(LBool::False),
@@ -774,6 +837,7 @@ pub fn is_proof_quick(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<LBool> {
         ExprView::App { r#fn, .. } => is_proof_quick_app(m, r#fn, 1),
         _ => unreachable!("Expr: a constructor"),
     }
+    }})
 }
 
 /// `isProof e`.
@@ -826,6 +890,14 @@ fn is_type_quick_app(m: &mut MetaM<'_>, e: &Expr, arity: usize) -> MetaResult<LB
 
 /// `isTypeQuick e`.
 pub fn is_type_quick(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<LBool> {
+    // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
+    slean_version::if_else_ge_4_37!({
+        Ok(match is_type_quick_v437(m, e.clone())? {
+            0 => LBool::False,
+            1 => LBool::True,
+            _ => LBool::Undef,
+        })
+    } else {{
     match e.view() {
         ExprView::Bvar { .. } | ExprView::Proj { .. } => Ok(LBool::Undef),
         ExprView::Lit { .. } | ExprView::Lam { .. } => Ok(LBool::False),
@@ -847,6 +919,7 @@ pub fn is_type_quick(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<LBool> {
         ExprView::App { r#fn, .. } => is_type_quick_app(m, r#fn, 1),
         _ => unreachable!("Expr: a constructor"),
     }
+    }})
 }
 
 /// `isType e`.
@@ -941,7 +1014,12 @@ pub fn is_type_former_type(m: &mut MetaM<'_>, ty: &Expr) -> MetaResult<bool> {
 
 /// `isPropFormerType type`.
 pub fn is_prop_former_type(m: &mut MetaM<'_>, ty: &Expr) -> MetaResult<bool> {
+    // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
+    slean_version::if_else_ge_4_37!({
+        lc::meta::infer_type::is_prop_former_type(m, ty.clone()) // lean-calls: spec 036 FR4 (v4.37 held)
+    } else {{
     Ok(type_former_type_level(m, ty)? == Some(Level::zero()))
+    }})
 }
 
 /// `isTypeFormer e`.

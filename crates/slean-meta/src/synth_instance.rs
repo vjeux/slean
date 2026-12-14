@@ -6,24 +6,31 @@
 
 #![forbid(unsafe_code)]
 
-use crate::basic::{LocalDeclExt, MetaM, MetaOps, expr_array};
-use crate::imports::{self as lean, AbstractMVarsResult, MetaResult, PreprocessKind};
-use lean_obj::except::{LeanException, catch_internal_id, try_catch, try_catch_runtime};
-use lean_types::lean::meta::basic::SynthInstanceCacheKey;
-slean_version::if_ge_4_36! {
-    use lean_types::lean::meta::basic::SynthInstanceCacheEntry;
-    use lean_types::lean::meta::synth_instance::SynthNormContext;
+use crate::basic::{MetaM, MetaOps};
+use crate::imports::{self as lean, MetaResult};
+use lean_obj::except::catch_internal_id;
+slean_version::if_lt_4_37! {
+    use crate::basic::{LocalDeclExt, expr_array};
+    use crate::imports::{AbstractMVarsResult, PreprocessKind};
+    #[allow(unused_imports)]
+    use lean_obj::except::{LeanException, try_catch, try_catch_runtime};
+    use lean_types::lean::meta::basic::SynthInstanceCacheKey;
+    use slean_core::rt::message;
+    use slean_core::rt::trace::{
+        default_trace_result, option_trace_result, with_trace_node, with_trace_node_prime,
+    };
+    use std::collections::HashMap;
+    slean_version::if_ge_4_36! {
+        use lean_types::lean::meta::basic::SynthInstanceCacheEntry;
+        use lean_types::lean::meta::synth_instance::SynthNormContext;
+    }
 }
 use slean_core::m;
 use slean_core::rt::core_m::{CoreM, CoreOps};
 use slean_core::rt::imports as core_lean;
-use slean_core::rt::message::{self, MessageData, indent_expr};
-use slean_core::rt::trace::{
-    TraceM, add_trace, default_trace_result, is_tracing_enabled_for, option_trace_result,
-    with_trace_node, with_trace_node_prime,
-};
+use slean_core::rt::message::{MessageData, indent_expr};
+use slean_core::rt::trace::{TraceM, add_trace, is_tracing_enabled_for};
 use slean_core::rt::views::*;
-use std::collections::HashMap;
 
 slean_core::static_name! {
     N_TC = "_tc";
@@ -87,6 +94,20 @@ fn trace_m(
     Ok(())
 }
 
+/// `mvarId.assign val`.
+fn assign(m: &mut MetaM<'_>, id: MVarId, val: Expr) {
+    m.modify_mctx(|mctx| lean::metavar_context_assign(mctx, id, val));
+}
+
+/// `mvarId.isAssigned`.
+fn is_assigned(m: &MetaM<'_>, id: &MVarId) -> bool {
+    m.with_mctx_ref(|mctx| crate::meta_basic::mctx_expr_assignment(mctx, id).is_some())
+}
+
+// v4.37 rewrote type class resolution's cache (`SynthInstanceCache`, no synthNorm memo) and the
+// ports of `synthInstanceCore?` and the engine below are held there (spec 036 FR2): on v4.37,
+// [`synth_instance_core`] calls the compiled original and the engine is not compiled.
+slean_version::if_lt_4_37! {
 // ---------------------------------------------------------------------------------------------
 // Tables.
 
@@ -286,6 +307,15 @@ pub fn mk_table_key(m: &mut MetaM<'_>, e: &Expr) -> Expr {
 /// `getInstances type`: the global and local instances that may unify with `type`, in the
 /// order they are tried last first.
 pub fn get_instances(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<Vec<Instance>> {
+    // spec 036 FR4: held on v4.37 (`Instances` layout changed): Rust callers reach the compiled original.
+    slean_version::if_ge_4_37! {
+        return Ok(
+            lean_calls::lean::meta::synth_instance::get_instances(m, ty)? // lean-calls: spec 036 FR4 (v4.37 held)
+                .iter()
+                .cloned()
+                .collect(),
+        );
+    }
     let local_instances = m.local_instances().clone();
     m.forall_telescope_reducing(ty, false, false, |m, _, ty| {
         let Some(class_name) = m.is_class(ty.clone())? else {
@@ -381,16 +411,6 @@ fn mk_lambda_fvars(
         true,
         BinderInfo::Implicit,
     )
-}
-
-/// `mvarId.assign val`.
-fn assign(m: &mut MetaM<'_>, id: MVarId, val: Expr) {
-    m.modify_mctx(|mctx| lean::metavar_context_assign(mctx, id, val));
-}
-
-/// `mvarId.isAssigned`.
-fn is_assigned(m: &MetaM<'_>, id: &MVarId) -> bool {
-    m.with_mctx_ref(|mctx| crate::meta_basic::mctx_expr_assignment(mctx, id).is_some())
 }
 
 /// `mvarId.markInstanceTyped`.
@@ -1056,6 +1076,7 @@ pub fn main(
         },
     )
 }
+}
 
 // ---------------------------------------------------------------------------------------------
 // The entry points: `synthInstanceCore?` (preprocessing, the cache with its recorded
@@ -1093,6 +1114,32 @@ fn get_recorded_option_raw(
     Ok(raw)
 }
 
+/// `synthInstanceCore? type maxResultSize?`.
+pub fn synth_instance_core(
+    m: &mut MetaM<'_>,
+    ty: Expr,
+    max_result_size: Option<usize>,
+) -> MetaResult<Option<Expr>> {
+    slean_version::if_else_ge_4_37!({
+        synth_instance_core_v437(
+            m,
+            ty,
+            lean_types::Option::from_option(max_result_size.map(Nat::small)),
+        )
+        .map(|r| r.get().cloned())
+    } else {
+        synth_instance_core_v436(m, ty, max_result_size)
+    })
+}
+
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `Lean.Meta.synthInstanceCore?`: v4.37's compiled original (its port is held there).
+        fn synth_instance_core_v437(m: &mut lean_types::monad::MetaM<'_>, r_type0: Expr, max_result_size_q1: lean_types::Option<Nat>) -> core::result::Result<lean_types::Option<Expr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_synthInstanceCore_x3f"(r_type0, max_result_size_q1, m..4);
+    }
+}
+
+slean_version::if_lt_4_37! {
 /// `toMessageData (o : Option Expr)`: `<not-available>` for `none`.
 fn opt_expr_message(o: &Option<Expr>) -> MessageData {
     match o {
@@ -1101,8 +1148,8 @@ fn opt_expr_message(o: &Option<Expr>) -> MessageData {
     }
 }
 
-/// `synthInstanceCore? type maxResultSize?`.
-pub fn synth_instance_core(
+/// The v4.36 port of `synthInstanceCore?` ([`synth_instance_core`] up to v4.36).
+fn synth_instance_core_v436(
     m: &mut MetaM<'_>,
     ty: Expr,
     max_result_size: Option<usize>,
@@ -1352,6 +1399,7 @@ fn synth_instance_search(
         }
     })
 }
+}
 
 /// `synthInstance? type maxResultSize?`: under `profileitM Exception "typeclass inference"`
 /// (decl `type.getAppFn.constName?.getD .anonymous`) when the profiler is on.
@@ -1425,6 +1473,8 @@ pub fn synth_instance(
     )
 }
 
+slean_version::if_lt_4_37! {
+#[allow(dead_code)]
 /// `toString e` for an expression (`Expr.dbgToString`).
 fn expr_to_string(e: &Expr) -> String {
     lean::expr_dbg_to_string(e).as_str().to_string()
@@ -1528,6 +1578,7 @@ fn check_hit(
     Ok(())
 }
 }
+}
 
 /// `Core.withOptionsUnrestricted f x` seen from `MetaM`.
 pub fn with_options_unrestricted_meta<R>(
@@ -1607,6 +1658,7 @@ pub fn synth_pending(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<bool> {
 /// exports (`ports.txt`, `gen/exports.rs`).
 pub mod exports {
 
+    slean_version::if_lt_4_37! {
     /// `SynthInstance.getInstances type`.
     pub fn get_instances(
         m: &mut MetaM<'_>,
@@ -1619,6 +1671,7 @@ pub mod exports {
                 .map(|i| lean_types::lean::meta::synth_instance::Instance::mk(i.val, i.synth_order))
                 .collect(),
         ))
+    }
     }
 
     pub fn get_max_heartbeats_ported(opts: &Options) -> Nat {
@@ -1689,6 +1742,7 @@ pub mod exports {
 // The query's preprocessing, the cache and its free-variable normalization (`preprocess` to
 // `cacheResult` in Lean/Meta/SynthInstance.lean).
 
+slean_version::if_lt_4_37! {
 pub mod cache {
     use super::*;
     use crate::basic::TransparencyMode;
@@ -2445,4 +2499,5 @@ fn panic_cache_hit_differs(msg: &str) {
         &lean_types::init::prelude::Inhabited::mk(lean_obj::Nat::small(0)),
         LString::new(&text),
     );
+}
 }

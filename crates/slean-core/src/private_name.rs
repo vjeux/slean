@@ -16,8 +16,15 @@ pub fn private_header() -> Name {
     PRIVATE_HEADER.get().clone()
 }
 
-/// `mkPrivateNameCore mainModule n := Name.mkNum (privateHeader ++ mainModule) 0 ++ n`
+/// `mkPrivateNameCore mainModule n := Name.mkNum (privateHeader ++ mainModule) 0 ++ n`; from v4.37
+/// `Name.num (privateHeader.appendCore mainModule) 0 |>.appendCore n` (no macro-scope handling).
 pub fn mk_private_name_core(main_module: Name, n: Name) -> Name {
+    if slean_version::TARGET.minor() >= 37 {
+        return append_core(
+            Name::num(append_core(private_header(), &main_module), Nat::small(0)),
+            &n,
+        );
+    }
     name_append(
         Name::num(name_append(private_header(), main_module), Nat::small(0)),
         n,
@@ -35,6 +42,9 @@ fn is_header(pre: &Name, s: &LString) -> bool {
 /// root decides it, instead of a `Name.beq` against `privateHeader` at every component (global
 /// name resolution asks this of every name it looks up).
 pub fn is_private_name(n: &Name) -> bool {
+    if slean_version::TARGET.minor() >= 37 {
+        return is_private_name_v4_37(n);
+    }
     let mut n = n;
     loop {
         match n.view() {
@@ -115,11 +125,54 @@ pub fn private_prefix_aux(n: &Name) -> Name {
     }
 }
 
-/// `privatePrefix? n`
+/// `privatePrefix? n`; from v4.37 the first private prefix met walking up from `n`.
 pub fn private_prefix_q(n: &Name) -> LOption<Name> {
+    if slean_version::TARGET.minor() >= 37 {
+        let mut m = n;
+        loop {
+            match m.view() {
+                NameView::Str { pre, .. } => m = pre,
+                NameView::Num { pre, .. } => {
+                    if is_private_prefix(m) {
+                        return LOption::some(m.clone());
+                    }
+                    m = pre;
+                }
+                _ => return LOption::none(),
+            }
+        }
+    }
     if is_private_name(n) {
         LOption::some(private_prefix_aux(n))
     } else {
         LOption::none()
+    }
+}
+
+/// v4.37's `isPrivateName n`: some `num` component of `n` closes a private prefix
+/// (`isPrivatePrefix`: `_private` then `str` components, then `0`), so `n` is
+/// `mkPrivateNameCore mainModule userName` for a `mainModule` without number components.
+fn is_private_name_v4_37(n: &Name) -> bool {
+    let mut n = n;
+    loop {
+        match n.view() {
+            NameView::Str { pre, .. } => n = pre,
+            NameView::Num { pre, .. } => {
+                if is_private_prefix(n) {
+                    return true;
+                }
+                n = pre;
+            }
+            _ => return false,
+        }
+    }
+}
+
+/// `Name.appendCore n m`: `m`'s components after `n`'s, macro scopes not handled.
+fn append_core(n: Name, m: &Name) -> Name {
+    match m.view() {
+        NameView::Str { pre, str } => Name::str(append_core(n, pre), str.clone()),
+        NameView::Num { pre, i } => Name::num(append_core(n, pre), i.clone()),
+        _ => n,
     }
 }

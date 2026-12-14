@@ -37,3 +37,15 @@
 <=4.34 Lean.Parser.Term.doWhile = hold
 <=4.34 Lean.Parser.Term.doRepeatUntil = hold
 <=4.34 Lean.Parser.Term.doRepeat = hold
+
+# ---- port-drift 4.36 → 4.37: ports whose Lean source 4.37 changed, held there until re-ported (cargo xtask port-drift --write-compat) ----
+>=4.37 Lean.Parser.Command.deprecatedSyntax = pending
+>=4.37 Lean.Parser.Command.deprecatedSyntax.formatter = pending
+>=4.37 Lean.Parser.Command.deprecatedSyntax.parenthesizer = pending
+>=4.37 Lean.Parser.Term.doReturn = pending
+>=4.37 Lean.Parser.Term.doReturn.formatter = pending
+>=4.37 Lean.Parser.Term.doReturn.parenthesizer = pending
+>=4.37 Lean.Parser.Term.termReturn = pending
+>=4.37 Lean.Parser.Term.termReturn.formatter = pending
+>=4.37 Lean.Parser.Term.termReturn.parenthesizer = pending
+# ---- end of port-drift 4.37 ----

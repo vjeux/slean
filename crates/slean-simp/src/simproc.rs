@@ -974,8 +974,23 @@ pub fn simprocs_add(
     use slean_core::rt::core_m::CoreOps as _;
     let env = c.env().clone();
     let opts = c.ctx().to_cold().options().clone();
+    // v4.37 takes a builtin simproc from the builtin table first (a builtin simproc is missing
+    // from environments that do not import its module), then `getSimprocFromDecl`.
+    let builtin_first = slean_version::if_else_ge_4_37!({
+        builtin_simproc_decls_ref()
+            .get()
+            .procs()
+            .get(&decl_name)
+            .cloned()
+    } else {
+        None
+    });
     // `getSimprocFromDecl` lifted from `ImportM` (`liftIOCore`: an IO error at the current ref).
-    let proc = match get_simproc_from_decl_impl(&env, &opts, &decl_name) {
+    let from_decl = match builtin_first {
+        Some(p) => Ok(p),
+        None => get_simproc_from_decl_impl(&env, &opts, &decl_name),
+    };
+    let proc = match from_decl {
         Ok(p) => p,
         Err(err) => {
             if is_builtin_simproc(env.clone(), &decl_name) {

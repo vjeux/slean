@@ -375,6 +375,9 @@ fn method_specs_reserved_name_predicate_ref(
     crate::method_specs::is_spec_thm_name_for(env, n).is_some()
 }
 
+// Up to v4.36: v4.37 passes an `isCandidate` filter to `registerReservedNamePredicate` and these
+// initFns are held there (their `_lam_0` is now that filter).
+slean_version::if_lt_4_37! {
 /// CongrTheorems' `builtin_initialize registerReservedNamePredicate …`: its `initFn`.
 pub fn init_fn_congr_theorems_reserved_name_predicate()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
@@ -413,6 +416,7 @@ lean_obj::import! {
     pap fn ctor_idx_hinj_predicate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_CtorIdxHInj_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_CtorIdxHInj_3745005406____hygCtx___hyg_2____boxed" / 2;
     pap fn eqns_predicate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_Eqns_758090479____hygCtx___hyg_2____boxed" / 2;
     pap fn injective_predicate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Injective_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_Injective_2395338317____hygCtx___hyg_2____boxed" / 2;
+}
 }
 
 // ---- Reserved-name actions: they live in a global ref (outside the environment), so they are
@@ -522,6 +526,8 @@ pub fn init_fn_ctor_idx_hinj_reserved_name_action()
     })
 }
 
+// Up to v4.36 (held on v4.37, as the other reserved-name predicates' initFns are).
+slean_version::if_lt_4_37! {
 /// MethodSpecs' `builtin_initialize` of its reserved-name predicate and action: its `initFn`.
 pub fn init_fn_method_specs_reserved_names()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
@@ -539,6 +545,7 @@ pub fn init_fn_method_specs_reserved_names()
             None => Ok(false),
         }
     })
+}
 }
 
 /// Eqns' `builtin_initialize` of its reserved-name action (equation and unfold theorems, under a
@@ -597,8 +604,10 @@ pub fn init_fn_eqns_reserved_name_action()
     )
 }
 
+slean_version::if_lt_4_37! {
 lean_obj::import! {
     pap fn method_specs_predicate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_MethodSpecs_0__Lean_initFn___lam__0_00___x40_Lean_Meta_MethodSpecs_784571591____hygCtx___hyg_2____boxed" / 2;
+}
 }
 
 /// Coe's `coe_decl` tag attribute's `validate` (`_lam_0`, the default `fun _ => pure ()`).
@@ -813,17 +822,27 @@ lean_obj::import! {
 
 /// `{}` of `Instances`: the empty discrimination tree, instance-name map and erased set.
 fn empty_instances() -> lean_types::lean::meta::instances::Instances {
-    use lean_containers::PersistentHashSetExt as _;
-    use lean_types::lean::meta::instances::{Instances, InstancesApi as _};
-    Instances::mk(
-        lean_obj::Value::from_obj(lean_obj::Value::into_obj(crate::discr_tree::basic::empty())),
-        empty_phash_map(),
-        lean_obj::Value::into_obj(
-            lean_types::lean::data::persistent_hash_set::PersistentHashSet::<
-                lean_types::init::prelude::Name,
-            >::empty(),
-        ),
-    )
+    // v4.37 added `classChanges` and keeps the names in a `DeclKeyedMap`: its `Inhabited` default
+    // there (the instance extension's initFn is held on v4.37, see ports-compat.txt).
+    slean_version::if_else_ge_4_37!({{
+        use lean_types::init::prelude::InhabitedApi as _;
+        lean_calls::lean::meta::instances::INST_INHABITED_INSTANCES // lean-calls: spec 036 FR4 (v4.37 held)
+            .get()
+            .default()
+            .clone()
+    }} else {{
+        use lean_containers::PersistentHashSetExt as _;
+        use lean_types::lean::meta::instances::{Instances, InstancesApi as _};
+        Instances::mk(
+            lean_obj::Value::from_obj(lean_obj::Value::into_obj(crate::discr_tree::basic::empty())),
+            empty_phash_map(),
+            lean_obj::Value::into_obj(
+                lean_types::lean::data::persistent_hash_set::PersistentHashSet::<
+                    lean_types::init::prelude::Name,
+                >::empty(),
+            ),
+        )
+    }})
 }
 
 /// Instances' `builtin_initialize instanceExtension : SimpleScopedEnvExtension InstanceEntry
@@ -892,10 +911,8 @@ pub fn instance_attr_erase(
     _inst: &lean_obj::Obj,
     decl: lean_obj::Obj,
 ) -> CoreR<lean_obj::Obj> {
-    use lean_containers::PersistentHashMapExt as _;
     use lean_obj::Value as _;
     use lean_types::lean::exception::ExceptionApi as _;
-    use lean_types::lean::meta::instances::InstancesApi as _;
     use slean_core::rt::trace::TraceM as _;
     let name = lean_types::init::prelude::Name::from_obj(decl);
     let ext = crate::lean_globals::lean::meta::instances::INSTANCE_EXTENSION
@@ -903,11 +920,7 @@ pub fn instance_attr_erase(
         .clone();
     let env = slean_core::rt::core_m::CoreOps::env(c);
     let s = crate::instances::instances_state(&env);
-    let names = lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
-        lean_types::init::prelude::Name,
-        lean_obj::Obj,
-    >::from_obj(s.instance_names().clone());
-    if !names.contains(&name) {
+    if !crate::instances::is_instance_core(&env, &name) {
         let msg = slean_core::m!(
             "`",
             slean_data::vocab::message_format::of_const_name_port(name, false),

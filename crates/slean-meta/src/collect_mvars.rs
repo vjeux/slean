@@ -37,13 +37,23 @@ fn collect_mvars(m: &mut MetaM<'_>, e: Expr, s: State) -> State {
     s
 }
 
+/// `{} : CollectMVars.State`: v4.37 added the `mvarSet` field and visits by pointer
+/// (Lean/Util/CollectMVars.lean), so it takes slean-data's default there.
+fn empty_state() -> State {
+    slean_version::if_else_ge_4_37!({
+        lean_obj::Value::from_obj(slean_data::util::collect_mvars::inst_inhabited_state())
+    } else {{
+        use lean_containers::HashSetExt as _;
+        State::mk(
+            lean_types::lean_std::data::hash_set::basic::HashSet::empty(),
+            LArray::from_vec(Vec::new()),
+        )
+    }})
+}
+
 /// `getMVars e`.
 pub fn get_mvars(m: &mut MetaM<'_>, e: &Expr) -> R<Vec<MVarId>> {
-    use lean_containers::HashSetExt as _;
-    let s0 = State::mk(
-        lean_types::lean_std::data::hash_set::basic::HashSet::empty(),
-        LArray::from_vec(Vec::new()),
-    );
+    let s0 = empty_state();
     let s = collect_mvars(m, e.clone(), s0);
     Ok(s.result().iter().cloned().collect())
 }
@@ -175,11 +185,7 @@ pub fn get_mvars_at_decl(
     m: &mut MetaM<'_>,
     d: &lean_types::lean::declaration::Declaration,
 ) -> R<Vec<MVarId>> {
-    use lean_containers::HashSetExt as _;
-    let mut s = State::mk(
-        lean_types::lean_std::data::hash_set::basic::HashSet::empty(),
-        LArray::from_vec(Vec::new()),
-    );
+    let mut s = empty_state();
     for e in declaration_exprs(d) {
         s = collect_mvars(m, e, s);
     }
@@ -208,14 +214,10 @@ pub mod exports {
     /// `collectMVars e` in `StateRefT CollectMVars.State MetaM`: the state taken out of its cell (an
     /// empty one left meanwhile) so the collection updates it in place, then put back.
     pub fn collect_mvars(m: &mut lean_types::monad::CollectMVarsM<'_>, e: Expr) -> R<()> {
-        use lean_containers::HashSetExt as _;
         let mut taken = None;
         m.state().update(|s| {
             taken = Some(s);
-            State::mk(
-                lean_types::lean_std::data::hash_set::basic::HashSet::empty(),
-                LArray::from_vec(Vec::new()),
-            )
+            empty_state()
         });
         let s = taken.expect("the state cell holds the state");
         let s = super::collect_mvars(m.inner_mut(), e, s);

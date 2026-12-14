@@ -5,7 +5,3 @@ lean_obj::import! {
     #[slot]
     pub fn add(s0: lean_types::lean::util::collect_f_vars::State, fvar_id1: lean_types::lean::expr::FVarId) -> lean_types::lean::util::collect_f_vars::State = "l_Lean_CollectFVars_State_add";
 }
-lean_obj::global! {
-    /// `Lean.CollectFVars.instInhabitedState.default`
-    pub static DEFAULT: lean_types::lean::util::collect_f_vars::State = "l_Lean_CollectFVars_instInhabitedState_default";
-}

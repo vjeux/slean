@@ -788,7 +788,9 @@ use lean_types::lean::elab::r#match::{
 use lean_types::monad::{ToDepElimPatternM, TopSortM};
 
 static PPROD_MK: LeanLazy<Name> = LeanLazy::new(|| name_of(&["PProd", "mk"]));
+slean_version::if_lt_4_37! {
 static MATCH_NAME: LeanLazy<Name> = LeanLazy::new(|| name_of(&["match"]));
+}
 
 fn is_anon(n: &Name) -> bool {
     matches!(n.view(), lean_types::init::prelude::NameView::Anonymous)
@@ -2003,9 +2005,7 @@ pub fn collect_deps(
 ) -> Result<LArray<Expr>> {
     use lean_containers::TreeSetExt;
     use lean_types::lean::util::collect_f_vars::{State as CollectState, StateApi as _};
-    let mut s: CollectState = slean_data::lean_globals::lean::util::collect_f_vars::DEFAULT
-        .get()
-        .clone();
+    let mut s: CollectState = slean_meta::imports::collect_fvars_state_default();
     for discr in discrs.iter() {
         let ty = slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), discr.clone())?;
         let ty = instantiate_mvars_meta(m.inner_mut(), ty);
@@ -2197,6 +2197,14 @@ pub fn instantiate_alt_lhss(m: &mut TermM<'_>, lhss: LArray<AltLHS>) -> Result<L
 
 static TERM_KIND: LeanLazy<Name> = LeanLazy::new(|| name_of(&["term"]));
 
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `elabMatchAux generalizing? discrStxs altViews matchOptMotive expectedType` (private):
+        /// v4.37's compiled original (its port is held there).
+        fn elab_match_aux_v437(m: &mut lean_types::monad::TermM<'_>, generalizing_q0: LOption<lean_types::Boxed<bool>>, discr_stxs1: LArray<Syntax>, alt_views2: LArray<MatchAltView>, match_opt_motive3: Syntax, expected_type4: Expr) -> core::result::Result<Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Match_0__Lean_Elab_Term_elabMatchAux"(generalizing_q0, discr_stxs1, alt_views2, match_opt_motive3, expected_type4, m..6);
+    }
+}
+
 /// `elabMatchAux generalizing? discrStxs altViews matchOptMotive expectedType`.
 pub fn elab_match_aux(
     m: &mut TermM<'_>,
@@ -2206,6 +2214,10 @@ pub fn elab_match_aux(
     match_opt_motive: Syntax,
     expected_type: Expr,
 ) -> Result<Expr> {
+    // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
+    slean_version::if_else_ge_4_37!({
+        elab_match_aux_v437(m, generalizing_q, discr_stxs, alt_views, match_opt_motive, expected_type)
+    } else {{
     use lean_types::BoxedApi;
     use lean_types::lean::meta::r#match::basic::MatcherResultApi;
     let mut generalizing_q = generalizing_q;
@@ -2306,8 +2318,11 @@ pub fn elab_match_aux(
     let r2 = r.clone();
     trace_match(m, move || slean_core::m!("result: ", r2))?;
     Ok(r)
+    }})
 }
 
+// Up to v4.36 (`elabMatchAux`, its caller, is held on v4.37).
+slean_version::if_lt_4_37! {
 /// The `commitIfDidNotPostpone` block of `elabMatchAux`.
 fn elab_match_aux_body(
     m: &mut TermM<'_>,
@@ -2358,6 +2373,7 @@ fn elab_match_aux_body(
         ),
     );
     Ok(r.into_obj())
+}
 }
 
 /// `getDiscrs matchStx`.
@@ -2446,9 +2462,21 @@ pub fn elab_match_core(
     )
 }
 
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `isPatternVar stx`: v4.37's compiled original (its port is held there).
+        fn is_pattern_var_v437(m: &mut TermM<'_>, stx0: Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_isPatternVar"(stx0, m..6);
+    }
+}
+
 /// `isPatternVar stx`: an identifier that does not resolve to a constructor or a `match_pattern`
 /// function.
 pub fn is_pattern_var(m: &mut TermM<'_>, stx: Syntax) -> Result<bool> {
+    // Held on v4.37 (it resolves the identifier under `withoutCheckDeprecated` there): Rust callers
+    // reach the compiled original.
+    slean_version::if_else_ge_4_37!({
+        is_pattern_var_v437(m, stx).map(|b| b.unbox() == Some(1))
+    } else {{
     use lean_types::lean::declaration::ConstantInfoView;
     match tem::resolve_id_q(m, stx.clone(), LString::new("pattern"), false)?.get() {
         None => Ok(is_atomic_ident(&stx)),
@@ -2468,6 +2496,7 @@ pub fn is_pattern_var(m: &mut TermM<'_>, stx: Syntax) -> Result<bool> {
             _ => Ok(is_atomic_ident(&stx)),
         },
     }
+    }})
 }
 
 /// `isPatternVar.isAtomicIdent stx`.

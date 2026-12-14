@@ -1183,6 +1183,9 @@ impl Emit {
             LitValueView::Nat { val } => {
                 if *val < Nat::from_u64(1 << 32) {
                     format!("lean_unsigned_to_nat({val}u)")
+                } else if slean_version::TARGET.minor() >= 37 && val.to_u64().is_some() {
+                    // v4.37's `emitLit`: a literal below `UInt64.size` through `lean_uint64_to_nat`.
+                    format!("lean_uint64_to_nat({val}ULL)")
                 } else {
                     format!("lean_cstr_to_nat(\"{val}\")")
                 }

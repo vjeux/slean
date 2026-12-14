@@ -341,7 +341,6 @@ fn elab_axiom_body(
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     use lean_types::lean::elab::attributes::AttributeApi as _;
     use lean_types::lean::elab::decl_modifiers::{ExpandDeclIdResultApi, ModifiersApi as _};
-    use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
     use lean_types::monad::TermFamily;
     let scope_level_names = crate::term::term_elab_m::get_level_names(m)?;
     let curr_ns = m.inner().inner().ctx().to_cold().curr_namespace().clone();
@@ -397,8 +396,7 @@ fn elab_axiom_body(
     let dn2 = lean_obj::Shared::new(decl_name.clone());
     let with_decl = crate::port_util::closure_monadic_fn::<TermFamily>(0, move |m, _args| {
         if deprecated {
-            let ctx = m.ctx().clone().with_check_deprecated(false);
-            m.with_ctx(&ctx, |m| {
+            crate::term::term_elab_m::without_check_deprecated(m, |m| {
                 crate::term::term_elab_m::with_decl_name(
                     m,
                     dn2.get().clone(),

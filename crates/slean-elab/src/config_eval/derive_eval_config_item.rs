@@ -1524,7 +1524,19 @@ pub fn def_eval_config_item(
         })
         .map(|s| s.into_obj())
     })?);
-    crate::command::elab_command(m, cmd)?;
+    // v4.37: `Command.withoutCheckDeprecated <| elabCommand cmd`: the generated code sets every
+    // field, deprecated ones included; their uses in configuration syntax are reported when the
+    // configuration is elaborated.
+    slean_version::if_else_ge_4_37!({{
+        use lean_types::lean::elab::command::ContextApi as _;
+        let ctx = m
+            .ctx()
+            .clone()
+            .with_check_deprecated(lean_types::lean::core_m::DeprecationCheck::None);
+        m.with_ctx(&ctx, |m| crate::command::elab_command(m, cmd))?;
+    }} else {{
+        crate::command::elab_command(m, cmd)?;
+    }});
     Ok(())
 }
 

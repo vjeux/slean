@@ -17,7 +17,9 @@ use slean_lake as _;
 use slean_leanexport as _;
 
 slean_version::if_ge_4_35! {
-    mod daemon;
+    slean_version::if_lt_4_37! {
+        mod daemon;
+    }
 }
 
 /// Keeps the code Lake's compiled Lean calls in the link.
@@ -85,18 +87,20 @@ pub fn main() -> ! {
     // any of Lean's initializers runs.
     slean_leanobj::port::set_constant_evaluator(slean_ir::interp::eval_constant_for_init);
     use std::os::unix::ffi::OsStrExt;
-    // The warm daemon (spec 030 FR19), started by a client with its own environment (v4.35 on;
-    // on v4.33 and v4.34 Lake is Lean's compiled code).
+    // The warm daemon (spec 030 FR19), started by a client with its own environment (v4.35-v4.36;
+    // on <= v4.34 and >= v4.37 Lake is Lean's compiled code).
     slean_version::if_ge_4_35! {
-        if std::env::args_os()
-            .nth(1)
-            .is_some_and(|a| a == daemon::OPTION)
-        {
-            let rest: Vec<String> = std::env::args_os()
-                .skip(2)
-                .map(|a| a.to_string_lossy().into_owned())
-                .collect();
-            std::process::exit(daemon::serve(&rest));
+        slean_version::if_lt_4_37! {
+            if std::env::args_os()
+                .nth(1)
+                .is_some_and(|a| a == daemon::OPTION)
+            {
+                let rest: Vec<String> = std::env::args_os()
+                    .skip(2)
+                    .map(|a| a.to_string_lossy().into_owned())
+                    .collect();
+                std::process::exit(daemon::serve(&rest));
+            }
         }
     }
     // The oracle's convention (as `slean`'s): with `SLEAN_TRACE` naming a file, every invocation

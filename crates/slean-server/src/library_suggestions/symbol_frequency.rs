@@ -190,18 +190,31 @@ fn compute_imported_relevant_constants(
     c: &mut CoreM<'_>,
 ) -> R<LArray<lean_types::Prod<Name, LArray<Name>>>> {
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
-    use lean_types::lean::data::s_map::SMapApi as _;
     let env = c.env();
     let constants = slean_env::environment::constants(env.clone());
-    // `env.constants.map₁.keysArray.filter`.
-    let keys: Vec<Name> = lean_containers::hash_map::raw::fold(
-        constants.map1().as_obj(),
-        Vec::new(),
-        |mut v, k, _| {
-            v.push(Name::cast_ref(k).clone());
-            v
-        },
-    );
+    // `env.constants.map₁.keysArray.filter`; from v4.37 `env.constants.map₁.foldl (fun cs n _ =>
+    // cs.push n) #[] |>.filter` (the imported constants in their tries' order).
+    let keys: Vec<Name> = slean_version::if_else_ge_4_37!({
+        {
+            use lean_types::lean::const_map::ConstMapApi as _;
+            lean_containers::const_trie::fold(constants.map1().as_obj(), Vec::new(), |mut v, n, _| {
+                v.push(n.clone());
+                v
+            })
+        }
+    } else {
+        {
+            use lean_types::lean::data::s_map::SMapApi as _;
+            lean_containers::hash_map::raw::fold(
+                constants.map1().as_obj(),
+                Vec::new(),
+                |mut v, k, _| {
+                    v.push(Name::cast_ref(k).clone());
+                    v
+                },
+            )
+        }
+    });
     let names: Vec<Name> = keys
         .into_iter()
         .filter(|n| {

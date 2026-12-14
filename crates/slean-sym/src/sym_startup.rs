@@ -20,6 +20,12 @@ slean_core::static_name! {
 lean_obj::import! {
     /// `arithExt`'s `return {}` (`Arith.Types`' `initFn._lam_0`) over the initial state.
     pap fn arith_ext_mk_initial(initial: Obj) -> Closure = "l___private_Lean_Meta_Sym_Arith_Types_0__Lean_Meta_Sym_Arith_initFn___lam__0_00___x40_Lean_Meta_Sym_Arith_Types_1023037793____hygCtx___hyg_2____boxed" / 2;
+}
+
+// spec 036 FR4: held on v4.37 with the variant extensions' initFns (ports-compat.txt); v4.37 changed
+// their lambdas' C signatures, so the paps are left out there.
+slean_version::if_lt_4_37! {
+lean_obj::import! {
     /// `symDSimpVariantExtension`'s `exportEntry?`, `addEntry` and `finalizeImport`.
     pap fn dsimp_variant_export_entry() -> Closure = "l___private_Lean_Meta_Sym_DSimp_Variant_0__Lean_Meta_Sym_DSimp_initFn___lam__0_00___x40_Lean_Meta_Sym_DSimp_Variant_3815569538____hygCtx___hyg_2____boxed" / 2;
     pap fn dsimp_variant_add_entry() -> Closure = "l___private_Lean_Meta_Sym_DSimp_Variant_0__Lean_Meta_Sym_DSimp_initFn___lam__1_00___x40_Lean_Meta_Sym_DSimp_Variant_3815569538____hygCtx___hyg_2_" / 2;
@@ -28,6 +34,7 @@ lean_obj::import! {
     pap fn simp_variant_export_entry() -> Closure = "l___private_Lean_Meta_Sym_Simp_Variant_0__Lean_Meta_Sym_Simp_initFn___lam__0_00___x40_Lean_Meta_Sym_Simp_Variant_3569157790____hygCtx___hyg_2____boxed" / 2;
     pap fn simp_variant_add_entry() -> Closure = "l___private_Lean_Meta_Sym_Simp_Variant_0__Lean_Meta_Sym_Simp_initFn___lam__1_00___x40_Lean_Meta_Sym_Simp_Variant_3569157790____hygCtx___hyg_2_" / 2;
     pap fn simp_variant_finalize_import() -> Closure = "l___private_Lean_Meta_Sym_Simp_Variant_0__Lean_Meta_Sym_Simp_initFn___lam__2_00___x40_Lean_Meta_Sym_Simp_Variant_3569157790____hygCtx___hyg_2____boxed" / 1;
+}
 }
 
 /// The name of a `Lean.Meta.Sym` module's `initFn`
@@ -121,10 +128,13 @@ pub fn init_fn_sym_simp_extension_map_ref() -> Result<Obj, IoError> {
         .clone())
 }
 
+// spec 036 FR4: held on v4.37 (ports-compat.txt), where the compiled initFn builds the extension.
+slean_version::if_lt_4_37! {
 /// A variant extension's descriptor: `{ name, initial := {}, addEntry := fun map entry =>
 /// map.insert entry.name entry.variant }` with the default `finalizeImport` and `exportEntry?`.
 fn variant_extension_descr(name: Name, add_entry: Obj, finalize: Obj, export: Obj) -> Obj {
     use lean_types::OptionApi as _;
+    #[allow(unused_imports)]
     use lean_types::lean::scoped_env_extension::{
         SimpleScopedEnvExtensionDescr, SimpleScopedEnvExtensionDescrApi as _,
     };
@@ -140,7 +150,10 @@ fn variant_extension_descr(name: Name, add_entry: Obj, finalize: Obj, export: Ob
     )
     .into_obj()
 }
+}
 
+// spec 036 FR4: held on v4.37 (ports-compat.txt), where the compiled initFn builds the extension.
+slean_version::if_lt_4_37! {
 /// `builtin_initialize symDSimpVariantExtension : SimpleScopedEnvExtension SymDSimpVariantEntry
 /// (Std.HashMap Name SymDSimpVariant) ← registerSimpleScopedEnvExtension { … }`
 /// (`DSimp/Variant.lean`): its `initFn`.
@@ -153,7 +166,10 @@ pub fn init_fn_dsimp_variant_extension() -> Result<Obj, IoError> {
     );
     register_simple_scoped(descr)
 }
+}
 
+// spec 036 FR4: held on v4.37 (ports-compat.txt), where the compiled initFn builds the extension.
+slean_version::if_lt_4_37! {
 /// `builtin_initialize symSimpVariantExtension : SimpleScopedEnvExtension SymSimpVariantEntry
 /// (Std.HashMap Name SymSimpVariant) ← registerSimpleScopedEnvExtension { … }`
 /// (`Simp/Variant.lean`): its `initFn`.
@@ -166,14 +182,20 @@ pub fn init_fn_simp_variant_extension() -> Result<Obj, IoError> {
     );
     register_simple_scoped(descr)
 }
+}
 
+// spec 036 FR4: held on v4.37 (ports-compat.txt), where the compiled initFn builds the extension.
+slean_version::if_lt_4_37! {
 fn register_simple_scoped(descr: Obj) -> Result<Obj, IoError> {
     use lean_types::lean::scoped_env_extension::SimpleScopedEnvExtensionDescr;
     slean_env::scoped_env_extension::register_simple_scoped_env_extension(
         SimpleScopedEnvExtensionDescr::<Obj, Obj>::from_obj(Shared::new(descr).into_inner()),
     )
 }
+}
 
+// spec 036 FR4: held on v4.37 (ports-compat.txt), where the compiled initFn builds the extension.
+slean_version::if_lt_4_37! {
 /// The default `exportEntry?` (`fun _ a => .uniform (some a)`, the variants' `initFn._lam_0`):
 /// one `some a` at every level.
 fn uniform_some(a: Obj) -> Obj {
@@ -182,7 +204,10 @@ fn uniform_some(a: Obj) -> Obj {
     let some = lean_types::Option::<Obj>::some(a);
     OLeanEntries::mk(some.clone(), some.clone(), some).into_obj()
 }
+}
 
+// spec 036 FR4: held on v4.37 (ports-compat.txt), where the compiled initFn builds the extension.
+slean_version::if_lt_4_37! {
 /// `map.insert entry.name entry.variant` (the variants' `initFn._lam_1`).
 fn insert_variant(map: Obj, entry: Obj) -> Obj {
     use lean_containers::HashMapExt as _;
@@ -193,33 +218,52 @@ fn insert_variant(map: Obj, entry: Obj) -> Obj {
         .insert(name, variant)
         .into_obj()
 }
+}
 
+// spec 036 FR4: held on v4.37 (ports-compat.txt), where the compiled initFn builds the extension.
+slean_version::if_lt_4_37! {
 /// `symDSimpVariantExtension`'s `exportEntry?` (`initFn._lam_0`).
 pub fn init_fn_dsimp_variant_extension_lam_0(_env: &Obj, a: Obj) -> Obj {
     uniform_some(a)
 }
+}
 
+// spec 036 FR4: held on v4.37 (ports-compat.txt), where the compiled initFn builds the extension.
+slean_version::if_lt_4_37! {
 /// `symDSimpVariantExtension`'s `addEntry` (`initFn._lam_1`).
 pub fn init_fn_dsimp_variant_extension_lam_1(map: Obj, entry: Obj) -> Obj {
     insert_variant(map, entry)
 }
+}
 
+// spec 036 FR4: held on v4.37 (ports-compat.txt), where the compiled initFn builds the extension.
+slean_version::if_lt_4_37! {
 /// `symDSimpVariantExtension`'s `finalizeImport` (`initFn._lam_2`): `id`.
 pub fn init_fn_dsimp_variant_extension_lam_2(s: &Obj) -> Obj {
     s.clone()
 }
+}
 
+// spec 036 FR4: held on v4.37 (ports-compat.txt), where the compiled initFn builds the extension.
+slean_version::if_lt_4_37! {
 /// `symSimpVariantExtension`'s `exportEntry?` (`initFn._lam_0`).
 pub fn init_fn_simp_variant_extension_lam_0(_env: &Obj, a: Obj) -> Obj {
     uniform_some(a)
 }
+}
 
+// spec 036 FR4: held on v4.37 (ports-compat.txt), where the compiled initFn builds the extension.
+slean_version::if_lt_4_37! {
 /// `symSimpVariantExtension`'s `addEntry` (`initFn._lam_1`).
 pub fn init_fn_simp_variant_extension_lam_1(map: Obj, entry: Obj) -> Obj {
     insert_variant(map, entry)
 }
+}
 
+// spec 036 FR4: held on v4.37 (ports-compat.txt), where the compiled initFn builds the extension.
+slean_version::if_lt_4_37! {
 /// `symSimpVariantExtension`'s `finalizeImport` (`initFn._lam_2`): `id`.
 pub fn init_fn_simp_variant_extension_lam_2(s: &Obj) -> Obj {
     s.clone()
+}
 }

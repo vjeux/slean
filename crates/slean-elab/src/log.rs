@@ -373,8 +373,9 @@ pub fn find_declaration_ranges_core_q<M: EnvFileMapM>(
             .clone(),
     );
     // `OLeanLevel.exported` is 0, `.server` 1.
+    // v4.37's compiled `MapDeclarationExtension.find?` borrows the instance.
     let r = lean_calls::lean::env_extension::find_q(
-        default(),
+        slean_version::if_else_ge_4_37!({ &default() } else { default() }),
         ext,
         env.clone(),
         decl_name.clone(),
@@ -384,7 +385,14 @@ pub fn find_declaration_ranges_core_q<M: EnvFileMapM>(
     if r.get().is_some() {
         return r;
     }
-    lean_calls::lean::env_extension::find_q(default(), ext, env, decl_name.clone(), &async_mode, 1)
+    lean_calls::lean::env_extension::find_q(
+        slean_version::if_else_ge_4_37!({ &default() } else { default() }),
+        ext,
+        env,
+        decl_name.clone(),
+        &async_mode,
+        1,
+    )
 }
 
 // ---------------------------------------------------------------------------------------------

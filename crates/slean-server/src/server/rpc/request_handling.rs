@@ -10,7 +10,6 @@ use crate::server::server_task;
 use crate::server::snapshots::{snapshot_end_pos, snapshot_env};
 use crate::support;
 use lean_calls::init::system::io as io_calls;
-use lean_calls::lean::env_extension as ext_calls;
 use lean_containers::tree_map::TreeMapExt;
 use lean_obj::closure::{Closure, est_out};
 use lean_obj::monad::LeanRef;
@@ -29,6 +28,7 @@ use lean_types::lean::server::server_task::ServerTask;
 use lean_types::lean::server::snapshots::Snapshot;
 use lean_types::prelude::*;
 use lean_types::{Boxed, Option as LOption, Prod};
+use slean_core::ext_calls;
 
 fn builtin_rpc_procedures_ref() -> LeanRef<PersistentHashMap<Name, RpcProcedure>> {
     LeanRef::new(

@@ -258,9 +258,22 @@ pub fn register_reserved_name_action(
 pub fn register_reserved_name_predicate(
     p: lean_obj::closure::Closure,
 ) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    slean_env::resolve_name::register_reserved_name_predicate(
-        lean_obj::Shared::new(lean_obj::Value::into_obj(p)).into_inner(),
-    )
+    // v4.37 takes an `isCandidate : String → Bool` filter first (Lean/ResolveName.lean): with
+    // every string a candidate, `p` answers as it did up to v4.36. (The initFns that register
+    // Lean's own predicates are held on v4.37 and pass Lean's filters; see ports-compat.txt.)
+    slean_version::if_else_ge_4_37!({
+        lean_calls::lean::resolve_name::register_reserved_name_predicate( // lean-calls: spec 036 FR4 (v4.37 arity)
+            lean_obj::Shared::new(lean_obj::Value::into_obj(
+                lean_obj::closure::Closure::from_fn(1, |_| lean_obj::Obj::boxed(1)),
+            ))
+            .into_inner(),
+            lean_obj::Shared::new(lean_obj::Value::into_obj(p)).into_inner(),
+        )
+    } else {
+        slean_env::resolve_name::register_reserved_name_predicate(
+            lean_obj::Shared::new(lean_obj::Value::into_obj(p)).into_inner(),
+        )
+    })
 }
 
 /// [`register_reserved_name_predicate`], with `fast` the predicate's form over borrowed arguments

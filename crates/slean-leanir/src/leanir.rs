@@ -77,7 +77,7 @@ pub fn mk_ir_data(env: &Environment) -> IoResult<ModuleData> {
         lean_types::lean::environment::OLeanLevel::from_repr(OLEAN_PRIVATE),
         true,
     );
-    Ok(ModuleData::mk(
+    Ok(lean_types::compat::module_data_mk(
         header.is_module(),
         header.imports().clone(),
         LArray::from_vec(Vec::new()),

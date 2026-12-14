@@ -6,6 +6,5 @@ pub mod doc;
 pub mod grind;
 pub mod meta;
 pub mod monotonicity;
-pub mod rewrite;
 pub mod simp;
 pub mod r#try;

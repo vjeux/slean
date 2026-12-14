@@ -3,6 +3,4 @@
 lean_obj::global! {
     /// `Lean.Elab.Do.controlInfoElemAttribute`
     pub static CONTROL_INFO_ELEM_ATTRIBUTE: lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute<lean_obj::Obj> = "l_Lean_Elab_Do_controlInfoElemAttribute";
-    /// `Lean.Elab.Do.instInhabitedControlInfo`
-    pub static INST_INHABITED_CONTROL_INFO: lean_types::init::prelude::Inhabited<lean_types::lean::elab::r#do::infer_control_info::ControlInfo> = "l_Lean_Elab_Do_instInhabitedControlInfo";
 }
