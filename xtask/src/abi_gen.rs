@@ -4197,6 +4197,33 @@ pub fn registrations_report(
 /// `--safe`: the safe views of every Lean module into crates/lean-types/src/gen (SAFETY.md tier
 /// 3), with each module's kind markers in its `kinds` submodule, and the prelude bringing every
 /// `<T>Api` trait into scope.
+/// The API traits a generated views module declares: `pub trait <T>Api` lines, and the trait a
+/// `lean_structure!`/`lean_inductive!` invocation names (spec 016 FR61: its first line after the
+/// opening is `"<Lean name>" <T> <T>View <T>Api [..]`).
+fn api_traits(text: &str) -> Vec<String> {
+    let ident = |s: &str| -> String {
+        s.chars()
+            .take_while(|c| c.is_alphanumeric() || *c == '_')
+            .collect()
+    };
+    let mut out = vec![];
+    let mut after_macro = false;
+    for line in text.lines() {
+        if let Some(rest) = line.strip_prefix("pub trait ") {
+            out.push(ident(rest));
+        } else if after_macro
+            && let Some(rest) = line.trim_start().strip_prefix('"')
+            && let Some(q) = rest.find('"')
+        {
+            if let Some(api) = rest[q + 1..].split_whitespace().nth(2) {
+                out.push(ident(api));
+            }
+        }
+        after_macro = line == "lean_structure! {" || line == "lean_inductive! {";
+    }
+    out
+}
+
 fn safe_views(
     sysroot: &std::path::Path,
     minor: slean_version::LeanMinor,
@@ -4415,12 +4442,8 @@ fn safe_views(
                         .map_err(|e| format!("{}: {e}", ds_mod.display()))?;
                 }
             }
-            for line in view_text.lines() {
-                if let Some(rest) = line.strip_prefix("pub trait ") {
-                    let name: String = rest
-                        .chars()
-                        .take_while(|c| c.is_alphanumeric() || *c == '_')
-                        .collect();
+            for name in api_traits(&view_text) {
+                {
                     extra_view_prelude.push_str(&format!(
                         "pub use crate::generated::lean::doc_string::view::{name} as _;\n"
                     ));
@@ -4434,12 +4457,8 @@ fn safe_views(
     );
     for (m, text) in &views.files {
         let path = lean_abi_gen::types::module_path(m);
-        for line in text.lines() {
-            if let Some(rest) = line.strip_prefix("pub trait ") {
-                let name: String = rest
-                    .chars()
-                    .take_while(|c| c.is_alphanumeric() || *c == '_')
-                    .collect();
+        for name in api_traits(text) {
+            {
                 if m.starts_with("Lake") {
                     prelude.push_str("#[cfg(feature = \"lake\")]\n");
                 }

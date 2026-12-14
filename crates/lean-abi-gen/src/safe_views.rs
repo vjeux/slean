@@ -659,11 +659,13 @@ impl TypeDb {
     ) -> String {
         let r = repr.rust();
         let attrs = derive.map_or(String::new(), |(a, _)| a.clone());
-        let mut s = format!(
-            "/// `{}` (an enumeration, passed unboxed as `{r}`).\n#[repr({r})]\n#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]\n{attrs}pub enum {rust_name} {{\n",
-            ind.name
-        );
-        let mut variants = Vec::new();
+        // spec 016 FR61: one `lean_enum!` invocation (lean-types' `view_macros`), which expands to
+        // the enumeration, its `from_repr` and its `BoxedScalar` impl.
+        let mut s = format!("lean_enum! {{\n    \"{}\" {rust_name} {r}\n", ind.name);
+        for l in attrs.lines() {
+            let _ = writeln!(s, "    {l}");
+        }
+        s.push_str("    {\n");
         let mut seen = FxHashSet::default();
         for (i, c) in ind.ctors.iter().enumerate() {
             let mut v = upper_camel(c.rsplit('.').next().unwrap_or(c));
@@ -672,25 +674,10 @@ impl TypeDb {
             }
             let vattr = derive
                 .and_then(|(_, vs)| vs.get(i))
-                .map_or(String::new(), |a| format!("    {a}\n"));
-            let _ = writeln!(s, "    /// `{c}`\n{vattr}    {v} = {i},");
-            variants.push(v);
+                .map_or(String::new(), |a| format!(" {a}"));
+            let _ = writeln!(s, "        \"{c}\" {v} = {i}{vattr};");
         }
-        let _ = writeln!(
-            s,
-            "}}\n\nimpl {rust_name} {{\n    pub fn from_repr(v: {r}) -> {rust_name} {{\n        match v {{"
-        );
-        for (i, v) in variants.iter().enumerate() {
-            let _ = writeln!(s, "            {i} => {rust_name}::{v},");
-        }
-        let _ = writeln!(
-            s,
-            "            _ => panic!(\"{rust_name}: invalid constructor index {{v}}\"),\n        }}\n    }}\n}}\n"
-        );
-        let _ = writeln!(
-            s,
-            "impl crate::BoxedScalar for {rust_name} {{\n    const BIG: bool = false;\n    fn to_bits(self) -> u64 {{\n        self as u64\n    }}\n    fn from_bits(b: u64) -> Self {{\n        {rust_name}::from_repr(b as {r})\n    }}\n}}\n"
-        );
+        s.push_str("    }\n}\n\n");
         s
     }
 
@@ -760,7 +747,138 @@ impl TypeDb {
         }
     }
 
+    /// spec 016 FR61: structure `c` as one `lean_structure!` invocation (lean-types'
+    /// `view_macros`), which expands to what the rest of `safe_structure` writes; None for the
+    /// shapes the macro leaves to it (computed fields, `_override` constructors, runtime-extended
+    /// structures, a constructor without stored fields).
+    fn macro_structure(
+        &self,
+        ind: &Inductive,
+        rust_name: &str,
+        g: &[u32],
+        c: &CtorView,
+    ) -> Option<String> {
+        if !c.computed.is_empty()
+            || c.override_sym.is_some()
+            || RUNTIME_EXTENDED.contains(&ind.name.as_str())
+            // spec 036 FR4: <= v4.34 inserts `to_cold` into `ContextApi`'s expanded text.
+            || ind.name == "Lean.Core.Context"
+            || (c.num_objs == 0 && c.scalar_sz == 0)
+        {
+            return None;
+        }
+        let mut s = format!(
+            "lean_structure! {{\n    \"{}\" {rust_name} {rust_name}View {rust_name}Api [{}]\n    tag {} shape({}, {})\n    mk \"{}\" [{}]\n    {{\n",
+            ind.name,
+            gen_list(g),
+            c.cidx,
+            c.num_objs,
+            c.scalar_sz,
+            c.lean_name,
+            macro_new(c, g)
+        );
+        for f in &c.fields {
+            let Some(place) = macro_place(f, c.num_objs, g) else {
+                continue;
+            };
+            let _ = write!(s, "        \"{}\" {}: {place}", f.lean_name, f.ident);
+            // spec 016 FR60: a functional update the workspace never calls is left out (but for
+            // the types lean-derive derives, whose expansions are not in the sources).
+            let bare = f.ident.trim_start_matches("r#");
+            if self.derived.contains_key(&ind.name)
+                || self.withs_needed.contains(&ind.name)
+                || self
+                    .keep_withs
+                    .as_ref()
+                    .is_none_or(|w| w.contains(&format!("with_{bare}")))
+            {
+                let _ = write!(s, " with with_{bare}");
+            }
+            let key = format!("{}.{}", ind.name, f.lean_name);
+            if self.updates.contains(&key)
+                && let Field::Object { idx, .. } = f.place
+                && !is_scalar(&f.ty)
+            {
+                let _ = write!(s, " update update_{bare} {idx}");
+                self.updates_emitted.lock().unwrap().insert(key);
+            }
+            s.push_str(";\n");
+        }
+        s.push_str("    }\n}\n\n");
+        Some(s)
+    }
+
+    /// spec 016 FR61: inductive type `ind` as one `lean_inductive!` invocation, which expands to
+    /// what the rest of `safe_inductive` writes; None for the shapes left to it (computed fields,
+    /// `_override` constructors, the hot views' inlining).
+    fn macro_inductive(
+        &self,
+        ind: &Inductive,
+        rust_name: &str,
+        g: &[u32],
+        ctors: &[CtorView],
+    ) -> Option<String> {
+        if HOT_VIEWS.contains(&ind.name.as_str())
+            || ctors
+                .iter()
+                .any(|c| !c.computed.is_empty() || c.override_sym.is_some())
+        {
+            return None;
+        }
+        let (mut boxed, mut units, mut objs) = (String::new(), String::new(), String::new());
+        for c in ctors {
+            let fields: Vec<String> = c
+                .fields
+                .iter()
+                .filter_map(|f| {
+                    macro_place(f, c.num_objs, g)
+                        .map(|p| format!("\"{}\" {}: {p};", f.lean_name, f.ident))
+                })
+                .collect();
+            if c.num_objs == 0 && c.scalar_sz == 0 {
+                let _ = writeln!(
+                    boxed,
+                    "        \"{}\" {} {} {};",
+                    c.lean_name, c.variant, c.ident, c.cidx
+                );
+            } else if fields.is_empty() {
+                let _ = writeln!(
+                    units,
+                    "        \"{}\" {} {} {} shape({}, {}) [{}];",
+                    c.lean_name,
+                    c.variant,
+                    c.ident,
+                    c.cidx,
+                    c.num_objs,
+                    c.scalar_sz,
+                    macro_new(c, g)
+                );
+            } else {
+                let _ = writeln!(
+                    objs,
+                    "        \"{}\" {} {} {} shape({}, {}) {{ {} }} [{}];",
+                    c.lean_name,
+                    c.variant,
+                    c.ident,
+                    c.cidx,
+                    c.num_objs,
+                    c.scalar_sz,
+                    fields.join(" "),
+                    macro_new(c, g)
+                );
+            }
+        }
+        Some(format!(
+            "lean_inductive! {{\n    \"{}\" {rust_name} {rust_name}View {rust_name}Api [{}]\n    boxed {{\n{boxed}    }}\n    units {{\n{units}    }}\n    objs {{\n{objs}    }}\n}}\n\n",
+            ind.name,
+            gen_list(g)
+        ))
+    }
+
     fn safe_structure(&self, ind: &Inductive, rust_name: &str, g: &[u32], c: &CtorView) -> String {
+        if let Some(s) = self.macro_structure(ind, rust_name, g, c) {
+            return s;
+        }
         let mut s = String::new();
         // the shape check of the views and accessors
         let shape = if RUNTIME_EXTENDED.contains(&ind.name.as_str()) {
@@ -920,6 +1038,9 @@ impl TypeDb {
         g: &[u32],
         ctors: &[CtorView],
     ) -> String {
+        if let Some(s) = self.macro_inductive(ind, rust_name, g, ctors) {
+            return s;
+        }
         let mut s = String::new();
         let gd = generic_decl(g);
         let gb = gen_bounds(g);
@@ -1092,6 +1213,92 @@ impl TypeDb {
         );
         s
     }
+}
+
+/// spec 016 FR61: where field `f` lives, as lean-types' `view_macros` read it (`obj(T, i)`,
+/// `boxed(F, T, i)`, `scalar(F, acc, off)`, `bool(acc, off)`, `enm(F, R, acc, off)`,
+/// `usize(i, byte)`), or None for a field with no storage.
+fn macro_place(f: &crate::views::FieldView, num_objs: u32, g: &[u32]) -> Option<String> {
+    Some(match f.place {
+        Field::Object { idx, .. } => {
+            if is_scalar(&f.ty) {
+                format!("boxed({}, {}, {idx})", fty(&f.ty, g), sty(&f.ty, g))
+            } else {
+                format!("obj({}, {idx})", sty(&f.ty, g))
+            }
+        }
+        Field::Scalar { size, offset, .. } => {
+            let acc = scalar_access(size, &f.ty);
+            match &f.ty {
+                RustTy::Bool => format!("bool({acc}, {offset})"),
+                RustTy::Enum { repr, .. } => {
+                    format!("enm({}, {}, {acc}, {offset})", fty(&f.ty, g), repr.rust())
+                }
+                _ => format!("scalar({}, {acc}, {offset})", fty(&f.ty, g)),
+            }
+        }
+        Field::USize { idx } => {
+            let r = idx.saturating_sub(num_objs);
+            format!("usize({r}, {})", r * 8)
+        }
+        _ => return None,
+    })
+}
+
+/// spec 016 FR61: constructor `c`'s body as `lean_new!` reads it: `boxed <tag>`, or `<tag>
+/// [<object fields, in slot order>] <scalar size> [<(scalar field, accessor, offset)>...]`.
+fn macro_new(c: &CtorView, g: &[u32]) -> String {
+    if c.num_objs == 0 && c.scalar_sz == 0 {
+        return format!("boxed {}", c.cidx);
+    }
+    let mut objs: Vec<(u32, String)> = c
+        .fields
+        .iter()
+        .filter_map(|f| match f.place {
+            Field::Object { idx, .. } => Some((
+                idx,
+                if is_scalar(&f.ty) {
+                    format!("{} boxed {}", f.ident, sty(&f.ty, g))
+                } else {
+                    f.ident.clone()
+                },
+            )),
+            _ => None,
+        })
+        .collect();
+    objs.sort_by_key(|o| o.0);
+    let mut sets = String::new();
+    for f in &c.fields {
+        match f.place {
+            Field::Scalar { offset, size, .. } => {
+                let acc = scalar_access(size, &f.ty);
+                let x = match &f.ty {
+                    RustTy::Bool => format!("{} bool", f.ident),
+                    RustTy::Enum { repr, .. } => format!("{} as {}", f.ident, repr.rust()),
+                    _ => f.ident.clone(),
+                };
+                let _ = write!(sets, "({x}, {acc}, {offset})");
+            }
+            Field::USize { idx } => {
+                let _ = write!(
+                    sets,
+                    "({} usize, {})",
+                    f.ident,
+                    idx.saturating_sub(c.num_objs)
+                );
+            }
+            _ => {}
+        }
+    }
+    format!(
+        "{} [{}] {} [{sets}]",
+        c.cidx,
+        objs.iter()
+            .map(|o| o.1.clone())
+            .collect::<Vec<_>>()
+            .join(", "),
+        c.scalar_sz
+    )
 }
 
 /// A constructor function `name` of `c` (declaration and implementation): owned arguments only.

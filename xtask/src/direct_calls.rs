@@ -1129,8 +1129,29 @@ pub fn repr_enums(root: &Path) -> BTreeMap<String, String> {
 pub fn repr_enums_of(module: &str, text: &str) -> Vec<(String, String)> {
     let mut out = vec![];
     let mut current: Option<String> = None;
+    let mut macro_enum = false;
     for line in text.lines() {
         let t = line.trim();
+        // spec 016 FR61: `lean_enum! {` then `"<Lean name>" <Name> u8`.
+        if std::mem::take(&mut macro_enum)
+            && let Some(rest) = t.strip_prefix('"')
+            && let Some(q) = rest.find('"')
+        {
+            let mut ws = rest[q + 1..].split_whitespace();
+            if let (Some(n), Some("u8")) = (ws.next(), ws.next()) {
+                let path = if module.is_empty() {
+                    format!("lean_types::{n}")
+                } else {
+                    format!("lean_types::{module}::{n}")
+                };
+                out.push((n.to_string(), path));
+            }
+            continue;
+        }
+        if line == "lean_enum! {" {
+            macro_enum = true;
+            continue;
+        }
         if let Some(rest) = t.strip_prefix("impl ")
             && let Some(name) = rest.strip_suffix(" {")
             && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
@@ -3184,6 +3205,18 @@ mod tests {
         .into_iter()
         .collect();
         assert_eq!(enums.len(), 1, "{enums:?}");
+        // spec 016 FR61: an enum the generator writes as a `lean_enum!` invocation.
+        let macro_enums = repr_enums_of(
+            "lean::compiler::lcnf::basic",
+            "lean_enum! {\n    \"Lean.Compiler.LCNF.Purity\" Purity u8\n    {\n        \"Lean.Compiler.LCNF.Purity.pure\" Pure = 0;\n    }\n}\n\nlean_enum! {\n    \"Lean.Wide\" Wide u16\n    {\n    }\n}\n",
+        );
+        assert_eq!(
+            macro_enums,
+            vec![(
+                "Purity".to_string(),
+                "lean_types::lean::compiler::lcnf::basic::Purity".to_string()
+            )]
+        );
         assert_eq!(
             repr_wrapper("expected `Purity`, found `u8`", &enums).as_deref(),
             Some("lean_types::lean::compiler::lcnf::basic::Purity")

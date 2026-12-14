@@ -12,6 +12,9 @@
 // derives (spec 002 FR20), more than the default limit of 128 allows.
 #![recursion_limit = "512"]
 
+// spec 016 FR61: the macros the generated views expand from (before every module using them).
+#[macro_use]
+mod view_macros;
 pub mod compat;
 pub mod computed;
 pub mod containers;
