@@ -109,12 +109,7 @@ fn a_ladder_of_beta_redexes_is_checked_in_linear_time() {
 /// is accepted at once (it evaluated `bits #n 0` before, 2^n calls, which at n = 60 never ends).
 #[test]
 fn a_let_value_is_not_evaluated_for_a_comparison() {
-    let mut text = Vec::new();
-    std::io::Read::read_to_end(
-        &mut ruzstd::decoding::StreamingDecoder::new(LET_FOLD).expect("a zstd frame"),
-        &mut text,
-    )
-    .expect("decompress the export");
+    let text = zstd::decode_all(LET_FOLD).expect("decompress the export");
     let r = verdict(text, Duration::from_secs(60));
     assert!(r.is_ok(), "{r:?}");
 }

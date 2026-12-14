@@ -170,12 +170,15 @@ pub fn unpack_like_elan<R: Read>(r: R, dest: &Path, top: &str) -> Result<Unpacke
     Ok(u)
 }
 
-/// Unpacks a `.tar.zst` archive as [`unpack_like_elan`] does, decompressing in Rust (a machine
-/// need not have `zstd`).
+/// Unpacks a `.tar.zst` archive as [`unpack_like_elan`] does, decompressing with the libzstd linked
+/// in (a machine need not have the `zstd` program).
 pub fn unpack_archive(archive: &Path, dest: &Path, top: &str) -> Result<Unpacked, String> {
     let f = std::fs::File::open(archive).map_err(|e| format!("{}: {e}", archive.display()))?;
     let r = std::io::BufReader::with_capacity(1 << 20, f);
-    let z = ruzstd::decoding::StreamingDecoder::new(r)
+    let mut z = zstd::stream::read::Decoder::with_buffer(r)
+        .map_err(|e| format!("{}: {e}", archive.display()))?;
+    // Any window `zstd --long` writes.
+    z.window_log_max(31)
         .map_err(|e| format!("{}: {e}", archive.display()))?;
     unpack_like_elan(std::io::BufReader::with_capacity(1 << 20, z), dest, top)
 }
@@ -341,10 +344,7 @@ mod tests {
         let rel = d.join("release");
         std::fs::create_dir_all(&rel).unwrap();
         let archive = rel.join(format!("{stem}.tar.zst"));
-        let z = ruzstd::encoding::compress_to_vec(
-            &tarball[..],
-            ruzstd::encoding::CompressionLevel::Fastest,
-        );
+        let z = zstd::encode_all(&tarball[..], 1).unwrap();
         std::fs::write(&archive, z).unwrap();
         let mut sum = sha256_file(&archive).unwrap();
         if corrupt {

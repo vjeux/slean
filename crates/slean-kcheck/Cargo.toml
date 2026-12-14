@@ -19,4 +19,4 @@ slean-db = { path = "../slean-db" }
 rustc-hash = { workspace = true }
 
 [dev-dependencies]
-ruzstd = { workspace = true }
+zstd = { workspace = true }

@@ -368,7 +368,11 @@ pub fn install(
         |pkg: &str| -> Option<&PathBuf> { packages.iter().find(|(n, _)| n == pkg).map(|(_, b)| b) };
     let f =
         std::fs::File::open(lake_files).map_err(|e| format!("{}: {e}", lake_files.display()))?;
-    let z = ruzstd::decoding::StreamingDecoder::new(std::io::BufReader::with_capacity(1 << 20, f))
+    let mut z =
+        zstd::stream::read::Decoder::with_buffer(std::io::BufReader::with_capacity(1 << 20, f))
+            .map_err(|e| format!("{}: {e}", lake_files.display()))?;
+    // Any window `zstd --long` writes.
+    z.window_log_max(31)
         .map_err(|e| format!("{}: {e}", lake_files.display()))?;
     let mut archive = tar::Archive::new(std::io::BufReader::with_capacity(1 << 20, z));
     let err = |p: &Path, e: &dyn std::fmt::Display| format!("{}: {e}", p.display());
@@ -462,14 +466,7 @@ mod tests {
         }
         let tarred = tar.into_inner().unwrap();
         let lake = d.join("lake.tar.zst");
-        std::fs::write(
-            &lake,
-            ruzstd::encoding::compress_to_vec(
-                &tarred[..],
-                ruzstd::encoding::CompressionLevel::Fastest,
-            ),
-        )
-        .unwrap();
+        std::fs::write(&lake, zstd::encode_all(&tarred[..], 1).unwrap()).unwrap();
         let mut entry = Entry {
             project: "dep".into(),
             digest: String::new(),
