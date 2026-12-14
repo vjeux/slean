@@ -710,3 +710,132 @@ fn format_pretty_matches_lean() {
     }
     assert_eq!(h2, 1180673720208962504);
 }
+
+// ----- Std.HashMap and Std.HashSet -----
+
+use slean_init::core_data::lean_std::data::hash_map::basic as hm;
+use slean_init::core_data::lean_std::data::hash_set::basic as hs;
+
+fn nat_beq() -> BEq<lean_obj::Obj> {
+    BEq::mk(
+        Closure::from_fn(2, |a| {
+            let eq =
+                Nat::from_obj(a[0].clone()).to_string() == Nat::from_obj(a[1].clone()).to_string();
+            Boxed::new(eq).into_obj()
+        })
+        .into_obj(),
+    )
+}
+
+fn nat_of(o: &lean_obj::Obj) -> u64 {
+    Nat::cast_ref(o).to_u64().expect("a small number")
+}
+
+fn mixn(h: u64, n: u64) -> u64 {
+    slean_hash::mix_hash(h, n)
+}
+
+/// spec 002 FR29: `Std.HashMap` and `Std.HashSet` keep Lean's buckets: over 300 random maps and
+/// sets (inserts that replace, expansions from varied capacities, `filter`'s per-bucket
+/// reversal, `groupByKey`'s `alter`, `ofList`, `insertIfNew`), the entries come out in Lean's
+/// orders: the digest of every `toList`, `keys`, `toArray`, `fold`, `get?`, `contains` and size
+/// equals the one Lean v4.36.0 computes for the same operations.
+#[test]
+fn hash_maps_and_sets_iterate_as_leans_do() {
+    let beq = nat_beq();
+    let hash = lean_types::init::prelude::Hashable::<lean_obj::Obj>::from_obj(
+        inst_hashable_nat().into_obj(),
+    );
+    let small = |n: u64| Nat::from_u64(n).into_obj();
+    let mut h: u64 = 3;
+    for seed in 0..300u64 {
+        let mut s = seed;
+        let mut m = hm::hash_map_empty_with_capacity(&beq, &hash, &Nat::from_u64(seed % 20));
+        let n = seed % 70;
+        for i in 0..n {
+            s = lcg(s);
+            let k = (s >> 33) % 97;
+            m = hm::hash_map_insert(beq.clone(), hash.clone(), m, small(k), small(i));
+        }
+        for p in hm::hash_map_to_list(&beq, &hash, m.clone()).iter() {
+            h = mixn(mixn(h, nat_of(p.fst())), nat_of(p.snd()));
+        }
+        let keep = Closure::from_fn(2, |a| {
+            Boxed::new((nat_of(&a[0]) + nat_of(&a[1])) % 3 != 0).into_obj()
+        });
+        let m2 = hm::hash_map_filter(&beq, &hash, keep.into_obj(), m.clone());
+        for p in hm::hash_map_to_list(&beq, &hash, m2.clone()).iter() {
+            h = mixn(mixn(h, nat_of(p.fst())), nat_of(p.snd()));
+        }
+        for k in hm::hash_map_keys(&beq, &hash, m2.clone()).iter() {
+            h = mixn(h, nat_of(k));
+        }
+        for p in hm::hash_map_to_array(&beq, &hash, m.clone()).iter() {
+            h = mixn(mixn(h, nat_of(p.fst())), nat_of(p.snd()));
+        }
+        h = mixn(h, hm::hash_map_size(&beq, &hash, &m).to_u64().unwrap());
+        h = mixn(h, hm::hash_map_size(&beq, &hash, &m2).to_u64().unwrap());
+        h = mixn(h, u64::from(hm::hash_map_is_empty(&beq, &hash, &m)));
+        for q in 0..97 {
+            let v = hm::hash_map_get_q(beq.clone(), hash.clone(), &m, small(q));
+            h = mixn(h, v.get().map_or(1000000, nat_of));
+        }
+        let xs: Vec<u64> = (0..n).map(|i| (i * 37 + seed) % 50).collect();
+        let arr = || LArray::from_vec(xs.iter().map(|&x| small(x)).collect());
+        let key = Closure::from_fn(1, |a| Nat::from_u64(nat_of(&a[0]) % 7).into_obj());
+        let g = hm::array_group_by_key(beq.clone(), hash.clone(), key.into_obj(), arr());
+        let g = lean_types::lean_std::data::hash_map::basic::HashMap::<lean_obj::Obj, lean_obj::Obj>::from_obj(g.into_obj());
+        for p in hm::hash_map_to_list(&beq, &hash, g).iter() {
+            h = mixn(h, nat_of(p.fst()));
+            for v in LArray::<lean_obj::Obj>::cast_ref(p.snd()).iter() {
+                h = mixn(h, nat_of(v));
+            }
+        }
+        let pairs = List::from_vec(
+            (0..n)
+                .map(|i| Prod::new(small((i * 13) % 31), small(i)))
+                .collect::<Vec<_>>(),
+        );
+        let ol = hm::hash_map_of_list(beq.clone(), hash.clone(), pairs);
+        for p in hm::hash_map_to_list(&beq, &hash, ol).iter() {
+            h = mixn(mixn(h, nat_of(p.fst())), nat_of(p.snd()));
+        }
+        let mut set = hs::hash_set_of_array(beq.clone(), hash.clone(), arr());
+        for _ in 0..n {
+            s = lcg(s);
+            set = hs::hash_set_insert(beq.clone(), hash.clone(), set, small((s >> 33) % 61));
+        }
+        for k in hs::hash_set_to_list(&beq, &hash, set.clone()).iter() {
+            h = mixn(h, nat_of(k));
+        }
+        for k in hs::hash_set_to_array(&beq, &hash, set.clone()).iter() {
+            h = mixn(h, nat_of(k));
+        }
+        let even = Closure::from_fn(1, |a| Boxed::new(nat_of(&a[0]) % 2 == 0).into_obj());
+        let hf = hs::hash_set_filter(&beq, &hash, even.into_obj(), set.clone());
+        for k in hs::hash_set_to_list(&beq, &hash, hf).iter() {
+            h = mixn(h, nat_of(k));
+        }
+        let step = Closure::from_fn(2, |a| {
+            let acc = Boxed::<u64>::from_obj(a[0].clone()).get();
+            Boxed::new(mixn(acc, nat_of(&a[1]) + 1)).into_obj()
+        });
+        let folded = hs::hash_set_fold(
+            &beq,
+            &hash,
+            step.into_obj(),
+            Boxed::new(h).into_obj(),
+            set.clone(),
+        );
+        h = Boxed::<u64>::from_obj(folded).get();
+        for q in 0..61 {
+            let c = hs::hash_set_contains(beq.clone(), hash.clone(), &set, small(q));
+            h = mixn(h, u64::from(c));
+            let g = hs::hash_set_get_q(beq.clone(), hash.clone(), &set, small(q));
+            h = mixn(h, g.get().map_or(7777, nat_of));
+        }
+        let e = hs::hash_set_empty_with_capacity(&beq, &hash, &Nat::from_u64(seed));
+        h = mixn(h, hs::hash_set_to_list(&beq, &hash, e).len() as u64);
+    }
+    assert_eq!(h, 2932294326218974263);
+}
