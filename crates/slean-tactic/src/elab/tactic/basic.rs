@@ -784,8 +784,8 @@ fn eval_tactic_body(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                         );
                     }
                     let s = t.save_state()?;
-                    // v4.33/v4.34 do not turn the check off under a deprecated tactic (spec 036).
-                    let deprecated = slean_version::if_else_ge_4_35!({
+                    // v4.33-v4.35 do not turn the check off under a deprecated tactic (spec 036).
+                    let deprecated = slean_version::if_else_ge_4_36!({
                         slean_elab::deprecated_syntax::is_deprecated_syntax(meta(t).env(), &kind)
                     } else {
                         false

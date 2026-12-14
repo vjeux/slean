@@ -17,14 +17,14 @@
 pub mod derived;
 slean_version::abi_non_default_leaf_mod!(pub mod derived = "derived/slean-tactic-do.rs";);
 
-// spec 036: every port is held on <= v4.34 (ports-compat.txt), the compiled originals run there;
+// spec 036: every port is held on <= v4.35 (ports-compat.txt), the compiled originals run there;
 // the modules below are left out of those builds.
-slean_version::if_ge_4_35! {
+slean_version::if_ge_4_36! {
 pub mod compat_entries;
 pub mod do_;
 }
 pub mod util;
-slean_version::if_ge_4_35! {
+slean_version::if_ge_4_36! {
 pub mod vc_gen;
 }
 
@@ -33,14 +33,14 @@ pub fn entry_points() -> Vec<*const ()> {
     exports::entry_points()
 }
 
-slean_version::if_ge_4_35! {
+slean_version::if_ge_4_36! {
 pub mod attr_startup;
 }
 #[cfg(not(slean_non_default_abi))]
 #[path = "gen/exports.rs"]
 pub mod exports;
 slean_version::abi_non_default_leaf_mod!(pub mod exports = "exports/slean-tactic-do.rs";);
-slean_version::if_ge_4_35! {
+slean_version::if_ge_4_36! {
 pub mod options_startup;
 pub mod trace_startup;
 }

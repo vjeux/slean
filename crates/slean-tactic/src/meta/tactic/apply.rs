@@ -725,9 +725,9 @@ pub fn throw_apply_error<T>(
                     unfold
                 ))
             };
-            // v4.33/v4.34's `throwApplyError` has no `withConfig` around the message (and no
+            // v4.33-v4.35's `throwApplyError` has no `withConfig` around the message (and no
             // `approx`): it renders under the configuration it is reported with (spec 036).
-            slean_version::if_else_ge_4_35!({
+            slean_version::if_else_ge_4_36!({
                 slean_meta::imports::with_config(m, config, body)
             } else {{
                 let _ = config;

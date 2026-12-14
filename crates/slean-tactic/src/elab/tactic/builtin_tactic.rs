@@ -236,8 +236,8 @@ pub fn eval_choice_aux(t: &mut TacticM<'_>, choice_stx: &Syntax, i: usize) -> Ta
         },
         |t| {
             eval_tactic(t, tactic.clone())?;
-            // v4.33/v4.34 record no choice resolution (spec 036).
-            slean_version::if_ge_4_35! {
+            // v4.33-v4.35 record no choice resolution (spec 036).
+            slean_version::if_ge_4_36! {
                 calls::push_choice_resolution_info(meta(t), choice_stx, i);
             }
             Ok(())
