@@ -374,16 +374,22 @@ fn env_hash32(n: &EnvNode, fv: &[V]) -> u32 {
     }
 }
 
-/// The 32-bit hash of an application spine: its head, its length, then one multiply per
-/// argument (FxHash's step); the table spreads the 32 bits again ([`spread`]).
+/// The 32-bit hash of an application spine: its head's, then one multiply per argument
+/// (FxHash's step on 32 bits), so that the hash of a spine extended by more arguments goes on
+/// from the hash of the spine it extends ([`spine_hash_from`]); the tables spread the 32 bits
+/// again.
 #[inline(always)]
-fn spine_hash<'a>(head: V, len: usize, args: impl Iterator<Item = &'a V>) -> u32 {
-    const K: u64 = 0xf135_7aea_2e62_a9c5;
-    let mut x = ((u64::from(head.0) << 32) | len as u64).wrapping_mul(K);
+fn spine_hash<'a>(head: V, args: impl Iterator<Item = &'a V>) -> u32 {
+    spine_hash_from(head.0.wrapping_mul(0x27d4_eb2f) ^ 0x1656_67b1, args)
+}
+
+/// [`spine_hash`] of a spine extended by `args` from the hash `h` of the spine it extends.
+#[inline(always)]
+fn spine_hash_from<'a>(mut h: u32, args: impl Iterator<Item = &'a V>) -> u32 {
     for &a in args {
-        x = (x.rotate_left(26) ^ u64::from(a.0)).wrapping_mul(K);
+        h = (h.rotate_left(5) ^ a.0).wrapping_mul(0x9e37_79b9);
     }
-    (x >> 32) as u32
+    h
 }
 
 /// A direct-mapped table of `N` copies of `x`, on the heap.
@@ -1223,7 +1229,8 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
         stat!(self.interns);
         let (head, lo, m) = (V(n.a), n.b as usize, n.c as usize);
         let len = m + args.len();
-        let h32 = spine_hash(head, len, self.spine[lo..lo + m].iter().chain(args));
+        // `f` keeps the hash of its own spine in `d`: only `args` are hashed.
+        let h32 = spine_hash_from(n.d, args.iter());
         let (vals, spine) = (&self.vals, &self.spine);
         let slot = match self.val_index.find_or_vacant(h32, |id| {
             // An application keeps its spine's hash in `d`.
@@ -1256,7 +1263,7 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
     /// content: the arguments live in the spine arena, and equal spines are one value.
     fn mk_spine(&mut self, head: V, args: &[V]) -> V {
         stat!(self.interns);
-        let h32 = spine_hash(head, args.len(), args.iter());
+        let h32 = spine_hash(head, args.iter());
         let (vals, spine) = (&self.vals, &self.spine);
         match self.val_index.find_or_vacant(h32, |id| {
             let n = vals[id as usize];
