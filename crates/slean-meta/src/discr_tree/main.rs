@@ -593,6 +593,19 @@ fn get_match_loop<V: Value>(
     c: &Trie<V>,
     result: &mut Vec<V>,
 ) -> MetaResult<()> {
+    // v4.37: a `suffix ks i v` node (one pattern's remaining keys) is matched by `matchesSuffix`
+    // (Lean/Meta/DiscrTree/Util.lean), which takes the subterm at a `Key.star` key without computing
+    // its key: no `reduceDT` there, nor its side effects. Unfolding the suffix to `chain`s would
+    // compute it, as v4.36's `.chain` case does (tests/elab/grind_bitvec_huge_width: a `reduceDT`
+    // stock skips reached `toCtorWhenK`'s unification and the maximum recursion depth).
+    slean_version::if_ge_4_37! {{
+        if let TrieView::Suffix { keys, i, v } = discr_trie_view(c) {
+            if matches_suffix(m, todo, keys, i)? {
+                result.push(v.clone());
+            }
+            return Ok(());
+        }
+    }}
     match discr_trie_view(&discr_trie_force(c)) {
         TrieView::Chain { key, child } => {
             let Some((e, todo)) = todo.pop() else {
@@ -631,6 +644,35 @@ fn get_match_loop<V: Value>(
         }
         _ => unreachable!("Trie: a constructor"),
     }
+}
+
+/// v4.37's `matchesSuffix key push todo ks i` (Lean/Meta/DiscrTree/Util.lean) as `getMatchLoop`
+/// uses it: whether the subterms `todo` match the remaining keys `ks[i:]` of a suffix. A `Key.star`
+/// key takes its subterm without computing the subterm's key.
+#[allow(dead_code)] // v4.37 only
+fn matches_suffix(
+    m: &mut MetaM<'_>,
+    mut todo: Todo,
+    ks: &LArray<Key>,
+    i: &lean_obj::Nat,
+) -> MetaResult<bool> {
+    let mut i = i.to_small().unwrap_or(usize::MAX);
+    while let Some(key) = ks.get(i) {
+        let Some((e, rest)) = todo.pop() else {
+            return Ok(false);
+        };
+        if is_star(key) {
+            todo = rest;
+        } else {
+            let (k, e) = get_key(m, e, true, false)?;
+            if *key != k {
+                return Ok(false);
+            }
+            todo = rest.with_key_args(&k, &e);
+        }
+        i += 1;
+    }
+    Ok(todo.pop().is_none())
 }
 
 /// `getMatchCore d e`.
