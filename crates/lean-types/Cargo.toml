@@ -7,6 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+slean-hash = { path = "../slean-hash" }
 lean-obj = { path = "../lean-obj" }
 # The runtime's internal panic (`lean_internal_panic`), for `Expr.mkData`'s and `Level.mkData`'s
 # out-of-range fields (computed.rs).

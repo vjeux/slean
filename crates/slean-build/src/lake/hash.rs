@@ -97,7 +97,7 @@ pub fn pure_hash_string_array(items: &[String]) -> Hash {
         .fold(Hash::NIL, |h, s| h.mix(Hash::of_string(s)))
 }
 
-const MURMUR_M: u64 = 0xc6a4a7935bd1e995;
+use slean_term::hash::MURMUR_M;
 
 /// The inverse of `MURMUR_M` modulo 2^64 (Newton's iteration doubles the correct bits).
 const fn murmur_m_inv() -> u64 {

@@ -9,15 +9,8 @@ use lean_obj::{HashEq, Lean, Nat, Value};
 use lean_types::init::prelude::NameApi;
 use lean_types::lean::meta::discr_tree::types::{Key, KeyView};
 
-/// `mixHash` (`lean_uint64_mix_hash`, lean.h).
-fn mix_hash(mut h: u64, mut k: u64) -> u64 {
-    let m: u64 = 0xc6a4a7935bd1e995;
-    k = k.wrapping_mul(m);
-    k ^= k >> 47;
-    k ^= m;
-    h ^= k;
-    h.wrapping_mul(m)
-}
+// `mixHash` (`lean_uint64_mix_hash`): the workspace's one copy.
+use slean_hash::mix_hash;
 
 /// `hash n` for a natural number: `UInt64.ofNat n`, its value modulo 2⁶⁴.
 fn nat_hash(n: &Nat) -> u64 {

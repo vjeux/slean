@@ -8,6 +8,7 @@ use lean_types::lean::compiler::lcnf::basic::{Decl, DeclApi as _, Purity, Signat
 use lean_types::lean::exception::Exception;
 use lean_types::monad::{CompilerM, CoreM};
 use lean_types::prelude::*;
+use slean_hash::mix_hash;
 
 lean_obj::global! {
     /// `auxDeclCacheExt : CacheExtension AuxDeclCacheKey Name`.
@@ -15,7 +16,6 @@ lean_obj::global! {
 }
 
 lean_obj::import! {
-    fn mix_hash(a: u64, b: u64) -> u64 = "lean_uint64_mix_hash";
     fn purity_hash(pu: u8) -> u64 = "l_Lean_Compiler_LCNF_instHashablePurity_hash";
     fn decl_beq(pu: u8, a: &Decl, b: &Decl) -> bool = "l_Lean_Compiler_LCNF_instBEqDecl_beq";
     fn normalize_fvar_ids(m: &mut CoreM<'_>, pu: u8, decl: Decl) -> Result<Decl, Exception> =

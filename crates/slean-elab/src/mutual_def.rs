@@ -2324,15 +2324,8 @@ pub fn expr_with_holes_get_holes(
     })
 }
 
-/// `lean_uint64_mix_hash` (lean.h's `mixHash`).
-fn mix_hash(mut h: u64, mut k: u64) -> u64 {
-    const M: u64 = 0xc6a4a7935bd1e995;
-    k = k.wrapping_mul(M);
-    k ^= k >> 47;
-    k ^= M;
-    h ^= k;
-    h.wrapping_mul(M)
-}
+// `mixHash` (`lean_uint64_mix_hash`): the workspace's one copy.
+use slean_hash::mix_hash;
 
 /// `Command.elabMutualDef ds`: the definitions of a `mutual` block (or a single definition):
 /// their modifiers and views, the header snapshots of the incremental elaborator (reused from the

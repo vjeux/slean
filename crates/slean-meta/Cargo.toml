@@ -7,6 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+slean-hash = { path = "../slean-hash" }
 # Lock holders' liveness (`kill(pid, 0)`), on Linux and macOS alike.
 nix = { workspace = true, features = ["signal"] }
 smallvec = { workspace = true }

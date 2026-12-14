@@ -248,51 +248,9 @@ impl<const N: usize> StaticString<N> {
     }
 }
 
-/// MurmurHash64A, Lean's `String.hash` (seed 11), at compile time.
-pub const fn string_hash(data: &[u8]) -> u64 {
-    const M: u64 = 0xc6a4a7935bd1e995;
-    const R: u32 = 47;
-    let len = data.len();
-    let mut h = 11u64 ^ (len as u64).wrapping_mul(M);
-    let mut i = 0;
-    while i + 8 <= len {
-        let mut k = 0u64;
-        let mut j = 0;
-        while j < 8 {
-            k |= (data[i + j] as u64) << (8 * j);
-            j += 1;
-        }
-        k = k.wrapping_mul(M);
-        k ^= k >> R;
-        k = k.wrapping_mul(M);
-        h ^= k;
-        h = h.wrapping_mul(M);
-        i += 8;
-    }
-    let rest = len - i;
-    if rest > 0 {
-        let mut j = rest;
-        while j > 0 {
-            j -= 1;
-            h ^= (data[i + j] as u64) << (8 * j);
-        }
-        h = h.wrapping_mul(M);
-    }
-    h ^= h >> R;
-    h = h.wrapping_mul(M);
-    h ^= h >> R;
-    h
-}
-
-/// Lean's `mixHash` (`lean_uint64_mix_hash`), at compile time.
-pub const fn mix_hash(mut h: u64, mut k: u64) -> u64 {
-    const M: u64 = 0xc6a4a7935bd1e995;
-    k = k.wrapping_mul(M);
-    k ^= k >> 47;
-    k ^= M;
-    h ^= k;
-    h.wrapping_mul(M)
-}
+/// MurmurHash64A, Lean's `String.hash` (seed 11), and Lean's `mixHash` (`lean_uint64_mix_hash`),
+/// usable at compile time: slean-hash's.
+pub use slean_hash::{mix_hash, string_hash};
 
 /// The components of a dotted name (`a.b.0.c`: a numeric component is a `Name.num`).
 const fn name_parts(s: &str) -> usize {

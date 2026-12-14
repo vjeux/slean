@@ -688,6 +688,7 @@ dependencies = [
  "lean-derive",
  "lean-glue",
  "lean-obj",
+ "slean-hash",
  "slean-rt",
  "slean-rt-core",
  "slean-version",
@@ -1052,6 +1053,7 @@ dependencies = [
  "slean-core",
  "slean-data",
  "slean-env",
+ "slean-hash",
  "slean-leanobj",
  "slean-meta",
  "slean-meta-match",
@@ -1215,6 +1217,7 @@ dependencies = [
  "slean-core",
  "slean-data",
  "slean-env",
+ "slean-hash",
  "slean-leanobj",
  "slean-meta",
  "slean-meta-match",
@@ -1359,6 +1362,7 @@ dependencies = [
  "slean-data",
  "slean-env",
  "slean-grammar",
+ "slean-hash",
  "slean-leanobj",
  "slean-meta",
  "slean-meta-match",
@@ -1616,6 +1620,7 @@ dependencies = [
  "lean-obj",
  "lean-types",
  "slean-db",
+ "slean-hash",
  "slean-record",
  "slean-rt",
  "slean-term",
@@ -1635,6 +1640,7 @@ dependencies = [
  "slean-data",
  "slean-elab",
  "slean-env",
+ "slean-hash",
  "slean-leanobj",
  "slean-meta",
  "slean-parser",
@@ -1654,6 +1660,7 @@ dependencies = [
  "slean-core",
  "slean-data",
  "slean-env",
+ "slean-hash",
  "slean-leanobj",
  "slean-rt",
  "slean-version",
@@ -1822,6 +1829,7 @@ name = "slean-rt-core"
 version = "0.0.0"
 dependencies = [
  "libc",
+ "slean-hash",
  "slean-rt-macros",
  "slean-version",
 ]
@@ -1848,6 +1856,7 @@ version = "0.0.0"
 dependencies = [
  "lean-obj",
  "lean-types",
+ "slean-hash",
  "slean-rt",
  "slean-rt-core",
  "slean-term",
@@ -1912,6 +1921,7 @@ dependencies = [
  "slean-core",
  "slean-data",
  "slean-env",
+ "slean-hash",
  "slean-leanobj",
  "slean-meta",
  "slean-meta-match",
@@ -1942,6 +1952,7 @@ dependencies = [
  "slean-core",
  "slean-data",
  "slean-env",
+ "slean-hash",
  "slean-leanobj",
  "slean-meta",
  "slean-meta-match",
@@ -1967,6 +1978,7 @@ dependencies = [
  "slean-elab",
  "slean-env",
  "slean-grammar",
+ "slean-hash",
  "slean-leanobj",
  "slean-linter",
  "slean-meta",
@@ -2040,6 +2052,7 @@ version = "0.0.0"
 dependencies = [
  "hashbrown 0.17.2",
  "num-bigint",
+ "slean-hash",
 ]
 
 [[package]]

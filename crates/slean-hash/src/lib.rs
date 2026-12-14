@@ -19,7 +19,7 @@ pub const MURMUR_M: u64 = 0xc6a4_a793_5bd1_e995;
 
 /// `mixHash h k` (`lean_uint64_mix_hash` in lean.h, `lean::hash(h, k)` in hash.h); note the
 /// `k ^= m` (not `*=`), as in Lean.
-#[inline]
+#[inline(always)]
 pub const fn mix_hash(mut h: u64, mut k: u64) -> u64 {
     k = k.wrapping_mul(MURMUR_M);
     k ^= k >> 47;
@@ -31,6 +31,7 @@ pub const fn mix_hash(mut h: u64, mut k: u64) -> u64 {
 /// MurmurHash2, 64-bit version (MurmurHash64A, by Austin Appleby): `lean::hash_str` (hash.cpp).
 /// The eight-byte words are read with `split_first_chunk`, which the compiler turns into one load
 /// each (as fast as `chunks_exact`, and usable in `const`).
+#[inline]
 pub const fn murmur64a(data: &[u8], seed: u64) -> u64 {
     const R: u32 = 47;
     let mut h = seed ^ (data.len() as u64).wrapping_mul(MURMUR_M);

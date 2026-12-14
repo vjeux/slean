@@ -79,15 +79,8 @@ fn name_eq(a: &Name, b: &Name) -> bool {
     <lean_types::init::prelude::kinds::Name as HashEq>::lean_beq(a.obj(), b.obj())
 }
 
-/// `lean_uint64_mix_hash` (Lean's `mixHash`).
-fn mix_hash(mut h: u64, mut k: u64) -> u64 {
-    const M: u64 = 0xc6a4a7935bd1e995;
-    k = k.wrapping_mul(M);
-    k ^= k >> 47;
-    k ^= M;
-    h ^= k;
-    h.wrapping_mul(M)
-}
+// `mixHash` (`lean_uint64_mix_hash`): the workspace's one copy.
+use slean_hash::mix_hash;
 
 /// `instance : BEq Origin`.
 pub fn origin_beq(a: &Origin, b: &Origin) -> bool {

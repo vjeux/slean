@@ -10,9 +10,9 @@ use lean_types::lean::compiler::lcnf::basic::{
 };
 use lean_types::lean::expr::{Expr, FVarId};
 use lean_types::prelude::*;
+use slean_hash::mix_hash;
 
 lean_obj::import! {
-    fn mix_hash(a: u64, b: u64) -> u64 = "lean_uint64_mix_hash";
     fn fvar_id_hash(f: &FVarId) -> u64 = "l_Lean_instHashableFVarId_hash";
     fn arg_hash(pu: u8, a: &Arg) -> u64 = "l_Lean_Compiler_LCNF_instHashableArg_hash";
     fn let_value_hash(pu: u8, v: &lean_types::lean::compiler::lcnf::basic::LetValue) -> u64 =

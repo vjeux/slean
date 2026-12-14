@@ -23,18 +23,8 @@ pub fn uint32_mix_hash(mut h: u32, mut k: u32) -> u32 {
     h.wrapping_mul(5).wrapping_add(0xe6546b64)
 }
 
-/// `lean::hash(uint64, uint64)` from `src/runtime/hash.h` (MurmurHash2-style mix).
-#[inline]
-pub fn hash(mut h: u64, mut k: u64) -> u64 {
-    let m: u64 = 0xc6a4a7935bd1e995;
-    let r = 47;
-    k = k.wrapping_mul(m);
-    k ^= k >> r;
-    k ^= m;
-    h ^= k;
-    h = h.wrapping_mul(m);
-    h
-}
+/// `lean::hash(uint64, uint64)` from `src/runtime/hash.h` (MurmurHash2-style mix): slean-hash's.
+pub use slean_hash::mix_hash as hash;
 
 #[inline]
 fn approx_depth(data: u64) -> u16 {

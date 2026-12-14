@@ -7,6 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+slean-hash = { path = "../slean-hash" }
 libc = { workspace = true }
 slean-rt-macros = { path = "../slean-rt-macros" }
 slean-version = { path = "../slean-version" }

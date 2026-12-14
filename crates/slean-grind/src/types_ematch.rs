@@ -36,15 +36,8 @@ name! {
     CLS_EMATCH_INSTANCE_DELAYED = "grind.ematch.instance.delayed",
 }
 
-/// `mixHash` (`lean_uint64_mix_hash`, lean.h).
-pub(crate) fn mix_hash(h: u64, k: u64) -> u64 {
-    let m: u64 = 0xc6a4_a793_5bd1_e995;
-    let mut k = k.wrapping_mul(m);
-    k ^= k >> 47;
-    k ^= m;
-    let h = h ^ k;
-    h.wrapping_mul(m)
-}
+// `mixHash` (`lean_uint64_mix_hash`): the workspace's one copy.
+pub(crate) use slean_hash::mix_hash;
 
 /// `PreInstance`'s `Hashable` and `BEq`: the proof by structure, the assignment by address.
 pub(crate) struct PreInstanceOps;

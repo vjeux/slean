@@ -350,33 +350,8 @@ impl<T: BEq + ?Sized> BEq for &T {
     }
 }
 
-/// `String.hash` (`lean_string_hash`: MurmurHash64A over the bytes, seed 11; slean-rt-core's
-/// hash.rs has the same function).
-pub fn string_hash(data: &[u8]) -> u64 {
-    const M: u64 = 0xc6a4a7935bd1e995;
-    const R: u32 = 47;
-    let mut h = 11u64 ^ (data.len() as u64).wrapping_mul(M);
-    let mut chunks = data.chunks_exact(8);
-    for c in &mut chunks {
-        let mut k = u64::from_le_bytes(c.try_into().expect("eight bytes"));
-        k = k.wrapping_mul(M);
-        k ^= k >> R;
-        k = k.wrapping_mul(M);
-        h ^= k;
-        h = h.wrapping_mul(M);
-    }
-    let rest = chunks.remainder();
-    if !rest.is_empty() {
-        for (i, &b) in rest.iter().enumerate().rev() {
-            h ^= (b as u64) << (8 * i);
-        }
-        h = h.wrapping_mul(M);
-    }
-    h ^= h >> R;
-    h = h.wrapping_mul(M);
-    h ^= h >> R;
-    h
-}
+/// `String.hash` (`lean_string_hash`: MurmurHash64A over the bytes, seed 11): slean-hash's.
+pub use slean_hash::string_hash;
 
 impl Hashable for Nat {
     /// `UInt64.ofNat n`: the low 64 bits.

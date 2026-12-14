@@ -31,17 +31,8 @@ lean_obj::global! {
     pub static LINTER_CHECK_UNIVS: Obj = "l_Lean_Linter_linter_checkUnivs";
 }
 
-/// `lean_uint64_mix_hash` (lean.h), Lean's `mixHash`.
-fn mix_hash(mut h: u64, mut k: u64) -> u64 {
-    let m: u64 = 0xc6a4a7935bd1e995;
-    let r = 47;
-    k = k.wrapping_mul(m);
-    k ^= k >> r;
-    k ^= m;
-    h ^= k;
-    h = h.wrapping_mul(m);
-    h
-}
+// `mixHash` (`lean_uint64_mix_hash`): the workspace's one copy.
+use slean_hash::mix_hash;
 
 /// The keys of a `Std.HashSet (Array Name)`: `instHashableArray` (`mixHash` from 7 over the
 /// elements' hashes) and `instBEqArray`.

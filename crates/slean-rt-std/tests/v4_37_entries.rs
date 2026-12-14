@@ -49,15 +49,8 @@ extern "C" fn lean_mk_io_user_error(_s: O) -> O {
     1 as O
 }
 
-/// lean.h's `lean_uint64_mix_hash`, written out again.
-fn mix(mut h: u64, mut k: u64) -> u64 {
-    let m: u64 = 0xc6a4a7935bd1e995;
-    k = k.wrapping_mul(m);
-    k ^= k >> 47;
-    k ^= m;
-    h ^= k;
-    h.wrapping_mul(m)
-}
+// lean.h's `lean_uint64_mix_hash` (slean-hash's, tested against the reference Lean's values).
+use slean_hash::mix_hash as mix;
 
 /// spec 036 FR3: `lean_nat_big_hash` (v4.37's `Literal.natHash` of a big number) is mpz.cpp's
 /// `hash_digits`: a number below 2^64 hashes to itself, a bigger one mixes in each higher word.

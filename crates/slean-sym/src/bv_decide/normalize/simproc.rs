@@ -329,17 +329,8 @@ fn lit_bool(d: &mut SM<'_>, b: bool) -> Res<Expr> {
 
 // ----- The cache
 
-fn mix_hash(mut h: u64, mut k: u64) -> u64 {
-    // lean.h's `lean_uint64_mix_hash`.
-    let m: u64 = 0xc6a4a7935bd1e995;
-    let r = 47;
-    k = k.wrapping_mul(m);
-    k ^= k >> r;
-    k ^= m;
-    h ^= k;
-    h = h.wrapping_mul(m);
-    h
-}
+// `mixHash` (`lean_uint64_mix_hash`): the workspace's one copy.
+use slean_hash::mix_hash;
 
 /// `Hashable`/`BEq` of `Sym.ExprPtr × Name` (`hashPtrExpr`, pointer equality, `Name.hash`).
 struct PtrNameOps;

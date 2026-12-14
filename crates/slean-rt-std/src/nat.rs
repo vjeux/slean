@@ -546,15 +546,8 @@ pub fn big_int64_bits_to_int(n: u64) -> Int {
 // The entries Lean v4.37 adds (spec 036 FR3; exported only for a `lean_4_37` build). Ported from
 // `src/runtime/object.cpp` and `src/runtime/mpz.cpp` of Lean v4.37.0-rc2 (Apache 2.0).
 
-/// `lean_uint64_mix_hash` (lean.h): `mixHash`.
-fn mix_hash64(mut h: u64, mut k: u64) -> u64 {
-    let m: u64 = 0xc6a4a7935bd1e995;
-    k = k.wrapping_mul(m);
-    k ^= k >> 47;
-    k ^= m;
-    h ^= k;
-    h.wrapping_mul(m)
-}
+// `mixHash` (`lean_uint64_mix_hash`): the workspace's one copy.
+use slean_hash::mix_hash as mix_hash64;
 
 /// The hash of a number that depends on all of its bits (`lean_nat_big_hash`, mpz.cpp's
 /// `hash_digits`): its lowest 64-bit word, each higher word mixed in by `mixHash`, the high zero

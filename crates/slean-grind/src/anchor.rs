@@ -24,15 +24,8 @@ use slean_meta::basic::MetaOps;
 
 type Anchors = PersistentHashMap<ExprPtr, Boxed<u64>>;
 
-/// `mixHash`.
-pub(crate) fn mix_hash(mut h: u64, mut k: u64) -> u64 {
-    const M: u64 = 0xc6a4a7935bd1e995;
-    k = k.wrapping_mul(M);
-    k ^= k >> 47;
-    k ^= M;
-    h ^= k;
-    h.wrapping_mul(M)
-}
+// `mixHash` (`lean_uint64_mix_hash`): the workspace's one copy.
+pub(crate) use slean_hash::mix_hash;
 
 /// `hashName n`: `0` for names that are not stable (macro scopes, inaccessible, implementation
 /// details, internal names); a private name hashes as its user name.
