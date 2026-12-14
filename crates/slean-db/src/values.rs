@@ -2476,8 +2476,8 @@ fn table_of_file(b: &[u8]) -> Result<Option<([u8; 16], Encoded)>> {
 /// store ships in: a toolchain's, which only hydrates, or a delta store), under the Lean version and
 /// githash of its first module's files; its columns compressed but the references (range-coded
 /// already).
-/// The value store's sections stored under [`crate::format::codec::BROTLI`] by [`to_file`] and
-/// `compact::pack` (spec 018 FR10): its lens, bodies and module table, which brotli at quality 11
+/// The value store's sections stored under [`crate::format::codec::BROTLI`] by `compact::pack`
+/// (spec 018 FR10), and but for the module table by [`to_file`]: its lens, bodies and module table, which brotli at quality 11
 /// stores 3.5–4x smaller than ruzstd's only encoder (Mathlib, Dec 13).
 pub const BROTLI_SECTIONS: [u32; 3] = [
     crate::format::sec::VALUES_LENS,
@@ -2513,7 +2513,10 @@ pub fn to_file_with(enc: Encoded, profile: Profile) -> Result<Vec<u8>> {
         .into_sections()
         .into_iter()
         .map(|(id, b)| {
+            // The module table raw: every process importing from the store reads it when it opens
+            // the store (brotli took 7 ms of a warm import Mathlib's 450 ms of user time, for 2.2 MB).
             if id == sec::VALUES_REFS
+                || id == sec::VALUES_MODULES
                 || id == sec::VALUES_BASE
                 || id == sec::VALUES_PROOF_CACHE
                 || id == sec::VALUES_PART_HASHES

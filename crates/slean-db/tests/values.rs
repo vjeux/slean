@@ -655,6 +655,25 @@ fn a_store_records_lakes_hashes_of_its_modules_parts() {
     }
 }
 
+/// spec 038 FR7: a shipped store keeps its module table raw (what every process importing from it
+/// reads when it opens it, with nothing to decode), its lens and bodies under brotli.
+#[test]
+fn a_shipped_store_keeps_its_module_table_raw() {
+    use slean_db::format::{codec, sec};
+    let closure = open_closure(
+        &SearchPath::new(vec![lib_lean()]),
+        &[mod_name("Init.Prelude")],
+    )
+    .unwrap();
+    let file = slean_db::values::to_file(encode(&closure).unwrap()).unwrap();
+    let h = slean_db::format::parse_header(&file).unwrap();
+    let codec_of = |id: u32| h.codecs[h.sections.iter().position(|s| s.0 == id).unwrap()];
+    assert_eq!(codec_of(sec::VALUES_MODULES), codec::RAW);
+    assert_eq!(codec_of(sec::VALUES_REFS), codec::RAW);
+    assert_eq!(codec_of(sec::VALUES_LENS), codec::BROTLI);
+    assert_eq!(codec_of(sec::VALUES_BODIES), codec::BROTLI);
+}
+
 fn walk(d: &std::path::Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
     for e in std::fs::read_dir(d).unwrap().flatten() {
