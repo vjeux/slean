@@ -918,3 +918,44 @@ fn name_repr_and_version_match_lean() {
         );
     }
 }
+
+/// spec 002 FR29: Init.Prelude's instances: `Hashable String` (`String.hash`), `Hashable Name`
+/// (the cached hash, 1723 for `anonymous`), `BEq Name`, the `Inhabited` defaults of `Name` and
+/// `Syntax`, and `instBEqOfDecidableEq` deciding with its instance.
+#[test]
+fn prelude_instances_match_lean() {
+    let hs = p::inst_hashable_string();
+    let h = Boxed::<u64>::from_obj(Closure::cast_ref(hs.hash()).apply1(s("abc").into_obj())).get();
+    assert_eq!(h, slean_hash::string_hash(b"abc"));
+    let hn = p::inst_hashable_name();
+    let hash_name =
+        |n: Name| Boxed::<u64>::from_obj(Closure::cast_ref(hn.hash()).apply1(n.into_obj())).get();
+    assert_eq!(hash_name(Name::anonymous()), 1723);
+    assert_eq!(hash_name(name(&["a", "b"])), name(&["a", "b"]).hash());
+    let beq = p::name_inst_beq();
+    let eq = |a: Name, b: Name| {
+        Closure::cast_ref(beq.beq())
+            .apply2(a.into_obj(), b.into_obj())
+            .unbox()
+            == Some(1)
+    };
+    assert!(eq(name(&["a", "b"]), name(&["a", "b"])));
+    assert!(!eq(name(&["a", "b"]), name(&["a", "c"])));
+    assert_eq!(
+        show(&Name::from_obj(p::inst_inhabited_name().into_obj())),
+        "[anonymous]"
+    );
+    assert!(p::syntax_is_missing(&Syntax::from_obj(
+        p::inst_inhabited_syntax().into_obj()
+    )));
+    let dec = Closure::from_fn(2, |a| Boxed::new(nat_of(&a[0]) == nat_of(&a[1])).into_obj());
+    let b = p::inst_beq_of_decidable_eq(dec.into_obj());
+    let beq_nat = |x: u64, y: u64| {
+        Closure::cast_ref(b.beq())
+            .apply2(Nat::from_u64(x).into_obj(), Nat::from_u64(y).into_obj())
+            .unbox()
+            == Some(1)
+    };
+    assert!(beq_nat(3, 3));
+    assert!(!beq_nat(3, 4));
+}

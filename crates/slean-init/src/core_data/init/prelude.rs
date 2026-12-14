@@ -5,9 +5,10 @@
 
 use lean_obj::{LArray, LString, LeanLazy, Nat, Value};
 use lean_types::init::prelude::{
-    BitVec, BitVecApi, Fin, FinApi, MacroScopesView, MacroScopesViewApi, Name, NameApi, NameView,
-    PosRaw, PosRawApi, SourceInfo, SourceInfoApi, SourceInfoView, SubstringRaw, SubstringRawApi,
-    Syntax, SyntaxApi, SyntaxView, TSyntax, TSyntaxApi,
+    BEq, BEqApi, BitVec, BitVecApi, Fin, FinApi, Hashable, HashableApi, Inhabited, InhabitedApi,
+    MacroScopesView, MacroScopesViewApi, Name, NameApi, NameView, PosRaw, PosRawApi, SourceInfo,
+    SourceInfoApi, SourceInfoView, SubstringRaw, SubstringRawApi, Syntax, SyntaxApi, SyntaxView,
+    TSyntax, TSyntaxApi,
 };
 use lean_types::prelude::*;
 use lean_types::{List, ListApi};
@@ -728,4 +729,64 @@ pub fn syntax_matches_null(stx: Syntax, n: &Nat) -> bool {
 pub fn syntax_matches_ident(stx: &Syntax, id: &Name) -> bool {
     syntax_is_ident(stx)
         && name_erase_macro_scopes(&syntax_get_id(stx)) == name_erase_macro_scopes(id)
+}
+
+// ----- Instances -----
+
+static INST_HASHABLE_STRING: LeanLazy<Hashable<LString>> = LeanLazy::new(|| {
+    let f = lean_obj::closure::Closure::from_fn(1, |args| {
+        let s = LString::cast_ref(&args[0]);
+        lean_types::Boxed::new(slean_hash::string_hash(s.as_bytes())).into_obj()
+    });
+    Hashable::mk(f.into_obj())
+});
+
+/// `instHashableString`: `⟨String.hash⟩`.
+pub fn inst_hashable_string() -> Hashable<LString> {
+    INST_HASHABLE_STRING.get().clone()
+}
+
+static INST_HASHABLE_NAME: LeanLazy<Hashable<Name>> = LeanLazy::new(|| {
+    let f = lean_obj::closure::Closure::from_fn(1, |args| {
+        lean_types::Boxed::new(Name::cast_ref(&args[0]).hash()).into_obj()
+    });
+    Hashable::mk(f.into_obj())
+});
+
+/// `Lean.instHashableName`: `⟨Name.hash⟩`, the cached hash.
+pub fn inst_hashable_name() -> Hashable<Name> {
+    INST_HASHABLE_NAME.get().clone()
+}
+
+static NAME_INST_BEQ: LeanLazy<BEq<Name>> = LeanLazy::new(|| {
+    let f = lean_obj::closure::Closure::from_fn(2, |args| {
+        let eq = Name::cast_ref(&args[0]) == Name::cast_ref(&args[1]);
+        lean_types::Boxed::new(eq).into_obj()
+    });
+    BEq::mk(f.into_obj())
+});
+
+/// `Lean.Name.instBEq`: `⟨Name.beq⟩`.
+pub fn name_inst_beq() -> BEq<Name> {
+    NAME_INST_BEQ.get().clone()
+}
+
+/// `Lean.instInhabitedName`: `⟨Name.anonymous⟩`.
+pub fn inst_inhabited_name() -> Inhabited<Name> {
+    Inhabited::mk(Name::anonymous())
+}
+
+/// `Lean.instInhabitedSyntax`: `⟨Syntax.missing⟩`.
+pub fn inst_inhabited_syntax() -> Inhabited<Syntax> {
+    Inhabited::mk(Syntax::missing())
+}
+
+/// `instBEqOfDecidableEq`: `a == b` decides `a = b` with the instance.
+pub fn inst_beq_of_decidable_eq(inst: lean_obj::Obj) -> BEq<lean_obj::Obj> {
+    let f = lean_obj::closure::Closure::from_fn_with(vec![inst], 2, |caps, mut args| {
+        let b = args.remove(1);
+        let a = args.remove(0);
+        lean_obj::closure::Closure::cast_ref(&caps[0]).apply2(a, b)
+    });
+    BEq::mk(f.into_obj())
 }
