@@ -15,8 +15,6 @@ rustc-hash = { workspace = true }
 # `keyed`: keyed recording for ports on the safe API.
 lean-obj = { path = "../lean-obj", optional = true }
 lean-types = { path = "../lean-types", optional = true }
-# The `slean-record-report` tool's JSON reading.
-serde_json = { workspace = true }
 
 [features]
 keyed = ["dep:lean-obj", "dep:lean-types"]

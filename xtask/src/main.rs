@@ -73,6 +73,7 @@ mod push;
 mod push_stats;
 mod ra;
 mod record_added;
+mod record_report;
 mod refscan;
 mod release;
 mod remaining;
@@ -160,6 +161,7 @@ fn usage() -> String {
         daemon_check_lake::USAGE,
         edit_replay::USAGE,
         lsp_replay::USAGE,
+        record_report::USAGE,
         kimina::USAGE,
         lake_cdn_check::USAGE,
         lake_slean_check::USAGE,
@@ -263,6 +265,7 @@ fn main() {
         Some("daemon-check") => daemon_check::run_cmd(args),
         Some("edit-replay") => edit_replay::run_cmd(args),
         Some("lsp-replay") => lsp_replay::run_cmd(args),
+        Some("record-report") => record_report::run_cmd(args),
         Some("kimina") => kimina::run_cmd(args),
         Some("lake-cdn-check") => lake_cdn_check::run_cmd(args),
         Some("lake-slean-check") => lake_slean_check::run_cmd(args),

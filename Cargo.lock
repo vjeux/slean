@@ -1796,7 +1796,6 @@ dependencies = [
  "lean-obj",
  "lean-types",
  "rustc-hash",
- "serde_json",
  "slean-db",
  "slean-rt",
  "xxhash-rust",

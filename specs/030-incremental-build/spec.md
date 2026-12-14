@@ -6,7 +6,7 @@
 
 ## Intent
 
-After an edit, slean re-elaborates only the commands the edit can affect. Each command runs in a recording frame that notes what shared state it read (constants, extension states, keys of map-like extensions) with fingerprints, and what it wrote; a later elaboration reuses a command whose recorded reads all still see the same fingerprints. For someone editing a proof, only that proof reruns. Reuse must never change a result: a reused command's outputs are the ones re-elaborating it would give. The design is INCREMENTAL.md (sections 2 to 7 and 11); `SLEAN_RECORD_LOG` and `slean-record-report` measure it.
+After an edit, slean re-elaborates only the commands the edit can affect. Each command runs in a recording frame that notes what shared state it read (constants, extension states, keys of map-like extensions) with fingerprints, and what it wrote; a later elaboration reuses a command whose recorded reads all still see the same fingerprints. For someone editing a proof, only that proof reruns. Reuse must never change a result: a reused command's outputs are the ones re-elaborating it would give. The design is INCREMENTAL.md (sections 2 to 7 and 11); `SLEAN_RECORD_LOG` and `cargo xtask record-report` measure it.
 
 ## Terms
 
@@ -46,7 +46,7 @@ After an edit, slean re-elaborates only the commands the edit can affect. Each c
 
 | Req | Verification | Level |
 |---|---|---|
-| FR1 | TODO: output fingerprints (added constants, messages) in `SLEAN_RECORD_LOG`, compared by `slean-record-report` for every reused command; TODO: the edit-replay oracle of INCREMENTAL.md 10 | integration, corpus |
+| FR1 | TODO: output fingerprints (added constants, messages) in `SLEAN_RECORD_LOG`, compared by `cargo xtask record-report` for every reused command; TODO: the edit-replay oracle of INCREMENTAL.md 10 | integration, corpus |
 | FR2 | `records_in_order_without_duplicates_or_own_writes`; `extension_reads_see_versions_and_own_writes_are_not_reads`; `nested_frames_record_separately`; `tasks_record_into_the_spawning_frame`; `active_only_inside_a_frame`; `task_hooks_carry_the_spawning_frame`; `tasks_run_in_their_creators_context` (slean-rt-core's task manager carries a task's creator's frame); `cargo xtask daemon-check` with `SLEAN_DAEMON_FAST=1` (a read missing from a recording shows as a fast answer its full run contradicts) | unit, corpus |
 | FR3 | `keyed_reads_see_only_their_key` | unit |
 | FR4 | `entry_writes_version_by_content`; `state_diffs_see_only_what_changed`; `entry_fingerprints_are_structural`; `key_versions_follow_the_final_value`; `typed_state_writes_version_by_content`; `typed_entry_writes_version_by_content`; `tree_map_rotation_diffs_reference_moved_subtrees`; `list_push_diffs_reference_the_old_list`; `typed_entries_with_closures_version_by_contents`; `typed_thunk_states_version_by_value` | unit |
@@ -54,7 +54,7 @@ After an edit, slean re-elaborates only the commands the edit can affect. Each c
 | FR6 | `volatile_results_are_not_cached` | unit |
 | FR7 | `verifying_traces_cut_off_on_unread_changes` | unit |
 | FR8 | `extension_keys_are_their_names_fingerprints_memoized`; `oracle heartbeats`; `oracle lean-tests`; `lazy_keys_compute_nothing_outside_a_recording` (crates/slean-record/tests/keyed_states.rs: no extension fingerprint, a blake3 hash, is computed outside a recording) | integration, unit |
-| FR9 | TODO: an oracle corpus that records the file before and after the edit and runs `slean-record-report` (by hand, Mathlib/Order/Basic with the Ne.lt_of_le edit: 196 of 275 reused before frames followed tasks, when the reads of a command's tasks went unrecorded; Dec 12, with frames following tasks and extraModUses keyed by use: 142, and recording the unedited file twice reuses 143: the reads a command's tasks make after the command ends are not in its recording yet, so its input fingerprint, and the versions it gives its opaque writes, vary between runs. TODO: version a command once its tasks end. The daemon's fast path, FR18, compares states instead of versions) | corpus |
+| FR9 | `record_report_sorts_commands` (xtask); TODO: an oracle corpus that records the file before and after the edit and runs `cargo xtask record-report` (by hand, Mathlib/Order/Basic with the Ne.lt_of_le edit: 196 of 275 reused before frames followed tasks, when the reads of a command's tasks went unrecorded; Dec 12, with frames following tasks and extraModUses keyed by use: 142, and recording the unedited file twice reuses 143: the reads a command's tasks make after the command ends are not in its recording yet, so its input fingerprint, and the versions it gives its opaque writes, vary between runs. TODO: version a command once its tasks end. The daemon's fast path, FR18, compares states instead of versions) | corpus |
 | FR10 | `name_keys_are_the_databases`; `name_fps_match_the_database` | unit |
 | FR11 | `merged_streams_keep_the_order_written`; `routed_checks_relay_output_and_exit_codes`; `checks_run_in_the_clients_directory`; `frames_and_requests_round_trip` | integration, unit |
 | FR12 | `cargo xtask daemon-check` (cold and served runs of a corpus with seeded edit sequences, compared byte for byte; Dec 12 on 200 of Lean's tests/elab files, 3 edits each: 800 versions, 0 differences after the parse-error rule of FR16) | corpus |
