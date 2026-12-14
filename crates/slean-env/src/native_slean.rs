@@ -191,6 +191,28 @@ pub fn read_store(m: &Name, m_file: &FilePath, ir: bool) -> Option<Result<Parts,
     ))
 }
 
+/// spec 038 FR1: the parts of module `m` from the first search-path directory whose store holds it
+/// by name: the last resort, when its directory (the one `findOLean` resolved `m_file` into, by its
+/// root's directory) has neither a store holding it, nor its `.olean`, nor its own `.slean`. A CDN
+/// install leaves each package's Lake files in its own directory and its modules in the store of
+/// one directory (the object's): `lake env lean`, leanchecker and run-time imports read them so.
+/// The regions are named as the module's files in the store's directory.
+pub fn read_any_store(m: &Name, m_file: &FilePath, ir: bool) -> Option<Result<Parts, IoError>> {
+    let name = crate::db_import::dotted(m)?;
+    let olean = m_file.to_string();
+    // The module's own `A/B/C.olean`, the dotted name's length plus the extension's.
+    let rel = olean.as_str().get(
+        olean
+            .as_str()
+            .len()
+            .checked_sub(name.len() + ".olean".len())?..,
+    )?;
+    search().iter().find_map(|d| {
+        let held = slean_db::native::find_in_store(d, &name, &search)?;
+        Some(read_held(&held, &name, &d.join(rel), ir, usize::MAX))
+    })
+}
+
 /// spec 038 FR1: the parts of module `m` from its own `.slean` beside `m_file` ((b) above), which
 /// the caller found missing; `None` when there is no such `.slean`.
 pub fn read_own(m: &Name, m_file: &FilePath, ir: bool) -> Option<Result<Parts, IoError>> {
