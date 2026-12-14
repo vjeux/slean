@@ -59,8 +59,8 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     Ok(())
 }
 
-/// Runs `lean` in `dir` with `args` and the environment `env` (SLEAN_OLEAN and the region cache
-/// cleared first): its stdout, or its failure with stdout and stderr.
+/// Runs `lean` in `dir` with `args` and the environment `env` (SLEAN_OLEAN cleared first, the region
+/// cache the check's own): its stdout, or its failure with stdout and stderr.
 fn lean_run(
     lean: &Path,
     dir: &Path,
@@ -71,7 +71,10 @@ fn lean_run(
     cmd.args(args)
         .current_dir(dir)
         .env_remove("SLEAN_OLEAN")
-        .env_remove("SLEAN_REGION_CACHE")
+        // A region cache of the check's own unless a case names one (`lean -o M.slean` fills it
+        // too): the user's is never written.
+        .env("SLEAN_REGION_CACHE", dir.join("cache-default"))
+        .env_remove("SLEAN_REGION_STATS")
         .env_remove("LEAN_PATH");
     for (k, v) in env {
         cmd.env(k, v);
@@ -411,6 +414,76 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
                 "{what}, read by 8 processes at once: {entries} cache entries, not {n}"
             ));
         }
+    }
+    check_lazy_proofs(lean, dir)
+}
+
+/// spec 038 FR4: a module's proofs stay on disk when its importers do not read them. Its region is
+/// mapped whole from the region cache: a warm run that uses only its interface (`#eval p`) leaves
+/// the region mostly unread (a theorem holding a 1 MiB string), and a run that prints the proof
+/// (`#print big`) reads it, the positive control that the measurement sees reads. Linux only (the
+/// residency is read from `/proc/self/smaps`, `SLEAN_REGION_STATS`).
+fn check_lazy_proofs(lean: &Path, dir: &Path) -> Result<(), String> {
+    if !Path::new("/proc/self/smaps").exists() {
+        return Ok(());
+    }
+    let lazy = dir.join("lazy");
+    mkdir(&lazy)?;
+    let big = "a".repeat(1 << 20);
+    let write = |name: &str, src: &str| {
+        std::fs::write(dir.join(name), src).map_err(|e| format!("{name}: {e}"))
+    };
+    write(
+        "P.lean",
+        &format!(
+            "def p : Nat := 3\n\ntheorem big : p = 3 :=\n  have _s : String := \"{big}\"\n  rfl\n"
+        ),
+    )?;
+    write("Q.lean", "import P\n#eval p\n")?;
+    write("R.lean", "import P\n#print big\n")?;
+    let cache = dir.join("cache-lazy");
+    let cache_s = cache.to_string_lossy().into_owned();
+    lean_run(
+        lean,
+        dir,
+        &["P.lean", "-o", "lazy/P.slean"],
+        &[("SLEAN_REGION_CACHE", cache_s.as_str())],
+    )?;
+    let stats = dir.join("stats-lazy");
+    let stats_s = stats.to_string_lossy().into_owned();
+    // (mapped, resident) of a warm run of `file`, after one run that may fill and validate.
+    let measure = |file: &str| -> Result<(u64, u64, String), String> {
+        let env = [
+            ("LEAN_PATH", "lazy"),
+            ("SLEAN_REGION_CACHE", cache_s.as_str()),
+            ("SLEAN_REGION_STATS", stats_s.as_str()),
+        ];
+        lean_run(lean, dir, &[file], &env)?;
+        let _ = std::fs::remove_file(&stats);
+        let out = lean_run(lean, dir, &[file], &env)?;
+        let line = std::fs::read_to_string(&stats).map_err(|e| format!("{stats_s}: {e}"))?;
+        let mut w = line.split_whitespace().skip(1).map(|v| v.parse::<u64>());
+        match (w.next(), w.next()) {
+            (Some(Ok(m)), Some(Ok(r))) => Ok((m, r, out)),
+            _ => Err(format!("{stats_s}: {line:?}")),
+        }
+    };
+    let (mapped, resident, out) = measure("Q.lean")?;
+    if !out.contains('3') {
+        return Err(format!("Q.lean printed {out:?}"));
+    }
+    if mapped < 1 << 20 || resident * 4 > mapped {
+        return Err(format!(
+            "a warm import that does not read P's proof has {resident} of the {mapped} bytes of \
+             its region resident (more than a quarter)"
+        ));
+    }
+    let (mapped2, resident2, out2) = measure("R.lean")?;
+    if !out2.contains(&big[..64]) || resident2 * 10 < mapped2 * 9 {
+        return Err(format!(
+            "printing P's proof left {resident2} of the {mapped2} bytes of its region resident \
+             (less than nine tenths): the measurement does not see reads"
+        ));
     }
     Ok(())
 }

@@ -290,9 +290,18 @@ pub fn main(ported: &'static str) {
     // Native code of the packages, from `slean build` (unless SLEAN_AOT=0): decided from the
     // imported modules (spec 015 FR4).
     slean_build::aot::load_from_env();
+    // spec 038 FR4: how much of the region cache's mappings the run read (SLEAN_REGION_STATS),
+    // written as the process exits: Lean's shell ends with `IO.Process.exit`.
+    if std::env::var_os("SLEAN_REGION_STATS").is_some() {
+        slean_rt::io::at_exit(slean_db::native::write_region_stats);
+    }
     slean_olean_abi::externs::set_olean_read_hook(slean_build::aot::note_import);
     match slean_frontend::lean_main_with(&args) {
-        Some(code) => std::process::exit(code),
+        Some(code) => {
+            // The shell returned without `IO.Process.exit` (a failure before the frontend ran).
+            slean_db::native::write_region_stats();
+            std::process::exit(code)
+        }
         None => unsupported(&format!(
             "this build of slean {version} does not link Lean's frontend; build it with `cargo xtask stdlib` and SLEAN_LINK_ARGS (see crates/slean-frontend/README.md)"
         )),

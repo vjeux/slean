@@ -617,3 +617,50 @@ fn collect_garbage_daily() {
         }
     });
 }
+
+/// spec 038 FR4: with `SLEAN_REGION_STATS=<file>`, appends one line to `file`,
+/// `regions <mapped> <resident>`: how many bytes of the region cache's archives this process maps,
+/// and how many of them are resident (`/proc/self/smaps`: the `Size` and `Rss` of each mapping of a
+/// cache entry's `.slean-regions`). An import maps a module's regions whole and reads what it
+/// needs: the proofs it does not ask for stay on disk. Nothing where `/proc` is not (Darwin).
+pub fn write_region_stats() {
+    let Some(out) = std::env::var_os("SLEAN_REGION_STATS") else {
+        return;
+    };
+    let (Some(root), Ok(smaps)) = (cache_root(), std::fs::read_to_string("/proc/self/smaps"))
+    else {
+        return;
+    };
+    let root = root.to_string_lossy().into_owned();
+    let (mut mapped, mut resident, mut ours) = (0u64, 0u64, false);
+    for line in smaps.lines() {
+        let mut words = line.split_whitespace();
+        let Some(first) = words.next() else {
+            continue;
+        };
+        if !first.ends_with(':') {
+            // A mapping: `start-end perms offset dev inode [path]`.
+            let path = words.nth(4).unwrap_or("");
+            ours = path.starts_with(root.as_str()) && path.ends_with("/.slean-regions");
+            continue;
+        }
+        let kb = words
+            .next()
+            .and_then(|v| v.parse::<u64>().ok())
+            .unwrap_or(0)
+            * 1024;
+        match first {
+            "Size:" if ours => mapped += kb,
+            "Rss:" if ours => resident += kb,
+            _ => {}
+        }
+    }
+    use std::io::Write;
+    if let Ok(mut f) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(out)
+    {
+        let _ = writeln!(f, "regions {mapped} {resident}");
+    }
+}
