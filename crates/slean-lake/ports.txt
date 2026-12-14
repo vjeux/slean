@@ -4616,6 +4616,7 @@ Lake.instTypeNameScriptFn.unsafe_1 = gen_constants::c_l_lake_insttypenamescriptf
 Lake.WorkspaceConfig.instConfigFields = gen_constants::c_l_lake_workspaceconfig_instconfigfields
 Lake.WorkspaceConfig.instConfigInfo = gen_constants::c_l_lake_workspaceconfig_instconfiginfo
 Lake.WorkspaceConfig.instEmptyCollection = gen_constants::c_l_lake_workspaceconfig_instemptycollection
+Lake.WorkspaceConfig.packagesDir._proj = gen_constants::c_l_lake_workspaceconfig_packagesdir_proj
 Lake.WorkspaceConfig.packagesDir.instConfigField = gen_constants::c_l_lake_workspaceconfig_packagesdir_instconfigfield
 Lake.WorkspaceConfig._fields = gen_constants::c_l_lake_workspaceconfig_fields
 Lake.WorkspaceConfig.instConfigInfo._lam_0 = gen_constants::d_l_lake_workspaceconfig_instconfiginfo_lam_0

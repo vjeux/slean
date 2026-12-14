@@ -2147,6 +2147,7 @@ fn write_exports(
                             && !base.starts_with("l___private")
                             && !base.contains("___");
                         let is_needed = is_public
+                            || sym.ends_with("___proj")
                             || rust_refs.contains(&sym)
                             || downstream
                                 .get(module.as_str())

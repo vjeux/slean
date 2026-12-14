@@ -56,9 +56,9 @@ fn extension_of(exts: &LArray<SolverExtension<Obj>>, id: &Nat) -> SolverExtensio
                     "PANIC at Array.get!Internal Init.GetElem:242:14: index out of bounds",
                 ),
             );
-            crate::derived::lean_meta_grind_inst_inhabited_solver_extension_default::<
-                Obj,
-            >()
+            SolverExtension::from_obj(
+                crate::derived::lean_meta_grind_inst_inhabited_solver_extension_default(),
+            )
         }
     }
 }

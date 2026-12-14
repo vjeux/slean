@@ -1840,6 +1840,7 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     let mut leanexport_originals = Vec::new();
     // Every partly defined module, reported together.
     let mut partly: Vec<String> = Vec::new();
+    let mut unlinked_partly: Vec<String> = Vec::new();
     for u in units.iter().filter(|u| {
         SLEAN_PACKAGES.contains(&u.package) || matches!(u.package, "Lake" | "LeanExport")
     }) {
@@ -1874,7 +1875,7 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
             );
         }
         if !missing.is_empty() {
-            if minor.is_default() {
+            if minor.is_default() && original_kept(&u.module) {
                 partly.push(format!(
                     "module {} is only partly defined in Rust; missing: {}",
                     u.module,
@@ -1882,7 +1883,7 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
                 ));
                 continue;
             } else {
-                partly.push(format!("{} ({})", u.module, missing.len()));
+                unlinked_partly.push(format!("{} ({})", u.module, missing.len()));
             }
         }
         // The globals the module's initializers set (zero-initialized data in Lean's C: every
@@ -1990,13 +1991,13 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
         }
     }
     if !partly.is_empty() {
-        if minor.is_default() {
-            return Err(partly.join("\n"));
-        }
+        return Err(partly.join("\n"));
+    }
+    if !unlinked_partly.is_empty() {
         eprintln!(
-            "stdlib ({}): {} ported modules leave version-specific symbols to orig/*.o",
+            "stdlib ({}): {} ported modules omit unreferenced symbols (all-Rust link)",
             minor.minor_str(),
-            partly.len()
+            unlinked_partly.len()
         );
     }
     if !ported.is_empty() {
