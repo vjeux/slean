@@ -1231,6 +1231,9 @@ fn decode(
     let mut dec = Dec::new(&mut b, std::mem::take(&mut known.memo), known.theorems);
     let r = decode_with(env, d, kind, &mut dec, known);
     known.memo = std::mem::take(&mut dec.m);
+    // The builder reserved blocks of ids (up to 1,024 expressions): what this check did not use
+    // goes back, so that the frozen store keeps no zeroed slots for it.
+    b.give_back();
     r
 }
 
@@ -1484,6 +1487,7 @@ fn decode_generated(
         }
     }
     known.memo = std::mem::take(&mut dec.m);
+    b.give_back();
     complete.then_some(out)
 }
 

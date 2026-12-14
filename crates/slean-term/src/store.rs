@@ -619,6 +619,30 @@ impl<'s> Builder<'s> {
     pub fn store(&self) -> &'s Store {
         self.store
     }
+
+    /// Gives back the ids this builder reserved and did not use, for each kind whose last
+    /// reservation is still the store's latest (no builder reserved after it): a builder made for a
+    /// few terms otherwise leaves a block of holes (up to 1,023 expressions, 255 names, …) that the
+    /// frozen store keeps zeroed slots for (spec 014 FR15: the `addDecl` bridge makes one per
+    /// check of its thread's store).
+    ///
+    /// Only ids never handed out go back: a block hands its ids out in order and interning writes
+    /// only the ids it hands out, so the block's unused tail was never written and no index holds
+    /// one; a later reservation of this builder takes a new block. A kind another builder
+    /// reserved after keeps its hole. Call it only where no reader walks the ids below the counts
+    /// while builders intern (not during a bulk load, which publishes `next` itself): a store
+    /// thawed by its single owner, as the bridge's.
+    pub fn give_back(&mut self) {
+        for (k, b) in self.blocks.iter_mut().enumerate() {
+            if b.next < b.end
+                && self.store.data.next[k]
+                    .compare_exchange(b.end, b.next, Ordering::AcqRel, Ordering::Acquire)
+                    .is_ok()
+            {
+                b.end = b.next;
+            }
+        }
+    }
 }
 
 impl Terms for Builder<'_> {
@@ -1168,6 +1192,60 @@ mod freeze_tests {
         assert_eq!(count, 2 * CHUNK_LEN as u32 + 3);
         for i in [0, CHUNK_LEN as u32, 2 * CHUNK_LEN as u32, count - 1] {
             assert!(Terms::expr(&frozen, ExprId(i)).is_hole(), "id {i}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod give_back_tests {
+    use super::*;
+
+    /// spec 014 FR15: a builder gives back the ids it reserved and did not use: after three
+    /// expressions the store counts three, and the next builder's first id follows them.
+    #[test]
+    fn a_builder_gives_back_the_ids_it_did_not_use() {
+        let store = Store::new();
+        let mut b = store.builder();
+        let ids: Vec<ExprId> = (0..3).map(|i| b.mk_bvar(i)).collect();
+        b.give_back();
+        assert_eq!(store.expr_capacity(), 3);
+        drop(b);
+        let mut c = store.builder();
+        assert_eq!(c.mk_bvar(7), ExprId(3));
+        assert_eq!(ids, [ExprId(0), ExprId(1), ExprId(2)]);
+    }
+
+    /// spec 014 FR15: once another builder reserved after it, a builder's unused ids stay
+    /// reserved; the latest one's are given back.
+    #[test]
+    fn a_later_reservation_keeps_the_ids_reserved() {
+        let store = Store::new();
+        let mut a = store.builder();
+        a.mk_bvar(0);
+        let mut b = store.builder();
+        b.mk_bvar(1);
+        let before = store.expr_capacity();
+        a.give_back();
+        assert_eq!(store.expr_capacity(), before);
+        b.give_back();
+        assert_eq!(store.expr_capacity(), BLOCK[K_EXPR] + 1);
+    }
+
+    /// spec 014 FR15: a store frozen after its builder gave back reads a term at every id below
+    /// its count.
+    #[test]
+    fn a_store_frozen_after_give_back_has_no_holes() {
+        let store = Store::new();
+        let mut b = store.builder();
+        for i in 0..5 {
+            b.mk_bvar(i);
+        }
+        b.give_back();
+        drop(b);
+        let frozen = store.freeze();
+        assert_eq!(frozen.expr_capacity(), 5);
+        for i in 0..5 {
+            assert!(!Terms::expr(&frozen, ExprId(i)).is_hole(), "id {i}");
         }
     }
 }
