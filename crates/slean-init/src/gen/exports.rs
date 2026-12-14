@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 6dfad88ff64301c0
+//! ports.txt fingerprint: 5c2c085f39185623
 
 lean_obj::export! {
     module init_control_basic = "Init.Control.Basic";
@@ -4789,11 +4789,6 @@ lean_obj::export! {
         l_Lean_TSyntax_instCoeIdentTerm___lam__0___boxed(O) -> O; // Lean.TSyntax.instCoeIdentTerm._lam_0 (boxed)
         l_Lean_evalOptPrio(O, O, O) -> O; // Lean.evalOptPrio def (TObject, @& Object, Object) : Object
         l_Lean_evalOptPrio___boxed(O, O, O) -> O; // Lean.evalOptPrio (boxed)
-        l_Lean_evalPrec(O, O, O) -> O; // Lean.evalPrec def (TObject, @& Object, Object) : Object
-        l_Lean_evalPrec___boxed(O, O, O) -> O; // Lean.evalPrec (boxed)
-        l_Lean_evalPrio(O, O, O) -> O; // Lean.evalPrio def (TObject, @& Object, Object) : Object
-        l_Lean_evalPrio___boxed(O, O, O) -> O; // Lean.evalPrio (boxed)
-        l_Lean_expandMacros(O, O, O, O) -> O; // Lean.expandMacros def (TObject, Object, Object, Object) : Object
         l_Lean_instQuoteArrayMkStr1(O, O) -> O; // Lean.instQuoteArrayMkStr1 def (Erased, Object) : Object
         l_Lean_instQuoteArrayMkStr1___redArg(O) -> O; // Lean.instQuoteArrayMkStr1._redArg def (Object) : Object
         l_Lean_instQuoteListMkStr1(O, O) -> O; // Lean.instQuoteListMkStr1 def (Erased, Object) : Object
@@ -5133,6 +5128,17 @@ lean_obj::export! {
     port "Lean.mkFreshId" = crate::core_data::init::meta::defs::mk_fresh_id {
         fn l_Lean_mkFreshId(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::init::meta::defs::MonadNameGenerator<lean_obj::Obj>) -> lean_obj::Obj;
         red_arg l_Lean_mkFreshId___redArg(x1, x2);
+    }
+    port "Lean.expandMacros" = crate::core_data::init::meta::defs::expand_macros {
+        fn l_Lean_expandMacros(x0: lean_types::init::prelude::Syntax, x1: lean_obj::Obj, x2: lean_types::init::prelude::Context, x3: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax>;
+    }
+    port "Lean.evalPrec" = crate::core_data::init::meta::defs::eval_prec {
+        fn l_Lean_evalPrec(x0: lean_types::init::prelude::Syntax, x1: &lean_types::init::prelude::Context, x2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_obj::Nat>;
+        boxed l_Lean_evalPrec___boxed;
+    }
+    port "Lean.evalPrio" = crate::core_data::init::meta::defs::eval_prio {
+        fn l_Lean_evalPrio(x0: lean_types::init::prelude::Syntax, x1: &lean_types::init::prelude::Context, x2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_obj::Nat>;
+        boxed l_Lean_evalPrio___boxed;
     }
 }
 

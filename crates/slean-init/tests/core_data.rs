@@ -1476,3 +1476,105 @@ fn macro_methods_are_the_contexts() {
         "unsupportedSyntax is a scalar"
     );
 }
+
+/// A macro context whose `expandMacro?` turns a `M.m` node into the numeral `42` and leaves
+/// everything else; the given recursion depths.
+fn macro_ctx(depth: usize, max: usize) -> lean_types::init::prelude::Context {
+    use lean_types::init::prelude::{
+        Context, ContextApi, Methods, MethodsApi, Result as Res, ResultApi,
+    };
+    let ok = |v: lean_obj::Obj, s: lean_obj::Obj| {
+        Res::<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>::ok(v, s).into_obj()
+    };
+    let unused = || Closure::from_fn(3, |_| panic!("not called")).into_obj();
+    let methods = Methods::mk(
+        Closure::from_fn(3, move |mut a| {
+            let s = a.remove(2);
+            let stx = Syntax::from_obj(a.remove(0));
+            let out = if p::syntax_is_of_kind(stx, &name(&["M", "m"])) {
+                lean_types::Option::some(
+                    d::syntax_mk_num_lit(LString::new("42"), SourceInfo::none())
+                        .raw()
+                        .clone(),
+                )
+            } else {
+                lean_types::Option::none()
+            };
+            ok(out.into_obj(), s)
+        })
+        .into_obj(),
+        Closure::from_fn(2, |_| panic!("not called")).into_obj(),
+        unused(),
+        unused(),
+        unused(),
+    );
+    Context::mk(
+        methods.into_obj(),
+        name(&["M"]),
+        Nat::small(0),
+        Nat::small(depth),
+        Nat::small(max),
+        Syntax::missing(),
+    )
+}
+
+/// spec 002 FR29: `expandMacros` expands nested macros (not under `by` blocks, whose kind its
+/// default predicate rejects), stops at the maximum recursion depth with Lean's message, and
+/// `evalPrec` returns a numeral's value or fails with `unexpected precedence`.
+#[test]
+fn macros_expand_and_precedences_evaluate() {
+    use lean_types::init::prelude::{State, StateApi};
+    let st = || State::mk(Nat::small(0), List::nil(), List::nil());
+    let m = |k: &[&str], args: Vec<Syntax>| {
+        Syntax::node(SourceInfo::none(), name(k), LArray::from_vec(args))
+    };
+    let leaf = || m(&["M", "m"], vec![]);
+    let tree = m(
+        &["T", "root"],
+        vec![
+            leaf(),
+            m(&["Lean", "Parser", "Term", "byTactic"], vec![leaf()]),
+            p::mk_atom(s("a")),
+        ],
+    );
+    let keep_all = Closure::from_fn(1, |_| Boxed::new(true).into_obj());
+    let r = d::expand_macros(tree, keep_all.into_obj(), macro_ctx(0, 64), st()).into_obj();
+    let c = r.ctor().expect("a result");
+    assert_eq!(c.tag(), 0);
+    let out = Syntax::cast_ref(c.field(0));
+    assert_eq!(
+        opt_nat(d::syntax_is_nat_lit_q(&p::syntax_get_arg(
+            out,
+            &Nat::small(0)
+        ))),
+        "some 42"
+    );
+    let by = p::syntax_get_arg(out, &Nat::small(1));
+    assert!(p::syntax_is_of_kind(
+        p::syntax_get_arg(&by, &Nat::small(0)),
+        &name(&["M", "m"])
+    ));
+    // At the maximum depth: the error at the node.
+    let deep = m(&["T", "x"], vec![leaf()]);
+    let keep_all = Closure::from_fn(1, |_| Boxed::new(true).into_obj());
+    let r = d::expand_macros(deep, keep_all.into_obj(), macro_ctx(3, 3), st()).into_obj();
+    let c = r.ctor().expect("a result");
+    assert_eq!(c.tag(), 1, "an error");
+    let e = c.field(0).ctor().expect("Exception.error");
+    assert_eq!(
+        LString::cast_ref(e.field(1)).as_str(),
+        p::max_rec_depth_error_message().as_str()
+    );
+    // evalPrec
+    let r = d::eval_prec(leaf(), &macro_ctx(0, 64), st()).into_obj();
+    let c = r.ctor().expect("a result");
+    assert_eq!((c.tag(), nat_of(c.field(0))), (0, 42));
+    let r = d::eval_prec(p::mk_atom(s("x")), &macro_ctx(0, 64), st()).into_obj();
+    let c = r.ctor().expect("a result");
+    assert_eq!(c.tag(), 1);
+    let e = c.field(0).ctor().expect("Exception.error");
+    assert_eq!(
+        LString::cast_ref(e.field(1)).as_str(),
+        "unexpected precedence"
+    );
+}
