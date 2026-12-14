@@ -682,11 +682,44 @@ fn build_with(dir: &Path, base: Option<&Archive>) -> Result<BuildStats, String> 
 /// The archive of the directory `dir` ([`Archive::open`]), opened once per process and shared by
 /// its readers (slean-olean-abi's region reader and spec 038's region cache, which asks it which
 /// parts a cache entry holds): `None`, remembered too, when the directory has none.
+/// [`shared`], remembering only an archive that opens: `None` (the directory holds none yet, as a
+/// region cache entry before it is written) is asked again next time.
+pub fn shared_existing(dir: &[u8]) -> Option<std::sync::Arc<Archive>> {
+    use std::sync::Arc;
+    if let Some(Some(a)) = shared_memo()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(dir)
+    {
+        return Some(a.clone());
+    }
+    let a = Arc::new(Archive::open(Path::new(OsStr::from_bytes(dir)))?);
+    Some(
+        shared_memo()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .entry(dir.to_vec())
+            .and_modify(|e| {
+                if e.is_none() {
+                    *e = Some(a.clone());
+                }
+            })
+            .or_insert_with(|| Some(a.clone()))
+            .clone()
+            .unwrap_or(a),
+    )
+}
+
+type SharedMemo = rustc_hash::FxHashMap<Vec<u8>, Option<std::sync::Arc<Archive>>>;
+
+fn shared_memo() -> &'static std::sync::Mutex<SharedMemo> {
+    static BY_DIR: std::sync::OnceLock<std::sync::Mutex<SharedMemo>> = std::sync::OnceLock::new();
+    BY_DIR.get_or_init(Default::default)
+}
+
 pub fn shared(dir: &[u8]) -> Option<std::sync::Arc<Archive>> {
-    use rustc_hash::FxHashMap;
-    use std::sync::{Arc, Mutex, OnceLock};
-    static BY_DIR: OnceLock<Mutex<FxHashMap<Vec<u8>, Option<Arc<Archive>>>>> = OnceLock::new();
-    let memo = BY_DIR.get_or_init(Default::default);
+    use std::sync::Arc;
+    let memo = shared_memo();
     if let Some(a) = memo.lock().unwrap_or_else(|e| e.into_inner()).get(dir) {
         return a.clone();
     }

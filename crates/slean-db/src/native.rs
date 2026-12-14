@@ -30,8 +30,9 @@ pub struct Store {
 
 type Opened = Arc<OnceLock<Option<Arc<Store>>>>;
 
-fn stores() -> &'static Mutex<rustc_hash::FxHashMap<PathBuf, Opened>> {
-    static S: OnceLock<Mutex<rustc_hash::FxHashMap<PathBuf, Opened>>> = OnceLock::new();
+/// The stores opened, by their paths' bytes (a `Path` hashes component by component).
+fn stores() -> &'static Mutex<rustc_hash::FxHashMap<Box<[u8]>, Opened>> {
+    static S: OnceLock<Mutex<rustc_hash::FxHashMap<Box<[u8]>, Opened>>> = OnceLock::new();
     S.get_or_init(Default::default)
 }
 
@@ -44,10 +45,11 @@ pub fn store_at(path: &Path, search: &dyn Fn() -> Vec<PathBuf>) -> Option<Arc<St
     // Asked once a module of every import from every search-path directory: no allocation when
     // it is known.
     let slot = {
+        let key = path.as_os_str().as_encoded_bytes();
         let mut map = stores().lock().unwrap_or_else(|e| e.into_inner());
-        match map.get(path) {
+        match map.get(key) {
             Some(s) => s.clone(),
-            None => map.entry(path.to_path_buf()).or_default().clone(),
+            None => map.entry(key.into()).or_default().clone(),
         }
     };
     slot.get_or_init(|| open_store(path, search)).clone()
@@ -119,10 +121,30 @@ pub fn find_in_store(dir: &Path, name: &str, search: &dyn Fn() -> Vec<PathBuf>) 
     if olean_only() {
         return None;
     }
-    let store = dir.join(STORE_FILE);
-    store_at(&store, search)
-        .is_some_and(|s| s.reader.has(name))
-        .then_some(Held::Store(store))
+    // Each search-path directory's store, found once: a module of every import asks every
+    // directory.
+    type DirStores = rustc_hash::FxHashMap<Box<[u8]>, Option<(PathBuf, Arc<Store>)>>;
+    static DIRS: OnceLock<Mutex<DirStores>> = OnceLock::new();
+    let dirs = DIRS.get_or_init(Default::default);
+    let key = dir.as_os_str().as_encoded_bytes();
+    let known = dirs
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(key)
+        .cloned();
+    let found = match known {
+        Some(f) => f,
+        None => {
+            let path = dir.join(STORE_FILE);
+            let f = store_at(&path, search).map(|s| (path, s));
+            dirs.lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .insert(key.into(), f.clone());
+            f
+        }
+    };
+    let (path, store) = found?;
+    store.reader.has(name).then(|| Held::Store(path))
 }
 
 /// (b) of [`find`]: the module's own `.slean` beside its `.olean` path `olean`, which the caller has
@@ -217,10 +239,15 @@ pub(crate) fn hex(b: &[u8]) -> String {
     s
 }
 
+/// The cache directory of the module with content id `id` (nothing checked on disk).
+fn entry_dir(id: &[u8; 16]) -> Option<PathBuf> {
+    Some(cache_root()?.join(hex(id)))
+}
+
 /// The cache directory of the module with content id `id`, and whether it is complete (holds its
 /// archive).
 fn entry(id: &[u8; 16]) -> Option<(PathBuf, bool)> {
-    let dir = cache_root()?.join(hex(id));
+    let dir = entry_dir(id)?;
     let complete = dir.join(slean_olean::archive::FILE_NAME).is_file();
     Some((dir, complete))
 }
@@ -283,8 +310,12 @@ pub fn ensure_cached(
     search: &dyn Fn() -> Vec<PathBuf>,
 ) -> Option<Result<PathBuf>> {
     let id = module_id(held, name, search)?;
-    let (dir, complete) = entry(&id)?;
-    if complete {
+    let dir = entry_dir(&id)?;
+    // Complete when its archive opens (opened once a process, the reader then maps the regions
+    // from it: no `stat` of its own).
+    if slean_olean::archive::shared_existing(dir.as_os_str().as_encoded_bytes())
+        .is_some_and(|a| a.content_addressed())
+    {
         return Some(Ok(dir.join("m")));
     }
     match held {

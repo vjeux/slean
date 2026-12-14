@@ -130,20 +130,19 @@ fn read_cached(stem: &Path, ir: bool, limit: usize) -> Result<Parts, IoError> {
 /// decoded in memory, the regions then named as the files beside `olean` would be.
 fn read_held(
     held: &Held,
-    m: &Name,
+    name: &str,
     olean: &Path,
     ir: bool,
     limit: usize,
 ) -> Result<Parts, IoError> {
-    let name = crate::db_import::dotted(m).unwrap_or_default();
     note_held(held.path());
     let fail = |e: slean_db::Error| {
         crate::module_data::user_error(&format!("failed to read '{}': {e}", held.path().display()))
     };
-    if let Some(stem) = slean_db::native::ensure_cached(held, &name, &search) {
+    if let Some(stem) = slean_db::native::ensure_cached(held, name, &search) {
         return read_cached(&stem.map_err(fail)?, ir, limit);
     }
-    let key = (held.path().to_path_buf(), name.clone());
+    let key = (held.path().to_path_buf(), name.to_owned());
     let hit = if ir {
         memo().lock().unwrap().remove(&key)
     } else {
@@ -152,7 +151,7 @@ fn read_held(
     let files = match hit {
         Some(f) => f,
         None => {
-            let f = slean_db::native::module_files(held, &name, &search).map_err(fail)?;
+            let f = slean_db::native::module_files(held, name, &search).map_err(fail)?;
             if !ir {
                 memo().lock().unwrap().insert(key, f.clone());
             }
@@ -184,7 +183,7 @@ pub fn read_store(m: &Name, m_file: &FilePath, ir: bool) -> Option<Result<Parts,
     let held = slean_db::native::find_in_store(Path::new(dir), &name, &search)?;
     Some(read_held(
         &held,
-        m,
+        &name,
         Path::new(olean.as_str()),
         ir,
         usize::MAX,
@@ -196,7 +195,8 @@ pub fn read_store(m: &Name, m_file: &FilePath, ir: bool) -> Option<Result<Parts,
 pub fn read_own(m: &Name, m_file: &FilePath, ir: bool) -> Option<Result<Parts, IoError>> {
     let olean = PathBuf::from(m_file.to_string().as_str());
     let held = slean_db::native::find_own(&olean)?;
-    Some(read_held(&held, m, &olean, ir, usize::MAX))
+    let name = crate::db_import::dotted(m).unwrap_or_default();
+    Some(read_held(&held, &name, &olean, ir, usize::MAX))
 }
 
 /// Whether `--setup` names the module's `.slean` or a store (its import artifacts' first path ends
@@ -217,8 +217,8 @@ pub fn setup_slean(first: Option<&FilePath>) -> Option<PathBuf> {
 /// module's `.slean`: a plain import of a `module` reads no private part), the regions named as its
 /// files in that directory would be.
 pub fn read_setup(slean: &Path, m: &Name, ir: bool, limit: usize) -> Result<Parts, IoError> {
+    let name = crate::db_import::dotted(m).unwrap_or_default();
     let (held, olean) = if slean.file_name().is_some_and(|f| f == STORE_FILE) {
-        let name = crate::db_import::dotted(m).unwrap_or_default();
         let mut p = slean.parent().unwrap_or(Path::new("")).to_path_buf();
         p.extend(name.split('.'));
         (Held::Store(slean.to_path_buf()), p.with_extension("olean"))
@@ -228,7 +228,7 @@ pub fn read_setup(slean: &Path, m: &Name, ir: bool, limit: usize) -> Result<Part
             slean.with_extension("olean"),
         )
     };
-    read_held(&held, m, &olean, ir, limit)
+    read_held(&held, &name, &olean, ir, limit)
 }
 
 thread_local! {
@@ -363,6 +363,10 @@ fn proof_index() -> &'static std::sync::Mutex<ProofIndex> {
 
 fn note_held(path: &Path) {
     let mut ix = proof_index().lock().unwrap_or_else(|e| e.into_inner());
+    // A store holds most of an import's modules: the last file noted is the next, mostly.
+    if ix.pending.last().is_some_and(|p| p == path) {
+        return;
+    }
     if !ix.seen.contains(path) {
         ix.seen.insert(path.to_path_buf());
         ix.pending.push(path.to_path_buf());
