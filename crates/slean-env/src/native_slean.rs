@@ -257,17 +257,17 @@ pub fn save_object(path: &Path, key: &Name, data: &ModuleData) -> Result<(), IoE
     let fail = |m: String| {
         crate::module_data::user_error(&format!("failed to write '{}': {m}", path.display()))
     };
-    // The region's bytes, through a scratch `.olean` beside it (until regions save to memory).
-    let scratch = PathBuf::from(format!(
-        "{}.tmp.{}.olean",
-        path.display(),
-        std::process::id()
+    // The region's bytes, saved to memory (`capture_saves`): no file beside it.
+    let fname = FilePath::mk(lean_obj::LString::new(
+        &path.with_extension("olean").to_string_lossy(),
     ));
-    let fname = FilePath::mk(lean_obj::LString::new(&scratch.to_string_lossy()));
-    crate::module_data::save_module_data(&fname, key, data)?;
-    let bytes = std::fs::read(&scratch).map_err(|e| fail(e.to_string()));
-    let _ = std::fs::remove_file(&scratch);
-    let bytes = bytes?;
+    let (saved, captured) =
+        capture_saves(|| crate::module_data::save_module_data(&fname, key, data));
+    saved?;
+    let (_, bytes) = captured
+        .into_iter()
+        .next()
+        .ok_or_else(|| fail("no region saved".into()))?;
     let enc = slean_db::values::encode_parts(vec![slean_db::values::PartsModule {
         name: vec![crate::db_import::dotted(key).unwrap_or_default()],
         path: path.with_extension("olean"),
