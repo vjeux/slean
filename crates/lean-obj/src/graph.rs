@@ -162,39 +162,72 @@ fn digest(bytes: &[u8]) -> u128 {
 
 /// A scalar's digest, from its raw word.
 fn scalar_digest(raw: usize) -> u128 {
-    let mut v = Vec::with_capacity(48);
-    for x in [1u128, raw as u128, 0] {
-        v.extend_from_slice(&x.to_le_bytes());
+    let mut v = [0u8; 48];
+    for (i, x) in [1u128, raw as u128, 0].into_iter().enumerate() {
+        v[16 * i..16 * (i + 1)].copy_from_slice(&x.to_le_bytes());
     }
     digest(&v)
 }
 
+/// Hashes the walk's keys, object addresses and scalar words: a multiply and a rotation, as
+/// rustc-hash's `FxHasher` does (the maps live for one walk and their keys are addresses, so the
+/// default hasher's DoS resistance buys nothing; it was a tenth of a recorded check's cost).
+#[derive(Default, Clone, Copy)]
+struct AddrHasher(u64);
+
+impl std::hash::Hasher for AddrHasher {
+    fn finish(&self) -> u64 {
+        // The bucket index takes the low bits, which aligned addresses leave zero.
+        self.0.rotate_left(26)
+    }
+    fn write(&mut self, bytes: &[u8]) {
+        for &b in bytes {
+            self.write_u64(u64::from(b));
+        }
+    }
+    fn write_u64(&mut self, n: u64) {
+        self.0 = (self.0.rotate_left(5) ^ n).wrapping_mul(0xf135_7aea_2e62_a9c5);
+    }
+    fn write_usize(&mut self, n: usize) {
+        self.write_u64(n as u64);
+    }
+}
+
+type AddrMap<V> = HashMap<usize, V, std::hash::BuildHasherDefault<AddrHasher>>;
+
 /// One walk: its memo (digests by address) and its remaining budget of distinct objects, shared
 /// by every digest it computes.
 pub struct Walk {
-    memo: HashMap<usize, u128>,
+    memo: AddrMap<u128>,
+    /// Scalars' digests by raw word (each is a BLAKE3 call).
+    scalars: AddrMap<u128>,
+    /// The bytes of the nodes being digested, each after its parent's (a node's are popped before
+    /// its parent appends its digest), so that a node costs no allocation.
+    scratch: Vec<u8>,
     budget: usize,
     contents: bool,
     closures: bool,
     force_thunks: bool,
     /// The nodes of a diff's `before` met along the diffed paths (each node walked and its
     /// fields), by address: their path of field indices from `before`'s root.
-    before_paths: HashMap<usize, Vec<u32>>,
+    before_paths: AddrMap<Vec<u32>>,
     /// Digests of new subtrees in which those nodes are references (see [`Walk::diff`]).
-    ref_memo: HashMap<usize, u128>,
+    ref_memo: AddrMap<u128>,
 }
 
 impl Walk {
     /// A walk of at most `budget` distinct objects.
     pub fn new(budget: usize) -> Walk {
         Walk {
-            memo: HashMap::new(),
+            memo: AddrMap::default(),
+            scalars: AddrMap::default(),
+            scratch: Vec::new(),
             budget,
             contents: false,
             closures: false,
             force_thunks: false,
-            before_paths: HashMap::new(),
-            ref_memo: HashMap::new(),
+            before_paths: AddrMap::default(),
+            ref_memo: AddrMap::default(),
         }
     }
 
@@ -233,7 +266,12 @@ impl Walk {
     fn fingerprint_in(&mut self, o: &Obj, by_ref: bool) -> Option<u128> {
         let n = node_in(o, self.force_thunks);
         if let Node::Scalar(raw) = n {
-            return Some(scalar_digest(raw));
+            return Some(
+                *self
+                    .scalars
+                    .entry(raw)
+                    .or_insert_with(|| scalar_digest(raw)),
+            );
         }
         if by_ref {
             if let Some(p) = self.before_paths.get(&o.addr()) {
@@ -253,72 +291,85 @@ impl Walk {
             return None;
         }
         self.budget -= 1;
-        let mut b: Vec<u8> = Vec::new();
-        match n {
-            Node::Scalar(_) => unreachable!(),
-            Node::Ctor {
-                tag,
-                fields,
-                scalars,
-            } => {
-                b.push(tag);
-                b.push(fields.len() as u8);
-                for f in fields {
-                    b.extend_from_slice(&self.fingerprint_in(f, by_ref)?.to_le_bytes());
-                }
-                b.extend_from_slice(scalars);
-            }
-            Node::Array(fields) => {
-                b.push(LeanArray);
-                b.extend_from_slice(&fields.len().to_le_bytes());
-                for f in fields {
-                    b.extend_from_slice(&self.fingerprint_in(f, by_ref)?.to_le_bytes());
-                }
-            }
-            Node::ScalarArray { elem, data } => {
-                b.push(LeanScalarArray);
-                b.push(elem);
-                b.extend_from_slice(data);
-            }
-            Node::String(bytes) => {
-                b.push(LeanString);
-                b.extend_from_slice(bytes);
-            }
-            Node::Closure { fun, arity, fixed } if self.closures => {
-                b.push(LeanClosure);
-                b.extend_from_slice(&fun.wrapping_sub(code_anchor()).to_le_bytes());
-                b.extend_from_slice(&arity.to_le_bytes());
-                for f in fixed {
-                    b.extend_from_slice(&self.fingerprint_in(f, by_ref)?.to_le_bytes());
-                }
-            }
-            Node::Closure { fun, arity, fixed } if self.contents => {
-                b.push(LeanClosure);
-                b.extend_from_slice(&fun.to_le_bytes());
-                b.extend_from_slice(&arity.to_le_bytes());
-                for f in fixed {
-                    b.extend_from_slice(&self.fingerprint_in(f, by_ref)?.to_le_bytes());
-                }
-            }
-            Node::Thunk(Some(v)) if self.contents || self.force_thunks => {
-                b.push(LeanThunk);
-                b.extend_from_slice(&self.fingerprint_in(v, by_ref)?.to_le_bytes());
-            }
-            Node::Ref(v) if self.contents => {
-                b.push(LeanRef);
-                b.extend_from_slice(&self.fingerprint_in(v, by_ref)?.to_le_bytes());
-            }
-            Node::Closure { .. } | Node::Thunk(_) | Node::Ref(_) | Node::Opaque(_) => {
-                return None;
-            }
-        }
-        let f = digest(&b);
+        let start = self.scratch.len();
+        let f = self
+            .node_bytes(n, by_ref)
+            .map(|()| digest(&self.scratch[start..]));
+        self.scratch.truncate(start);
+        let f = f?;
         if by_ref {
             self.ref_memo.insert(o.addr(), f);
         } else {
             self.memo.insert(o.addr(), f);
         }
         Some(f)
+    }
+
+    /// Pushes a node's bytes on the scratch stack: its tag and scalars and its fields' digests
+    /// (each field digested first, its own bytes popped by then); `None` for a node digested by
+    /// identity only, or past the budget.
+    fn node_bytes(&mut self, n: Node<'_>, by_ref: bool) -> Option<()> {
+        match n {
+            Node::Scalar(_) => unreachable!("scalars are digested by their word"),
+            Node::Ctor {
+                tag,
+                fields,
+                scalars,
+            } => {
+                self.scratch.push(tag);
+                self.scratch.push(fields.len() as u8);
+                self.field_digests(fields, by_ref)?;
+                self.scratch.extend_from_slice(scalars);
+            }
+            Node::Array(fields) => {
+                self.scratch.push(LeanArray);
+                self.scratch.extend_from_slice(&fields.len().to_le_bytes());
+                self.field_digests(fields, by_ref)?;
+            }
+            Node::ScalarArray { elem, data } => {
+                self.scratch.push(LeanScalarArray);
+                self.scratch.push(elem);
+                self.scratch.extend_from_slice(data);
+            }
+            Node::String(bytes) => {
+                self.scratch.push(LeanString);
+                self.scratch.extend_from_slice(bytes);
+            }
+            Node::Closure { fun, arity, fixed } if self.closures => {
+                self.scratch.push(LeanClosure);
+                self.scratch
+                    .extend_from_slice(&fun.wrapping_sub(code_anchor()).to_le_bytes());
+                self.scratch.extend_from_slice(&arity.to_le_bytes());
+                self.field_digests(fixed, by_ref)?;
+            }
+            Node::Closure { fun, arity, fixed } if self.contents => {
+                self.scratch.push(LeanClosure);
+                self.scratch.extend_from_slice(&fun.to_le_bytes());
+                self.scratch.extend_from_slice(&arity.to_le_bytes());
+                self.field_digests(fixed, by_ref)?;
+            }
+            Node::Thunk(Some(v)) if self.contents || self.force_thunks => {
+                self.scratch.push(LeanThunk);
+                self.field_digests(std::slice::from_ref(v), by_ref)?;
+            }
+            Node::Ref(v) if self.contents => {
+                self.scratch.push(LeanRef);
+                self.field_digests(std::slice::from_ref(v), by_ref)?;
+            }
+            Node::Closure { .. } | Node::Thunk(_) | Node::Ref(_) | Node::Opaque(_) => {
+                return None;
+            }
+        }
+        Some(())
+    }
+
+    /// Pushes each field's digest on the scratch stack.
+    fn field_digests(&mut self, fields: &[Obj], by_ref: bool) -> Option<()> {
+        for f in fields {
+            let d = self.fingerprint_in(f, by_ref)?;
+            self.scratch.extend_from_slice(&d.to_le_bytes());
+        }
+        Some(())
     }
 
     /// A digest of how `after` differs from `before` (an extension's state after and before a
@@ -661,6 +712,42 @@ mod tests {
             diff_path(&a, &pair(s("x"), Obj::boxed(4)), 4).as_deref(),
             Some("1.1 [scalar 3] vs [scalar 4]")
         );
+    }
+
+    /// spec 030 FR4: a digest is BLAKE3 over the node's tag, field count, fields' digests and
+    /// scalars (a boxed scalar's over its word), whatever the walk caches or reuses on the way:
+    /// digests that outlive a process (proof-cache keys, exact-index entries) keep their values.
+    #[test]
+    fn digests_keep_their_layout() {
+        let b3 = |bytes: &[u8]| {
+            u128::from_le_bytes(blake3::hash(bytes).as_bytes()[..16].try_into().unwrap())
+        };
+        let scalar = |raw: usize| {
+            let mut v = Vec::new();
+            for x in [1u128, raw as u128, 0] {
+                v.extend_from_slice(&x.to_le_bytes());
+            }
+            b3(&v)
+        };
+        let mut w = Walk::new(1000);
+        // `(3, 3)`: the scalar's digest twice, the second from the walk's cache.
+        let o = Obj::new_ctor(1, [Obj::boxed(3), Obj::boxed(3)], 8)
+            .u64(0, 9)
+            .finish();
+        let mut want = vec![1u8, 2];
+        want.extend_from_slice(&scalar(7).to_le_bytes());
+        want.extend_from_slice(&scalar(7).to_le_bytes());
+        want.extend_from_slice(&9u64.to_le_bytes());
+        assert_eq!(w.fingerprint(&o), Some(b3(&want)));
+        // A node holding it: its fields' bytes popped before its own digest.
+        let outer = Obj::new_ctor(0, [o.clone(), s("x")], 0).finish();
+        let mut x = vec![LeanString];
+        x.extend_from_slice(b"x\0");
+        let mut want_outer = vec![0u8, 2];
+        want_outer.extend_from_slice(&b3(&want).to_le_bytes());
+        want_outer.extend_from_slice(&b3(&x).to_le_bytes());
+        assert_eq!(w.fingerprint(&outer), Some(b3(&want_outer)));
+        assert_eq!(Walk::new(1000).fingerprint(&outer), Some(b3(&want_outer)));
     }
 
     /// Shared subobjects are walked once: a DAG of 60 levels, each referencing the one below
