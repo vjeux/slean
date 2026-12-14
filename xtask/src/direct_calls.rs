@@ -7,7 +7,7 @@ use crate::util;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-pub const USAGE: &str = "  direct-calls --crate NAME [--own-only] [--write [--record]] | --check [--base REV] | --counts | --crate NAME --tidy-uses | --missing-deps [--crate NAME] | --classify [--crate NAME] | --edges | --add-free-edges | --add-edges-off-critical-path | --crate NAME --record-existing
+pub const USAGE: &str = "  direct-calls --crate NAME [--own-only] [--write [--record]] | --check [--base REV] | --counts | --crate NAME --tidy-uses | --missing-deps [--crate NAME] | --classify [--crate NAME] | --edges | --add-free-edges | --add-edges-off-critical-path | --unwrap-args CALLEES [--crate NAME] | --crate NAME --record-existing
       --natives: with --crate, consider only @[extern] declarations' calls (their native fn).
       --record-existing: records the calls of ports the crate already makes directly (for its
       generators, as --write --record does for the calls it rewrites).
@@ -21,6 +21,10 @@ pub const USAGE: &str = "  direct-calls --crate NAME [--own-only] [--write [--re
       first (slean-ir gains none).
       --add-edges-off-critical-path: also those that only lengthen their crate's own chain, the
       longest one (the cold build's critical path) unchanged.
+  direct-calls --unwrap-args <callee>[,<callee>...] [--crate <crate>|all]
+      drops the view conversions (`lean_obj::retype`, `retype_ref`, `Value::from_obj(Value::into_obj(…))`,
+      `Value::cast_ref(Value::as_obj(…))`) around the arguments of every call of the callees (the end
+      of their paths), once those ports are generic over their arguments' views.
       --classify: what each counted reference needs to become direct (spec 016 FR58): its port or
       storage in the crate or a direct dependency, a dependency's dependency, a crate it does not
       reach, a crate depending on it, or none; totals, per crate, the edges and the top declarations.
@@ -2006,6 +2010,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut edges = false;
     let mut free_edges = false;
     let mut off_critical = false;
+    let mut unwrap: Option<String> = None;
     let mut natives_only = false;
     let mut record_existing = false;
     let mut only: Option<BTreeSet<String>> = None;
@@ -2027,6 +2032,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             "--edges" => edges = true,
             "--add-free-edges" => free_edges = true,
             "--add-edges-off-critical-path" => off_critical = true,
+            "--unwrap-args" => unwrap = Some(args.next().ok_or("--unwrap-args needs callees")?),
             "--natives" => natives_only = true,
             "--record-existing" => record_existing = true,
             "--only" => {
@@ -2039,6 +2045,16 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     if check {
         return check_crossings(&util::repo_root(), &base);
+    }
+    if let Some(callees) = unwrap {
+        let callees: Vec<String> = callees.split(',').map(str::to_string).collect();
+        let krate = krate.as_deref().unwrap_or("all");
+        let n = crate::direct_calls_unwrap::run(&util::repo_root(), krate, &callees)?;
+        println!(
+            "direct-calls: the conversions around {n} argument(s) of {} dropped",
+            callees.join(", ")
+        );
+        return Ok(());
     }
     if free_edges || off_critical {
         let added =
