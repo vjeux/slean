@@ -268,12 +268,12 @@ pub fn fill_store(
         .map_err(|e| format!("{}: {e} (spec 038 DEC-2)", store.display()))
 }
 
-/// spec 038 FR2: `object` (fetched for `entry`) as a package's store, `<lib dir>/.store.slean`:
-/// hard-linked from the cache (copied when it is on another file system) under a temporary name,
-/// renamed into place. The package is the first of the workspace's, past its own, that the
-/// entry's pins name (an object holds every dependency's modules, and `lean` finds a module in any
-/// search-path directory's store), else the workspace's own. A delta's base must be `over`: the
-/// toolchain's Lean core, which `lean` finds by its content id.
+/// spec 038 FR2: `object` (fetched for `entry`) as the store, `<lib dir>/.store.slean`, of every
+/// package of the workspace's, past its own, that the entry's pins name (else of the workspace's
+/// own): hard-linked from the cache under a temporary name and renamed into place. The first is
+/// copied when the cache is on another file system, and the others then link to it. The installed
+/// store is the first. A delta's base must be `over`: the toolchain's Lean core, which `lean`
+/// finds by its content id.
 fn place_store(
     object: &Path,
     entry: &Entry,
@@ -294,26 +294,48 @@ fn place_store(
     }
     let pins: std::collections::HashSet<&str> =
         entry.packages.iter().map(|p| p.name.as_str()).collect();
-    let (_, build) = packages
+    // Every package the object holds a module of gets it as its store, so that `lean` finds that
+    // package's modules from the package's own directory: by the search path's per-directory
+    // rule, which `lake env lean`, `lake exe` tools and the server without `lake setup-file` use
+    // (perf-daemon, Dec 14; `lake build` names the store through `--setup`). The first is the store
+    // installed; the others are links to it.
+    let mut holders: Vec<&PathBuf> = packages
         .iter()
         .skip(1)
-        .find(|(n, _)| pins.contains(n.as_str()))
-        .or_else(|| packages.first())
-        .ok_or("a workspace with no package")?;
-    let lib = build.join("lib/lean");
-    let err = |p: &Path, e: &dyn std::fmt::Display| format!("{}: {e}", p.display());
-    std::fs::create_dir_all(&lib).map_err(|e| err(&lib, &e))?;
-    let dst = lib.join(slean_db::native::STORE_FILE);
-    let tmp = lib.join(format!(
-        "{}.tmp.{}",
-        slean_db::native::STORE_FILE,
-        std::process::id()
-    ));
-    let _ = std::fs::remove_file(&tmp);
-    if std::fs::hard_link(object, &tmp).is_err() {
-        std::fs::copy(object, &tmp).map_err(|e| err(&tmp, &e))?;
+        .filter(|(n, _)| pins.contains(n.as_str()))
+        .map(|(_, b)| b)
+        .collect();
+    if holders.is_empty() {
+        holders.extend(packages.first().map(|(_, b)| b));
     }
-    std::fs::rename(&tmp, &dst).map_err(|e| err(&dst, &e))?;
+    let primary = holders.first().ok_or("a workspace with no package")?;
+    let err = |p: &Path, e: &dyn std::fmt::Display| format!("{}: {e}", p.display());
+    let place = |build: &Path, from: &Path, link_to: Option<&Path>| -> Result<PathBuf, String> {
+        let lib = build.join("lib/lean");
+        std::fs::create_dir_all(&lib).map_err(|e| err(&lib, &e))?;
+        let dst = lib.join(slean_db::native::STORE_FILE);
+        let tmp = lib.join(format!(
+            "{}.tmp.{}",
+            slean_db::native::STORE_FILE,
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&tmp);
+        if std::fs::hard_link(from, &tmp).is_err() {
+            match link_to {
+                // Another file system: a link to the installed store, not another copy.
+                Some(to) => std::os::unix::fs::symlink(to, &tmp).map_err(|e| err(&tmp, &e))?,
+                None => {
+                    std::fs::copy(from, &tmp).map_err(|e| err(&tmp, &e))?;
+                }
+            }
+        }
+        std::fs::rename(&tmp, &dst).map_err(|e| err(&dst, &e))?;
+        Ok(dst)
+    };
+    let dst = place(primary, object, None)?;
+    for build in &holders[1..] {
+        place(build, &dst, Some(&dst))?;
+    }
     Ok(dst)
 }
 
@@ -409,7 +431,7 @@ pub fn install(
 mod tests {
     use super::*;
 
-    /// spec 038 FR2: with [`Mode::Store`], an object becomes the store of the first dependency it pins,
+    /// spec 038 FR2: with [`Mode::Store`], an object becomes the store of every dependency it pins,
     /// `lib/lean/.store.slean`, its Lake files go where Lake wrote them, and nothing is hydrated; a
     /// delta whose base is not the given Lean core is refused.
     #[test]
@@ -420,7 +442,7 @@ mod tests {
         std::fs::create_dir_all(&ws).unwrap();
         std::fs::write(
             ws.join("lake-manifest.json"),
-            r#"{"name": "root", "packages": [{"name": "dep", "type": "git", "rev": "abc"}]}"#,
+            r#"{"name": "root", "packages": [{"name": "dep", "type": "git", "rev": "abc"}, {"name": "dep2", "type": "git", "rev": "def"}, {"name": "other", "type": "git", "rev": "ghi"}]}"#,
         )
         .unwrap();
         // Not decoded in Store mode: any bytes stand for the object.
@@ -456,10 +478,16 @@ mod tests {
             modules: vec!["Dep".into()],
             modules_asset: None,
             lake_files: None,
-            packages: vec![PackageRev {
-                name: "dep".into(),
-                rev: "abc".into(),
-            }],
+            packages: vec![
+                PackageRev {
+                    name: "dep".into(),
+                    rev: "abc".into(),
+                },
+                PackageRev {
+                    name: "dep2".into(),
+                    rev: "def".into(),
+                },
+            ],
             base: None,
         };
         let packages = packages(&ws).unwrap();
@@ -477,6 +505,16 @@ mod tests {
         assert!(lib.join("Dep.trace").is_file());
         assert!(!lib.join("Dep.olean").exists(), "nothing hydrated");
         assert_eq!((done.modules, done.written), (1, 2));
+        // Every pinned package holds it as its store too, so that `lake env lean` finds its modules
+        // by the search path's per-directory rule; a package the object does not hold has none.
+        let pkgs = ws.canonicalize().unwrap().join(".lake/packages");
+        let dep2 = pkgs.join("dep2/.lake/build/lib/lean/.store.slean");
+        assert_eq!(std::fs::read(&dep2).unwrap(), b"a store");
+        assert!(
+            !pkgs
+                .join("other/.lake/build/lib/lean/.store.slean")
+                .exists()
+        );
         // spec 038 DEC-2: its modules then fill the region cache; an object that is no store fails
         // loudly, and an install that placed no store has nothing to fill.
         match slean_db::native::cache_root() {
