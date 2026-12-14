@@ -186,7 +186,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     args.check(
         &[
             &flags[..],
-            &["coverage", "memcheck", "asan", "pgo-generate"],
+            &["coverage", "memcheck", "asan", "pgo-generate", "cold-tail"],
         ]
         .concat(),
     )?;
@@ -222,6 +222,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
                 "pgo",
                 "debuginfo",
                 "library-from-source",
+                "cold-tail",
             ],
         ]
         .concat(),
@@ -2260,7 +2261,13 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     link.extend(linker.whole_archives(archives.iter().map(|a| a.display().to_string())));
     link.extend(tail);
     let link_file = out.join("link-args.txt");
-    write_if_changed(&link_file, &(link.join("\n") + "\n"))?;
+    let mut text = link.join("\n") + "\n";
+    // spec 002 FR30: Init and Std compiled from their IR in place of their C archives.
+    if args.has("cold-tail") {
+        let archive = crate::cold_tail::build(&out, &crate::cold_tail::lib_lean()?, &ar, jobs)?;
+        text = crate::cold_tail::replace_archives(&text, &archive);
+    }
+    write_if_changed(&link_file, &text)?;
     eprintln!("stdlib: wrote {}", link_file.display());
     Ok(link_file)
 }

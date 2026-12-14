@@ -191,3 +191,104 @@ fn an_aot_library_calling_functions_slean_lacks_gets_their_shim() {
     assert!(!shim::library_note(&lib).exists(), "the note is removed");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The names of the global symbols the object file `path` defines and those it references.
+fn object_symbols(path: &std::path::Path) -> (HashSet<String>, HashSet<String>) {
+    use cranelift_object::object::read::{Object, ObjectSymbol};
+    let data = std::fs::read(path).unwrap();
+    let file = cranelift_object::object::File::parse(&*data).unwrap();
+    let (mut defined, mut imported) = (HashSet::new(), HashSet::new());
+    for s in file.symbols() {
+        let Ok(name) = s.name() else { continue };
+        if s.is_undefined() {
+            imported.insert(name.to_string());
+        } else if s.is_global() {
+            defined.insert(name.to_string());
+        }
+    }
+    (defined, imported)
+}
+
+/// spec 002 FR30: compiling a ported module whole for the Init/Std archive, a symbol Rust defines is
+/// defined as `slean_lean_<symbol>` (the forwarders' target, as the C original's alias), the
+/// module's own calls still reach `<symbol>` (Rust's), its initializer is
+/// `slean_lean_initialize_<Module>`, and every other function keeps its name; functions get
+/// sections of their own.
+#[test]
+fn forwarder_targets_are_named_slean_lean() {
+    use slean_ir::fileenv::FileEnv;
+    use slean_ir::jit::aot;
+    use std::sync::Arc;
+    let tc = abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let dir = std::env::temp_dir().join(format!("slean-cold-tail-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("Ported.lean"),
+        "def Ported.f (n : Nat) : Nat := n * 3 + 1\ndef Ported.g (n : Nat) : Nat := Ported.f (n + 2)\n",
+    )
+    .unwrap();
+    let out = std::process::Command::new(tc.join("bin").join("lean"))
+        .args(["-o", "Ported.olean", "Ported.lean"])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let search = [dir.clone(), tc.join("lib/lean")];
+    let name = slean_ir::Name::from_dotted("Ported");
+    let env = FileEnv::open_modules(std::slice::from_ref(&name), &search).unwrap();
+    let info = env
+        .module_infos()
+        .into_iter()
+        .find(|m| m.name == name)
+        .expect("Ported");
+    let mut opts = aot::CompileOptions {
+        function_sections: true,
+        ..Default::default()
+    };
+    opts.renamed.insert(
+        name.clone(),
+        [
+            (
+                "l_Ported_f".to_string(),
+                "slean_lean_l_Ported_f".to_string(),
+            ),
+            (
+                "initialize_Ported".to_string(),
+                "slean_lean_initialize_Ported".to_string(),
+            ),
+        ]
+        .into_iter()
+        .collect(),
+    );
+    let (objs, _) =
+        aot::compile_modules_with(Arc::new(env), &[Arc::new(info)], &dir.join("o"), 1, &opts)
+            .unwrap();
+    let (defined, imported) = object_symbols(&objs[0]);
+    assert!(defined.contains("slean_lean_l_Ported_f"), "{defined:?}");
+    assert!(!defined.contains("l_Ported_f"), "{defined:?}");
+    assert!(defined.contains("l_Ported_g"), "{defined:?}");
+    assert!(
+        imported.contains("l_Ported_f"),
+        "g calls Rust's f: {imported:?}"
+    );
+    assert!(
+        defined.contains("slean_lean_initialize_Ported"),
+        "{defined:?}"
+    );
+    assert!(!defined.contains("initialize_Ported"), "{defined:?}");
+    // Each function in a section of its own (`.text.<symbol>`), for the link's --gc-sections.
+    let data = std::fs::read(&objs[0]).unwrap();
+    let file = cranelift_object::object::File::parse(&*data).unwrap();
+    use cranelift_object::object::read::{Object, ObjectSection};
+    let text_sections = file
+        .sections()
+        .filter(|s| s.name().is_ok_and(|n| n.starts_with(".text.")))
+        .count();
+    assert!(text_sections >= 3, "{text_sections} function sections");
+    let _ = std::fs::remove_dir_all(&dir);
+}

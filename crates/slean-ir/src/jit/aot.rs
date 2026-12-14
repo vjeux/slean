@@ -53,6 +53,22 @@ pub struct Unit {
     /// The lazy slots of the symbols of other modules of the library this object refers to, by
     /// symbol (spec 015 FR13).
     lazy: HashMap<String, DataId>,
+    /// spec 002 FR30: the symbols this object defines under another name (`slean_lean_<symbol>`,
+    /// a ported module's original: Rust defines `<symbol>`), which its own references still name
+    /// as `<symbol>`, so that they bind to Rust's definition (spec 002 DEC-8's alias).
+    renamed: HashMap<String, String>,
+    /// The declarations defined under a name of `renamed`, which calls in this object reach
+    /// through their own symbol, not their renamed definition.
+    renamed_decls: std::collections::HashSet<FnId>,
+}
+
+/// How [`compile_modules_with`] compiles: per module (by name), the symbols it defines under
+/// another name ([`Unit::renamed`]), and whether each function gets a section of its own (so that
+/// a static link's `--gc-sections` drops what nothing references).
+#[derive(Default, Clone)]
+pub struct CompileOptions {
+    pub renamed: HashMap<Name, HashMap<String, String>>,
+    pub function_sections: bool,
 }
 
 /// A constant (nullary declaration) defined by this module.
@@ -103,6 +119,12 @@ impl Jit {
             Backend::Aot(u) => u,
             Backend::Jit { .. } => unreachable!("not compiling an object file"),
         }
+    }
+
+    /// spec 002 FR30: whether this object defines `f` under another name, so that calls reach
+    /// it through its own symbol (Rust's definition).
+    pub(super) fn aot_renamed(&mut self, f: &Name) -> bool {
+        self.unit().renamed_decls.contains(&intern(f))
     }
 
     /// How object code calls `f`, which this module does not define: by its C symbol, which
@@ -571,12 +593,24 @@ pub fn compile_module(
     info: Arc<ModuleInfo>,
     out: &Path,
 ) -> Result<Stats, String> {
+    compile_module_opts(env, info, out, HashMap::new(), false)
+}
+
+/// [`compile_module`] with the symbols it defines under another name and per-function sections
+/// ([`CompileOptions`]).
+fn compile_module_opts(
+    env: Arc<dyn JitEnv>,
+    info: Arc<ModuleInfo>,
+    out: &Path,
+    renamed: HashMap<String, String>,
+    function_sections: bool,
+) -> Result<Stats, String> {
     let rec = Arc::new(Recording {
         inner: env.clone(),
         local: info.decls.iter().cloned().collect(),
         reads: Default::default(),
     });
-    let mut stats = compile_module_with(rec.clone(), info, out)?;
+    let mut stats = compile_module_with(rec.clone(), info, out, renamed, function_sections)?;
     let reads = std::mem::take(&mut *rec.reads.lock().unwrap());
     stats.reads = reads
         .into_iter()
@@ -589,10 +623,13 @@ fn compile_module_with(
     env: Arc<dyn JitEnv>,
     info: Arc<ModuleInfo>,
     out: &Path,
+    renamed: HashMap<String, String>,
+    function_sections: bool,
 ) -> Result<Stats, String> {
     let isa = super::host_isa(true)?;
     let mut builder = ObjectBuilder::new(isa, info.name.to_string(), default_libcall_names())
         .map_err(|e| e.to_string())?;
+    builder.per_function_section(function_sections);
     // The `.eh_frame` is written by `write_eh_frame`, with PC-relative function addresses.
     builder.unwind_info(false);
     let module = ObjectModule::new(builder);
@@ -610,6 +647,8 @@ fn compile_module_with(
             reference_native: HashMap::new(),
             lazy: HashMap::new(),
             unwind: Vec::new(),
+            renamed,
+            renamed_decls: Default::default(),
         })),
         fctx: FunctionBuilderContext::new(),
         env: jit_env,
@@ -641,7 +680,11 @@ fn compile_module_with(
             let ty = d.result_type().clone();
             let sym = jit.c_name(&d);
             let closed = is_closed_term(n);
-            let linkage = if closed {
+            // spec 002 FR30: a constant Rust defines is Rust's variable, which this module's
+            // initializer sets (as the C original's does through its alias).
+            let linkage = if jit.unit().renamed.contains_key(&sym) {
+                Linkage::Import
+            } else if closed {
                 Linkage::Local
             } else {
                 Linkage::Export
@@ -675,7 +718,13 @@ fn compile_module_with(
             );
             stats.constants += 1;
         } else {
-            jit.declare_defined(&d, Linkage::Export)?;
+            let sym = jit.c_name(&d);
+            if let Some(new) = jit.unit().renamed.get(&sym).cloned() {
+                jit.declare_defined_as(&d, &new, Linkage::Export)?;
+                jit.unit().renamed_decls.insert(intern(n));
+            } else {
+                jit.declare_defined(&d, Linkage::Export)?;
+            }
             funcs.push(d);
         }
     }
@@ -970,12 +1019,19 @@ fn init_fn(
         1,
         true,
     )?;
+    // spec 002 FR30: a ported module's original initializer is `slean_lean_<initializer>`.
+    let def_sym = jit
+        .unit()
+        .renamed
+        .get(&sym)
+        .cloned()
+        .unwrap_or_else(|| sym.clone());
     let mut sig = jit.m().make_signature();
     sig.params.push(AbiParam::new(types::I8).uext());
     sig.returns.push(AbiParam::new(types::I64));
     let func = jit
         .m()
-        .declare_function(&sym, Linkage::Export, &sig)
+        .declare_function(&def_sym, Linkage::Export, &sig)
         .map_err(|e| format!("{sym}: {e}"))?;
     // Imports of this phase, by their initializers' names, and whether they are a package's
     // (in the library: called through lazy slots, spec 015 FR13).
@@ -1154,12 +1210,19 @@ fn legacy_init_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
         1,
         true,
     )?;
+    // spec 002 FR30: a ported module's original initializer is `slean_lean_<initializer>`.
+    let def_sym = jit
+        .unit()
+        .renamed
+        .get(&sym)
+        .cloned()
+        .unwrap_or_else(|| sym.clone());
     let mut sig = jit.m().make_signature();
     sig.params.push(AbiParam::new(types::I8).uext());
     sig.returns.push(AbiParam::new(types::I64));
     let func = jit
         .m()
-        .declare_function(&sym, Linkage::Export, &sig)
+        .declare_function(&def_sym, Linkage::Export, &sig)
         .map_err(|e| format!("{sym}: {e}"))?;
     // Imports' initializers (a package's through lazy slots, spec 015 FR13), then the module's
     // own phases (this object's).
@@ -1336,6 +1399,18 @@ pub fn compile_modules(
     dir: &Path,
     jobs: usize,
 ) -> Result<(Vec<PathBuf>, Stats), String> {
+    compile_modules_with(env, mods, dir, jobs, &CompileOptions::default())
+}
+
+/// [`compile_modules`] with [`CompileOptions`] (spec 002 FR30's whole-module archive of Init and
+/// Std: ported modules' originals renamed, functions in sections of their own).
+pub fn compile_modules_with(
+    env: Arc<dyn JitEnv>,
+    mods: &[Arc<ModuleInfo>],
+    dir: &Path,
+    jobs: usize,
+    opts: &CompileOptions,
+) -> Result<(Vec<PathBuf>, Stats), String> {
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let next = std::sync::atomic::AtomicUsize::new(0);
     let results = std::sync::Mutex::new(Vec::new());
@@ -1346,14 +1421,23 @@ pub fn compile_modules(
                     let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                     let Some(m) = mods.get(i) else { break };
                     let out = dir.join(format!("{}.o", m.name));
-                    let r = slean_panic::catching(|| compile_module(env.clone(), m.clone(), &out))
-                        .unwrap_or_else(|p| {
-                            Err(p
-                                .downcast_ref::<String>()
-                                .cloned()
-                                .or_else(|| p.downcast_ref::<&str>().map(|s| s.to_string()))
-                                .unwrap_or_else(|| "panic".into()))
-                        });
+                    let renamed = opts.renamed.get(&m.name).cloned().unwrap_or_default();
+                    let r = slean_panic::catching(|| {
+                        compile_module_opts(
+                            env.clone(),
+                            m.clone(),
+                            &out,
+                            renamed.clone(),
+                            opts.function_sections,
+                        )
+                    })
+                    .unwrap_or_else(|p| {
+                        Err(p
+                            .downcast_ref::<String>()
+                            .cloned()
+                            .or_else(|| p.downcast_ref::<&str>().map(|s| s.to_string()))
+                            .unwrap_or_else(|| "panic".into()))
+                    });
                     results.lock().unwrap().push((i, out, r));
                 }
             });
