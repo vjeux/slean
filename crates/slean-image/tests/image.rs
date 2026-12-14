@@ -327,9 +327,12 @@ fn import_cache_hits_only_identical_keys() {
             .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
             .collect();
         files.sort();
-        // the image and its verification marker (spec 011 FR11)
-        assert_eq!(files.len(), 2, "{files:?}");
-        assert!(files[0].ends_with(".img") && files[1] == files[0].replace(".img", ".ok"));
+        // the image, its verification marker (spec 011 FR11) and the record of the files its key
+        // covers (spec 011 FR18)
+        assert_eq!(files.len(), 3, "{files:?}");
+        assert!(files[1].ends_with(".img"), "{files:?}");
+        assert_eq!(files[0], files[1].replace(".img", ".files"));
+        assert_eq!(files[2], files[1].replace(".img", ".ok"));
 
         let hit = io_value(slean_import_image_load(imports, opts, 0, 3, names, regions));
         assert_eq!(lean_obj_tag(hit), 1);
@@ -397,8 +400,9 @@ fn import_cache_hits_only_identical_keys() {
         let off = io_value(slean_import_image_load(imports, opts, 0, 3, names, regions));
         assert!(lean_is_scalar(off));
 
-        // A region file replaced by the same bytes with its modification time restored (what an
-        // archive extractor does) no longer matches: its change time moved.
+        // spec 011 FR18: a region file whose change time moved with its bytes unchanged (a hard
+        // link made to it) still matches, and spec 011 FR1: one rewritten in place with other bytes
+        // and its size and modification time restored (what an archive extractor does) does not.
         std::env::set_var("SLEAN_IMAGES", "always");
         let copy = dir.join("Prelude.olean");
         let src = lib_lean().join("Init").join("Prelude.olean");
@@ -420,11 +424,59 @@ fn import_cache_hits_only_identical_keys() {
             imports, opts, 7, 3, names, cregions,
         ));
         assert_eq!(lean_obj_tag(hit), 1);
-        // rewritten in place: same inode, size and (restored) modification time
         use std::os::unix::fs::MetadataExt;
+        let ctime = |m: &std::fs::Metadata| (m.ctime(), m.ctime_nsec());
+        // the record of the image just saved: the newest one
+        let record = std::fs::read_dir(&dir)
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .filter(|p| p.extension().is_some_and(|x| x == "files"))
+            .max_by_key(|p| std::fs::metadata(p).unwrap().modified().unwrap())
+            .unwrap();
+        // A process reading the region again after a hard link was made to its file (on a
+        // machine whose toolchains are hard-linked copies) maps it with another change time, and
+        // still hits: its bytes are hashed once, and the record takes the new change time.
         let before = std::fs::metadata(&copy).unwrap();
         std::thread::sleep(std::time::Duration::from_millis(20));
-        std::fs::write(&copy, std::fs::read(&src).unwrap()).unwrap();
+        std::fs::hard_link(&copy, dir.join("Prelude-link.olean")).unwrap();
+        let linked = std::fs::metadata(&copy).unwrap();
+        assert_ne!(
+            ctime(&linked),
+            ctime(&before),
+            "a hard link moves the change time"
+        );
+        let read_again = || {
+            let pair = io_value(lean_compacted_region_read(cname, cdeps, lean_box(0)));
+            let r = lean_ctor_get(pair, 1);
+            lean_inc(r);
+            mk_array(vec![r])
+        };
+        let record_before = std::fs::read(&record).unwrap();
+        let hit = io_value(slean_import_image_load(
+            imports,
+            opts,
+            7,
+            3,
+            names,
+            read_again(),
+        ));
+        assert_eq!(lean_obj_tag(hit), 1, "a hard-linked region file still hits");
+        assert_ne!(
+            std::fs::read(&record).unwrap(),
+            record_before,
+            "the record took the new change time"
+        );
+        // rewritten in place with other bytes: same inode, size and (restored) modification time
+        let before = std::fs::metadata(&copy).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        let mut bytes = std::fs::read(&src).unwrap();
+        // one character of a name's string: another region of the same size, which still reads
+        let at = bytes
+            .windows(15)
+            .position(|w| w == b"noConfusionType")
+            .unwrap();
+        bytes[at] = b'm';
+        std::fs::write(&copy, &bytes).unwrap();
         let f = std::fs::File::options().append(true).open(&copy).unwrap();
         f.set_modified(before.modified().unwrap()).unwrap();
         let after = std::fs::metadata(&copy).unwrap();
@@ -432,25 +484,20 @@ fn import_cache_hits_only_identical_keys() {
             (after.ino(), after.len(), after.modified().unwrap()),
             (before.ino(), before.len(), before.modified().unwrap())
         );
-        assert_ne!(
-            (after.ctime(), after.ctime_nsec()),
-            (before.ctime(), before.ctime_nsec())
-        );
-        // the region as mapped before still has its recorded identity (its bytes are unchanged
-        // in memory), so the image still matches it in this process
-        let still = io_value(slean_import_image_load(
-            imports, opts, 7, 3, names, cregions,
-        ));
-        assert_eq!(lean_obj_tag(still), 1);
-        // a process reading the rewritten file maps it under its new identity, and misses
-        let pair2 = io_value(lean_compacted_region_read(cname, cdeps, lean_box(0)));
-        let cregion2 = lean_ctor_get(pair2, 1);
-        lean_inc(cregion2);
-        let cregions2 = mk_array(vec![cregion2]);
+        assert_ne!(ctime(&after), ctime(&before));
+        // a process reading the rewritten file maps other bytes, and misses
         let miss = io_value(slean_import_image_load(
-            imports, opts, 7, 3, names, cregions2,
+            imports,
+            opts,
+            7,
+            3,
+            names,
+            read_again(),
         ));
-        assert!(lean_is_scalar(miss), "a replaced region file must miss");
+        assert!(
+            lean_is_scalar(miss),
+            "a region file rewritten in place must miss"
+        );
 
         // a damaged image is rejected, and the log line says why
         let log = dir.join("events.log");
