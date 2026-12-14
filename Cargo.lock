@@ -1755,12 +1755,14 @@ dependencies = [
 name = "slean-olean"
 version = "0.0.0"
 dependencies = [
+ "blake3",
  "hashbrown 0.17.2",
  "libc",
  "memmap2",
  "rayon",
  "rustc-hash",
  "serde_json",
+ "sha2",
  "slean-ndjson",
  "slean-term",
 ]
@@ -1769,11 +1771,9 @@ dependencies = [
 name = "slean-olean-abi"
 version = "0.0.0"
 dependencies = [
- "blake3",
  "lean-obj",
  "libc",
  "rustc-hash",
- "sha2",
  "slean-core",
  "slean-data",
  "slean-db",

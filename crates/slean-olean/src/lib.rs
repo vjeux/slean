@@ -30,6 +30,7 @@ pub mod module;
 pub mod print;
 pub mod recorded;
 pub mod term;
+pub mod valid_cache;
 pub mod writer;
 
 pub use error::{Error, Result};

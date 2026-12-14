@@ -22,8 +22,6 @@ slean-version = { path = "../slean-version" }
 libc = "0.2"
 rustc-hash = "2"
 # spec 017 FR22: the validation record's seals (HMAC-SHA256).
-sha2 = "0.10"
-blake3 = { version = "1", features = ["pure"] }
 
 [dev-dependencies]
 # Tests link slean-rt's own runtime.

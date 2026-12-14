@@ -130,12 +130,6 @@ pub fn install_search_path_hook() {
     });
 }
 
-/// spec 017 FR22, spec 018 FR13: the hook called with each module file a value store's hydration
-/// writes (slean's driver records it as validated).
-pub fn set_written_hook(hook: fn(&std::path::Path)) {
-    slean_db::values::set_written_hook(hook);
-}
-
 /// spec 018 FR13: writes the files of the module whose `.olean` Lean resolved to `m_file` when it
 /// lies in the directory of `SLEAN_DB`'s lazily hydrated value store and is missing
 /// (`slean_db::values::hydrate_missing`). Nothing to do (no `stat`) in a process without such a

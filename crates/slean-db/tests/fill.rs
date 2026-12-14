@@ -27,16 +27,37 @@ fn a_store_fills_the_region_cache_once() {
     let _ = std::fs::remove_dir_all(&tmp);
     let (dir, cache) = (tmp.join("lib"), tmp.join("cache"));
     std::fs::create_dir_all(&dir).unwrap();
-    // SAFETY: this test file's only test, which sets the variable before anything reads it.
-    unsafe { std::env::set_var("SLEAN_REGION_CACHE", &cache) };
+    let record = tmp.join("validated");
+    // SAFETY: this test file's only test, which sets the variables before anything reads them.
+    unsafe {
+        std::env::set_var("SLEAN_REGION_CACHE", &cache);
+        std::env::set_var("SLEAN_OLEAN_VALIDATED", &record);
+    }
     let closure =
         open_closure(&SearchPath::new(vec![lib_lean()]), &[mod_name("Init.Core")]).unwrap();
     let store = values::to_file(values::encode(&closure).unwrap()).unwrap();
     let path = dir.join(slean_db::native::STORE_FILE);
     std::fs::write(&path, store).unwrap();
     let search = || vec![dir.clone()];
+    let fds = || std::fs::read_dir("/proc/self/fd").map_or(0, |d| d.count());
+    let before = fds();
     let n = slean_db::native::fill_cache(&path, &search).unwrap();
     assert_eq!(n, closure.len());
+    // spec 017 FR22: each entry recorded as validated by the process that wrote it, whichever it
+    // is (an installer's included), one 128-byte entry a module's archive; and no file left open
+    // for it (a cold `import Mathlib` ran out of descriptors under macOS's default limit of 256).
+    assert_eq!(
+        std::fs::metadata(&record).map_or(0, |m| m.len()),
+        closure.len() as u64 * 128
+    );
+    if before > 0 {
+        assert!(
+            fds() < before + closure.len() / 2,
+            "{} files open after writing {} entries, {before} before",
+            fds(),
+            closure.len()
+        );
+    }
     // The modules' entries, beside the store's fill lock.
     let entries: Vec<PathBuf> = std::fs::read_dir(&cache)
         .unwrap()

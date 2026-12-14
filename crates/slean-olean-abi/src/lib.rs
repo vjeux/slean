@@ -22,7 +22,9 @@ pub mod lean;
 pub mod libs;
 pub mod live;
 pub mod reader;
-pub mod valid_cache;
+/// spec 017 FR22's record of validated region files: slean-olean's, so that whoever writes the
+/// compactor's output (slean-db's region cache fills, an installer) records it.
+pub use slean_olean::valid_cache;
 pub mod validate;
 
 /// The address range of a loaded region, for cross-region pointers (`region_view`): its bytes

@@ -26,20 +26,8 @@ const THUNK: u8 = 251;
 const TASK: u8 = 252;
 const REF: u8 = 253;
 
-/// What a region may hold besides data.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Policy {
-    /// Closures, thunks, tasks, references and promises (code pointers, mutable state): only in
-    /// slean-image's own heap images, which it authenticates before reading.
-    pub allow_code: bool,
-}
-
-impl Policy {
-    /// Data only: every `.olean`, `.ir`, REPL pickle and exact-index region.
-    pub const DATA: Policy = Policy { allow_code: false };
-    /// Heap images (slean-image), authenticated by their reader.
-    pub const IMAGE: Policy = Policy { allow_code: true };
-}
+/// What a region may hold besides data (slean-olean's, with the record of validated regions).
+pub use slean_olean::valid_cache::Policy;
 
 /// Where a region's objects start: one bit per 8-byte word of its data section.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

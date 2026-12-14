@@ -2336,9 +2336,7 @@ impl Decoded {
             let tmp = std::path::PathBuf::from(tmp);
             std::fs::write(&tmp, bytes).map_err(|e| Error::Io(tmp.clone(), e))?;
             std::fs::rename(&tmp, &path).map_err(|e| Error::Io(path.clone(), e))?;
-            if let Some(hook) = WRITTEN_HOOK.get() {
-                hook(&path);
-            }
+            announce_written(&path);
         }
         Ok(files.len())
     }
@@ -2355,8 +2353,11 @@ pub fn set_written_hook(hook: fn(&std::path::Path)) {
 }
 
 /// Announces a module file written from a store elsewhere than [`Decoded::write_module`] (spec 038
-/// FR1's region cache), as that does: the written-file hook called with it, once it is in place.
+/// FR1's region cache), as that does, once it is in place: recorded as validated (spec 017 FR22:
+/// the compactor's own output, whatever process wrote it, an installer's included), and the
+/// written-file hook called with it.
 pub fn announce_written(path: &std::path::Path) {
+    slean_olean::valid_cache::note_written(path);
     if let Some(hook) = WRITTEN_HOOK.get() {
         hook(path);
     }

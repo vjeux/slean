@@ -21,13 +21,27 @@
 //! and `SLEAN_OLEAN_VALIDATED=0` keeps none (every region is walked).
 
 use crate::archive::FileId;
-use crate::validate::Policy;
 use rustc_hash::FxHashMap;
 use sha2::{Digest, Sha256};
 use std::io::{Read, Write};
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
+
+/// What a region may hold besides data.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Policy {
+    /// Closures, thunks, tasks, references and promises (code pointers, mutable state): only in
+    /// slean-image's own heap images, which it authenticates before reading.
+    pub allow_code: bool,
+}
+
+impl Policy {
+    /// Data only: every `.olean`, `.ir`, REPL pickle and exact-index region.
+    pub const DATA: Policy = Policy { allow_code: false };
+    /// Heap images (slean-image), authenticated by their reader.
+    pub const IMAGE: Policy = Policy { allow_code: true };
+}
 
 /// One entry: the identity's seven words and the policy word, the digest of the file's bytes
 /// ([`NO_DIGEST`]: none taken), then its 32-byte seal.
@@ -380,22 +394,21 @@ fn verdict(keyed: &Keyed, e: &Entry, w: &Words, bytes: Option<&[u8]>) -> Verdict
 
 /// Records the file `path` the compactor just wrote as validated (its own output, spec 038 DEC-2's
 /// region cache and spec 018's hydration): a region file, or a content-addressed archive, each of
-/// whose regions is then recorded under the identity a reader looks it up by.
+/// whose regions is then recorded under the identity a reader looks it up by. An archive is opened
+/// for its identity and closed: a fill writes thousands of them, and a process keeping each open
+/// ran out of file descriptors (a cold `import Mathlib` under a limit of 256, macOS's default).
 pub fn note_written(path: &Path) {
-    use std::os::unix::ffi::OsStrExt;
     if path
         .file_name()
         .is_some_and(|n| n == crate::archive::FILE_NAME)
-        && let Some(a) = path
-            .parent()
-            .and_then(|d| slean_olean::archive::shared(d.as_os_str().as_bytes()))
+        && let Some(a) = path.parent().and_then(crate::archive::Archive::open)
         && let Some(whole) = a.whole()
     {
-        // Its regions together, under the archive's identity ([`slean_olean::archive::Entry::whole`]).
+        // Its regions together, under the archive's identity ([`crate::archive::Entry::whole`]).
         note(&whole, Policy::DATA, &NO_DIGEST);
         return;
     }
-    if let Some(id) = FileId::of_path(path.as_os_str().as_bytes()) {
+    if let Some(id) = FileId::of_path(path.as_os_str().as_encoded_bytes()) {
         note(&id, Policy::DATA, &NO_DIGEST);
     }
 }
@@ -469,7 +482,7 @@ fn with_suffix(p: &Path, suffix: &str) -> PathBuf {
 /// up to INDEX_MAX entries, 54.5 MB, which reading whole cost each `lean` about 40 ms of CPU and its
 /// RSS). It is replaced only by renaming a new one into place.
 enum Index {
-    Mapped(slean_olean::archive::ReadOnlyMap),
+    Mapped(crate::archive::ReadOnlyMap),
     Empty,
 }
 
@@ -484,7 +497,7 @@ impl std::ops::Deref for Index {
 }
 
 fn read_index(path: &Path) -> Index {
-    match slean_olean::archive::map_readonly(path) {
+    match crate::archive::map_readonly(path) {
         Some(m)
             if m.starts_with(INDEX_MAGIC)
                 && (m.len() - INDEX_MAGIC.len()).is_multiple_of(INDEX_ENTRY) =>

@@ -12,6 +12,8 @@ slean-ndjson = { path = "../slean-ndjson" }
 libc = "0.2"
 memmap2 = "0.9"
 rustc-hash = "2"
+sha2 = "0.10"
+blake3 = { version = "1", features = ["pure"] }
 hashbrown = "0.17"
 rayon = "1.10"
 
