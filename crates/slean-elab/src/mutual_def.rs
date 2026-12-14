@@ -1481,13 +1481,23 @@ fn elab_fun_value_telescope(
         } else {
             None
         };
-        if let Some(v) = probe.as_ref().and_then(|p| p.hit(m)) {
-            // The body's info node as its elaboration leaves it, without the tactics' children:
-            // the unused-variables linter reads the free variables of the value from it.
-            crate::info_tree::main::push_info_leaf(
-                m,
-                crate::term::term_elab_m::mk_body_info(val_stx.clone(), LOption::some(v.clone())),
-            );
+        if let Some((v, children)) = probe.as_ref().and_then(|p| p.hit(m)) {
+            // The body's info node with its value (the unused-variables linter reads the value's
+            // free variables from it) and, as children, the references its elaboration left
+            // (what `.ilean` reads).
+            {
+                use lean_types::lean::elab::info_tree::types::{InfoTree, InfoTreeApi as _};
+                crate::info_tree::main::push_info_tree(
+                    m,
+                    InfoTree::node(
+                        crate::term::term_elab_m::mk_body_info(
+                            val_stx.clone(),
+                            LOption::some(v.clone()),
+                        ),
+                        children,
+                    ),
+                );
+            }
             v
         } else {
             if let Some(p) = &probe {

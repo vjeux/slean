@@ -22,6 +22,7 @@ use lean_obj::{LArray, LString, Nat, Obj};
 use lean_types::init::prelude::{Name, NameApi, NameView, Syntax, SyntaxView};
 use lean_types::lean::data::kv_map::{DataValue, DataValueApi, DataValueView, KVMap, KVMapApi};
 use lean_types::lean::data::persistent_array::PersistentArray;
+use lean_types::lean::elab::info_tree::types::InfoTree;
 use lean_types::lean::expr::{
     BinderInfo, Expr, ExprApi, ExprView, Literal, LiteralApi, LiteralView,
 };
@@ -161,7 +162,7 @@ const T_LIT_STR: u8 = 18;
 const T_MDATA: u8 = 19;
 const T_PROJ: u8 = 20;
 
-const MAGIC: &[u8] = b"slean-fr6-v2\n";
+const MAGIC: &[u8] = b"slean-fr6-v3\n";
 const T_TRAILER: u8 = 0xff;
 
 /// What the encoding does not represent: free variables, metavariables, metadata holding
@@ -645,16 +646,20 @@ enum Aux {
         lparams: Vec<Name>,
         ty: Expr,
         val: Expr,
+        /// What else its elaboration recorded about it ([`ThmSide`]).
+        side: u32,
     },
     Realize(Name),
     /// An `extraModUses` entry the elaboration recorded (module, exported, meta).
     ModUse(Name, bool, bool),
 }
 
-/// A cache entry: the auxiliary declarations (dependencies first) and the proof body.
+/// A cache entry: the auxiliary declarations (dependencies first), the proof body, and the
+/// body's references (`encode_refs`; empty until the entry is written).
 struct Entry {
     aux: Vec<Aux>,
     body: Expr,
+    refs: Vec<u8>,
 }
 
 /// `entry`'s encoding: the records, then the trailer naming the auxiliary declarations' parts
@@ -669,6 +674,7 @@ fn encode_entry(entry: &Entry) -> Result<Vec<u8>, Unsupported> {
                 lparams,
                 ty,
                 val,
+                side,
             } => {
                 let mut ids = vec![enc.name(name)];
                 ids.push(lparams.len() as u32);
@@ -677,6 +683,7 @@ fn encode_entry(entry: &Entry) -> Result<Vec<u8>, Unsupported> {
                 }
                 ids.push(enc.expr(ty)?);
                 ids.push(enc.expr(val)?);
+                ids.push(*side);
                 parts.push((0, ids));
             }
             Aux::Realize(n) => parts.push((1, vec![enc.name(n)])),
@@ -732,11 +739,13 @@ fn decode_entry(bytes: &[u8]) -> Option<Entry> {
                 }
                 let ty = Expr::from_obj(get(2 + nl)?);
                 let val = Expr::from_obj(get(3 + nl)?);
+                let side = u32::try_from(*ids.get(4 + nl)?).ok()?;
                 aux.push(Aux::Thm {
                     name,
                     lparams,
                     ty,
                     val,
+                    side,
                 });
             }
             1 => aux.push(Aux::Realize(Name::from_obj(get(0)?))),
@@ -753,7 +762,11 @@ fn decode_entry(bytes: &[u8]) -> Option<Entry> {
     }
     let bi = d.var()? as usize;
     let body = Expr::from_obj(d.objs.get(bi)?.clone());
-    Some(Entry { aux, body })
+    Some(Entry {
+        aux,
+        body,
+        refs: Vec::new(),
+    })
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -886,10 +899,29 @@ fn entry_of_file(bytes: &[u8]) -> Option<Entry> {
     if blake3::hash(enc).as_bytes() != sum {
         return None;
     }
-    decode_entry(enc)
+    let mut d = Dec {
+        b: enc,
+        at: 0,
+        objs: Vec::new(),
+    };
+    let n = usize::try_from(d.var()?).ok()?;
+    let (main, refs) = enc.get(d.at..)?.split_at_checked(n)?;
+    let mut e = decode_entry(main)?;
+    e.refs = refs.to_vec();
+    Some(e)
 }
 
-/// An entry file's bytes: `MAGIC`, the checksum, the encoding `enc`.
+/// What an entry file holds after its checksum: the entry's encoding (its length first), then
+/// its references'.
+fn entry_with_refs(entry: &[u8], refs: &[u8]) -> Vec<u8> {
+    let mut enc = Enc::new();
+    enc.var(entry.len() as u64);
+    enc.out.extend_from_slice(entry);
+    enc.out.extend_from_slice(refs);
+    enc.out
+}
+
+/// An entry file's bytes: `MAGIC`, the checksum, the encoding `enc` (`entry_with_refs`).
 fn file_bytes(enc: &[u8]) -> Vec<u8> {
     let mut data = Vec::with_capacity(MAGIC.len() + 32 + enc.len());
     data.extend_from_slice(MAGIC);
@@ -948,6 +980,10 @@ pub struct Probe {
     // The declaration: its linters' messages are dropped on a hit, and must be none for an
     // entry to be written.
     decl_stx: Syntax,
+    // Where the body's free variables come from, and the body's key in the command: what the
+    // body's references are recorded and pushed again with.
+    origin: Option<Origin>,
+    body_key: Option<StxKey>,
 }
 
 /// What `store` compares against: the messages and lifted `let rec`s before the elaboration.
@@ -1036,6 +1072,20 @@ pub fn probe(
         let cold = m.inner().inner().ctx().to_cold();
         scope_bytes(cold.options(), cold.curr_namespace(), cold.open_decls())?
     };
+    // The declaration's source text, layout included: a hit's references are placed by their
+    // offsets in the body.
+    let scope = {
+        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+        use lean_types::lean::data::position::FileMapApi as _;
+        let cold = m.inner().inner().ctx().to_cold();
+        let (_, s, e) = stx_key(decl_stx)?;
+        let src = cold.file_map().source().as_str().as_bytes();
+        let text = src.get(usize::try_from(s).ok()?..usize::try_from(e).ok()?)?;
+        let mut scope = scope;
+        scope.extend_from_slice(&(text.len() as u64).to_le_bytes());
+        scope.extend_from_slice(text);
+        scope
+    };
     // The whole declaration (its header, attributes and doc comment with the body): the
     // command's linters see all of it.
     let key = key(&closed_ty, decl_stx, &scope)?;
@@ -1043,6 +1093,7 @@ pub fn probe(
         use slean_core::rt::CoreOps as _;
         m.inner_mut().inner_mut().env()
     };
+    let origin = origin(m, &fvars);
     Some(Probe {
         key,
         fvars,
@@ -1052,13 +1103,15 @@ pub fn probe(
         env_before,
         stx: stx.clone(),
         decl_stx: decl_stx.clone(),
+        origin,
+        body_key: stx_key(stx),
     })
 }
 
 impl Probe {
     /// The cached proof over the telescope, when there is one and the kernel accepts it against
     /// the current type (spec 038 FR6); `None` sends the caller to elaborate the body.
-    pub fn hit(&self, m: &mut TermM<'_>) -> Option<Expr> {
+    pub fn hit(&self, m: &mut TermM<'_>) -> Option<(Expr, PersistentArray<InfoTree>)> {
         use lean_types::expr_data::ExprDataApi as _;
         use slean_core::rt::CoreOps as _;
         let start = Instant::now();
@@ -1071,6 +1124,21 @@ impl Probe {
             log("reject-shape", &self.decl, start.elapsed().as_micros());
             return None;
         }
+        // The body's references, on its current syntax: the children of its info node.
+        let Some(children) = self
+            .origin
+            .as_ref()
+            .and_then(|o| replay_refs(m, &entry.refs, &self.stx, o))
+        else {
+            log("miss-refs", &self.decl, start.elapsed().as_micros());
+            return None;
+        };
+        let mod_uses_at_start = mod_uses(&{
+            use slean_core::rt::CoreOps as _;
+            m.inner_mut().inner_mut().env()
+        })
+        .iter()
+        .count();
         // The reserved names the elaboration realized (equation lemmas): realized as it did.
         for a in &entry.aux {
             if let Aux::Realize(n) = a {
@@ -1120,13 +1188,36 @@ impl Probe {
                 return None;
             }
         }
-        // The auxiliary theorems, added (and kernel-checked) as `mkAuxTheorem` adds them.
+        // Every constant the proof names must be there, or be one of the entry's auxiliary
+        // theorems (else: elaborate), checked before anything is added.
+        {
+            let own: std::collections::HashSet<String> = entry
+                .aux
+                .iter()
+                .filter_map(|a| match a {
+                    Aux::Thm { name, .. } => Some(name_string(name)),
+                    _ => None,
+                })
+                .collect();
+            let missing = missing_constants(&val, &m.inner_mut().inner_mut().env(), &own);
+            if !missing.is_empty() {
+                log(
+                    &format!("miss-aux({})", missing.join(",")),
+                    &self.decl,
+                    start.elapsed().as_micros(),
+                );
+                return None;
+            }
+        }
+        // The auxiliary theorems, added (and kernel-checked) as `mkAuxTheorem` adds them, with
+        // what their elaboration recorded about them (`mkAuxLemma`'s tags and cache entry).
         for a in &entry.aux {
             if let Aux::Thm {
                 name,
                 lparams,
                 ty,
                 val,
+                side,
             } = a
             {
                 let core = m.inner_mut().inner_mut();
@@ -1140,30 +1231,42 @@ impl Probe {
                         log("miss-aux-add", &self.decl, start.elapsed().as_micros());
                         return None;
                     }
+                    replay_thm_side(core, name, lparams, ty, *side);
                 }
             }
         }
-        for a in &entry.aux {
-            if let Aux::ModUse(module, exported, meta) = a {
-                replay_mod_use(m.inner_mut().inner_mut(), module, *exported, *meta);
+        // The module uses its elaboration recorded, in order and with their repeats, but for
+        // those the replays above already recorded (counted once each).
+        {
+            use lean_types::lean::extra_mod_uses::{ExtraModUse, ExtraModUseApi as _};
+            use slean_core::rt::CoreOps as _;
+            let core = m.inner_mut().inner_mut();
+            let now: Vec<Obj> = mod_uses(&core.env()).iter().cloned().collect();
+            let mut done: Vec<(String, bool, bool)> = now
+                .iter()
+                .take(now.len().saturating_sub(mod_uses_at_start))
+                .map(|o| {
+                    let u = ExtraModUse::from_obj(o.clone());
+                    (name_string(u.module()), u.is_exported(), u.is_meta())
+                })
+                .collect();
+            for a in &entry.aux {
+                if let Aux::ModUse(module, exported, meta) = a {
+                    let k = (name_string(module), *exported, *meta);
+                    if let Some(i) = done.iter().position(|d| *d == k) {
+                        done.swap_remove(i);
+                        continue;
+                    }
+                    add_mod_use(core, module, *exported, *meta);
+                }
             }
-        }
-        // Every constant the proof names must be there now (else: elaborate).
-        let missing = missing_constants(&val, &m.inner_mut().inner_mut().env());
-        if !missing.is_empty() {
-            log(
-                &format!("miss-aux({})", missing.join(",")),
-                &self.decl,
-                start.elapsed().as_micros(),
-            );
-            return None;
         }
         if !register(m, &self.stx, &self.decl_stx, PendingKind::Hit) {
             log("miss-range", &self.decl, start.elapsed().as_micros());
             return None;
         }
         log("hit", &self.decl, start.elapsed().as_micros());
-        Some(val)
+        Some((val, children))
     }
 
     /// The kernel's verdict on the cached proof `val` against the theorem's type, on a scratch
@@ -1263,6 +1366,16 @@ impl Probe {
             use slean_core::rt::CoreOps as _;
             m.inner_mut().inner_mut().env()
         };
+        if log_enabled() {
+            let changed = changed_extensions(&self.env_before, &env_after);
+            if !changed.is_empty() {
+                log(
+                    &format!("ext-changed({})", changed.join(",")),
+                    &self.decl,
+                    us,
+                );
+            }
+        }
         let added = match added_theorems(&self.env_before, &env_after) {
             Ok(aux) => aux,
             Err(why) => {
@@ -1289,7 +1402,11 @@ impl Probe {
             aux.push(Aux::Realize(n.clone()));
         }
         aux.extend(added);
-        aux.extend(new_mod_uses(&self.env_before, &env_after));
+        let uses = new_mod_uses(&self.env_before, &env_after);
+        if log_enabled() && !uses.is_empty() {
+            log(&format!("mod-uses({})", uses.len()), &self.decl, us);
+        }
+        aux.extend(uses);
         if log_enabled() {
             let realized: Vec<String> = aux
                 .iter()
@@ -1309,7 +1426,15 @@ impl Probe {
         let Some(dir) = dir() else {
             return;
         };
-        let Ok(enc) = encode_entry(&Entry { aux, body }) else {
+        let (Some(origin), Some(body_key)) = (self.origin.clone(), self.body_key.clone()) else {
+            log("skip-ilean-origin", &self.decl, us);
+            return;
+        };
+        let Ok(enc) = encode_entry(&Entry {
+            aux,
+            body,
+            refs: Vec::new(),
+        }) else {
             log("skip-encode", &self.decl, us);
             return;
         };
@@ -1323,6 +1448,9 @@ impl Probe {
                 key: self.key.0,
                 path,
                 data: enc,
+                decl: name_string(&self.decl),
+                origin,
+                body_key,
             },
         ) {
             log("pend", &self.decl, us);
@@ -1332,10 +1460,59 @@ impl Probe {
     }
 }
 
-/// The constants `e` names that `env` does not hold (realized reserved names count as held).
+/// The names of the environment extensions whose state differs between `before` and `after`
+/// (`after` extends `before`): the private states, then the server ones.
+fn changed_extensions(
+    before: &lean_types::lean::environment::LeanEnvironment,
+    after: &lean_types::lean::environment::LeanEnvironment,
+) -> Vec<String> {
+    use lean_types::lean::environment::{
+        EnvExtension, EnvExtensionApi as _, KernelEnvironmentApi as _, LeanEnvironmentApi as _,
+        VisibilityMapApi as _,
+    };
+    let exts: LArray<EnvExtension<Obj>> =
+        lean_obj::monad::LeanRef::<LArray<EnvExtension<Obj>>>::new(
+            slean_env::lean_globals::lean::environment::ENV_EXTENSIONS_REF
+                .get()
+                .clone(),
+        )
+        .map(|r| r.get())
+        .unwrap_or_else(LArray::new);
+    let name_of = |i: usize| {
+        exts.iter()
+            .find(|e| e.idx().to_u64() == Some(i as u64))
+            .map(|e| name_string(e.name()))
+            .unwrap_or_else(|| format!("#{i}"))
+    };
+    let mut out = Vec::new();
+    let pairs = [
+        (
+            before.base().private().extensions(),
+            after.base().private().extensions(),
+            "",
+        ),
+        (
+            before.server_base_exts(),
+            after.server_base_exts(),
+            "server:",
+        ),
+    ];
+    for (b, a, tag) in pairs {
+        for i in 0..a.len() {
+            if b.get(i).map(|o| o.addr()) != a.get(i).map(|o| o.addr()) {
+                out.push(format!("{tag}{}", name_of(i)));
+            }
+        }
+    }
+    out
+}
+
+/// The constants `e` names that `env` does not hold (realized reserved names count as held), but
+/// for those in `own`; at most five.
 fn missing_constants(
     e: &Expr,
     env: &lean_types::lean::environment::LeanEnvironment,
+    own: &std::collections::HashSet<String>,
 ) -> Vec<String> {
     let mut names = Vec::new();
     let mut seen = std::collections::HashSet::new();
@@ -1347,8 +1524,9 @@ fn missing_constants(
                 && !(slean_env::resolve_name::is_reserved_name(env.clone(), n.clone())
                     && slean_env::environment::contains(env.clone(), n.clone(), false))
         })
-        .take(5)
         .map(|n| name_string(&n))
+        .filter(|n| !own.contains(n))
+        .take(5)
         .collect()
 }
 
@@ -1471,6 +1649,7 @@ fn added_theorems(
                     lparams: cv.level_params().iter().cloned().collect(),
                     ty: cv.r#type().clone(),
                     val: val.value().clone(),
+                    side: thm_side(before, after, &n),
                 });
             }
             _ => return Err("skip-aux-kind"),
@@ -1710,6 +1889,578 @@ fn is_matcher_realization(n: &Name) -> bool {
 }
 
 // -------------------------------------------------------------------------------------------------
+// The body's references (`.ilean`): what `Lean.Server.findModuleRefs` reads from the body's info
+// trees (identifier, field and option references with original positions, and the free
+// variables' aliases), recorded with an entry and pushed again under the body's info node on a
+// hit, so that a cached body's module writes the `.ilean` an uncached one does.
+
+/// A name as plain data, held across threads.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+enum Comp {
+    Str(String),
+    Num(u64),
+}
+
+fn comps(n: &Name) -> Vec<Comp> {
+    let mut out = Vec::new();
+    let mut cur = n.clone();
+    loop {
+        let next = match cur.view() {
+            NameView::Str { pre, str } => {
+                out.push(Comp::Str(str.as_str().to_string()));
+                pre.clone()
+            }
+            NameView::Num { pre, i } => {
+                out.push(Comp::Num(i.to_u64().unwrap_or(u64::MAX)));
+                pre.clone()
+            }
+            _ => break,
+        };
+        cur = next;
+    }
+    out.reverse();
+    out
+}
+
+fn of_comps(cs: &[Comp]) -> Name {
+    cs.iter().fold(Name::anonymous(), |pre, c| match c {
+        Comp::Str(s) => Name::str(pre, LString::new(s)),
+        Comp::Num(i) => Name::num(pre, Nat::from_u64(*i)),
+    })
+}
+
+/// Where the body's free variables come from: the name generator at the probe (the body
+/// elaborates in its own task, whose generator is a child of the command's: the names it makes
+/// are the same under another prefix when the elaboration is) and the telescope's free
+/// variables.
+#[derive(Clone)]
+struct Origin {
+    prefix: Vec<Comp>,
+    idx: u64,
+    telescope: Vec<Vec<Comp>>,
+}
+
+fn origin(m: &mut TermM<'_>, fvars: &LArray<Expr>) -> Option<Origin> {
+    use lean_types::init::meta_types::NameGeneratorApi as _;
+    use lean_types::lean::core_m::StateApi as _;
+    use lean_types::lean::expr::FVarIdApi as _;
+    let ngen = m.inner_mut().inner_mut().with_state(|s| s.ngen().clone());
+    let mut telescope = Vec::with_capacity(fvars.len());
+    for x in fvars.iter() {
+        match x.view() {
+            ExprView::Fvar { fvar_id } => telescope.push(comps(fvar_id.name())),
+            _ => return None,
+        }
+    }
+    Some(Origin {
+        prefix: comps(ngen.name_prefix()),
+        idx: ngen.idx().to_u64()?,
+        telescope,
+    })
+}
+
+impl Origin {
+    /// The index under this origin's prefix of a free variable the body's elaboration made.
+    fn fresh_index(&self, id: &[Comp]) -> Option<u64> {
+        let n = self.prefix.len();
+        if id.len() <= n || id[..n] != self.prefix[..] {
+            return None;
+        }
+        match id[n] {
+            Comp::Num(k) if k >= self.idx => Some(k),
+            _ => None,
+        }
+    }
+    /// Whether `id` is one of the telescope's free variables or one the body's elaboration made.
+    fn covers(&self, id: &[Comp]) -> bool {
+        self.telescope.iter().any(|t| t == id) || self.fresh_index(id).is_some()
+    }
+    /// The free variable `id`, named under `from`, as this origin names it.
+    fn rename(&self, from: &Origin, id: &[Comp]) -> Option<Vec<Comp>> {
+        if let Some(i) = from.telescope.iter().position(|t| t == id) {
+            return self.telescope.get(i).cloned();
+        }
+        let k = from.fresh_index(id)?;
+        let mut out = self.prefix.clone();
+        out.push(Comp::Num(k - from.idx + self.idx));
+        out.extend_from_slice(&id[from.prefix.len() + 1..]);
+        Some(out)
+    }
+}
+
+/// What identifies a syntax node within a body: its kind (an atom's or identifier's text) and
+/// its range.
+type StxKey = (String, u64, u64);
+
+fn stx_key(stx: &Syntax) -> Option<StxKey> {
+    use lean_types::OptionApi as _;
+    use lean_types::init::prelude::PosRawApi as _;
+    use lean_types::lean::syntax::RangeApi as _;
+    let r = slean_data::vocab::syntax::get_range_q(stx, false);
+    let r = r.get()?;
+    let tag = match stx.view() {
+        SyntaxView::Node { kind, .. } => name_string(kind),
+        SyntaxView::Atom { val, .. } => format!("atom:{}", val.as_str()),
+        SyntaxView::Ident { val, .. } => format!("ident:{}", name_string(val)),
+        _ => return None,
+    };
+    Some((
+        tag,
+        r.start().byte_idx().to_u64()?,
+        r.stop().byte_idx().to_u64()?,
+    ))
+}
+
+/// Syntax of `shape` with original positions `pos..end` (empty leading and trailing whitespace):
+/// what `.ilean` and the linters read of a reference's syntax.
+fn ref_syntax(shape: &Shape, pos: u64, end: u64) -> Syntax {
+    use lean_types::init::prelude::{
+        PosRaw, PosRawApi as _, SourceInfo, SourceInfoApi as _, SubstringRaw, SubstringRawApi as _,
+        SyntaxApi as _,
+    };
+    let at = |p: u64| PosRaw::mk(Nat::from_u64(p));
+    let empty = |p: u64| SubstringRaw::mk(LString::new(""), at(p), at(p));
+    let info = SourceInfo::original(empty(pos), at(pos), empty(end), at(end));
+    match shape {
+        Shape::Ident(n) => Syntax::ident(info, empty(0), n.clone(), List::nil()),
+        Shape::Atom(n) => Syntax::atom(info, LString::new(&name_string(n))),
+        Shape::Node(k) => Syntax::node(info, k.clone(), LArray::new()),
+    }
+}
+
+/// `stx.getHeadInfo matches .original ..`.
+fn head_original(stx: &Syntax) -> bool {
+    fn head(stx: &Syntax) -> Option<bool> {
+        use lean_types::init::prelude::SourceInfoView;
+        let info = match stx.view() {
+            SyntaxView::Atom { info, .. } | SyntaxView::Ident { info, .. } => info,
+            SyntaxView::Node { info, args, .. } => {
+                if matches!(info.view(), SourceInfoView::None) {
+                    return args.iter().find_map(head);
+                }
+                info
+            }
+            _ => return None,
+        };
+        Some(matches!(info.view(), SourceInfoView::Original { .. }))
+    }
+    head(stx).unwrap_or(false)
+}
+
+/// A reference of the body: its info's kind and data, and its syntax node's path in the body.
+enum RefInfo {
+    /// A `TermInfo` on a constant (`konst`: its name; `.ilean` reads no more) or a free
+    /// variable (`fvar`).
+    Term {
+        elaborator: Name,
+        konst: Option<Name>,
+        fvar: Option<Vec<Comp>>,
+        binder: bool,
+        displayable: bool,
+    },
+    Field {
+        proj: Name,
+        field: Name,
+    },
+    Opt {
+        option: Name,
+        decl: Name,
+    },
+}
+
+/// The syntax a reference's info sits on, as `.ilean` and the linters read it: an identifier
+/// (its name), an atom (its text) or a node (its kind).
+enum Shape {
+    Ident(Name),
+    Atom(Name),
+    Node(Name),
+}
+
+/// A reference: its info, and its syntax's shape and range as byte offsets from the body's start
+/// (the key covers the declaration's text, so the offsets hold on a hit).
+struct RefRec {
+    info: RefInfo,
+    shape: Shape,
+    rel: (u64, u64),
+}
+
+/// An `FVarAliasInfo` of the body.
+struct AliasRec {
+    user_name: Name,
+    id: Vec<Comp>,
+    base: Vec<Comp>,
+}
+
+/// The references of the body whose key is `body_key` in the command's info trees, encoded; an
+/// error when one cannot be pushed again on a hit.
+fn collect_refs(
+    m: &mut lean_types::monad::CommandM<'_>,
+    body_key: &StxKey,
+    origin: &Origin,
+) -> Result<Vec<u8>, &'static str> {
+    use crate::info_tree::main::InfoTreeM as _;
+    use lean_containers::persistent_array::PersistentArrayExt as _;
+    use lean_types::lean::elab::info_tree::types::{
+        ElabInfoApi as _, FVarAliasInfoApi as _, FieldInfoApi as _, InfoStateApi as _,
+        InfoTreeView, InfoView, OptionInfoApi as _, TermInfoApi as _,
+    };
+    use lean_types::lean::expr::FVarIdApi as _;
+    let trees = m.get_info_state().trees().clone();
+    let mut refs: Vec<RefRec> = Vec::new();
+    let mut aliases: Vec<AliasRec> = Vec::new();
+    let mut err: Option<&'static str> = None;
+    // The shape and offsets of a node's syntax when it is an original one inside the body.
+    let place = |stx: &Syntax| -> Option<(Shape, (u64, u64))> {
+        if !head_original(stx) {
+            return None;
+        }
+        let (_, s, e) = stx_key(stx)?;
+        if s < body_key.1 || body_key.2 < e {
+            return None;
+        }
+        let shape = match stx.view() {
+            SyntaxView::Ident { val, .. } => Shape::Ident(val.clone()),
+            SyntaxView::Atom { val, .. } => Shape::Atom(Name::str(Name::anonymous(), val.clone())),
+            SyntaxView::Node { kind, .. } => Shape::Node(kind.clone()),
+            _ => return None,
+        };
+        Some((shape, (s - body_key.1, e - body_key.1)))
+    };
+    fn walk(t: &InfoTree, f: &mut dyn FnMut(&lean_types::lean::elab::info_tree::types::Info)) {
+        match t.view() {
+            InfoTreeView::Context { t, .. } => walk(t, f),
+            InfoTreeView::Node { i, children } => {
+                children.foldl((), |(), c| walk(c, f));
+                f(i);
+            }
+            _ => {}
+        }
+    }
+    let mut visit = |i: &lean_types::lean::elab::info_tree::types::Info| match i.view() {
+        InfoView::OfTermInfo { i: ti } => {
+            let (konst, fvar) = match ti.expr().view() {
+                ExprView::Const { decl_name, .. } => (Some(decl_name.clone()), None),
+                ExprView::Fvar { fvar_id } => (None, Some(comps(fvar_id.name()))),
+                _ => return,
+            };
+            let Some((shape, rel)) = place(ti.to_elab_info().stx()) else {
+                return;
+            };
+            if let Some(id) = &fvar {
+                if !origin.covers(id) {
+                    err.get_or_insert("skip-ilean-fvar");
+                    return;
+                }
+            }
+            refs.push(RefRec {
+                info: RefInfo::Term {
+                    elaborator: ti.to_elab_info().elaborator().clone(),
+                    konst,
+                    fvar,
+                    binder: ti.is_binder(),
+                    displayable: ti.is_displayable_term(),
+                },
+                shape,
+                rel,
+            });
+        }
+        InfoView::OfFieldInfo { i: fi } => {
+            if let Some((shape, rel)) = place(fi.stx()) {
+                refs.push(RefRec {
+                    info: RefInfo::Field {
+                        proj: fi.proj_name().clone(),
+                        field: fi.field_name().clone(),
+                    },
+                    shape,
+                    rel,
+                });
+            }
+        }
+        InfoView::OfOptionInfo { i: oi } => {
+            if let Some((shape, rel)) = place(oi.stx()) {
+                refs.push(RefRec {
+                    info: RefInfo::Opt {
+                        option: oi.option_name().clone(),
+                        decl: oi.decl_name().clone(),
+                    },
+                    shape,
+                    rel,
+                });
+            }
+        }
+        InfoView::OfDocElabInfo { i: di } => {
+            use lean_types::lean::elab::info_tree::types::DocElabInfoApi as _;
+            if place(di.to_elab_info().stx()).is_some() {
+                err.get_or_insert("skip-ilean-doc");
+            }
+        }
+        InfoView::OfFVarAliasInfo { i: ai } => {
+            let id = comps(ai.id().name());
+            // The body's own aliases: those of the free variables its elaboration made.
+            if origin.fresh_index(&id).is_some() {
+                let base = comps(ai.base_id().name());
+                if !origin.covers(&base) {
+                    err.get_or_insert("skip-ilean-fvar");
+                    return;
+                }
+                aliases.push(AliasRec {
+                    user_name: ai.user_name().clone(),
+                    id,
+                    base,
+                });
+            }
+        }
+        _ => {}
+    };
+    trees.foldl((), |(), t| walk(t, &mut visit));
+    if let Some(e) = err {
+        return Err(e);
+    }
+    encode_refs(origin, &refs, &aliases).map_err(|_| "skip-ilean-encode")
+}
+
+const R_ORIGIN: u64 = 0;
+const R_REF: u64 = 1;
+const R_ALIAS: u64 = 2;
+
+fn encode_refs(
+    origin: &Origin,
+    refs: &[RefRec],
+    aliases: &[AliasRec],
+) -> Result<Vec<u8>, Unsupported> {
+    let mut enc = Enc::new();
+    let mut parts: Vec<(u64, Vec<u64>)> = Vec::new();
+    let mut ids = vec![enc.name(&of_comps(&origin.prefix)) as u64, origin.idx];
+    ids.push(origin.telescope.len() as u64);
+    for t in &origin.telescope {
+        ids.push(enc.name(&of_comps(t)) as u64);
+    }
+    parts.push((R_ORIGIN, ids));
+    for r in refs {
+        let mut ids: Vec<u64> = Vec::new();
+        match &r.info {
+            RefInfo::Term {
+                elaborator,
+                konst,
+                fvar,
+                binder,
+                displayable,
+            } => {
+                let flags = (*binder as u64) | ((*displayable as u64) << 1);
+                let (kind, payload) = match (konst, fvar) {
+                    (Some(n), _) => (0, enc.name(n) as u64),
+                    (None, Some(id)) => (1, enc.name(&of_comps(id)) as u64),
+                    (None, None) => return Err(Unsupported),
+                };
+                ids.extend([kind, flags, enc.name(elaborator) as u64, payload]);
+            }
+            RefInfo::Field { proj, field } => {
+                ids.extend([2, 0, enc.name(proj) as u64, enc.name(field) as u64]);
+            }
+            RefInfo::Opt { option, decl } => {
+                ids.extend([3, 0, enc.name(option) as u64, enc.name(decl) as u64]);
+            }
+        }
+        let (sk, sn) = match &r.shape {
+            Shape::Ident(n) => (0, n),
+            Shape::Atom(n) => (1, n),
+            Shape::Node(n) => (2, n),
+        };
+        ids.extend([sk, enc.name(sn) as u64, r.rel.0, r.rel.1]);
+        parts.push((R_REF, ids));
+    }
+    for a in aliases {
+        parts.push((
+            R_ALIAS,
+            vec![
+                enc.name(&a.user_name) as u64,
+                enc.name(&of_comps(&a.id)) as u64,
+                enc.name(&of_comps(&a.base)) as u64,
+            ],
+        ));
+    }
+    enc.out.push(T_TRAILER);
+    enc.var(parts.len() as u64);
+    for (kind, ids) in parts {
+        enc.var(kind);
+        enc.var(ids.len() as u64);
+        for i in ids {
+            enc.var(i);
+        }
+    }
+    Ok(enc.out)
+}
+
+/// The decoded references: the origin they were recorded under, the references, the aliases.
+struct Refs {
+    origin: Origin,
+    refs: Vec<RefRec>,
+    aliases: Vec<AliasRec>,
+}
+
+fn decode_refs(bytes: &[u8]) -> Option<Refs> {
+    let mut d = Dec {
+        b: bytes,
+        at: 0,
+        objs: Vec::new(),
+    };
+    while *bytes.get(d.at)? != T_TRAILER {
+        let o = d.record()?;
+        d.objs.push(o);
+    }
+    d.at += 1;
+    let n = d.var()? as usize;
+    let mut origin: Option<Origin> = None;
+    let mut refs = Vec::new();
+    let mut aliases = Vec::new();
+    for _ in 0..n {
+        let kind = d.var()?;
+        let k = d.var()? as usize;
+        let mut ids = Vec::with_capacity(k);
+        for _ in 0..k {
+            ids.push(d.var()?);
+        }
+        let obj = |i: usize| d.objs.get(*ids.get(i)? as usize).cloned();
+        let name = |i: usize| obj(i).map(Name::from_obj);
+        match kind {
+            R_ORIGIN => {
+                let nt = *ids.get(2)? as usize;
+                let mut telescope = Vec::with_capacity(nt);
+                for j in 0..nt {
+                    telescope.push(comps(&name(3 + j)?));
+                }
+                origin = Some(Origin {
+                    prefix: comps(&name(0)?),
+                    idx: *ids.get(1)?,
+                    telescope,
+                });
+            }
+            R_REF => {
+                let (rk, flags) = (*ids.first()?, *ids.get(1)?);
+                let info = match rk {
+                    0 | 1 => RefInfo::Term {
+                        elaborator: name(2)?,
+                        konst: if rk == 0 { Some(name(3)?) } else { None },
+                        fvar: if rk == 1 {
+                            Some(comps(&name(3)?))
+                        } else {
+                            None
+                        },
+                        binder: flags & 1 != 0,
+                        displayable: flags & 2 != 0,
+                    },
+                    2 => RefInfo::Field {
+                        proj: name(2)?,
+                        field: name(3)?,
+                    },
+                    3 => RefInfo::Opt {
+                        option: name(2)?,
+                        decl: name(3)?,
+                    },
+                    _ => return None,
+                };
+                let sn = name(5)?;
+                let shape = match *ids.get(4)? {
+                    0 => Shape::Ident(sn),
+                    1 => Shape::Atom(sn),
+                    2 => Shape::Node(sn),
+                    _ => return None,
+                };
+                refs.push(RefRec {
+                    info,
+                    shape,
+                    rel: (*ids.get(6)?, *ids.get(7)?),
+                });
+            }
+            R_ALIAS => aliases.push(AliasRec {
+                user_name: name(0)?,
+                id: comps(&name(1)?),
+                base: comps(&name(2)?),
+            }),
+            _ => return None,
+        }
+    }
+    Some(Refs {
+        origin: origin?,
+        refs,
+        aliases,
+    })
+}
+
+/// The info nodes of the references `bytes` records, on the body `stx` and named under
+/// `origin`: the children of a hit's body info node.
+fn replay_refs(
+    m: &mut TermM<'_>,
+    bytes: &[u8],
+    stx: &Syntax,
+    origin: &Origin,
+) -> Option<PersistentArray<InfoTree>> {
+    use lean_containers::persistent_array::PersistentArrayExt as _;
+    use lean_types::OptionApi as _;
+    use lean_types::lean::elab::info_tree::types::{
+        ElabInfo, ElabInfoApi as _, FVarAliasInfo, FVarAliasInfoApi as _, FieldInfo,
+        FieldInfoApi as _, Info, InfoApi as _, InfoTreeApi as _, OptionInfo, OptionInfoApi as _,
+        TermInfo, TermInfoApi as _,
+    };
+    use lean_types::lean::expr::{FVarId, FVarIdApi as _};
+    use slean_meta::basic::MetaOps as _;
+    let r = decode_refs(bytes)?;
+    let lctx = m.inner().lctx().clone();
+    let fvar = |id: &[Comp]| -> Option<FVarId> {
+        Some(FVarId::mk(of_comps(&origin.rename(&r.origin, id)?)))
+    };
+    let leaf = |info: Info| InfoTree::node(info, PersistentArray::<InfoTree>::empty());
+    let (_, base, _) = stx_key(stx)?;
+    let mut children = PersistentArray::<InfoTree>::empty();
+    for rec in &r.refs {
+        let node = ref_syntax(&rec.shape, base + rec.rel.0, base + rec.rel.1);
+        let info = match &rec.info {
+            RefInfo::Term {
+                elaborator,
+                konst,
+                fvar: id,
+                binder,
+                displayable,
+            } => {
+                let e = match (konst, id) {
+                    (Some(n), _) => Expr::r#const(n.clone(), List::nil()),
+                    (None, Some(id)) => Expr::fvar(fvar(id)?),
+                    (None, None) => return None,
+                };
+                Info::of_term_info(TermInfo::mk(
+                    ElabInfo::mk(elaborator.clone(), node),
+                    lctx.clone(),
+                    lean_types::Option::none(),
+                    e,
+                    *binder,
+                    *displayable,
+                ))
+            }
+            RefInfo::Field { proj, field } => Info::of_field_info(FieldInfo::mk(
+                proj.clone(),
+                field.clone(),
+                lctx.clone(),
+                Expr::r#const(proj.clone(), List::nil()),
+                node,
+            )),
+            RefInfo::Opt { option, decl } => {
+                Info::of_option_info(OptionInfo::mk(node, option.clone(), decl.clone()))
+            }
+        };
+        children = children.push(leaf(info));
+    }
+    for a in &r.aliases {
+        let info = Info::of_f_var_alias_info(FVarAliasInfo::mk(
+            a.user_name.clone(),
+            fvar(&a.id)?,
+            fvar(&a.base)?,
+        ));
+        children = children.push(leaf(info));
+    }
+    Some(children)
+}
+
+// -------------------------------------------------------------------------------------------------
 // The command's linters over cached bodies.
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -1725,6 +2476,9 @@ enum PendingKind {
         key: [u8; 32],
         path: PathBuf,
         data: Vec<u8>,
+        decl: String,
+        origin: Origin,
+        body_key: StxKey,
     },
 }
 
@@ -1863,13 +2617,32 @@ pub fn after_linters(m: &mut lean_types::monad::CommandM<'_>, stx: &Syntax, mark
     ));
     let mut written: Vec<([u8; 32], Vec<u8>)> = Vec::new();
     for p in &mine {
-        if let PendingKind::Store { key, path, data } = &p.kind {
+        if let PendingKind::Store {
+            key,
+            path,
+            data,
+            decl,
+            origin,
+            body_key,
+        } = &p.kind
+        {
             if !all.iter().any(|msg| in_body(msg, p))
                 && !unreported.iter().skip(mark).any(|msg| in_decl(msg, p))
             {
-                write_entry(path, data);
+                // The body's references, from the command's complete info trees.
+                let refs = match collect_refs(m, body_key, origin) {
+                    Ok(refs) => refs,
+                    Err(why) => {
+                        if log_enabled() {
+                            eprintln!("proof-cache {why} {decl} 0us");
+                        }
+                        continue;
+                    }
+                };
+                let enc = entry_with_refs(data, &refs);
+                write_entry(path, &enc);
                 // The second tier: the module's `.slean` ships the entry (written with it).
-                written.push((*key, file_bytes(data)));
+                written.push((*key, file_bytes(&enc)));
             }
         }
     }
@@ -1955,57 +2728,194 @@ fn new_mod_uses(
     out
 }
 
-/// Adds the `extraModUses` entry unless the module's set has it (`recordExtraModUseCore`'s
-/// write, with the recorded visibility).
-fn replay_mod_use(
-    core: &mut lean_types::monad::CoreM<'_>,
-    module: &Name,
-    exported: bool,
-    meta: bool,
-) {
-    use lean_types::lean::environment::{
-        EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _,
-    };
+fn mod_uses_ext() -> lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj> {
+    lean_types::lean::environment::PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(
+        lean_calls::lean::extra_mod_uses::EXTRA_MOD_USES // lean-calls: the extension object
+            .get()
+            .clone(),
+    )
+}
+
+/// Adds the `extraModUses` entry (`recordExtraModUseCore`'s write, with the recorded visibility).
+fn add_mod_use(core: &mut lean_types::monad::CoreM<'_>, module: &Name, exported: bool, meta: bool) {
+    use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
     use lean_types::lean::extra_mod_uses::{ExtraModUse, ExtraModUseApi as _};
     use slean_core::rt::CoreOps as _;
-    let entry = ExtraModUse::mk(module.clone(), exported, meta);
-    let ext = lean_calls::lean::extra_mod_uses::EXTRA_MOD_USES // lean-calls: the extension object
-        .get()
-        .clone();
-    let env = core.env();
-    let state = slean_env::env_extension::simple_get_state(
-        lean_types::init::prelude::Inhabited::from_obj(Obj::boxed(0)),
-        &ext,
-        env.clone(),
-        &<lean_types::lean::environment::AsyncMode as lean_types::lean::environment::AsyncModeApi>::local(),
-        Name::anonymous(),
-    );
-    let hashable = lean_calls::lean::extra_mod_uses::INST_HASHABLE_EXTRA_MOD_USE // lean-calls: the derived `Hashable ExtraModUse` instance object
-        .get()
-        .clone();
-    let contains = slean_data::data::persistent_hash_set::contains(
-        lean_types::init::prelude::BEq::from_obj(
-            slean_env::extra_mod_uses::INST_BEQ_EXTRA_MOD_USE
-                .get()
-                .clone()
-                .into_obj(),
-        ),
-        lean_types::init::prelude::Hashable::from_obj(hashable.into_obj()),
-        lean_types::lean::data::persistent_hash_set::PersistentHashSet::from_obj(state),
-        entry.clone().into_obj(),
-    );
-    if contains {
-        return;
-    }
-    let pext = PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(ext.clone());
+    let pext = mod_uses_ext();
     let mode = pext.to_env_extension().async_mode().clone();
     let env = slean_env::environment::add_entry(
         pext,
-        env,
-        entry.into_obj(),
+        core.env(),
+        ExtraModUse::mk(module.clone(), exported, meta).into_obj(),
         &mode,
         Name::anonymous(),
         lean_types::compat::write_log_missing(),
     );
     core.modify_env(|_| env);
+}
+
+/// What an auxiliary theorem's elaboration recorded about it besides its declaration: bits of
+/// [`thm_side`].
+const SIDE_DEFEQ: u32 = 1;
+const SIDE_BACKWARD_DEFEQ: u32 = 2;
+/// `mkAuxLemma` cached it (`auxLemmasExt`), under a key whose `isPrivate` and `defeq` are the
+/// next two bits.
+const SIDE_AUX_LEMMA: u32 = 4;
+const SIDE_AUX_LEMMA_PRIVATE: u32 = 8;
+const SIDE_AUX_LEMMA_DEFEQ: u32 = 16;
+
+/// The extension `Lean.Meta.auxLemmasExt` (slean-tactic-meta's, found by name in the registry).
+fn aux_lemmas_ext() -> Option<lean_types::lean::environment::EnvExtension<Obj>> {
+    use lean_types::lean::environment::{EnvExtension, EnvExtensionApi as _};
+    let exts = || -> Option<LArray<EnvExtension<Obj>>> {
+        lean_obj::monad::LeanRef::<LArray<EnvExtension<Obj>>>::new(
+            slean_env::lean_globals::lean::environment::ENV_EXTENSIONS_REF
+                .get()
+                .clone(),
+        )
+        .map(|r| r.get())
+    };
+    static AT: OnceLock<Option<usize>> = OnceLock::new();
+    let at = (*AT.get_or_init(|| {
+        exts()?
+            .iter()
+            .position(|e| name_string(e.name()) == "Lean.Meta.auxLemmasExt")
+    }))?;
+    exts()?.get(at).cloned()
+}
+
+fn aux_lemmas(env: &lean_types::lean::environment::LeanEnvironment) -> Option<Obj> {
+    use lean_types::lean::environment::EnvExtensionApi as _;
+    let ext = aux_lemmas_ext()?;
+    let mode = ext.async_mode().clone();
+    Some(slean_env::environment::get_state_unsafe(
+        &lean_types::init::prelude::Inhabited::from_obj(Obj::boxed(0)),
+        &ext,
+        env.clone(),
+        &mode,
+        Name::anonymous(),
+        false,
+    ))
+}
+
+/// What the elaboration that made `before` into `after` recorded about the auxiliary theorem
+/// `n` (bits `SIDE_*`).
+fn thm_side(
+    before: &lean_types::lean::environment::LeanEnvironment,
+    after: &lean_types::lean::environment::LeanEnvironment,
+    n: &Name,
+) -> u32 {
+    use lean_types::lean::meta::tactic::aux_lemma::{
+        AuxLemmaKey, AuxLemmaKeyApi as _, AuxLemmas, AuxLemmasApi as _,
+    };
+    let _ = before;
+    let mut side = 0;
+    let defeq = slean_meta::lean_globals::lean::def_eq_attrib::DEFEQ_ATTR
+        .get()
+        .clone();
+    let backward = slean_meta::lean_globals::lean::def_eq_attrib::BACKWARD_DEFEQ_ATTR
+        .get()
+        .clone();
+    if slean_env::attributes::has_tag(&defeq, after.clone(), n.clone()) {
+        side |= SIDE_DEFEQ;
+    }
+    if slean_env::attributes::has_tag(&backward, after.clone(), n.clone()) {
+        side |= SIDE_BACKWARD_DEFEQ;
+    }
+    if let Some(s) = aux_lemmas(after) {
+        use lean_containers::PersistentHashMapExt as _;
+        use lean_obj::Value as _;
+        let s = AuxLemmas::from_obj(s);
+        let lemmas = lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
+            AuxLemmaKey,
+            Prod<Name, List<Name>>,
+        >::cast_ref(s.lemmas());
+        let key = lemmas.foldl(None, |acc: Option<(bool, bool)>, k, v| {
+            acc.or_else(|| (v.fst() == n).then(|| (k.is_private(), k.defeq())))
+        });
+        if let Some((private, d)) = key {
+            side |= SIDE_AUX_LEMMA;
+            if private {
+                side |= SIDE_AUX_LEMMA_PRIVATE;
+            }
+            if d {
+                side |= SIDE_AUX_LEMMA_DEFEQ;
+            }
+        }
+    }
+    side
+}
+
+/// Replays what [`thm_side`] recorded about the auxiliary theorem `name` (`mkAuxLemma`'s
+/// `defeqAttr.setTag`, `inferDefEqAttr`'s tags, and its `auxLemmasExt` entry).
+fn replay_thm_side(
+    core: &mut lean_types::monad::CoreM<'_>,
+    name: &Name,
+    lparams: &[Name],
+    ty: &Expr,
+    side: u32,
+) {
+    use lean_obj::Value as _;
+    use lean_types::lean::environment::EnvExtensionApi as _;
+    use lean_types::lean::meta::tactic::aux_lemma::{
+        AuxLemmaKey, AuxLemmaKeyApi as _, AuxLemmas, AuxLemmasApi as _,
+    };
+    use slean_core::rt::CoreOps as _;
+    for (bit, attr) in [
+        (
+            SIDE_DEFEQ,
+            slean_meta::lean_globals::lean::def_eq_attrib::DEFEQ_ATTR
+                .get()
+                .clone(),
+        ),
+        (
+            SIDE_BACKWARD_DEFEQ,
+            slean_meta::lean_globals::lean::def_eq_attrib::BACKWARD_DEFEQ_ATTR
+                .get()
+                .clone(),
+        ),
+    ] {
+        if side & bit != 0 {
+            let env = slean_env::attributes::tag_attribute_set_tag_entry(&attr, core.env(), name);
+            core.modify_env(|_| env);
+        }
+    }
+    if side & SIDE_AUX_LEMMA != 0 {
+        let Some(ext) = aux_lemmas_ext() else {
+            return;
+        };
+        let captured = lean_obj::Shared::new(
+            Prod::<AuxLemmaKey, Prod<Name, List<Name>>>::new(
+                AuxLemmaKey::mk(
+                    ty.clone(),
+                    side & SIDE_AUX_LEMMA_PRIVATE != 0,
+                    side & SIDE_AUX_LEMMA_DEFEQ != 0,
+                ),
+                Prod::new(name.clone(), List::from_vec(lparams.to_vec())),
+            )
+            .into_obj(),
+        );
+        let f = lean_obj::closure::Closure::from_fn(1, move |mut args| {
+            use lean_containers::PersistentHashMapExt as _;
+            let s = AuxLemmas::from_obj(args.pop().expect("one argument"));
+            let p = Prod::<AuxLemmaKey, Prod<Name, List<Name>>>::from_obj(captured.get().clone());
+            let lemmas = lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
+                AuxLemmaKey,
+                Prod<Name, List<Name>>,
+            >::from_obj(s.lemmas().clone())
+            .insert(p.fst().clone(), p.snd().clone());
+            AuxLemmas::mk(lemmas.into_obj()).into_obj()
+        });
+        let mode = ext.async_mode().clone();
+        let env = slean_env::environment::env_ext_modify_state(
+            ext,
+            core.env(),
+            f.into_obj(),
+            &mode,
+            Name::anonymous(),
+            true,
+            lean_types::compat::write_log_missing(),
+        );
+        core.modify_env(|_| env);
+    }
 }
