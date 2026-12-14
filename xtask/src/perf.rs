@@ -45,6 +45,13 @@ struct PerfArgs {
     /// The slean binary (default: build `slean` in release mode).
     #[arg(long)]
     slean: Option<PathBuf>,
+    /// The reference toolchain directory (default: elan's leanprover/lean4:v4.36.0).
+    #[arg(long)]
+    reference: Option<PathBuf>,
+    /// The reference may be another Lean release than v4.36.0: another version's stock toolchain
+    /// as `--reference`, measured against slean's build for it (spec 036 FR5).
+    #[arg(long)]
+    allow_other_reference: bool,
     /// Only measure slean (a comparison of slean builds by instructions needs no reference runs).
     #[arg(long)]
     slean_only: bool,
@@ -121,7 +128,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let work = work_dir(a.work_dir);
     std::fs::create_dir_all(&work).map_err(|e| format!("{}: {e}", work.display()))?;
     let work = work.canonicalize().map_err(|e| e.to_string())?;
-    let reference = Reference::locate(None, false, &work.join("logs"))?;
+    let reference = Reference::locate(
+        a.reference.as_deref(),
+        a.allow_other_reference,
+        &work.join("logs"),
+    )?;
     let slean = if a.reference_only {
         None
     } else {

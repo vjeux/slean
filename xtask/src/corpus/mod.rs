@@ -209,6 +209,11 @@ struct CorpusArgs {
     /// Build with the reference even when a cached reference result exists.
     #[arg(long)]
     fresh_reference: bool,
+    /// The reference may be another Lean release than v4.36.0: a tier of another Lean version's
+    /// packages (spec 036 FR5), with that version's stock toolchain as `--reference` and slean's
+    /// build for it as `--slean`.
+    #[arg(long)]
+    allow_other_reference: bool,
     /// Measure slean as users get it (FR18): no parity defaults and no `--slean-env` (slean's
     /// own defaults: native `.slean` files, the CDN, the proof-term cache), and compare Lean's
     /// results (exit status, failing targets, every module's messages), not output bytes.
@@ -548,7 +553,11 @@ fn run_corpus(a: &CorpusArgs) -> Result<(), String> {
         None => cache.join("reports").join(format!("{tier_name}-{stamp}")),
     };
     std::fs::create_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
-    let reference = Reference::locate(a.reference.as_deref(), false, &cache.join("logs"))?;
+    let reference = Reference::locate(
+        a.reference.as_deref(),
+        a.allow_other_reference,
+        &cache.join("logs"),
+    )?;
     let mut slean_env: Vec<(String, String)> = a
         .slean_env
         .iter()
@@ -1053,7 +1062,11 @@ fn run_bisect(a: &CorpusArgs) -> Result<(), String> {
         ));
     }
     let scratch = work.with_extension("bisect");
-    let reference = Reference::locate(a.reference.as_deref(), false, &scratch.join("logs"))?;
+    let reference = Reference::locate(
+        a.reference.as_deref(),
+        a.allow_other_reference,
+        &scratch.join("logs"),
+    )?;
     let slean = slean_toolchain(a.slean.as_deref())?;
     eprintln!(
         "corpus bisect: {} module(s) of {pkg}: {}",
