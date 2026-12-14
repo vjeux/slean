@@ -80,21 +80,23 @@ impl std::hash::Hasher for AddrHasher {
     }
 }
 
-/// [`name`]'s second level: by the components' FNV-1a hash.
+/// [`name`]'s second level: by the components' FxHash.
 fn name_by_content(parts: &[&str]) -> Name {
+    use rustc_hash::FxHashMap;
     use std::cell::RefCell;
-    use std::collections::HashMap;
+    use std::hash::Hasher;
     thread_local! {
-        /// By the components' FNV-1a hash: each built name with its components.
-        static CACHE: RefCell<std::mem::ManuallyDrop<HashMap<u64, Vec<(Box<[Box<str>]>, Name)>>>> =
-            RefCell::new(std::mem::ManuallyDrop::new(HashMap::new()));
+        /// By the components' FxHash: each built name with its components.
+        static CACHE: RefCell<std::mem::ManuallyDrop<FxHashMap<u64, Vec<(Box<[Box<str>]>, Name)>>>> =
+            RefCell::new(std::mem::ManuallyDrop::new(FxHashMap::default()));
     }
-    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    let mut hasher = rustc_hash::FxHasher::default();
     for p in parts {
-        for b in p.bytes().chain(std::iter::once(0xff)) {
-            h = (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3);
-        }
+        hasher.write(p.as_bytes());
+        // a byte no UTF-8 component holds: ["ab", "c"] and ["a", "bc"] differ
+        hasher.write_u8(0xff);
     }
+    let h = hasher.finish();
     let same =
         |k: &[Box<str>]| k.len() == parts.len() && k.iter().zip(parts).all(|(a, b)| &**a == *b);
     let (hit, full) = CACHE.with(|c| {

@@ -150,16 +150,19 @@ fn whole_modules<'a>(
     Ok(infos.iter().filter(|m| names.contains(&m.name)).collect())
 }
 
-/// 64-bit FNV-1a of `parts`, each followed by a NUL.
-fn fnv(parts: &[&str]) -> u64 {
-    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+/// The shim's cache key: the first 16 bytes of BLAKE3 over `parts`, each followed by a NUL, in
+/// hex. A shim library is found by this name alone (its seal says who wrote it, not for which
+/// symbols), so the key is collision-resistant, not a 64-bit table hash.
+fn shim_key(parts: &[&str]) -> String {
+    let mut h = blake3::Hasher::new();
     for p in parts {
-        for b in p.bytes().chain(std::iter::once(0)) {
-            h ^= u64::from(b);
-            h = h.wrapping_mul(0x0000_0100_0000_01b3);
-        }
+        h.update(p.as_bytes());
+        h.update(&[0]);
     }
-    h
+    h.finalize().as_bytes()[..16]
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
 }
 
 /// The shim of `plugin` for a process that has the symbols `has` accepts, in `cache` (built
@@ -188,7 +191,7 @@ pub fn build(
     let compiler = crate::jit::aot::compiler_key();
     let mut parts = vec![compiler.as_str()];
     parts.extend(wanted.iter().chain(&inits).map(String::as_str));
-    let name = Name::from_dotted(&format!("SleanPluginShim_{:016x}", fnv(&parts)));
+    let name = Name::from_dotted(&format!("SleanPluginShim_{}", shim_key(&parts)));
     let lib = cache.join(format!("{name}{}", std::env::consts::DLL_SUFFIX));
     // spec 003 FR14: a cached shim is used only when its seal holds; anything else in its place is
     // rebuilt over.
@@ -474,11 +477,12 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// The shim's cache key changes with any symbol.
+    /// spec 003 FR14: the shim's cache key changes with any symbol (a cached shim is found by it).
     #[test]
-    fn fnv_separates_parts() {
-        assert_ne!(fnv(&["ab", "c"]), fnv(&["a", "bc"]));
-        assert_eq!(fnv(&["x"]), fnv(&["x"]));
+    fn shim_keys_separate_parts() {
+        assert_ne!(shim_key(&["ab", "c"]), shim_key(&["a", "bc"]));
+        assert_eq!(shim_key(&["x"]), shim_key(&["x"]));
+        assert_eq!(shim_key(&["x"]).len(), 32);
     }
 }
 

@@ -13,6 +13,8 @@ lean-calls = { path = "../lean-calls" }
 lean-containers = { path = "../lean-containers" }
 # The swap and check machinery the generated export! entries call.
 slean-leanobj = { path = "../slean-leanobj" }
+# The table of names built by content (names.rs).
+rustc-hash = { workspace = true }
 # API only: out-of-line runtime functions bind to whichever Lean runtime the binary links.
 slean-rt = { path = "../slean-rt" }
 slean-version = { path = "../slean-version" }

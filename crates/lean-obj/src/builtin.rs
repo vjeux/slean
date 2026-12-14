@@ -272,29 +272,18 @@ fn erased(d: &str) -> &[u8] {
 }
 
 /// spec 002 FR19: the registry's index key of a step: FNV-1a over the module, the declaration
-/// with any macro scope erased, the kind and the ordinal. `const`, so the glue's init steps carry
-/// theirs as constants (the startup check: a SipHash-keyed map cost ~6 M instructions).
+/// with any macro scope erased, the kind and the ordinal (little-endian). `const`, so the glue's
+/// init steps carry theirs as constants (the startup check: a SipHash-keyed map cost ~6 M
+/// instructions).
 pub const fn key(module: &str, decl: &str, kind: BuiltinKind, ordinal: u32) -> u64 {
-    const PRIME: u64 = 0x0000_0100_0000_01b3;
-    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
-    let m = module.as_bytes();
-    let mut i = 0;
-    while i < m.len() {
-        h = (h ^ m[i] as u64).wrapping_mul(PRIME);
-        i += 1;
-    }
+    use slean_hash::fnv1a;
+    let h = fnv1a(slean_hash::FNV1A_OFFSET, module.as_bytes());
     // Separators no name byte equals (names are UTF-8).
-    h = (h ^ 0xff).wrapping_mul(PRIME);
+    let h = fnv1a(h, &[0xff]);
     let d = decl.as_bytes();
-    let end = erased_len(d);
-    let mut i = 0;
-    while i < end {
-        h = (h ^ d[i] as u64).wrapping_mul(PRIME);
-        i += 1;
-    }
-    h = (h ^ 0xfe).wrapping_mul(PRIME);
-    h = (h ^ kind as u64).wrapping_mul(PRIME);
-    (h ^ ordinal as u64).wrapping_mul(PRIME)
+    let h = fnv1a(h, d.split_at(erased_len(d)).0);
+    let h = fnv1a(h, &[0xfe, kind as u8]);
+    fnv1a(h, &ordinal.to_le_bytes())
 }
 
 /// The entry registering the `ordinal`-th `kind` step (from 0) of the declaration `decl` of

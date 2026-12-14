@@ -88,9 +88,7 @@ fn scenario_versions(text: &str) -> Option<Vec<(String, bool)>> {
 }
 
 pub(crate) fn fnv1a(b: &[u8]) -> u64 {
-    b.iter().fold(0xcbf2_9ce4_8422_2325, |h, &x| {
-        (h ^ u64::from(x)).wrapping_mul(0x0000_0100_0000_01b3)
-    })
+    slean_hash::fnv1a(slean_hash::FNV1A_OFFSET, b)
 }
 
 /// One random edit of `text` (`original` is the file as it was); its description. With

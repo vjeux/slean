@@ -357,6 +357,8 @@ pub(crate) const PENDING_BUDGETS: &[(&str, usize)] = &[];
 /// Tier-3 crates: their lib.rs (a bin-only crate's main.rs) MUST say `#![forbid(unsafe_code)]`
 /// (spec 003 FR1).
 pub(crate) const FORBID: &[&str] = &[
+    // The shared hash functions (Lean's mixHash and String.hash, FNV-1a): a leaf crate.
+    "slean-hash",
     // perf-db: the CDN fetcher and the bootstrapper (spec 037).
     "slean-cdn",
     "slean-install",

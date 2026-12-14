@@ -14,6 +14,8 @@ slean-oracle = { path = "../crates/slean-oracle" }
 # `cargo xtask snapshot`: the proof-state snapshot RPC's client (spec 032).
 slean-snapshot-client = { path = "../crates/slean-snapshot-client" }
 slean-ir = { path = "../crates/slean-ir" }
+# FNV-1a for the records other tools compare (the Lean build's patch set, the ports fingerprints).
+slean-hash = { path = "../crates/slean-hash" }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 wait4 = { workspace = true }

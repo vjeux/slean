@@ -572,18 +572,12 @@ pub const PATCH_RECORD: &str = "slean-lean-patches.txt";
 /// A patch set's record: a fingerprint of the names and contents (FNV-1a, in order), then the
 /// names, one per line.
 fn patch_record(set: &[Patch]) -> String {
-    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
-    for (name, bytes) in set {
-        for b in name
-            .bytes()
-            .chain([0])
-            .chain(bytes.iter().copied())
-            .chain([0])
-        {
-            h ^= b as u64;
-            h = h.wrapping_mul(0x0000_0100_0000_01b3);
-        }
-    }
+    use slean_hash::fnv1a;
+    let h = set
+        .iter()
+        .fold(slean_hash::FNV1A_OFFSET, |h, (name, bytes)| {
+            fnv1a(fnv1a(fnv1a(fnv1a(h, name.as_bytes()), &[0]), bytes), &[0])
+        });
     let mut r = format!("{h:016x}\n");
     for (name, _) in set {
         r.push_str(name);

@@ -11,6 +11,8 @@ name = "slean-kcheck"
 path = "src/main.rs"
 
 [dependencies]
+# `--digest`: the store digest (spec 014 FR5).
+blake3 = { workspace = true }
 slean-ndjson = { path = "../slean-ndjson" }
 slean-kernel = { path = "../slean-kernel" }
 slean-term = { path = "../slean-term" }

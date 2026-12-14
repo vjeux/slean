@@ -33,9 +33,7 @@ enum C {
 
 fn comp_hash(h: u64, c: &C) -> u64 {
     let k = match c {
-        C::S(s) => s.bytes().fold(0xcbf2_9ce4_8422_2325u64, |a, b| {
-            (a ^ b as u64).wrapping_mul(0x100_0000_01b3)
-        }),
+        C::S(s) => slean_hash::fnv1a(slean_hash::FNV1A_OFFSET, s.as_bytes()),
         C::N(n) => *n,
         C::Big(k) => k.wrapping_mul(31).wrapping_add(7),
     };

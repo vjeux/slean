@@ -7,15 +7,13 @@
 pub mod olean_check;
 
 /// A digest of every expression node of a store (fields and cached data, in id order), to
-/// compare stores built differently (`--digest`, spec 014 FR5). Names, levels and literals
-/// enter through the nodes' content hashes, not their ids (which a parallel read assigns in
-/// any order).
+/// compare stores built differently (`--digest`, spec 014 FR5): the first 8 bytes of BLAKE3 over
+/// each node's fields as little-endian words. Names, levels and literals enter through the
+/// nodes' content hashes, not their ids (which a parallel read assigns in any order).
 pub fn store_digest(store: &slean_term::Frozen) -> u64 {
     use slean_term::ExprView;
-    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
-    let mut mix = |x: u64| {
-        h = (h ^ x).wrapping_mul(0x0000_0100_0000_01b3).rotate_left(17);
-    };
+    let mut h = blake3::Hasher::new();
+    let mut buf: Vec<u8> = Vec::with_capacity((1 << 16) + 64);
     store.for_each_expr(|id, n| {
         let (bits, kids) = match n.view() {
             ExprView::App(f, a) => (0, [f.0, a.0, u32::MAX]),
@@ -28,15 +26,25 @@ pub fn store_digest(store: &slean_term::Frozen) -> u64 {
             ExprView::BVar(i) => (u64::from(i), [u32::MAX; 3]),
             _ => (0, [u32::MAX; 3]),
         };
-        mix(u64::from(id.0));
-        mix(n.kind() as u64 | (bits << 8) | (u64::from(n.flags()) << 40));
-        mix(u64::from(n.loose_bvar_range()));
-        mix(u64::from(kids[0]) | (u64::from(kids[1]) << 32));
-        mix(u64::from(kids[2]));
-        mix(n.hash());
-        mix(u64::from(n.support_mask().unwrap_or(u32::MAX)));
+        for x in [
+            u64::from(id.0),
+            n.kind() as u64 | (bits << 8) | (u64::from(n.flags()) << 40),
+            u64::from(n.loose_bvar_range()),
+            u64::from(kids[0]) | (u64::from(kids[1]) << 32),
+            u64::from(kids[2]),
+            n.hash(),
+            u64::from(n.support_mask().unwrap_or(u32::MAX)),
+        ] {
+            buf.extend_from_slice(&x.to_le_bytes());
+        }
+        if buf.len() >= 1 << 16 {
+            h.update(&buf);
+            buf.clear();
+        }
     });
-    h
+    h.update(&buf);
+    let d = h.finalize();
+    u64::from_le_bytes(*d.as_bytes().first_chunk::<8>().expect("32 bytes"))
 }
 
 /// `slean-kcheck [check] FILE.ndjson ...` (and `--olean`): see the `slean-kcheck` binary's

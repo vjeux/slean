@@ -818,9 +818,7 @@ fn type_mentions(tdb: &TypeDb, decl: &str, monads: &std::collections::BTreeSet<S
 }
 
 fn ports_fingerprint(bytes: &[u8]) -> u64 {
-    bytes.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, b| {
-        (h ^ u64::from(*b)).wrapping_mul(0x0000_0100_0000_01b3)
-    })
+    slean_hash::fnv1a(slean_hash::FNV1A_OFFSET, bytes)
 }
 
 /// The header line recording a `ports.txt` fingerprint (spec 016 FR28).

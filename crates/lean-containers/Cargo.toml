@@ -14,3 +14,4 @@ slean-rt = { path = "../slean-rt" }
 
 [dev-dependencies]
 slean-rt = { path = "../slean-rt", features = ["abi"] }
+slean-hash = { path = "../slean-hash" }

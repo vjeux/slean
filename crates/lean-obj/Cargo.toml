@@ -7,6 +7,8 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+# The builtin registry's keys (const FNV-1a) and Lean's hash functions, one copy for the workspace.
+slean-hash = { path = "../slean-hash" }
 slean-rt = { package = "slean-rt-core", path = "../slean-rt-core" }
 # graph: structural digests (slean-record's content versions).
 blake3 = { workspace = true }
