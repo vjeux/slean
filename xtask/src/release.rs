@@ -1,6 +1,6 @@
 //! `cargo xtask release` (spec 035): slean's release archives, the toolchains `elan` installs as
-//! `vjeux/slean:v4.36.0-slean.<major>.<minor>.<patch>`, built, verified and published from our own machines, never by
-//! GitHub Actions.
+//! `vjeux/slean:v4.36.0-slean.<major>.<minor>.<patch>`, built and verified on our own machines
+//! (macOS's also by the manual `release-macos` workflow, DEC-7) and published only from ours.
 //!
 //! `build` stages a self-contained toolchain and writes it as a `.tar.zst` archive with its
 //! `.sha256` file, and never runs `gh` (FR1). `verify` checks an archive against elan 4.5.0's own
