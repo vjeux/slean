@@ -115,7 +115,7 @@ pub(crate) fn check_charged(p: &Problem) -> bool {
 
 /// `Internal.check proof cnf`.
 pub fn check(proof: &LArray<IntAction>, cnf: CNF<LNat>) -> bool {
-    slean_version::if_else_ge_4_35!({
+    slean_version::if_else_ge_4_36!({
         match encode(proof, &cnf) {
             Ok(p) => check_charged(&p),
             Err(_) => {
@@ -127,7 +127,7 @@ pub fn check(proof: &LArray<IntAction>, cnf: CNF<LNat>) -> bool {
     } else {
         {
             let _ = (proof, cnf);
-            unreachable!("Std.Tactic.BVDecide.LRAT.Internal.check is compiled Lean in <= v4.34")
+            unreachable!("Std.Tactic.BVDecide.LRAT.Internal.check is compiled Lean in <= v4.35")
         }
     })
 }
@@ -146,5 +146,17 @@ pub fn verify_cert(cnf: CNF<LNat>, cert: CertArg<'_>) -> bool {
     if encode_formula(&cnf, &mut p).is_ok() && slean_sat::lrat::parse(bytes, &mut p).is_ok() {
         return check_charged(&p);
     }
-    crate::exports::std_tactic_bvdecide_reflect::originals::verify_cert(cnf, cert)
+    // spec 036 FR4: held on <= v4.35 (ports-compat.txt), where the plain symbol is the compiled original.
+    slean_version::if_else_ge_4_36!({
+        crate::exports::std_tactic_bvdecide_reflect::originals::verify_cert(cnf, cert)
+    } else {
+        verify_cert_compiled(cnf, cert)
+    })
+}
+
+slean_version::if_lt_4_36! {
+    lean_obj::import! {
+        /// `Reflect.verifyCert cnf cert`: v4.33-v4.35's compiled original.
+        fn verify_cert_compiled(cnf0: CNF<LNat>, cert1: &LString) -> bool = "l_Std_Tactic_BVDecide_Reflect_verifyCert"(cnf0, cert1);
+    }
 }

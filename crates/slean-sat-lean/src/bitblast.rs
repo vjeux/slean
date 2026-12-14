@@ -323,12 +323,29 @@ type CertArg<'a> = slean_version::if_else_ge_4_36!({ LString } else { &'a LStrin
 /// `Reflect.verifyBVExpr bv cert`: `verifyCert (AIG.toCNF bv.bitblast.relabelNat) cert`.
 /// `relabelNat` only renames the atoms, which `toCNF` never reads (its variables are node
 /// indices), so the flat AIG's CNF is the one `verifyCert` gets.
+#[allow(unreachable_code)]
 pub fn verify_bv_expr(bv: BVLogicalExpr, cert: CertArg<'_>) -> bool {
+    // spec 036 FR4: v4.33-v4.35's Std bitblasts differently from the v4.36 Rust here (the port is held there).
+    slean_version::if_lt_4_36! {
+        return verify_bv_expr_compiled(bv, cert);
+    }
     let cert_ref: &LString = slean_version::if_else_ge_4_36!({ &cert } else { cert });
     if enabled()
         && let Some(v) = verify_flat(&bv, cert_ref)
     {
         return v;
     }
-    crate::exports::std_tactic_bvdecide_reflect::originals::verify_bv_expr(bv, cert)
+    // spec 036 FR4: held on <= v4.35 (ports-compat.txt), where the plain symbol is the compiled original.
+    slean_version::if_else_ge_4_36!({
+        crate::exports::std_tactic_bvdecide_reflect::originals::verify_bv_expr(bv, cert)
+    } else {
+        verify_bv_expr_compiled(bv, cert)
+    })
+}
+
+slean_version::if_lt_4_36! {
+    lean_obj::import! {
+        /// `Reflect.verifyBVExpr bv cert`: v4.33-v4.35's compiled original.
+        fn verify_bv_expr_compiled(bv0: BVLogicalExpr, cert1: &LString) -> bool = "l_Std_Tactic_BVDecide_Reflect_verifyBVExpr"(bv0, cert1);
+    }
 }
