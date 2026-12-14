@@ -11,6 +11,7 @@ fn lean() -> Option<PathBuf> {
 
 const ADD_DECL: &str = "fast_kernel_add_decl.lean";
 const QUOT: &str = "fast_kernel_quot.lean";
+const LAZY: &str = "fast_kernel_lazy.lean";
 
 fn data(name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -108,6 +109,47 @@ fn the_fast_kernel_checks_add_decl() {
         ref_out,
         "the default kernel's output"
     );
+}
+
+/// spec 014 FR15: a check decodes the constants it needs when it first needs one, not the ones
+/// their values name. Checking `Nat.gcd 4 6 = Nat.gcd 4 6` by `rfl` loads a few constants, and
+/// the thread's store then holds little more than those slean-kernel builds terms with: decoding
+/// `Nat.gcd`'s value, transitively, reaches well-founded recursion and `Nat.mod`'s.
+#[test]
+fn a_check_loads_only_the_constants_it_needs() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let log =
+        std::env::temp_dir().join(format!("slean-fast-kernel-lazy-{}.log", std::process::id()));
+    let _ = std::fs::remove_file(&log);
+    let out = run(
+        &lean,
+        LAZY,
+        &[
+            ("SLEAN_FAST_KERNEL_CHECK", "1".into()),
+            ("SLEAN_FAST_KERNEL_LOG_ALL", "1".into()),
+            ("SLEAN_FAST_KERNEL_LOG", log.display().to_string()),
+        ],
+    );
+    let text = std::fs::read_to_string(&log).expect("the log");
+    let _ = std::fs::remove_file(&log);
+    assert!(out.trim().is_empty(), "{out}");
+    let line = text
+        .lines()
+        .find(|l| l.starts_with("slean-kernel: fkLazy "))
+        .unwrap_or_else(|| panic!("no fkLazy line in the log:\n{text}"));
+    assert!(line.contains("reference=accept fast=accept"), "{line}");
+    let field = |key: &str| -> usize {
+        line.split(' ')
+            .find_map(|w| w.strip_prefix(key))
+            .and_then(|v| v.parse().ok())
+            .unwrap_or_else(|| panic!("no {key} in {line}"))
+    };
+    let (loaded, held) = (field("loaded="), field("held="));
+    assert!((1..=12).contains(&loaded), "{line}");
+    assert!(held <= 40, "{line}");
 }
 
 /// spec 014 FR15: the quotient package. With `SLEAN_FAST_KERNEL_CHECK=1`, the four constants the

@@ -15,10 +15,15 @@
 //!   `slean-kernel disagreement: <decl> reference=<…> fast=<…>`. With
 //!   `SLEAN_FAST_KERNEL_LOG_ALL=1`, every checked declaration gets a line, with both times.
 //!
-//! The declaration and the constants it needs are decoded from the live objects into a fresh
-//! slean-term store: the constants its terms name, transitively through types, definitions'
-//! values, recursors' rules and inductive blocks (types, constructors, recursors). Theorems'
-//! values are left out: the fast kernel declines in the rare check that would unfold one.
+//! The declaration's own terms are decoded from the live objects into the thread's slean-term
+//! store, with the constants slean-kernel builds terms with ([`BUILTINS`]). Every other constant a
+//! check needs is decoded when the check first needs it ([`Loader`], slean-kernel's `EnvLoader`):
+//! its type, value and rules into the checker's overlay, the constants they name left for their own
+//! first use. An imported constant loaded is then decoded into the thread's store for the checks
+//! after it; one of this file's is decoded again for each check. An inductive block, which
+//! slean-kernel's reference port checks, has the constants it names decoded with it, transitively
+//! through types, definitions' values, recursors' rules and inductive blocks. Theorems' values are
+//! left out: the fast kernel declines in the rare check that would unfold one.
 
 use crate::declaration::{
     ConstantInfo as LConstantInfo, ConstantInfoKind, DeclKind, DefinitionSafety as LSafety,
@@ -247,7 +252,7 @@ pub(crate) fn add_checked(
                 ));
             } else if log_all() {
                 log_line(&format!(
-                    "slean-kernel: {} reference={ref_label} fast={} ref_ms={:.3} fast_ms={:.3} decode_ms={:.3} setup_ms={:.3} check_ms={:.3} thaw_ms={:.3} dec_ms={:.3} freeze_ms={:.3}",
+                    "slean-kernel: {} reference={ref_label} fast={} ref_ms={:.3} fast_ms={:.3} decode_ms={:.3} setup_ms={:.3} check_ms={:.3} thaw_ms={:.3} dec_ms={:.3} freeze_ms={:.3} loaded={} held={}",
                     decl_label(d),
                     v.label(),
                     t_ref.as_secs_f64() * 1e3,
@@ -258,6 +263,8 @@ pub(crate) fn add_checked(
                     DECODE_PHASES.with(|p| p.get()[0]),
                     DECODE_PHASES.with(|p| p.get()[1]),
                     DECODE_PHASES.with(|p| p.get()[2]),
+                    LOADED.with(|n| n.get()),
+                    HELD.with(|n| n.get()),
                 ));
             }
             r
@@ -727,30 +734,114 @@ impl<'s, B: TermsMut> Dec<'s, B> {
     /// changed is decoded (queueing what it names); one `env` no longer has is hidden.
     fn close_over(&mut self, env: &Environment, known: &mut Known, skip: &FxHashSet<NameId>) {
         while let Some(n) = self.pending.pop() {
-            let id = self.name(&n);
-            if skip.contains(&id) {
-                continue;
-            }
-            match env.find(&n) {
-                Some(ci) => {
-                    if known.objs.get(&id).is_some_and(|o| o.ptr_eq(&ci.0)) {
-                        continue;
-                    }
-                    let c = self.constant(&ci);
-                    if known.env.get(id).is_some() {
-                        known.env.replace(c);
-                    } else {
-                        known.env.add(c, 0);
-                    }
-                    known.objs.insert(id, ci.0.clone());
+            self.bring(env, known, skip, &n);
+        }
+    }
+
+    /// [`Dec::close_over`] for the constants queued now only, not for those they name: the fast
+    /// kernel loads those when a check first needs one ([`Loader`]).
+    fn bring_queued(&mut self, env: &Environment, known: &mut Known, skip: &FxHashSet<NameId>) {
+        for n in std::mem::take(&mut self.pending) {
+            self.bring(env, known, skip, &n);
+        }
+        self.pending.clear();
+    }
+
+    /// Brings `known` up to date with the constant `n` of `env`. A constant of this file (not
+    /// persistent: one Lean's elaborator can take back, or declare again in another branch) is
+    /// kept for the current check only ([`Known::locals`]).
+    fn bring(&mut self, env: &Environment, known: &mut Known, skip: &FxHashSet<NameId>, n: &Obj) {
+        let id = self.name(n);
+        if skip.contains(&id) {
+            return;
+        }
+        match env.find(n) {
+            Some(ci) => {
+                if known.objs.get(&id).is_some_and(|o| o.ptr_eq(&ci.0)) {
+                    return;
                 }
-                None => {
-                    if known.objs.remove(&id).is_some() {
-                        known.env.hide(id);
-                    }
+                let c = self.constant(&ci);
+                if known.env.get(id).is_some() {
+                    known.env.replace(c);
+                } else {
+                    known.env.add(c, 0);
+                }
+                if ci.0.rc() != 0 {
+                    known.locals.push(id);
+                }
+                known.objs.insert(id, ci.0.clone());
+            }
+            None => {
+                if known.objs.remove(&id).is_some() {
+                    known.env.hide(id);
                 }
             }
         }
+    }
+}
+
+/// spec 014 FR15: the constants a check names that the thread's store does not hold, decoded
+/// from Lean's environment into the checker's overlay when the fast kernel first needs one (its
+/// type to infer a term's, its value to unfold it), not before: a declaration's constants reach,
+/// through definitions' values, much of what it imports.
+struct Loader<'e> {
+    env: &'e Environment,
+    /// Theorems' values too ([`Known::theorems`]).
+    theorems: bool,
+    /// The declaration's own constants: never loaded (the check holds them).
+    skip: &'e FxHashSet<NameId>,
+    /// The imported constants loaded (persistent objects, which their names keep for the rest of
+    /// the process), for the thread's store after the check.
+    imported: std::cell::RefCell<Vec<Obj>>,
+}
+
+impl<'e> Loader<'e> {
+    fn new(env: &'e Environment, theorems: bool, skip: &'e FxHashSet<NameId>) -> Loader<'e> {
+        Loader {
+            env,
+            theorems,
+            skip,
+            imported: Default::default(),
+        }
+    }
+}
+
+/// Lean's name for `n`, made from its components in `t`. Nothing is kept from one load to the
+/// next: the checker may start a new session between them, which drops its overlay's ids.
+fn lean_name<T: Terms>(n: NameId, t: &T) -> Obj {
+    match t.name(n).view() {
+        NameView::Anonymous => Obj::nil(),
+        NameView::Str(p, s) => crate::name::name_mk_str(&lean_name(p, t), t.str(s)),
+        NameView::Num(p, k) => crate::name::name_mk_num_obj(&lean_name(p, t), &Nat::from_u64(k)),
+    }
+}
+
+impl slean_kernel::EnvLoader for Loader<'_> {
+    fn load(
+        &self,
+        name: NameId,
+        local: &mut slean_term::Local<'_>,
+    ) -> Result<Option<ConstantInfo>, String> {
+        if self.skip.contains(&name) {
+            return Ok(None);
+        }
+        let n = lean_name(name, &*local);
+        let Some(ci) = self.env.find(&n) else {
+            return Ok(None);
+        };
+        // A memo of this load's own: the overlay's ids may not outlive the session.
+        let mut dec = Dec::new(local, Memo::default(), self.theorems);
+        dec.scratch = true;
+        let c = dec.constant(&ci);
+        if let Some(limit) = DEPTH_LIMIT.with(|c| c.get())
+            && dec.max_depth > limit / 2
+        {
+            return Err("a term nested near the reference's depth limit".into());
+        }
+        if ci.0.rc() == 0 {
+            self.imported.borrow_mut().push(n);
+        }
+        Ok(Some(c))
     }
 }
 
@@ -799,6 +890,11 @@ struct Known {
     epoch: u64,
     /// Every constant of [`BUILTINS`] is decoded.
     builtins: bool,
+    /// The constants of this file decoded for the current check ([`Dec::bring`]), hidden after it.
+    locals: Vec<NameId>,
+    /// The imported constants the last checks loaded ([`Loader`]), decoded into the store before
+    /// the next check (their own constants still loaded when needed).
+    persist: Vec<Obj>,
 }
 
 /// [`slean_env::free_regions::REGIONS_FREED`] now.
@@ -814,6 +910,7 @@ impl Drop for Known {
         if self.epoch != regions_epoch() {
             std::mem::forget(std::mem::take(&mut self.objs));
             std::mem::forget(std::mem::take(&mut self.memo));
+            std::mem::forget(std::mem::take(&mut self.persist));
         }
     }
 }
@@ -824,6 +921,11 @@ thread_local! {
     static PHASES: std::cell::Cell<[f64; 3]> = const { std::cell::Cell::new([0.0; 3]) };
     /// Within the last decoding: thawing the store, decoding, freezing it (milliseconds).
     static DECODE_PHASES: std::cell::Cell<[f64; 3]> = const { std::cell::Cell::new([0.0; 3]) };
+    /// The constants the last check loaded ([`Loader`], for `SLEAN_FAST_KERNEL_LOG_ALL`).
+    static LOADED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// The constants the thread's store held after the last check (for
+    /// `SLEAN_FAST_KERNEL_LOG_ALL`).
+    static HELD: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     /// With the fast kernel deciding, the recursion depth the reference allows the current check: a
     /// declaration nested deeper goes to the reference, which reports `deepRecursion`.
     static DEPTH_LIMIT: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
@@ -842,6 +944,8 @@ impl Known {
             buffers: None,
             builtins: false,
             epoch: regions_epoch(),
+            locals: Vec::new(),
+            persist: Vec::new(),
         }
     }
 }
@@ -902,6 +1006,9 @@ fn check_with(
         }
     }
     let env_ref = &known.env;
+    // spec 014 FR15: the constants the check names beyond those, loaded when it needs one.
+    let skip: FxHashSet<NameId> = names.iter().copied().collect();
+    let loading = slean_kernel::Loading::new(Loader::new(env, known.theorems, &skip));
     let buffers = known
         .buffers
         .take()
@@ -937,8 +1044,9 @@ fn check_with(
                         return (r.map(|_| ()), Some(buffers), mismatch);
                     }
                     let t1 = Instant::now();
-                    let mut w =
-                        slean_kernel::nbe::Worker::<false>::with_buffers(frozen, env_ref, buffers);
+                    let mut w = slean_kernel::nbe::Worker::<true, false, Loader<'_>>::with_loader(
+                        frozen, env_ref, buffers, &loading,
+                    );
                     w.set_stack_room(room);
                     // A runaway check stops (past the scope's heartbeat limit, counted in
                     // slean-kernel's steps) and a cancelled one too, both without a verdict: the
@@ -973,6 +1081,13 @@ fn check_with(
     for n in names {
         known.env.hide(n);
     }
+    // The imported constants the check loaded go to the store before the next.
+    LOADED.with(|n| n.set(loading.loaded()));
+    HELD.with(|n| n.set(known.objs.len()));
+    known
+        .persist
+        .extend(std::mem::take(&mut *loading.loader().imported.borrow_mut()));
+    drop(loading);
     debug_assert!(known.env.len() >= base);
     let r = match r {
         Ok((r, buffers, mismatch)) => {
@@ -1141,6 +1256,16 @@ fn decode_with<B: TermsMut>(
             known.builtins = false;
         }
     }
+    // spec 014 FR15: an inductive block is checked by slean-kernel's `Checker`, which needs every
+    // constant it names up front: those are decoded transitively. Any other declaration's
+    // constants are loaded when the check first needs one ([`Loader`]): only the constants
+    // slean-kernel builds terms with, and the imported ones earlier checks loaded, are decoded
+    // here, without what they name.
+    let lazy = !matches!(kind, DeclKind::Inductive | DeclKind::Quot);
+    if lazy {
+        dec.pending.clear();
+        dec.queued.clear();
+    }
     // The constants slean-kernel builds terms with, until every one is known.
     let builtins: Vec<NameId> = if known.builtins {
         Vec::new()
@@ -1154,7 +1279,14 @@ fn decode_with<B: TermsMut>(
             })
             .collect()
     };
-    dec.close_over(env, known, &skip);
+    for n in std::mem::take(&mut known.persist) {
+        dec.queue_name(&n);
+    }
+    if lazy {
+        dec.bring_queued(env, known, &skip);
+    } else {
+        dec.close_over(env, known, &skip);
+    }
     if !known.builtins && builtins.iter().all(|n| known.objs.contains_key(n)) {
         known.builtins = true;
     }
@@ -1597,6 +1729,16 @@ fn prepare(
     // Regions freed since: start afresh (the old cache forgets its objects, [`Known`]'s drop).
     if known.epoch != regions_epoch() {
         *known = Known::new(known.theorems);
+    }
+    // This file's constants the last check decoded go ([`Dec::bring`]): the environment of this
+    // one may hold others under their names, which are loaded when needed.
+    if !known.locals.is_empty() {
+        for id in std::mem::take(&mut known.locals) {
+            if known.objs.remove(&id).is_some() {
+                known.env.hide(id);
+            }
+        }
+        known.builtins = false;
     }
     let t0 = Instant::now();
     let store = match known.store.take().map(Frozen::thaw) {
