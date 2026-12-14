@@ -141,14 +141,26 @@ pub fn unforced(idx: usize, s: &Obj) -> bool {
     is_lazy(idx, s) && matches!(lean_obj::graph::node(s), lean_obj::graph::Node::Thunk(None))
 }
 
+/// A persistent heap-allocated dummy `ImportM.Context` (tag-0 2-field constructor `{ env, opts }`):
+/// pure extensions' `addImportedFn`s never read its fields, but compiled Lean (such as v4.37's
+/// held `ScopedEnvExtension.addImportedFn`) emits `lean_inc_ref(ctx)` assuming a heap object
+/// rather than a scalar `Obj::boxed(0)` (spec 017 FR23, spec 036 FR4).
+pub(crate) fn dummy_import_ctx() -> Obj {
+    static CTX: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
+        use lean_types::ProdApi as _;
+        lean_types::Prod::new(Obj::boxed(0), Obj::boxed(0)).into_obj()
+    });
+    CTX.get().clone()
+}
+
 /// The state the loop sets for an extension: `addImportedFn entries` (an `ImportM` action, given
-/// no context: neither pure constructor's reads it) with its imported entries, the heartbeats it
+/// a dummy context: neither pure constructor's reads it) with its imported entries, the heartbeats it
 /// allocates not charged to this thread.
 fn compute(add_imported_fn: &Obj, entries: &Obj) -> Obj {
     let hb = lean_calls::init::system::io::get_num_heartbeats();
     let r = decode_est_out(Closure::cast_ref(add_imported_fn).apply3(
         entries.clone(),
-        Obj::boxed(0),
+        dummy_import_ctx(),
         Obj::boxed(0),
     ));
     let _ = lean_calls::init::system::io::set_num_heartbeats(hb);
