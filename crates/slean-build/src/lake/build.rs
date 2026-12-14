@@ -31,11 +31,18 @@ pub struct Toolchain {
 }
 
 impl Toolchain {
-    /// Finds the toolchain for the workspace at `dir`: `$LEAN_SYSROOT`, else the `lean` on `PATH`
-    /// (an elan proxy picks the workspace's `lean-toolchain`) asked for its prefix.
+    /// Finds the toolchain for the workspace at `dir`: `$LEAN_SYSROOT`, else the toolchain this
+    /// executable is in (`<sysroot>/bin/<exe>` beside `<sysroot>/bin/lean`: elan starts the
+    /// workspace's toolchain's `lake`), else the `lean` on `PATH` (an elan proxy picks the
+    /// workspace's `lean-toolchain`) asked for its prefix.
     pub fn detect(dir: &Path) -> Result<Toolchain, String> {
+        let own = std::env::current_exe()
+            .ok()
+            .and_then(|exe| exe.parent()?.parent().map(|r| r.to_path_buf()))
+            .filter(|root| root.join("bin").join("lean").is_file());
         let sysroot = match std::env::var_os("LEAN_SYSROOT") {
             Some(s) => PathBuf::from(s),
+            None if own.is_some() => own.unwrap_or_default(),
             None => {
                 let out = std::process::Command::new("lean")
                     .arg("--print-prefix")

@@ -347,15 +347,14 @@ fn recorded_nothing(response: &str) -> bool {
         == Some(true)
 }
 
-/// Ends this process the way the worker ended: the same exit code, or the same signal (sent by
-/// `kill`, the only way without `unsafe`; exit code 128 + the signal if that fails).
+/// Ends this process the way the worker ended: the same exit code, or the same signal (raised in
+/// this process; exit code 128 + the signal if that fails).
 fn end_like(status: &ExitStatus) -> i32 {
     let _ = std::io::stdout().flush();
     if let Some(sig) = status.signal() {
-        let _ = Command::new("kill")
-            .arg(format!("-{sig}"))
-            .arg(std::process::id().to_string())
-            .status();
+        if let Ok(sig) = nix::sys::signal::Signal::try_from(sig) {
+            let _ = nix::sys::signal::raise(sig);
+        }
         return 128 + sig;
     }
     status.code().unwrap_or(1)

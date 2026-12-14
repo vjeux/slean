@@ -213,7 +213,18 @@ fn run_test_inner(dir: &Path, file: &str, tools: &Tools) -> Result<Outcome, Stri
     if !interpret || flag(&test, ".no_test") || (tools.aot && flag(&test, ".no_aot")) {
         return Ok(Outcome::NotInterpreted);
     }
-    let init = parse_init(&with_suffix(&test, ".init.sh"))?;
+    // A test with its own shell hooks (`run_before`/`run_after`, compile_bench's
+    // incr_header_load) is not run: slean's tools run no shell scripts (AGENTS.md).
+    if flag(&test, ".before.sh") || flag(&test, ".after.sh") {
+        return Ok(Outcome::NotInterpreted);
+    }
+    // Lean's tests keep their settings in `.init.sh`; slean's own (tests/jit) in `.init`, the same
+    // lines in a file that is not a script.
+    let init = if with_suffix(&test, ".init.sh").exists() {
+        parse_init(&with_suffix(&test, ".init.sh"))?
+    } else {
+        parse_init(&with_suffix(&test, ".init"))?
+    };
     let work = tools.tmp.join(file);
     std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
     let olean = work.join("test.olean");
@@ -247,22 +258,6 @@ fn run_test_inner(dir: &Path, file: &str, tools: &Tools) -> Result<Outcome, Stri
             };
         }
     };
-    // `run_before`/`run_after`: the test's own bash hooks.
-    let hook = |suffix: &str| -> Result<(), String> {
-        let script = with_suffix(&test, suffix);
-        if !script.exists() {
-            return Ok(());
-        }
-        let mut cmd = Command::new("bash");
-        cmd.arg("--").arg(&script);
-        env(&mut cmd);
-        let code = run_capture(cmd, &work.join("hook"), tools.timeout)?;
-        if code != 0 {
-            return Err(format!("{} failed", script.display()));
-        }
-        Ok(())
-    };
-    hook(".before.sh")?;
     let mut elab = Command::new(&tools.lean);
     elab.arg("-Dlinter.all=false")
         .args(&init.leani_args)
@@ -328,7 +323,6 @@ fn run_test_inner(dir: &Path, file: &str, tools: &Tools) -> Result<Outcome, Stri
             init.exit.as_deref().unwrap_or("0")
         ));
     }
-    hook(".after.sh")?;
     Ok(Outcome::Pass)
 }
 

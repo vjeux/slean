@@ -25,28 +25,28 @@ fn name_components(s: &str) -> Vec<String> {
     out
 }
 
-/// The toolchain's root, as Lean's `findSysroot` (Lean/Util/Path.lean) finds it: `LEAN_SYSROOT`,
-/// else `lean --print-prefix`; failing both, the toolchain this binary is in (`<root>/bin/`).
+/// The toolchain's root: `LEAN_SYSROOT`, else the toolchain this binary is in (`<root>/bin/`,
+/// with a `<root>/lib/lean`), else what `lean --print-prefix` answers. Lean's `findSysroot`
+/// (Lean/Util/Path.lean) asks `lean` first; the binary's own toolchain comes first here, so that a
+/// `lean` on `PATH` (another toolchain, or elan's proxy for this one) is never started for it.
 fn sysroot() -> Option<PathBuf> {
     if let Some(root) = std::env::var_os("LEAN_SYSROOT") {
         return Some(PathBuf::from(root));
     }
-    if let Ok(out) = std::process::Command::new("lean")
+    if let Some(root) = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent()?.parent().map(|r| r.to_path_buf()))
+        .filter(|root| root.join("lib").join("lean").is_dir())
+    {
+        return Some(root);
+    }
+    let out = std::process::Command::new("lean")
         .arg("--print-prefix")
         .output()
-        && out.status.success()
-    {
-        let root = String::from_utf8_lossy(&out.stdout).trim().to_string();
-        if !root.is_empty() {
-            return Some(PathBuf::from(root));
-        }
-    }
-    let exe = std::env::current_exe().ok()?;
-    let root = exe.parent()?.parent()?;
-    root.join("lib")
-        .join("lean")
-        .is_dir()
-        .then(|| root.to_path_buf())
+        .ok()
+        .filter(|out| out.status.success())?;
+    let root = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    (!root.is_empty()).then(|| PathBuf::from(root))
 }
 
 /// `initSearchPath`: `LEAN_PATH`, then the sysroot's `lib/lean`.

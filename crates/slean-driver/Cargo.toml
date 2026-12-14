@@ -63,8 +63,9 @@ slean-leanexport-bin = { path = "../slean-leanexport-bin" }
 slean-leanchecker-bin = { path = "../slean-leanchecker-bin" }
 slean-leanir = { path = "../slean-leanir" }
 slean-leanc = { path = "../slean-leanc" }
-# `slean verify-batch`: its workers write no core files when a checked file crashes them.
-nix = { version = "0.32", default-features = false, features = ["resource"] }
+# `slean verify-batch`: its workers write no core files when a checked file crashes them;
+# `slean repl`: it ends with its worker's signal.
+nix = { version = "0.32", default-features = false, features = ["resource", "signal"] }
 slean-parser = { path = "../slean-parser" }
 slean-pp = { path = "../slean-pp" }
 slean-tactic = { path = "../slean-tactic" }
