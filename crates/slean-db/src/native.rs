@@ -13,7 +13,9 @@ use std::sync::{Arc, Mutex, OnceLock};
 /// A search-path directory's store.
 pub const STORE_FILE: &str = ".store.slean";
 
-/// Whether only `.olean` files are read and written (`SLEAN_OLEAN=1`, set by `--olean`).
+/// Whether `.olean` files are written and preferred (`SLEAN_OLEAN=1`, set by `--olean`): a module whose
+/// `.olean` exists is read from it; one held only natively (a release toolchain's core, which
+/// ships as `lib/lean/.store.slean`) is still read from its store or its own `.slean`.
 pub fn olean_only() -> bool {
     static O: OnceLock<bool> = OnceLock::new();
     *O.get_or_init(|| std::env::var_os("SLEAN_OLEAN").is_some_and(|v| v == "1"))
@@ -101,7 +103,8 @@ impl Held {
 
 /// spec 038 FR1: where the module `name` (dotted) of the search-path directory `dir` is held
 /// natively: the directory's store when it holds the module, else the module's own `.slean` when
-/// its `.olean` does not exist; `None` for its `.olean` files (and always with `SLEAN_OLEAN=1`).
+/// its `.olean` does not exist; `None` for its `.olean` files (with `SLEAN_OLEAN=1`, also when its
+/// `.olean` exists and a store holds it).
 pub fn find(dir: &Path, name: &str, search: &dyn Fn() -> Vec<PathBuf>) -> Option<Held> {
     if let Some(h) = find_in_store(dir, name, search) {
         return Some(h);
@@ -118,8 +121,13 @@ pub fn find(dir: &Path, name: &str, search: &dyn Fn() -> Vec<PathBuf>) -> Option
 /// (a) of [`find`]: the store of the search-path directory `dir`, when it holds the module `name`
 /// (one lookup per process for a directory without a store).
 pub fn find_in_store(dir: &Path, name: &str, search: &dyn Fn() -> Vec<PathBuf>) -> Option<Held> {
+    // `SLEAN_OLEAN=1`: the module's `.olean`, when it exists, wins over the store.
     if olean_only() {
-        return None;
+        let mut olean = dir.to_path_buf();
+        olean.extend(name.split('.'));
+        if olean.with_extension("olean").exists() {
+            return None;
+        }
     }
     // Each search-path directory's store, found once: a module of every import asks every
     // directory.
@@ -150,9 +158,6 @@ pub fn find_in_store(dir: &Path, name: &str, search: &dyn Fn() -> Vec<PathBuf>) 
 /// (b) of [`find`]: the module's own `.slean` beside its `.olean` path `olean`, which the caller has
 /// found missing.
 pub fn find_own(olean: &Path) -> Option<Held> {
-    if olean_only() {
-        return None;
-    }
     let own = olean.with_extension("slean");
     own.is_file().then_some(Held::Own(own))
 }
@@ -387,12 +392,10 @@ pub fn resolve(roots: &[PathBuf], dir: &Path, m: &[String]) -> Option<Result<Pat
 }
 
 /// spec 038 FR3: the search path over `roots` for slean's Rust readers: modules held in `.slean`
-/// files and stores found as `lean` finds them ([`resolve`]), unless `SLEAN_OLEAN=1`.
+/// files and stores found as `lean` finds them ([`resolve`]; with `SLEAN_OLEAN=1`, a module's `.olean`
+/// first).
 pub fn search_path(roots: Vec<PathBuf>) -> slean_olean::closure::SearchPath {
     let sp = slean_olean::closure::SearchPath::new(roots.clone());
-    if olean_only() {
-        return sp;
-    }
     sp.with_resolver(Arc::new(
         move |dir: &Path, m: &slean_olean::closure::ModName| {
             resolve(&roots, dir, m).map(|r| r.map_err(|e| e.to_string()))
@@ -402,11 +405,8 @@ pub fn search_path(roots: Vec<PathBuf>) -> slean_olean::closure::SearchPath {
 
 /// spec 038 FR3: the modules the store of the search-path directory `dir` holds (dotted names,
 /// from its module table alone), for those that list a directory's modules (`findAllWithExt`:
-/// `leanchecker Mathlib`, the server). None with `SLEAN_OLEAN=1` or no store.
+/// `leanchecker Mathlib`, the server). None without a store.
 pub fn store_modules(dir: &str) -> Vec<String> {
-    if olean_only() {
-        return Vec::new();
-    }
     let store = Path::new(dir).join(STORE_FILE);
     if !store.is_file() {
         return Vec::new();

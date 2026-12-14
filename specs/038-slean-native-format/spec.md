@@ -11,7 +11,7 @@
 ## Terms
 
 - **Native `.slean` mode**: the default mode of slean's toolchain, in which module artifacts, toolchain core libraries, CDN package archives, REPL pickles, and import snapshots use the `.slean` container and pointer-free object encoding directly without writing `.olean` files to disk.
-- **`.olean` compatibility mode**: opt-in mode (`--olean` / `SLEAN_OLEAN=1` or explicit `-o *.olean` / `*.olean` input paths) that reads and writes stock Lean `.olean` files byte for byte for external tool interop and oracle parity checks.
+- **`.olean` compatibility mode**: opt-in mode (`--olean` / `SLEAN_OLEAN=1` or explicit `-o *.olean` / `*.olean` input paths) that reads and writes stock Lean `.olean` files byte for byte for external tool interop and oracle parity checks; a module whose `.olean` exists is read from it, and one held only natively (a release toolchain's core, shipped as `lib/lean/.store.slean`) is still read from its store or its own `.slean`.
 - **Local fast profile**: a `.slean` file whose sections use raw (`codec 0`) or fast compression instead of Brotli q11, trading file size for minimal encode/decode latency on local ephemeral writes (per-module builds, REPL pickles, local import images) while preserving the exact same pointer-free `.slean` format and zero-ACE validation guarantees.
 
 ## Requirements

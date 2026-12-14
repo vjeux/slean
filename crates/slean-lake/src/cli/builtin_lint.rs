@@ -1088,7 +1088,6 @@ pub fn run(args: Obj) -> Result<u32, IoError> {
         // below maps the module's `.olean` again at its base address, where it is then dropped.
         let header;
         let is_module = if !std::path::Path::new(mod_file.to_string().as_str()).exists()
-            && !slean_db::native::olean_only()
         {
             // Held natively: its regions are kept (they may be decoded in memory), not freed.
             header = slean_env::module_data::read_module_data_parts_of_mod(m.clone())?;

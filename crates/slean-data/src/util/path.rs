@@ -361,12 +361,8 @@ fn module_name_of(fname: &FilePath, root_dir: Option<&FilePath>) -> Result<Name,
         .fold(Name::anonymous(), |n, c| Name::str(n, LString::new(c))))
 }
 /// spec 038 FR3: the real path of the `.olean` path `fname` of a module held natively (no such file,
-/// its directory real), as [`find_all_with_ext`] lists it; `None` for anything else or with
-/// `SLEAN_OLEAN=1`.
+/// its directory real), as [`find_all_with_ext`] lists it; `None` for anything else.
 fn native_olean_path(fname: &FilePath) -> Option<FilePath> {
-    if std::env::var_os("SLEAN_OLEAN").is_some_and(|v| v == "1") {
-        return None;
-    }
     let s = fname.to_string().as_str().to_owned();
     let (dir, file) = s.rsplit_once('/')?;
     if !file.ends_with(".olean") || dir.is_empty() {
@@ -487,13 +483,9 @@ fn search_path_eq(a: &List<FilePath>, b: &List<FilePath>) -> bool {
 pub fn find_olean(m: Name) -> Result<FilePath, IoError> {
     let sp = List::<FilePath>::from_obj(search_path_ref().get());
     let ext = LString::new("olean");
-    // spec 038 FR1: a package whose root module is only a `.slean` file (unless `SLEAN_OLEAN=1`).
-    let slean = || {
-        std::env::var_os("SLEAN_OLEAN")
-            .is_none_or(|v| v != "1")
-            .then(|| find_root(&sp, "slean", &m))
-            .flatten()
-    };
+    // spec 038 FR1: a package whose root module is only a `.slean` file or in a store (with
+    // `SLEAN_OLEAN=1` too: a module's `.olean` is preferred, one held only natively still found).
+    let slean = || find_root(&sp, "slean", &m);
     slean_version::if_else_ge_4_36!({
         {
             use lean_types::{Prod, ProdApi};
@@ -565,14 +557,13 @@ pub fn set_store_modules_hook(f: fn(&str) -> Vec<String>) {
 /// directories, each directory walked in turn (`walkDir`, entering every subdirectory). spec 038
 /// FR3: asked for `.olean` files, it also lists, as the `.olean` paths `findOLean` resolves them
 /// to, the modules a directory holds natively: in its store and in their own `.slean` files (an
-/// `.olean` file of the same module listed once); not with `SLEAN_OLEAN=1`.
+/// `.olean` file of the same module listed once).
 pub fn find_all_with_ext(
     sp: &List<FilePath>,
     ext: LString,
 ) -> Result<lean_obj::LArray<FilePath>, IoError> {
     use lean_obj::Value as _;
-    let native =
-        ext.as_str() == "olean" && !std::env::var_os("SLEAN_OLEAN").is_some_and(|v| v == "1");
+    let native = ext.as_str() == "olean";
     let mut paths = Vec::new();
     let mut held: Vec<String> = Vec::new();
     for p in sp.iter() {

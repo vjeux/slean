@@ -39,9 +39,8 @@ fn search() -> Vec<PathBuf> {
 /// spec 038 FR1: whether the store of the search-path directory `dir` holds modules of the root
 /// package `pkg` (slean-data's `findOLean` asks).
 fn store_holds_root(dir: &str, pkg: &str) -> bool {
-    !slean_db::native::olean_only()
-        && slean_db::native::store_at(&Path::new(dir).join(STORE_FILE), &search)
-            .is_some_and(|s| s.roots.contains(pkg))
+    slean_db::native::store_at(&Path::new(dir).join(STORE_FILE), &search)
+        .is_some_and(|s| s.roots.contains(pkg))
 }
 
 /// Registers [`store_holds_root`] with slean-data's `findOLean` (the driver, at startup).
@@ -167,13 +166,15 @@ pub fn read_store(m: &Name, m_file: &FilePath, ir: bool) -> Option<Result<Parts,
     // Nothing to do (no string built, no lookup) when no search-path directory has a store, as
     // with a toolchain of `.olean` files: every module of every import comes here.
     static ANY_STORE: OnceLock<bool> = OnceLock::new();
-    let any = *ANY_STORE.get_or_init(|| {
-        !slean_db::native::olean_only() && search().iter().any(|d| d.join(STORE_FILE).is_file())
-    });
+    let any = *ANY_STORE.get_or_init(|| search().iter().any(|d| d.join(STORE_FILE).is_file()));
     if !any {
         return None;
     }
     let olean = m_file.to_string();
+    // `SLEAN_OLEAN=1`: the module's `.olean`, when it exists, wins over the store.
+    if slean_db::native::olean_only() && Path::new(olean.as_str()).exists() {
+        return None;
+    }
     let name = crate::db_import::dotted(m)?;
     // The search-path directory: the `.olean` path without the module's own `A/B/C.olean`.
     let rel = name.len() + ".olean".len();
@@ -202,9 +203,6 @@ pub fn read_own(m: &Name, m_file: &FilePath, ir: bool) -> Option<Result<Parts, I
 /// Whether `--setup` names the module's `.slean` or a store (its import artifacts' first path ends
 /// in `.slean`): its path.
 pub fn setup_slean(first: Option<&FilePath>) -> Option<PathBuf> {
-    if slean_db::native::olean_only() {
-        return None;
-    }
     let p = first?.to_string();
     p.as_str()
         .ends_with(".slean")

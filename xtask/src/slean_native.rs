@@ -12,8 +12,9 @@ pub const USAGE: &str = "  slean-native-check [--lean PATH]
       (written by `lean -o M.slean`) and in a directory's `.store.slean`: read through the region
       cache (filled on the first run, mapped on the next) and in memory (SLEAN_REGION_CACHE=0),
       and through --setup import artifacts in the shape Lake writes for .olean files (each path
-      the module's .slean, as many parts read as listed); that a module held natively is not
-      found under SLEAN_OLEAN=1; and that the `.slean`
+      the module's .slean, as many parts read as listed); that SLEAN_OLEAN=1 reads a module's
+      .olean when it exists and a module held only natively from its store or own .slean; that
+      eight processes reading the same uncached modules at once each print the same; and that the `.slean`
       directories hold no `.olean` file afterwards. PATH defaults to
       target/slean-toolchain/bin/lean.
 ";
@@ -202,19 +203,21 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
             &[("LEAN_PATH", "own"), ("SLEAN_REGION_CACHE", "0")],
         ),
     )?;
-    match lean_run(
-        lean,
-        dir,
-        &["B.lean"],
-        &[("LEAN_PATH", "own"), ("SLEAN_OLEAN", "1")],
-    ) {
-        Ok(out) if !out.contains("unknown module prefix 'A'") => {
-            return Err(format!(
-                "SLEAN_OLEAN=1 found a module held only natively:\n{out}"
-            ));
-        }
-        _ => {}
-    }
+    // `SLEAN_OLEAN=1` prefers a module's `.olean` (C here) and reads one held only natively (A, M)
+    // from its own `.slean`.
+    same(
+        "own files under SLEAN_OLEAN=1",
+        lean_run(
+            lean,
+            dir,
+            &["B.lean"],
+            &[
+                ("LEAN_PATH", "own"),
+                ("SLEAN_OLEAN", "1"),
+                ("SLEAN_REGION_CACHE", cache_s.as_str()),
+            ],
+        ),
+    )?;
     // `--setup` (Lake's native mode): import artifacts in the shape Lake writes for `.olean` files
     // (a module file's three data parts and its IR for this non-module importer, one part for a
     // plain module), each path the module's `.slean`; the reference lists the `.olean` files the
@@ -321,6 +324,20 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
             dir,
             &["B.lean"],
             &[("LEAN_PATH", "store"), ("SLEAN_REGION_CACHE", "0")],
+        ),
+    )?;
+    // `SLEAN_OLEAN=1` with modules only in a store (a release toolchain's core): read from it.
+    same(
+        "a store under SLEAN_OLEAN=1",
+        lean_run(
+            lean,
+            dir,
+            &["B.lean"],
+            &[
+                ("LEAN_PATH", "store"),
+                ("SLEAN_OLEAN", "1"),
+                ("SLEAN_REGION_CACHE", cache2_s.as_str()),
+            ],
         ),
     )?;
     if !oleans(&store_dir).is_empty() {
