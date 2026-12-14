@@ -3,8 +3,8 @@
 use slean_term::*;
 use std::sync::Arc;
 
-/// Bytes with 8-byte alignment, like a file mapping.
-struct Aligned(Vec<u64>, usize);
+/// Bytes with 8-byte alignment, like a file mapping: the first `.1` bytes of the words.
+struct Aligned(Arc<Vec<u64>>, usize);
 
 impl AsRef<[u8]> for Aligned {
     fn as_ref(&self) -> &[u8] {
@@ -14,10 +14,24 @@ impl AsRef<[u8]> for Aligned {
 }
 
 fn aligned(b: &[u8]) -> Backing {
-    let mut v = vec![0u64; b.len().div_ceil(8)];
-    // SAFETY: the vector has at least `b.len()` bytes.
-    unsafe { std::ptr::copy_nonoverlapping(b.as_ptr(), v.as_mut_ptr() as *mut u8, b.len()) };
-    Arc::new(Aligned(v, b.len()))
+    Arc::new(Aligned(Arc::new(words(b)), b.len()))
+}
+
+/// `b` as little-endian words, its last one zero-padded.
+fn words(b: &[u8]) -> Vec<u64> {
+    b.chunks(8)
+        .map(|c| {
+            let mut w = [0u8; 8];
+            w[..c.len()].copy_from_slice(c);
+            u64::from_le_bytes(w)
+        })
+        .collect()
+}
+
+/// Sets byte `i` of little-endian words `w` to `v`.
+fn set_byte(w: &mut [u64], i: usize, v: u8) {
+    let s = 8 * (i % 8);
+    w[i / 8] = (w[i / 8] & !(0xff << s)) | (u64::from(v) << s);
 }
 
 /// A store with every kind of object, interned from several threads (which leaves holes).
@@ -346,4 +360,114 @@ fn a_corrupted_expression_index_misses() {
     let mut local = mapped.local();
     let e = local.mk_bvar(0);
     assert_ne!(e.0 & LOCAL_BIT, 0, "the lookup missed: a new local node");
+}
+
+/// Opens the first `len` bytes of `buf` as a store without letting a panic escape: `None` for a
+/// panic, else whether it opened. A store that opens is read whole, through every reader that
+/// follows an id or an arena offset, as the kernel would; it is dropped before this returns.
+fn open_and_read(buf: &Arc<Vec<u64>>, len: usize) -> Option<bool> {
+    let bytes: Backing = Arc::new(Aligned(buf.clone(), len));
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
+        let Ok(store) = Frozen::open_mapped(bytes) else {
+            return false;
+        };
+        store.for_each_expr(|_, node| {
+            let _ = (node.view(), node.hash(), node.flags());
+            match node.view() {
+                ExprView::Const(c, ls) => {
+                    let _ = (store.name_to_string(c), store.levels(ls));
+                }
+                ExprView::MVar(n) | ExprView::Proj(n, _, _) => {
+                    let _ = store.name_to_string(n);
+                }
+                ExprView::Lam(n, _, _, _) | ExprView::Pi(n, _, _, _) | ExprView::Let(n, ..) => {
+                    let _ = store.name_to_string(n);
+                }
+                ExprView::NatBig(x) => {
+                    let _ = store.nat(x);
+                }
+                ExprView::Str(s) => {
+                    let _ = store.str(s);
+                }
+                ExprView::MData(md, _) => {
+                    for (k, v) in &store.mdata(md).0 {
+                        let _ = store.name_to_string(*k);
+                        if let DataValue::Syntax(s) = v {
+                            let _ = store.syntax(*s);
+                        }
+                    }
+                }
+                _ => {}
+            }
+        });
+        store.for_each_name(|id, _| {
+            let _ = (store.name_to_string(id), store.name_hash(id));
+        });
+        true
+    }))
+    .ok()
+}
+
+/// spec 003 FR14: a store file cut short anywhere, any byte of its header and section table
+/// changed, or bytes changed across its sections is refused, or opens to a store that reads back
+/// whole without a panic: opening trusts no byte it has not checked. (The negative control: the
+/// untouched file opens.)
+#[test]
+fn every_truncation_and_corruption_is_refused_or_read_safely() {
+    let (frozen, _) = sample();
+    let good = frozen.to_bytes();
+    let total = good.len();
+    let mut buf = Arc::new(words(&good));
+    assert_eq!(
+        open_and_read(&buf, total),
+        Some(true),
+        "the untouched store opens"
+    );
+    let table_end = section(&good, 0).start;
+    let (mut cases, mut opened) = (0usize, 0usize);
+    let mut tally = |r: Option<bool>, what: &dyn Fn() -> String| {
+        cases += 1;
+        match r {
+            None => panic!("{}: panicked", what()),
+            Some(true) => opened += 1,
+            Some(false) => {}
+        }
+    };
+    // Every 8th length through the header and the section table, then 40 lengths spread over the
+    // sections (a store pads its arrays to whole chunks: 7.9 MB here, 12 ms an open).
+    let spread = move |n: usize| (0..n).map(move |i| table_end + (total - table_end) * i / n);
+    for len in (0..table_end).step_by(8).chain(spread(40)) {
+        tally(open_and_read(&buf, len), &|| format!("cut at {len}"));
+    }
+    // Every header and section-table byte changed (its top bit flipped, or set to 0xff), and the
+    // low byte of each of their fields off by one; 100 bytes spread over the sections and every
+    // byte of each node array's first two nodes. Changed in place, then restored.
+    let firsts: Vec<usize> = [0usize, 1, 2]
+        .into_iter()
+        .flat_map(|s| {
+            let r = section(&good, s);
+            r.start..(r.start + 48).min(r.end)
+        })
+        .collect();
+    let header = (0..table_end)
+        .map(|at| (at, if at % 2 == 0 { good[at] ^ 0x80 } else { 0xff }))
+        .chain((8..table_end).step_by(4).map(|at| (at, good[at] ^ 0x01)));
+    let body = spread(100).chain(firsts).map(|at| (at, good[at] ^ 0x5a));
+    for (at, v) in header.chain(body) {
+        if v == good[at] {
+            continue;
+        }
+        set_byte(Arc::get_mut(&mut buf).expect("no store left open"), at, v);
+        tally(open_and_read(&buf, total), &|| {
+            format!("byte {at} set to {v:#x}")
+        });
+        set_byte(
+            Arc::get_mut(&mut buf).expect("no store left open"),
+            at,
+            good[at],
+        );
+    }
+    assert!(cases > 500, "{cases} cases");
+    // Some changes leave a valid store (a hash bit, a pad byte): those read back whole above.
+    assert!(opened < cases, "corruption was never refused");
 }
