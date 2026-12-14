@@ -1992,6 +1992,51 @@ fn nat_str(n: &Nat) -> String {
 }
 
 /// The compiled entries (signatures as the IR has them).
+// spec 027 FR11: `unfoldNestedDIte` of a term without a `dite` application is the term, and
+// `reduceMatcher?` asks it of the same matcher value (the object `instantiateValueLevelParams`
+// caches) at every step under reducible or instances transparency: simp's, ring's and
+// aesop's reductions searched the whole value again each time (27% of Lean-workbook 29433). A
+// search that found none is memoized by object, and a hit charges the heartbeats the search
+// charged.
+
+/// The terms a `dite` search found none in: each kept alive (its address stays its own), with
+/// the heartbeats its search charged.
+struct NoDiteMemo {
+    map: slean_leanobj::fx::FxHashMap<usize, (Expr, u64)>,
+}
+
+/// At most this many terms per thread: the memo is emptied when it is full.
+const NO_DITE_MEMO_MAX: usize = 1 << 14;
+
+thread_local! {
+    /// This thread's memo. A [`Kept`](lean_containers::regions::Kept): its terms may lie in the
+    /// imports' regions, which `freeRegions` unmaps (spec 003 FR17).
+    static NO_DITE_MEMO: std::cell::RefCell<lean_containers::regions::Kept<NoDiteMemo>> =
+        const { std::cell::RefCell::new(lean_containers::regions::Kept::empty()) };
+}
+
+/// Records that the term at `addr` (`e`) holds no `dite` application, found by a search that
+/// charged `hb` heartbeats.
+fn no_dite_memo_insert(addr: usize, e: Expr, hb: u64) {
+    let entry = (e, hb);
+    let old = NO_DITE_MEMO.with(|c| {
+        let mut kept = c.borrow_mut();
+        match kept.get_mut() {
+            Some(memo) if memo.map.len() < NO_DITE_MEMO_MAX => {
+                memo.map.insert(addr, entry);
+                None
+            }
+            _ => {
+                let mut map = slean_leanobj::fx::FxHashMap::default();
+                map.insert(addr, entry);
+                Some(kept.replace(NoDiteMemo { map }))
+            }
+        }
+    });
+    // The replaced memo is released (or forgotten, regions freed) outside the borrow.
+    drop(old);
+}
+
 pub mod exports {
     /// `cleanupNatOffsetMajor e` (private, WHNF.lean:219): an offset `e + k` as `e` (k = 0),
     /// `Nat.succ e` (k = 1) or `Nat.succ (e + (k - 1))` (`toExpr` of the literal); anything else
@@ -2021,12 +2066,29 @@ pub mod exports {
         m: &mut lean_types::monad::CoreM<'_>,
         e: Expr,
     ) -> Result<Expr, lean_types::lean::exception::Exception> {
+        use lean_obj::Value as _;
         use lean_obj::closure::Closure;
+        let addr = e.as_obj().addr();
+        let hit = super::NO_DITE_MEMO.with(|c| {
+            c.borrow_mut()
+                .get()
+                .and_then(|memo| memo.map.get(&addr))
+                .map(|(_, hb)| *hb)
+        });
+        if let Some(hb) = hit {
+            if hb > 0 {
+                slean_leanobj::abi::add_heartbeats(hb);
+            }
+            return Ok(e);
+        }
+        let hb0 = slean_leanobj::abi::heartbeats();
         let is_dite = Closure::from_fn_with(vec![], 1, |_, args| {
             let sub = Expr::from_obj(args.into_iter().next().expect("the predicate's argument"));
             lean_obj::Obj::boxed(slean_data::vocab::expr::is_app_of(&sub, N_DITE.get()) as usize)
         });
         if find_expr(is_dite.as_obj(), &e).get().is_none() {
+            let hb = slean_leanobj::abi::heartbeats().saturating_sub(hb0);
+            super::no_dite_memo_insert(addr, e.clone(), hb);
             return Ok(e);
         }
         let info = slean_core::rt::monad_env::get_const_info(m, N_DITE.get().clone())?;
