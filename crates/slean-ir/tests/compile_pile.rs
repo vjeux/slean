@@ -123,14 +123,20 @@ fn compile_pile_hot_rc_inline() {
 /// Runs `tests/jit/<file>` with `SLEAN_JIT=1` and the threshold `threshold`: its outcome, and the
 /// lines of its JIT log.
 fn run_jit_logged(file: &str, threshold: u32) -> (Outcome, String) {
+    run_jit_logged_with(file, threshold, &[])
+}
+
+/// [`run_jit_logged`] with more of `slean-ir run`'s environment.
+fn run_jit_logged_with(file: &str, threshold: u32, env: &[(&str, &str)]) -> (Outcome, String) {
     let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("tests")
         .join("jit");
     // One directory per run: tests may run the same file at different thresholds concurrently.
     let tmp = std::env::temp_dir().join(format!(
-        "slean-ir-jit-log-{}-{file}-{threshold}",
-        std::process::id()
+        "slean-ir-jit-log-{}-{file}-{threshold}-{}",
+        std::process::id(),
+        env.len()
     ));
     std::fs::create_dir_all(&tmp).unwrap();
     let log = tmp.join("jit.log");
@@ -147,7 +153,10 @@ fn run_jit_logged(file: &str, threshold: u32) -> (Outcome, String) {
                 "SLEAN_JIT_LOG".to_string(),
                 log.to_string_lossy().into_owned(),
             ),
-        ],
+        ]
+        .into_iter()
+        .chain(env.iter().map(|(k, v)| (k.to_string(), v.to_string())))
+        .collect(),
         tmp: tmp.clone(),
         timeout: Duration::from_secs(300),
     };
@@ -204,4 +213,25 @@ fn jit_never_compiles_constants() {
         !text.lines().any(|l| l.ends_with(" 0 functions)")),
         "{text}"
     );
+}
+
+/// spec 015 FR12: code compiled quickly (the first tier) counts its runs and has its batch
+/// compiled again with the thorough register allocator once it ran `SLEAN_JIT_TIER2` times:
+/// `loop`'s iterations in its quick code reach 1000 of its 10,000, and the program's output is
+/// unchanged.
+#[test]
+fn jit_compiles_a_hot_quick_batch_again() {
+    let (outcome, text) = run_jit_logged_with("hot_loop.lean", 64, &[("SLEAN_JIT_TIER2", "1000")]);
+    assert_eq!(outcome, Outcome::Pass, "{text}");
+    let first = batch_of(&text, "loop");
+    let again = text
+        .lines()
+        .position(|l| l.starts_with("slean-ir jit: tier 2: loop ("))
+        .unwrap_or_else(|| panic!("no second tier for loop:\n{text}"));
+    assert!(again > first, "{text}");
+    // One tier (`SLEAN_JIT_TIER2=0`): compiled thoroughly at once, never again.
+    let (outcome, text) = run_jit_logged_with("hot_loop.lean", 64, &[("SLEAN_JIT_TIER2", "0")]);
+    assert_eq!(outcome, Outcome::Pass, "{text}");
+    batch_of(&text, "loop");
+    assert!(!text.contains("tier 2"), "{text}");
 }
