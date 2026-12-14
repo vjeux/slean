@@ -1052,3 +1052,172 @@ fn panic_and_empty_byte_array() {
     let e = p::byte_array_empty();
     assert!(LByteArray::cast_ref(e.as_obj()).as_slice().is_empty());
 }
+
+// ----- The monadic Array loops, over a writer monad -----
+
+use lean_types::init::prelude::{
+    Applicative, ApplicativeApi, Bind, BindApi, Functor, FunctorApi, Monad, MonadApi, Pure,
+    PureApi, Seq, SeqApi, SeqLeft, SeqLeftApi, SeqRight, SeqRightApi,
+};
+use slean_init::core_data::init::data::array::basic as arr;
+
+/// A writer monad: `m α = α × Array Nat`, `bind` concatenating the logs (only `pure` and `bind`
+/// are used by the loops; the other fields are unreachable stand-ins).
+fn writer() -> Monad<lean_obj::Obj> {
+    let pair = |a: lean_obj::Obj, log: LArray<lean_obj::Obj>| {
+        Prod::<lean_obj::Obj, lean_obj::Obj>::new(a, log.into_obj()).into_obj()
+    };
+    let pure = Closure::from_fn(2, move |mut a| pair(a.remove(1), LArray::new()));
+    let bind = Closure::from_fn(4, move |mut a| {
+        let k = a.remove(3);
+        let x = Prod::<lean_obj::Obj, lean_obj::Obj>::from_obj(a.remove(2));
+        let y = Prod::<lean_obj::Obj, lean_obj::Obj>::from_obj(
+            Closure::cast_ref(&k).apply1(x.fst().clone()),
+        );
+        let mut log = LArray::<lean_obj::Obj>::from_obj(x.snd().clone());
+        for e in LArray::<lean_obj::Obj>::cast_ref(y.snd()).iter() {
+            log = log.push(e.clone());
+        }
+        pair(y.fst().clone(), log)
+    });
+    let unused = || Closure::from_fn(1, |_| panic!("not used by the loops")).into_obj();
+    Monad::mk(
+        Applicative::mk(
+            Functor::mk(unused(), unused()),
+            Pure::mk(pure.into_obj()),
+            Seq::mk(unused()),
+            SeqLeft::mk(unused()),
+            SeqRight::mk(unused()),
+        ),
+        Bind::mk(bind.into_obj()),
+    )
+}
+
+/// `(value, log)` of a writer computation.
+fn run(x: lean_obj::Obj) -> (lean_obj::Obj, Vec<u64>) {
+    let p = Prod::<lean_obj::Obj, lean_obj::Obj>::from_obj(x);
+    let log = LArray::<lean_obj::Obj>::cast_ref(p.snd())
+        .iter()
+        .map(nat_of)
+        .collect();
+    (p.fst().clone(), log)
+}
+
+/// `tell n; pure v` in the writer monad.
+fn tell(n: u64, v: lean_obj::Obj) -> lean_obj::Obj {
+    Prod::<lean_obj::Obj, lean_obj::Obj>::new(
+        v,
+        LArray::from_vec(vec![Nat::from_u64(n).into_obj()]).into_obj(),
+    )
+    .into_obj()
+}
+
+/// spec 002 FR29: the `unsafe` implementations of `Array.foldlM`/`foldrM`'s loops, `forM`,
+/// `filterM`, `forIn'`, `mapM` and `zipWithM` run their steps in Lean's order, each bound to the
+/// next through the instance's `bind`, and clamp their bounds as Lean's do.
+#[test]
+fn monadic_array_loops_bind_in_leans_order() {
+    let m = writer();
+    let xs = || LArray::from_vec((1..=5u64).map(|x| Nat::from_u64(x).into_obj()).collect());
+    // foldl: acc + x, logging x
+    let add = Closure::from_fn(2, |a| {
+        let x = nat_of(&a[1]);
+        tell(x, Nat::from_u64(nat_of(&a[0]) + x).into_obj())
+    });
+    let (v, log) = run(arr::array_foldl_m_unsafe_fold(
+        m.clone(),
+        add.clone().into_obj(),
+        xs(),
+        1,
+        4,
+        Nat::small(100).into_obj(),
+    ));
+    assert_eq!((nat_of(&v), log), (109, vec![2, 3, 4]));
+    // foldr: from the right
+    let addr = Closure::from_fn(2, |a| {
+        let x = nat_of(&a[0]);
+        tell(x, Nat::from_u64(nat_of(&a[1]) * 10 + x).into_obj())
+    });
+    let (v, log) = run(arr::array_foldr_m_unsafe_fold(
+        m.clone(),
+        addr.into_obj(),
+        xs(),
+        5,
+        2,
+        Nat::small(0).into_obj(),
+    ));
+    assert_eq!((nat_of(&v), log), (543, vec![5, 4, 3]));
+    // forM over [1, 3), then a stop past the end (clamped to the size)
+    let log_it = Closure::from_fn(1, |a| tell(nat_of(&a[0]), lean_obj::Obj::boxed(0)));
+    let (_, log) = run(arr::array_for_m(
+        m.clone(),
+        log_it.clone().into_obj(),
+        xs(),
+        &Nat::small(1),
+        &Nat::small(3),
+    ));
+    assert_eq!(log, [2, 3]);
+    let (_, log) = run(arr::array_for_m(
+        m.clone(),
+        log_it.into_obj(),
+        xs(),
+        &Nat::small(3),
+        &Nat::small(99),
+    ));
+    assert_eq!(log, [4, 5]);
+    // filterM: the odd ones, every test logged
+    let odd = Closure::from_fn(1, |a| {
+        let x = nat_of(&a[0]);
+        tell(x, Boxed::new(x % 2 == 1).into_obj())
+    });
+    let (v, log) = run(arr::array_filter_m(
+        m.clone(),
+        odd.into_obj(),
+        xs(),
+        &Nat::small(0),
+        &Nat::small(5),
+    ));
+    let kept: Vec<u64> = LArray::<lean_obj::Obj>::from_obj(v)
+        .iter()
+        .map(nat_of)
+        .collect();
+    assert_eq!((kept, log), (vec![1, 3, 5], vec![1, 2, 3, 4, 5]));
+    // forIn': sum until past 5, `done` stopping the loop
+    let step = Closure::from_fn(3, |a| {
+        let (x, b) = (nat_of(&a[0]), nat_of(&a[2]));
+        let s = Nat::from_u64(b + x).into_obj();
+        // ForInStep.done (0) once past 5, else yield (1)
+        let r = lean_obj::Obj::new_ctor(if b + x > 5 { 0 } else { 1 }, [s], 0).finish();
+        tell(x, r)
+    });
+    let (v, log) = run(arr::array_for_in_prime_unsafe(
+        m.clone(),
+        xs(),
+        Nat::small(0).into_obj(),
+        step.into_obj(),
+    ));
+    assert_eq!((nat_of(&v), log), (6, vec![1, 2, 3]));
+    // mapM: squares, in order
+    let sq = Closure::from_fn(1, |a| {
+        let x = nat_of(&a[0]);
+        tell(x, Nat::from_u64(x * x).into_obj())
+    });
+    let (v, log) = run(arr::array_map_m_unsafe(m.clone(), sq.into_obj(), xs()));
+    let got: Vec<u64> = LArray::<lean_obj::Obj>::from_obj(v)
+        .iter()
+        .map(nat_of)
+        .collect();
+    assert_eq!((got, log), (vec![1, 4, 9, 16, 25], vec![1, 2, 3, 4, 5]));
+    // zipWithM: up to the shorter array
+    let mul = Closure::from_fn(2, |a| {
+        let (x, y) = (nat_of(&a[0]), nat_of(&a[1]));
+        tell(x * 100 + y, Nat::from_u64(x * y).into_obj())
+    });
+    let ys = LArray::from_vec(vec![Nat::small(7).into_obj(), Nat::small(8).into_obj()]);
+    let (v, log) = run(arr::array_zip_with_m(m, mul.into_obj(), xs(), ys));
+    let got: Vec<u64> = LArray::<lean_obj::Obj>::from_obj(v)
+        .iter()
+        .map(nat_of)
+        .collect();
+    assert_eq!((got, log), (vec![7, 16], vec![107, 208]));
+}
