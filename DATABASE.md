@@ -1,6 +1,6 @@
 # Knowledge database (slean-db)
 
-Status: **O3 design, v0 in progress** (olean/db track). Agreed with the build track (INCREMENTAL.md §6, §8, §11); the term-store mapping is being agreed with the kernel track.
+The design, serialization and measurements of `slean-db`. The contract is [spec 018](specs/018-database/spec.md) (the pointer-free `.slean` format: [spec 038](specs/038-slean-native-format/spec.md)); where this document and the specs differ, the specs win.
 
 `import Mathlib` takes 3.5 s and 6.9 GB in Lean v4.36.0, and importing was 42% of a 38,409-file build: every process maps ~55k .olean parts and rebuilds the constant table and the extension indexes from scratch. slean-db replaces that with one memory-mapped file per dependency closure, built once per library version, opened in milliseconds, read lazily.
 
@@ -14,7 +14,7 @@ Measured with `slean-olean` (all numbers on a 40-core machine):
 
 ## Semantics: exactly Lean's environments
 
-A file's environment is determined by its own import list, and slean-db reproduces it exactly (coordinator decision, Dec 7):
+A file's environment is determined by its own import list, and slean-db reproduces it exactly:
 - **Module order**: depth-first post-order from the file's imports (`importModulesCore`). Every module index, every tie among imported extension entries and every duplicate-constant resolution follows it.
 - **Duplicate constants**: in module order, a later copy replaces an earlier one if it subsumes it (`subsumesInfo`), otherwise the import fails (1,022 duplicates in the Mathlib closure, all subsumed).
 - **Module system levels**: `import` gives the exported data, `import all` the private data, the language server the server data; `meta` imports carry IR.
@@ -62,7 +62,7 @@ The database stores the fingerprint of every name, level and expression of its t
 
 slean-db also provides the storage of the build track's store (INCREMENTAL.md §8): a mapped append-only blob file and an action-cache file (an open-addressing index on 128-bit keys whose values are short entry lists), one writer and many readers under a file lock, crash-safe appends. The build track owns their schema.
 
-## Importing from the database (O3 v2, spec 018 FR9)
+## Importing from the database (spec 018 FR9)
 
 With `SLEAN_DB=<database>`, `importModules` reads the modules the database holds through its import tables (`PARTS`, `PART_PATHS`, `PART_HASHES`: per part file its path, its identity when the database was built, size, base address and root object, and the hashes of its constants' names). A module is served when the `.olean` Lean resolves for it (`findOLean`, unchanged) is still the file the database was built from (one `stat`); its parts are then mapped at their base addresses with the recorded roots, from their region archives (`.slean-regions`) when those hold the same versions, else from the files, and the import reads none of their bytes to do it; `finalizeImport`'s constant maps take the names' hashes from the database instead of the names. A module the database lacks or whose file changed is read from its files, so a database only ever changes how the same objects are found. `SLEAN_DB_STATS=<file>` appends `served <n> declined <n>` (the module reads so far) at the end of each import.
 
@@ -94,10 +94,4 @@ The interface file is the term store (1,900 MB), the fingerprint tables (772 MB,
 - `slean-db relayout <db> --out=<file> [--layout=...] [--compress[=BYTES]]`: the same database with its proofs laid out anew.
 - `slean db stats <file>`, `slean db find <file> <name>`: inspect (`slean-db stats <file> --sections`: the size of every section).
 - `slean-db proofs <db> [--cache-mb=N] [--release]`: decode every proof, reporting time, the block cache and peak memory.
-- `slean check --olean <project>` (O2) re-verifies every declaration with slean-kernel, reading constants from `.olean` files or from a database.
-
-## Milestones
-
-- **O3 v0**: modules, constants, interface terms and proofs, name index; opens in under 100 ms; lookups by name with environment resolution; verified against the olean reader on every constant of the closure.
-- **O3 v1**: instance and simp-lemma indexes with Lean-identical results; extension entries as mapped Lean objects; fingerprints.
-- **O3 v2**: the frontend's import path (with the frontend and runtime tracks); build-store primitives.
+- `slean check --olean <project>` re-verifies every declaration with slean-kernel, reading constants from `.olean` files or from a database.

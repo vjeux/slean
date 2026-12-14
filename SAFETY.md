@@ -1,20 +1,20 @@
 # slean: memory safety architecture
 
-Status: agreed with vjeux (Dec 8), after a review by the agents who built each part. Porting resumes crate by crate as each crate compiles under `#![forbid(unsafe_code)]`.
+Where `unsafe` may appear in slean and how everything else stays safe. The contract is [spec 003](specs/003-memory-safety/spec.md); `cargo xtask unsafe-report --check` enforces it on every submission. Sections 1 and 6 record where the work started (measured on Dec 8) and how it was planned.
 
 ## Summary
 
-Rust gives memory safety only when `unsafe` is confined behind sound abstractions, the way the standard library confines it inside `Vec`, `Arc` and `RefCell`. slean never drew that line:
-- Its object API is `lean.h` in Rust syntax.
+Rust gives memory safety only when `unsafe` is confined behind sound abstractions, the way the standard library confines it inside `Vec`, `Arc` and `RefCell`. Before this design (section 1), slean had not drawn that line:
+- Its object API was `lean.h` in Rust syntax.
 - Two of its generators turned Lean's compiled code into Rust.
-- Ported code talks to the C ABI directly.
+- Ported code talked to the C ABI directly.
 
 The fix is not to abandon Lean's object layout: a checked, typed handle over a Lean object is as safe as an `Arc`. The fix is three tiers:
 - a small hand-written core where `unsafe` is allowed and audited
 - generated FFI glue that may only use the core's macros
 - everything else under `#![forbid(unsafe_code)]`, checked by the compiler
 
-## 1. What's wrong, measured on main
+## 1. Where it started, measured on main (Dec 8)
 
 **Ported code** (13 subsystem crates, excluding legacy and generated files): 1,699 `unsafe` blocks and 1,001 `unsafe fn`. Counted by `cargo xtask unsafe-report`, by kind:
 
@@ -144,7 +144,7 @@ These are the only crates that may hold `unsafe` code. Every other crate says `#
   - known blind spots: JIT-inlined reference counts, and reads of freed fields that touch no count
 - An AddressSanitizer build of slean, nightly, with the debug mode telling ASan about freed blocks.
 
-## 6. Plan and cost
+## 6. Plan and cost (as planned on Dec 8)
 
 | Day | Work | Owner |
 |---|---|---|

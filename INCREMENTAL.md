@@ -1,6 +1,6 @@
 # Incremental compilation
 
-Status: **B0 draft for agreement** with the frontend, olean/db, kernel, runtime, IR and oracle tracks. Section 11 lists what each track is asked to provide; section 13 records the decisions taken.
+The design of slean's incremental build: what each query records as read, fingerprints and early cutoff, outputs and replay, the store and the server. The contract is [spec 030](specs/030-incremental-build/spec.md) (Lake compatibility: [spec 031](specs/031-lake/spec.md)); where this document and the specs differ, the specs win. Section 13 records the decisions taken.
 
 slean's build is an incremental compiler whose unit of work is a declaration, not a file:
 - Work is redone only when something it actually read changed.
@@ -317,7 +317,6 @@ Decided on Dec 7 2026:
 
 ## 14. Milestones
 
-- **B0:** this document, agreed.
 - **B1:** `slean build` with Lake-compatible traces, early cutoff, the critical-path scheduler, a no-op Mathlib build under 1 s, measured against `lake build`.
 - **B2:** sections 2 to 7 on slean's frontend; the edit-replay oracle passes.
 - **B3:** the persistent and shared store (section 8); statements-first scheduling across cores and machines.

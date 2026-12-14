@@ -1,6 +1,6 @@
 # slean: how the Rust port is structured
 
-Status: agreed with vjeux (Dec 8). Memory safety is governed by [SAFETY.md](SAFETY.md) (agreed the same day): it defines the object API, the generated layer and where `unsafe` may appear, and wins wherever the two documents differ.
+How slean's Rust port of Lean's implementation is structured, and why. The contract is [spec 002](specs/002-port-structure/spec.md). Memory safety is governed by [SAFETY.md](SAFETY.md) and [spec 003](specs/003-memory-safety/spec.md): they define the object API, the generated layer and where `unsafe` may appear, and win wherever they differ from this document. The port is complete: the binary links none of Lean's compiled implementation (spec 002 FR28).
 
 ## In one paragraph
 
@@ -150,42 +150,15 @@ pub fn get_level(m: MetaM, ty: &Expr) -> MetaResult<Level> {
   - Debugging: the call-by-call cross-check (results only).
   - Dedicated tests for the hardest semantics: environment branching and realizations, restore rules, parser recovery.
 
-## 6. Owners and schedule
+## 6. Order
 
-| Subsystem | Lines | Owner |
-|---|---|---|
-| generator and module skeletons | — | IR + frontend |
-| monad runtime, messages, traces | — | elaborator core |
-| core vocabulary, Lean.Data containers, Environment, extensions, import path, .olean writer | ~25k | olean/db |
-| meta, type classes, simp (critical path) | ~25k | elaborator core |
-| elab, info trees, snapshots, command driver | ~35k | frontend |
-| tactic framework and built-in tactics, bv_decide frontend | ~25k | new tactics agent (free slot) |
-| grind, sym | ~30k | kernel + kernel-perf |
-| parser, ParserCompiler, pretty printer, linters | ~24k | runtime |
-| compiler, exact | ~18.5k | IR |
-| Lake on slean-build, then server | ~31k | build |
-| test infrastructure, measurement | — | oracle |
-
-**Schedule, with checkpoints instead of one date.** Yesterday's measured rates were 18–100 lines per hour under the old method, and the agents' experience is that debugging behavior differences, not translation, dominates.
+The port's subsystems, by size: the core vocabulary, `Lean.Data` containers, environment, extensions, import path and `.olean` writer (~25k lines); Meta, type classes and `simp` (~25k, the critical path); the elaborator, info trees, snapshots and command driver (~35k); the tactic framework, built-in tactics and the `bv_decide` frontend (~25k); `grind` and `sym` (~30k); the parser, parser compiler, pretty printer and linters (~24k); the compiler (~18.5k); Lake and the server (~31k). The tracks that own each crate are listed in [PLAN.md](PLAN.md).
 
 **Order: by profile share, each subsystem optimized right after it's ported.**
 - Type classes and the unifier come first (type classes alone are 16% of a Mathlib build), then `simp`, then the elaborator and tactics.
 - Each gets its optimization pass as soon as it passes the results bar. For example, type class resolution gets Rust-native tables and a persistent cache across commands right after `SynthInstance` is ported, so speed improves during the port, not only at the end.
 
-The milestones:
-- **Weeks 1–2:** the generator, runtime and scans. Meanwhile, work that needs neither: `grind`'s pure solver cores, Lake's CLI and config on slean-build, the compiler's data structures. At the end, pilots on the five hardest kinds of file:
-  - `SynthInstance` (riskiest semantics)
-  - a monad-generic module
-  - an extension-table module
-  - `Parser.Term` (data-heavy)
-  - a `grind` solver file
-
-  They measure real rates, and I re-estimate from them.
-- **Week 4 checkpoint:** core vocabulary and Meta in Rust; Lean's type class and unifier trace tests green.
-- **Week 6 checkpoint:** every subsystem ported except stragglers. The exact compiler takes 3–4 weeks after the generator.
-- **About week 8:** Lean's compiled implementation leaves the binary, and Mathlib builds identically on the all-Rust slean.
-
-My earlier 3–4 weeks was wrong. Seven to ten weeks is the honest range until the pilots measure it.
+The port started with pilots on the five hardest kinds of file, `SynthInstance` (riskiest semantics), a monad-generic module, an extension-table module, `Parser.Term` (data-heavy) and a `grind` solver file, to measure real rates: debugging behavior differences, not translation, dominated. Its week-4 checkpoint was the core vocabulary and Meta in Rust with Lean's type class and unifier trace tests green (the oracle's `tc-unifier-traces` corpus). It ended when Lean's compiled implementation left the binary (spec 002 FR28).
 
 ## 7. Performance: what the port gives, and what comes after
 
@@ -201,13 +174,13 @@ Borrowing saves less reference counting than it seems: Lean already infers borro
 
 | Approach | Verdict |
 |---|---|
-| Swap modules by hand on Lean's compiled calling convention (yesterday) | Rejected: agents spent 5–15% of their time on the logic, the rest on Lean's generated C |
+| Swap modules by hand on Lean's compiled calling convention (the first method) | Rejected: agents spent 5–15% of their time on the logic, the rest on Lean's generated C |
 | Rust-native data everywhere, converting at the boundary | Rejected: user code builds, reads and receives Lean's data at every layer, and compiled user code reads fields by position |
 | Machine-translate Lean to Rust | Rejected as the end state: the output keeps the compiled form and isn't maintainable. Considered as a drafting aid only |
 | Faithful port on Lean's object model with generated scaffolding, plain Rust where data doesn't escape, mirrored modules | **Chosen** |
 | Rust-native shared types | After the port, once slean compiles all Lean code itself |
 
-## 9. Risks
+## 9. Risks (as assessed before the port)
 
 - **Specializations and closures:** they're the hard part of the generator. Specialized copies may forward to Lean's compiled code for a long time; each needs per-case validation before the compiled code leaves.
 - **Behavior differences:** order, restore rules, messages, traces, limits. These are the main cost; the pilots measure it.

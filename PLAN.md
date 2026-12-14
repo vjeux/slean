@@ -4,7 +4,7 @@ Target: Lean v4.36.0 (lean4 tag `v4.36.0`, Mathlib tag `v4.36.0`). Move to v4.37
 
 Work is split into tracks. Each track owns its crates and has milestones. The reference Lean is the oracle for every milestone that claims compatibility.
 
-## Wave 1 (from week 1)
+## Wave 1 (the starting tracks and their milestones)
 
 ### Kernel: `slean-term`, `slean-export`, `slean-kernel`, `slean-kernel-lean`, `slean check`
 - **K1.** Correct verdicts on every Lean Kernel Arena test. Accepts all 20 lean-bench exports and the arena's Mathlib export.
@@ -20,7 +20,7 @@ Work is split into tracks. Each track owns its crates and has milestones. The re
 - **F1.** An inventory of every C/C++ function that Lean v4.36.0's Lean code relies on, with an owner for each. A Rust-driven build that compiles Lean's generated C against slean's `lean.h`.
 - **F2.** `slean` elaborates lean-bench's core programs and Lean's own test suite with output identical to Lean v4.36.0.
 - **F3.** `slean` builds Mathlib v4.36.0 with exports identical to Lean v4.36.0.
-- From week 2: the porting framework (P0) and the frontend's share of the port (below).
+- Then: the porting framework (P0) and the frontend's share of the port (below).
 
 ### IR: `slean-ir`
 - **I1.** IR loader and interpreter, replacing Lean's C++ interpreter, passing Lean's interpreter tests.
@@ -68,21 +68,17 @@ Milestones:
 - **E1.** First replacements in default mode, with measured speedups.
 - **E2.** The main hot paths replaced, and the first fast-mode wins.
 
-## The Rust port (from week 2)
+## The Rust port (done)
 
 The whole implementation moves to Rust, not just Lean's C++ half: parser, elaborator (`Lean.Elab`), `Lean.Meta`, tactics, compiler (LCNF, IR, code generation), Lake, server, pretty printer. `Init` and `Std`, the library people import, stay Lean, as does user and Mathlib code (tactics, macros, elaborators, `#eval`, `lakefile.lean`), compiled and run by slean and calling the Rust implementation through Lean's API. The declarations of `Init` and `Std` stay Lean (the library everything is proved against); the executable code of their hot functions moves to Rust by symbol replacement (runtime track, after R3, profiled on Mathlib's metaprograms once native compilation works), keeping observable behavior and outcome parity with the oracle. [PORTING.md](PORTING.md) has the inventory, the order and how a port plugs in.
 
-How: [PORT-DESIGN.md](PORT-DESIGN.md), agreed with vjeux on Dec 8; it supersedes the module-swap method used on Dec 8 morning. In short:
+How: [PORT-DESIGN.md](PORT-DESIGN.md) ([spec 002](specs/002-port-structure/spec.md)); it superseded the first method, which swapped modules by hand on Lean's compiled calling convention. In short:
 - Faithful port on Lean's object model. Layouts and symbols that remaining compiled Lean code touches stay fixed, found by IR scans. Messages, traces, answer order and heartbeat limits stay observable. Rust-native data only where it never escapes to Lean code.
 - One crate per subsystem, one Rust file per Lean file, one function per definition. Generated views, module skeletons, symbol forms and registration data. A hand-written monad runtime.
 - Results-only checks: smoke runs while writing; Lean's tests and lean-bench before landing; Mathlib nightly.
 - Order by profile share (type classes and the unifier, then `simp`, then the elaborator and tactics), each subsystem optimized right after it's ported.
 
-Milestones:
-- **Weeks 1–2.** Generator, monad runtime, IR scans. Pilots on `SynthInstance`, a monad-generic module, an extension-table module, `Parser.Term` and a `grind` solver file, then a re-estimate from their measured rates.
-- **Week 4.** Core vocabulary, Meta and type classes in Rust; Lean's type class and unifier trace tests green.
-- **Week 6.** Every subsystem ported except stragglers (the exact compiler takes 3–4 weeks after the generator).
-- **About week 8.** Lean's compiled implementation leaves the binary; Mathlib builds identically on the all-Rust slean. The honest range is 7–10 weeks until the pilots measure it.
+It finished when Lean's compiled implementation left the binary: `main` builds all-Rust (Gate 0 below; spec 002 FR28 and DEC-13).
 
 Owners (ten agents, spec 006 DEC-4):
 - oracle: test infrastructure and measurement, the lander, the hourly reports.
@@ -100,16 +96,16 @@ Owners (ten agents, spec 006 DEC-4):
 
 Every stage below runs in parallel across disjoint crates except where a dependency on Gate 0 (compiled `Lean.*`/`Lake.*` leaving the binary) is explicit. Every item respects the specs (`specs/001`–`041`, including `spec 003` FR14 zero-ACE file loading and `spec 035` SemVer release tags `v<lean>-slean.<major>.<minor>.<patch>`).
 
-### Gate 0 — Zero-stub all-Rust `main`
+### Gate 0 — Zero-stub all-Rust `main` (done)
 - Land the final 4 finish-line branches (`perf-jit` FR15/FR17/FR43 + FR18 plugin AOT shim + 4 IO symbols, `IR` `liftMacroM` = 0 Left across 151k lines, `olean/db` batch 18 dropping 2 dead `Hygiene` arms + regen, `compiler-ir` `handport1`).
 - Flip `cargo xtask slean` default build to zero compiled `Lean.*`/`Lake.*`/`LeanExport.*` objects and zero link stubs.
 - Verify straight off `main`: 4,560/4,560 real Lean tests, 8,713/8,713 Mathlib `--strict`, 71/71 community REPL, and a fresh 20-benchmark alternating-order all-Rust PGO `lean-bench` v2 scorecard.
 
 ### Phase 1 — Unify, delete sprint debt, and ship `v4.36.0-slean.1.0.0`
 *No new features until duplication and transitional hybrid glue are cleaned up.*
-1. **Single multi-call `slean` binary (`perf-daemon`, `perf-db`, spec 035):** collapse the 7 binary crates (`lean`, `lake`, `leanc`, `leanchecker`, `leanexport`, `leanir`, `kcheck`) into one `slean` executable dispatching on `argv[0]` with relative symlinks; drop compiled `Lean.*`/`Lake.*` from the archive (~1.39 GB → ~500–650 MB); keep bin-only splits for <10 s incremental dev rebuilds.
+1. **Single multi-call `slean` binary (`perf-daemon`, `perf-db`, spec 035):** *(done)* collapse the 7 binary crates (`lean`, `lake`, `leanc`, `leanchecker`, `leanexport`, `leanir`, `kcheck`) into one `slean` executable dispatching on `argv[0]` with relative symlinks; drop compiled `Lean.*`/`Lake.*` from the archive (~1.39 GB → ~500–650 MB); keep bin-only splits for <10 s incremental dev rebuilds.
 2. **Darwin arm64 & Linux portability (`perf-db`, spec 035):** finish native Apple Silicon build & Seatbelt `release verify` (`darwin_aarch64`), add macOS `getloadavg()`/`vm_statistics64`, and audit/lower Linux glibc/`libstdc++` portability floor.
-3. **Public `README.md` & `v4.36.0-slean.1.0.0` release (`coordinator`, `perf-db`, on vjeux's go-ahead):** replace placeholder README with `elan` install instructions + honest all-Rust PGO `lean-bench` scorecard; publish `v4.36.0-slean.1.0.0` (and `stable`) on `vjeux/slean`.
+3. **Public `README.md` & `v4.36.0-slean.1.0.0` release (`coordinator`, `perf-db`, on vjeux's go-ahead):** *(done)* replace placeholder README with `elan` install instructions + honest all-Rust PGO `lean-bench` scorecard; publish `v4.36.0-slean.1.0.0` (and `stable`) on `vjeux/slean`.
 4. **Delete hybrid swap glue (`oracle`, `frontend`, `IR`, `compiler-ir` — after Gate 0):** remove `originals`, `SLEAN_RUST`/`SLEAN_RUST_CHECK`/`port::enabled` dispatch, `slean-leanobj` hybrid swap/crosscheck code, ~17,000 eager startup `dynsym::find` lookups, `porting/translate.tsv`, and hybrid-only `lean-patches`; prune `lean-calls` (20.4k LOC) and `lean-glue` strictly to `Init`/`Std`.
 5. **Collapse duplicated crates & helpers:**
    - Unify `slean-export` + `slean-leanexport` onto one NDJSON codec (`kernel-perf`, `perf-kernel`) + upstream `#16705` peak-RAM cut (1,076 → 363 MB).

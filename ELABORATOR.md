@@ -1,6 +1,6 @@
 # Elaborator core (slean-meta)
 
-Status: **E0, design** (elaborator-core track). Shared with the frontend, kernel, runtime, build, olean/db, IR and oracle tracks for comments.
+The design of slean's elaborator core: where elaboration time goes in Lean v4.36.0, what "exact" means for a Rust replacement, and the order the replacements took. The contracts are [spec 027](specs/027-meta-core/spec.md) (the Meta core), [spec 020](specs/020-type-classes/spec.md) (type classes) and [spec 023](specs/023-elaborator/spec.md) (the elaborator); where this document and the specs differ, the specs win. Every module it covers is now Rust: the binary links none of Lean's compiled implementation ([spec 002](specs/002-port-structure/spec.md) FR28).
 
 Most of the time of a Lean build goes to elaboration: in a 38,409-file build, type class resolution was 19.5% and tactics 11.5%; in a proof-heavy project about 65% went to tactics, `simp`, type classes and unification. slean-meta replaces the hot paths of Lean's elaborator (`Lean.Meta`: `whnf`, `isDefEq`, `inferType`, `instantiateMVars`, type class resolution, discrimination trees, `simp`'s rewriting) with Rust, behind Lean's own API, in two modes:
 - **exact** (the default): same results, messages, declarations **and heartbeats** as Lean v4.36.0;
@@ -235,9 +235,3 @@ Each is a switch, measured by the oracle (outputs, verdicts, heartbeat differenc
 - **Kernel:** `isDefEq`'s calls into the kernel (`Kernel.isDefEq`, `Kernel.whnf` from `decide` and `rfl`), K3's exceptions and heartbeats.
 - **IR:** allocation-site listings of Lean's IR for ports; library tactics run natively call into slean-meta's symbols like compiled Lean code does.
 - **Oracle:** `--slean-env`, `--baseline` for fast-mode comparisons, the grh-compact corpus.
-
-## 8. Milestones
-
-- **E0:** this document; `cargo xtask elab-prof`.
-- **E1:** slean-meta with the exact backend, the cross-check harness for MetaM functions, replacements 1–5, cross-checked on Lean's tests and lean-bench; speedups measured on lean-bench's Mathlib programs and grh files.
-- **E2:** replacements 6–10, the fast backend, the first fast-mode wins measured by the oracle.
