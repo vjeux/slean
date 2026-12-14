@@ -208,8 +208,6 @@ pub fn save_state(m: &mut MetaM<'_>) -> MetaResult<SavedState> {
     Ok(SavedState::mk(core, meta))
 }
 
-/// `SynthInstanceCache.rollBack c env`: each key keeps the entries whose recorded dependencies
-/// (tracked generation, change-log position, constant generation) do not exceed `env`'s; a key
 slean_version::if_ge_4_36! {
     /// `SynthInstanceCache.rollBack c env`: entries whose recorded stamps are past `env`'s
     /// (`baseTrackedGen > env.trackedGen`, `baseChangeLogPos > env.declChangeLog.size`, or
