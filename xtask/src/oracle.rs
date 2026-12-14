@@ -222,6 +222,48 @@ pub fn niceness_of(stat: &str) -> Option<i64> {
     rest.split_whitespace().nth(16)?.parse().ok()
 }
 
+/// spec 040 FR56: prunes the oracle's import image directory: every file older than `max_age`
+/// goes (an image of an old binary is never read again), then the oldest others while the
+/// directory holds more than `max_bytes`, sparing anything younger than `MIN_PRUNE_AGE` (a save
+/// in flight writes and renames its own files). Returns the files removed and their bytes.
+/// (The coordinator, Dec 13: workers' image directories had grown to 20–32 GB.)
+fn prune_images(
+    dir: &std::path::Path,
+    max_age: std::time::Duration,
+    max_bytes: u64,
+) -> (usize, u64) {
+    let now = std::time::SystemTime::now();
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return (0, 0);
+    };
+    let mut files: Vec<(std::time::SystemTime, u64, std::path::PathBuf)> = rd
+        .flatten()
+        .filter_map(|e| {
+            let m = e.metadata().ok()?;
+            m.is_file()
+                .then_some((m.modified().ok()?, m.len(), e.path()))
+        })
+        .collect();
+    files.sort();
+    let mut total: u64 = files.iter().map(|f| f.1).sum();
+    let (mut removed, mut freed) = (0, 0);
+    for (modified, len, path) in files {
+        let age = now.duration_since(modified).unwrap_or_default();
+        if age < MIN_PRUNE_AGE || (age <= max_age && total <= max_bytes) {
+            continue;
+        }
+        if std::fs::remove_file(&path).is_ok() {
+            removed += 1;
+            freed += len;
+            total -= len;
+        }
+    }
+    (removed, freed)
+}
+
+/// The youngest image file [`prune_images`] may remove.
+const MIN_PRUNE_AGE: std::time::Duration = std::time::Duration::from_secs(600);
+
 /// The environment of `--images`' saving or loading pass (spec 040 FR17) over image directory
 /// `dir`: images always, and saved in the process (`SLEAN_IMAGE_SYNC=1`), so that a saving
 /// process's image is on disk when it exits (runtime, Dec 13: images are otherwise written by a
@@ -601,6 +643,18 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         busy_ok: a.busy_ok,
         affected,
     };
+    // spec 040 FR56: the image directory stays bounded: two hours, 8 GB.
+    let (pruned, freed) = prune_images(
+        &work.join("images"),
+        std::time::Duration::from_secs(2 * 3600),
+        8 << 30,
+    );
+    if pruned > 0 {
+        eprintln!(
+            "oracle: pruned {pruned} import image file(s), {} MB",
+            freed >> 20
+        );
+    }
     // A context whose slean (if any) runs with `extra` added to its environment.
     let make_ctx = |extra: Vec<(String, String)>| -> Result<Ctx, String> {
         let slean = match &bin {
@@ -1267,6 +1321,35 @@ pub fn canary_modules(text: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 040 FR56: image files older than the age limit go; younger ones stay unless the
+    /// directory is over its size budget, oldest first, and a file younger than ten minutes always
+    /// stays (positive control: under the budget a 30-minute-old file stays).
+    #[test]
+    fn old_images_are_pruned_and_young_ones_kept() {
+        let dir = std::env::temp_dir().join(format!("slean-prune-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let now = std::time::SystemTime::now();
+        let make = |name: &str, age_s: u64| {
+            let p = dir.join(name);
+            std::fs::write(&p, "image").unwrap();
+            let f = std::fs::File::options().write(true).open(&p).unwrap();
+            f.set_modified(now - std::time::Duration::from_secs(age_s))
+                .unwrap();
+        };
+        make("old.img", 3 * 3600);
+        make("mid.img", 1800);
+        make("young.img", 60);
+        let two_hours = std::time::Duration::from_secs(2 * 3600);
+        assert_eq!(prune_images(&dir, two_hours, 1 << 30), (1, 5));
+        assert!(!dir.join("old.img").exists());
+        assert!(dir.join("mid.img").exists() && dir.join("young.img").exists());
+        // Over budget: the oldest goes, a file younger than ten minutes never does.
+        assert_eq!(prune_images(&dir, two_hours, 1), (1, 5));
+        assert!(!dir.join("mid.img").exists() && dir.join("young.img").exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// spec 040 FR17: both `--images` passes always use images and save in the process
     /// (`SLEAN_IMAGE_SYNC=1`: a background save could land after its process exits and the
