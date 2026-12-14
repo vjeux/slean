@@ -561,6 +561,33 @@ fn check_lazy_proofs(lean: &Path, dir: &Path) -> Result<(), String> {
              its region resident (more than a quarter)"
         ));
     }
+    // spec 017 FR22: an import that walks P's region (a fresh record of validated files: P not in
+    // it) gives back the pages the walk touched once read, so they are not all counted resident.
+    let record = dir.join("record-lazy");
+    let record_s = record.to_string_lossy().into_owned();
+    let _ = std::fs::remove_file(&stats);
+    lean_run(
+        lean,
+        dir,
+        &["Q.lean"],
+        &[
+            ("LEAN_PATH", "lazy"),
+            ("SLEAN_REGION_CACHE", cache_s.as_str()),
+            ("SLEAN_REGION_STATS", stats_s.as_str()),
+            ("SLEAN_OLEAN_VALIDATED", record_s.as_str()),
+        ],
+    )?;
+    let line = std::fs::read_to_string(&stats).map_err(|e| format!("{stats_s}: {e}"))?;
+    let mut w = line.split_whitespace().skip(1).map(|v| v.parse::<u64>());
+    let (Some(Ok(mapped3)), Some(Ok(resident3))) = (w.next(), w.next()) else {
+        return Err(format!("{stats_s}: {line:?}"));
+    };
+    if mapped3 < 1 << 20 || resident3 * 4 > mapped3 {
+        return Err(format!(
+            "an import that walked P's region kept {resident3} of its {mapped3} bytes resident \
+             (more than a quarter): the walk's pages were not given back"
+        ));
+    }
     let (mapped2, resident2, out2) = measure("R.lean")?;
     if !out2.contains(&big[..64]) || resident2 * 10 < mapped2 * 9 {
         return Err(format!(

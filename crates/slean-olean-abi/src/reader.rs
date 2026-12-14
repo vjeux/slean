@@ -742,8 +742,25 @@ unsafe fn finish(
         base: base_addr + data_off,
         deps,
     };
-    // SAFETY: the reader stays inside the data section.
-    match unsafe { r.read(&lib_relocs, closure_table) } {
+    // A region file walked here, mapped from its file at its base address with each dependency at
+    // its own (the reader's fast path: nothing in it is written), gives back the pages the walk
+    // touched: the walk reads every one, Lean only those it needs, which fault in again from the
+    // page cache (a cold import counted every region of its closure in its resident memory).
+    let release_pages = is_mmap
+        && id.is_some()
+        && matches!(starts, StartsOf::Walked(_))
+        && r.begin as usize == r.base
+        && r.deps.iter().all(|d| d.begin == d.base_addr)
+        && lib_relocs.iter().all(|l| l.1 == 0);
+    // SAFETY: the reader stays inside the data section; `madvise` drops only pages of the file's
+    // private mapping that nothing wrote (`release_pages`), which read the file again when touched.
+    match unsafe {
+        let root = r.read(&lib_relocs, closure_table);
+        if release_pages && root.is_ok() {
+            libc::madvise(buffer.cast(), size, libc::MADV_DONTNEED);
+        }
+        root
+    } {
         Ok(root) => {
             validated().lock().unwrap().insert(
                 buffer as usize,
