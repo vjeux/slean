@@ -846,6 +846,39 @@
 >=4.37 _private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.signExtend = pending
 >=4.37 _private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.0.Lean.Meta.Tactic.BVDecide.cegarBlaster.cegarLoop = pending
 >=4.37 _private.Lean.Meta.Tactic.BVDecide.Reflect.Reify.0.Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.of.go = pending
+# port-drift (step3 b673da3bf+) also reports ports whose own source is unchanged but which use a changed unported helper of
+# their module (canon, Pattern.match?/unify?, getMatch, isDefEqS, Structural.mkBRecOnF, ...): held there too.
+>=4.37 Lean.Elab.Structural.mkBRecOnF = pending
+>=4.37 Lean.Elab.Structural.toBelow = pending
+>=4.37 Lean.Meta.Sym.Arith.normalize? = pending
+>=4.37 Lean.Meta.Sym.Canon.isSupport = pending
+>=4.37 Lean.Meta.Sym.Pattern.match? = pending
+>=4.37 Lean.Meta.Sym.Pattern.unify? = pending
+>=4.37 Lean.Meta.Sym.canon = pending
+>=4.37 Lean.Meta.Sym.getMatch = pending
+>=4.37 Lean.Meta.Sym.getMatchWithExtra = pending
+>=4.37 Lean.Meta.Sym.isDefEqS = pending
+>=4.37 Lean.Meta.Tactic.BVDecide.Normalize.HypSource = pending
+>=4.37 Lean.Meta.Tactic.BVDecide.Normalize.Target = pending
+>=4.37 _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instBEqEqnTypesKey = pending
+>=4.37 _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instBEqEqnTypesKey.beq = pending
+>=4.37 _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instHashableEqnTypesKey = pending
+>=4.37 _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instHashableEqnTypesKey.hash = pending
+>=4.37 _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instImpl._@.Lean.Elab.PreDefinition.Eqns.1132255812._hygCtx._hyg.9 = pending
+>=4.37 _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instImpl._@.Lean.Elab.PreDefinition.Eqns.2651471495._hygCtx._hyg.59 = pending
+>=4.37 _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instTypeNameEqnTypes = pending
+>=4.37 _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instTypeNameEqnTypesKey = pending
+>=4.37 _private.Lean.Elab.PreDefinition.Structural.Eqns.0.Lean.Elab.Structural.getStructuralRecArgPosImp? = pending
+>=4.37 _private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.ShouldCanonResult = pending
+>=4.37 _private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.ShouldCanonResult.canonInst = pending
+>=4.37 _private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.initFn._@.Lean.Meta.Sym.Canon.1925315962._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.instReprShouldCanonResult = pending
+>=4.37 _private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.MkPreResultResult = pending
+>=4.37 _private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.MkPreResultResult.success = pending
+>=4.37 _private.Lean.Meta.Sym.Simp.EvalGround.0.Lean.Meta.Sym.Simp.evalGroundCore = pending
+>=4.37 _private.Lean.Meta.Sym.Simp.Forall.0.Lean.Meta.Sym.Simp.mkForallCongrFor = pending
+# Sym's DiscrTree insertion: v4.37's tries have `.suffix` nodes (Rust callers reach the compiled original).
+>=4.37 Lean.Meta.Sym.insertPattern = pending
 # ---- end of port-drift 4.37 ----
 
 # tactics: re-ported for v4.37 (spec 036 FR4): instantiateRevRangeS, reduceZeta?/reduceZetaDelta?, getBitVecValue?, AlphaShareCommon's
@@ -870,3 +903,7 @@
 >=4.37 _private.Lean.Meta.Sym.DSimp.Main.0.Lean.Meta.Sym.DSimp.dsimpImpl = d_simp::main::dsimp_impl
 >=4.37 _private.Lean.Meta.Sym.DSimp.Main.0.Lean.Meta.Sym.DSimp.dsimpStep = d_simp::main::dsimp_step
 >=4.37 _private.Lean.Meta.Sym.Simp.Main.0.Lean.Meta.Sym.Simp.simpStep = simp::main::simp_step
+# tactics: DSimp.EvalGround re-ported for v4.37 (spec 036 FR4): isSafeBitVecWidth / isSafeShiftLeft guards, maxShiftLeft, evalBitVecShiftLeft;
+# evalShift and evalBitVecShiftLeftZeroExtend (v4.37 adds a maxShiftLeft argument) and the helpers whose v4.37 entries borrow their
+# arguments stay held (evalGround's Rust calls the re-ported helpers directly).
+>=4.37 Lean.Meta.Sym.DSimp.evalGround = d_simp::eval_ground::entry_eval_ground
