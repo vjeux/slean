@@ -1113,6 +1113,29 @@ fn repr_index(label: &str, enums: &BTreeMap<String, String>) -> bool {
         .is_some_and(|n| enums.contains_key(n))
 }
 
+/// Whether a primary span's label is `expected `X`, found integer` or `expected `X`, found `u8``
+/// for an enum `X`: the index a rewritten call returning the enum is compared with.
+fn compared_index(label: &str, enums: &BTreeMap<String, String>) -> bool {
+    let Some(rest) = label.strip_prefix("expected `") else {
+        return false;
+    };
+    let Some((name, found)) = rest.split_once("`, found ") else {
+        return false;
+    };
+    (found == "integer" || found == "`u8`") && enums.contains_key(name)
+}
+
+/// The rewritten call that `text[s..]` is compared with (`<call> == s`, `<call> != s`, ...):
+/// its extent, `(path start, after its closing parenthesis)`.
+fn compared_call(text: &str, s: usize, calls: &[(usize, usize)]) -> Option<(usize, usize)> {
+    let before = text.get(..s)?.trim_end();
+    let op = ["==", "!=", "<=", ">=", "<", ">"]
+        .into_iter()
+        .find(|op| before.ends_with(op))?;
+    let lhs_end = before[..before.len() - op.len()].trim_end().len();
+    calls.iter().copied().find(|&(_, end)| end == lhs_end)
+}
+
 /// A conversion an argument or a value gets.
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Wrap {
@@ -2319,6 +2342,29 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                         || covers(&kept, &p.file, p.byte_start, p.byte_end))
                 {
                     Wrap::RetypeResult
+                } else if compared_index(&p.label, &enums)
+                    && let Ok(text) = std::fs::read_to_string(&p.file)
+                    && let Some((s, e)) = compared_call(
+                        &text,
+                        p.byte_start,
+                        &kept
+                            .iter()
+                            .filter(|r| r.file == p.file)
+                            .filter_map(|r| {
+                                let (open, close) = call_extent(&text, r.line, &r.to)?;
+                                text[..open]
+                                    .ends_with(r.to.as_str())
+                                    .then(|| (open - r.to.len(), close + 1))
+                            })
+                            .collect::<Vec<_>>(),
+                    )
+                {
+                    // A rewritten call returning the enum, compared with an index: `(… as u8)`.
+                    edits
+                        .entry(p.file.clone())
+                        .or_default()
+                        .push((s, e, Wrap::AsU8));
+                    continue;
                 } else if retype_of(&p.label).is_some()
                     && let Some((s, e)) = binding(&kept, &p.file, p.byte_start, p.byte_end)
                 {
@@ -3046,6 +3092,13 @@ mod tests {
         );
         assert_eq!(repr_wrapper("expected `Expr`, found `u8`", &enums), None);
         assert!(repr_index("expected `u8`, found `Purity`", &enums));
+        assert!(compared_index("expected `Purity`, found integer", &enums));
+        assert!(compared_index("expected `Purity`, found `u8`", &enums));
+        assert!(!compared_index("expected `Expr`, found integer", &enums));
+        let text = "if a::f(&x) != 0 { }";
+        let s = text.find('0').unwrap();
+        assert_eq!(compared_call(text, s, &[(3, 11)]), Some((3, 11)));
+        assert_eq!(compared_call(text, s, &[(3, 10)]), None);
         assert!(!repr_index("expected `u8`, found `Expr`", &enums));
         // An enum result converted to its index needs no parentheses as a whole argument.
         assert!(is_argument("f(a, x(y), b)", 5, 9));
