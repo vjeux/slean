@@ -35,7 +35,7 @@ pub const USAGE: &str =
 
 /// A language server over standard input and output: JSON-RPC messages with `Content-Length`
 /// headers, read on a thread.
-struct Lsp {
+pub(crate) struct Lsp {
     child: Child,
     stdin: ChildStdin,
     rx: Receiver<Value>,
@@ -43,7 +43,7 @@ struct Lsp {
 }
 
 impl Lsp {
-    fn start(
+    pub(crate) fn start(
         bin: &Path,
         args: &[String],
         dir: &Path,
@@ -110,26 +110,26 @@ impl Lsp {
         })
     }
 
-    fn send(&mut self, v: &Value) -> Result<(), String> {
+    pub(crate) fn send(&mut self, v: &Value) -> Result<(), String> {
         let body = v.to_string();
         write!(self.stdin, "Content-Length: {}\r\n\r\n{body}", body.len())
             .and_then(|()| self.stdin.flush())
             .map_err(|e| format!("writing to the server: {e}"))
     }
 
-    fn request(&mut self, method: &str, params: Value) -> Result<u64, String> {
+    pub(crate) fn request(&mut self, method: &str, params: Value) -> Result<u64, String> {
         let id = self.next_id;
         self.next_id += 1;
         self.send(&json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params}))?;
         Ok(id)
     }
 
-    fn notify(&mut self, method: &str, params: Value) -> Result<(), String> {
+    pub(crate) fn notify(&mut self, method: &str, params: Value) -> Result<(), String> {
         self.send(&json!({"jsonrpc": "2.0", "method": method, "params": params}))
     }
 
     /// The next message before `deadline`, answering the server's own requests on the way.
-    fn next(&mut self, deadline: Instant) -> Result<Value, String> {
+    pub(crate) fn next(&mut self, deadline: Instant) -> Result<Value, String> {
         loop {
             let left = deadline.saturating_duration_since(Instant::now());
             match self.rx.recv_timeout(left) {
@@ -147,7 +147,7 @@ impl Lsp {
         }
     }
 
-    fn initialize(&mut self, root: &Path, timeout: Duration) -> Result<(), String> {
+    pub(crate) fn initialize(&mut self, root: &Path, timeout: Duration) -> Result<(), String> {
         let id = self.request(
             "initialize",
             json!({
@@ -211,7 +211,7 @@ impl Lsp {
     }
 
     /// The workers' resident and peak resident memory in KiB (Linux: the server's children).
-    fn worker_memory(&self) -> (u64, u64) {
+    pub(crate) fn worker_memory(&self) -> (u64, u64) {
         let pid = self.child.id();
         let mut rss = 0;
         let mut peak = 0;
@@ -248,7 +248,50 @@ impl Lsp {
         (rss, peak)
     }
 
-    fn stop(mut self) {
+    /// The server's children (its file workers).
+    pub(crate) fn workers(&self) -> usize {
+        let pid = self.child.id();
+        std::fs::read_dir("/proc")
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter(|e| {
+                std::fs::read_to_string(e.path().join("status"))
+                    .unwrap_or_default()
+                    .lines()
+                    .find_map(|l| l.strip_prefix("PPid:"))
+                    .and_then(|v| v.trim().parse::<u32>().ok())
+                    == Some(pid)
+            })
+            .count()
+    }
+
+    /// `shutdown` (its answer awaited), then `exit`: the server's exit status, once it has exited.
+    pub(crate) fn shutdown(
+        mut self,
+        timeout: Duration,
+    ) -> Result<std::process::ExitStatus, String> {
+        let deadline = Instant::now() + timeout;
+        let id = self.request("shutdown", Value::Null)?;
+        loop {
+            let v = self.next(deadline)?;
+            if v.get("id") == Some(&json!(id)) && v.get("method").is_none() {
+                break;
+            }
+        }
+        self.notify("exit", Value::Null)?;
+        while Instant::now() < deadline {
+            if let Ok(Some(status)) = self.child.try_wait() {
+                return Ok(status);
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+        Err("the server did not exit after `exit`".into())
+    }
+
+    pub(crate) fn stop(mut self) {
         let _ = self.request("shutdown", Value::Null);
         let _ = self.notify("exit", Value::Null);
         let deadline = Instant::now() + Duration::from_secs(5);

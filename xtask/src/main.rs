@@ -30,6 +30,7 @@ mod globals_gen;
 mod grammar_gen;
 mod grammar_gen_init;
 mod grammar_gen_pp;
+mod ide_smoke;
 mod images_aot_check;
 mod import_drift;
 mod ir;
@@ -156,6 +157,7 @@ fn usage() -> String {
         daemon_check_lake::USAGE,
         edit_replay::USAGE,
         lsp_replay::USAGE,
+        ide_smoke::USAGE,
         record_report::USAGE,
         kimina::USAGE,
         lake_cdn_check::USAGE,
@@ -255,6 +257,7 @@ fn main() {
         Some("daemon-check") => daemon_check::run_cmd(args),
         Some("edit-replay") => edit_replay::run_cmd(args),
         Some("lsp-replay") => lsp_replay::run_cmd(args),
+        Some("ide-smoke") => ide_smoke::run_cmd(args),
         Some("record-report") => record_report::run_cmd(args),
         Some("kimina") => kimina::run_cmd(args),
         Some("lake-cdn-check") => lake_cdn_check::run_cmd(args),
