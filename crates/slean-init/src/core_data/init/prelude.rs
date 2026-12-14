@@ -254,7 +254,7 @@ fn default_view() -> MacroScopesView {
 }
 
 /// Lean's `panic msg` (`panicCore`): the runtime reports `msg` and returns `default`.
-fn panic<T: Value>(default: T, msg: &str) -> T {
+fn panic_default<T: Value>(default: T, msg: &str) -> T {
     T::from_obj(lean_obj::lean_h::panic_fn_borrowed(
         default.as_obj(),
         LString::new(msg),
@@ -269,7 +269,7 @@ fn assemble_parts<'a>(parts: impl Iterator<Item = &'a Name>, acc: Name) -> Name 
         acc = match p.view() {
             NameView::Str { str, .. } => Name::str(acc, str.clone()),
             NameView::Num { i, .. } => Name::num(acc, i.clone()),
-            _ => return panic(Name::anonymous(), "Error: unreachable @ assembleParts"),
+            _ => return panic_default(Name::anonymous(), "Error: unreachable @ assembleParts"),
         };
     }
     acc
@@ -294,7 +294,7 @@ fn extract_imported(
                 pre.clone()
             }
             NameView::Num { pre, .. } => pre.clone(),
-            _ => return panic(default_view(), "Error: unreachable @ extractImported"),
+            _ => return panic_default(default_view(), "Error: unreachable @ extractImported"),
         };
         parts.push(n);
         n = next;
@@ -318,7 +318,7 @@ fn extract_main_module(scps: List<Nat>, n: &Name) -> MacroScopesView {
                 let main_module = assemble_parts(parts.iter().rev(), Name::anonymous());
                 return extract_imported(scps, main_module, &n, Vec::new());
             }
-            _ => return panic(default_view(), "Error: unreachable @ extractMainModule"),
+            _ => return panic_default(default_view(), "Error: unreachable @ extractMainModule"),
         };
         parts.push(n);
         n = next;
@@ -337,7 +337,9 @@ fn extract_macro_scopes_aux(n: &Name) -> MacroScopesView {
             }
             // the string is `_hyg`
             NameView::Str { pre, .. } => return extract_main_module(acc, pre),
-            _ => return panic(default_view(), "Error: unreachable @ extractMacroScopesAux"),
+            _ => {
+                return panic_default(default_view(), "Error: unreachable @ extractMacroScopesAux");
+            }
         }
     }
 }
@@ -392,7 +394,7 @@ pub fn add_macro_scope(ctx: Name, n: Name, scp: Nat) -> Name {
 /// `Lean.Name.append a b`: `b` after `a`, keeping the macro scopes of the one that has them.
 pub fn name_append(a: Name, b: Name) -> Name {
     match (name_has_macro_scopes(&a), name_has_macro_scopes(&b)) {
-        (true, true) => panic(
+        (true, true) => panic_default(
             Name::anonymous(),
             "Error: invalid `Name.append`, both arguments have macro scopes, consider using \
              `eraseMacroScopes`",
@@ -789,4 +791,17 @@ pub fn inst_beq_of_decidable_eq(inst: lean_obj::Obj) -> BEq<lean_obj::Obj> {
         lean_obj::closure::Closure::cast_ref(&caps[0]).apply2(a, b)
     });
     BEq::mk(f.into_obj())
+}
+
+/// `panic msg`: `panicCore msg` (`lean_panic_fn`), the instance's default its value.
+pub fn panic(inst: &Inhabited<lean_obj::Obj>, msg: LString) -> lean_obj::Obj {
+    lean_obj::lean_h::panic_fn_borrowed(inst.as_obj(), msg)
+}
+
+static BYTE_ARRAY_EMPTY: LeanLazy<lean_types::ByteArray> =
+    LeanLazy::new(|| lean_types::ByteArray::from_obj(lean_obj::LByteArray::new().into_obj()));
+
+/// `ByteArray.empty`: `ByteArray.emptyWithCapacity 0`.
+pub fn byte_array_empty() -> lean_types::ByteArray {
+    BYTE_ARRAY_EMPTY.get().clone()
 }

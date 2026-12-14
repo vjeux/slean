@@ -218,6 +218,8 @@ Lean.Name.instBEq = core_data::init::prelude::name_inst_beq
 Lean.instInhabitedName = core_data::init::prelude::inst_inhabited_name
 Lean.instInhabitedSyntax = core_data::init::prelude::inst_inhabited_syntax
 instBEqOfDecidableEq = core_data::init::prelude::inst_beq_of_decidable_eq
+panic = core_data::init::prelude::panic
+ByteArray.empty = core_data::init::prelude::byte_array_empty
 
 # Init.Meta.Defs (Init/Meta/Defs.lean)
 Lean.isLetterLike = core_data::init::meta::defs::is_letter_like
