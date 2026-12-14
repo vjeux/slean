@@ -17,16 +17,25 @@ use lean_types::init::prelude::{Inhabited, Name, Syntax};
 use lean_types::init::system::promise::Promise;
 use lean_types::lean::data::options::Options;
 use lean_types::lean::data::persistent_array::{PersistentArray, PersistentArrayApi};
-use lean_types::lean::elab::command::{
-    Linter, LinterApi, ModuleLinter, ModuleLinterApi, StateApi, StatefulLinter,
-    StatefulLinterEntry, StatefulLinterEntryApi,
-};
+use lean_types::lean::elab::command::{Linter, LinterApi, ModuleLinter, ModuleLinterApi, StateApi};
+// Stateful linters arrived in v4.34, code-quality entries in v4.35 (Lean/Elab/Command.lean).
+slean_version::if_ge_4_34! {
+    use lean_types::lean::elab::command::{StatefulLinter, StatefulLinterEntry, StatefulLinterEntryApi};
+}
+slean_version::if_lt_4_34! {
+    type StatefulLinter = Obj;
+}
+slean_version::if_ge_4_35! {
+    use lean_types::lean::linter::persistent_lint_log::CodeQualityLogEntry;
+}
+slean_version::if_lt_4_35! {
+    type CodeQualityLogEntry = Obj;
+}
 use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi, InfoTree};
 use lean_types::lean::environment::{
     EnvExtensionApi, PersistentEnvExtension, PersistentEnvExtensionApi,
 };
 use lean_types::lean::exception::{Exception, ExceptionApi, ExceptionView};
-use lean_types::lean::linter::persistent_lint_log::CodeQualityLogEntry;
 use lean_types::lean::message::{MessageData, MessageDataApi, TraceData, TraceDataApi};
 use lean_types::lean::util::trace::{TraceElem, TraceElemApi, TraceStateApi};
 use lean_types::monad::{CommandFamily, CommandM};
@@ -242,6 +251,11 @@ fn linters<T: Value>(r: &Obj) -> LArray<T> {
 fn code_quality_entries(
     env: &lean_types::lean::environment::LeanEnvironment,
 ) -> LArray<CodeQualityLogEntry> {
+    slean_version::if_lt_4_35! {
+        let _ = env;
+        return LArray::new();
+    }
+    slean_version::if_ge_4_35! {
     let ext = PersistentEnvExtension::<Obj, Obj, LArray<CodeQualityLogEntry>>::from_obj(
         imports::CODE_QUALITY_LOG_EXT.get().clone(),
     );
@@ -254,6 +268,7 @@ fn code_quality_entries(
         Name::anonymous(),
         false,
     )
+    }
 }
 
 /// What the linters produce besides messages: info trees (when the info state is enabled) and
@@ -550,6 +565,11 @@ pub fn run_stateful_linters(
     info_tree_promise_q: lean_types::Option<Promise<InfoTree>>,
     code_quality_promise_q: lean_types::Option<Promise<LArray<CodeQualityLogEntry>>>,
 ) -> R<LArray<Obj>> {
+    slean_version::if_lt_4_34! {
+        let _ = (m, stx, prev, info_tree_promise_q, code_quality_promise_q);
+        return Ok(LArray::new());
+    }
+    slean_version::if_ge_4_34! {
     profileit(m, "stateful linting", move |m| {
         let (stx, prev, itp, cqp) = (
             stx.clone(),
@@ -641,24 +661,35 @@ pub fn run_stateful_linters(
             "",
         )
     })
+    }
 }
 
 /// `prev[i]!`.
 fn prev_at(prev: &LArray<Obj>, i: usize) -> Obj {
     match prev.get(i) {
         Some(s) => s.clone(),
-        None => lean_calls::init::prelude::panic_core(
-            crate::lean_globals::lean::elab::command::INST_INHABITED_LINTER_STATE.get(),
-            LString::new("Error: index out of bounds"),
-        ),
+        None => slean_version::if_else_ge_4_34!({
+            lean_calls::init::prelude::panic_core(
+                crate::lean_globals::lean::elab::command::INST_INHABITED_LINTER_STATE.get(),
+                LString::new("Error: index out of bounds"),
+            )
+        } else {
+            Obj::boxed(0)
+        }),
     }
 }
 
 /// `initialLinterStates`: every stateful linter's initial state.
 pub fn initial_linter_states() -> LArray<Obj> {
-    let linters: LArray<StatefulLinterEntry> =
-        linters(crate::lean_globals::lean::elab::command::STATEFUL_LINTERS_REF.get());
-    LArray::from_vec(linters.iter().map(|l| l.init().clone()).collect())
+    slean_version::if_else_ge_4_34!({
+        {
+            let linters: LArray<StatefulLinterEntry> =
+                linters(crate::lean_globals::lean::elab::command::STATEFUL_LINTERS_REF.get());
+            LArray::from_vec(linters.iter().map(|l| l.init().clone()).collect())
+        }
+    } else {
+        LArray::new()
+    })
 }
 
 /// `prevLinterStatesTask prev?`: the previous command's task, or the initial states as a finished
@@ -715,9 +746,13 @@ fn promise_result_d<T: Value>(promise: &Promise<T>, dflt: T) -> lean_types::Task
 
 /// `modify fun s => { s with codeQualityEntryTasks := s.codeQualityEntryTasks.push t }`.
 fn push_code_quality_task(m: &mut CommandM<'_>, t: lean_types::Task<LArray<CodeQualityLogEntry>>) {
-    m.state().update(|s| {
-        let tasks = s.code_quality_entry_tasks().clone().push(t);
-        s.with_code_quality_entry_tasks(tasks)
+    slean_version::if_else_ge_4_35!({
+        m.state().update(|s| {
+            let tasks = s.code_quality_entry_tasks().clone().push(t);
+            s.with_code_quality_entry_tasks(tasks)
+        });
+    } else {
+        let _ = (m, t);
     });
 }
 
@@ -820,6 +855,11 @@ fn fresh_mvar_id(m: &mut CommandM<'_>) -> R<lean_types::lean::expr::MVarId> {
 /// The linters' info hole: a fresh metavariable pushed as a hole child of the first info tree, to
 /// be filled lazily by the linters' info tree (`promise.resultD default`).
 fn add_info_hole(m: &mut CommandM<'_>, info_promise: &Promise<InfoTree>) -> R<()> {
+    slean_version::if_lt_4_34! {
+        // spec 036 FR4: `LinterInfoGroup` / lazy linter info holes arrived in v4.34.
+        let _ = (m, info_promise);
+        return Ok(());
+    }
     let hole = fresh_mvar_id(m)?;
     let lazy = promise_result_d(
         info_promise,
@@ -988,32 +1028,37 @@ pub fn run_module_linters_async(m: &mut CommandM<'_>, cmds: LArray<Syntax>) -> R
 /// info trees, snapshots and the previous states are complete; the next command's previous
 /// states are this run's (a promise, the initial states if it never resolves).
 pub fn run_stateful_linters_async(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
+    slean_version::if_lt_4_34! {
+        let _ = (m, stx);
+        return Ok(());
+    }
+    slean_version::if_ge_4_34! {
     const DESC: &str = "Lean.Elab.Command.runStatefulLintersAsync";
     let ls: LArray<StatefulLinterEntry> =
         linters(crate::lean_globals::lean::elab::command::STATEFUL_LINTERS_REF.get());
     if ls.is_empty() {
         return Ok(());
     }
-    let cq_promise: Promise<LArray<CodeQualityLogEntry>> = lean_calls::init::system::promise::new();
+    // v4.34 collects no code-quality entries (v4.35's `codeQualityEntriesPromise?`).
+    let cq_promise: Option<Promise<LArray<CodeQualityLogEntry>>> =
+        slean_version::if_else_ge_4_35!({ Some(lean_calls::init::system::promise::new()) } else { None });
+    let cq_opt = || match &cq_promise {
+        Some(p) => lean_types::Option::some(p.clone()),
+        None => lean_types::Option::none(),
+    };
     if !elab_async(m)? {
         // Blocks only when `Elab.async` is switched off in the middle of a file.
         let prev_q = m.with_state(|s| s.prev_linter_states().clone());
         let prev = prev_linter_states_task(&prev_q).get().clone();
         let post_st = without_modifying_env(m, |m| {
-            run_stateful_linters(
-                m,
-                stx.clone(),
-                prev,
-                lean_types::Option::none(),
-                lean_types::Option::some(cq_promise.clone()),
-            )
+            run_stateful_linters(m, stx.clone(), prev, lean_types::Option::none(), cq_opt())
         })?;
-        let cq_task = promise_result_d(&cq_promise, LArray::new());
         m.state().update(|s| {
-            let tasks = s.code_quality_entry_tasks().clone().push(cq_task);
             s.with_prev_linter_states(lean_types::Option::some(lean_types::Task::pure(post_st)))
-                .with_code_quality_entry_tasks(tasks)
         });
+        if let Some(p) = &cq_promise {
+            push_code_quality_task(m, promise_result_d(p, LArray::new()));
+        }
         return Ok(());
     }
     let tree = linted_tree(m, DESC);
@@ -1033,7 +1078,7 @@ pub fn run_stateful_linters_async(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
             tree.into_obj(),
             stx.into_obj(),
             info_promise.clone().into_obj(),
-            cq_promise.clone().into_obj(),
+            cq_opt().into_obj(),
             state_promise.into_obj(),
         ],
         1,
@@ -1047,7 +1092,7 @@ pub fn run_stateful_linters_async(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
                 Syntax::from_obj(caps[1].clone()),
                 p.fst().clone(),
                 lean_types::Option::some(Value::from_obj(caps[2].clone())),
-                lean_types::Option::some(Value::from_obj(caps[3].clone())),
+                Value::from_obj(caps[3].clone()),
             )
             .map_err(Value::into_obj)?;
             let _ = lean_calls::init::system::promise::resolve(
@@ -1114,8 +1159,11 @@ pub fn run_stateful_linters_async(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     );
     crate::command::log_snapshot_task(m, snapshot_task(lean_types::Option::some(cancel_tk), task))?;
     add_info_hole(m, &info_promise)?;
-    push_code_quality_task(m, promise_result_d(&cq_promise, LArray::new()));
+    if let Some(p) = &cq_promise {
+        push_code_quality_task(m, promise_result_d(p, LArray::new()));
+    }
     Ok(())
+    }
 }
 
 /// `registerStatefulLinterImpl init pre post`: a stateful linter registered (during
@@ -1126,7 +1174,15 @@ pub fn register_stateful_linter_impl(
     init: Obj,
     pre: Obj,
     post: Obj,
-) -> Result<StatefulLinter<Obj, Obj>, lean_types::init::system::io_error::Error> {
+) -> Result<
+    slean_version::if_else_ge_4_34!({ StatefulLinter<Obj, Obj> } else { StatefulLinter }),
+    lean_types::init::system::io_error::Error,
+> {
+    slean_version::if_lt_4_34! {
+        let _ = (init, pre, post);
+        return Ok(Obj::boxed(0));
+    }
+    slean_version::if_ge_4_34! {
     if !slean_data::util::importing_flag::initializing() {
         return Err(lean_calls::init::system::io_error::user_error(
             LString::new("stateful linters can only be registered during initialization"),
@@ -1190,12 +1246,48 @@ pub fn register_stateful_linter_impl(
     Ok(StatefulLinter::from_obj(
         Nat::from_u64(idx as u64).into_obj(),
     ))
+    }
 }
 
 /// The entries at their compiled signatures.
 pub mod entries {
     use super::*;
 
+    /// v4.33's `runLinters stx` (spec 036 FR4).
+    pub fn run_linters_v433(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
+        super::run_linters(
+            m,
+            stx,
+            lean_types::Option::none(),
+            lean_types::Option::none(),
+        )
+    }
+    /// v4.34's `runLinters stx promise` (no code-quality promise until v4.35; spec 036 FR4).
+    pub fn run_linters_v434(
+        m: &mut CommandM<'_>,
+        stx: Syntax,
+        info_tree_promise_q: lean_types::Option<Promise<InfoTree>>,
+    ) -> R<()> {
+        super::run_linters(m, stx, info_tree_promise_q, lean_types::Option::none())
+    }
+    /// v4.34's `runStatefulLinters stx prev promise` (spec 036 FR4).
+    pub fn run_stateful_linters_v434(
+        m: &mut CommandM<'_>,
+        stx: Syntax,
+        prev: LArray<Obj>,
+        info_tree_promise_q: lean_types::Option<Promise<InfoTree>>,
+    ) -> R<LArray<Obj>> {
+        super::run_stateful_linters(
+            m,
+            stx,
+            prev,
+            info_tree_promise_q,
+            lean_types::Option::none(),
+        )
+    }
+    pub fn run_module_linters_v434(m: &mut CommandM<'_>, cmds: LArray<Syntax>) -> R<()> {
+        super::run_module_linters(m, cmds, lean_types::Option::none())
+    }
     pub fn run_linters(
         m: &mut CommandM<'_>,
         stx: Syntax,
@@ -1241,7 +1333,10 @@ pub mod entries {
         init: Obj,
         pre: Obj,
         post: Obj,
-    ) -> Result<StatefulLinter<Obj, Obj>, lean_types::init::system::io_error::Error> {
+    ) -> Result<
+        slean_version::if_else_ge_4_34!({ StatefulLinter<Obj, Obj> } else { StatefulLinter }),
+        lean_types::init::system::io_error::Error,
+    > {
         super::register_stateful_linter_impl(init, pre, post)
     }
 }

@@ -24,7 +24,18 @@ pub fn main(args: Obj) -> Result<Obj, Obj> {
 /// `lake` on the command line `args` (the program name first): `main`'s exit code, or 1 with the
 /// `IO` error shown, as the generated C `main` returns it.
 pub fn run(args: Vec<std::ffi::CString>) -> i32 {
-    lean_obj::lean_main::run_lean_main_with_args(args, runtime_initialize_lake_main, main)
+    lean_obj::lean_main::run_lean_main_with_args(
+        args,
+        |b| {
+            // spec 036 FR4: in v4.33, `LakeMain.c` calls `lean_initialize()` before
+            // `runtime_initialize_LakeMain(1)` so `Lean`'s builtin elaborators are registered.
+            slean_version::if_lt_4_34! {
+                lean_obj::lean_main::lean_initialize(false);
+            }
+            runtime_initialize_lake_main(b)
+        },
+        main,
+    )
 }
 
 /// [`run`] with `main` in place of `Lake.cli`: Lake's modules initialized as for `lake`, then

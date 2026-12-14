@@ -691,6 +691,66 @@ fn apply_marker(m: &mut MetaM<'_>, g: &MVarId, marker: &[&str]) -> MetaResult<Op
     })
 }
 
+/// `({} : Grind.Config)` for `grindDischarger`: v4.35+ through the bv_decide frontend's builder;
+/// v4.33/v4.34's structure has neither `hom` nor `distrib` (the bv_decide frontend is left out
+/// there, spec 036).
+fn default_grind_config() -> lean_types::init::grind::config::Config {
+    slean_version::if_else_ge_4_35!({
+        crate::elab::tactic::bv_decide::default_grind_config()
+    } else {{
+        use lean_types::init::grind::config::{Config, ConfigApi as _};
+        let n = lean_obj::Nat::small;
+        Config::mk(
+            false,                      // trace
+            false,                      // markInstances
+            false,                      // lax
+            false,                      // suggestions
+            false,                      // locals
+            n(9),                       // splits
+            n(5),                       // ematch
+            n(8),                       // gen
+            n(8),                       // genLocal
+            n(1000),                    // instances
+            true,                       // matchEqs
+            true,                       // splitMatch
+            true,                       // splitIte
+            false,                      // splitIndPred
+            false,                      // splitImp
+            n(1000),                    // canonHeartbeats
+            true,                       // ext
+            false,                      // extAll
+            true,                       // etaStruct
+            true,                       // funext
+            true,                       // lookahead
+            true,                       // verbose
+            true,                       // clean
+            false,                      // qlia
+            true,                       // mbtc
+            true,                       // zetaDelta
+            true,                       // zeta
+            true,                       // ring
+            n(100_000),                 // ringSteps
+            n(1024),                    // ringMaxDegree
+            true,                       // linarith
+            true,                       // lia
+            n(10_000),                  // liaSteps
+            true,                       // ac
+            n(1000),                    // acSteps
+            n(1_048_576),               // exp
+            true,                       // abstractProof
+            true,                       // inj
+            true,                       // order
+            n(10),                      // min
+            n(50),                      // detailed
+            true,                       // useSorry
+            false,                      // revert
+            true,                       // funCC
+            true,                       // reducible
+            lean_types::Option::none(), // maxSuggestions
+        )
+    }})
+}
+
 /// `grindDischarger mvarId`: `grind` on the goal wrapped in `Grind.Marker` (so suggestions show
 /// `(by grind)`): `some []` when it closes it, `none` otherwise, also on an error (`try … catch _`,
 /// which lets interrupts and runtime exceptions through).
@@ -703,10 +763,7 @@ pub fn grind_discharger(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<Optio
                 return Ok(None);
             };
             use lean_calls::lean::meta::tactic::grind::main as grind;
-            let params = grind::mk_default_params(
-                m,
-                crate::elab::tactic::bv_decide::default_grind_config(),
-            )?;
+            let params = grind::mk_default_params(m, default_grind_config())?;
             let r = grind::grind_main(m, subgoal, params)?;
             Ok(if grind::has_failed(&r) {
                 None

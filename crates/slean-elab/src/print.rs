@@ -664,6 +664,20 @@ fn nat_msg(n: &Nat) -> MessageData {
 /// `printRecursor sigOnly recInfo` (private): the recursor's signature and, unless `sigOnly`, its
 /// argument layout and reduction rules.
 pub fn print_recursor(m: &mut CommandM<'_>, sig_only: bool, rec_info: &RecursorVal) -> R<()> {
+    slean_version::if_lt_4_35! {
+        // spec 036 FR4: `<= v4.34` printed recursors without `positionsString` / `major premise
+        // position:`; delegate to the version's own compiled `printRecursor` (held in
+        // `ports-compat.txt`).
+        let _ = sig_only;
+        lean_obj::import! {
+            fn print_recursor_orig(
+                m: &mut CommandM<'_>,
+                rec_info: RecursorVal,
+            ) -> Result<Obj, Exception> =
+                "l___private_Lean_Elab_Print_0__Lean_Elab_Command_printRecursor"(rec_info, m..2);
+        }
+        return print_recursor_orig(m, rec_info.clone()).map(|_| ());
+    }
     use lean_types::lean::declaration::{ConstantValApi as _, RecursorValApi as _};
     let cv = rec_info.to_constant_val();
     let rec_name = cv.name().clone();
@@ -982,6 +996,11 @@ pub mod entries {
         is_unsafe: bool,
     ) -> R<()> {
         super::print_induct(m, &id, &level_params, &num_params, &ty, ctors, is_unsafe)
+    }
+    /// `<= v4.34` trampoline for `printRecursor` (before `sigOnly` was added in v4.35; spec 036 FR4).
+    #[allow(dead_code)]
+    pub fn print_recursor_v434(m: &mut CommandM<'_>, rec_info: RecursorVal) -> R<()> {
+        super::print_recursor(m, false, &rec_info)
     }
     pub fn print_recursor(m: &mut CommandM<'_>, sig_only: bool, rec_info: RecursorVal) -> R<()> {
         super::print_recursor(m, sig_only, &rec_info)

@@ -503,19 +503,35 @@ pub(crate) fn empty_mctx() -> lean_types::lean::metavar_context::MetavarContext 
             )
         }
     } else {
-        MetavarContext::mk(
-            zero(),
-            zero(),
-            zero(),
-            zero(),
-            PersistentHashMapExt::empty(),
-            PersistentHashMapExt::empty(),
-            PersistentHashMapExt::empty(),
-            PersistentHashMapExt::empty(),
-            PersistentHashMapExt::empty(),
-            PersistentHashMapExt::empty(),
-            PersistentHashMapExt::empty(),
-        )
+        // `instanceTypedMVars` arrived in v4.35 (Lean/MetavarContext.lean)
+        slean_version::if_else_ge_4_35!({
+            MetavarContext::mk(
+                zero(),
+                zero(),
+                zero(),
+                zero(),
+                PersistentHashMapExt::empty(),
+                PersistentHashMapExt::empty(),
+                PersistentHashMapExt::empty(),
+                PersistentHashMapExt::empty(),
+                PersistentHashMapExt::empty(),
+                PersistentHashMapExt::empty(),
+                PersistentHashMapExt::empty(),
+            )
+        } else {
+            MetavarContext::mk(
+                zero(),
+                zero(),
+                zero(),
+                zero(),
+                PersistentHashMapExt::empty(),
+                PersistentHashMapExt::empty(),
+                PersistentHashMapExt::empty(),
+                PersistentHashMapExt::empty(),
+                PersistentHashMapExt::empty(),
+                PersistentHashMapExt::empty(),
+            )
+        })
     })
 }
 

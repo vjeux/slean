@@ -14,6 +14,8 @@ slean-lake = { path = "../slean-lake" }
 lean-obj = { path = "../lean-obj" }
 serde_json = { version = "1", features = ["preserve_order"] }
 slean-build = { path = "../slean-build" }
+# The Lean version (`LEAN_MINOR`, `if_ge_4_35!`): Lake is Lean's compiled code on v4.33 and v4.34.
+slean-version = { path = "../slean-version" }
 slean-frontend = { path = "../slean-frontend" }
 slean-leanexport = { path = "../slean-leanexport" }
 slean-leanobj = { path = "../slean-leanobj" }

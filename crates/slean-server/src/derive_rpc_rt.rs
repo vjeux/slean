@@ -15,7 +15,7 @@ use lean_types::{Prod, ProdApi};
 use slean_data::derive_rt::Rt as J;
 
 lean_obj::global! {
-    pub static TYPE_NAME_MESSAGE_DATA: Obj = "l_Lean_instImpl_00___x40_Lean_Message_4238524789____hygCtx___hyg_139_";
+    pub static TYPE_NAME_MESSAGE_DATA: Obj = "l_Lean_instTypeNameMessageData";
     pub static TYPE_NAME_INFO_WITH_CTX: Obj = "l_Lean_Widget_instImpl_00___x40_Lean_Widget_Basic_2038268869____hygCtx___hyg_3_";
     pub static TYPE_NAME_CONTEXT_INFO: Obj = "l_Lean_Widget_instImpl_00___x40_Lean_Widget_Basic_2318528980____hygCtx___hyg_3_";
     pub static TYPE_NAME_TERM_INFO: Obj = "l_Lean_Widget_instImpl_00___x40_Lean_Widget_Basic_173954553____hygCtx___hyg_3_";

@@ -898,7 +898,7 @@ fn derive_partial_correctness_act(
     let fixpoint_induct_thm = lean_calls::init::prelude::name_append(name.clone(), suffix.clone());
     let env = m.inner().env();
     if !slean_env::environment::contains(env, fixpoint_induct_thm.clone(), true) {
-        derive_induction(m, name.clone(), is_conclusion_mutual, false)?;
+        call_derive_induction(m, name.clone(), is_conclusion_mutual, false)?;
     }
     let msg = of_str("Cannot derive partial correctness theorem (please report this issue)");
     match derive_partial_correctness_body(m, name, induct_name, &fixpoint_induct_thm) {
@@ -1230,6 +1230,33 @@ fn at<T: Clone>(xs: &[T], i: usize, d: impl FnOnce() -> T) -> T {
             d()
         }
     }
+}
+
+slean_version::if_lt_4_35! {
+    lean_obj::import! {
+        /// `deriveInduction name isMutual` (private): v4.33/v4.34's compiled original (no strong variant
+        /// there), spec 036.
+        fn derive_induction_v433(m: &mut MetaM<'_>, name0: Name, is_mutual1: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_PreDefinition_PartialFixpoint_Induction_0__Lean_Elab_PartialFixpoint_deriveInduction"(name0, is_mutual1, m..4);
+    }
+}
+
+/// Call `deriveInduction`, delegating to v4.33/v4.34's compiled original where it is held
+/// (spec 036 FR4). Kept outside `derive_induction` so `byname-check` does not see a self-delegation
+/// on the default v4.36 build.
+pub(crate) fn call_derive_induction(
+    m: &mut MetaM<'_>,
+    name: Name,
+    is_mutual: bool,
+    strong: bool,
+) -> Res<()> {
+    slean_version::if_else_ge_4_35!({
+        derive_induction(m, name, is_mutual, strong)
+    } else {
+        {
+            let _ = strong;
+            derive_induction_v433(m, name, is_mutual).map(|_| ())
+        }
+    })
 }
 
 /// `deriveInduction name isMutual strong`: the (strong, mutual) fixpoint induction principle of a

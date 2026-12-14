@@ -680,7 +680,10 @@ pub fn set_ctor_layout(m: &mut CoreM<'_>, ctor_name: Name) -> Res<()> {
         return Ok(());
     }
     let layout = set_ctor_layout_fill_cache(m, &ctor_name)?;
-    set_ctor_layout_check_ctor_layout(m, &layout)?;
+    // v4.35 on: the layout is checked against the runtime's limits.
+    slean_version::if_ge_4_35! {
+        set_ctor_layout_check_ctor_layout(m, &layout)?;
+    }
     m.modify_env(|env| {
         slean_env::env_extension::map_insert(
             ctor_layout_ext().clone(),
@@ -693,8 +696,9 @@ pub fn set_ctor_layout(m: &mut CoreM<'_>, ctor_name: Name) -> Res<()> {
     Ok(())
 }
 
+slean_version::if_ge_4_35! {
 /// `setCtorLayout.checkCtorLayout layout`: `layout.ctorInfo.checkValid` (the runtime's tag, object
-/// and scalar limits).
+/// and scalar limits; v4.35 on).
 pub fn set_ctor_layout_check_ctor_layout(m: &mut CoreM<'_>, layout: &CtorLayout) -> Res<()> {
     use lean_types::lean::compiler::lcnf::to_impure_type::CtorLayoutApi as _;
     lean_obj::import! {
@@ -702,6 +706,7 @@ pub fn set_ctor_layout_check_ctor_layout(m: &mut CoreM<'_>, layout: &CtorLayout)
             "l_Lean_Compiler_LCNF_CtorInfo_checkValid"(info, m..2);
     }
     ctor_info_check_valid(m, layout.ctor_info().clone()).map(drop)
+}
 }
 
 /// `setCtorLayout.fillCache`: the layout of constructor `ctorName` from its fields' impure types

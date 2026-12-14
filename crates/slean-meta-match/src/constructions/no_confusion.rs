@@ -917,14 +917,29 @@ fn mk_no_confusion_enum_no_confusion(m: &mut MetaM<'_>, enum_name: &Name) -> R<(
                                         mk_lambda_fvars(m, std::slice::from_ref(&pp), pp.clone())
                                     })?
                                 } else {
-                                    let args = LArray::from_vec(vec![
-                                        lean_types::Option::none(),
-                                        lean_types::Option::some(ctor_idx.clone()),
-                                        lean_types::Option::some(p.clone()),
-                                        lean_types::Option::some(x.clone()),
-                                        lean_types::Option::some(y.clone()),
-                                        lean_types::Option::some(h.clone()),
-                                    ]);
+                                    let args = slean_version::if_else_ge_4_35!({
+                                        LArray::from_vec(vec![
+                                            lean_types::Option::none(),
+                                            lean_types::Option::some(ctor_idx.clone()),
+                                            lean_types::Option::some(p.clone()),
+                                            lean_types::Option::some(x.clone()),
+                                            lean_types::Option::some(y.clone()),
+                                            lean_types::Option::some(h.clone()),
+                                        ])
+                                    } else {
+                                        // spec 036 FR4: in <= v4.34, `noConfusionEnum` took 3
+                                        // implicit arguments before `ctorIdx`.
+                                        LArray::from_vec(vec![
+                                            lean_types::Option::none(),
+                                            lean_types::Option::none(),
+                                            lean_types::Option::none(),
+                                            lean_types::Option::some(ctor_idx.clone()),
+                                            lean_types::Option::some(p.clone()),
+                                            lean_types::Option::some(x.clone()),
+                                            lean_types::Option::some(y.clone()),
+                                            lean_types::Option::some(h.clone()),
+                                        ])
+                                    });
                                     slean_meta::app_builder::exports::mk_app_opt_m(
                                         m,
                                         NO_CONFUSION_ENUM.get().clone(),

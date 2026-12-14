@@ -23,6 +23,10 @@ use std::time::Duration;
 pub const URL: &str = "https://github.com/leanprover/lean4";
 /// Tag `v4.36.0`.
 pub const REV: &str = "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9";
+/// Tag `v4.33.1` (spec 036 FR5 Layer 3 Milestone 3).
+pub const REV_4_33: &str = "819816b2e0a3bf405af45ae5c7af2491d8f5bee6";
+/// Tag `v4.34.1` (spec 036 FR5 Layer 3 Milestone 3).
+pub const REV_4_34: &str = "5045d0056413266e57c625dcd7c365b10e377c52";
 /// Tag `v4.35.0` (spec 036 FR5 Layer 3 Milestone 1).
 pub const REV_4_35: &str = "eb6cafb7290e8bd5f2937522d8d804f58f02bafc";
 /// Tag `v4.37.0-rc2`, the v4.37 release slean targets until v4.37.0 (spec 036 FR5 Layer 3
@@ -61,6 +65,18 @@ const DIRS_OF_DIRS: &[(&str, &[&str])] = &[
 const DIRS: &[&str] = &["doc/examples/compiler"];
 
 pub struct LeanTests;
+
+/// Lean v4.33.1's upstream test suite (spec 036 FR5 Layer 3 Milestone 3).
+pub struct LeanTestsV4_33;
+
+/// Every 15th test of Lean v4.33.1's upstream test suite.
+pub struct LeanTestsSmokeV4_33;
+
+/// Lean v4.34.1's upstream test suite (spec 036 FR5 Layer 3 Milestone 3).
+pub struct LeanTestsV4_34;
+
+/// Every 15th test of Lean v4.34.1's upstream test suite.
+pub struct LeanTestsSmokeV4_34;
 
 /// Lean v4.35.0's upstream test suite (spec 036 FR5 Layer 3 Milestone 1).
 pub struct LeanTestsV4_35;
@@ -119,6 +135,62 @@ impl Corpus for LeanTestsSmoke {
 
     fn prepare(&self, ctx: &Ctx, opts: &Options) -> Result<Prepared, String> {
         prepare_smoke(&LeanTests, ctx, opts)
+    }
+}
+
+impl Corpus for LeanTestsSmokeV4_33 {
+    fn name(&self) -> &'static str {
+        "lean-tests-smoke-4.33"
+    }
+
+    fn description(&self) -> &'static str {
+        "every 15th test of Lean v4.33.1's test suite (spec 036 FR5 Layer 3)"
+    }
+
+    fn prepare(&self, ctx: &Ctx, opts: &Options) -> Result<Prepared, String> {
+        prepare_smoke(&LeanTestsV4_33, ctx, opts)
+    }
+}
+
+impl Corpus for LeanTestsV4_33 {
+    fn name(&self) -> &'static str {
+        "lean-tests-4.33"
+    }
+
+    fn description(&self) -> &'static str {
+        "Lean v4.33.1's own test suite, run by its own scripts (spec 036 FR5 Layer 3)"
+    }
+
+    fn prepare(&self, ctx: &Ctx, opts: &Options) -> Result<Prepared, String> {
+        prepare_rev(ctx, opts, "lean4-4.33", REV_4_33)
+    }
+}
+
+impl Corpus for LeanTestsSmokeV4_34 {
+    fn name(&self) -> &'static str {
+        "lean-tests-smoke-4.34"
+    }
+
+    fn description(&self) -> &'static str {
+        "every 15th test of Lean v4.34.1's test suite (spec 036 FR5 Layer 3)"
+    }
+
+    fn prepare(&self, ctx: &Ctx, opts: &Options) -> Result<Prepared, String> {
+        prepare_smoke(&LeanTestsV4_34, ctx, opts)
+    }
+}
+
+impl Corpus for LeanTestsV4_34 {
+    fn name(&self) -> &'static str {
+        "lean-tests-4.34"
+    }
+
+    fn description(&self) -> &'static str {
+        "Lean v4.34.1's own test suite, run by its own scripts (spec 036 FR5 Layer 3)"
+    }
+
+    fn prepare(&self, ctx: &Ctx, opts: &Options) -> Result<Prepared, String> {
+        prepare_rev(ctx, opts, "lean4-4.34", REV_4_34)
     }
 }
 

@@ -361,14 +361,13 @@ pub fn mk_has_type_lam_0(
     trailing: &lean_obj::Obj,
 ) -> MetaResult<lean_obj::Obj> {
     use lean_obj::Value as _;
-    let config = lean_types::lean::meta::basic::Config::from_obj(config);
     let given = Expr::from_obj(given);
     let expected = Expr::from_obj(expected);
     let trailing: Option<slean_core::rt::message::MessageData> =
         lean_types::Option::<slean_core::rt::message::MessageData>::cast_ref(trailing)
             .get()
             .cloned();
-    crate::imports::with_config(m, config, |m| {
+    let body = |m: &mut MetaM<'_>| -> MetaResult<lean_obj::Obj> {
         let (g0, e0, tr0) = (given.clone(), expected.clone(), trailing.clone());
         let msg = lean_obj::except::try_catch(
             m,
@@ -412,6 +411,19 @@ pub fn mk_has_type_lam_0(
         )?;
         let note = mk_unfold_axioms_note(m, &given, &expected)?;
         Ok(compose(msg, note).into_obj())
+    };
+    slean_version::if_else_ge_4_36!({
+        {
+            let config = lean_types::lean::meta::basic::Config::from_obj(config);
+            crate::imports::with_config(m, config, body)
+        }
+    } else {
+        {
+            // In <= v4.35, `mkHasTypeButIsExpectedMsg` did not snapshot `getConfig`; `config` is
+            // a placeholder `Obj::boxed(0)` (spec 036 FR4).
+            let _ = config;
+            body(m)
+        }
     })
 }
 
@@ -426,43 +438,32 @@ pub fn mk_has_type_but_is_expected_msg(
     trailing_exprs: &lean_obj::LArray<Expr>,
 ) -> MetaResult<slean_core::rt::message::MessageData> {
     use lean_obj::Value as _;
+    lean_obj::import! {
+        pap fn lam_0(
+            config: lean_obj::Obj,
+            given: Expr,
+            expected: Expr,
+            trailing: lean_types::Option<slean_core::rt::message::MessageData>,
+        ) -> lean_obj::closure::Closure =
+            "l_Lean_Meta_mkHasTypeButIsExpectedMsg___redArg___lam__0___boxed" / 9;
+    }
     let mut es = lean_obj::LArray::new()
         .push(given.clone())
         .push(expected.clone());
     for x in trailing_exprs.iter() {
         es = es.push(x.clone());
     }
-    let f = slean_version::if_else_ge_4_36!({
-        {
-            lean_obj::import! {
-                pap fn lam_0(
-                    config: lean_types::lean::meta::basic::Config,
-                    given: Expr,
-                    expected: Expr,
-                    trailing: lean_types::Option<slean_core::rt::message::MessageData>,
-                ) -> lean_obj::closure::Closure =
-                    "l_Lean_Meta_mkHasTypeButIsExpectedMsg___redArg___lam__0___boxed" / 9;
-            }
-            let config = m.config_ref().clone();
-            lam_0(config, given, expected, trailing).into_obj()
-        }
+    let config = slean_version::if_else_ge_4_36!({
+        m.config_ref().clone().into_obj()
     } else {
         {
-            // In <= v4.35, `mkHasTypeButIsExpectedMsg` did not read `getConfig` (and its
-            // `___redArg` omits `Meta.Context`, passing void `Obj::boxed(0)`): invoke the 8-arg
-            // `___lam__0` without touching `m` (spec 036 FR4).
+            // In <= v4.35, `mkHasTypeButIsExpectedMsg___redArg` omits `Meta.Context` (passing
+            // void `Obj::boxed(0)`), so do not read `m.config_ref()` (spec 036 FR4).
             let _ = m;
-            lean_obj::import! {
-                pap fn lam_0(
-                    given: Expr,
-                    expected: Expr,
-                    trailing: lean_types::Option<slean_core::rt::message::MessageData>,
-                ) -> lean_obj::closure::Closure =
-                    "l_Lean_Meta_mkHasTypeButIsExpectedMsg___redArg___lam__0___boxed" / 8;
-            }
-            lam_0(given, expected, trailing).into_obj()
+            lean_obj::Obj::boxed(0)
         }
     });
+    let f = lam_0(config, given, expected, trailing).into_obj();
     Ok(crate::basic_misc::message_data_of_lazy_m(f, es))
 }
 

@@ -466,7 +466,6 @@ pub mod handler {
         M_SEMI_0 = "failed to set `[semireducible]` for `";
         M_SEMI_ALREADY = "` because it already is `[semireducible]`";
         M_LRED_0 = "failed to set `[local reducible]` for `";
-        M_LRED_1 = "`, recall that `[reducible]` affects the term indexing data structures used by `simp` and type class resolution";
         M_LIRRED_0 = "failed to set `[local irreducible]`, `";
         M_IS_CURRENTLY = "` is currently `";
         M_LIRRED_1 = "`, `[semireducible]`, `[implicit_reducible]` nor `[instance_reducible]` expected";
@@ -476,6 +475,16 @@ pub mod handler {
         M_LINST_1 = "`, `[semireducible]` expected";
         M_LSEMI_0 = "failed to set `[local semireducible]`, `";
         M_LSEMI_1 = "`, `[irreducible]` expected";
+    }
+    slean_version::if_ge_4_34! {
+        msgs! {
+            M_LRED_1 = "`, recall that `[reducible]` affects the term indexing data structures used by `simp` and type class resolution";
+        }
+    }
+    slean_version::if_lt_4_34! {
+        msgs! {
+            M_LRED_1 = "`, recall that `[reducible]` affects the term indexing datastructures used by `simp` and type class resolution";
+        }
     }
     /// `.note "Use `set_option allowUnsafeReducibility true` to override …"`.
     static SUFFIX: LeanLazy<MessageData> = LeanLazy::new(|| {

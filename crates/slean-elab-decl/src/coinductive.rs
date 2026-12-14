@@ -933,19 +933,33 @@ fn mk_coinductive_pre_def(
     } else {
         lean_types::lean::elab::pre_definition::termination_hint::PartialFixpointType::InductiveFixpoint
     };
-    let termination = TerminationHints::mk(
+    let partial_fixpoint = LOption::some(PartialFixpoint::mk(
         r.clone(),
-        LOption::none(),
-        LOption::none(),
-        LOption::some(PartialFixpoint::mk(
+        // v4.34's `elabCoinductive` has `term? := .none` (Lean/Elab/Coinductive.lean)
+        slean_version::if_else_ge_4_35!({ d.monotonicity_q().clone() } else { LOption::none() }),
+        fixpoint_type,
+    ));
+    // `warnIfRedundant` arrived in v4.35 (Lean/Elab/PreDefinition/TerminationHint.lean)
+    let termination = slean_version::if_else_ge_4_35!({
+        TerminationHints::mk(
             r.clone(),
-            d.monotonicity_q().clone(),
-            fixpoint_type,
-        )),
-        LOption::none(),
-        nat(0),
-        true,
-    );
+            LOption::none(),
+            LOption::none(),
+            partial_fixpoint,
+            LOption::none(),
+            nat(0),
+            true,
+        )
+    } else {
+        TerminationHints::mk(
+            r.clone(),
+            LOption::none(),
+            LOption::none(),
+            partial_fixpoint,
+            LOption::none(),
+            nat(0),
+        )
+    });
     PreDefinition::mk(
         r.clone(),
         lean_types::lean::elab::def_view::DefKind::Def,

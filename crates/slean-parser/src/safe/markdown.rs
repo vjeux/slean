@@ -595,7 +595,7 @@ pub mod render {
         use lean_containers::{HashSetExt as _, PersistentHashMapExt as _};
         use lean_types::lean::core_m::{Cache, Cold, DeclNameGenerator};
         use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
-        let cold = Cold::mk(
+        let cold = lean_types::compat::core_cold_mk(
             LString::new("<docstring>"),
             slean_data::lean_globals::lean::data::position::INST_INHABITED_FILE_MAP
                 .get()

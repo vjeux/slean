@@ -250,11 +250,18 @@ pub fn register_parametric_attribute_ext<T: Value>(
             log_writes,
         )
     } else {
-        lean_calls::lean::attributes::register_parametric_attribute_ext( // lean-calls: spec 036 FR4 (multi-version compat)
-            r#ref,
-            preserve_order,
-            filter_export,
-        )
+        slean_version::if_else_ge_4_35!({
+            lean_calls::lean::attributes::register_parametric_attribute_ext( // lean-calls: spec 036 FR4 (multi-version compat)
+                r#ref,
+                preserve_order,
+                filter_export,
+            )
+        } else {
+            {
+                let _ = (r#ref, preserve_order, filter_export);
+                unreachable!("use slean_env::attributes::register_parametric_attribute_ext on <= v4.34")
+            }
+        })
     })
 }
 

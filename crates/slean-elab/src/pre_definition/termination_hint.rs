@@ -61,7 +61,12 @@ pub fn termination_hints_ensure_none(
         DecreasingByApi as _, PartialFixpointApi as _, TerminationByApi as _,
     };
     use lean_types::lean::message::{MessageData, MessageDataApi};
-    if !hints.warn_if_redundant() {
+    let warn_redundant = slean_version::if_else_ge_4_35!({
+        hints.warn_if_redundant()
+    } else {
+        true
+    });
+    if !warn_redundant {
         return Ok(());
     }
     let msg = |what: &str| {
@@ -161,7 +166,7 @@ fn elab_termination_hints_core(
     };
     let tsyntax = |s: Syntax| lean_types::init::prelude::TSyntax::from_obj(s.into_obj());
     if matches!(stx.view(), SyntaxView::Missing) {
-        return Ok(TerminationHints::mk(
+        return Ok(mk_termination_hints(
             stx,
             LOption::none(),
             LOption::none(),
@@ -336,7 +341,7 @@ fn elab_termination_hints_core(
             }
         }
     };
-    Ok(TerminationHints::mk(
+    Ok(mk_termination_hints(
         stx,
         termination_by_q_q,
         termination_by_q,
@@ -386,11 +391,50 @@ pub fn elab_termination_hints_generic(
     }
 }
 
+/// Version-neutral `TerminationHints.mk` (`warnIfRedundant` arrived in v4.35; spec 036 FR4).
+fn mk_termination_hints(
+    r#ref: lean_types::init::prelude::Syntax,
+    termination_by_q_q: lean_types::Option<lean_types::init::prelude::Syntax>,
+    termination_by_q: lean_types::Option<
+        lean_types::lean::elab::pre_definition::termination_hint::TerminationBy,
+    >,
+    partial_fixpoint_q: lean_types::Option<
+        lean_types::lean::elab::pre_definition::termination_hint::PartialFixpoint,
+    >,
+    decreasing_by_q: lean_types::Option<
+        lean_types::lean::elab::pre_definition::termination_hint::DecreasingBy,
+    >,
+    extra_params: Nat,
+    warn_if_redundant: bool,
+) -> TerminationHints {
+    use lean_types::lean::elab::pre_definition::termination_hint::TerminationHintsApi;
+    let _ = warn_if_redundant;
+    slean_version::if_else_ge_4_35!({
+        TerminationHints::mk(
+            r#ref,
+            termination_by_q_q,
+            termination_by_q,
+            partial_fixpoint_q,
+            decreasing_by_q,
+            extra_params,
+            warn_if_redundant,
+        )
+    } else {
+        TerminationHints::mk(
+            r#ref,
+            termination_by_q_q,
+            termination_by_q,
+            partial_fixpoint_q,
+            decreasing_by_q,
+            extra_params,
+        )
+    })
+}
+
 /// `TerminationHints.none`: no hints (`Inhabited`'s default as well).
 pub fn termination_hints_none() -> TerminationHints {
     use lean_types::init::prelude::{Syntax, SyntaxApi};
-    use lean_types::lean::elab::pre_definition::termination_hint::TerminationHintsApi;
-    TerminationHints::mk(
+    mk_termination_hints(
         Syntax::missing(),
         lean_types::Option::none(),
         lean_types::Option::none(),

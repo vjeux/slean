@@ -155,6 +155,8 @@ pub fn eqn_info_ext_export(env: Obj, s: Obj) -> Obj {
     .into_obj()
 }
 
+// spec 036 FR4: every slean-sym port is held on <= v4.35, and these imports name v4.36's hygiene hashes.
+slean_version::if_ge_4_36! {
 /// `public builtin_initialize eqnInfoExt : MapDeclarationExtension EqnInfo ← mkMapDeclarationExtension
 /// (logWrites := true) (exportEntriesFn := …)`, its `asyncMode` the default `.async .mainEnv`.
 fn eqn_info_ext(name: &[&str], export: lean_obj::closure::Closure) -> Result<Obj, IoError> {
@@ -194,6 +196,7 @@ lean_obj::import! {
     pap fn wf_eqn_info_export() -> lean_obj::closure::Closure = "l___private_Lean_Elab_PreDefinition_WF_Eqns_0__Lean_Elab_WF_initFn___lam__1_00___x40_Lean_Elab_PreDefinition_WF_Eqns_2576816323____hygCtx___hyg_2_" / 2;
     pap fn structural_eqn_info_export() -> lean_obj::closure::Closure = "l___private_Lean_Elab_PreDefinition_Structural_Eqns_0__Lean_Elab_Structural_initFn___lam__1_00___x40_Lean_Elab_PreDefinition_Structural_Eqns_2576816323____hygCtx___hyg_2_" / 2;
     pap fn partial_fixpoint_eqn_info_export() -> lean_obj::closure::Closure = "l___private_Lean_Elab_PreDefinition_PartialFixpoint_Eqns_0__Lean_Elab_PartialFixpoint_initFn___lam__1_00___x40_Lean_Elab_PreDefinition_PartialFixpoint_Eqns_2576816323____hygCtx___hyg_2_" / 2;
+}
 }
 
 /// `registerReservedNamePredicate p; registerReservedNameAction act` with both closures over
@@ -247,7 +250,7 @@ pub fn partial_fixpoint_induct_action(
     let is_mutual = s.ends_with("mutual_induct") || s.ends_with("mutual_fixpoint_induct");
     let strong = s.starts_with("strong_");
     let p = pre.clone();
-    slean_meta::startup::run_meta(m, |mm| ind::derive_induction(mm, p, is_mutual, strong))?;
+    slean_meta::startup::run_meta(m, |mm| ind::call_derive_induction(mm, p, is_mutual, strong))?;
     Ok(Obj::boxed(1))
 }
 

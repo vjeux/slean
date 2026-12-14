@@ -77,7 +77,6 @@ lean_obj::import! {
     pub pap fn with_antiquot_suffix_splice_lam_0_pap(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_withAntiquotSuffixSplice___lam__0" / 5;
     pub pap fn with_cache_fn_pap(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_withCacheFn" / 4;
     pub pap fn with_forbidden_lam_0_pap(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_withForbidden___lam__0" / 2;
-    pub pap fn with_forbiddens_red_arg_lam_0_pap(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_withForbiddens___redArg___lam__0" / 2;
     pub pap fn with_position_after_linebreak_lam_0_pap(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_withPositionAfterLinebreak___lam__0___boxed" / 3;
     pub pap fn with_position_after_linebreak_lam_1_pap(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_withPositionAfterLinebreak___lam__1" / 3;
     pub pap fn with_position_lam_0_pap(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_withPosition___lam__0___boxed" / 2;
@@ -103,6 +102,22 @@ lean_obj::import! {
     pub pap fn check_no_immediate_colon_lam_0_pap() -> lean_obj::closure::Closure = "l_Lean_Parser_checkNoImmediateColon___lam__0___boxed" / 2;
     pub pap fn push_none_lam_0_pap() -> lean_obj::closure::Closure = "l_Lean_Parser_pushNone___lam__0___boxed" / 2;
     pub pap fn skip_lam_0_pap() -> lean_obj::closure::Closure = "l_Lean_Parser_skip___lam__0___boxed" / 2;
+}
+
+slean_version::if_ge_4_34! {
+    lean_obj::import! {
+        pub pap fn with_forbiddens_red_arg_lam_0_pap(a0: lean_obj::Obj) -> lean_obj::closure::Closure =
+            "l_Lean_Parser_withForbiddens___redArg___lam__0" / 2;
+    }
+}
+slean_version::if_lt_4_34! {
+    /// spec 036 FR4: `withForbiddens` was introduced in v4.34; build the closure directly in safe
+    /// Rust on v4.33.
+    pub fn with_forbiddens_red_arg_lam_0_pap(a0: lean_obj::Obj) -> lean_obj::closure::Closure {
+        lean_obj::closure::Closure::from_fn_with(vec![a0], 1, |c, args| {
+            crate::safe::lams::with_forbiddens_lam_0(c[0].clone(), args[0].clone())
+        })
+    }
 }
 
 lean_obj::import! {

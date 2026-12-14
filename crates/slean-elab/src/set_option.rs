@@ -246,7 +246,9 @@ pub fn check_deprecated_option<M: SetOptionM>(
     let Some(dep) = decl.deprecation_q().get() else {
         return Ok(());
     };
-    let extra_msg = match (dep.text_q().get(), dep.new_name_q().get()) {
+    let new_name: Option<&Name> =
+        slean_version::if_else_ge_4_34!({ dep.new_name_q().get() } else { None });
+    let extra_msg = match (dep.text_q().get(), new_name) {
         (Some(text), _) => m!(
             ": ",
             slean_data::vocab::message_format::string_to_message_data_port(text.clone())

@@ -11,19 +11,20 @@ slean_version::if_lt_4_36! {
     use lean_types::init::prelude::{Name, NameApi as _, SourceInfo, SourceInfoApi as _, Syntax, SyntaxApi as _};
     use lean_types::lean::expr::{Expr, MVarId};
     use lean_types::lean::message::MessageData;
-    use lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp;
-    use lean_types::lean::meta::tactic::bv_decide::tactic_context::TacticContext;
-    use lean_types::monad::{MetaM, SymM, TacticM};
+    use lean_types::monad::{MetaM, TacticM};
     use slean_meta::imports::MetaResult;
 
-    pub fn bv_check(
-        s: &mut SymM<'_>,
-        goal: MVarId,
-        hypotheses: LArray<Hyp>,
-        ctx: TacticContext,
-    ) -> TacticResult<()> {
-        crate::init_ports();
-        crate::elab::tactic::bv_decide::bv_check_sym(s, goal, hypotheses, ctx)
+    // v4.35's bvCheck (BVDecide on SymM); v4.33/v4.34 hold the bv_decide frontend.
+    slean_version::if_ge_4_35! {
+        pub fn bv_check(
+            s: &mut lean_types::monad::SymM<'_>,
+            goal: MVarId,
+            hypotheses: LArray<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp>,
+            ctx: lean_types::lean::meta::tactic::bv_decide::tactic_context::TacticContext,
+        ) -> TacticResult<()> {
+            crate::init_ports();
+            crate::elab::tactic::bv_decide::bv_check_sym(s, goal, hypotheses, ctx)
+        }
     }
 
     pub fn eval_choice_aux(

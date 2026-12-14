@@ -1285,7 +1285,7 @@ pub fn init_fn_method_specs_attr()
         false,
         filter.clone(),
     );
-    let ext = slean_core::rt::compat::register_parametric_attribute_ext::<lean_obj::Obj>(
+    let ext = slean_env::attributes::register_parametric_attribute_ext(
         lean_obj::Shared::new(r).into_inner(),
         false,
         lean_obj::Shared::new(filter).into_inner(),

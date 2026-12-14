@@ -12,16 +12,30 @@ use slean_meta::basic::TransparencyMode;
 slean_core::static_name! {
     N_ITE = "ite";
     N_DITE = "dite";
-    N_ITE_EQ_LEFT = "ite_eq_left_of_eq_true";
-    N_ITE_EQ_RIGHT = "ite_eq_right_of_eq_false";
-    N_DITE_EQ_LEFT = "dite_eq_left_of_eq_true";
-    N_DITE_EQ_RIGHT = "dite_eq_right_of_eq_false";
     N_OF_EQ_TRUE = "of_eq_true";
     N_OF_EQ_FALSE = "of_eq_false";
     N_DECIDABLE = "Decidable";
     N_EQ = "Eq";
     N_NOT = "Not";
     N_H = "h";
+}
+// spec 036 FR4: `ite_cond_eq_{true,false}` / `dite_cond_eq_{true,false}` were renamed to
+// `ite_eq_{left_of_eq_true,right_of_eq_false}` in v4.34.
+slean_version::if_ge_4_34! {
+    slean_core::static_name! {
+        N_ITE_EQ_LEFT = "ite_eq_left_of_eq_true";
+        N_ITE_EQ_RIGHT = "ite_eq_right_of_eq_false";
+        N_DITE_EQ_LEFT = "dite_eq_left_of_eq_true";
+        N_DITE_EQ_RIGHT = "dite_eq_right_of_eq_false";
+    }
+}
+slean_version::if_lt_4_34! {
+    slean_core::static_name! {
+        N_ITE_EQ_LEFT = "ite_cond_eq_true";
+        N_ITE_EQ_RIGHT = "ite_cond_eq_false";
+        N_DITE_EQ_LEFT = "dite_cond_eq_true";
+        N_DITE_EQ_RIGHT = "dite_cond_eq_false";
+    }
 }
 
 fn is_true(e: &Expr) -> bool {

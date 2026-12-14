@@ -1664,13 +1664,29 @@ pub fn check_deprecated_core(
     allow_suggestion: bool,
 ) -> TermResult<()> {
     if m.ctx().check_deprecated() {
-        lean_calls::lean::linter::deprecated::check_deprecated(
-            m.inner_mut(),
-            const_name,
-            allow_suggestion,
-        )?;
+        slean_version::if_else_ge_4_35!({
+            lean_calls::lean::linter::deprecated::check_deprecated(
+                m.inner_mut(),
+                const_name,
+                allow_suggestion,
+            )?;
+        } else {
+            {
+                let _ = allow_suggestion;
+                lean_calls::lean::linter::deprecated::check_deprecated( // lean-calls: <= v4.34 arity (spec 036 FR4)
+                    m.inner_mut(),
+                    const_name,
+                )?;
+            }
+        });
     }
     Ok(())
+}
+
+/// `<= v4.34` trampoline for `Lean.Elab.Term.checkDeprecatedCore` (no `allowSuggestion`; spec 036 FR4).
+#[allow(dead_code)]
+pub fn check_deprecated_core_v434(m: &mut TermM<'_>, const_name: Name) -> TermResult<()> {
+    check_deprecated_core(m, const_name, true)
 }
 
 /// `mkConst constName explicitLevels`: the constant with the explicit universe levels, then fresh
@@ -6692,10 +6708,20 @@ mod term_monad_paps {
             options_term: lean_obj::Obj,
         ) -> lean_obj::closure::Closure =
             "l_Lean_Elab_Term_instAddErrorMessageContextTermElabM___lam__0___boxed" / 12;
-        pub pap fn reader_t_lift() -> lean_obj::closure::Closure =
-            "l_ReaderT_instMonadLift___redArg___lam__0___boxed" / 3;
         pub pap fn state_ref_t_lift(w: lean_obj::Obj, s: lean_obj::Obj, m: lean_obj::Obj) -> lean_obj::closure::Closure =
             "l_StateRefT_x27_lift___boxed" / 6;
+    }
+    slean_version::if_ge_4_35! {
+        lean_obj::import! {
+            pub pap fn reader_t_lift() -> lean_obj::closure::Closure =
+                "l_ReaderT_instMonadLift___redArg___lam__0___boxed" / 3;
+        }
+    }
+    slean_version::if_lt_4_35! {
+        lean_obj::import! {
+            pub pap fn reader_t_lift() -> lean_obj::closure::Closure =
+                "l_ReaderT_instMonadLift___lam__0___boxed" / 3;
+        }
     }
 }
 

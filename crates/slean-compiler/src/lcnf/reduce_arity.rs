@@ -299,7 +299,11 @@ pub fn decl_reduce_arity(m: &mut CompilerM<'_>, decl: Decl) -> Res<LArray<Decl>>
         return Ok(LArray::from_vec(vec![decl]));
     }
     let used = collect_used_params(&decl);
-    if used.size() == sig.params().len() {
+    // v4.33 and v4.34 also leave a declaration that uses none of its parameters alone (it would
+    // become a constant); v4.35 on gives it a dummy `void` parameter instead.
+    if used.size() == sig.params().len()
+        || slean_version::if_else_ge_4_35!({ false } else { used.is_empty() })
+    {
         return Ok(LArray::from_vec(vec![decl]));
     }
     // With every parameter unused, a dummy `void` parameter keeps the declaration a function.
@@ -526,7 +530,7 @@ pub mod entries {
             decl_name: ctx.decl_name().clone(),
             aux_decl_name: ctx.aux_decl_name().clone(),
             param_mask: ctx.param_mask().iter().map(|b| b.get()).collect(),
-            all_unused: ctx.all_unused(),
+            all_unused: slean_version::if_else_ge_4_35!({ ctx.all_unused() } else { false }),
         };
         r.reduce(m.inner_mut(), &code)
     }

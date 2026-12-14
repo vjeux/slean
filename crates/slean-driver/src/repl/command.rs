@@ -699,8 +699,13 @@ fn recorded(st: CommandState) -> CommandState {
         PersistentArray::empty(),
         lean_types::lean_std::data::tree_set::basic::TreeSet::empty(),
     );
-    st.with_messages(messages)
+    let st = st
+        .with_messages(messages)
         .with_info_state(info)
-        .with_snapshot_tasks(LArray::new())
-        .with_code_quality_entry_tasks(LArray::new())
+        .with_snapshot_tasks(LArray::new());
+    slean_version::if_else_ge_4_35!({
+        st.with_code_quality_entry_tasks(LArray::new())
+    } else {
+        st
+    })
 }

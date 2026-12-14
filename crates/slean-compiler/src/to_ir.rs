@@ -118,7 +118,8 @@ impl Builder {
         let v = p.view();
         let x = self.bind_var(v.fvar_id);
         let ty = to_ir_type(v.r#type);
-        let borrow = v.borrow && !ir_type_is_scalar(&ty);
+        // v4.35 on: a scalar parameter is never borrowed.
+        let borrow = slean_version::if_else_ge_4_35!({ v.borrow && !ir_type_is_scalar(&ty) } else { v.borrow });
         ir::Param::mk(x, borrow, ty)
     }
 

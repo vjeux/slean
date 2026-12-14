@@ -13,12 +13,19 @@
 pub mod derived;
 slean_version::abi_non_default_leaf_mod!(pub mod derived = "derived/slean-leanexport.rs";);
 
-pub mod basic;
-pub mod constant;
-pub mod driver;
-pub mod env;
-pub mod parse;
-mod visited;
+slean_version::if_ge_4_35! {
+    pub mod basic;
+    pub mod constant;
+    pub mod driver;
+    pub mod env;
+    pub mod parse;
+    mod visited;
+}
+// Lean v4.33 and v4.34 have no `LeanExport`: the functions callers use say so (spec 036 FR4).
+slean_version::if_lt_4_35! {
+    mod absent;
+    pub use absent::{driver, env, parse};
+}
 
 /// The swapped symbols, referenced from the `leanexport` binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {

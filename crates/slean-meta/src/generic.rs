@@ -701,7 +701,13 @@ pub fn with_can_unfold_pred(
             let p = caps[0].clone();
             with_ctx_mod(
                 m,
-                |ctx| ctx.with_custom_can_unfold_predicate_q(lean_types::Option::some(p)),
+                |ctx| {
+                    slean_version::if_else_ge_4_34!({
+                        ctx.with_custom_can_unfold_predicate_q(lean_types::Option::some(p))
+                    } else {
+                        ctx.with_can_unfold_q(lean_types::Option::some(p))
+                    })
+                },
                 k,
             )
         }),
@@ -727,8 +733,13 @@ pub fn with_can_unfold_at_matcher_pred(
                     let kc = crate::basic_state::exports::config_with_key_with_can_unfold_at_matcher_pred(
                         ctx.keyed_config().clone(),
                     );
-                    ctx.with_custom_can_unfold_predicate_q(lean_types::Option::none())
-                        .with_keyed_config(kc)
+                    slean_version::if_else_ge_4_34!({
+                        ctx.with_custom_can_unfold_predicate_q(lean_types::Option::none())
+                            .with_keyed_config(kc)
+                    } else {
+                        ctx.with_can_unfold_q(lean_types::Option::none())
+                            .with_keyed_config(kc)
+                    })
                 },
                 k,
             )

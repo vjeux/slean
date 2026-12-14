@@ -1,0 +1,2 @@
+# Multi-version port overrides for `slean-meta-match` (spec 036 FR4).
+<=4.34 _private.Lean.Meta.Match.Match.0.Lean.Meta.Match.withAlts.loop = match_::match_::private_entries::with_alts_loop_e_v434

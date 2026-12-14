@@ -1270,7 +1270,7 @@ fn parse_cmd_elab(a: ParseCmdElab, ctx: &LeanProcessingContext) {
 /// `opts`, and the other fields' defaults.
 fn core_context_of(ictx: &InputContext, opts: &Options) -> lean_types::lean::core_m::Context {
     use lean_containers::HashSetExt;
-    let cold = lean_types::lean::core_m::Cold::mk(
+    let cold = lean_types::compat::core_cold_mk(
         ictx.file_name().clone(),
         ictx.file_map().clone(),
         opts.clone(),
@@ -1573,7 +1573,11 @@ fn process_header_body(
     let opts = setup.opts().clone();
     // allows `headerEnv` to be leaked, which would live until the end of the process anyway
     let r = lean_calls::lean::elab::import::process_header_core(
-        crate::import::header_start_pos(&stx),
+        slean_version::if_else_ge_4_34!({
+            crate::import::header_start_pos(&stx)
+        } else {
+            &crate::import::header_start_pos(&stx)
+        }),
         setup.imports().clone(),
         setup.is_module(),
         setup.opts().clone(),

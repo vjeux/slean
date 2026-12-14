@@ -1124,10 +1124,21 @@ lean_obj::import! {
     pap fn state_ref_t_get(w: Obj, s: Obj, m: Obj, lift: Obj) -> lean_obj::closure::Closure = "l_StateRefT_x27_get___boxed" / 5;
     pap fn state_ref_t_lift(w: Obj, s: Obj, m: Obj) -> lean_obj::closure::Closure = "l_StateRefT_x27_lift___boxed" / 6;
     pap fn lift_t_of_lift(inner: Obj, step: Obj) -> lean_obj::closure::Closure = "l_instMonadLiftTOfMonadLift___redArg___lam__0" / 4;
-    pap fn lift_t_refl() -> lean_obj::closure::Closure = "l_instMonadLiftT___redArg___lam__0___boxed" / 2;
     pap fn lift_st_base_io() -> lean_obj::closure::Closure = "l_IO_instMonadLiftSTRealWorldBaseIO___lam__0___boxed" / 3;
-    pap fn lift_base_io_eio() -> lean_obj::closure::Closure = "l_instMonadLiftBaseIOEIO___redArg___lam__0___boxed" / 3;
     pap fn lift_io_core() -> lean_obj::closure::Closure = "l_Lean_Core_liftIOCore___boxed" / 5;
-    pap fn reader_t_lift() -> lean_obj::closure::Closure = "l_ReaderT_instMonadLift___redArg___lam__0___boxed" / 3;
     pap fn get_subst_k() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_ToImpure_0__Lean_Compiler_LCNF_instMonadFVarSubstToImpureMPureTrue___lam__0___boxed" / 7;
+}
+slean_version::if_ge_4_35! {
+    lean_obj::import! {
+        pap fn lift_t_refl() -> lean_obj::closure::Closure = "l_instMonadLiftT___redArg___lam__0___boxed" / 2;
+        pap fn lift_base_io_eio() -> lean_obj::closure::Closure = "l_instMonadLiftBaseIOEIO___redArg___lam__0___boxed" / 3;
+        pap fn reader_t_lift() -> lean_obj::closure::Closure = "l_ReaderT_instMonadLift___redArg___lam__0___boxed" / 3;
+    }
+}
+slean_version::if_lt_4_35! {
+    lean_obj::import! {
+        pap fn lift_t_refl() -> lean_obj::closure::Closure = "l_instMonadLiftT___lam__0___boxed" / 2;
+        pap fn lift_base_io_eio() -> lean_obj::closure::Closure = "l_instMonadLiftBaseIOEIO___lam__0___boxed" / 3;
+        pap fn reader_t_lift() -> lean_obj::closure::Closure = "l_ReaderT_instMonadLift___lam__0___boxed" / 3;
+    }
 }

@@ -1842,7 +1842,8 @@ impl Emit {
     fn emit_init_fn(&mut self, m: &mut CompilerM<'_>, phases: IRPhases) -> Res<()> {
         let env = env_of(m);
         let imp_init_fns = self.import_init_fns(m, Some(phases))?;
-        let lean_init_fn_q = if phases == IRPhases::Comptime {
+        // v4.34 on: every module initializes the runtime for itself (v4.33: only `main` does).
+        let lean_init_fn_q = if slean_version::LEAN_MINOR == 33 || phases == IRPhases::Comptime {
             None
         } else if uses_module_from(&env, LEAN.get())
             && !slean_data::data::name::is_prefix_of(LEAN.get(), &self.mod_name)
@@ -1951,8 +1952,23 @@ impl Emit {
             );
         }
         let env = env_of(m);
+        // v4.33: `main` initializes the runtime (`lean_initialize` when the program uses the `Lean`
+        // package); v4.34 on, each module's initializer does.
+        let uses_lean_api = uses_module_from(&env, LEAN.get());
+        let (init_decl, init_call) = if uses_lean_api {
+            ("void lean_initialize();", "  lean_initialize();")
+        } else {
+            (
+                "void lean_initialize_runtime_module();",
+                "  lean_initialize_runtime_module();",
+            )
+        };
+        let v4_33 = slean_version::LEAN_MINOR == 33;
+        self.emit_ln("char ** lean_setup_args(int argc, char ** argv);");
+        if v4_33 {
+            self.emit_ln(init_decl);
+        }
         for l in [
-            "char ** lean_setup_args(int argc, char ** argv);",
             "#if defined(WIN32) || defined(_WIN32)",
             "#include <windows.h>",
             "#endif",
@@ -1994,7 +2010,14 @@ impl Emit {
             "#endif",
             "  lean_object* res;",
             "  argv = lean_setup_args(argc, argv);",
-            &res_line,
+        ] {
+            self.emit_ln(l);
+        }
+        if v4_33 {
+            self.emit_ln(init_call);
+        }
+        for l in [
+            res_line.as_str(),
             "  lean_io_mark_end_initialization();",
             "  if (lean_io_result_is_ok(res)) {",
             "    lean_dec_ref(res);",

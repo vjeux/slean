@@ -376,7 +376,6 @@ pub(crate) fn set_ir_phases_runtime(
     s.with_module_name_map(map)
 }
 
-lean_obj::import! {
-    /// `PersistentHashMap.mkEmptyEntriesArray`.
-    fn mk_empty_entries_array() -> Obj = "l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg";
+fn mk_empty_entries_array() -> Obj {
+    slean_data::data::persistent_hash_map::mk_empty_entries_array().into_obj()
 }

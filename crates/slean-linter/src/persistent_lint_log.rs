@@ -10,15 +10,24 @@ use lean_types::init::prelude::{Inhabited, Name};
 use lean_types::lean::environment::{
     EnvironmentHeaderApi as _, LeanEnvironment, PersistentEnvExtension,
 };
-use lean_types::lean::linter::persistent_lint_log::{CodeQualityLogEntry, LintEntry};
+use lean_types::lean::linter::persistent_lint_log::LintEntry;
+// Code-quality entries are new in v4.35.
+slean_version::if_ge_4_35! {
+    use lean_types::lean::linter::persistent_lint_log::CodeQualityLogEntry;
+}
 use lean_types::prelude::*;
 use slean_core::rt::names::name;
 
 lean_obj::global! {
     /// `lintLogExt`.
     pub static LINT_LOG_EXT: Obj = "l_Lean_Linter_lintLogExt";
-    /// `codeQualityLogExt`.
-    pub static CODE_QUALITY_LOG_EXT: Obj = "l_Lean_Linter_codeQualityLogExt";
+}
+
+slean_version::if_ge_4_35! {
+    lean_obj::global! {
+        /// `codeQualityLogExt` (v4.35 on).
+        pub static CODE_QUALITY_LOG_EXT: Obj = "l_Lean_Linter_codeQualityLogExt";
+    }
 }
 
 /// `env.header.moduleNames.mapIdx fun i mod => (mod, ext.getModuleEntries env i (level := .server))`.
@@ -45,11 +54,13 @@ pub fn get_all_lints(env: &LeanEnvironment) -> LArray<Prod<Name, LArray<LintEntr
     all_module_entries(env, LINT_LOG_EXT.get())
 }
 
+slean_version::if_ge_4_35! {
 /// `getAllCodeQualityEntries env`: each imported module with its recorded code-quality entries.
 pub fn get_all_code_quality_entries(
     env: &LeanEnvironment,
 ) -> LArray<Prod<Name, LArray<CodeQualityLogEntry>>> {
     all_module_entries(env, CODE_QUALITY_LOG_EXT.get())
+}
 }
 
 /// `recordLints fileMap env commandLints`: each command's linter messages (those whose data
@@ -122,6 +133,7 @@ pub fn record_lints(
     env
 }
 
+slean_version::if_ge_4_35! {
 /// Port entries of `Lean.Linter.PersistentLintLog`.
 /// `logCodeQualityEntry e` at a monad with `MonadEnv`: its `modifyEnv` applied to
 /// `codeQualityLogExt.addEntry · { linter? := none, entry := e }` (the returned value is that action).
@@ -152,10 +164,12 @@ pub fn log_code_quality_entry(
     });
     lean_obj::closure::Closure::cast_ref(inst.modify_env()).apply1(f.into_obj())
 }
+}
 
 pub mod entries {
     use super::*;
 
+    slean_version::if_ge_4_35! {
     /// `logCodeQualityEntry e` (its monad argument erased, `Monad` unused).
     pub fn log_code_quality_entry(
         _monad: &lean_types::init::prelude::Monad<Obj>,
@@ -163,6 +177,7 @@ pub mod entries {
         e: lean_types::lean::linter::code_quality::basic::Entry,
     ) -> Obj {
         super::log_code_quality_entry(inst, e)
+    }
     }
 
     /// `recordLints fileMap env commandLints` (`BaseIO`).
@@ -183,11 +198,13 @@ pub mod entries {
     pub fn get_all_lints(env: &LeanEnvironment) -> LArray<Prod<Name, LArray<LintEntry>>> {
         super::get_all_lints(env)
     }
+    slean_version::if_ge_4_35! {
     /// `getAllCodeQualityEntries`.
     pub fn get_all_code_quality_entries(
         env: &LeanEnvironment,
     ) -> LArray<Prod<Name, LArray<CodeQualityLogEntry>>> {
         super::get_all_code_quality_entries(env)
+    }
     }
 }
 
@@ -254,6 +271,7 @@ pub fn init_fn_lint_log_ext() -> Result<
     )
 }
 
+slean_version::if_ge_4_35! {
 /// `builtin_initialize codeQualityLogExt : PersistentEnvExtension CodeQualityLogEntry
 /// CodeQualityLogEntry (Array CodeQualityLogEntry)`: its `initFn`.
 pub fn init_fn_code_quality_log_ext() -> Result<
@@ -264,6 +282,7 @@ pub fn init_fn_code_quality_log_ext() -> Result<
         &Inhabited::<Obj>::from_obj(LArray::<Obj>::new().into_obj()),
         log_ext_descr(name(&["Lean", "Linter", "codeQualityLogExt"])),
     )
+}
 }
 
 /// `instance : MonadFileMap (ReaderT FileMap BaseIO) := ⟨read⟩` (the class is represented by its

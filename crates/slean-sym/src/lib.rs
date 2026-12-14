@@ -35,12 +35,17 @@ pub mod alpha_share_builder;
 pub mod alpha_share_common_safe;
 pub mod apply;
 pub mod arith;
-pub mod bv_decide;
+slean_version::if_ge_4_35! {
+    pub mod bv_decide;
+}
 slean_version::if_ge_4_36! {
     pub mod cadical;
 }
 pub mod canon;
-pub mod compat_entries;
+// v4.35's compatibility entries (BVDecide on SymM, DSimp.zetaDelta): <= v4.34 holds those ports.
+slean_version::if_ge_4_35! {
+    pub mod compat_entries;
+}
 pub mod d_simp;
 pub mod elab;
 pub mod eta;

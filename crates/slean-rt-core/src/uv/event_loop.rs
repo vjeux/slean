@@ -141,7 +141,7 @@ fn run(ev: &EventLoop) {
 /// `Std.Internal.UV.Loop.configure (options : @& Loop.Options) : IO Unit`
 ///
 /// # Safety
-/// `options` is a live `Std.Internal.UV.Loop.Options` (borrowed).
+/// `options` is a live `Std.Internal.UV.Loop.Options` (borrowed; owned up to v4.35).
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_event_loop_configure(
     options: b_lean_obj_arg,
@@ -156,7 +156,16 @@ pub unsafe extern "C-unwind" fn lean_uv_event_loop_configure(
                 g.lp().block_sigprof = true;
             }
         }
-        lean_io_result_mk_ok(lean_box(0))
+        // spec 036 FR4: up to v4.35 it is `configure (options : Options) : BaseIO Unit`: the
+        // options are owned and the unit is returned directly.
+        slean_version::if_else_ge_4_36!({
+            lean_io_result_mk_ok(lean_box(0))
+        } else {
+            {
+                lean_dec(options);
+                lean_box(0)
+            }
+        })
     }
 }
 

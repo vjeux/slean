@@ -349,7 +349,13 @@ pub fn mk_theorem_from_decl(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Theorem>
     Ok(slean_version::if_else_ge_4_36!({
         Theorem::mk(expr, pattern, rhs, perm, mask, false)
     } else {
-        Theorem::mk(expr, pattern, rhs, perm, mask)
+        slean_version::if_else_ge_4_34!({
+            Theorem::mk(expr, pattern, rhs, perm, mask)
+        } else {{
+            // v4.33's `Theorem` has no `rhsVarMask` (Sym.Simp is held there, spec 036).
+            let _ = mask;
+            Theorem::mk(expr, pattern, rhs, perm)
+        }})
     }))
 }
 
@@ -371,7 +377,13 @@ pub fn mk_theorem_from_expr(m: &mut MetaM<'_>, e: &Expr) -> Res<Theorem> {
     Ok(slean_version::if_else_ge_4_36!({
         Theorem::mk(expr, pattern, rhs, perm, mask, false)
     } else {
-        Theorem::mk(expr, pattern, rhs, perm, mask)
+        slean_version::if_else_ge_4_34!({
+            Theorem::mk(expr, pattern, rhs, perm, mask)
+        } else {{
+            // v4.33's `Theorem` has no `rhsVarMask` (Sym.Simp is held there, spec 036).
+            let _ = mask;
+            Theorem::mk(expr, pattern, rhs, perm)
+        }})
     }))
 }
 
