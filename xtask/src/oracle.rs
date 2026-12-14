@@ -807,6 +807,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 .join("reports")
                 .join(format!("{}-gate-plain.json", corpus.name())),
         )?;
+        // A report of this run alone (`--json`): the shared reports directory is every gate's on
+        // the box, so a reader of the shared file can get another run's (spec 004 FR6).
+        if let Some(p) = &a.json {
+            r.write(p)?;
+        }
         println!("gate plain: {}", r.summary(a.details));
         let mut reports: Vec<(String, slean_oracle::report::Report)> =
             vec![("plain".to_string(), r)];

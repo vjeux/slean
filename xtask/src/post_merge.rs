@@ -85,9 +85,9 @@ fn lean_rebuild_needed(root: &Path) -> bool {
     )
 }
 
-/// The failing items of the latest plain landing-gate report (fail, timeout or error).
-fn failing_items(work: &Path, report: &str) -> Vec<String> {
-    let text = std::fs::read_to_string(work.join("reports").join(report)).unwrap_or_default();
+/// The failing items of a plain landing-gate report (fail, timeout or error).
+fn failing_items(report: &Path) -> Vec<String> {
+    let text = std::fs::read_to_string(report).unwrap_or_default();
     let v: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
     failing_in(&v)
 }
@@ -111,6 +111,24 @@ pub fn new_failures(now: &[String], before: &[String]) -> Vec<String> {
         .filter(|x| !before.contains(x))
         .cloned()
         .collect()
+}
+
+/// spec 004 FR6: the new failures to bisect and the flaky ones: all flaky when they passed a rerun
+/// alone at the same commit, none otherwise.
+pub fn split_flaky(fresh: Vec<String>, rerun_passed: bool) -> (Vec<String>, Vec<String>) {
+    if rerun_passed {
+        (vec![], fresh)
+    } else {
+        (fresh, vec![])
+    }
+}
+
+/// spec 004 FR6: whether `fresh` (new failures) all pass when run again alone at the checked-out
+/// commit, with the toolchain already built (the bisection's own judgement, [`bisect_command`]).
+fn rerun_passes(root: &Path, fresh: &[String]) -> Result<bool, String> {
+    let c = bisect_command(fresh);
+    let args: Vec<&str> = c.iter().map(String::as_str).collect();
+    xtask(root, &args)
 }
 
 /// spec 004 FR6: the oracle run that judges one bisection step: the new failures only, and
@@ -182,12 +200,38 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         save(&state);
         return Err(format!("post-merge: main {head} does not build"));
     }
+    // This run's own report: the shared reports directory also holds every other gate's on the box.
+    let report = state_path().with_file_name("post-merge-lean-tests.json");
+    let report_s = report.to_string_lossy().to_string();
     let ok = xtask(
         &root,
-        &["oracle", "lean-tests", "--landing-gate", "--full-corpus"],
+        &[
+            "oracle",
+            "lean-tests",
+            "--landing-gate",
+            "--full-corpus",
+            "--json",
+            &report_s,
+        ],
     )?;
-    let failing = failing_items(&work, "lean-tests-gate-plain.json");
-    let fresh = new_failures(&failing, &state.failing);
+    let failing = failing_items(&report);
+    let mut fresh = new_failures(&failing, &state.failing);
+    // spec 004 FR6: a new failure that passes when run again alone at the same commit is a
+    // flaky one (a timeout under load), named as such and never bisected: a bisection would
+    // blame the newest commit for it (Dec 13: tests/pkg/lean-beam timed out at 30 s on a loaded
+    // box, and the bisection named a README change).
+    let rerun = !fresh.is_empty() && rerun_passes(&root, &fresh)?;
+    let (kept, flaky) = split_flaky(std::mem::take(&mut fresh), rerun);
+    fresh = kept;
+    if !flaky.is_empty() {
+        println!(
+            "post-merge: {head}: new failure(s) passing when run again alone (flaky, not bisected): {}",
+            flaky.join(", ")
+        );
+    }
+    let failing: Vec<String> = failing.into_iter().filter(|f| !flaky.contains(f)).collect();
+    // A cycle whose only failures were flaky passed.
+    let ok = ok || (!flaky.is_empty() && failing.is_empty());
     println!(
         "post-merge: {head}: lean-tests {} ({} failing, {} new) in {} s",
         if ok { "PASS" } else { "FAIL" },
@@ -411,6 +455,18 @@ fn image_settled(images: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 004 FR6: new failures that pass a rerun alone at the same commit are flaky, not
+    /// bisected; ones that fail it again are bisected (positive control).
+    #[test]
+    fn failures_passing_a_rerun_are_flaky_not_bisected() {
+        let fresh = vec!["tests/pkg/lean-beam".to_string()];
+        assert_eq!(
+            super::split_flaky(fresh.clone(), true),
+            (vec![], fresh.clone())
+        );
+        assert_eq!(super::split_flaky(fresh.clone(), false), (fresh, vec![]));
+    }
 
     /// spec 004 FR6: a bisection step's oracle run fails when any new failure still fails: it is
     /// `--strict` and selects exactly the new failures.
