@@ -163,3 +163,22 @@
 # Rust follows v4.33 under version gates instead of being held: evalTactic, closeMainGoal(Using), MVarId.apply/rewrite, mkSimpContext,
 # elabSimpArg, SplitIf.getSimpContext/reduceIte'/reduceDIte', evalSepTactics(.goEven), evalChoice, elabFunTarget(Call), evalSpecialize;
 # evalChoiceAux and throwApplyError take v4.35's compatibility entries above (v4.33 has their v4.35 forms).
+# tactics: v4.35.0 (spec 036): the bv_decide front end runs on Lean.Meta.Tactic.BVDecide, which slean-sym holds whole on <= v4.35, so its
+# ports are held there too (this also overrides the v4.35 compat entry of bvCheck).
+<=4.35 Lean.Elab.Tactic.BVDecide.ensureBvDecide = hold
+<=4.35 Lean.Elab.Tactic.BVDecide.BVCheck.getSrcDir = hold
+<=4.35 Lean.Elab.Tactic.BVDecide.BVCheck.mkContext = hold
+<=4.35 Lean.Elab.Tactic.BVDecide.BVCheck.bvCheck = hold
+<=4.35 Lean.Elab.Tactic.BVDecide.BVCheck.evalBvCheck = hold
+<=4.35 Lean.Elab.Tactic.BVDecide.evalBvDecide = hold
+<=4.35 Lean.Elab.Tactic.BVDecide.evalBVNormalize = hold
+<=4.35 Lean.Elab.Tactic.BVDecide.evalBvCheckTactic = hold
+<=4.35 Lean.Elab.Tactic.BVDecide.BVTrace.getLratFileName = hold
+<=4.35 Lean.Elab.Tactic.BVDecide.BVTrace.mkContext = hold
+<=4.35 Lean.Elab.Tactic.BVDecide.BVTrace.TraceAction.ctorElim = hold
+<=4.35 Lean.Elab.Tactic.BVDecide.BVTrace.TraceAction.decide.elim = hold
+<=4.35 Lean.Elab.Tactic.BVDecide.BVTrace.TraceAction.check.elim = hold
+<=4.35 Lean.Elab.Tactic.BVDecide.BVTrace.TraceAction.normalize.elim = hold
+<=4.35 Lean.Elab.Tactic.BVDecide.BVTrace.TraceResult.ctorElim = hold
+<=4.35 Lean.Elab.Tactic.BVDecide.BVTrace.TraceResult.normalize.elim = hold
+<=4.35 Lean.Elab.Tactic.BVDecide.BVTrace.TraceResult.check.elim = hold
