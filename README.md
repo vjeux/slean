@@ -24,6 +24,15 @@ Download `slean-install-linux` or `slean-install-darwin_aarch64` (~1.2 MB) from 
 
 It verifies the release archive against `SHA256SUMS` and installs the toolchain into your `elan` toolchain directory.
 
+### Supported platforms
+
+| Platform | elan target | Release build |
+|---|---|---|
+| Linux x86_64 | `linux` | PGO |
+| macOS Apple Silicon | `darwin_aarch64` | LTO |
+
+Windows and Linux ARM64 toolchains are not shipped yet.
+
 ## Use on an existing Lean `v4.36.0` project
 
 `slean` ships drop-in `lean`, `lake`, `leanc`, `leanchecker`, `leanexport`, and `leanir` binaries.
@@ -57,12 +66,27 @@ It verifies the release archive against `SHA256SUMS` and installs the toolchain 
 - **Full toolchain benchmark suite:** raw per-benchmark timings, memory measurements, commits, and reproduction commands live in [vjeux/lean-bench](https://github.com/vjeux/lean-bench).
 - **Independent kernel verification:** live results for `slean` on the [Lean Kernel Arena](https://arena.lean-lang.org/).
 
+## Building from source
+
+Requirements: Rust (stable; `rust-toolchain.toml` selects it), clang, CMake and git.
+
+```bash
+git clone https://github.com/vjeux/slean && cd slean
+cargo xtask lean-deps    # GMP and libuv for Lean's build (skip with their development packages installed)
+cargo xtask lean-build   # Lean v4.36.0 from source, with lean-patches/ applied
+cargo xtask slean --lto  # the multi-call binary and a toolchain in target/slean-toolchain
+elan toolchain link slean target/slean-toolchain
+```
+
+Without `--lto` the build is faster (no cross-crate LTO); `--pgo` builds the profile-guided toolchain the Linux releases ship. [AGENTS.md](AGENTS.md) describes the development workflow (`cargo xtask submit`, the gates, the oracle).
+
 ## Architecture & Development
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) — system overview
 - [PLAN.md](PLAN.md) — roadmap and track ownership
 - [specs/](specs/README.md) — specifications and verification contracts
 - [SAFETY.md](SAFETY.md) — tier-1 `unsafe` audit rules (`#![forbid(unsafe_code)]` everywhere else)
+- [SECURITY.md](SECURITY.md) — reporting vulnerabilities, and what slean treats as untrusted
 - [AGENTS.md](AGENTS.md) — contributor workflow (`cargo xtask ...`)
 
 ## License
