@@ -39,3 +39,6 @@ lean_4_37 = ["slean-version/lean_4_37"]
 [lints.rust]
 # `cargo xtask slean`'s release (PGO) builds pass `--cfg slean_release` (spec 004 FR23).
 unexpected_cfgs = { level = "warn", check-cfg = ["cfg(slean_release)", "cfg(slean_no_crosscheck)"] }
+
+[dev-dependencies]
+slean-test-stubs = { path = "../slean-test-stubs" }

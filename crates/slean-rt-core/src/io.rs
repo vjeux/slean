@@ -678,13 +678,18 @@ pub unsafe extern "C-unwind" fn lean_io_prim_handle_truncate(h: b_lean_obj_arg) 
     }
 }
 
+/// The first buffer of a [`lean_io_prim_handle_read`]: doubled, up to the size asked for, while reads
+/// fill it.
+const READ_CHUNK: usize = 64 * 1024;
+
 #[abi]
 pub unsafe extern "C-unwind" fn lean_io_prim_handle_read(
     h: b_lean_obj_arg,
     nbytes: usize,
 ) -> lean_obj_res {
-    // SAFETY: IO2, IO3: `fread` fills at most `nbytes` bytes of a fresh byte array of that
-    // capacity, whose size is set to what was read.
+    // SAFETY: IO2, IO3: the borrowed handle's open stream; each `fread` fills at most the unfilled
+    // capacity of a fresh byte array, its size kept at the bytes read so far; a larger array takes
+    // over the bytes read, the old one released.
     unsafe {
         let fp = io_get_handle(h);
         if nbytes.checked_add(24).is_none() {
@@ -693,11 +698,27 @@ pub unsafe extern "C-unwind" fn lean_io_prim_handle_read(
                 core::ptr::null_mut(),
             ));
         }
-        let res = lean_alloc_sarray(1, 0, nbytes);
+        // spec 010 FR22: the buffer grows as the bytes arrive (stock allocates all of `nbytes` up
+        // front, and a language server client's `Content-Length: 900000000000` ended the server
+        // on out-of-memory before a byte was read): the same `fread`s fill the same bytes.
+        let mut res = lean_alloc_sarray(1, 0, nbytes.min(READ_CHUNK));
         if nbytes == 0 {
             return lean_io_result_mk_ok(res);
         }
-        let n = libc::fread(lean_sarray_cptr(res) as *mut c_void, 1, nbytes, fp);
+        let mut n = 0usize;
+        loop {
+            let cap = lean_sarray_capacity(res);
+            let got = libc::fread(lean_sarray_cptr(res).add(n) as *mut c_void, 1, cap - n, fp);
+            n += got;
+            lean_sarray_set_size(res, n);
+            if n < cap || n == nbytes {
+                break;
+            }
+            let bigger = lean_alloc_sarray(1, n, nbytes.min(cap.saturating_mul(2)));
+            core::ptr::copy_nonoverlapping(lean_sarray_cptr(res), lean_sarray_cptr(bigger), n);
+            lean_dec_ref(res);
+            res = bigger;
+        }
         if n > 0 {
             lean_sarray_set_size(res, n);
             lean_io_result_mk_ok(res)
