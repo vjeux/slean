@@ -177,9 +177,6 @@ pub fn decls_add(
     decl_name: &lean_types::init::prelude::Name,
 ) -> Res<lean_types::lean::meta::sym::d_simp::rewrite::Decls> {
     use crate::simp::theorems::{get_simp_theorem_names, mk_theorem_from_decl, theorems_insert};
-    use lean_calls::lean::meta::tactic::simp::simp_theorems::{
-        is_rfl_theorem, unfold_even_with_eqns,
-    };
     use lean_containers::TreeSetExt;
     use lean_types::lean::environment::AsyncConstantInfoApi;
     use lean_types::lean::meta::sym::d_simp::rewrite::{Decls, DeclsApi};
@@ -187,7 +184,7 @@ pub fn decls_add(
     let info = slean_core::rt::monad_env::get_async_const_info(m, decl_name.clone(), false)?;
     let ty = info.sig().get().r#type().clone();
     if slean_meta::infer_type::exports::is_prop(m, ty)? {
-        if !is_rfl_theorem(m.inner_mut(), decl_name.clone())? {
+        if !slean_simp::simp_theorems::exports::is_rfl_theorem(m.inner_mut(), decl_name.clone())? {
             let msg = slean_core::m!(
                 "cannot use `",
                 slean_core::rt::message::MessageData::from_obj(
@@ -209,12 +206,12 @@ pub fn decls_add(
     }
     let mut thms = decls.thms().clone();
     for name in names.thms().iter() {
-        if is_rfl_theorem(m.inner_mut(), name.clone())? {
+        if slean_simp::simp_theorems::exports::is_rfl_theorem(m.inner_mut(), name.clone())? {
             thms = theorems_insert(thms, mk_theorem_from_decl(m, name)?);
         }
     }
     let mut to_unfold = decls.to_unfold().clone();
-    if unfold_even_with_eqns(m.inner_mut(), decl_name.clone())? {
+    if slean_simp::simp_theorems::exports::unfold_even_with_eqns(m.inner_mut(), decl_name.clone())? {
         to_unfold = to_unfold.insert(lean_containers::name::quick_cmp, decl_name.clone());
     }
     Ok(Decls::mk(thms, to_unfold))

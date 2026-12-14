@@ -35,7 +35,7 @@ fn cmp(a: &Name, b: &Name) -> std::cmp::Ordering {
 }
 
 fn find(ctx: &Context, n: &Name) -> Option<ConstantInfo> {
-    lean_calls::lean::environment::environment_find_q_(ctx.env().clone(), n.clone(), false)
+    slean_env::environment::find_q(ctx.env().clone(), n.clone(), false)
         .get()
         .cloned()
 }

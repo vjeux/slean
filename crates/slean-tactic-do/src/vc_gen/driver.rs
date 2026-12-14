@@ -335,7 +335,7 @@ pub fn elab_invariant(
         {
             let mut m2 = s.inner_mut().map_inner(|core| core.rebind(&core_ctx2));
             let mut m3 = m2.rebind(&mctx2);
-            lean_calls::lean::elab::tactic::meta::run_tactic_meta(
+            slean_tactic_meta::elab::tactic::meta::exports::run_tactic(
                 &mut m3,
                 mv.clone(),
                 tac,

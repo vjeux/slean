@@ -350,22 +350,22 @@ fn go(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) -> Res<()> {
                 use lean_types::derive_config::LeanDefault as _;
                 lean_types::init::meta_types::SimpConfig::lean_default()
             };
-            let ctx = lean_calls::lean::meta::tactic::simp::types::mk_context(
+            let ctx = slean_simp::types::exports::mk_context(
                 m,
                 config,
                 LArray::new(),
-                lean_calls::lean::meta::tactic::simp::simp_congr_theorems::INST_INHABITED_SIMP_CONGR_THEOREMS_DEFAULT
+                slean_simp::lean_globals::lean::meta::tactic::simp::simp_congr_theorems::INST_INHABITED_SIMP_CONGR_THEOREMS_DEFAULT
                     .get()
                     .clone(),
                 slean_data::lean_globals::lean::data::options::EMPTY.get().clone(),
             )?;
-            let r = lean_calls::lean::meta::tactic::simp::main::simp_target_star(
+            let r = slean_simp::main::exports::simp_target_star(
                 m,
                 mvar_id.clone(),
                 ctx,
                 LArray::new(),
                 lean_types::Option::none(),
-                lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
+                slean_simp::lean_globals::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
                     .get()
                     .clone(),
             )?;

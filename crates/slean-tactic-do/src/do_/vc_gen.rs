@@ -1471,14 +1471,14 @@ pub fn elab_mvcgen_hint(
             lean_types::Option::none(),
         );
         let core = t.inner_mut().inner_mut().inner_mut();
-        lean_calls::lean::meta::tactic::try_this::add_suggestion(
+        slean_tactic_meta::meta::tactic::try_this::exports::add_suggestion(
             core,
             stx.clone(),
             sugg,
             lean_types::Option::none(),
             lean_obj::LString::new("Try this:"),
             lean_types::Option::none(),
-            4,
+            lean_types::lean::meta::hint::DiffGranularity::from_repr(4),
             slean_data::lean_globals::lean::message::NIL.get().clone(),
         )?;
         Ok(())
@@ -1894,14 +1894,14 @@ pub fn elab_invariants(
                     lean_types::Option::none(),
                 );
                 let core = t.inner_mut().inner_mut().inner_mut();
-                lean_calls::lean::meta::tactic::try_this::add_suggestion(
+                slean_tactic_meta::meta::tactic::try_this::exports::add_suggestion(
                     core,
                     stx.clone(),
                     sugg,
                     lean_types::Option::none(),
                     lean_obj::LString::new("Try this:"),
                     lean_types::Option::none(),
-                    4,
+                    lean_types::lean::meta::hint::DiffGranularity::from_repr(4),
                     slean_data::lean_globals::lean::message::NIL.get().clone(),
                 )?;
                 Ok(())

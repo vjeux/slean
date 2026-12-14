@@ -167,17 +167,17 @@ pub fn get_simp_context(
         .get()
         .clone();
     let simp_theorems =
-        lean_calls::lean::meta::tactic::simp::simp_theorems::get_theorems(m.inner_mut(), &ext)?;
+        slean_simp::simp_theorems::exports::simp_extension_get_theorems(m.inner_mut(), &ext)?;
     let config = lean_calls::init::meta_types::NEUTRAL_CONFIG
         .get()
         .clone()
         .with_dsimp(true)
         .with_congr_consts(false);
     let congr_theorems =
-        lean_calls::lean::meta::tactic::simp::simp_congr_theorems::INST_INHABITED_SIMP_CONGR_THEOREMS_DEFAULT
+        slean_simp::lean_globals::lean::meta::tactic::simp::simp_congr_theorems::INST_INHABITED_SIMP_CONGR_THEOREMS_DEFAULT
             .get()
             .clone();
-    lean_calls::lean::meta::tactic::simp::types::mk_context(
+    slean_simp::types::exports::mk_context(
         m,
         config,
         LArray::from_vec(vec![simp_theorems]),
@@ -303,18 +303,32 @@ pub fn preprocess(
                 xs2.push(mk_wf_param(m, x)?);
             }
             let e1 = slean_data::vocab::expr2::beta(e.clone(), LArray::from_vec(xs2));
-            use lean_calls::lean::meta::tactic::simp::simproc::simprocs_add;
-            let sp = lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_SIMPROCS_DEFAULT
+            let sp = slean_simp::lean_globals::lean::meta::tactic::simp::types::INST_INHABITED_SIMPROCS_DEFAULT
                 .get()
                 .clone();
-            let sp = simprocs_add(m.inner_mut(), sp, PARAM_PROJ.get().clone(), true)?;
-            let sp = simprocs_add(m.inner_mut(), sp, PARAM_MATCHER.get().clone(), false)?;
-            let sp = simprocs_add(m.inner_mut(), sp, PARAM_LET.get().clone(), true)?;
+            let sp = slean_simp::simproc::simprocs_add(
+                m.inner_mut(),
+                sp,
+                PARAM_PROJ.get().clone(),
+                true,
+            )?;
+            let sp = slean_simp::simproc::simprocs_add(
+                m.inner_mut(),
+                sp,
+                PARAM_MATCHER.get().clone(),
+                false,
+            )?;
+            let sp = slean_simp::simproc::simprocs_add(
+                m.inner_mut(),
+                sp,
+                PARAM_LET.get().clone(),
+                true,
+            )?;
             let ctx = get_simp_context(m)?;
-            let stats = lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
+            let stats = slean_simp::lean_globals::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
                 .get()
                 .clone();
-            let result = lean_calls::lean::meta::tactic::simp::main::simp(
+            let result = slean_simp::main::exports::meta_simp(
                 m,
                 e1.clone(),
                 ctx,
@@ -364,7 +378,7 @@ pub fn preprocess(
                 )
             })?;
             let result = result.with_expr(e3);
-            lean_calls::lean::meta::tactic::simp::types::add_lambdas(
+            slean_simp::types::exports::result_add_lambdas(
                 m,
                 result,
                 &LArray::from_vec(xs.to_vec()),

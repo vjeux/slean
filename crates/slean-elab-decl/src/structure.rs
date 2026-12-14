@@ -766,7 +766,7 @@ pub fn solve_parent_m_vars(m: &mut TermM<'_>, e: Expr, s: StructState) -> Struct
                 };
                 let parent_info = field_at(&s2, &idx);
                 let mty =
-                    lean_calls::lean::meta::tactic::util::get_type(m.inner_mut(), mv.clone())?;
+                    slean_tactic::meta::tactic::util::exports::get_type(m.inner_mut(), mv.clone())?;
                 let pty = slean_meta::infer_type::exports::infer_type_imp(
                     m.inner_mut(),
                     parent_info.fvar().clone(),
@@ -3042,10 +3042,11 @@ pub fn structure_syntax_to_view(
             type_q
         };
         let parents = crate::structure::expand_parents(m, &exts)?;
-        let deriving_classes = lean_calls::lean::elab::deriving::basic::get_opt_deriving_classes(
-            m.inner_mut().inner_mut(),
-            arg(&stx, 5),
-        )?;
+        let deriving_classes =
+            slean_tactic::elab::deriving::basic::exports::get_opt_deriving_classes(
+                m.inner_mut().inner_mut(),
+                arg(&stx, 5),
+            )?;
         let fields = crate::structure::expand_fields(m, &stx, &modifiers, decl_name.clone())?;
         let is_module = {
             use lean_types::lean::environment::EnvironmentHeaderApi;

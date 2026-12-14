@@ -17,7 +17,7 @@ slean_data::builtin_trace_classes! {
 /// `builtin_initialize … ← registerSimpAttr `int_toBitVec_meta` (Lean.Meta.Tactic.BVDecide.Attr): its `initFn`.
 pub fn init_fn_int_to_bit_vec_meta_simp_attr()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    lean_calls::lean::meta::tactic::simp::attr::register_simp_attr(
+    slean_simp::attr::exports::register_simp_attr(
         lean_obj::Shared::new(slean_core::rt::names::name(&["int_toBitVec_meta"])).into_inner(),
         lean_obj::Shared::new(lean_obj::LString::new(
             "meta simp theorems used to convert UIntX/IntX statements into BitVec ones",

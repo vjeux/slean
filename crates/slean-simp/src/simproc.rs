@@ -1553,6 +1553,6 @@ pub fn add_builtin(
             core,
             lean_calls::init::prelude::name_append(decl_name.clone(), N_DECLARE.get().clone()),
         )?;
-        lc::compiler::init_attr::declare_builtin(core, init_decl_name, val).map(drop)
+        slean_compiler_ir::compiler::init_attr::declare_builtin(core, init_decl_name, val).map(drop)
     })
 }

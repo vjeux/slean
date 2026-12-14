@@ -496,7 +496,7 @@ fn dump_const_dep(c: &str, ctx: &Context, s: State) -> Result<State, IoError> {
     if s.visited_constants().contains(&n) {
         return Ok(s);
     }
-    if lean_calls::lean::environment::environment_find_q_(ctx.env().clone(), n.clone(), false)
+    if slean_env::environment::find_q(ctx.env().clone(), n.clone(), false)
         .get()
         .is_none()
     {

@@ -17,7 +17,6 @@ use crate::simp::simp_m::{
     result_with_context_dependent, simp, sym,
 };
 use crate::sym_m::{is_def_eq_i, lean_panic, share, throw_error};
-use lean_calls::lean::meta::tactic::simp::types::remove_unnecessary_casts;
 use lean_obj::{LArray, Nat};
 use lean_types::Boxed;
 use lean_types::BoxedApi;
@@ -808,7 +807,7 @@ fn mk_non_rfl_result(
     let rhs = slean_leanobj::instantiate::instantiate_rev(rhs, &LArray::from_vec(subst));
     let has_cast = arg_kinds.iter().any(|k| k.get() == CongrArgKind::Cast);
     let rhs = if has_cast {
-        remove_unnecessary_casts(meta(d), rhs)?
+        slean_simp::types::exports::remove_unnecessary_casts(meta(d), rhs)?
     } else {
         rhs
     };

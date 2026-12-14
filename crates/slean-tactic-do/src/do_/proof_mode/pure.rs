@@ -227,7 +227,7 @@ pub fn m_goal_pure_trivial(m: &mut MetaM<'_>, goal: &MGoal) -> MetaResult<Option
                         lean_obj::LString::new("trivial"),
                     ),
                 );
-                let res = lean_calls::lean::elab::tactic::meta::run_tactic_meta(
+                let res = slean_tactic_meta::elab::tactic::meta::exports::run_tactic(
                     m,
                     id.clone(),
                     tac,

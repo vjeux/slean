@@ -239,7 +239,7 @@ pub fn eval_finish_trace(
                             }
                             if suggestions.is_empty() {
                                 let next =
-                                    lean_calls::lean::meta::tactic::grind::action::mk_grind_next(
+                                    slean_grind::action::entry_mk_grind_next(
                                         g.inner_mut().inner_mut().inner_mut().inner_mut(),
                                         seq,
                                     )?;
@@ -268,7 +268,7 @@ pub fn eval_finish_trace(
                                     lean_calls::lean::message::NIL.get().clone(),
                                 )?;
                             } else {
-                                lean_calls::lean::meta::tactic::try_this::add_suggestions(
+                                slean_tactic_meta::meta::tactic::try_this::exports::add_suggestions(
                                     core,
                                     stx.clone(),
                                     lean_obj::LArray::from_vec(suggestions),
@@ -276,7 +276,7 @@ pub fn eval_finish_trace(
                                     lean_obj::LString::new("Try these:"),
                                     &lean_types::Option::none(),
                                     lean_types::Option::none(),
-                                    4,
+                                    lean_types::lean::meta::hint::DiffGranularity::from_repr(4),
                                     slean_data::lean_globals::lean::message::NIL.get().clone(),
                                 )?;
                             }

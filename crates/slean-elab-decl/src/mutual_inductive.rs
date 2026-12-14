@@ -2837,7 +2837,7 @@ pub fn apply_deriving_handlers(
             let (k, _scope_k) = slean_elab::scoped::scoped_monadic_fn::<
                 lean_types::monad::CoreFamily,
             >(0, move |m, _| {
-                lean_calls::lean::elab::deriving::basic::get_class_name(m, cv.clone())
+                slean_tactic::elab::deriving::basic::exports::get_class_name(m, cv.clone())
                     .map(|n| n.into_obj())
                     .map_err(|e| e.into_obj())
             });
@@ -2859,7 +2859,7 @@ pub fn apply_deriving_handlers(
                         decl_names.push(view2.decl_name().clone());
                     }
                 }
-                lean_calls::lean::elab::deriving::basic::apply_handlers(
+                slean_tactic::elab::deriving::basic::exports::apply_handlers(
                     m,
                     class_view.clone(),
                     LArray::from_vec(decl_names),

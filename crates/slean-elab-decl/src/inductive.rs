@@ -508,7 +508,7 @@ pub fn inductive_syntax_to_view(
             })?;
             computed_fields.push(v);
         }
-        let classes = lean_calls::lean::elab::deriving::basic::get_opt_deriving_classes(
+        let classes = slean_tactic::elab::deriving::basic::exports::get_opt_deriving_classes(
             m.inner_mut().inner_mut(),
             arg(&decl, 6),
         )?;

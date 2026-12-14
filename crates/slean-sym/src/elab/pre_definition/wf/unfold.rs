@@ -405,7 +405,7 @@ pub fn mk_unfold_eq(
                             Name::anonymous(),
                         )?;
                     let mvar_id = slean_data::vocab::expr::mvar_id_bang(&main);
-                    let extra = lean_calls::lean::meta::tactic::simp::types::result_add_extra_args(
+                    let extra = slean_simp::types::exports::result_add_extra_args(
                         m,
                         wf_preprocess_proof.clone(),
                         &LArray::from_vec(xs.to_vec()),
@@ -415,12 +415,10 @@ pub fn mk_unfold_eq(
                         lean_types::Option::none(),
                         true,
                     );
-                    let proof =
-                        lean_calls::lean::meta::tactic::simp::types::mk_congr(m, head, extra)?;
-                    let mvar_id =
-                        lean_calls::lean::meta::tactic::simp::types::apply_simp_result_to_target(
-                            m, mvar_id, &ty, proof,
-                        )?;
+                    let proof = slean_simp::types::exports::mk_congr(m, head, extra)?;
+                    let mvar_id = slean_simp::main::exports::apply_simp_result_to_target(
+                        m, mvar_id, &ty, proof,
+                    )?;
                     let mvar_id = if !lean_calls::init::prelude::name_beq(
                         pre_def.decl_name(),
                         &unary_pre_def_name,
@@ -789,29 +787,29 @@ pub fn mk_unfold_proof(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) ->
                 .with_let_to_have(false)
                 .with_single_pass(true)
         };
-        let ctx = lean_calls::lean::meta::tactic::simp::types::mk_context(
+        let ctx = slean_simp::types::exports::mk_context(
             m,
             config,
             LArray::new(),
-            lean_calls::lean::meta::tactic::simp::simp_congr_theorems::INST_INHABITED_SIMP_CONGR_THEOREMS_DEFAULT
+            slean_simp::lean_globals::lean::meta::tactic::simp::simp_congr_theorems::INST_INHABITED_SIMP_CONGR_THEOREMS_DEFAULT
                 .get()
                 .clone(),
             slean_data::lean_globals::lean::data::options::EMPTY.get().clone(),
         )?;
-        let simprocs = lean_calls::lean::meta::tactic::simp::simproc::simprocs_array_add(
+        let simprocs = slean_simp::simproc::simprocs_array_add(
             m.inner_mut(),
             LArray::new(),
             matcher_push_arg_name(),
             false,
         )?;
-        let r = lean_calls::lean::meta::tactic::simp::main::simp_target(
+        let r = slean_simp::main::exports::simp_target(
             m,
             mvar_id.clone(),
             ctx,
             simprocs,
             lean_types::Option::none(),
             true,
-            lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
+            slean_simp::lean_globals::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
                 .get()
                 .clone(),
         )?;
@@ -981,11 +979,8 @@ pub mod simprocs {
         };
         let step = SimpResult::mk(rhs, lean_types::Option::some(proof), true);
         let extra: Vec<Expr> = ma.remaining().iter().skip(1).cloned().collect();
-        let step = lean_calls::lean::meta::tactic::simp::types::result_add_extra_args(
-            mm,
-            step,
-            &LArray::from_vec(extra),
-        )?;
+        let step =
+            slean_simp::types::exports::result_add_extra_args(mm, step, &LArray::from_vec(extra))?;
         Ok(Step::r#continue(lean_types::Option::some(step)))
     }
 }

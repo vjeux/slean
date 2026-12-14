@@ -1357,7 +1357,7 @@ pub fn eval_cases_trace(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
             )
         })?;
         let suggestions = mk_cases_suggestions(meta(t), r.candidates(), r.num_digits())?;
-        lean_calls::lean::meta::tactic::try_this::add_suggestions(
+        slean_tactic_meta::meta::tactic::try_this::exports::add_suggestions(
             crate::runtime::core(t),
             stx.clone(),
             suggestions,
@@ -1365,7 +1365,7 @@ pub fn eval_cases_trace(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
             lean_obj::LString::new("Try these:"),
             &lean_types::Option::none(),
             lean_types::Option::none(),
-            4,
+            lean_types::lean::meta::hint::DiffGranularity::from_repr(4),
             slean_data::lean_globals::lean::message::NIL.get().clone(),
         )
         .map(drop)

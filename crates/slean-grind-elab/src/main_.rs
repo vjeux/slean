@@ -925,14 +925,14 @@ pub fn eval_cutsat(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
         lean_types::Option::none(),
         lean_types::Option::none(),
     );
-    lean_calls::lean::meta::tactic::try_this::add_suggestion(
+    slean_tactic_meta::meta::tactic::try_this::exports::add_suggestion(
         t.inner_mut().inner_mut().inner_mut(),
         stx.clone(),
         s,
         lean_types::Option::none(),
         lean_obj::LString::new("Try this:"),
         lean_types::Option::none(),
-        4,
+        lean_types::lean::meta::hint::DiffGranularity::from_repr(4),
         slean_data::lean_globals::lean::message::NIL.get().clone(),
     )?;
     let config = crate::config::elab_cutsat_config(
@@ -1385,7 +1385,7 @@ pub fn eval_grind_trace(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
     };
     let core = t.inner_mut().inner_mut().inner_mut();
     if tacs.len() == 1 {
-        lean_calls::lean::meta::tactic::try_this::add_suggestion(
+        slean_tactic_meta::meta::tactic::try_this::exports::add_suggestion(
             core,
             stx,
             mk(tacs
@@ -1396,13 +1396,13 @@ pub fn eval_grind_trace(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
             lean_types::Option::none(),
             lean_obj::LString::new("Try this:"),
             lean_types::Option::none(),
-            4,
+            lean_types::lean::meta::hint::DiffGranularity::from_repr(4),
             slean_data::lean_globals::lean::message::NIL.get().clone(),
         )
         .map(drop)
     } else {
         let ss: Vec<Suggestion> = tacs.iter().cloned().map(mk).collect();
-        lean_calls::lean::meta::tactic::try_this::add_suggestions(
+        slean_tactic_meta::meta::tactic::try_this::exports::add_suggestions(
             core,
             stx,
             LArray::from_vec(ss),
@@ -1410,7 +1410,7 @@ pub fn eval_grind_trace(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
             lean_obj::LString::new("Try these:"),
             &lean_types::Option::none(),
             lean_types::Option::none(),
-            4,
+            lean_types::lean::meta::hint::DiffGranularity::from_repr(4),
             slean_data::lean_globals::lean::message::NIL.get().clone(),
         )
         .map(drop)

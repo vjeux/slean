@@ -387,14 +387,14 @@ fn add_try_this(
         lean_types::Option::none(),
         lean_types::Option::none(),
     );
-    lean_calls::lean::meta::tactic::try_this::add_suggestion(
+    slean_tactic_meta::meta::tactic::try_this::exports::add_suggestion(
         m,
         tk,
         s,
         lean_types::Option::some(r),
         lean_obj::LString::new("Try this:"),
         lean_types::Option::none(),
-        4,
+        lean_types::lean::meta::hint::DiffGranularity::from_repr(4),
         slean_data::lean_globals::lean::message::NIL.get().clone(),
     )
     .map(drop)

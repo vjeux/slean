@@ -563,14 +563,14 @@ pub fn elab_grind_lint_inspect(c: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
                         lean_types::Option::none(),
                         lean_types::Option::none(),
                     );
-                    lean_calls::lean::meta::tactic::try_this::add_suggestion(
+                    slean_tactic_meta::meta::tactic::try_this::exports::add_suggestion(
                         m.inner_mut().inner_mut(),
                         stx.clone(),
                         sugg,
                         lean_types::Option::none(),
                         LString::new("Try this to display the actual theorem instances:"),
                         lean_types::Option::none(),
-                        4,
+                        lean_types::lean::meta::hint::DiffGranularity::from_repr(4),
                         slean_data::lean_globals::lean::message::NIL.get().clone(),
                     )?;
                 }
@@ -758,14 +758,14 @@ pub fn elab_grind_lint_check(c: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
                     lean_types::Option::none(),
                     lean_types::Option::none(),
                 );
-                lean_calls::lean::meta::tactic::try_this::add_suggestion(
+                slean_tactic_meta::meta::tactic::try_this::exports::add_suggestion(
                     m.inner_mut().inner_mut(),
                     stx.clone(),
                     s,
                     lean_types::Option::none(),
                     LString::new("Try this:"),
                     lean_types::Option::none(),
-                    4,
+                    lean_types::lean::meta::hint::DiffGranularity::from_repr(4),
                     slean_data::lean_globals::lean::message::NIL.get().clone(),
                 )?;
             }

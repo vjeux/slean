@@ -979,7 +979,7 @@ pub fn simp_match_discrs_q(
 ) -> R<Option<SimpResult>> {
     use lean_types::lean::meta::r#match::matcher_info::MatcherInfoApi as _;
     let num_args = e.get_app_num_args();
-    let arity = lc::meta::r#match::matcher_info::arity(info)
+    let arity = slean_meta_match::match_::matcher_info::exports::arity(info)
         .to_small()
         .unwrap_or(usize::MAX);
     if num_args < arity {
@@ -1058,8 +1058,10 @@ fn eqn_simp_theorem(m: &mut SimpM<'_>, n: &Name) -> R<SimpTheorem> {
 /// `simpMatchCore matcherName e`.
 pub fn simp_match_core(m: &mut SimpM<'_>, matcher_name: &Name, e: &Expr) -> R<Step> {
     use lean_types::lean::meta::r#match::match_eqs_ext::MatchEqnsApi as _;
-    let eqns =
-        lc::meta::r#match::match_eqs_ext::get_equations_for(m.meta_m(), matcher_name.clone())?;
+    let eqns = slean_meta_match::match_::match_eqs::exports::get_equations_for_impl(
+        m.meta_m(),
+        matcher_name.clone(),
+    )?;
     for match_eq in eqns.eqn_names().iter() {
         let thm = eqn_simp_theorem(m, match_eq)?;
         let r = with_transparency(m, slean_meta::basic::TransparencyMode::Reducible, |m| {

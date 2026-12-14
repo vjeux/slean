@@ -76,8 +76,8 @@ fn rewrite_config_default() -> lean_types::init::meta::defs::Config {
 /// `rewriteGoalUsingEq goal eq symm`: the goal's target rewritten with `eq`.
 pub fn rewrite_goal_using_eq(m: &mut MetaM<'_>, goal: MVarId, eq: Expr, symm: bool) -> R<MVarId> {
     use lean_types::lean::meta::tactic::rewrite::RewriteResultApi;
-    let ty = lean_calls::lean::meta::tactic::util::get_type(m, goal.clone())?;
-    let r = lean_calls::lean::meta::tactic::rewrite::rewrite(
+    let ty = slean_tactic::meta::tactic::util::exports::get_type(m, goal.clone())?;
+    let r = slean_tactic::meta::tactic::rewrite::exports::rewrite(
         m,
         goal.clone(),
         ty,
@@ -85,7 +85,7 @@ pub fn rewrite_goal_using_eq(m: &mut MetaM<'_>, goal: MVarId, eq: Expr, symm: bo
         symm,
         rewrite_config_default(),
     )?;
-    lean_calls::lean::meta::tactic::replace::replace_target_eq(
+    slean_tactic::meta::tactic::replace::exports::replace_target_eq(
         m,
         goal,
         r.e_new().clone(),
@@ -627,7 +627,7 @@ pub fn mk_cases_on_coinductive(m: &mut MetaM<'_>, infos: LArray<InductiveVal>) -
         };
         let motive_mvar = fresh_mvar(m, motive_type.clone())?;
         let num_indices = nat_usize(info.num_indices());
-        let p = lean_calls::lean::meta::tactic::intro::intro_n(
+        let p = slean_tactic::meta::tactic::intro::exports::intro_n(
             m,
             slean_data::vocab::expr::mvar_id_bang(&motive_mvar),
             nat(num_indices + 1),
@@ -652,7 +652,7 @@ pub fn mk_cases_on_coinductive(m: &mut MetaM<'_>, infos: LArray<InductiveVal>) -
             let decl = term::get_local_decl(m, last.clone())?;
             slean_data::vocab::local_context::ty(&decl)
         };
-        let rr = lean_calls::lean::meta::tactic::rewrite::rewrite(
+        let rr = slean_tactic::meta::tactic::rewrite::exports::rewrite(
             m,
             subgoal.clone(),
             rewrite_target,
@@ -662,7 +662,7 @@ pub fn mk_cases_on_coinductive(m: &mut MetaM<'_>, infos: LArray<InductiveVal>) -
         )?;
         let replacement = {
             use lean_types::lean::meta::tactic::rewrite::RewriteResultApi;
-            lean_calls::lean::meta::tactic::replace::replace_local_decl(
+            slean_tactic::meta::tactic::replace::exports::replace_local_decl(
                 m,
                 subgoal,
                 last,
@@ -685,7 +685,7 @@ pub fn mk_cases_on_coinductive(m: &mut MetaM<'_>, infos: LArray<InductiveVal>) -
                 }
             })
             .collect();
-        let rv = lean_calls::lean::meta::tactic::revert::revert(
+        let rv = slean_tactic::meta::tactic::revert::exports::revert(
             m,
             rep_mvar,
             LArray::from_vec(new_fvars),

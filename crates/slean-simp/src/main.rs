@@ -417,7 +417,7 @@ fn reduce_step(m: &mut SimpM<'_>, e: Expr) -> R<Expr> {
                 if is_tracing_enabled_for(m.meta_m().inner(), C_SIMP_REWRITE.get()) {
                     let msg = m!(
                         "unfold ",
-                        lc::pretty_printer::of_const(e.get_app_fn().clone()),
+                        slean_pp::pretty_printer::entries5::of_const(e.get_app_fn().clone()),
                         ", ",
                         e.clone(),
                         " ==> ",

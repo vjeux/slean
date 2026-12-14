@@ -542,10 +542,7 @@ pub fn get_simp_theorem_names_parts(
         )?;
         return Ok((Vec::new(), None));
     }
-    if lean_calls::lean::meta::tactic::simp::simp_theorems::ignore_equations(
-        m.inner_mut(),
-        decl_name.clone(),
-    )? {
+    if slean_simp::simp_theorems::exports::ignore_equations(m.inner_mut(), decl_name.clone())? {
         let msg = cannot_use(
             decl_name,
             slean_version::if_else_ge_4_36!({

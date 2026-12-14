@@ -23,7 +23,7 @@ pub fn eval_sym_cbv(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
         let goal = get_main_goal(t)?;
         let mvar_id = goal.mvar_id().clone();
         let result = lift_grind_m(t, move |g| {
-            lean_calls::lean::meta::tactic::cbv::main::cbv_goal_core(
+            slean_tactic_meta::meta::tactic::cbv::main::exports::cbv_goal_core(
                 g.inner_mut().inner_mut(),
                 mvar_id,
             )

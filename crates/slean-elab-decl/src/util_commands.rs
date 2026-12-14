@@ -77,7 +77,7 @@ fn test_extern_body(tm: &mut TermM<'_>, t: Syntax) -> TermResult<()> {
         );
     }
     use lean_types::lean::meta::tactic::simp::types::ResultApi as _;
-    let t2 = lean_calls::lean::meta::tactic::unfold::unfold(tm.inner_mut(), t.clone(), f)?
+    let t2 = slean_tactic::meta::tactic::unfold::exports::unfold(tm.inner_mut(), t.clone(), f)?
         .expr()
         .clone();
     let eq = slean_meta::app_builder::mk_eq(tm.inner_mut(), t.clone(), t2.clone())?;
@@ -197,7 +197,8 @@ fn reprove_body(tm: &mut TermM<'_>, ty: Expr, tactic_seq: Obj) -> TermResult<Exp
         lean_calls::lean::elab::tactic::basic::eval_tactic(tac, Syntax::cast_ref(&caps[0]).clone())
             .map_err(Value::into_obj)
     });
-    let _goals = lean_calls::lean::elab::tactic::basic::run(tm, goal_mvar, tac.into_obj())?;
+    let _goals =
+        slean_tactic::elab::tactic::basic::exports::tactic_run(tm, goal_mvar, tac.into_obj())?;
     Ok(tm.inner_mut().instantiate_mvars(goal))
 }
 

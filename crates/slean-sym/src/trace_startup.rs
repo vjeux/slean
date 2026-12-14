@@ -56,7 +56,7 @@ pub fn init_fn_trace_unfold_417821031() -> Result<Obj, IoError> {
 /// wfPreprocessSimpExtension : SimpExtension ← registerSimpAttr `wf_preprocess "…"`: its `initFn`.
 pub fn init_fn_wf_preprocess_simp_extension() -> Result<Obj, IoError> {
     let s = |v: &str| lean_obj::Shared::new(slean_data::data::options::name(v)).into_inner();
-    lean_calls::lean::meta::tactic::simp::attr::register_simp_attr(
+    slean_simp::attr::exports::register_simp_attr(
         s("wf_preprocess"),
         lean_obj::Shared::new(lean_obj::LString::new(
             "simp lemma used in the preprocessing of well-founded recursive function definitions, in particular to add additional hypotheses to the context. Also see `wfParam`.",
