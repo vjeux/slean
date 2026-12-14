@@ -4,22 +4,25 @@
 //! and the literal decoders (`isNatLit?`, `isStrLit?`, `isCharLit?`, `isScientificLit?`, ...)
 //! (spec 002 FR29).
 
+use crate::core_data::init::data::repr::{char_quote, string_quote};
+use crate::core_data::init::data::to_string::name::{escape_part, is_id_rest, name_to_string};
 use crate::core_data::init::prelude::{
-    char_lit_kind, extract_macro_scopes, field_idx_kind, group_kind, hexnum_kind,
-    macro_scopes_view_review, mk_atom, mk_atom_from, mk_node, mk_null_node, name_has_macro_scopes,
-    name_lit_kind, null_kind, num_lit_kind, scientific_lit_kind, source_info_from_ref,
-    source_info_get_pos_q, source_info_get_tail_pos_q, str_lit_kind, syntax_get_arg,
-    syntax_get_args, syntax_get_head_info, syntax_get_id,
+    add_macro_scope, char_lit_kind, extract_macro_scopes, field_idx_kind, group_kind, hexnum_kind,
+    macro_scopes_view_review, mk_atom, mk_atom_from, mk_node, mk_null_node,
+    name_erase_macro_scopes, name_has_macro_scopes, name_lit_kind, null_kind, num_lit_kind,
+    scientific_lit_kind, source_info_from_ref, source_info_get_pos_q, source_info_get_tail_pos_q,
+    str_lit_kind, string_to_raw_substring, syntax_get_arg, syntax_get_args, syntax_get_head_info,
+    syntax_get_id,
 };
-use lean_obj::{LArray, LString, LeanLazy, Nat};
+use lean_obj::{LArray, LString, LeanLazy, Nat, Value};
 use lean_types::init::meta_types::{NameGenerator, NameGeneratorApi};
 use lean_types::init::prelude::{
-    MacroScopesViewApi, Name, NameApi, NameView, PosRaw, PosRawApi, Preresolved, PreresolvedView,
-    SepArray, SepArrayApi, SourceInfo, SourceInfoApi, SourceInfoView, SubstringRaw,
-    SubstringRawApi, Syntax, SyntaxApi, SyntaxView, TSyntax, TSyntaxApi,
+    MacroScopesViewApi, Name, NameApi, NameView, PosRaw, PosRawApi, Preresolved, PreresolvedApi,
+    PreresolvedView, SepArray, SepArrayApi, SourceInfo, SourceInfoApi, SourceInfoView,
+    SubstringRaw, SubstringRawApi, Syntax, SyntaxApi, SyntaxView, TSyntax, TSyntaxApi,
 };
 use lean_types::prelude::*;
-use lean_types::{Boxed, BoxedApi, ListApi, Prod, ProdApi};
+use lean_types::{Boxed, BoxedApi, List, ListApi, Prod, ProdApi};
 use slean_rt::slean_rt_std::string as rt_string;
 
 type LOption<T> = lean_types::Option<T>;
@@ -1184,4 +1187,368 @@ pub fn tsyntax_get_doc_string(stx: &TSyntax) -> LString {
         return val.clone();
     }
     S_EMPTY.get().clone()
+}
+
+// ----- Identifiers and applications -----
+
+static APP_KIND: LeanLazy<Name> = LeanLazy::new(|| {
+    ["Lean", "Parser", "Term", "app"]
+        .iter()
+        .fold(Name::anonymous(), |n, s| Name::str(n, LString::new(s)))
+});
+static INTERNAL: LeanLazy<Name> =
+    LeanLazy::new(|| Name::str(Name::anonymous(), LString::new("_internal")));
+static NAME_ANONYMOUS_C: LeanLazy<Name> =
+    LeanLazy::new(|| lean_name(&["Lean", "Name", "anonymous"]));
+static NAME_MK_STR_C: LeanLazy<Name> = LeanLazy::new(|| lean_name(&["Lean", "Name", "mkStr"]));
+static NAME_MK_NUM_C: LeanLazy<Name> = LeanLazy::new(|| lean_name(&["Lean", "Name", "mkNum"]));
+
+fn lean_name(cs: &[&str]) -> Name {
+    cs.iter()
+        .fold(Name::anonymous(), |n, s| Name::str(n, LString::new(s)))
+}
+
+/// `Lean.Name.Internal.Meta.toString n escape` (Init.Meta's private copy of `Name.toString`).
+pub fn name_internal_meta_to_string(n: Name, escape: bool) -> LString {
+    name_to_string(n, escape)
+}
+
+/// `⟨Syntax.ident info (toString val).toRawSubstring id pre⟩`.
+fn ident(info: SourceInfo, text_of: Name, id: Name, pre: List<Preresolved>) -> TSyntax {
+    let raw = string_to_raw_substring(name_to_string(text_of, true));
+    TSyntax::mk(Syntax::ident(info, raw, id, pre))
+}
+
+/// `Lean.mkIdent val`.
+pub fn mk_ident(val: Name) -> TSyntax {
+    ident(SourceInfo::none(), val.clone(), val, List::nil())
+}
+
+/// `Lean.mkIdentFrom src val canonical`.
+pub fn mk_ident_from(src: &Syntax, val: Name, canonical: bool) -> TSyntax {
+    ident(
+        source_info_from_ref(src, canonical),
+        val.clone(),
+        val,
+        List::nil(),
+    )
+}
+
+/// `Lean.mkCIdentFrom src c canonical`: `c` under the reserved macro scope, preresolved to the
+/// declaration `c`.
+pub fn mk_c_ident_from(src: &Syntax, c: Name, canonical: bool) -> TSyntax {
+    let id = add_macro_scope(INTERNAL.get().clone(), c.clone(), Nat::small(0));
+    let pre = List::cons(Preresolved::decl(c, List::nil()), List::nil());
+    ident(source_info_from_ref(src, canonical), id.clone(), id, pre)
+}
+
+/// `Lean.mkCIdent c`.
+pub fn mk_c_ident(c: Name) -> TSyntax {
+    mk_c_ident_from(&Syntax::missing(), c, false)
+}
+
+/// `Lean.HygieneInfo.mkIdent s val canonical`: `val` with the macro scopes of the hygiene info.
+pub fn hygiene_info_mk_ident(s: &TSyntax, val: Name, canonical: bool) -> TSyntax {
+    let src = syntax_get_arg(s.raw(), &Nat::small(0));
+    let view = extract_macro_scopes(syntax_get_id(&src)).with_name(name_erase_macro_scopes(&val));
+    let id = macro_scopes_view_review(view);
+    ident(source_info_from_ref(&src, canonical), val, id, List::nil())
+}
+
+/// `Lean.Syntax.mkApp fn args`: `fn` itself without arguments.
+pub fn syntax_mk_app(f: TSyntax, args: lean_obj::Obj) -> TSyntax {
+    let args = LArray::<Syntax>::from_obj(args);
+    if args.is_empty() {
+        return f;
+    }
+    let raw = f.raw().clone();
+    mk_node(
+        APP_KIND.get().clone(),
+        LArray::from_vec(vec![raw, mk_null_node(args)]),
+    )
+}
+
+/// `Lean.Syntax.mkCApp fn args`.
+pub fn syntax_mk_c_app(f: Name, args: lean_obj::Obj) -> TSyntax {
+    syntax_mk_app(mk_c_ident(f), args)
+}
+
+/// `Lean.Syntax.mkCharLit val info`.
+pub fn syntax_mk_char_lit(val: char, info: SourceInfo) -> TSyntax {
+    syntax_mk_lit(char_lit_kind(), char_quote(val), info)
+}
+
+/// `Lean.Syntax.mkStrLit val info`.
+pub fn syntax_mk_str_lit(val: LString, info: SourceInfo) -> TSyntax {
+    syntax_mk_lit(str_lit_kind(), string_quote(val), info)
+}
+
+/// `Lean.Syntax.isToken token stx`: an atom equal to `token` up to surrounding whitespace.
+pub fn syntax_is_token(token: LString, stx: Syntax) -> bool {
+    let trim = |s: &str| -> String { s.trim_matches(is_whitespace).to_string() };
+    match stx.view() {
+        SyntaxView::Atom { val, .. } => trim(val.as_str()) == trim(token.as_str()),
+        _ => false,
+    }
+}
+
+/// `Lean.quoteNameMk n`: the term `Name.mkStr (Name.mkNum ... Name.anonymous ...) "s"`.
+pub fn quote_name_mk(n: Name) -> TSyntax {
+    match n.view() {
+        NameView::Str { pre, str } => {
+            let args = vec![
+                quote_name_mk(pre.clone()).raw().clone(),
+                syntax_mk_str_lit(str.clone(), SourceInfo::none())
+                    .raw()
+                    .clone(),
+            ];
+            syntax_mk_c_app(
+                NAME_MK_STR_C.get().clone(),
+                LArray::from_vec(args).into_obj(),
+            )
+        }
+        NameView::Num { pre, i } => {
+            let args = vec![
+                quote_name_mk(pre.clone()).raw().clone(),
+                syntax_mk_num_lit(nat_to_string(i), SourceInfo::none())
+                    .raw()
+                    .clone(),
+            ];
+            syntax_mk_c_app(
+                NAME_MK_NUM_C.get().clone(),
+                LArray::from_vec(args).into_obj(),
+            )
+        }
+        _ => mk_c_ident(NAME_ANONYMOUS_C.get().clone()),
+    }
+}
+
+/// `getEscapedNameParts? acc n`: the escaped string components of `n` before `acc`, or `none`
+/// for a numeric component, an unescapable one or an empty result.
+pub fn get_escaped_name_parts_q(acc: List<LString>, n: Name) -> LOption<List<LString>> {
+    let mut acc = acc;
+    let mut n = n;
+    loop {
+        let next = match n.view() {
+            NameView::Str { pre, str } => match escape_part(str.clone(), false).get() {
+                Some(s) => {
+                    acc = List::cons(s.clone(), acc);
+                    pre.clone()
+                }
+                None => return LOption::none(),
+            },
+            NameView::Num { .. } => return LOption::none(),
+            _ => {
+                return if acc.iter().next().is_none() {
+                    LOption::none()
+                } else {
+                    LOption::some(acc)
+                };
+            }
+        };
+        n = next;
+    }
+}
+
+// ----- Name literals -----
+
+/// A `Substring.Raw` as Lean's `Substring.Raw.Internal` functions see it: its string and its
+/// byte bounds (`front` and `get` read the string itself, past the bounds too).
+#[derive(Clone)]
+struct Sub {
+    s: LString,
+    b: usize,
+    e: usize,
+}
+
+impl Sub {
+    fn of(ss: &SubstringRaw) -> Sub {
+        let pos = |p: &PosRaw| p.byte_idx().to_small().unwrap_or(usize::MAX);
+        Sub {
+            s: ss.str().clone(),
+            b: pos(ss.start_pos()),
+            e: pos(ss.stop_pos()),
+        }
+    }
+
+    fn raw(&self) -> SubstringRaw {
+        SubstringRaw::mk(
+            self.s.clone(),
+            PosRaw::mk(Nat::small(self.b)),
+            PosRaw::mk(Nat::small(self.e)),
+        )
+    }
+
+    fn bsize(&self) -> usize {
+        self.e.saturating_sub(self.b)
+    }
+
+    fn is_empty(&self) -> bool {
+        self.bsize() == 0
+    }
+
+    /// `get ss p`: the character at `b + p` of the string.
+    fn get(&self, p: usize) -> char {
+        get(&self.s, self.b.saturating_add(p))
+    }
+
+    /// `drop ss 1`.
+    fn drop1(&self) -> Sub {
+        let b = if self.b == self.e {
+            self.b
+        } else {
+            next(&self.s, self.b)
+        };
+        Sub { b, ..self.clone() }
+    }
+
+    /// `takeWhile ss p`.
+    fn take_while(&self, p: impl Fn(char) -> bool) -> Sub {
+        let mut i = self.b;
+        while i < self.e && p(get(&self.s, i)) {
+            i = next(&self.s, i);
+        }
+        Sub {
+            e: i,
+            ..self.clone()
+        }
+    }
+
+    /// `prev ss p` (relative positions).
+    fn prev(&self, p: usize) -> usize {
+        let abs = self.b + p;
+        if abs == self.b {
+            p
+        } else {
+            rt_string::utf8_prev(&self.s, &Nat::small(abs))
+                .to_small()
+                .unwrap_or(0)
+                .saturating_sub(self.b)
+        }
+    }
+
+    /// `extract ss b' e'` (relative positions): the empty substring of `""` when `b' ≥ e'`.
+    fn extract(&self, b2: usize, e2: usize) -> Sub {
+        if b2 >= e2 {
+            return Sub {
+                s: S_EMPTY.get().clone(),
+                b: 0,
+                e: 0,
+            };
+        }
+        Sub {
+            s: self.s.clone(),
+            b: self.e.min(self.b + b2),
+            e: self.e.min(self.b + e2),
+        }
+    }
+
+    fn to_lstring(&self) -> LString {
+        extract(&self.s, self.b, self.e)
+    }
+}
+
+/// `splitNameLitAux ss acc`: the components of a name literal in order (Lean's list holds them
+/// last first); empty when it is not one.
+fn split_name_lit_aux(ss: Sub, acc: Vec<Sub>) -> Vec<Sub> {
+    let mut ss = ss;
+    let mut acc = acc;
+    loop {
+        if ss.is_empty() {
+            return Vec::new();
+        }
+        let curr = ss.get(0);
+        let part = if curr == '«' {
+            let mut esc = ss.take_while(|c| c != '»');
+            esc.e = ss.e.min(next(&esc.s, esc.e));
+            if esc.get(esc.prev(esc.bsize())) != '»' {
+                return Vec::new();
+            }
+            esc
+        } else if is_id_first(curr) {
+            ss.take_while(is_id_rest)
+        } else if is_digit(curr) {
+            ss.take_while(is_digit)
+        } else {
+            return Vec::new();
+        };
+        let rest = ss.extract(part.bsize(), ss.bsize());
+        acc.push(part);
+        // `splitRest`
+        if rest.get(0) == '.' {
+            ss = rest.drop1();
+        } else if rest.is_empty() {
+            return acc;
+        } else {
+            return Vec::new();
+        }
+    }
+}
+
+/// `Lean.Syntax.splitNameLit ss`: the components of a name literal, in order.
+pub fn syntax_split_name_lit(ss: SubstringRaw) -> List<SubstringRaw> {
+    let parts = split_name_lit_aux(Sub::of(&ss), Vec::new());
+    List::from_vec(parts.iter().map(Sub::raw).collect())
+}
+
+/// `Substring.Raw.toName`: a name literal's name, `anonymous` when it is not one.
+fn substring_to_name(ss: Sub) -> Name {
+    let parts = split_name_lit_aux(ss, Vec::new());
+    let mut n = Name::anonymous();
+    for comp in &parts {
+        let comp = comp.to_lstring();
+        let first = get(&comp, 0);
+        n = if first == '«' {
+            // `(comp.drop 1).dropRight 1`
+            let t = comp.as_str();
+            let mut cs = t.chars();
+            cs.next();
+            cs.next_back();
+            Name::str(n, LString::new(cs.as_str()))
+        } else if is_digit(first) {
+            // A run of ASCII digits always decodes (Lean's `unreachable!` branch).
+            match decode_nat_lit_val(&comp) {
+                Some(k) => Name::num(n, k),
+                None => Name::anonymous(),
+            }
+        } else {
+            Name::str(n, comp)
+        };
+    }
+    n
+}
+
+/// `String.toName s`.
+pub fn string_to_name(s: LString) -> Name {
+    let e = s.as_bytes().len();
+    substring_to_name(Sub { s, b: 0, e })
+}
+
+/// `Lean.Syntax.decodeNameLit s`: the name of a literal `` `n ``.
+pub fn syntax_decode_name_lit(s: LString) -> LOption<Name> {
+    LOption::from_option(decode_name_lit(&s))
+}
+
+fn decode_name_lit(s: &LString) -> Option<Name> {
+    if get(s, 0) != '`' {
+        return None;
+    }
+    let e = s.as_bytes().len();
+    let ss = Sub {
+        s: s.clone(),
+        b: 0,
+        e,
+    }
+    .drop1();
+    let n = substring_to_name(ss);
+    if matches!(n.view(), NameView::Anonymous) {
+        None
+    } else {
+        Some(n)
+    }
+}
+
+/// `Lean.Syntax.isNameLit?`.
+pub fn syntax_is_name_lit_q(stx: &Syntax) -> LOption<Name> {
+    LOption::from_option(is_lit(&name_lit_kind(), stx).and_then(|v| decode_name_lit(&v)))
 }
