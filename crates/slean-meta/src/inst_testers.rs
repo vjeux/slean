@@ -50,7 +50,18 @@ slean_core::static_name! {
 /// `isDefEqI e inst`: `withImplicit <| isDefEq e inst` (Lean/Meta/Basic.lean), at `implicit`
 /// transparency, which also unfolds `[implicit_reducible]` constants (not `instances`).
 fn is_def_eq_i(m: &mut MetaM<'_>, e: &Expr, inst: Expr) -> R<bool> {
-    m.with_transparency(TransparencyMode::Implicit, |m| m.is_def_eq(e.clone(), inst))
+    m.with_transparency(is_def_eq_i_transparency(), |m| m.is_def_eq(e.clone(), inst))
+}
+
+/// `isDefEqI`'s transparency: `.implicit` from v4.36; v4.35 and earlier check at `.instances`
+/// (`withReducibleAndInstances`), which leaves `[implicit_reducible]` constants folded
+/// (spec 036 FR5: tests/lean/compat/v4_35/is_def_eq_i_transparency.lean).
+pub(crate) fn is_def_eq_i_transparency() -> TransparencyMode {
+    slean_version::if_else_ge_4_36!({
+        TransparencyMode::Implicit
+    } else {
+        TransparencyMode::Instances
+    })
 }
 
 /// `Lean.Meta.Structural`'s nat_structural testers.
