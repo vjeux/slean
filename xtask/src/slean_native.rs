@@ -343,5 +343,53 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
     if !oleans(&store_dir).is_empty() {
         return Err(format!("store/: {:?}", oleans(&store_dir)));
     }
+    // Lake's native build: many `lean` processes reading modules nobody cached yet at once (a
+    // store's, and own files'), each printing what one alone prints; one fill each (its fill lock),
+    // the cache left with one archive a module and nothing half written.
+    for (what, path, n) in [("a store", "store", 3), ("own files", "own", 2)] {
+        let cache = dir.join(format!("cache-parallel-{path}"));
+        let cache_s = cache.to_string_lossy().into_owned();
+        let env = [
+            ("LEAN_PATH", path),
+            ("SLEAN_REGION_CACHE", cache_s.as_str()),
+        ];
+        let outs: Vec<Result<String, String>> = std::thread::scope(|s| {
+            let runs: Vec<_> = (0..8)
+                .map(|_| s.spawn(|| lean_run(lean, dir, &["B.lean"], &env)))
+                .collect();
+            runs.into_iter()
+                .map(|r| r.join().unwrap_or_else(|_| Err("a run panicked".into())))
+                .collect()
+        });
+        for out in outs {
+            same(&format!("{what}, read by 8 processes at once"), out)?;
+        }
+        let mut entries = 0;
+        for e in std::fs::read_dir(&cache)
+            .map_err(|e| format!("{}: {e}", cache.display()))?
+            .flatten()
+        {
+            let name = e.file_name().to_string_lossy().into_owned();
+            if name.starts_with(".fill-") || name == ".gc" {
+                continue;
+            }
+            let files: Vec<String> = std::fs::read_dir(e.path())
+                .map_err(|err| format!("{}: {err}", e.path().display()))?
+                .flatten()
+                .map(|f| f.file_name().to_string_lossy().into_owned())
+                .collect();
+            if files != [".slean-regions"] {
+                return Err(format!(
+                    "{what}, read by 8 processes at once: cache entry {name} holds {files:?}"
+                ));
+            }
+            entries += 1;
+        }
+        if entries != n {
+            return Err(format!(
+                "{what}, read by 8 processes at once: {entries} cache entries, not {n}"
+            ));
+        }
+    }
     Ok(())
 }
