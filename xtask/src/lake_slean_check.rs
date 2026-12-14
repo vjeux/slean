@@ -26,7 +26,8 @@ pub const USAGE: &str = "  lake-slean-check [--slean BIN]
       accepted with `--no-build`, and a postponed module's IR (`compiler.postponeCompile`) must be
       `leanir`'s files beside its `.slean`, from which an importer's `leanir` reads it; and an
       import's public change must rebuild its importer, an executable then running the new code
-      (Lake's tests/lake/tests/rebuild). BIN is a
+      (Lake's tests/lake/tests/rebuild); and a module named with an escaped component (`Num.«3d»`)
+      must be built and replayed. BIN is a
       slean toolchain's lake (default
       target/slean-toolchain/bin/lake).
 ";
@@ -498,6 +499,33 @@ pub fn run(args: &Args) -> Result<(), String> {
         format!(
             "runs: {first:?} then {second:?} (native: {native})\nfirst build:\n{}{}\nlake build Foo:\n{}{}\nlake build:\n{}{}",
             r1.out, r1.err, r2.out, r2.err, r3.out, r3.err
+        ),
+    );
+    // 13. A module whose name has a component Lean escapes (`Num.«3d»`, a leading digit) is held in
+    // its own `.slean` under its name's components (`Num.3d`), as importers look it up
+    // (formal-conjectures' `FormalConjecturesForMathlib.Geometry.«3d»`).
+    let dg_ws = scratch.join("digit");
+    let dg_write = |rel: &str, text: &str| -> Result<(), String> {
+        let f = dg_ws.join(rel);
+        std::fs::create_dir_all(f.parent().unwrap_or(&dg_ws)).map_err(|e| e.to_string())?;
+        std::fs::write(&f, text).map_err(|e| format!("{}: {e}", f.display()))
+    };
+    dg_write(
+        "lakefile.toml",
+        "name = \"num\"\ndefaultTargets = [\"Num\"]\n\n[[lean_lib]]\nname = \"Num\"\n",
+    )?;
+    dg_write("Num/3d.lean", "def three : Nat := 3\n")?;
+    dg_write("Num.lean", "import Num.«3d»\n#eval three\n")?;
+    let d1 = run_in(&dg_ws, &lake, &["build"], &native_env)?;
+    let d2 = run_in(&dg_ws, &lake, &["build"], &native_env)?;
+    let held = dg_ws.join(".lake/build/lib/lean/Num/3d.slean").is_file();
+    step(
+        13,
+        "a module named with an escaped component (Num.«3d»)",
+        d1.code == 0 && held && d2.code == 0 && count(&d2, "Built") == 0,
+        format!(
+            "first build (Num/3d.slean: {held}):\n{}{}\nno-op:\n{}{}",
+            d1.out, d1.err, d2.out, d2.err
         ),
     );
     if failures.is_empty() {

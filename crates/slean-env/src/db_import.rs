@@ -37,7 +37,9 @@ pub fn importer() -> Option<&'static Importer> {
 }
 
 /// A module name's components joined with `.` (as the database lists them).
-pub(crate) fn dotted(m: &Name) -> Option<String> {
+/// The components of the module name `m`, unescaped (`Foo.«3d»` is `["Foo", "3d"]`): what a
+/// `.slean`'s module table records ([`dotted`] joins them).
+pub(crate) fn components(m: &Name) -> Option<Vec<String>> {
     let mut parts = Vec::new();
     let mut n = m.clone();
     loop {
@@ -55,7 +57,11 @@ pub(crate) fn dotted(m: &Name) -> Option<String> {
         n = next;
     }
     parts.reverse();
-    Some(parts.join("."))
+    Some(parts)
+}
+
+pub(crate) fn dotted(m: &Name) -> Option<String> {
+    components(m).map(|p| p.join("."))
 }
 
 /// The data parts (`ir`: the IR parts) of module `m`, whose `.olean` Lean resolved to `m_file`,

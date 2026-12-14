@@ -230,7 +230,8 @@ fn write_module_slean(
     target: &std::path::Path,
     write_ir: bool,
 ) -> Result<Obj, IoError> {
-    let main = name_string(crate::environment::header_ref(&env).main_module());
+    let main_name = crate::environment::header_ref(&env).main_module().clone();
+    let main = name_string(&main_name);
     // The path the parts would have as `.olean` files (their package and search-path entry come
     // from it).
     let olean = target.with_extension("olean");
@@ -249,7 +250,11 @@ fn write_module_slean(
         .filter_map(|(p, b)| p.strip_prefix(&stem).map(|s| (s.to_owned(), b)))
         .collect();
     let mut enc = slean_db::values::encode_parts(vec![slean_db::values::PartsModule {
-        name: main.split('.').map(str::to_owned).collect(),
+        // spec 038 FR1: the name's components unescaped, as readers look modules up
+        // (`db_import::dotted`): `Foo.«3d»` is recorded as `Foo.3d` (formal-conjectures'
+        // `FormalConjecturesForMathlib.Geometry.«3d»` was not found in its own `.slean`).
+        name: crate::db_import::components(&main_name)
+            .unwrap_or_else(|| main.split('.').map(str::to_owned).collect()),
         path: olean.clone(),
         parts: parts.clone(),
     }])
