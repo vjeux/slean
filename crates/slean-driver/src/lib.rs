@@ -254,6 +254,18 @@ pub fn main(ported: &'static str) {
         }
         _ => {}
     }
+    // spec 038 DEC-3: `--no-proof-cache` turns the proof-term cache off (slean-elab's
+    // `proof_cache`, on by default); Lean's own option parsing never sees it.
+    let args: Vec<std::ffi::OsString> = if args.iter().skip(1).any(|a| a == "--no-proof-cache") {
+        slean_elab::proof_cache::disable();
+        let mut it = args.into_iter();
+        it.next()
+            .into_iter()
+            .chain(it.filter(|a| a != "--no-proof-cache"))
+            .collect()
+    } else {
+        args
+    };
     // spec 030 FR11: with `SLEAN_DAEMON=1` or `--daemon` first, a check goes to the warm daemon
     // (started on demand); what it does not serve runs cold, without `--daemon`.
     let args = match slean_build::daemon::client::route(&args) {

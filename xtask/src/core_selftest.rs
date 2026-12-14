@@ -89,6 +89,8 @@ pub fn run_dir_with(lean: &Path, dir: &Path) -> Result<(), String> {
                 .arg(f.file_name().unwrap())
                 .current_dir(dir)
                 .env("LEAN_PATH", Path::new(&root).join("lib").join("lean"))
+                // spec 040 FR54: the oracle's parity defaults (proof cache and CDN off).
+                .envs(slean_oracle::slean::PARITY_DEFAULTS.iter().copied())
                 .envs(envs.iter().map(|(k, v)| (k, v)))
                 .output()
                 .map_err(|e| format!("{}: {e}", f.display()))?;
@@ -131,6 +133,7 @@ pub const GATE_SELFTEST_DIRS: &[&str] = &[
     "crates/slean-core/tests/abi",
     "crates/slean-tactic/tests/lean",
     "crates/slean-elab-decl/tests/lean",
+    "crates/slean-elab/tests/lean",
 ];
 
 /// spec 004 FR2: every differential selftest with the gated toolchain's `lean`; the failures of
@@ -218,6 +221,8 @@ pub fn gate_selftests(lean: &Path) -> Result<(), String> {
                         .arg(f.file_name().unwrap_or_default())
                         .current_dir(dir)
                         .env("LEAN_PATH", Path::new(&sysroot).join("lib").join("lean"))
+                        // spec 040 FR54: the oracle's parity defaults (proof cache and CDN off).
+                        .envs(slean_oracle::slean::PARITY_DEFAULTS.iter().copied())
                         .envs(envs.iter().map(|(k, v)| (k, v)))
                         .output()
                     {

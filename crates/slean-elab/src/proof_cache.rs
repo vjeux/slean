@@ -1,5 +1,6 @@
-//! spec 038 FR6 (DEC-3): an opt-in, machine-local, content-addressed cache of theorem proof
-//! terms (`SLEAN_PROOF_CACHE=<dir>`; `SLEAN_PROOF_CACHE_LOG=1` writes one line per theorem to
+//! spec 038 FR6 (DEC-3): a machine-local, content-addressed cache of theorem proof terms, on by
+//! default in batch elaboration (`dir`: `SLEAN_PROOF_CACHE=<dir>` moves it, `SLEAN_PROOF_CACHE=0`
+//! or `--no-proof-cache` turns it off; `SLEAN_PROOF_CACHE_LOG=1` writes one line per theorem to
 //! standard error).
 //!
 //! A theorem's body is keyed by its instantiated type closed over the telescope it is elaborated
@@ -14,7 +15,8 @@
 //! only when accepted; anything else elaborates the body as without the cache, so soundness
 //! rests on the kernel alone (the declaration is checked again when it is added). Messages and
 //! the `.olean` stay those of an uncached build; the body's info trees do not (a hit records
-//! only its `BodyInfo` node), which is why the cache is opt-in and off in the language server.
+//! only its `BodyInfo` node), which is why the cache is off in the language server and in the
+//! oracle's parity runs.
 
 use lean_obj::{LArray, LString, Nat, Obj};
 use lean_types::init::prelude::{Name, NameApi, NameView, Syntax, SyntaxView};
@@ -29,15 +31,62 @@ use slean_leanobj::fx::FxHashMap;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-/// The cache directory (`SLEAN_PROOF_CACHE`), when the cache is on.
+static DISABLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// `--no-proof-cache` (read by the driver before anything elaborates): the cache off for this
+/// process.
+pub fn disable() {
+    DISABLED.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// The cache directory, when the cache is on (spec 038 DEC-3): on by default in
+/// `$XDG_CACHE_HOME/slean/proofs` (else `~/.cache/slean/proofs`), `SLEAN_PROOF_CACHE=<dir>`
+/// elsewhere; off with `SLEAN_PROOF_CACHE=0` (`off`, `false`, empty), `--no-proof-cache`, or a
+/// directory this process cannot write.
 pub fn dir() -> Option<&'static Path> {
     static DIR: OnceLock<Option<PathBuf>> = OnceLock::new();
     DIR.get_or_init(|| {
-        std::env::var_os("SLEAN_PROOF_CACHE")
-            .filter(|v| !v.is_empty())
-            .map(PathBuf::from)
+        if DISABLED.load(std::sync::atomic::Ordering::Relaxed) {
+            return None;
+        }
+        let d = match std::env::var_os("SLEAN_PROOF_CACHE") {
+            Some(v) => {
+                if matches!(v.to_string_lossy().trim(), "" | "0" | "off" | "false") {
+                    return None;
+                }
+                PathBuf::from(v)
+            }
+            None => default_dir()?,
+        };
+        writable(&d).then_some(d)
     })
     .as_deref()
+}
+
+/// `$XDG_CACHE_HOME/slean/proofs`, else `$HOME/.cache/slean/proofs` (the root rule of
+/// `slean_db::native::cache_dir`).
+fn default_dir() -> Option<PathBuf> {
+    let base = std::env::var_os("XDG_CACHE_HOME")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| {
+            std::env::var_os("HOME")
+                .filter(|v| !v.is_empty())
+                .map(|h| PathBuf::from(h).join(".cache"))
+        })?;
+    Some(base.join("slean").join("proofs"))
+}
+
+/// Whether entries can be written in `d` (created if missing): a read-only home or sandbox
+/// turns the cache off rather than failing.
+fn writable(d: &Path) -> bool {
+    if std::fs::create_dir_all(d).is_err() {
+        return false;
+    }
+    let probe = d.join(format!(".probe.{}", std::process::id()));
+    let ok = std::fs::write(&probe, b"").is_ok();
+    let _ = std::fs::remove_file(&probe);
+    ok
 }
 
 /// Whether a hit is kernel-checked before it replaces the elaboration, so that a rejected
@@ -807,14 +856,40 @@ fn key(ty: &Expr, stx: &Syntax, scope: &[u8]) -> Option<Key> {
 
 /// The cache entry under `key` (its body abstracted over the theorem's telescope).
 fn lookup(dir: &Path, key: &Key) -> Option<Entry> {
-    let bytes = std::fs::read(key.path(dir)).ok()?;
+    if let Some(e) = std::fs::read(key.path(dir))
+        .ok()
+        .and_then(|bytes| entry_of_file(&bytes))
+    {
+        return Some(e);
+    }
+    // The second tier: the entries an imported module's `.slean` ships (olean/db's
+    // `VALUES_PROOF_CACHE`), copied into the first on use.
+    let bytes = slean_env::native_slean::proof_entry(&key.0)?;
+    let e = entry_of_file(&bytes)?;
+    if let Some(enc) = bytes.get(MAGIC.len() + 32..) {
+        write_entry(&key.path(dir), enc);
+    }
+    Some(e)
+}
+
+/// The entry an entry file's bytes hold: `MAGIC`, the blake3 checksum of the rest, the
+/// encoding. A damaged entry (its checksum does not match) is none.
+fn entry_of_file(bytes: &[u8]) -> Option<Entry> {
     let rest = bytes.strip_prefix(MAGIC)?;
-    // A damaged entry (its checksum does not match) is a miss.
     let (sum, enc) = rest.split_at_checked(32)?;
     if blake3::hash(enc).as_bytes() != sum {
         return None;
     }
     decode_entry(enc)
+}
+
+/// An entry file's bytes: `MAGIC`, the checksum, the encoding `enc`.
+fn file_bytes(enc: &[u8]) -> Vec<u8> {
+    let mut data = Vec::with_capacity(MAGIC.len() + 32 + enc.len());
+    data.extend_from_slice(MAGIC);
+    data.extend_from_slice(blake3::hash(enc).as_bytes());
+    data.extend_from_slice(enc);
+    data
 }
 
 /// Writes an encoded entry at `path`; a failure leaves the cache as it was (the write goes to a
@@ -831,11 +906,7 @@ fn write_entry(path: &Path, enc: &[u8]) -> bool {
         path.file_name().and_then(|s| s.to_str()).unwrap_or("x"),
         std::process::id()
     ));
-    let mut data = Vec::with_capacity(MAGIC.len() + 32 + enc.len());
-    data.extend_from_slice(MAGIC);
-    data.extend_from_slice(blake3::hash(enc).as_bytes());
-    data.extend_from_slice(enc);
-    std::fs::write(&tmp, &data).is_ok() && std::fs::rename(&tmp, path).is_ok()
+    std::fs::write(&tmp, file_bytes(enc)).is_ok() && std::fs::rename(&tmp, path).is_ok()
 }
 
 /// The telescope as one array (section variables first).
@@ -1242,7 +1313,11 @@ impl Probe {
             m,
             &self.stx,
             &self.decl_stx,
-            PendingKind::Store { path, data: enc },
+            PendingKind::Store {
+                key: self.key.0,
+                path,
+                data: enc,
+            },
         ) {
             log("pend", &self.decl, us);
         } else {
@@ -1640,7 +1715,11 @@ enum PendingKind {
     Hit,
     /// A stored body's entry, written only if the command logs nothing inside the body and its
     /// linters nothing inside the declaration.
-    Store { path: PathBuf, data: Vec<u8> },
+    Store {
+        key: [u8; 32],
+        path: PathBuf,
+        data: Vec<u8>,
+    },
 }
 
 struct Pending {
@@ -1776,14 +1855,26 @@ pub fn after_linters(m: &mut lean_types::monad::CommandM<'_>, stx: &Syntax, mark
     let all = slean_data::data::persistent_array::to_array(&PersistentArray::<Obj>::from_obj(
         slean_data::vocab::message::reported_plus_unreported(log.clone()).into_obj(),
     ));
+    let mut written: Vec<([u8; 32], Vec<u8>)> = Vec::new();
     for p in &mine {
-        if let PendingKind::Store { path, data } = &p.kind {
+        if let PendingKind::Store { key, path, data } = &p.kind {
             if !all.iter().any(|msg| in_body(msg, p))
                 && !unreported.iter().skip(mark).any(|msg| in_decl(msg, p))
             {
                 write_entry(path, data);
+                // The second tier: the module's `.slean` ships the entry (written with it).
+                written.push((*key, file_bytes(data)));
             }
         }
+    }
+    if !written.is_empty() {
+        use lean_types::lean::elab::command::StateApi as _;
+        use lean_types::lean::environment::{
+            EnvironmentHeaderApi as _, KernelEnvironmentApi as _, LeanEnvironmentApi as _,
+            VisibilityMapApi as _,
+        };
+        let main = m.with_state(|s| name_string(s.env().base().private().header().main_module()));
+        slean_env::native_slean::add_proof_entries(&main, written);
     }
     if dropped {
         let log = log.with_unreported(PersistentArray::from_obj(kept.into_obj()));
