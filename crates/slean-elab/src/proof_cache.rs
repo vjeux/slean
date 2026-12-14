@@ -73,18 +73,10 @@ pub fn dir() -> Option<&'static Path> {
     .as_deref()
 }
 
-/// `$XDG_CACHE_HOME/slean/proofs`, else `$HOME/.cache/slean/proofs` (the root rule of
-/// `slean_db::native::cache_dir`).
+/// slean-config's cache `proofs` (`$XDG_CACHE_HOME/slean/proofs`, else
+/// `$HOME/.cache/slean/proofs`: spec 007 FR1).
 fn default_dir() -> Option<PathBuf> {
-    let base = std::env::var_os("XDG_CACHE_HOME")
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
-        .or_else(|| {
-            std::env::var_os("HOME")
-                .filter(|v| !v.is_empty())
-                .map(|h| PathBuf::from(h).join(".cache"))
-        })?;
-    Some(base.join("slean").join("proofs"))
+    slean_config::cache_dir("proofs")
 }
 
 /// Whether entries can be written in `d` (created if missing): a read-only home or sandbox

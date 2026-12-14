@@ -1001,6 +1001,7 @@ dependencies = [
  "serde_json",
  "signal-hook",
  "slean-cdn",
+ "slean-config",
  "slean-db",
  "slean-ir",
  "slean-leanc",
@@ -1026,6 +1027,7 @@ dependencies = [
  "rayon",
  "serde",
  "serde_json",
+ "slean-config",
  "slean-db",
  "tar",
  "zstd",
@@ -1089,6 +1091,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "slean-config"
+version = "0.0.0"
+dependencies = [
+ "blake3",
+]
+
+[[package]]
 name = "slean-core"
 version = "0.1.0"
 dependencies = [
@@ -1133,6 +1142,7 @@ dependencies = [
  "num-bigint",
  "rayon",
  "rustc-hash",
+ "slean-config",
  "slean-olean",
  "slean-term",
  "zstd",
@@ -1216,6 +1226,7 @@ dependencies = [
  "lean-obj",
  "lean-types",
  "slean-compiler-ir",
+ "slean-config",
  "slean-core",
  "slean-data",
  "slean-env",
@@ -1430,6 +1441,7 @@ dependencies = [
  "blake3",
  "lean-obj",
  "libc",
+ "slean-config",
  "slean-ir",
  "slean-olean",
  "slean-olean-abi",
@@ -1477,6 +1489,7 @@ dependencies = [
  "lean-obj",
  "lean-types",
  "object",
+ "slean-config",
  "slean-db",
  "slean-olean",
  "slean-panic",
@@ -1690,6 +1703,7 @@ dependencies = [
  "lean-obj",
  "lean-types",
  "nix",
+ "slean-config",
  "slean-core",
  "slean-data",
  "slean-env",
@@ -1739,6 +1753,7 @@ dependencies = [
  "rayon",
  "rustc-hash",
  "serde_json",
+ "slean-config",
  "slean-ndjson",
  "slean-term",
 ]

@@ -117,18 +117,9 @@ fn long_lived() -> bool {
         || matches!(args.get(1).map(String::as_str), Some("daemon" | "serve"))
 }
 
-/// `$XDG_CACHE_HOME/slean/exact-index`, else `~/.cache/slean/exact-index`.
+/// slean-config's cache `exact-index` (spec 007 FR1).
 fn cache_dir() -> Option<PathBuf> {
-    if let Some(d) = std::env::var_os("XDG_CACHE_HOME").filter(|d| !d.is_empty()) {
-        return Some(PathBuf::from(d).join("slean").join("exact-index"));
-    }
-    let home = std::env::var_os("HOME").filter(|d| !d.is_empty())?;
-    Some(
-        PathBuf::from(home)
-            .join(".cache")
-            .join("slean")
-            .join("exact-index"),
-    )
+    slean_config::cache_dir("exact-index")
 }
 
 /// The directory's budget: `SLEAN_EXACT_INDEX_MAX_BYTES`, else the policy's.

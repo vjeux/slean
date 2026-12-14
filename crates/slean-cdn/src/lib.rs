@@ -533,14 +533,10 @@ pub fn unreachable(err: &str) -> bool {
             .any(|c| err.contains(&format!(": exit {c}: ")))
 }
 
-/// `$XDG_CACHE_HOME/slean/cdn`, else `~/.cache/slean/cdn` (FR4).
+/// slean-config's cache `cdn` (FR4: `$XDG_CACHE_HOME/slean/cdn`, else `~/.cache/slean/cdn`;
+/// spec 007 FR1), else the temporary directory's `slean/cdn`.
 pub fn default_cache() -> PathBuf {
-    let base = std::env::var_os("XDG_CACHE_HOME")
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")))
-        .unwrap_or_else(std::env::temp_dir);
-    base.join("slean").join("cdn")
+    slean_config::cache_dir("cdn").unwrap_or_else(|| std::env::temp_dir().join("slean").join("cdn"))
 }
 
 #[cfg(test)]

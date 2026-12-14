@@ -66,7 +66,7 @@ impl Toolchain {
         let lean = sysroot.join("bin").join("lean");
         let lake = sysroot.join("bin").join("lake");
         // `Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit 611c117b..., Release)`
-        let v = lean_version_line(&lean, Some(&user_cache_dir().join("slean")))?;
+        let v = lean_version_line(&lean, Some(&slean_cache_dir().join("lean-version")))?;
         let inner = v
             .trim()
             .strip_prefix("Lean (version ")
@@ -1824,13 +1824,10 @@ impl Plan {
         let fingerprint = package_fingerprint(&p.dir, &self.toolchain.githash);
         // In the user's cache directory, keyed by the workspace root: `lake` writes only what Lake
         // writes in the workspace (spec 031 FR3).
-        let cache_file = user_cache_dir()
-            .join("slean")
-            .join("delegated")
-            .join(format!(
-                "{}.json",
-                Hash::of_text(&self.ws.root_dir.to_string_lossy()).hex()
-            ));
+        let cache_file = slean_cache_dir().join("delegated").join(format!(
+            "{}.json",
+            Hash::of_text(&self.ws.root_dir.to_string_lossy()).hex()
+        ));
         let _guard = DELEGATED_CACHE_LOCK.lock().unwrap();
         let mut cache: Map<String, Value> = std::fs::read_to_string(&cache_file)
             .ok()
@@ -2399,12 +2396,9 @@ impl Plan {
     /// keyed by the workspace root.
     fn durations_file(&self, lake: bool) -> PathBuf {
         if lake {
-            let cache = user_cache_dir();
+            let cache = slean_cache_dir();
             let key = Hash::of_text(&self.ws.root_dir.to_string_lossy()).hex();
-            return cache
-                .join("slean")
-                .join("durations")
-                .join(format!("{key}.json"));
+            return cache.join("durations").join(format!("{key}.json"));
         }
         self.ws
             .root_dir
@@ -3247,13 +3241,11 @@ fn fetch_file_hash(p: &Path, rehash: bool, write: bool) -> Result<Hash, String> 
     Ok(h)
 }
 
-/// The user's cache directory (`$XDG_CACHE_HOME`, else `~/.cache`, else the temporary directory):
-/// where the lake path keeps what it must not write in the workspace (spec 031 FR3).
-fn user_cache_dir() -> PathBuf {
-    std::env::var_os("XDG_CACHE_HOME")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")))
-        .unwrap_or_else(std::env::temp_dir)
+/// slean's cache root (spec 007 FR1: `$XDG_CACHE_HOME/slean`, else `~/.cache/slean`), else the
+/// temporary directory's `slean`: where the lake path keeps what it must not write in the
+/// workspace (spec 031 FR3).
+fn slean_cache_dir() -> PathBuf {
+    slean_config::cache_root().unwrap_or_else(|| std::env::temp_dir().join("slean"))
 }
 
 /// The file in `dir` that keeps `lean --version`'s line for the binary at `lean`: named by the

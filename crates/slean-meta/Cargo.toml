@@ -11,6 +11,7 @@ slean-hash = { path = "../slean-hash" }
 # Lock holders' liveness (`kill(pid, 0)`), on Linux and macOS alike.
 nix = { workspace = true, features = ["signal"] }
 smallvec = { workspace = true }
+slean-config = { path = "../slean-config" }
 slean-version = { path = "../slean-version" }
 slean-leanobj = { path = "../slean-leanobj" }
 # TagAttribute.setTag's checks and entry (olean/db's DefEqAttrib startup).

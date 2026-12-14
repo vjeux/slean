@@ -360,6 +360,8 @@ pub(crate) const PENDING_BUDGETS: &[(&str, usize)] = &[];
 /// Tier-3 crates: their lib.rs (a bin-only crate's main.rs) MUST say `#![forbid(unsafe_code)]`
 /// (spec 003 FR1).
 pub(crate) const FORBID: &[&str] = &[
+    // perf-jit: environment variables, cache directories and the per-user secret (spec 007).
+    "slean-config",
     // The shared hash functions (Lean's mixHash and String.hash, FNV-1a): a leaf crate.
     "slean-hash",
     // Init and Std in Rust (spec 002 FR29): ported code, on lean-types.

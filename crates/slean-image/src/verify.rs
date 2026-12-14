@@ -4,7 +4,7 @@
 //! code their names resolve to here:
 //!
 //! - **Integrity** ([`seal`], [`unseal`], [`open_sealed`]): the file ends with a keyed BLAKE3 MAC
-//!   of everything before it (in 4 MiB parts), under a per-user key ([`key_path`], created with mode 0600 on the first save). A
+//!   of everything before it (in 4 MiB parts), under a per-user key ([`load_key`]: slean-config's secret, made owner-only on the first save). A
 //!   corrupted or truncated file, one written by someone without the key (a shared
 //!   `SLEAN_IMAGE_DIR`), or any byte changed after the save is refused.
 //! - **Code** ([`append_code_names`], [`open_sealed`], [`check_closures`]): a closure's code
@@ -23,8 +23,6 @@
 
 #![forbid(unsafe_code)]
 
-use std::path::{Path, PathBuf};
-
 /// The trailer of the closures' function names: `name* [len:u32]* count:u32 "SLFUNC01"` (the names, then
 /// their lengths, so that it parses from the end).
 pub const CODE_MAGIC: &[u8; 8] = b"SLFUNC01";
@@ -33,76 +31,16 @@ pub const CODE_MAGIC: &[u8; 8] = b"SLFUNC01";
 pub const MAC_MAGIC: &[u8; 8] = b"SLMAC002";
 const MAC_LEN: usize = 32;
 
-/// The per-user key that authenticates images: `$SLEAN_IMAGE_KEY_FILE`, else
-/// `$XDG_CONFIG_HOME/slean/image-key`, else `~/.config/slean/image-key`. It lives apart from the
-/// images, so that write access to an image directory is not enough to forge an image.
-pub fn key_path() -> Option<PathBuf> {
-    if let Some(p) = std::env::var_os("SLEAN_IMAGE_KEY_FILE") {
-        return Some(PathBuf::from(p));
-    }
-    let config = match std::env::var_os("XDG_CONFIG_HOME") {
-        Some(d) if !d.is_empty() => PathBuf::from(d),
-        _ => PathBuf::from(std::env::var_os("HOME")?).join(".config"),
-    };
-    Some(config.join("slean").join("image-key"))
-}
-
-/// The image key, `None` when there is none (or it is not 32 bytes).
+/// The per-user key that authenticates images: slean-config's secret for
+/// [`slean_config::IMAGE_KEY`] (spec 007 FR2). It lives apart from the images, so that write access
+/// to an image directory is not enough to forge an image. `None` when there is none yet.
 pub fn load_key() -> Option<[u8; 32]> {
-    load_key_at(&key_path()?)
+    slean_config::existing_secret_key(slean_config::IMAGE_KEY)
 }
 
-fn load_key_at(path: &Path) -> Option<[u8; 32]> {
-    std::fs::read(path).ok()?.try_into().ok()
-}
-
-/// The image key, created (32 random bytes, mode 0600, its directory 0700) when there is none.
+/// The image key, made on first use (spec 007 FR2: owner-only, made whole).
 pub fn create_key() -> Option<[u8; 32]> {
-    create_key_at(&key_path()?)
-}
-
-/// [`create_key`] with the key file at `path`.
-fn create_key_at(path: &Path) -> Option<[u8; 32]> {
-    use std::io::{Read, Write};
-    use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
-    if let Some(k) = load_key_at(path) {
-        return Some(k);
-    }
-    let path = path.to_path_buf();
-    if let Some(dir) = path.parent() {
-        let _ = std::fs::DirBuilder::new()
-            .recursive(true)
-            .mode(0o700)
-            .create(dir);
-    }
-    let mut key = [0u8; 32];
-    std::fs::File::open("/dev/urandom")
-        .and_then(|mut f| f.read_exact(&mut key))
-        .ok()?;
-    // Written whole under a name of this thread's, then linked into place: a process that finds
-    // the key file finds all of it (two first saves at once, on a fresh machine or a new key file).
-    let tmp = path.with_extension(format!(
-        "tmp.{}.{:?}",
-        std::process::id(),
-        std::thread::current().id()
-    ));
-    let written = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(0o600)
-        .open(&tmp)
-        .and_then(|mut f| {
-            f.write_all(&key)?;
-            f.sync_all()
-        });
-    let linked = written.and_then(|()| std::fs::hard_link(&tmp, &path));
-    let _ = std::fs::remove_file(&tmp);
-    match linked {
-        Ok(()) => Some(key),
-        // another process or thread created it meanwhile: theirs is the key
-        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => load_key_at(&path),
-        Err(_) => None,
-    }
+    slean_config::secret_key(slean_config::IMAGE_KEY).ok()
 }
 
 /// The threads [`mac`] and [`validate`] use: `SLEAN_IMAGE_THREADS`, else up to 8.
@@ -993,23 +931,6 @@ impl Pointers {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// spec 011 FR11: processes saving their first images at once all get the same key: the key
-    /// file is linked into place written whole, so none reads it half written.
-    #[test]
-    fn concurrent_first_saves_share_one_key() {
-        let dir = std::env::temp_dir().join(format!("slean-key-{}", std::process::id()));
-        let path = dir.join("image-key");
-        let _ = std::fs::remove_dir_all(&dir);
-        let keys: Vec<Option<[u8; 32]>> = std::thread::scope(|s| {
-            let hs: Vec<_> = (0..16).map(|_| s.spawn(|| create_key_at(&path))).collect();
-            hs.into_iter().map(|h| h.join().unwrap()).collect()
-        });
-        let first = keys[0].expect("a key");
-        assert!(keys.iter().all(|k| *k == Some(first)), "{keys:?}");
-        assert_eq!(load_key_at(&path), Some(first));
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
 
     /// spec 011 FR16: an image whose range overlaps a dependency region is refused, by name: its
     /// pointers into the region could not be told from its own (an `import Mathlib` image refused

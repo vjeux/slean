@@ -14,16 +14,15 @@
 //! process appends the identities it validates to and, once the log passes [`LOG_MAX`], a sorted
 //! index it is merged into (`<record>.idx`, at most [`INDEX_MAX`] identities: the oldest merges'
 //! go first), which a process reads once and searches without building a table. Each entry is
-//! sealed with keyed BLAKE3 (a MAC) under a key only the user can read
-//! (`$XDG_CONFIG_HOME/slean/olean-validated.key` or `~/.config/slean/…`, mode 0600, outside the
-//! cache directory): whoever can write the cache directory cannot vouch for a file. An entry is
-//! checked when its identity is looked up. `SLEAN_OLEAN_VALIDATED=<path>` names another record,
-//! and `SLEAN_OLEAN_VALIDATED=0` keeps none (every region is walked).
+//! sealed with keyed BLAKE3 (a MAC) under a key only the user can read (slean-config's secret,
+//! spec 007 FR2, outside the cache directory): whoever can write the cache directory cannot vouch
+//! for a file. An entry is checked when its identity is looked up. `SLEAN_OLEAN_VALIDATED=<path>`
+//! names another record, and `SLEAN_OLEAN_VALIDATED=0` keeps none (every region is walked).
 
 use crate::archive::FileId;
 use rustc_hash::FxHashMap;
-use std::io::{Read, Write};
-use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+use std::io::Write;
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
@@ -182,66 +181,12 @@ fn same(a: &[u8; 32], b: &[u8; 32]) -> bool {
     a.iter().zip(b).fold(0u8, |d, (x, y)| d | (x ^ y)) == 0
 }
 
-fn home_dir(var: &str, fallback: &str) -> Option<PathBuf> {
-    std::env::var_os(var)
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(fallback)))
-}
-
 fn record_path() -> Option<PathBuf> {
     match std::env::var_os("SLEAN_OLEAN_VALIDATED") {
         Some(p) if p == "0" || p.is_empty() => None,
         Some(p) => Some(PathBuf::from(p)),
-        None => Some(
-            home_dir("XDG_CACHE_HOME", ".cache")?
-                .join("slean")
-                .join(format!("olean-validated-v{VERSION}")),
-        ),
+        None => Some(slean_config::cache_root()?.join(format!("olean-validated-v{VERSION}"))),
     }
-}
-
-/// The user's key at `path`, made on first use (32 random bytes, mode 0600). `None` when it cannot
-/// be read or made, or when anyone but its owner may read or write it: then nothing is cached.
-fn key_at(path: &Path) -> Option<[u8; 32]> {
-    let read = |p: &Path| -> Option<[u8; 32]> {
-        let mut f = std::fs::File::open(p).ok()?;
-        let m = f.metadata().ok()?;
-        if m.permissions().mode() & 0o077 != 0 || m.len() != 32 {
-            return None;
-        }
-        let mut k = [0u8; 32];
-        f.read_exact(&mut k).ok()?;
-        Some(k)
-    };
-    if let Some(k) = read(path) {
-        return Some(k);
-    }
-    let dir = path.parent()?;
-    std::fs::create_dir_all(dir).ok()?;
-    let mut k = [0u8; 32];
-    std::fs::File::open("/dev/urandom")
-        .ok()?
-        .read_exact(&mut k)
-        .ok()?;
-    // `create_new`: two processes making the key at once keep the first one's.
-    if let Ok(mut f) = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(0o600)
-        .open(path)
-    {
-        f.write_all(&k).ok()?;
-    }
-    read(path)
-}
-
-fn key_path() -> Option<PathBuf> {
-    Some(
-        home_dir("XDG_CONFIG_HOME", ".config")?
-            .join("slean")
-            .join("olean-validated.key"),
-    )
 }
 
 struct Record {
@@ -262,7 +207,7 @@ fn record() -> &'static Mutex<Record> {
     static R: OnceLock<Mutex<Record>> = OnceLock::new();
     R.get_or_init(|| {
         let path = record_path();
-        let key = key_path().and_then(|p| key_at(&p));
+        let key = slean_config::secret_key(slean_config::OLEAN_VALIDATED_KEY).ok();
         let mut sealed = FxHashMap::default();
         let mut index = Index::Empty;
         if key.is_some()
@@ -1100,24 +1045,6 @@ mod tests {
         append(&[ident(500)]);
         merge(&log, &idx, 60).unwrap();
         assert_eq!(std::fs::metadata(&log).unwrap().len(), ENTRY as u64);
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
-
-    /// spec 017 FR22: a key file anyone but its owner may read is not used; a fresh one is made
-    /// with mode 0600 and read back.
-    #[test]
-    fn the_key_is_the_owners_alone() {
-        let dir = std::env::temp_dir().join(format!("slean-valid-key-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        let p = dir.join("k");
-        let k = key_at(&p).expect("made");
-        assert_eq!(key_at(&p), Some(k));
-        assert_eq!(
-            std::fs::metadata(&p).unwrap().permissions().mode() & 0o777,
-            0o600
-        );
-        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o644)).unwrap();
-        assert_eq!(key_at(&p), None);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

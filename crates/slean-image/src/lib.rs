@@ -224,16 +224,7 @@ pub fn image_dir() -> Option<PathBuf> {
     if let Some(d) = std::env::var_os("SLEAN_IMAGE_DIR") {
         return Some(PathBuf::from(d));
     }
-    if let Some(d) = std::env::var_os("XDG_CACHE_HOME").filter(|d| !d.is_empty()) {
-        return Some(PathBuf::from(d).join("slean").join("images"));
-    }
-    let home = std::env::var_os("HOME").filter(|d| !d.is_empty())?;
-    Some(
-        PathBuf::from(home)
-            .join(".cache")
-            .join("slean")
-            .join("images"),
-    )
+    slean_config::cache_dir("images")
 }
 
 /// Which computation of an import's key: before the import (`importImageLoad`) or after it

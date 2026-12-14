@@ -297,11 +297,7 @@ pub fn cache_root() -> Option<&'static PathBuf> {
 /// spec 038 FR6's proof-term cache): `$XDG_CACHE_HOME/slean/<kind>`, else
 /// `~/.cache/slean/<kind>`; none without a home.
 pub fn cache_dir(kind: &str) -> Option<PathBuf> {
-    std::env::var_os("XDG_CACHE_HOME")
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| Path::new(&h).join(".cache")))
-        .map(|c| c.join("slean").join(kind))
+    slean_config::cache_dir(kind)
 }
 
 /// `b` in lowercase hexadecimal (a cache entry's name: one a module a process imports, so no

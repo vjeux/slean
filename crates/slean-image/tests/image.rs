@@ -58,7 +58,7 @@ fn init() {
     // test thread reads the environment (every test calls `init` first).
     INIT.call_once(|| unsafe {
         let key = std::env::temp_dir().join(format!("slean-image-key-{}", std::process::id()));
-        std::env::set_var("SLEAN_IMAGE_KEY_FILE", &key);
+        std::env::set_var("SLEAN_INTERNAL_KEY_FILE", &key);
         lean_initialize_runtime_module()
     });
 }

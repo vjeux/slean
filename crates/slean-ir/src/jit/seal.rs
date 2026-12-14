@@ -1,87 +1,22 @@
 //! spec 003 FR14: the shared libraries slean-ir caches on disk (ahead-of-time libraries, plugin
 //! shims and their SONAME stubs) are loaded only when this user's slean built them. Each one is
-//! sealed when it is written: a keyed BLAKE3 hash of its bytes under a per-user secret kept
-//! outside every cache (`$SLEAN_SEAL_KEY`, else `$XDG_CONFIG_HOME/slean/seal.key`, else
-//! `~/.config/slean/seal.key`, readable by its owner only), stored next to it as `<lib>.seal`.
+//! sealed when it is written: a keyed BLAKE3 hash of its bytes under a per-user key kept outside
+//! every cache (slean-config's secret, spec 007 FR2), stored next to it as `<lib>.seal`.
 //! A library whose seal is missing, or does not match its bytes under this key (another user's or
 //! machine's cache, a downloaded or edited file), is refused and never `dlopen`ed. (The path is
 //! loaded right after its bytes check: only someone who can already write the user's files could
 //! swap it in between.)
 
-use std::io::{Read, Write};
+use std::io::Read;
 use std::path::{Path, PathBuf};
 
 /// A per-user secret: the key of every seal.
 pub type Key = [u8; 32];
 
-/// Where the key lives: `$SLEAN_SEAL_KEY`, else `$XDG_CONFIG_HOME/slean/seal.key`, else
-/// `$HOME/.config/slean/seal.key`.
-pub fn key_path() -> Option<PathBuf> {
-    if let Some(p) = std::env::var_os("SLEAN_SEAL_KEY") {
-        return Some(PathBuf::from(p));
-    }
-    let base = std::env::var_os("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))?;
-    Some(base.join("slean").join("seal.key"))
-}
-
-/// The key at `path`, made (32 bytes of the system's randomness, owner-only) when there is none.
-/// A key others may read is refused: whoever reads it could seal a library.
-pub fn key_at(path: &Path) -> Result<Key, String> {
-    if !path.exists() {
-        make_key(path)?;
-    }
-    let meta = std::fs::metadata(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        if meta.permissions().mode() & 0o077 != 0 {
-            return Err(format!(
-                "{}: the seal key is readable or writable by others (mode {:o}); refusing it",
-                path.display(),
-                meta.permissions().mode() & 0o777
-            ));
-        }
-    }
-    let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    bytes
-        .try_into()
-        .map_err(|_| format!("{}: a seal key is 32 bytes", path.display()))
-}
-
-/// Writes a new key at `path`, unless another process just did: a complete file is linked into
-/// place, so that a reader never sees a partial key.
-fn make_key(path: &Path) -> Result<(), String> {
-    let dir = path.parent().ok_or("a seal key path has a directory")?;
-    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let mut key = [0u8; 32];
-    std::fs::File::open("/dev/urandom")
-        .and_then(|mut f| f.read_exact(&mut key))
-        .map_err(|e| format!("/dev/urandom: {e}"))?;
-    let tmp = dir.join(format!(".seal.key.{}", std::process::id()));
-    let mut opts = std::fs::OpenOptions::new();
-    opts.write(true).create_new(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        opts.mode(0o600);
-    }
-    opts.open(&tmp)
-        .and_then(|mut f| f.write_all(&key))
-        .map_err(|e| format!("{}: {e}", tmp.display()))?;
-    let linked = std::fs::hard_link(&tmp, path);
-    let _ = std::fs::remove_file(&tmp);
-    match linked {
-        Ok(()) => Ok(()),
-        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => Ok(()),
-        Err(e) => Err(format!("{}: {e}", path.display())),
-    }
-}
-
-/// This user's key ([`key_path`]).
+/// This user's key of seals: slean-config's secret for [`slean_config::SEAL_KEY`] (spec 007
+/// FR2), made on first use.
 pub fn key() -> Result<Key, String> {
-    key_at(&key_path().ok_or("no place for the seal key (neither HOME nor SLEAN_SEAL_KEY)")?)
+    slean_config::secret_key(slean_config::SEAL_KEY)
 }
 
 /// Where the seal of `lib` is.
@@ -333,29 +268,6 @@ mod tests {
                 .unwrap_err()
                 .contains("does not match")
         );
-        let _ = std::fs::remove_dir_all(&d);
-    }
-
-    /// spec 003 FR14: the key is made once, 32 bytes readable by its owner only, and kept; a key
-    /// others can read is refused.
-    #[test]
-    fn the_key_is_made_owner_only_and_a_shared_one_is_refused() {
-        let d = dir("key");
-        let path = d.join("conf").join("seal.key");
-        let k = key_at(&path).expect("made");
-        assert_eq!(key_at(&path).unwrap(), k, "kept");
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let mode = std::fs::metadata(&path).unwrap().permissions().mode();
-            assert_eq!(mode & 0o777, 0o600);
-            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
-            assert!(
-                key_at(&path)
-                    .unwrap_err()
-                    .contains("readable or writable by others")
-            );
-        }
         let _ = std::fs::remove_dir_all(&d);
     }
 }

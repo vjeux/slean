@@ -29,6 +29,7 @@ blake3 = { workspace = true }
 # The running executable's Mach-O UUID on macOS (exe_build_id), read from its file: no unsafe;
 # spec 035 FR10: the symbols of an executable's objects and archives (exe_link.rs).
 object = { workspace = true, features = ["read_core", "macho", "elf", "archive", "std"] }
+slean-config = { path = "../slean-config" }
 
 [features]
 # The C entry points of Lean's interpreter (lean_eval_const, ...), for binaries that link Lean's

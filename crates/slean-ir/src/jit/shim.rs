@@ -330,17 +330,13 @@ fn search_path() -> Vec<PathBuf> {
     out
 }
 
-/// Where shims are cached: `$SLEAN_PLUGIN_SHIMS`, else `$XDG_CACHE_HOME/slean/plugin-shims`,
-/// else `~/.cache/slean/plugin-shims`.
-/// The cache of shims: `$SLEAN_PLUGIN_SHIMS`, else `slean/plugin-shims` in the user's cache directory.
+/// Where shims are cached: `$SLEAN_PLUGIN_SHIMS`, else slean-config's cache `plugin-shims` (spec
+/// 007 FR1).
 pub fn cache_dir() -> Option<PathBuf> {
     if let Some(d) = std::env::var_os("SLEAN_PLUGIN_SHIMS") {
         return Some(PathBuf::from(d));
     }
-    let base = std::env::var_os("XDG_CACHE_HOME")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")))?;
-    Some(base.join("slean").join("plugin-shims"))
+    slean_config::cache_dir("plugin-shims")
 }
 
 /// The shared libraries of Lean's binary that a plugin built against it needs by name.

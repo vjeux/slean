@@ -10,6 +10,7 @@ repository.workspace = true
 blake3 = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
+slean-config = { path = "../slean-config" }
 # spec 035 FR8: the toolchain's Lean core, hydrated from its value store.
 slean-db = { path = "../slean-db" }
 # spec 037 DEC-4: an object's Lake files unpacked by the linked libzstd (a Mac has no `zstd`).
