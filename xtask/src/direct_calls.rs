@@ -879,12 +879,12 @@ fn errors(root: &Path, krate: &str) -> Result<Vec<Vec<Span>>, String> {
     Ok(out)
 }
 
-/// Removes the names of lean-calls `use` statements in `krate`'s sources that rustc reports
-/// unused (`unused_imports`, its machine-applicable removals) once their calls went direct: a
-/// group keeps the names still used. In the files this run rewrote (`touched`) every unused
-/// import goes: a turbofish dropped with its call can leave `Obj` unused. Returns how many
-/// removals it applied.
-pub fn tidy_uses(root: &Path, krate: &str, touched: &BTreeSet<PathBuf>) -> Result<usize, String> {
+/// The imports rustc reports unused in `krate`'s sources (`unused_imports`, its machine-applicable
+/// removals): per file, (start, end, replacement).
+fn unused_imports(
+    root: &Path,
+    krate: &str,
+) -> Result<BTreeMap<PathBuf, Vec<(usize, usize, String)>>, String> {
     let o = std::process::Command::new("cargo")
         .args([
             "check",
@@ -930,13 +930,63 @@ pub fn tidy_uses(root: &Path, krate: &str, touched: &BTreeSet<PathBuf>) -> Resul
             }
         }
     }
+    Ok(edits)
+}
+
+/// The text of each import rustc reports unused in `krate` now: (file, the text its removal takes).
+/// A run keeps these: an import unused in this Lean version's build can be another's (code under
+/// `slean_version::if_else_ge_4_36!`), and only the imports its own rewrites left unused go.
+pub fn unused_import_texts(
+    root: &Path,
+    krate: &str,
+) -> Result<BTreeSet<(PathBuf, String)>, String> {
+    let mut out = BTreeSet::new();
+    for (file, es) in unused_imports(root, krate)? {
+        let text = std::fs::read_to_string(&file).map_err(|e| e.to_string())?;
+        for (at, end, _) in es {
+            if let Some(t) = text.get(at..end) {
+                out.insert((file.clone(), t.to_string()));
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// Whether the import removal of bytes `at..end` of `file` (its text) was reported before the run
+/// (`before`, [`unused_import_texts`]): such an import stays.
+pub fn was_unused(
+    text: &str,
+    at: usize,
+    end: usize,
+    file: &Path,
+    before: &BTreeSet<(PathBuf, String)>,
+) -> bool {
+    text.get(at..end)
+        .is_some_and(|t| before.contains(&(file.to_path_buf(), t.to_string())))
+}
+
+/// Removes the names of lean-calls `use` statements in `krate`'s sources that rustc reports
+/// unused once their calls went direct: a group keeps the names still used. In the files this run
+/// rewrote (`touched`) every unused import goes (a turbofish dropped with its call can leave `Obj`
+/// unused), except those unused before the run (`before`, [`unused_import_texts`]): spec 016 FR54.
+/// Returns how many removals it applied.
+pub fn tidy_uses(
+    root: &Path,
+    krate: &str,
+    touched: &BTreeSet<PathBuf>,
+    before: &BTreeSet<(PathBuf, String)>,
+) -> Result<usize, String> {
+    let edits = unused_imports(root, krate)?;
     let mut n = 0;
     for (file, mut es) in edits {
         let mut text = std::fs::read_to_string(&file).map_err(|e| e.to_string())?;
         let uses = lc_uses(&text);
         // A whole statement's removal takes its line's newline too.
         let ours = touched.contains(&file);
-        es.retain(|(at, end, _)| ours || uses.iter().any(|u| u.start <= *at && *end <= u.end + 1));
+        es.retain(|(at, end, _)| {
+            !was_unused(&text, *at, *end, &file, before)
+                && (ours || uses.iter().any(|u| u.start <= *at && *end <= u.end + 1))
+        });
         es.sort_by(|a, b| b.0.cmp(&a.0));
         es.dedup_by(|b, a| b.1 > a.0);
         for (at, end, to) in &es {
@@ -1887,7 +1937,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         return Ok(());
     }
     if tidy {
-        let n = tidy_uses(&root, &krate, &BTreeSet::new())?;
+        let n = tidy_uses(&root, &krate, &BTreeSet::new(), &BTreeSet::new())?;
         println!("direct-calls: {n} unused lean-calls import(s) removed from {krate}");
         return Ok(());
     }
@@ -2027,6 +2077,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         Ok(())
     };
+    // The imports already unused stay (another Lean version's code can use them).
+    let unused_before = unused_import_texts(&root, &krate)?;
     for r in &all {
         apply(r, false)?;
     }
@@ -2238,7 +2290,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     if dropped > 0 {
         println!("direct-calls: {dropped} lean-calls `use` statement(s) no longer used, removed");
     }
-    let tidied = tidy_uses(&root, &krate, &touched)?;
+    let tidied = tidy_uses(&root, &krate, &touched, &unused_before)?;
     if tidied > 0 {
         println!("direct-calls: {tidied} unused lean-calls import(s) removed from groups");
     }
@@ -2347,6 +2399,27 @@ mod tests {
 
     /// spec 016 FR59: a lean-calls static read, written out or through a `use`d name, is rewritten
     /// to its crate's `lean_globals` reader whatever follows it, a raw identifier kept.
+    /// spec 016 FR54: an import already unused before a run (used by another Lean version's code)
+    /// is not removed by it; one its rewrites left unused is.
+    #[test]
+    fn imports_unused_before_the_run_stay() {
+        let text = "use lean_types::compat::{CompatWriteLog, write_log_decl, write_log_missing};\nuse x::Obj;\n";
+        let file = Path::new("crates/a/src/b.rs");
+        let at = text.find(", write_log_missing").unwrap();
+        let end = at + ", write_log_missing".len();
+        let before: BTreeSet<(PathBuf, String)> =
+            [(file.to_path_buf(), ", write_log_missing".to_string())].into();
+        assert!(was_unused(text, at, end, file, &before));
+        let obj = text.find("use x::Obj;\n").unwrap();
+        assert!(!was_unused(
+            text,
+            obj,
+            obj + "use x::Obj;\n".len(),
+            file,
+            &before
+        ));
+    }
+
     #[test]
     fn statics_read_their_crates_reader() {
         let statics: BTreeMap<String, String> = [

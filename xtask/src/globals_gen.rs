@@ -185,6 +185,23 @@ pub fn wire_lib(lib_rs: &str, krate: &str) -> Option<String> {
     Some(format!("{}{lines}{}", &lib_rs[..at], &lib_rs[at..]))
 }
 
+/// [`storage`] for one Lean version, completed from the default version's glue: another version's
+/// glue may not be generated yet when its lean-calls is (its exports come later in its build), and
+/// a global it does not list is where the default version's glue defines it (the same ports.txt:
+/// the same crate, `export!` module and symbol). spec 016 FR59.
+pub fn version_storage(
+    root: &std::path::Path,
+    abi_dir: Option<&std::path::Path>,
+) -> BTreeMap<String, (String, String)> {
+    let mut out = storage(root, abi_dir);
+    if abi_dir.is_some() {
+        for (sym, at) in storage(root, None) {
+            out.entry(sym).or_insert(at);
+        }
+    }
+    out
+}
+
 /// The readers of one crate's `lean_globals` file: (module path, `r#` kept; name; the declaration its
 /// doc line names).
 pub fn readers_of(text: &str) -> Vec<(String, String, String)> {
@@ -245,6 +262,36 @@ mod tests {
     /// spec 016 FR59: the storage a glue file defines, by module; lean-calls' items parsed and
     /// rendered back and as the crate's own readers; the crate's file nests them under their module
     /// paths; lib.rs gets the module once.
+    /// spec 016 FR59: another Lean version's storage is its own glue's, completed from the default
+    /// version's while its own is not generated yet.
+    #[test]
+    fn another_versions_storage_falls_back_to_the_default_glue() {
+        let root = std::env::temp_dir().join(format!("slean-globals-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("crates/slean-env/src/gen")).unwrap();
+        std::fs::write(
+            root.join("crates/slean-env/src/gen/exports.rs"),
+            "    module lean_util_pp_ext {\n        global l_Lean_ppExt = |m| m;\n        globals [l_Lean_instInhabitedPPFns];\n",
+        )
+        .unwrap();
+        let abi = root.join("abi");
+        std::fs::create_dir_all(abi.join("exports")).unwrap();
+        let st = version_storage(&root, Some(&abi));
+        assert_eq!(
+            st.get("l_Lean_instInhabitedPPFns"),
+            Some(&("slean-env".to_string(), "lean_util_pp_ext".to_string()))
+        );
+        std::fs::write(
+            abi.join("exports/slean-env.rs"),
+            "    module lean_util_pp_ext_v {\n        global l_Lean_ppExt = |m| m;\n",
+        )
+        .unwrap();
+        let st = version_storage(&root, Some(&abi));
+        assert_eq!(st["l_Lean_ppExt"].1, "lean_util_pp_ext_v");
+        assert_eq!(st["l_Lean_instInhabitedPPFns"].1, "lean_util_pp_ext");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     #[test]
     fn readers_are_generated_into_the_defining_crate() {
         let glue = "lean_obj::export! {\n    module lean_parser_types = \"Lean.Parser.Types\";\n    aliases [l_A];\n    globals [l_Lean_Parser_g, l_Lean_Parser_h];\n    scalar_globals [l_S: u8];\n    global l_Lean_Parser_maxPrec = crate::safe::constants::max_prec;\n}\nlean_obj::export! {\n    module lean_parser_basic = \"Lean.Parser.Basic\";\n    globals [];\n    global l_Lean_Parser_skip = crate::basic::skip;\n}\n";

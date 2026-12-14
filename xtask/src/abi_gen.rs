@@ -2417,7 +2417,8 @@ fn write_calls(
     // spec 016 FR59: the globals each crate's glue defines storage for, and the readers the
     // workspace reaches through the crates' own `lean_globals` modules (`--prune` rescans them).
     let abi_dir = (!is_default).then(|| abi_out_dir(minor));
-    let storage = crate::globals_gen::storage(std::path::Path::new("."), abi_dir.as_deref());
+    let storage =
+        crate::globals_gen::version_storage(std::path::Path::new("."), abi_dir.as_deref());
     let globals_used_file = std::path::Path::new("crates/lean-abi-gen/globals-used.txt");
     let globals_used: BTreeSet<String> = if prune {
         crate::calls_usage::globals_workspace(std::path::Path::new("."))
@@ -2753,8 +2754,14 @@ fn write_calls(
         if let Some(p) = file.parent() {
             std::fs::create_dir_all(p).map_err(|e| e.to_string())?;
         }
-        std::fs::write(&file, crate::globals_gen::render_file(&tree))
-            .map_err(|e| format!("{}: {e}", file.display()))?;
+        // Another version's file is `include!`d (`abi_non_default_leaf_mod!`): no inner doc comments.
+        let rendered = crate::globals_gen::render_file(&tree);
+        let rendered = if abi_dir.is_some() {
+            strip_inner_doc_comments(&rendered)
+        } else {
+            rendered
+        };
+        std::fs::write(&file, rendered).map_err(|e| format!("{}: {e}", file.display()))?;
     }
     eprintln!(
         "abi-gen: globals ({}): {readers} readers in their crates' globals modules",
@@ -5941,6 +5948,23 @@ fn interprets_at_init(constants: &[String], provided: &dyn Fn(&str) -> bool) -> 
 
 #[cfg(test)]
 mod tests {
+
+    /// spec 016 FR59: another Lean version's `lean_globals` file is `include!`d by
+    /// `abi_non_default_leaf_mod!`, where inner doc comments do not compile (E0753).
+    #[test]
+    fn another_versions_globals_have_no_inner_doc_comments() {
+        let tree: std::collections::BTreeMap<Vec<String>, Vec<String>> = [(
+            vec!["lean".to_string(), "util".to_string()],
+            vec!["/// `Lean.x`\npub static X: lean_obj::Obj = crate::exports::m::l_x;".to_string()],
+        )]
+        .into();
+        let text = super::strip_inner_doc_comments(&crate::globals_gen::render_file(&tree));
+        assert!(
+            text.lines().all(|l| !l.trim_start().starts_with("//!")),
+            "{text}"
+        );
+        assert!(text.contains("pub static X"));
+    }
     /// spec 016 FR22: a module whose computed constants are all derived globals (Grind.Arith.Types)
     /// interprets nothing at init, so `abi-gen --safe` does not hold its globals; one constant
     /// without Rust holds them.

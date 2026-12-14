@@ -11,7 +11,7 @@ use lean_calls::lean::environment as env;
 use lean_containers::{PersistentArrayExt, SMapExt, TreeSetExt, name::quick_cmp};
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Obj, Value};
-use lean_types::compat::{CompatWriteLog, write_log_decl};
+use lean_types::compat::{CompatWriteLog, write_log_decl, write_log_missing, write_log_unlogged};
 use lean_types::containers::ListView;
 use lean_types::init::prelude::{Inhabited, Name};
 use lean_types::lean::attributes::AttributeKind;
@@ -748,7 +748,7 @@ static NO_SCOPE_CHANGED_DECLS: lean_obj::LeanLazy<Obj> =
 
 /// `ScopedEnvExtension.mkInitial descr`: one scope holding the descriptor's initial state.
 pub fn mk_initial(descr: Descr) -> Result<Stack, ScopedIoError> {
-    use lean_types::lean::scoped_env_extension::{ScopedEntries, StateApi, StateStackApi};
+    use lean_types::lean::scoped_env_extension::{ScopedEntries, State, StateApi, StateStackApi};
     let st = lean_obj::closure::decode_est_out(
         Closure::cast_ref(descr.mk_initial()).apply1(Obj::boxed(0)),
     )
