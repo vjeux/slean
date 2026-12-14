@@ -139,7 +139,24 @@ fn read_held(
         crate::module_data::user_error(&format!("failed to read '{}': {e}", held.path().display()))
     };
     if let Some(stem) = slean_db::native::ensure_cached(held, name, &search) {
-        return read_cached(&stem.map_err(fail)?, ir, limit);
+        let stem = stem.map_err(fail)?;
+        use std::os::unix::ffi::OsStrExt;
+        return match read_cached(&stem, ir, limit) {
+            // The entry, its archive's file closed since this process opened it (each region mapped),
+            // was removed (a collection) or replaced (another process's fill) before a region was
+            // read again: filled again if need be, and read once more from the archive now there.
+            Err(e)
+                if stem.parent().is_some_and(|d| {
+                    slean_olean::archive::shared_gone(d.as_os_str().as_bytes())
+                }) =>
+            {
+                match slean_db::native::ensure_cached(held, name, &search) {
+                    Some(Ok(s)) => read_cached(&s, ir, limit),
+                    _ => Err(e),
+                }
+            }
+            r => r,
+        };
     }
     let key = (held.path().to_path_buf(), name.to_owned());
     let hit = if ir {

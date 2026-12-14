@@ -82,9 +82,14 @@ fn archived(path: &str) -> Option<(Arc<Archive>, Entry)> {
     let bytes = path.as_bytes();
     let first = bytes.iter().rposition(|&c| c == b'/')?;
     let mut st = archives().lock().unwrap();
-    let serving = match st.serving.get(&bytes[..first]) {
-        Some(s) => s.clone(),
-        None => {
+    let serving = match st.serving.get(&bytes[..first]).cloned() {
+        Some(s) if !s.as_ref().is_some_and(|(a, _)| a.is_gone()) => s,
+        stale => {
+            // Not looked up yet, or its archive gone (removed or replaced since its file closed:
+            // spec 017 FR22 reads nothing more from it): looked up afresh.
+            if let Some(Some((_, slash))) = stale {
+                st.by_dir.remove(&bytes[..slash.max(1)]);
+            }
             let s = serving_archive(&mut st.by_dir, bytes, first);
             st.serving.insert(bytes[..first].to_vec(), s.clone());
             s
@@ -122,5 +127,41 @@ fn serving_archive(
             return None;
         }
         slash = bytes[..slash].iter().rposition(|&c| c == b'/')?;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 038 FR7: a region looked up after its archive was found gone (removed or replaced since
+    /// its file closed: spec 017 FR22 reads nothing more from it) comes from the archive now in its
+    /// directory, not from the one this process opened first.
+    #[test]
+    fn a_region_of_a_gone_archive_is_looked_up_afresh() {
+        let dir = std::env::temp_dir().join(format!("slean-abi-gone-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let region = |fill: u8| {
+            let mut b = vec![fill; 3000];
+            b[..5].copy_from_slice(b"olean");
+            b[80..88].copy_from_slice(&(7u64 << 40).to_le_bytes());
+            b
+        };
+        slean_olean::archive::write_content_addressed(&dir, &[("m.olean", &region(1))]).unwrap();
+        let path = dir.join("m.olean");
+        let path = path.to_str().unwrap();
+        let (first, e) = lookup(path).unwrap();
+        // Its one region mapped: its file closed.
+        assert!(first.map_anywhere(&e).is_some());
+        slean_olean::archive::write_content_addressed(&dir, &[("m.olean", &region(2))]).unwrap();
+        // The next map finds it replaced: nothing, and the archive gone.
+        assert!(first.map_anywhere(&e).is_none());
+        assert!(first.is_gone());
+        let (second, e2) = lookup(path).unwrap();
+        assert!(!Arc::ptr_eq(&first, &second));
+        assert_ne!(e.source, e2.source);
+        assert_eq!(second.read_at(&e2, 5, 1).unwrap(), [2]);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

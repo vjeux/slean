@@ -16,16 +16,37 @@ pub const USAGE: &str = "  slean-native-check [--lean PATH]
       .olean when it exists and a module held only natively from its store or own .slean; that a
       module whose root resolves to a package directory holding only Lake files is read from
       another directory's store holding it (a CDN install's layout); that leanexport exports the
-      modules of a store as it exports their .olean files; that eight processes
+      modules of a store as it exports their .olean files; that a process importing a module
+      again after a collection removed its cache entry fills it again; that eight processes
       reading the same uncached modules at once each print the same; and that the `.slean`
       directories hold no `.olean` file afterwards. PATH defaults to
       target/slean-toolchain/bin/lean.
 ";
 
+/// Imports A twice in one process, running its code and freeing its regions each time, its region
+/// cache entries (the directory `REMOVE`) removed in between.
+const REIMPORT: &str = "import Lean
+open Lean
+
+unsafe def once (n : Nat) : IO Unit := do
+  let env ← importModules #[{ module := `A }] {}
+  let v ← IO.ofExcept (env.evalConst String {} `greetSlean)
+  IO.println s!\"{n}: {env.contains `a} {v}\"
+  env.freeRegions
+
+unsafe def main : IO Unit := do
+  initSearchPath (← findSysroot)
+  once 1
+  if let some d ← IO.getEnv \"REMOVE\" then
+    for e in ← System.FilePath.readDir d do
+      if e.fileName.length == 32 then IO.FS.removeDirAll e.path
+  once 2
+";
+
 const SOURCES: [(&str, &str); 4] = [
     (
         "A",
-        "def a : Nat := 42\ndef greet (s : String) : String := s!\"hello {s}\"\n",
+        "def a : Nat := 42\ndef greet (s : String) : String := s!\"hello {s}\"\ndef greetSlean : String := greet \"slean\"\n",
     ),
     (
         "M",
@@ -367,6 +388,33 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
             ],
         ),
     )?;
+    // spec 038 FR7: a process that imports A (its own `.slean`), runs its code (each region of its
+    // entry mapped, so that the entry's archive closes its file), frees its regions, and imports
+    // it again after a collection removed the entry: the entry is filled again and read.
+    std::fs::write(dir.join("Reimport.lean"), REIMPORT)
+        .map_err(|e| format!("Reimport.lean: {e}"))?;
+    let reimport_cache = dir.join("cache-reimport");
+    let reimport_cache = reimport_cache.to_string_lossy();
+    let bin_path = std::env::join_paths(lean.parent().map(Path::to_path_buf).into_iter().chain(
+        std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()),
+    ))
+    .map_err(|e| e.to_string())?;
+    let reimported = lean_run(
+        lean,
+        dir,
+        &["--run", "Reimport.lean"],
+        &[
+            ("LEAN_PATH", "own"),
+            ("SLEAN_REGION_CACHE", &reimport_cache),
+            ("REMOVE", &reimport_cache),
+            ("PATH", &bin_path.to_string_lossy()),
+        ],
+    )?;
+    if reimported != "1: true hello slean\n2: true hello slean\n" {
+        return Err(format!(
+            "importing A again after its cache entry was removed printed\n{reimported}"
+        ));
+    }
     // spec 038 FR3: `leanexport` exports the modules a store holds (no `.olean` file beside them)
     // as it exports their `.olean` files. It runs `lean` from PATH: the toolchain's first.
     let bin = lean.parent().ok_or("the directory of lean")?;

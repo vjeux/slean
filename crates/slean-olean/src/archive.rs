@@ -145,6 +145,9 @@ pub struct Archive {
     path: PathBuf,
     /// How many regions were mapped from a content-addressed archive.
     mapped: std::sync::atomic::AtomicUsize,
+    /// Its file closed, then found removed or replaced at its path ([`Self::with_file`]): nothing
+    /// more is read from it, and the process's memo opens the directory's archive afresh.
+    gone: std::sync::atomic::AtomicBool,
     tables: Tables,
     count: usize,
     records: usize,
@@ -223,6 +226,7 @@ impl Archive {
             file: std::sync::Mutex::new(Some(file)),
             path,
             mapped: std::sync::atomic::AtomicUsize::new(0),
+            gone: std::sync::atomic::AtomicBool::new(false),
             tables,
             count,
             records: 0,
@@ -254,10 +258,14 @@ impl Archive {
     fn with_file<T>(&self, f: impl FnOnce(&std::fs::File) -> Option<T>) -> Option<T> {
         let mut file = self.file.lock().unwrap_or_else(|e| e.into_inner());
         if file.is_none() {
-            let reopened = std::fs::File::open(&self.path).ok()?;
-            if FileId::of_metadata(&reopened.metadata().ok()?) != self.id {
+            let same = std::fs::File::open(&self.path).ok().filter(|f| {
+                f.metadata()
+                    .is_ok_and(|m| FileId::of_metadata(&m) == self.id)
+            });
+            let Some(reopened) = same else {
+                self.gone.store(true, std::sync::atomic::Ordering::Relaxed);
                 return None;
-            }
+            };
             *file = Some(reopened);
         }
         f(file.as_ref()?)
@@ -304,6 +312,12 @@ impl Archive {
             },
             whole: None,
         }
+    }
+
+    /// Whether its file, closed, was found removed or replaced at its path since ([`Self::with_file`]):
+    /// nothing more is read from it.
+    pub fn is_gone(&self) -> bool {
+        self.gone.load(std::sync::atomic::Ordering::Relaxed)
     }
 
     /// A content-addressed archive's own identity ([`Entry::whole`]); none for other archives.
@@ -707,6 +721,7 @@ pub fn shared_existing(dir: &[u8]) -> Option<std::sync::Arc<Archive>> {
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .get(dir)
+        && !a.is_gone()
     {
         return Some(a.clone());
     }
@@ -717,7 +732,7 @@ pub fn shared_existing(dir: &[u8]) -> Option<std::sync::Arc<Archive>> {
             .unwrap_or_else(|e| e.into_inner())
             .entry(dir.to_vec())
             .and_modify(|e| {
-                if e.is_none() {
+                if e.as_ref().is_none_or(|x| x.is_gone()) {
                     *e = Some(a.clone());
                 }
             })
@@ -736,19 +751,33 @@ fn shared_memo() -> &'static std::sync::Mutex<SharedMemo> {
 
 /// The archive of the directory `dir` ([`Archive::open`]), opened once per process and shared by
 /// its readers (slean-olean-abi's region reader and spec 038's region cache, which asks it which
-/// parts a cache entry holds): `None`, remembered too, when the directory has none.
+/// parts a cache entry holds): `None`, remembered too, when the directory has none. An archive
+/// found gone ([`Archive::is_gone`]: removed or replaced since its file closed) is opened afresh.
 pub fn shared(dir: &[u8]) -> Option<std::sync::Arc<Archive>> {
     use std::sync::Arc;
     let memo = shared_memo();
-    if let Some(a) = memo.lock().unwrap_or_else(|e| e.into_inner()).get(dir) {
+    if let Some(a) = memo.lock().unwrap_or_else(|e| e.into_inner()).get(dir)
+        && a.as_ref().is_none_or(|a| !a.is_gone())
+    {
         return a.clone();
     }
     let a = Archive::open(Path::new(OsStr::from_bytes(dir))).map(Arc::new);
-    memo.lock()
+    let mut memo = memo.lock().unwrap_or_else(|e| e.into_inner());
+    let e = memo.entry(dir.to_vec()).or_insert_with(|| a.clone());
+    if e.as_ref().is_some_and(|x| x.is_gone()) {
+        *e = a;
+    }
+    e.clone()
+}
+
+/// Whether the archive the process's memo holds for `dir` ([`shared`]) was found gone
+/// ([`Archive::is_gone`]): a read from it failed because its file, closed, was removed or replaced.
+pub fn shared_gone(dir: &[u8]) -> bool {
+    shared_memo()
+        .lock()
         .unwrap_or_else(|e| e.into_inner())
-        .entry(dir.to_vec())
-        .or_insert(a)
-        .clone()
+        .get(dir)
+        .is_some_and(|a| a.as_ref().is_some_and(|a| a.is_gone()))
 }
 
 /// spec 038 DEC-2: writes `<dir>/.slean-regions`, a content-addressed archive of `regions` (each
@@ -1055,6 +1084,40 @@ mod content_addressed_tests {
     /// regions: each read back from it by name, by a reader that opens region files by path too (no
     /// file beside it), each identified by the archive's identity and its own offset (so that its
     /// validation is recorded per region and lapses when the archive is replaced).
+    /// spec 038 FR7: an archive the process's memo holds, removed or replaced since its file closed
+    /// (a collection, another process's fill), is found gone at its next read, and the memo opens
+    /// the archive now there, or finds none.
+    #[test]
+    fn the_memo_opens_a_gone_archive_afresh() {
+        use std::os::unix::ffi::OsStrExt;
+        let dir = std::env::temp_dir().join(format!("slean-archive-gone-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let key = dir.as_os_str().as_bytes();
+        let a = region(6 << 40, 1, 3000);
+        write_content_addressed(&dir, &[("m.olean", &a)]).unwrap();
+        let first = shared(key).unwrap();
+        let e = first.find(b"m.olean").unwrap();
+        assert!(first.map_anywhere(&e).is_some());
+        // Replaced (another fill), then read again: gone.
+        let b = region(6 << 40, 2, 3000);
+        write_content_addressed(&dir, &[("m.olean", &b)]).unwrap();
+        assert!(!shared_gone(key));
+        assert!(first.read_at(&e, 0, 88).is_none());
+        assert!(first.is_gone() && shared_gone(key));
+        // The memo opens the archive now there.
+        let second = shared(key).unwrap();
+        assert!(!std::sync::Arc::ptr_eq(&first, &second));
+        assert!(!shared_gone(key));
+        let e2 = second.find(b"m.olean").unwrap();
+        assert_eq!(second.read_at(&e2, 0, 88).unwrap(), b[..88]);
+        // Removed (a collection): gone, and none to open.
+        assert!(second.map_anywhere(&e2).is_some());
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert!(second.read_at(&e2, 0, 88).is_none());
+        assert!(shared_existing(key).is_none());
+    }
+
     /// spec 017 FR22: an archive reopened once it closed its file (each of its regions mapped) is
     /// the archive it opened, or nothing: another written in its place since is not read under the
     /// first one's identity (the record vouches for that one's bytes).
