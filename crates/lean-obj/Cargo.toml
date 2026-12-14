@@ -10,6 +10,8 @@ repository.workspace = true
 slean-rt = { package = "slean-rt-core", path = "../slean-rt-core" }
 # graph: structural digests (slean-record's content versions).
 blake3 = { version = "1", features = ["pure"] }
+# graph: in-memory digests (`Walk::in_memory`, slean-record's versions).
+xxhash-rust = { version = "0.8", features = ["xxh3"] }
 # import! (tier-2 glue, syntax by IR).
 lean-obj-macros = { path = "../lean-obj-macros" }
 

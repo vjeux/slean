@@ -255,7 +255,9 @@ fn use_key(ext: &Obj, entry: &ExtraModUse) -> Option<(slean_record::Fp, slean_re
     let pext = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext);
     let ext_fp =
         slean_record::keyed::ext_fp(&lean_types::compat::env_ext_name(pext.to_env_extension()));
-    let use_fp = lean_obj::graph::Walk::new(1_000).fingerprint(entry.as_obj())?;
+    let use_fp = lean_obj::graph::Walk::new(1_000)
+        .in_memory()
+        .fingerprint(entry.as_obj())?;
     Some((ext_fp, use_fp))
 }
 

@@ -8,6 +8,8 @@ repository.workspace = true
 
 [dependencies]
 blake3 = { version = "1", features = ["pure"] }
+# Recording's in-memory digests (`mem_fp`, spec 030 FR4).
+xxhash-rust = { version = "0.8", features = ["xxh3"] }
 # `keyed`: keyed recording for ports on the safe API.
 lean-obj = { path = "../lean-obj", optional = true }
 lean-types = { path = "../lean-types", optional = true }

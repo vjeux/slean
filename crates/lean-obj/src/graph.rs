@@ -160,13 +160,18 @@ fn digest(bytes: &[u8]) -> u128 {
     u128::from_le_bytes(blake3::hash(bytes).as_bytes()[..16].try_into().unwrap())
 }
 
+/// XXH3-128 of `bytes`: [`Walk::in_memory`]'s digest, for comparisons inside one process.
+fn fast_digest(bytes: &[u8]) -> u128 {
+    xxhash_rust::xxh3::xxh3_128(bytes)
+}
+
 /// A scalar's digest, from its raw word.
-fn scalar_digest(raw: usize) -> u128 {
+fn scalar_digest(raw: usize, hash: fn(&[u8]) -> u128) -> u128 {
     let mut v = [0u8; 48];
     for (i, x) in [1u128, raw as u128, 0].into_iter().enumerate() {
         v[16 * i..16 * (i + 1)].copy_from_slice(&x.to_le_bytes());
     }
-    digest(&v)
+    hash(&v)
 }
 
 /// Hashes the walk's keys, object addresses and scalar words: a multiply and a rotation, as
@@ -208,6 +213,8 @@ pub struct Walk {
     contents: bool,
     closures: bool,
     force_thunks: bool,
+    /// The node digest: BLAKE3 ([`digest`]), or XXH3 for [`Walk::in_memory`].
+    hash: fn(&[u8]) -> u128,
     /// The nodes of a diff's `before` met along the diffed paths (each node walked and its
     /// fields), by address: their path of field indices from `before`'s root.
     before_paths: AddrMap<Vec<u32>>,
@@ -226,6 +233,7 @@ impl Walk {
             contents: false,
             closures: false,
             force_thunks: false,
+            hash: digest,
             before_paths: AddrMap::default(),
             ref_memo: AddrMap::default(),
         }
@@ -244,6 +252,14 @@ impl Walk {
     /// attribute's table of handlers) can then be compared with the state before a command.
     pub fn closures(mut self) -> Walk {
         self.closures = true;
+        self
+    }
+
+    /// Digests with XXH3-128 instead of BLAKE3: for digests compared only inside this process
+    /// (slean-record's versions of extension entries and states), never for one that is stored
+    /// (proof-cache keys, exact-index entries keep [`digest`]'s layout, spec 030 FR4).
+    pub fn in_memory(mut self) -> Walk {
+        self.hash = fast_digest;
         self
     }
 
@@ -266,11 +282,12 @@ impl Walk {
     fn fingerprint_in(&mut self, o: &Obj, by_ref: bool) -> Option<u128> {
         let n = node_in(o, self.force_thunks);
         if let Node::Scalar(raw) = n {
+            let hash = self.hash;
             return Some(
                 *self
                     .scalars
                     .entry(raw)
-                    .or_insert_with(|| scalar_digest(raw)),
+                    .or_insert_with(|| scalar_digest(raw, hash)),
             );
         }
         if by_ref {
@@ -279,7 +296,7 @@ impl Walk {
                 for i in p {
                     b.extend_from_slice(&i.to_le_bytes());
                 }
-                return Some(digest(&b));
+                return Some((self.hash)(&b));
             }
             if let Some(&f) = self.ref_memo.get(&o.addr()) {
                 return Some(f);
@@ -294,7 +311,7 @@ impl Walk {
         let start = self.scratch.len();
         let f = self
             .node_bytes(n, by_ref)
-            .map(|()| digest(&self.scratch[start..]));
+            .map(|()| (self.hash)(&self.scratch[start..]));
         self.scratch.truncate(start);
         let f = f?;
         if by_ref {
@@ -485,7 +502,7 @@ impl Walk {
             for i in p {
                 b.extend_from_slice(&i.to_le_bytes());
             }
-            return Some(Some(digest(&b)));
+            return Some(Some((self.hash)(&b)));
         }
         self.index_before(before, path, 3);
         let whole = |w: &mut Walk| {
@@ -509,7 +526,7 @@ impl Walk {
             for x in [2u128, f, 0] {
                 v.extend_from_slice(&x.to_le_bytes());
             }
-            Some(Some(digest(&v)))
+            Some(Some((w.hash)(&v)))
         };
         if after.is_scalar() || before.is_scalar() {
             return whole(self);
@@ -565,7 +582,8 @@ impl Walk {
             changed |= sa != sb;
             buf.extend_from_slice(sa);
         }
-        Some(changed.then(|| digest(&buf)))
+        let hash = self.hash;
+        Some(changed.then(|| hash(&buf)))
     }
 }
 
@@ -748,6 +766,29 @@ mod tests {
         want_outer.extend_from_slice(&b3(&x).to_le_bytes());
         assert_eq!(w.fingerprint(&outer), Some(b3(&want_outer)));
         assert_eq!(Walk::new(1000).fingerprint(&outer), Some(b3(&want_outer)));
+    }
+
+    /// spec 030 FR4: an in-memory walk digests the same bytes with XXH3-128: structural like the
+    /// default walk, apart from its stored digests.
+    #[test]
+    fn in_memory_digests_are_structural_and_apart() {
+        let pair = |a: Obj, b: Obj| Obj::new_ctor(0, [a, b], 0).finish();
+        let a = pair(s("x"), Obj::boxed(3));
+        let b = pair(s("x"), Obj::boxed(3));
+        let c = pair(s("x"), Obj::boxed(4));
+        let m = |o: &Obj| Walk::new(1000).in_memory().fingerprint(o);
+        assert_eq!(m(&a), m(&b));
+        assert_ne!(m(&a), m(&c));
+        assert_ne!(m(&a), Walk::new(1000).fingerprint(&a));
+        // The boxed scalar 3 is the raw word 7: XXH3 over the layout's bytes.
+        let mut v = Vec::new();
+        for y in [1u128, 7, 0] {
+            v.extend_from_slice(&y.to_le_bytes());
+        }
+        assert_eq!(
+            Walk::new(10).in_memory().fingerprint(&Obj::boxed(3)),
+            Some(xxhash_rust::xxh3::xxh3_128(&v))
+        );
     }
 
     /// Shared subobjects are walked once: a DAG of 60 levels, each referencing the one below
