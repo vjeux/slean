@@ -496,7 +496,7 @@ fn build_stubbed(
     } else {
         std::fs::rename(&bin, toolchain.join("bin/lean-hybrid"))
             .map_err(|e| format!("{}: {e}", bin.display()))?;
-        crate::stdlib::link_tools(&toolchain.join("bin"), &tools, "lean-hybrid", false)?;
+        crate::stdlib::link_tools(&toolchain.join("bin"), &tools, "lean-hybrid")?;
     }
     // spec 040 FR43: the stubs resolve the link's references only.
     let script = tmp.join(format!("all-rust-{tag}.ver"));
