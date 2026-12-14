@@ -230,16 +230,24 @@ fn write_module_slean(
     saved?;
     let at = |e: &dyn std::fmt::Display| user_error(&format!("{}: {e}", target.display()));
     let stem = olean.with_extension("").to_string_lossy().into_owned();
-    let parts = captured
+    let parts: Vec<(String, Vec<u8>)> = captured
         .into_iter()
         .filter_map(|(p, b)| p.strip_prefix(&stem).map(|s| (s.to_owned(), b)))
         .collect();
     let mut enc = slean_db::values::encode_parts(vec![slean_db::values::PartsModule {
         name: main.split('.').map(str::to_owned).collect(),
         path: olean.clone(),
-        parts,
+        parts: parts.clone(),
     }])
     .map_err(|e| at(&e))?;
+    // spec 038 FR7: its regions in the region cache now, as they are, so that the modules importing
+    // it map them with nothing decoded.
+    if let Some(m) = slean_db::values::modules(&enc)
+        .ok()
+        .and_then(|ms| ms.into_iter().next())
+    {
+        slean_db::native::cache_module(&m.id, &parts);
+    }
     // spec 038 FR6 tier 2: the proof-term cache entries its elaboration stored.
     enc.proof_cache =
         slean_db::values::proof_cache_section(crate::native_slean::take_proof_entries(&main));

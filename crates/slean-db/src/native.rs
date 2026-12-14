@@ -220,12 +220,18 @@ fn entry(id: &[u8; 16]) -> Option<(PathBuf, bool)> {
 /// announced as written (two processes writing the same entry write the same bytes); the part
 /// files an earlier layout left there are removed. `None` when the cache cannot be written.
 fn write_entry(dir: &Path, files: &[(&'static str, Vec<u8>)]) -> Option<()> {
+    let refs: Vec<(&str, &[u8])> = files.iter().map(|(s, b)| (*s, &b[..])).collect();
+    write_entry_refs(dir, &refs)
+}
+
+/// [`write_entry`] of borrowed part files.
+fn write_entry_refs(dir: &Path, files: &[(&str, &[u8])]) -> Option<()> {
     std::fs::create_dir_all(dir).ok()?;
     let names: Vec<String> = files.iter().map(|(s, _)| format!("m{s}")).collect();
     let regions: Vec<(&str, &[u8])> = names
         .iter()
         .zip(files)
-        .map(|(n, (_, b))| (n.as_str(), &b[..]))
+        .map(|(n, (_, b))| (n.as_str(), *b))
         .collect();
     slean_olean::archive::write_content_addressed(dir, &regions).ok()?;
     crate::values::announce_written(&dir.join(slean_olean::archive::FILE_NAME));
@@ -442,4 +448,30 @@ pub fn part_hashes(held: &Held, name: &str) -> Option<Vec<(&'static str, u64)>> 
         }
     };
     table?.get(name).cloned()
+}
+
+/// spec 038 FR7: puts a module's part files, as its writer has them (`lean -o M.slean`: the
+/// regions it just saved), in the region cache under its content id `id`, unless the cache holds
+/// it already: the modules that import it then map it at once, nothing decoded (a native build's
+/// modules each read by their importers right after they are built). `false` when there is no
+/// cache or it cannot be written (an importer then fills it as usual).
+pub fn cache_module(id: &[u8; 16], parts: &[(String, Vec<u8>)]) -> bool {
+    let Some((dir, complete)) = entry(id) else {
+        return false;
+    };
+    if complete {
+        return true;
+    }
+    let known = |s: &str| {
+        crate::values::DATA_SUFFIXES
+            .iter()
+            .chain(crate::values::IR_SUFFIXES.iter())
+            .any(|k| *k == s)
+    };
+    if !parts.iter().all(|(s, _)| known(s)) {
+        return false;
+    }
+    let refs: Vec<(&str, &[u8])> = parts.iter().map(|(s, b)| (s.as_str(), &b[..])).collect();
+    let _lock = fill_lock(id);
+    entry(id).is_some_and(|(_, c)| c) || write_entry_refs(&dir, &refs).is_some()
 }
