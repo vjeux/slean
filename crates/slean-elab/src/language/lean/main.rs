@@ -72,7 +72,10 @@ static TRUNCATE_TO_HEADER_DESC: LeanLazy<LString> = LeanLazy::new(|| {
 
 /// `{}`: the empty trace state.
 fn empty_traces() -> TraceState {
-    TraceState::mk(0, lean_calls::lean::data::persistent_array::empty())
+    TraceState::mk(
+        0,
+        ::lean_obj::retype(slean_data::data::persistent_array::empty()),
+    )
 }
 
 /// `{ diagnostics, infoTree?, traces, isFatal }` with the given `desc`.
@@ -120,7 +123,9 @@ fn finished_typed<T: Value>(stx: LOption<Syntax>, a: T) -> SnapshotTask<T> {
 
 /// `default : SnapshotTask α` for the `Inhabited α` instance `inst`.
 fn default_task<T: Value>(inst: &lean_types::init::prelude::Inhabited<T>) -> SnapshotTask<T> {
-    lean_calls::lean::language::basic::inst_inhabited_snapshot_task_default(inst.clone())
+    ::lean_obj::retype(
+        crate::derived::lean_language_inst_inhabited_snapshot_task_default(inst.clone()),
+    )
 }
 
 /// `LeanProcessingM.run act oldInputCtx?`: `act` under the context with the position of the
@@ -1329,7 +1334,7 @@ fn core_state_of(
             true,
             PersistentHashMap::empty(),
             PersistentHashMap::empty(),
-            lean_calls::lean::data::persistent_array::empty(),
+            ::lean_obj::retype(slean_data::data::persistent_array::empty()),
         ),
         LArray::new(),
     )
@@ -1520,7 +1525,8 @@ pub fn process_process_header(
                 Err(e) => HeaderProcessedSnapshot::mk(
                     header_error_snapshot(e.into_obj(), ctx),
                     default_task(
-                        lean_calls::lean::language::basic::INST_INHABITED_SNAPSHOT_LEAF.get(),
+                        crate::lean_globals::lean::language::basic::INST_INHABITED_SNAPSHOT_LEAF
+                            .get(),
                     ),
                     LOption::none(),
                 )
@@ -1630,7 +1636,7 @@ fn process_header_body(
             command_info_node(
                 mk_name(&["import"]),
                 import_stx,
-                lean_calls::lean::data::persistent_array::empty(),
+                ::lean_obj::retype(slean_data::data::persistent_array::empty()),
             )
         })
         .collect();

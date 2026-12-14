@@ -2494,7 +2494,7 @@ pub fn expand_ctor(
         if slean_elab::decl_modifiers::modifiers_is_meta(&struct_modifiers) {
             let dn = decl_name.clone();
             term::meta_modify_env(m.inner_mut(), move |env| {
-                lean_calls::lean::compiler::meta_attr::mark_meta(env, dn)
+                slean_compiler_ir::compiler::meta_attr::mark_meta(env, dn)
             });
         }
     };
@@ -2755,7 +2755,7 @@ pub fn expand_fields(
         term::with_ref(m, &arg(&struct_stx, 0), move |m| {
             log_lint_if(
                 m.inner_mut(),
-                lean_calls::lean::linter::deprecated::DEPRECATED
+                slean_linter::lean_globals::lean::linter::deprecated::DEPRECATED
                     .get()
                     .clone(),
                 tk,
@@ -2993,7 +2993,7 @@ pub fn structure_syntax_to_view(
         if slean_elab::decl_modifiers::modifiers_is_meta(&modifiers) {
             let dn = decl_name.clone();
             term::meta_modify_env(m.inner_mut(), move |env| {
-                lean_calls::lean::compiler::meta_attr::mark_meta(env, dn)
+                slean_compiler_ir::compiler::meta_attr::mark_meta(env, dn)
             });
         }
         slean_meta::declaration_range::add_declaration_ranges_for_builtin_meta(
@@ -4012,11 +4012,9 @@ fn with_parents_go(
                 .map(|e| e.into_obj())
                 .map_err(|e| e.into_obj())
         });
-        let parent_type: Expr =
-            lean_calls::lean::elab::term::term_elab_m::without_auto_bound_implicit(
-                m,
-                elab.into_obj(),
-            )?;
+        let parent_type: Expr = ::lean_obj::retype(
+            slean_elab::term::term_elab_m::without_auto_bound_implicit(m, elab.into_obj())?,
+        );
         slean_elab::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(m, false)?;
         let parent_type = slean_meta::whnf::exports::whnf_imp(m.inner_mut(), parent_type)?;
         let head = slean_data::vocab::expr::get_app_fn(&parent_type);

@@ -55,7 +55,12 @@ pub fn run_tactic(
         .map(Value::into_obj)
         .map_err(Value::into_obj)
     });
-    lean_calls::lean::elab::term::term_elab_m::run(m, go.into_obj(), ctx, s)
+    ::lean_obj::retype_result(slean_elab::term::term_elab_m::term_elab_m_run(
+        m,
+        go.into_obj(),
+        ctx,
+        s,
+    ))
 }
 
 /// Exported entry points (Lean's ABI shapes; generated exports call these).

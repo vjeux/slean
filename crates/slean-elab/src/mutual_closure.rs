@@ -755,7 +755,7 @@ pub fn push_let_recs(
         if crate::decl_modifiers::modifiers_is_meta(modifiers) {
             let name = to_lift.decl_name().clone();
             crate::port_util::meta_modify_env(m, move |env| {
-                lean_calls::lean::compiler::meta_attr::mark_meta(env, name)
+                slean_compiler_ir::compiler::meta_attr::mark_meta(env, name)
             });
         }
         let mods = modifiers

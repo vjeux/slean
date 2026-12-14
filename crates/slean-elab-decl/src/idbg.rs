@@ -473,7 +473,7 @@ pub fn control_info_idbg(
 ) -> R<lean_types::lean::elab::r#do::infer_control_info::ControlInfo> {
     use lean_types::init::prelude::InhabitedApi;
     Ok(
-        lean_calls::lean::elab::r#do::infer_control_info::INST_INHABITED_CONTROL_INFO
+        slean_elab_do::lean_globals::lean::elab::r#do::infer_control_info::INST_INHABITED_CONTROL_INFO
             .get()
             .default()
             .clone(),
@@ -521,8 +521,8 @@ pub fn elab_do_idbg(
     let tk = arg(&raw, 0);
     let e = arg(&raw, 1);
     let result_type = m.ctx().do_block_result_type().clone();
-    let m_ty = lean_calls::lean::elab::r#do::basic::mk_monad_app(m, result_type)?;
-    let dec = lean_calls::lean::elab::r#do::basic::ensure_unit_at(m, dec, &tk)?;
+    let m_ty = slean_elab_do::do_::basic::mk_monad_app(m, result_type)?;
+    let dec = slean_elab_do::do_::basic::do_elem_cont_ensure_unit_at(m, dec, &tk)?;
     let (e2, raw2) = (e.clone(), raw.clone());
     let (k, _scope_k) = slean_elab::scoped::scoped_monadic_fn::<lean_types::monad::DoElabFamily>(
         1,
@@ -541,7 +541,7 @@ pub fn elab_do_idbg(
     );
     let (continue_with_unit, _scope_continue_with_unit) =
         slean_elab::scoped::scoped_monadic_fn::<lean_types::monad::DoElabFamily>(0, move |m, _| {
-            lean_calls::lean::elab::r#do::basic::continue_with_unit(m, dec.clone())
+            slean_elab_do::do_::basic::do_elem_cont_continue_with_unit(m, dec.clone())
                 .map(Value::into_obj)
                 .map_err(|e| e.into_obj())
         });
@@ -780,18 +780,21 @@ pub fn elab_idbg_core(
             )
         },
     )?;
-    let closure_stx = lean_calls::lean::elab::term::term_elab_m::expr_to_syntax(m, apply_closure)?;
+    let closure_stx = ::lean_obj::retype(slean_elab::term::term_elab_m::expr_to_syntax(
+        m,
+        apply_closure,
+    )?);
     let env = m.inner().inner().env().clone();
     let imports = {
         use lean_types::lean::environment::EnvironmentHeaderApi;
         use lean_types::lean::setup::{Import, ImportApi};
-        let mut v: Vec<Import> = lean_calls::lean::environment::header(&env)
+        let mut v: Vec<Import> = slean_env::environment::header(&env)
             .imports()
             .iter()
             .cloned()
             .collect();
         v.push(Import::mk(
-            lean_calls::lean::environment::main_module(&env),
+            slean_env::environment::main_module(&env),
             false,
             true,
             false,
@@ -801,7 +804,7 @@ pub fn elab_idbg_core(
     let to_expr_name = {
         use lean_types::lean::to_expr::ToExprApi;
         Closure::from_obj(
-            lean_calls::lean::to_expr::INST_TO_EXPR_NAME
+            slean_data::lean_globals::lean::to_expr::INST_TO_EXPR_NAME
                 .get()
                 .to_expr()
                 .clone(),
@@ -938,10 +941,12 @@ fn idbg_server(
 fn throw_unsupported_syntax<T>() -> R<T> {
     use lean_types::lean::exception::{Exception, ExceptionApi};
     Err(Exception::internal(
-        lean_calls::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID
+        slean_elab::lean_globals::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID
             .get()
             .clone(),
-        lean_calls::lean::data::kv_map::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::data::kv_map::EMPTY
+            .get()
+            .clone(),
     ))
 }
 

@@ -579,7 +579,13 @@ pub fn get_env_linters(
         lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Name>::empty().into_obj(),
     );
     let state: lean_types::lean_std::data::tree_map::basic::TreeMap<Name, Name> =
-        lean_calls::lean::env_extension::get_state(inh, ext, core_env(m), &mode, Name::anonymous());
+        ::lean_obj::retype(slean_env::env_extension::simple_get_state(
+            inh,
+            ext,
+            core_env(m),
+            &mode,
+            Name::anonymous(),
+        ));
     let entries: Vec<(Name, Name)> = state.foldl(Vec::new(), |mut v, k, d| {
         v.push((k.clone(), d.clone()));
         v
@@ -977,7 +983,7 @@ pub mod builtin_env_linter_attr {
         );
         let tree = InfoTree::node(
             Info::of_term_info(info),
-            lean_calls::lean::data::persistent_array::empty(),
+            ::lean_obj::retype(slean_data::data::persistent_array::empty()),
         );
         c.state().update(|st: lean_types::lean::core_m::State| {
             let is = st.info_state().clone();
@@ -1042,13 +1048,14 @@ pub mod builtin_env_linter_attr {
         let inh = lean_types::init::prelude::Inhabited::from_obj(
             super::basic_startup::NameMapPub::empty().into_obj(),
         );
-        let map: super::basic_startup::NameMapPub = lean_calls::lean::env_extension::get_state(
-            inh,
-            ext.as_obj(),
-            env.clone(),
-            &mode,
-            Name::anonymous(),
-        );
+        let map: super::basic_startup::NameMapPub =
+            ::lean_obj::retype(slean_env::env_extension::simple_get_state(
+                inh,
+                ext.as_obj(),
+                env.clone(),
+                &mode,
+                Name::anonymous(),
+            ));
         if let Some(decl_name) = map
             .get(lean_containers::name::quick_cmp, &opt_name)
             .cloned()
@@ -1065,7 +1072,7 @@ pub mod builtin_env_linter_attr {
         }
         let is_public = !slean_core::private_name::is_private_name(&decl);
         let is_meta =
-            lean_calls::lean::compiler::meta_attr::is_marked_meta(env.clone(), decl.clone());
+            slean_compiler_ir::compiler::meta_attr::is_marked_meta(env.clone(), decl.clone());
         if !(is_public && is_meta) {
             return throw_core(
                 c,

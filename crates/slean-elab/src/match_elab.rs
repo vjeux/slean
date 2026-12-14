@@ -42,9 +42,9 @@ pub fn mk_user_name_for(m: &mut TermM<'_>, e: Expr) -> Result<Name> {
             )?;
             slean_env::core_m_ops::mk_fresh_user_name(m.inner_mut().inner_mut(), n)
         }
-        _ => lean_calls::lean::elab::app::mk_fresh_binder_name_at_mk_motive(
+        _ => ::lean_obj::retype_result(crate::app::mk_fresh_binder_name_core_spec(
             m.inner_mut().inner_mut(),
-        ),
+        )),
     }
 }
 
@@ -287,13 +287,13 @@ fn with_local_decl_t<T>(
     use lean_types::lean::meta::basic::ContextApi as MetaContextApi;
     let fvar_id = lean_calls::lean::elab::binders::mk_fresh_fvar_id_at_elab_fun_binder_views(m)?;
     let ctx = m.inner().ctx().clone();
-    let lctx = lean_calls::lean::local_context::mk_local_decl(
+    let lctx = slean_data::vocab::local_context::mk_local_decl(
         ctx.lctx().clone(),
         fvar_id.clone(),
         n,
         ty.clone(),
-        bi,
-        kind,
+        lean_types::lean::expr::BinderInfo::from_repr(bi),
+        lean_types::lean::local_context::LocalDeclKind::from_repr(kind),
     );
     let fvar = slean_data::vocab::expr::mk_fvar(fvar_id);
     let ctx = MetaContextApi::with_lctx(ctx, lctx);

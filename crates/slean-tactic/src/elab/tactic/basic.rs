@@ -602,10 +602,9 @@ pub(crate) fn with_info_tree_context<R>(
     // getResetInfoTrees
     let trees_saved = core(t).with_state(|s| s.info_state().trees().clone());
     core(t).state().update(|s| {
-        let i = s
-            .info_state()
-            .clone()
-            .with_trees(lean_calls::lean::data::persistent_array::empty());
+        let i = s.info_state().clone().with_trees(::lean_obj::retype(
+            slean_data::data::persistent_array::empty(),
+        ));
         s.with_info_state(i)
     });
     let r = x(t);
@@ -656,12 +655,13 @@ fn profileit_tactic(
     let eio = bind
         .call(t, Vec::new())
         .unwrap_or_else(|_| unreachable!("a partial application"));
-    let r: Result<lean_obj::Obj, Exception> = lean_calls::lean::util::profile::profileit_io_unsafe(
-        &lean_obj::LString::new(category),
-        opts,
-        eio,
-        decl,
-    );
+    let r: Result<lean_obj::Obj, Exception> =
+        ::lean_obj::retype_result(slean_data::util::profile::profileit_io_unsafe(
+            &lean_obj::LString::new(category),
+            opts,
+            eio,
+            decl,
+        ));
     r.map(drop)
 }
 
@@ -985,7 +985,10 @@ fn expand_eval_snapshot() -> lean_types::lean::language::basic::Snapshot {
             .get()
             .clone(),
         lean_types::Option::none(),
-        TraceState::mk(0, lean_calls::lean::data::persistent_array::empty()),
+        TraceState::mk(
+            0,
+            ::lean_obj::retype(slean_data::data::persistent_array::empty()),
+        ),
         false,
     )
 }
@@ -1499,10 +1502,9 @@ pub fn with_save_info_context_in<'b, H, R>(
         .inner_mut()
         .with_state(|s| s.info_state().trees().clone());
     meta_of(t).inner_mut().state().update(|s| {
-        let i = s
-            .info_state()
-            .clone()
-            .with_trees(lean_calls::lean::data::persistent_array::empty());
+        let i = s.info_state().clone().with_trees(::lean_obj::retype(
+            slean_data::data::persistent_array::empty(),
+        ));
         s.with_info_state(i)
     });
     let r = x(t);
@@ -1531,8 +1533,14 @@ pub fn with_save_info_context_in<'b, H, R>(
         let info = CommandContextInfo::cast_ref(&c[1]).clone();
         InfoTree::context(PartialContextInfo::command_ctx(info), tree).into_obj()
     });
-    let trees = lean_calls::lean::data::persistent_array::map(f.into_obj(), st.trees().clone());
-    let merged = lean_calls::lean::data::persistent_array::append(trees_saved, &trees);
+    let trees = slean_data::data::persistent_array::map(
+        f.into_obj(),
+        ::lean_obj::retype(st.trees().clone()),
+    );
+    let merged = ::lean_obj::retype(slean_data::data::persistent_array::append(
+        ::lean_obj::retype(trees_saved),
+        &trees,
+    ));
     meta_of(t).inner_mut().state().update(|s| {
         let i = s.info_state().clone().with_trees(merged);
         s.with_info_state(i)

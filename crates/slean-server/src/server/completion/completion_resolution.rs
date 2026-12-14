@@ -6,7 +6,6 @@ use crate::support;
 use lean_calls::init::data::format::basic as format_calls;
 use lean_calls::lean::attributes as attr_calls;
 use lean_calls::lean::declaration as decl_calls;
-use lean_calls::lean::elab::info_tree::main as info_main;
 use lean_obj::closure::Closure;
 use lean_obj::{LString, Nat, Obj, Shared, Value};
 use lean_types::Option as LOption;
@@ -181,7 +180,11 @@ pub fn resolve_completion_item_q(
             .map(Value::into_obj)
             .map_err(Value::into_obj)
     });
-    info_main::context_info_run_meta_m(i.ctx().clone(), lctx, act.into_obj())
+    ::lean_obj::retype_result(slean_elab::info_tree::main::context_info_run_meta_m(
+        i.ctx().clone(),
+        lctx,
+        act.into_obj(),
+    ))
 }
 
 /// `addParenHeuristic s` (Init/Data/ToString/Basic.lean): `s` in parentheses unless it starts with

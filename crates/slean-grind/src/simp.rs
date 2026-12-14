@@ -10,7 +10,6 @@
 use crate::goal_types::push_new_fact_core;
 use crate::handles::{Res, core, grind, instantiate_mvars, meta, sym, trace, trace_goal};
 use lean_calls::lean::meta::sym::sym_m::share_common;
-use lean_calls::lean::meta::tactic::simp::types::mk_eq_trans as result_mk_eq_trans;
 use lean_obj::Nat;
 use lean_types::List;
 use lean_types::lean::expr::Expr;
@@ -82,10 +81,10 @@ pub fn preprocess_impl(g: &mut GoalM<'_>, e: Expr) -> Res<SimpResult> {
     let e2 = crate::util::fold_projs(meta(g), e2)?;
     let e2 = slean_sym::util::entry_normalize_levels(core(g), e2)?;
     let r2 = crate::match_discr_only::erase_simp_match_discrs_only(meta(g), e2)?;
-    let r = result_mk_eq_trans(meta(g), r, r2.clone())?;
+    let r = slean_simp::types::exports::result_mk_eq_trans(meta(g), r, r2.clone())?;
     let e2 = r2.expr().clone();
     let r2 = crate::util::replace_pre_match_cond(meta(g), e2)?;
-    let r = result_mk_eq_trans(meta(g), r, r2.clone())?;
+    let r = slean_simp::types::exports::result_mk_eq_trans(meta(g), r, r2.clone())?;
     let e2 = r2.expr().clone();
     let e2 = lean_calls::lean::meta::sym::canon::sym_canon(sym(g), e2)?;
     let e2 = share_common(sym(g), e2)?;
@@ -183,11 +182,11 @@ fn empty_simp_state() -> lean_types::lean::meta::tactic::simp::types::State {
         cache.into_obj(),
         congr_cache.into_obj(),
         dsimp_cache.into_obj(),
-        lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_USED_SIMPS_DEFAULT
+        slean_simp::lean_globals::lean::meta::tactic::simp::types::INST_INHABITED_USED_SIMPS_DEFAULT
             .get()
             .clone(),
         Nat::small(0),
-        lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_DIAGNOSTICS_DEFAULT
+        slean_simp::lean_globals::lean::meta::tactic::simp::types::INST_INHABITED_DIAGNOSTICS_DEFAULT
             .get()
             .clone(),
     )
@@ -202,13 +201,7 @@ pub fn legacy_simp_core(m: &mut GrindM<'_>, e: Expr) -> Res<SimpResult> {
         let ctx = m.inner().ctx().clone();
         let (sctx, methods) = (ctx.simp().clone(), ctx.simp_methods().clone());
         let meta_m: &mut lean_types::monad::MetaM<'_> = m.inner_mut().inner_mut().inner_mut();
-        let r = lean_calls::lean::meta::tactic::simp::main::main_core(
-            meta_m,
-            e.clone(),
-            sctx,
-            simp,
-            methods,
-        )?;
+        let r = slean_simp::main::exports::main_core(meta_m, e.clone(), sctx, simp, methods)?;
         let (res, simp) = (r.fst().clone(), r.snd().clone());
         m.inner_mut().state().update(|s| s.with_simp(simp));
         Ok(res)
@@ -224,13 +217,7 @@ pub fn legacy_d_simp_core(m: &mut GrindM<'_>, e: Expr) -> Res<Expr> {
         let ctx = m.inner().ctx().clone();
         let (sctx, methods) = (ctx.simp().clone(), ctx.simp_methods().clone());
         let meta_m: &mut lean_types::monad::MetaM<'_> = m.inner_mut().inner_mut().inner_mut();
-        let r = lean_calls::lean::meta::tactic::simp::main::dsimp_main_core(
-            meta_m,
-            e.clone(),
-            sctx,
-            simp,
-            methods,
-        )?;
+        let r = slean_simp::main::exports::dsimp_main_core(meta_m, e.clone(), sctx, simp, methods)?;
         let (res, simp) = (r.fst().clone(), r.snd().clone());
         m.inner_mut().state().update(|s| s.with_simp(simp));
         Ok(res)

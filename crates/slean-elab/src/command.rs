@@ -1175,12 +1175,12 @@ pub fn profileit_m(
     let eio = bind
         .call(m, Vec::new())
         .unwrap_or_else(|_| unreachable!("a partial application"));
-    lean_calls::lean::util::profile::profileit_io_unsafe::<Exception, Obj>(
+    ::lean_obj::retype_result(slean_data::util::profile::profileit_io_unsafe(
         &lean_obj::LString::new(category),
         opts,
         eio,
         decl,
-    )
+    ))
 }
 
 /// `addTraceAsMessages` at `CommandElabM` (the compiled `wrapAsyncAsSnapshot`'s specialization):
@@ -1576,7 +1576,7 @@ fn elab_expanded_commands(m: &mut CommandM<'_>, decl: &Name, stx_new: Syntax) ->
             lean_types::Option::none(),
             lean_types::lean::util::trace::TraceState::mk(
                 0,
-                lean_calls::lean::data::persistent_array::empty(),
+                ::lean_obj::retype(slean_data::data::persistent_array::empty()),
             ),
             false,
         ),
@@ -2058,7 +2058,10 @@ pub fn with_trace_node_cmd<T>(
     };
     // `getResetTraces`
     let old = traces(m);
-    set_traces(m, lean_calls::lean::data::persistent_array::empty());
+    set_traces(
+        m,
+        ::lean_obj::retype(slean_data::data::persistent_array::empty()),
+    );
     let start = slean_core::rt::trace::now(&opts);
     let res = k(m);
     let stop = slean_core::rt::trace::now(&opts);
@@ -2124,7 +2127,7 @@ pub fn wrap_async_as_snapshot_wrapped(
             s.with_messages(msgs)
                 .with_trace_state(TraceState::mk(
                     tid,
-                    lean_calls::lean::data::persistent_array::empty(),
+                    ::lean_obj::retype(slean_data::data::persistent_array::empty()),
                 ))
                 .with_snapshot_tasks(lean_obj::LArray::new())
         });

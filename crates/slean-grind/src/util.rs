@@ -403,7 +403,7 @@ pub fn add_pre_match_cond_simproc(
         .fold(lean_types::init::prelude::Name::anonymous(), |p, s| {
             lean_types::init::prelude::Name::str(p, lean_obj::LString::new(s))
         });
-    lean_calls::lean::meta::tactic::simp::simproc::simprocs_add(m, s, n, false)
+    slean_simp::simproc::simprocs_add(m, s, n, false)
 }
 
 /// `mvarId.instantiateGoalMVars` (tactic-meta track): the goal with the metavariables of its

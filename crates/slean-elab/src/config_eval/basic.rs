@@ -994,7 +994,10 @@ pub fn eval_expr_with_elab(
             },
             lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::No as u8,
         )?;
-        let e = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, e)?;
+        let e = ::lean_obj::retype(crate::term::term_elab_m::instantiate_mvars_spec(
+            m,
+            ::lean_obj::retype(e),
+        )?);
         if slean_data::util::sorry::has_sorry(&e) {
             if slean_data::util::sorry::has_synthetic_sorry(&e) {
                 return Err(crate::exception::abort_term_exception());

@@ -856,11 +856,14 @@ pub fn mk_context(
                                 .map_err(Value::into_obj)
                         },
                     );
-                    let thm_q: lean_types::Option<lean_types::Prod<lean_obj::LArray<lean_types::init::prelude::Name>, Expr>> =
-                        lean_calls::lean::elab::term::term_elab_m::without_modifying_elab_meta_state_with_info(
+                    let thm_q: lean_types::Option<
+                        lean_types::Prod<lean_obj::LArray<lean_types::init::prelude::Name>, Expr>,
+                    > = ::lean_obj::retype(
+                        slean_elab::term::term_elab_m::without_modifying_elab_meta_state_with_info(
                             m,
                             Value::into_obj(k),
-                        )?;
+                        )?,
+                    );
                     if let Some(lp) = thm_q.get() {
                         let (level_params, proof) = (lp.fst().clone(), lp.snd().clone());
                         match crate::do_::attr::mk_spec_theorem_from_stx(
@@ -1065,7 +1068,7 @@ fn elab_frame_db_body(
     use lean_types::lean::metavar_context::MetavarDeclApi;
     use slean_core::m;
     use slean_core::rt::trace::trace;
-    let mut tree = lean_calls::lean::meta::discr_tree::basic::empty::<lean_obj::Nat>();
+    let mut tree = ::lean_obj::retype(slean_meta::discr_tree::basic::exports::empty());
     let mut entries: Vec<FrameEntry> = Vec::new();
     for (i, alt) in alts.iter().enumerate() {
         let head = crate::util::arg(alt, 1);
@@ -1237,7 +1240,7 @@ pub fn parse_args(
             let frame_db = if lean_calls::init::meta::defs::is_none(&a4) {
                 use lean_types::lean::elab::tactic::vc_gen::context::{FrameDB, FrameDBApi};
                 FrameDB::mk(
-                    lean_calls::lean::meta::discr_tree::basic::empty::<lean_obj::Nat>(),
+                    ::lean_obj::retype(slean_meta::discr_tree::basic::exports::empty()),
                     lean_obj::LArray::new(),
                 )
             } else {
@@ -1332,10 +1335,8 @@ pub fn eval_sym_vcgen(
     let k2 = Closure::from_monadic_fn_local::<GrindFamily>(0, move |g, _| {
         let mut goals = Vec::with_capacity(invariants.len() + vcs.len());
         for mv in invariants.iter() {
-            goals.push(
-                lean_calls::lean::meta::tactic::grind::main::mk_goal_core(g, mv.clone())
-                    .map_err(Value::into_obj)?,
-            );
+            goals
+                .push(slean_grind::main_run::mk_goal_core(g, mv.clone()).map_err(Value::into_obj)?);
         }
         goals.extend(vcs.iter().cloned());
         Ok(Value::into_obj(lean_types::List::from_vec(goals)))
@@ -1689,7 +1690,7 @@ pub fn elab_vcgen(
             None => core,
         };
         let goal = slean_tactic::elab::tactic::basic::get_main_goal(t)?;
-        let params = lean_calls::lean::meta::tactic::grind::main::mk_default_params(
+        let params = slean_grind::main_driver::exports::mk_default_params(
             t.inner_mut().inner_mut(),
             grind_config_no_clean(),
         )?;

@@ -758,12 +758,12 @@ pub fn try_discharger(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<Option<
                 .get()
                 .clone();
             let r: Prod<List<MVarId>, lean_types::lean::elab::term::term_elab_m::TermState> =
-                lean_calls::lean::elab::term::term_elab_m::run(
+                ::lean_obj::retype(slean_elab::term::term_elab_m::term_elab_m_run(
                     m,
                     go.into_obj(),
                     slean_meta::mk_iff::default_term_context(),
                     st,
-                )?;
+                )?);
             Ok(if r.fst().is_nil() {
                 Some(List::nil())
             } else {

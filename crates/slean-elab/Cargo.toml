@@ -31,6 +31,7 @@ slean-pp = { path = "../slean-pp" }
 slean-record = { path = "../slean-record" }
 # spec 038 FR6: the proof cache's keys and checksums.
 blake3 = { version = "1", features = ["pure"] }
+slean-compiler-ir = { path = "../slean-compiler-ir" }
 
 [dev-dependencies]
 slean-rt = { path = "../slean-rt", features = ["abi"] }

@@ -375,9 +375,9 @@ fn check_bit_vec_body(d: &mut CegarM<'_>) -> Res<Except<CexArray, LString>> {
         }
         Status::Unknown => {
             use slean_core::rt::trace::MetaStack;
-            lean_calls::lean::meta::tactic::bv_decide::external::throw_sat_timeout(
+            ::lean_obj::retype_result(crate::bv_decide::external::entry_throw_sat_timeout(
                 d.meta_m_mut().inner_mut(),
-            )
+            ))
         }
     }
 }

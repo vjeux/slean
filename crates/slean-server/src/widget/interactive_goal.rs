@@ -9,7 +9,6 @@ use crate::support;
 use crate::widget::interactive_code::pp_expr_tagged;
 use crate::widget::tagged_text::strip_tags;
 use lean_calls::init::prelude as prelude_calls;
-use lean_calls::lean::local_context as lctx_calls;
 use lean_obj::closure::Closure;
 use lean_obj::{Int, LArray, LString, LeanLazy, Obj, Value};
 use lean_types::init::data::format::basic::{FlattenBehavior, Format, FormatView};
@@ -277,7 +276,9 @@ pub(crate) fn sanitize_names(
         lean_containers::tree_map::raw::empty(),
         lean_containers::tree_map::raw::empty(),
     );
-    let r = Prod::<LocalContext, Obj>::from_obj(lctx_calls::sanitize_names(lctx, st));
+    let r = Prod::<LocalContext, Obj>::from_obj(::lean_obj::retype(
+        slean_data::vocab::local_context::sanitize_names(lctx, st),
+    ));
     r.fst().clone()
 }
 

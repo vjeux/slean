@@ -1452,7 +1452,10 @@ pub(crate) fn eval_const_check_term(
     use lean_types::init::prelude::{Except, ExceptView};
     use lean_types::lean::core_m::StateApi as _;
     let env = t.inner().inner().with_state(|s| s.env().clone());
-    if lean_calls::lean::monad_env::has_compile_error(env.clone(), const_name.clone()) {
+    if slean_compiler_ir::compiler::ir::compiler_m::has_compile_error(
+        env.clone(),
+        const_name.clone(),
+    ) {
         return Err(slean_elab::exception::abort_command_exception());
     }
     let opts = slean_core::rt::compat::core_ctx_checked_options(t.inner().inner().ctx());

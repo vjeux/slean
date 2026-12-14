@@ -149,7 +149,10 @@ fn visit_namespace(m: &mut MetaM<'_>, st: &mut MkNameState, ns: Name) {
 /// `mkBaseName e`: the base name of the winnowed type, seeded with the current namespace.
 fn mk_base_name(m: &mut MetaM<'_>, st: &mut MkNameState, e: Expr) -> Result<String> {
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
-    let e = lean_calls::lean::elab::app::instantiate_mvars_at_mk_motive(m, e)?;
+    let e = ::lean_obj::retype(crate::app::instantiate_mvars_meta_spec(
+        m,
+        ::lean_obj::retype(e),
+    )?);
     let ns = m.inner().ctx().to_cold().curr_namespace().clone();
     visit_namespace(m, st, ns);
     let e = winnow_expr(m, e)?;
@@ -505,10 +508,10 @@ pub fn mk_base_name_with_suffix_prime(
                 .map(|n| n.into_obj())
                 .map_err(|e| e.into_obj())
         });
-        lean_calls::lean::elab::term::term_elab_m::with_auto_bound_implicit::<Name>(
+        ::lean_obj::retype_result(crate::term::term_elab_m::with_auto_bound_implicit(
             m,
             body.into_obj(),
-        )
+        ))
     })();
     let name = match attempt {
         Ok(n) => n,

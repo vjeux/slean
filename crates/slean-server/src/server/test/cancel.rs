@@ -416,7 +416,10 @@ fn resolve_tac_snap(t: &mut TacticM<'_>, elab: &str, line: usize, col: usize) ->
         LString::new(&decl(elab)),
         diagnostics,
         LOption::none(),
-        TraceState::mk(0, lean_calls::lean::data::persistent_array::empty()),
+        TraceState::mk(
+            0,
+            ::lean_obj::retype(slean_data::data::persistent_array::empty()),
+        ),
         false,
     );
     let finished = lean_calls::lean::language::basic::inst_inhabited_snapshot_task_default(

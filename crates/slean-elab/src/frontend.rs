@@ -467,7 +467,7 @@ pub fn run_frontend_unsafe_4(
     incr: &lean_types::lean::elab::frontend::IncrSnapshot,
     res: lean_types::lean::language::lean::types::HeaderProcessedState,
 ) -> Result<(), IoError> {
-    lean_calls::lean::compiler::init_attr::run_init_attrs_for_modules(
+    slean_compiler_ir::compiler::init_attr::run_init_attrs_for_modules(
         res.cmd_state().env().clone(),
         incr.init_mod_idxs(),
         opts,
@@ -764,7 +764,7 @@ pub fn run_frontend(
         |incr_file: &FilePath, snap_to_save: HeaderParsedSnapshot| -> Result<(), IoError> {
             let to_save = lean_types::lean::elab::frontend::IncrSnapshot::mk(
                 snap_to_save,
-                lean_calls::lean::compiler::init_attr::get_regular_init_attr_mod_idxs(&env),
+                slean_compiler_ir::compiler::init_attr::get_regular_init_attr_mod_idxs(&env),
             );
             let compactor = run_frontend_unsafe_12(&env, incr_file, &to_save)?;
             let module_arts =
@@ -833,7 +833,8 @@ pub fn run_frontend(
                 );
                 let write_ir = !bool_option(
                     lean_types::lean::data::options::Options::cast_ref(&caps[3]),
-                    lean_calls::lean::compiler::options::POSTPONE_COMPILE.get(),
+                    slean_compiler_ir::lean_globals::lean::compiler::options::POSTPONE_COMPILE
+                        .get(),
                 );
                 let r = slean_env::module_data::write_module(
                     env,
@@ -908,9 +909,9 @@ pub fn run_frontend(
         let profile = export(&snaps)?;
         lean_calls::init::system::io::write_file(
             &FilePath::mk(out),
-            &slean_data::data::json::compress(
-                lean_calls::lean::util::profiler::firefox_profile_to_json(profile),
-            ),
+            &slean_data::data::json::compress(::lean_obj::retype(
+                slean_data::derived::lean_firefox_inst_to_json_profile_to_json(profile),
+            )),
         )?;
     } else if bool_option(
         &final_opts,

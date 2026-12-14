@@ -743,12 +743,12 @@ pub fn trace_block(
                         .clone()))
                 },
             );
-            lean_calls::lean::util::profile::profileit_io_unsafe::<Exception, Obj>(
+            ::lean_obj::retype_result(slean_data::util::profile::profileit_io_unsafe(
                 &lean_obj::LString::new("blocked"),
                 &opts,
                 lean_obj::Value::into_obj(wait),
                 Name::anonymous(),
-            )
+            ))
         },
         true,
         &tag_str,
@@ -983,14 +983,14 @@ fn wans_lam_1(m: &mut CoreM<'_>, act: &Obj, a: Obj, msg: &Obj) -> Result<Obj, Ex
         s.with_messages(msgs)
             .with_trace_state(TraceState::mk(
                 tid,
-                lean_calls::lean::data::persistent_array::empty(),
+                ::lean_obj::retype(slean_data::data::persistent_array::empty()),
             ))
             .with_snapshot_tasks(LArray::new())
             .with_info_state(InfoState::mk(
                 true,
                 lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
                 lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
-                lean_calls::lean::data::persistent_array::empty(),
+                ::lean_obj::retype(slean_data::data::persistent_array::empty()),
             ))
     });
     let r = slean_core::rt::trace::with_trace_node(

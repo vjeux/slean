@@ -62,10 +62,7 @@ pub fn reduce_simp_match_discrs_only(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step
     let Some(info) = slean_meta::imports::get_matcher_info_q(&env, decl_name) else {
         return Ok(done_e(e));
     };
-    if let Some(r) =
-        lean_calls::lean::meta::tactic::simp::rewrite::simp_match_discrs_q(m, info, mt.clone())?
-            .get()
-    {
+    if let Some(r) = slean_simp::rewrite::exports::simp_match_discrs_q(m, info, mt.clone())?.get() {
         let r = r.clone();
         let marked = mark_as_simp_match_discrs_only(meta(m), r.expr().clone())?;
         return Ok(Step::done(r.with_expr(marked)));
@@ -134,5 +131,5 @@ pub fn add_simp_match_discrs_only(
         .fold(lean_types::init::prelude::Name::anonymous(), |p, s| {
             lean_types::init::prelude::Name::str(p, lean_obj::LString::new(s))
         });
-    lean_calls::lean::meta::tactic::simp::simproc::simprocs_add(m, s, n, false)
+    slean_simp::simproc::simprocs_add(m, s, n, false)
 }

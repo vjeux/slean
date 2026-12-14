@@ -461,7 +461,7 @@ pub fn inductive_syntax_to_view(
         if is_meta {
             let dn = decl_name.clone();
             term::meta_modify_env(m.inner_mut(), move |env| {
-                lean_calls::lean::compiler::meta_attr::mark_meta(env, dn)
+                slean_compiler_ir::compiler::meta_attr::mark_meta(env, dn)
             });
         }
         slean_meta::declaration_range::add_declaration_ranges_for_builtin_meta(
@@ -541,7 +541,7 @@ pub fn inductive_syntax_to_view(
             term::with_ref(m, &arg(&decl, 0), move |m| {
                 log_lint_if(
                     m.inner_mut(),
-                    lean_calls::lean::linter::deprecated::DEPRECATED
+                    slean_linter::lean_globals::lean::linter::deprecated::DEPRECATED
                         .get()
                         .clone(),
                     tk,
@@ -663,7 +663,7 @@ fn inductive_ctor_view(
     if is_meta {
         let dn = ctor_name.clone();
         term::meta_modify_env(m.inner_mut(), move |env| {
-            lean_calls::lean::compiler::meta_attr::mark_meta(env, dn)
+            slean_compiler_ir::compiler::meta_attr::mark_meta(env, dn)
         });
     }
     Ok(CtorView::mk(

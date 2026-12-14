@@ -978,9 +978,9 @@ pub mod document_formatter {
     pub fn document_formatter(m: &mut FormatterM<'_>) -> R<Obj> {
         let body = Closure::from_monadic_fn::<FormatterFamily>(0, |m, _| {
             let cur = m.with_state(|st| st.stx_trav().cur().clone());
-            let blocks = arr(&lean_calls::lean::doc_string::syntax::get_verso_blocks(
+            let blocks = arr(::lean_obj::retype_ref(&crate::safe::doc_constants::get_verso_blocks(
                 &TSyntax::from_obj(cur.into_obj()),
-            ));
+            )));
             let rendered = verso_blocks_to_string(&blocks);
             let n = blocks.len();
             let push_all = Closure::from_monadic_fn::<FormatterFamily>(0, move |m, _| {

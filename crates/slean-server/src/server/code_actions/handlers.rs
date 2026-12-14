@@ -165,8 +165,13 @@ fn code_action_provider_names(env: lean_types::lean::environment::LeanEnvironmen
         PersistentEnvExtension::from_obj(ext_obj.clone());
     let mode = ext.to_env_extension().async_mode().clone();
     let inh = lean_types::init::prelude::Inhabited::mk(TreeSet::<Name>::empty());
-    let set: TreeSet<Name> =
-        lean_calls::lean::env_extension::get_state(inh, &ext_obj, env, &mode, Name::anonymous());
+    let set: TreeSet<Name> = ::lean_obj::retype(slean_env::env_extension::simple_get_state(
+        ::lean_obj::retype(inh),
+        &ext_obj,
+        env,
+        &mode,
+        Name::anonymous(),
+    ));
     set.foldl(Vec::new(), |mut v, n| {
         v.push(n.clone());
         v

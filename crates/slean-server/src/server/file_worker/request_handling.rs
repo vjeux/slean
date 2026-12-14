@@ -498,7 +498,7 @@ pub mod handlers {
         decl_name: Name,
         include_builtin: bool,
     ) -> Result<LOption<LString>, IoError> {
-        lean_calls::lean::doc_string::find_doc_string_q(
+        slean_doc::doc_string::find_doc_string_q(
             env,
             decl_name,
             include_builtin,
@@ -994,13 +994,13 @@ pub mod handlers {
         }
         // `snap.infoTree.hoverableInfoAtM? (m := Id) hoverPos`
         let result: LOption<InfoWithCtx> =
-            lean_calls::lean::elab::info_tree::util::hoverable_info_at_m_q(
+            ::lean_obj::retype(slean_elab::info_tree::util::hoverable_info_at_m_q(
                 Value::from_obj(id_monad().into_obj()),
                 snapshot_info_tree(snap.clone()),
                 hover_pos.clone(),
                 false,
                 default_hover_filter_id(),
-            );
+            ));
         if let Some(result) = result.get() {
             let ctx = result.ctx().clone();
             let info = result.info().clone();
@@ -1138,13 +1138,13 @@ pub mod handlers {
                 })();
                 r.map(Value::into_obj).map_err(Value::into_obj)
             });
-        let ty: Expr = lift_io(
-            lean_calls::lean::elab::info_tree::main::context_info_run_meta_m(
+        let ty: Expr = ::lean_obj::retype(lift_io(
+            slean_elab::info_tree::main::context_info_run_meta_m(
                 ci.clone(),
                 lctx.clone(),
                 ty_act.into_obj(),
             ),
-        )?;
+        )?);
         let lctx2 = if ti.is_binder() {
             slean_data::vocab::local_context::pop(lctx)
         } else {
@@ -1164,13 +1164,9 @@ pub mod handlers {
                 })();
                 r.map(Value::into_obj).map_err(Value::into_obj)
             });
-        let goal: InteractiveGoal = lift_io(
-            lean_calls::lean::elab::info_tree::main::context_info_run_meta_m(
-                ci,
-                lctx2,
-                goal_act.into_obj(),
-            ),
-        )?;
+        let goal: InteractiveGoal = ::lean_obj::retype(lift_io(
+            slean_elab::info_tree::main::context_info_run_meta_m(ci, lctx2, goal_act.into_obj()),
+        )?);
         let range = match slean_elab::info_tree::util::range_q(&i).get() {
             Some(r) => crate::server::utils::syntax_range_to_lsp_range(text.clone(), r.clone()),
             None => LspRange::mk(position.clone(), position.clone()),
@@ -1447,11 +1443,13 @@ pub mod handlers {
                 }
                 Ok(InteractiveGoals::mk(LArray::from_vec(out)).into_obj())
             });
-        let goals: InteractiveGoals = lift_io(info_tree_main::context_info_run_meta_m(
-            ci,
-            empty_lctx.clone(),
-            act.into_obj(),
-        ))?;
+        let goals: InteractiveGoals = ::lean_obj::retype(lift_io(
+            slean_elab::info_tree::main::context_info_run_meta_m(
+                ci,
+                empty_lctx.clone(),
+                act.into_obj(),
+            ),
+        )?);
         let (ti3, goals2) = (Shared::new(ti), Shared::new(goals));
         let diff =
             crate::support::closure_monadic_fn::<lean_types::monad::MetaFamily>(0, move |m, _| {
@@ -1470,10 +1468,12 @@ pub mod handlers {
                 );
                 r.map(Value::into_obj).map_err(Value::into_obj)
             });
-        lift_io(info_tree_main::context_info_run_meta_m(
-            ci_after,
-            empty_lctx,
-            diff.into_obj(),
+        lift_io(::lean_obj::retype_result(
+            slean_elab::info_tree::main::context_info_run_meta_m(
+                ci_after,
+                empty_lctx,
+                diff.into_obj(),
+            ),
         ))
     }
 

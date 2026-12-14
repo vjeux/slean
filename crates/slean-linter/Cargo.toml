@@ -26,3 +26,4 @@ slean-data = { path = "../slean-data" }
 slean-meta = { path = "../slean-meta" }
 slean-elab = { path = "../slean-elab" }
 slean-parser = { path = "../slean-parser" }
+slean-compiler-ir = { path = "../slean-compiler-ir" }

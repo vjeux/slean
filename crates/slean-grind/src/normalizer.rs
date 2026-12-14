@@ -22,8 +22,10 @@ pub fn normalize_imp(m: &mut MetaM<'_>, e: Expr, config: Config) -> Res<Expr> {
     if use_legacy {
         let ctx = crate::simp_util::get_simp_context(m, &config)?;
         let simprocs = crate::simp_util::get_simprocs(m)?;
-        let stats = lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT.get();
-        let r = lean_calls::lean::meta::tactic::simp::main::simp(
+        let stats =
+            slean_simp::lean_globals::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
+                .get();
+        let r = slean_simp::main::exports::meta_simp(
             m,
             e,
             ctx,

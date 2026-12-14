@@ -105,7 +105,9 @@ fn modify_info_trees<M: InfoTreeM>(m: &mut M, f: impl FnOnce(Trees) -> Trees) {
 /// `getResetInfoTrees`: the current trees, which are reset to none.
 pub fn get_reset_info_trees<M: InfoTreeM>(m: &mut M) -> Trees {
     let trees = m.get_info_state().trees().clone();
-    modify_info_trees(m, |_| pa::empty());
+    modify_info_trees(m, |_| {
+        ::lean_obj::retype(slean_data::data::persistent_array::empty())
+    });
     trees
 }
 
@@ -119,7 +121,13 @@ pub fn push_info_tree<M: InfoTreeM>(m: &mut M, t: InfoTree) {
 /// `pushInfoLeaf t`.
 pub fn push_info_leaf<M: InfoTreeM>(m: &mut M, t: Info) {
     if m.get_info_state().enabled() {
-        push_info_tree(m, InfoTree::node(t, pa::empty()));
+        push_info_tree(
+            m,
+            InfoTree::node(
+                t,
+                ::lean_obj::retype(slean_data::data::persistent_array::empty()),
+            ),
+        );
     }
 }
 
@@ -837,11 +845,11 @@ pub fn context_info_pp_goals(
     let lctx = slean_data::lean_globals::lean::local_context::EMPTY
         .get()
         .clone();
-    lean_calls::lean::elab::info_tree::main::context_info_run_meta_m::<Format>(
+    ::lean_obj::retype_result(crate::info_tree::main::context_info_run_meta_m(
         ctx,
         lctx,
         k.into_obj(),
-    )
+    ))
 }
 
 /// `TacticInfo.format ctx info`: the tactic's syntax and its goals before and after.
@@ -939,11 +947,11 @@ pub fn term_info_format(
             );
             Ok(f.into_obj())
         });
-    lean_calls::lean::elab::info_tree::main::context_info_run_meta_m::<Format>(
+    ::lean_obj::retype_result(crate::info_tree::main::context_info_run_meta_m(
         ctx,
         lctx,
         k.into_obj(),
-    )
+    ))
 }
 
 /// `FieldInfo.format ctx info`: `[Field] name : type := value @ range`.
@@ -980,11 +988,11 @@ pub fn field_info_format(
             );
             Ok(f.into_obj())
         });
-    lean_calls::lean::elab::info_tree::main::context_info_run_meta_m::<Format>(
+    ::lean_obj::retype_result(crate::info_tree::main::context_info_run_meta_m(
         ctx,
         lctx,
         k.into_obj(),
-    )
+    ))
 }
 
 /// `CompletionInfo.format ctx info`.
@@ -1054,11 +1062,11 @@ pub fn completion_info_format(
                     Ok(fapp(fapp(f, ftext(" @ ")), range).into_obj())
                 },
             );
-            lean_calls::lean::elab::info_tree::main::context_info_run_meta_m::<Format>(
+            ::lean_obj::retype_result(crate::info_tree::main::context_info_run_meta_m(
                 ctx,
                 lctx.clone(),
                 k.into_obj(),
-            )
+            ))
         }
         _ => {
             let stx = crate::info_tree::basic::completion_info_stx(&info);
@@ -3511,10 +3519,9 @@ pub fn with_save_info_context_meta<'b, H, R, E>(
         .inner_mut()
         .with_state(|s| s.info_state().trees().clone());
     meta_of(t).inner_mut().state().update(|s| {
-        let i = s
-            .info_state()
-            .clone()
-            .with_trees(lean_calls::lean::data::persistent_array::empty());
+        let i = s.info_state().clone().with_trees(::lean_obj::retype(
+            slean_data::data::persistent_array::empty(),
+        ));
         s.with_info_state(i)
     });
     let r = x(t);
@@ -3539,8 +3546,14 @@ pub fn with_save_info_context_meta<'b, H, R, E>(
         let info = CommandContextInfo::cast_ref(&c[1]).clone();
         InfoTree::context(PartialContextInfo::command_ctx(info), tree).into_obj()
     });
-    let trees = lean_calls::lean::data::persistent_array::map(f.into_obj(), st.trees().clone());
-    let merged = lean_calls::lean::data::persistent_array::append(trees_saved, &trees);
+    let trees = slean_data::data::persistent_array::map(
+        f.into_obj(),
+        ::lean_obj::retype(st.trees().clone()),
+    );
+    let merged = ::lean_obj::retype(slean_data::data::persistent_array::append(
+        ::lean_obj::retype(trees_saved),
+        &trees,
+    ));
     meta_of(t).inner_mut().state().update(|s| {
         let i = s.info_state().clone().with_trees(merged);
         s.with_info_state(i)
@@ -3565,7 +3578,11 @@ pub fn with_saved_partial_info_context_with<H: InfoTreeM, R, E>(
         return x(t);
     }
     let trees_saved = t.get_info_state().trees().clone();
-    t.modify_info_state(|s| s.with_trees(lean_calls::lean::data::persistent_array::empty()));
+    t.modify_info_state(|s| {
+        s.with_trees(::lean_obj::retype(
+            slean_data::data::persistent_array::empty(),
+        ))
+    });
     let r = x(t);
     let st = t.get_info_state();
     let ctx = ctx_q(t);
@@ -3578,8 +3595,14 @@ pub fn with_saved_partial_info_context_with<H: InfoTreeM, R, E>(
             Some(ctx) => InfoTree::context(ctx.clone(), tree).into_obj(),
         }
     });
-    let trees = lean_calls::lean::data::persistent_array::map(f.into_obj(), st.trees().clone());
-    let merged = lean_calls::lean::data::persistent_array::append(trees_saved, &trees);
+    let trees = slean_data::data::persistent_array::map(
+        f.into_obj(),
+        ::lean_obj::retype(st.trees().clone()),
+    );
+    let merged = ::lean_obj::retype(slean_data::data::persistent_array::append(
+        ::lean_obj::retype(trees_saved),
+        &trees,
+    ));
     t.modify_info_state(|s| s.with_trees(merged));
     r
 }
@@ -3601,7 +3624,11 @@ pub fn with_info_tree_context_with<H: InfoTreeM, R, E>(
         return x(t);
     }
     let trees_saved = t.get_info_state().trees().clone();
-    t.modify_info_state(|s| s.with_trees(lean_calls::lean::data::persistent_array::empty()));
+    t.modify_info_state(|s| {
+        s.with_trees(::lean_obj::retype(
+            slean_data::data::persistent_array::empty(),
+        ))
+    });
     let r = x(t);
     let trees = t.get_info_state().trees().clone();
     let tree = mk_info_tree(t, trees)?;

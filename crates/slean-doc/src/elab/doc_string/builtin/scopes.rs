@@ -40,7 +40,9 @@ pub fn imports() -> Parser {
                 kind,
                 Nat::small(1024),
                 slean_parser::safe::entries::sep_by1(
-                    lean_calls::lean::parser::extra::IDENT.get().clone(),
+                    slean_grammar::lean_globals::lean::parser::extra::IDENT
+                        .get()
+                        .clone(),
                     LString::new(", "),
                     slean_parser::safe::entries::symbol(LString::new(", ")),
                     false,

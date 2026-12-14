@@ -12,7 +12,6 @@ use crate::meta_calls::is_prop;
 use crate::meta_calls::{infer_type, whnf};
 use lean_calls::lean::meta::tactic::assert::{assert, assert_ext};
 use lean_calls::lean::meta::tactic::cases::generalize_indices_prime;
-use lean_calls::lean::meta::tactic::grind::extension::throw_not_marked_with_grind_attribute;
 use lean_calls::lean::meta::tactic::induction::mk_recursor_app_prefix;
 use lean_calls::lean::meta::tactic::intro::intro1;
 use lean_calls::lean::meta::tactic::util::{get_tag, throw_tactic_ex};
@@ -164,7 +163,9 @@ pub fn cases_types_erase_decl(
     if cases_types_contains(&s, &decl_name) {
         return Ok(cases_types_erase(s, &decl_name));
     }
-    throw_not_marked_with_grind_attribute(m, decl_name)
+    ::lean_obj::retype_result(crate::extension::throw_not_marked_with_grind_attribute(
+        m, decl_name,
+    ))
 }
 
 /// `ensureNotBuiltinCases declName`.

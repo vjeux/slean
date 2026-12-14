@@ -2075,9 +2075,10 @@ fn mk_context(
         &mk_name(N_CTX_E.get()),
         &cnst0(C_INT_LIN_EXPR.get()),
         |e| {
-            lean_calls::lean::meta::tactic::simp::arith::int::basic::of_linear_expr(
-                vr::expr_rename_vars(LinExpr::cast_ref(e).clone(), &r),
-            )
+            slean_simp::arith::exports::int_of_linear_expr(vr::expr_rename_vars(
+                LinExpr::cast_ref(e).clone(),
+                &r,
+            ))
         },
     );
     let h = mk_let_of_map(
@@ -2086,7 +2087,7 @@ fn mk_context(
         &mk_name(N_CTX_P.get()),
         &cnst0(C_INT_LIN_POLY.get()),
         |p| {
-            lean_calls::lean::meta::tactic::simp::arith::int::basic::of_poly(vr::poly_rename_vars(
+            slean_simp::arith::exports::int_of_poly(vr::poly_rename_vars(
                 Poly::cast_ref(p).clone(),
                 &r,
             ))

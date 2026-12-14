@@ -1338,11 +1338,13 @@ pub fn report_termination_measures(
     for (pre_def, tm) in pre_defs.iter().zip(term_measures.iter()) {
         let stx = |m: &mut MetaM<'_>| -> Res<lean_types::init::prelude::TSyntax> {
             let arity = lambda_telescope(m, pre_def.value().clone(), |_, xs, _| Ok(xs.len()))?;
-            lean_calls::lean::elab::pre_definition::termination_measure::delab(
-                m,
-                &Nat::from_u64(arity as u64),
-                pre_def.termination().extra_params().clone(),
-                tm.clone(),
+            ::lean_obj::retype_result(
+                crate::elab::pre_definition::termination_measure::entry_delab(
+                    m,
+                    &Nat::from_u64(arity as u64),
+                    pre_def.termination().extra_params().clone(),
+                    tm.clone(),
+                ),
             )
         };
         let opts = slean_env::core_m_ops::checked_options(m.inner().ctx());

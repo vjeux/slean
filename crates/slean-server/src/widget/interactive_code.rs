@@ -6,7 +6,6 @@
 use crate::server::rpc::basic::with_rpc_ref_mk;
 use crate::support;
 use crate::widget::tagged_text::{pretty_tagged, strip_tags};
-use lean_calls::lean::data::persistent_array as pa_calls;
 use lean_containers::tree_map::raw as tree_raw;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
@@ -74,8 +73,11 @@ fn go(ctx: &ContextInfo, infos: &Obj, tt: &TaggedText<Prod<Nat, Nat>>) -> Tagged
             match pos_map_get(infos, n) {
                 None => go(ctx, infos, sub),
                 Some(i) => {
-                    let iwc =
-                        InfoWithCtx::mk(ctx.clone(), Info::from_obj(i.clone()), pa_calls::empty());
+                    let iwc = InfoWithCtx::mk(
+                        ctx.clone(),
+                        Info::from_obj(i.clone()),
+                        ::lean_obj::retype(slean_data::data::persistent_array::empty()),
+                    );
                     let info = with_rpc_ref_mk(iwc.into_obj());
                     let t = SubexprInfo::mk(
                         lean_types::lean::server::rpc::basic::WithRpcRef::from_obj(info.into_obj()),

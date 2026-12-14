@@ -98,8 +98,9 @@ pub fn register_deriving_handler(
     let r = lean_obj::monad::LeanRef::<lean_obj::Obj>::new(DERIVING_HANDLERS_REF.get().clone())
         .expect("IO.Ref");
     r.modify(|m| {
-        let found: lean_types::Option<lean_types::List<lean_obj::Obj>> =
-            lean_calls::lean::data::name_map::basic::find_q(&m, &class_name);
+        let found: lean_types::Option<lean_types::List<lean_obj::Obj>> = ::lean_obj::retype(
+            slean_data::data::name_map::basic::name_map_find_q(&m, &class_name),
+        );
         let hs = match found.get() {
             Some(l) => lean_types::List::cons(handler, l.clone()),
             None => lean_types::List::from_vec(vec![handler]),
@@ -248,7 +249,9 @@ pub fn apply_deriving_handlers(
                     .expect("IO.Ref")
                     .get();
                     let found: lean_types::Option<lean_types::List<lean_obj::Obj>> =
-                        lean_calls::lean::data::name_map::basic::find_q(&map, class_name);
+                        ::lean_obj::retype(slean_data::data::name_map::basic::name_map_find_q(
+                            &map, class_name,
+                        ));
                     let Some(handlers) = found.get() else {
                         return slean_elab::syntax::throw_error_cmd(
                             m,
@@ -317,7 +320,7 @@ pub fn apply_handlers(
     let env = m.with_state(|s| s.env().clone());
     let all_meta = decl_names
         .iter()
-        .all(|n| lean_calls::lean::compiler::meta_attr::is_marked_meta(env.clone(), n.clone()));
+        .all(|n| slean_compiler_ir::compiler::meta_attr::is_marked_meta(env.clone(), n.clone()));
     with_scope(
         m,
         |sc| {
@@ -1342,7 +1345,7 @@ mod process {
                                         use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
                                         m.ctx().is_meta_section()
                                     }
-                                        || lean_calls::lean::compiler::meta_attr::is_marked_meta(
+                                        || slean_compiler_ir::compiler::meta_attr::is_marked_meta(
                                             m.inner().inner().env(),
                                             decl_name.clone(),
                                         );
@@ -1425,7 +1428,7 @@ mod process {
                     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
                     let local = AsyncMode::local();
                     let noncomp = used_constants(&pre_norm_value).into_iter().find(|n| {
-                        lean_calls::lean::compiler::noncomputable_attr::is_noncomputable(
+                        slean_compiler_ir::compiler::noncomputable_attr::is_noncomputable(
                             env.clone(),
                             n.clone(),
                             &local,
@@ -1459,7 +1462,7 @@ mod process {
                 let is_meta = {
                     use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
                     m.ctx().is_meta_section()
-                } || lean_calls::lean::compiler::meta_attr::is_marked_meta(
+                } || slean_compiler_ir::compiler::meta_attr::is_marked_meta(
                     m.inner().inner().env(),
                     decl_name.clone(),
                 );
@@ -1472,7 +1475,7 @@ mod process {
                     // `modifyEnv` at TermElabM (MetaM's): the Meta cache is reset too.
                     let n = inst_name.clone();
                     slean_meta::imports::meta_modify_env(m.inner_mut(), |env| {
-                        lean_calls::lean::compiler::noncomputable_attr::add_noncomputable(env, n)
+                        slean_compiler_ir::compiler::noncomputable_attr::add_noncomputable(env, n)
                     });
                 } else {
                     slean_env::add_decl::add_and_compile(

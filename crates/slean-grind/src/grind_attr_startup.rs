@@ -12,9 +12,7 @@ type IoResult = Result<Obj, lean_types::init::system::io_error::Error>;
 /// `builtin_initialize normExt : SimpExtension ← mkSimpExt`: its `initFn` (the extension named by
 /// `decl_name%`).
 pub fn init_fn_norm_ext() -> IoResult {
-    lean_calls::lean::meta::tactic::simp::simp_theorems::mk_simp_ext(name(&[
-        "Lean", "Meta", "Grind", "normExt",
-    ]))
+    slean_simp::simp_theorems::exports::mk_simp_ext(name(&["Lean", "Meta", "Grind", "normExt"]))
 }
 
 /// `builtin_initialize extensionMapRef : IO.Ref ExtensionMap ← IO.mkRef {}`: its `initFn`.

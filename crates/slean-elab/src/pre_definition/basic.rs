@@ -37,11 +37,16 @@ pub fn instantiate_mvars_at_pre_decls(
     m: &mut TermM<'_>,
     pre_defs: LArray<PreDefinition>,
 ) -> Result<LArray<PreDefinition>> {
-    use lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars;
     let mut out = Vec::with_capacity(pre_defs.len());
     for pre_def in pre_defs.iter() {
-        let r#type = term_instantiate_mvars(m, pre_def.r#type().clone())?;
-        let value = term_instantiate_mvars(m, pre_def.value().clone())?;
+        let r#type = ::lean_obj::retype(crate::term::term_elab_m::instantiate_mvars_spec(
+            m,
+            ::lean_obj::retype(pre_def.r#type().clone()),
+        )?);
+        let value = ::lean_obj::retype(crate::term::term_elab_m::instantiate_mvars_spec(
+            m,
+            ::lean_obj::retype(pre_def.value().clone()),
+        )?);
         out.push(pre_def.clone().with_type(r#type).with_value(value));
     }
     Ok(LArray::from_vec(out))
@@ -330,7 +335,7 @@ pub fn compile_decl(m: &mut TermM<'_>, decl: Declaration) -> Result<()> {
         let env = m.inner().inner().env().clone();
         slean_data::vocab::declaration::get_top_level_names(decl.clone())
             .iter()
-            .any(|n| lean_calls::lean::compiler::meta_attr::is_marked_meta(env.clone(), n.clone()))
+            .any(|n| slean_compiler_ir::compiler::meta_attr::is_marked_meta(env.clone(), n.clone()))
     };
     slean_env::core_m_ops::compile_decl(m.inner_mut().inner_mut(), decl, log_errors)?;
     Ok(())
@@ -553,25 +558,26 @@ pub fn add_non_rec_aux(
             match pre_def.modifiers().compute_kind() {
                 ComputeKind::Meta => {
                     let env = m.inner().inner().env().clone();
-                    if !lean_calls::lean::compiler::meta_attr::is_marked_meta(
+                    if !slean_compiler_ir::compiler::meta_attr::is_marked_meta(
                         env.clone(),
                         n.clone(),
                     ) {
-                        let env = lean_calls::lean::compiler::meta_attr::mark_meta(env, n);
+                        let env = slean_compiler_ir::compiler::meta_attr::mark_meta(env, n);
                         crate::port_util::meta_modify_env(m.inner_mut(), |_| env);
                     }
                 }
                 ComputeKind::Noncomputable => {
                     let env = m.inner().inner().env().clone();
                     let local = lean_types::lean::environment::AsyncMode::local();
-                    if !lean_calls::lean::compiler::noncomputable_attr::is_noncomputable(
+                    if !slean_compiler_ir::compiler::noncomputable_attr::is_noncomputable(
                         env.clone(),
                         n.clone(),
                         &local,
                     ) {
-                        let env = lean_calls::lean::compiler::noncomputable_attr::add_noncomputable(
-                            env, n,
-                        );
+                        let env =
+                            slean_compiler_ir::compiler::noncomputable_attr::add_noncomputable(
+                                env, n,
+                            );
                         crate::port_util::meta_modify_env(m.inner_mut(), |_| env);
                     }
                 }
@@ -923,11 +929,8 @@ pub(crate) fn profileit_t<T: Value>(
     let eio = bind
         .call(m, Vec::new())
         .unwrap_or_else(|_| unreachable!("a partial application"));
-    let r: Result<lean_types::Option<T>> = lean_calls::lean::util::profile::profileit_io_unsafe(
-        &LString::new(category),
-        &opts,
-        eio,
-        decl,
+    let r: Result<lean_types::Option<T>> = ::lean_obj::retype_result(
+        slean_data::util::profile::profileit_io_unsafe(&LString::new(category), &opts, eio, decl),
     );
     r.map(|o| o.get().cloned().expect("the action's value"))
 }
@@ -952,11 +955,8 @@ fn profileit_c<T: Value>(
     let eio = bind
         .call(m, Vec::new())
         .unwrap_or_else(|_| unreachable!("a partial application"));
-    let r: Result<lean_types::Option<T>> = lean_calls::lean::util::profile::profileit_io_unsafe(
-        &LString::new(category),
-        &opts,
-        eio,
-        decl,
+    let r: Result<lean_types::Option<T>> = ::lean_obj::retype_result(
+        slean_data::util::profile::profileit_io_unsafe(&LString::new(category), &opts, eio, decl),
     );
     r.map(|o| o.get().cloned().expect("the action's value"))
 }

@@ -26,3 +26,4 @@ slean-meta = { path = "../slean-meta" }
 slean-env = { path = "../slean-env" }
 slean-parser = { path = "../slean-parser" }
 slean-meta-match = { path = "../slean-meta-match" }
+slean-grammar = { path = "../slean-grammar" }

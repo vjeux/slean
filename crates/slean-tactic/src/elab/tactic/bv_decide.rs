@@ -195,7 +195,7 @@ pub fn bv_check_mk_context(
     types: lean_types::Option<LArray<Name>>,
 ) -> TacticResult<TacticContext> {
     let lrat_path = lean_calls::init::system::file_path::join(get_src_dir(m)?, lrat_path);
-    lean_calls::lean::meta::tactic::bv_decide::tactic_context::new(m, lrat_path, cfg, types)
+    slean_sym::bv_decide::tactic_context::entry_tactic_context_new(m, lrat_path, cfg, types)
 }
 
 /// `BVCheck.bvCheck g hypotheses ctx`: the reflected goal closed by the LRAT certificate the
@@ -261,11 +261,11 @@ pub fn eval_bv_check(
 ) -> TacticResult<()> {
     use lean_obj::monad::Layer;
     let pctx = slean_version::if_else_ge_4_36!({
-        lean_calls::lean::meta::tactic::bv_decide::normalize::basic::pre_process_context(
+        slean_sym::bv_decide::normalize::basic::entry_tactic_context_pre_process_context(
             ctx.clone(),
         )
     } else {
-        lean_calls::lean::meta::tactic::bv_decide::normalize::basic::new(
+        slean_sym::bv_decide::normalize::basic::entry_pre_process_context_new(
             Mode::solve(ctx.restricted_types().clone()),
             ctx.config().clone(),
         )
@@ -273,12 +273,12 @@ pub fn eval_bv_check(
     let (r, _s) = Layer::run(&pctx, initial_state(target), g.reborrow(), |p| {
         let p = &mut p.reborrow();
         let closed = slean_version::if_else_ge_4_36!({
-            lean_calls::lean::meta::tactic::bv_decide::normalize::bv_normalize(
+            slean_sym::bv_decide::normalize::entry_bv_normalize(
                 p,
                 &lean_types::Option::none(),
             )?
         } else {
-            lean_calls::lean::meta::tactic::bv_decide::normalize::bv_normalize(p)?
+            slean_sym::bv_decide::normalize::entry_bv_normalize(p)?
         });
         if closed {
             // `warn : MetaM Unit`, lifted.
@@ -291,7 +291,7 @@ pub fn eval_bv_check(
             Ok(())
         } else {
             let goal = p.with_state(|s| {
-                lean_calls::lean::meta::tactic::bv_decide::normalize::basic::mvar_id(s.target())
+                slean_sym::bv_decide::normalize::basic::entry_target_mvar_id(s.target())
             });
             let hyps = p.with_state(|s| s.hypotheses().clone());
             bv_check(p.inner_mut(), goal, hyps, ctx.clone())
@@ -366,19 +366,16 @@ pub fn eval_bv_decide(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         return crate::elab::tactic::elab_term::throw_unsupported_syntax();
     };
     ensure_bv_decide(core(t))?;
-    let cfg = lean_calls::lean::meta::tactic::bv_decide::attr::elab_bv_decide_config(
+    let cfg = slean_sym::bv_decide::attr::elab_bv_decide_config(
         t,
         cfg,
         default_bv_decide_config(),
         true,
     )?;
-    let types = lean_calls::lean::meta::tactic::bv_decide::attr::elab_bv_decide_types(
-        core(t),
-        opt_tsyntax(types),
-        &cfg,
-    )?;
+    let types =
+        slean_sym::bv_decide::attr::entry_elab_bv_decide_types(core(t), opt_tsyntax(types), &cfg)?;
     with_temp_file(t, move |t, _handle, lrat_file| {
-        let ctx = lean_calls::lean::meta::tactic::bv_decide::tactic_context::new(
+        let ctx = slean_sym::bv_decide::tactic_context::entry_tactic_context_new(
             t.inner_mut(),
             lrat_file,
             cfg,
@@ -394,7 +391,7 @@ pub fn eval_bv_decide(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                 vec![g.into_obj(), ctx.into_obj()],
                 0,
                 |gm, caps, _| {
-                    lean_calls::lean::meta::tactic::bv_decide::main::bv_decide(
+                    slean_sym::bv_decide::main::entry_bv_decide(
                         gm,
                         Target::mvar_id_target(MVarId::from_obj(caps[0].clone())),
                         TacticContext::from_obj(caps[1].clone()),
@@ -427,17 +424,14 @@ pub fn eval_bv_normalize(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> 
         return crate::elab::tactic::elab_term::throw_unsupported_syntax();
     };
     ensure_bv_decide(core(t))?;
-    let cfg = lean_calls::lean::meta::tactic::bv_decide::attr::elab_bv_decide_config(
+    let cfg = slean_sym::bv_decide::attr::elab_bv_decide_config(
         t,
         cfg,
         default_bv_decide_config(),
         true,
     )?;
-    let types = lean_calls::lean::meta::tactic::bv_decide::attr::elab_bv_decide_types(
-        core(t),
-        opt_tsyntax(types),
-        &cfg,
-    )?;
+    let types =
+        slean_sym::bv_decide::attr::entry_elab_bv_decide_types(core(t), opt_tsyntax(types), &cfg)?;
     let g = crate::elab::tactic::basic::get_main_goal(t)?;
     let params = lean_calls::lean::meta::tactic::grind::main::mk_default_params(
         meta(t),
@@ -445,13 +439,13 @@ pub fn eval_bv_normalize(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> 
     )?;
     // `Normalize.bvNormalize.run (.new (.solve types) cfg) (.mvarIdTarget g)`
     let pctx = slean_version::if_else_ge_4_36!({
-        lean_calls::lean::meta::tactic::bv_decide::normalize::basic::new(
+        slean_sym::bv_decide::normalize::basic::entry_pre_process_context_new(
             Mode::solve(types),
             cfg,
             &lean_types::Option::none(),
         )
     } else {
-        lean_calls::lean::meta::tactic::bv_decide::normalize::basic::new(Mode::solve(types), cfg)
+        slean_sym::bv_decide::normalize::basic::entry_pre_process_context_new(Mode::solve(types), cfg)
     });
     let x = Closure::from_monadic_fn_with::<GrindFamily>(
         vec![pctx.into_obj(), g.into_obj()],
@@ -464,12 +458,12 @@ pub fn eval_bv_normalize(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> 
             let target = Target::mvar_id_target(MVarId::from_obj(caps[1].clone()));
             let (r, s) = Layer::run(&pctx, initial_state(target), gm.reborrow(), |p| {
                 slean_version::if_else_ge_4_36!({
-                    lean_calls::lean::meta::tactic::bv_decide::normalize::bv_normalize(
+                    slean_sym::bv_decide::normalize::entry_bv_normalize(
                         &mut p.reborrow(),
                         &lean_types::Option::none(),
                     )
                 } else {
-                    lean_calls::lean::meta::tactic::bv_decide::normalize::bv_normalize(
+                    slean_sym::bv_decide::normalize::entry_bv_normalize(
                         &mut p.reborrow(),
                     )
                 })
@@ -486,7 +480,7 @@ pub fn eval_bv_normalize(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> 
             lean_types::Option::none(),
         )?;
     let state = res.snd().clone();
-    let goal = lean_calls::lean::meta::tactic::bv_decide::normalize::basic::mvar_id(state.target());
+    let goal = slean_sym::bv_decide::normalize::basic::entry_target_mvar_id(state.target());
     if crate::meta::tactic::util::is_assigned(meta(t), &goal) {
         crate::elab::tactic::basic::replace_main_goal(t, &List::nil())
     } else {
@@ -795,13 +789,13 @@ pub fn eval_bv_check_tactic(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<(
         return unsupported();
     }
     ensure_bv_decide(core(t))?;
-    let cfg = lean_calls::lean::meta::tactic::bv_decide::attr::elab_bv_decide_config(
+    let cfg = slean_sym::bv_decide::attr::elab_bv_decide_config(
         t,
         cfg_stx.clone(),
         default_bv_decide_config(),
         true,
     )?;
-    let types = lean_calls::lean::meta::tactic::bv_decide::attr::elab_bv_decide_types(
+    let types = slean_sym::bv_decide::attr::entry_elab_bv_decide_types(
         core(t),
         opt_tsyntax(types_stx.clone()),
         &cfg,
@@ -975,7 +969,7 @@ pub fn eval_bv_trace(
     use lean_types::lean::elab::tactic::bv_decide::{TraceResult, TraceResultApi};
     let cfg = ctx.config().clone();
     let ctx2 = ctx.clone().with_config(cfg.clone().with_trim_proofs(false));
-    let goal = lean_calls::lean::meta::tactic::bv_decide::normalize::basic::mvar_id(&target);
+    let goal = slean_sym::bv_decide::normalize::basic::entry_target_mvar_id(&target);
     let trace_res = grind_with_mvar_context(g, &goal, |g| {
         lean_calls::lean::meta::tactic::bv_decide::main::bv_decide(g, target, ctx2)
     })?;
@@ -1238,13 +1232,13 @@ pub fn eval_bv_trace_tactic(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<(
         Some(ty)
     };
     ensure_bv_decide(core(t))?;
-    let cfg = lean_calls::lean::meta::tactic::bv_decide::attr::elab_bv_decide_config(
+    let cfg = slean_sym::bv_decide::attr::elab_bv_decide_config(
         t,
         cfg_stx.clone(),
         default_bv_decide_config(),
         true,
     )?;
-    let types = lean_calls::lean::meta::tactic::bv_decide::attr::elab_bv_decide_types(
+    let types = slean_sym::bv_decide::attr::entry_elab_bv_decide_types(
         core(t),
         opt_tsyntax(types_stx.clone()),
         &cfg,

@@ -413,7 +413,6 @@ pub fn mk_term_info(
 /// `ensureType e`: `e` when it is a type, or unifies with a sort, or coerces to one; otherwise
 /// Lean's "type expected" error (abort when `e` already holds a synthetic sorry).
 pub fn ensure_type(m: &mut TermM<'_>, e: Expr) -> TermResult<Expr> {
-    use lean_calls::lean::elab::term::term_elab_m::{term_instantiate_mvars, term_throw_error};
     if slean_meta::infer_type::exports::is_type(m.inner_mut(), e.clone())? {
         return Ok(e);
     }
@@ -429,12 +428,21 @@ pub fn ensure_type(m: &mut TermM<'_>, e: Expr) -> TermResult<Expr> {
     {
         return Ok(coerced);
     }
-    let e2 = term_instantiate_mvars(m, e.clone())?;
+    let e2 = ::lean_obj::retype(crate::term::term_elab_m::instantiate_mvars_spec(
+        m,
+        ::lean_obj::retype(e.clone()),
+    )?);
     if slean_data::util::sorry::has_synthetic_sorry(&e2) {
         return Err(crate::exception::abort_term_exception());
     }
-    let e3 = term_instantiate_mvars(m, e)?;
-    let t3 = term_instantiate_mvars(m, e_type)?;
+    let e3 = ::lean_obj::retype(crate::term::term_elab_m::instantiate_mvars_spec(
+        m,
+        ::lean_obj::retype(e),
+    )?);
+    let t3 = ::lean_obj::retype(crate::term::term_elab_m::instantiate_mvars_spec(
+        m,
+        ::lean_obj::retype(e_type),
+    )?);
     let msg = MessageData::compose(
         MessageData::compose(
             MessageData::compose(
@@ -450,7 +458,8 @@ pub fn ensure_type(m: &mut TermM<'_>, e: Expr) -> TermResult<Expr> {
         ),
         slean_data::vocab::message_format::string_to_message_data_port(LString::new(")")),
     );
-    term_throw_error(m, msg).map(|_| unreachable!("throwError returns no value"))
+    crate::term::term_elab_m::throw_error_spec(m, ::lean_obj::retype(msg))
+        .map(|_| unreachable!("throwError returns no value"))
 }
 
 /// `elabType stx`: `stx` elaborated as a type.
@@ -3143,11 +3152,13 @@ pub fn add_auto_bound_implicits(
 ) -> TermResult<LArray<Expr>> {
     use lean_types::OptionApi;
     let autos: LArray<Expr> = match m.ctx().auto_bound_implicit_context().get() {
-        Some(c) => lean_calls::lean::data::persistent_array::to_array(
-            &lean_types::lean::data::persistent_array::PersistentArray::<Expr>::from_obj(
-                c.bound_variables().clone(),
+        Some(c) => ::lean_obj::retype(slean_data::data::persistent_array::to_array(
+            ::lean_obj::retype_ref(
+                &lean_types::lean::data::persistent_array::PersistentArray::<Expr>::from_obj(
+                    c.bound_variables().clone(),
+                ),
             ),
-        ),
+        )),
         None => LArray::new(),
     };
     add_auto_bound_implicits_go(
@@ -3562,7 +3573,10 @@ fn contains_pending_mvar_visit(
             }
         }
         ExprView::Mvar { mvar_id } => {
-            let e2 = lean_calls::lean::elab::app::instantiate_mvars_at_mk_motive(m, e.clone())?;
+            let e2 = ::lean_obj::retype(crate::app::instantiate_mvars_meta_spec(
+                m,
+                ::lean_obj::retype(e.clone()),
+            )?);
             if !slean_leanobj::expr_eq::expr_eqv(&e2, e) {
                 contains_pending_mvar_visit(m, &e2, cache)?
             } else {

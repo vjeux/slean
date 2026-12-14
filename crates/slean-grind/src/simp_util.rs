@@ -530,11 +530,11 @@ name! {
 pub fn get_norm_theorems(
     m: &mut MetaM<'_>,
 ) -> Res<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems> {
-    use lean_calls::lean::meta::tactic::simp::simp_theorems as st;
     let ext = crate::lean_globals::lean::meta::tactic::grind::attr::NORM_EXT
         .get()
         .clone();
-    let mut thms = st::get_theorems(m.inner_mut(), &ext)?;
+    let mut thms =
+        slean_simp::simp_theorems::exports::simp_extension_get_theorems(m.inner_mut(), &ext)?;
     let env = m.inner_mut().with_state(|s| s.env().clone());
     for n in [
         UNFOLD_GE.get(),
@@ -544,7 +544,7 @@ pub fn get_norm_theorems(
         UNFOLD_NE.get(),
     ] {
         if slean_env::environment::contains(env.clone(), n.clone(), false) {
-            thms = st::add_decl_to_unfold(m, thms, n.clone())?;
+            thms = slean_simp::simp_theorems::exports::add_decl_to_unfold(m, thms, n.clone())?;
         }
     }
     Ok(thms)
@@ -564,14 +564,13 @@ pub fn get_norm_theorems(
 pub fn get_simprocs(
     m: &mut MetaM<'_>,
 ) -> Res<lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>> {
-    use lean_calls::lean::meta::tactic::simp::simproc::get_s_eval_simprocs;
     type Procs = lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>;
     type Seval = lean_types::lean::meta::tactic::simp::types::Simprocs;
     thread_local! {
         static LAST: std::cell::RefCell<Option<(Seval, Procs)>> =
             const { std::cell::RefCell::new(None) };
     }
-    let seval = get_s_eval_simprocs(m.inner_mut())?;
+    let seval = slean_simp::simproc::exports::get_seval_simprocs(m.inner_mut())?;
     let hit = LAST.with(|c| {
         c.borrow().as_ref().and_then(|(k, v)| {
             (lean_obj::Value::as_obj(k).addr() == lean_obj::Value::as_obj(&seval).addr())
@@ -591,7 +590,6 @@ fn build_simprocs(
     m: &mut MetaM<'_>,
     s: lean_types::lean::meta::tactic::simp::types::Simprocs,
 ) -> Res<lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>> {
-    use lean_calls::lean::meta::tactic::simp::simproc::{simprocs_add, simprocs_erase};
     let nm = |parts: &[&str]| {
         parts.iter().fold(Name::anonymous(), |p, s| {
             Name::str(p, lean_obj::LString::new(s))
@@ -599,18 +597,18 @@ fn build_simprocs(
     };
     let g = |n: &str| nm(&["Lean", "Meta", "Grind", n]);
     let core = m.inner_mut();
-    let s = simprocs_erase(s, nm(&["List", "reduceReplicate"]));
-    let s = simprocs_erase(s, nm(&["reduceCtorEq"]));
-    let s = simprocs_add(core, s, g("reduceCtorEqCheap"), true)?;
+    let s = slean_simp::simproc::exports::simprocs_erase(s, nm(&["List", "reduceReplicate"]));
+    let s = slean_simp::simproc::exports::simprocs_erase(s, nm(&["reduceCtorEq"]));
+    let s = slean_simp::simproc::simprocs_add(core, s, g("reduceCtorEqCheap"), true)?;
     let s = crate::match_discr_only::add_simp_match_discrs_only(core, s)?;
     let s = crate::util::add_pre_match_cond_simproc(core, s)?;
     let s = crate::arith::simproc::add_simproc(core, s)?;
     let s = crate::forall_prop::add_forall_simproc(core, s)?;
-    let s = simprocs_add(core, s, g("simpEq"), true)?;
-    let s = simprocs_add(core, s, g("simpOr"), true)?;
-    let s = simprocs_add(core, s, g("simpDIte"), true)?;
-    let s = simprocs_add(core, s, g("pushNot"), false)?;
-    let s = simprocs_add(core, s, g("unfoldReducibleSimproc"), false)?;
+    let s = slean_simp::simproc::simprocs_add(core, s, g("simpEq"), true)?;
+    let s = slean_simp::simproc::simprocs_add(core, s, g("simpOr"), true)?;
+    let s = slean_simp::simproc::simprocs_add(core, s, g("simpDIte"), true)?;
+    let s = slean_simp::simproc::simprocs_add(core, s, g("pushNot"), false)?;
+    let s = slean_simp::simproc::simprocs_add(core, s, g("unfoldReducibleSimproc"), false)?;
     Ok(lean_obj::LArray::from_vec(vec![s]))
 }
 
@@ -625,9 +623,8 @@ pub fn get_simp_context(
     use lean_types::init::grind::config::ConfigApi as _;
     use lean_types::init::meta_types::{EtaStructMode, SimpConfig, SimpConfigApi as _};
     let thms = get_norm_theorems(m)?;
-    let congr = lean_calls::lean::meta::tactic::simp::simp_congr_theorems::get_simp_congr_theorems(
-        m.inner_mut(),
-    )?;
+    let congr =
+        slean_simp::simp_congr_theorems::exports::get_simp_congr_theorems_core(m.inner_mut())?;
     let cfg = SimpConfig::mk(
         lean_obj::Nat::small(100000),
         lean_obj::Nat::small(2),
@@ -662,7 +659,7 @@ pub fn get_simp_context(
         false, // locals
         false, // instances
     );
-    lean_calls::lean::meta::tactic::simp::types::mk_context(
+    slean_simp::types::exports::mk_context(
         m,
         cfg,
         lean_obj::LArray::from_vec(vec![thms]),
@@ -684,7 +681,7 @@ pub fn register_norm_theorems(
     use lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheoremsApi as _;
     let norm_ext = crate::lean_globals::lean::meta::tactic::grind::attr::NORM_EXT.get();
     let thms =
-        lean_calls::lean::meta::tactic::simp::simp_theorems::get_theorems(m.inner_mut(), norm_ext)?;
+        slean_simp::simp_theorems::exports::simp_extension_get_theorems(m.inner_mut(), norm_ext)?;
     // `thms.lemmaNames.isEmpty`: the set's map's root node has no entries.
     let root =
         lean_types::lean::data::persistent_hash_map::Node::<lean_obj::Obj, lean_obj::Obj>::cast_ref(
@@ -699,13 +696,13 @@ pub fn register_norm_theorems(
     let prio = || lean_obj::Nat::small(1000);
     for (names, post) in [(pre_decl_names, false), (post_decl_names, true)] {
         for decl_name in names.iter() {
-            lean_calls::lean::meta::tactic::simp::simp_theorems::meta_add_simp_theorem(
+            slean_simp::simp_theorems::exports::meta_add_simp_theorem(
                 m,
                 norm_ext.clone(),
                 decl_name.clone(),
                 post,
                 false,
-                0, // `.global`
+                lean_types::lean::attributes::AttributeKind::from_repr(0), // `.global`
                 prio(),
             )?;
         }

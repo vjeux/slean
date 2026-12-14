@@ -444,8 +444,9 @@ pub fn pre_to_lazy(d: &PreDiscrTree<Obj>) -> LazyDiscrTree<Obj> {
         let n = Nat::cast_ref(n).to_u64().unwrap_or(u64::MAX) as usize;
         roots_insert(m, Key::cast_ref(k).clone(), n + 1)
     });
-    let mut tries: Vec<Trie<Obj>> =
-        vec![lc::meta::lazy_discr_tree::inst_inhabited_trie_default::<Obj>()];
+    let mut tries: Vec<Trie<Obj>> = vec![::lean_obj::retype(
+        crate::derived::lean_meta_lazy_discr_tree_inst_inhabited_trie_default(),
+    )];
     for pending in d.tries().iter() {
         tries.push(Trie::mk(
             LArray::new(),
@@ -687,7 +688,7 @@ fn eval_node(m: &mut MetaM<'_>, st: &mut Tries, c: usize) -> R<(LArray<Obj>, usi
     }
     st.set(
         c,
-        lc::meta::lazy_discr_tree::inst_inhabited_trie_default::<Obj>(),
+        ::lean_obj::retype(crate::derived::lean_meta_lazy_discr_tree_inst_inhabited_trie_default()),
     );
     // Lean's trie is released here (its slot reset): its arrays and children map are then this
     // evaluation's alone, and the inserts below update them in place.

@@ -146,13 +146,12 @@ name! {
 /// `discharge? e` (private, `Main.lean`): the legacy normalizer's `simp` discharger, without
 /// assumptions: `e` simplified, then closed by `rfl` (through `Eq.mpr`) or by `True`.
 pub fn discharge_q(m: &mut lean_types::monad::MetaSimpM<'_>, e: Expr) -> Res<LOption<Expr>> {
-    use lean_calls::lean::meta::tactic::simp as s;
     let e = slean_data::vocab::expr2::cleanup_annotations(e);
-    let r = s::types::simp(m, e.clone())?;
-    if let Some(p) = s::rewrite::discharge_rfl(m, r.expr().clone())?.get() {
+    let r = slean_simp::main::exports::simp_impl(m, e.clone())?;
+    if let Some(p) = slean_simp::rewrite::exports::discharge_rfl(m, r.expr().clone())?.get() {
         let p = p.clone();
         let meta = m.inner_mut().inner_mut();
-        let h = s::types::get_proof(meta, r.clone())?;
+        let h = slean_simp::types::exports::result_get_proof(meta, r.clone())?;
         let c = Expr::r#const(EQ_MPR.get().clone(), List::from_vec(vec![Level::zero()]));
         return Ok(LOption::some(
             [e, r.expr().clone(), h, p].into_iter().fold(c, Expr::app),
@@ -160,7 +159,7 @@ pub fn discharge_q(m: &mut lean_types::monad::MetaSimpM<'_>, e: Expr) -> Res<LOp
     }
     if slean_data::vocab::expr2::is_true(r.expr().clone()) {
         let meta = m.inner_mut().inner_mut();
-        let h = s::types::get_proof(meta, r)?;
+        let h = slean_simp::types::exports::result_get_proof(meta, r)?;
         return Ok(LOption::some(
             slean_meta::app_builder::exports::mk_of_eq_true(meta, h)?,
         ));

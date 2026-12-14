@@ -385,12 +385,12 @@ pub mod popups {
                     .map(Value::into_obj)
                     .map_err(Value::into_obj)
             });
-        lean_calls::lean::pretty_printer::delaborator::basic::with_option_at_curr_pos(
+        ::lean_obj::retype_result(slean_pp::delab_basic::entries5::with_option_at_curr_pos(
             m,
             (*first).clone(),
             lean_types::lean::data::kv_map::DataValue::of_bool(true),
             inner.into_obj(),
-        )
+        ))
     }
 
     /// `lazyTraceChildrenToInteractive children`: the interactive messages of a trace node's

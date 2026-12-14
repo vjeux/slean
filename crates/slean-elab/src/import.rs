@@ -12,7 +12,6 @@ use lean_calls::init::prelude::{
 };
 use lean_calls::init::system::io_error::to_string as io_error_to_string;
 use lean_calls::init::util::mk_panic_message_with_decl;
-use lean_calls::lean::compiler::mod_pkg_ext::set_module_package;
 use lean_calls::lean::data::name_map::basic::find_q as name_map_find_q;
 use lean_calls::lean::parser::module::parse_header;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
@@ -154,9 +153,9 @@ fn import_modules_with_image(
                     let n = slean_env::environment::header(&env).modules().len();
                     LArray::from_vec((0..n).map(Nat::small).collect())
                 } else {
-                    lean_calls::lean::compiler::init_attr::get_regular_init_attr_mod_idxs(&env)
+                    slean_compiler_ir::compiler::init_attr::get_regular_init_attr_mod_idxs(&env)
                 };
-                lean_calls::lean::compiler::init_attr::run_init_attrs_for_modules(
+                slean_compiler_ir::compiler::init_attr::run_init_attrs_for_modules(
                     env.clone(),
                     &mods,
                     &opts,
@@ -656,7 +655,7 @@ pub fn process_header_core(
             (env, slean_data::vocab::message::add(msg, messages))
         }
     };
-    let env = set_module_package(
+    let env = slean_compiler_ir::compiler::mod_pkg_ext::environment_set_module_package(
         package,
         slean_env::environment::set_main_module(env, main_module.clone()),
     );

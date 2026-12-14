@@ -902,7 +902,7 @@ pub fn elab_coinductive(m: &mut TermM<'_>, data: LArray<CoinductiveElabData>) ->
     }
     let lctx = m.inner().ctx().lctx().clone();
     let insts = m.inner().ctx().local_instances().clone();
-    lean_calls::lean::elab::pre_definition::partial_fixpoint::main::partial_fixpoint(
+    slean_sym::elab::pre_definition::partial_fixpoint::driver::partial_fixpoint(
         m,
         lean_types::Prod::new(lctx, insts),
         LArray::<PreDefinition>::from_vec(pre_defs),

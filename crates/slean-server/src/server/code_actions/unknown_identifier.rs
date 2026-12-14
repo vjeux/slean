@@ -229,11 +229,11 @@ pub fn compute_dot_query_q(
         },
     );
     let type_names: lean_types::Option<LArray<Name>> =
-        lean_calls::lean::elab::info_tree::main::context_info_run_meta_m(
+        ::lean_obj::retype(slean_elab::info_tree::main::context_info_run_meta_m(
             ctx.clone(),
             ti.lctx().clone(),
             act.into_obj(),
-        )?;
+        )?);
     let Some(type_names) = type_names.get().cloned() else {
         return Ok(None);
     };
@@ -287,11 +287,11 @@ pub fn compute_dot_id_query_q(
         },
     );
     let type_names: LArray<Name> =
-        lean_calls::lean::elab::info_tree::main::context_info_run_meta_m(
+        ::lean_obj::retype(slean_elab::info_tree::main::context_info_run_meta_m(
             ctx.clone(),
             lctx.clone(),
             act.into_obj(),
-        )?;
+        )?);
     if type_names.is_empty() {
         return Ok(None);
     }
@@ -611,11 +611,11 @@ pub fn wait_all_unknown_identifier_message_ranges(doc: &EditableDocument) -> Vec
             add_auto_implicit_usage(&ctx, &i, acc).into_obj()
         });
         let tree = crate::server::snapshots::snapshot_info_tree(snap.clone());
-        let usages: RangeSet = lean_calls::lean::elab::info_tree::util::fold_info(
+        let usages: RangeSet = ::lean_obj::retype(slean_elab::info_tree::util::fold_info(
             f.into_obj(),
-            RangeSet::empty(),
+            ::lean_obj::retype(RangeSet::empty()),
             tree,
-        );
+        ));
         ranges.extend(range_set_to_vec(&usages));
     }
     ranges

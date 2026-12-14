@@ -83,7 +83,9 @@ fn register_simple(
         false,
     );
     let inhabited = lean_types::init::prelude::Inhabited::<Obj>::from_obj(inhabited);
-    lean_calls::lean::env_extension::register_simple_persistent_env_extension(&inhabited, descr)
+    ::lean_obj::retype_result(
+        slean_env::env_extension::register_simple_persistent_env_extension(&inhabited, descr),
+    )
 }
 
 /// The deny lists' imported defaults: `["Lake", "Lean", "Internal", "Tactic"]`.

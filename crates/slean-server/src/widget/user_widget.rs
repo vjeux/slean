@@ -111,7 +111,13 @@ pub(crate) fn module_registry_state(
         PersistentEnvExtension::from_obj(ext_obj.clone());
     let mode = ext.to_env_extension().async_mode().clone();
     let inh = lean_types::init::prelude::Inhabited::mk(TreeMap::<Hash, Prod<Name, Expr>>::empty());
-    lean_calls::lean::env_extension::get_state(inh, &ext_obj, env, &mode, Name::anonymous())
+    ::lean_obj::retype(slean_env::env_extension::simple_get_state(
+        ::lean_obj::retype(inh),
+        &ext_obj,
+        env,
+        &mode,
+        Name::anonymous(),
+    ))
 }
 
 /// `WidgetInstance.ofHash hash props`.
@@ -196,7 +202,7 @@ pub fn widget_infos_at_q(text: FileMap, t: InfoTree, hover_line: Nat) -> List<Us
         })();
         lean_types::Option::from_option(r).into_obj()
     });
-    lean_calls::lean::elab::info_tree::util::deepest_nodes(p.into_obj(), t)
+    ::lean_obj::retype(slean_elab::info_tree::util::deepest_nodes(p.into_obj(), t))
 }
 
 /// `getWidgetSource args` (`RequestM`, the context last).
@@ -449,7 +455,13 @@ pub fn eval_module_unsafe_ported(
     m: &mut MetaM<'_>,
     e: Expr,
 ) -> Result<lean_types::lean::widget::types::Module, Exception> {
-    lean_calls::lean::meta::eval::eval_expr_prime(m, N_WIDGET_MODULE.get().clone(), e, 1, true)
+    ::lean_obj::retype_result(slean_meta::eval::exports::eval_expr_prime(
+        m,
+        N_WIDGET_MODULE.get().clone(),
+        e,
+        lean_types::lean::declaration::DefinitionSafety::from_repr(1),
+        true,
+    ))
 }
 
 /// `evalWidgetInstanceUnsafe e` (private): `evalExpr' WidgetInstance ``WidgetInstance e`.
@@ -457,7 +469,13 @@ pub fn eval_widget_instance_unsafe_ported(
     m: &mut MetaM<'_>,
     e: Expr,
 ) -> Result<WidgetInstance, Exception> {
-    lean_calls::lean::meta::eval::eval_expr_prime(m, N_WIDGET_INSTANCE.get().clone(), e, 1, true)
+    ::lean_obj::retype_result(slean_meta::eval::exports::eval_expr_prime(
+        m,
+        N_WIDGET_INSTANCE.get().clone(),
+        e,
+        lean_types::lean::declaration::DefinitionSafety::from_repr(1),
+        true,
+    ))
 }
 /// The compiled entries.
 pub mod exports {

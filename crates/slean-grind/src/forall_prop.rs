@@ -492,9 +492,8 @@ pub fn add_forall_simproc(
                 lean_types::init::prelude::Name::str(p, lean_obj::LString::new(s))
             })
     };
-    let s =
-        lean_calls::lean::meta::tactic::simp::simproc::simprocs_add(m, s, g("simpForall"), true)?;
-    lean_calls::lean::meta::tactic::simp::simproc::simprocs_add(m, s, g("simpExists"), true)
+    let s = slean_simp::simproc::simprocs_add(m, s, g("simpForall"), true)?;
+    slean_simp::simproc::simprocs_add(m, s, g("simpExists"), true)
 }
 
 // ---------------------------------------------------------------------------------------------

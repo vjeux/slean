@@ -575,18 +575,18 @@ impl Using {
             List::cons(aux_fun_name.clone(), List::nil()),
         );
         add_decl(meta(t).inner_mut(), Declaration::defn_decl(dval), false)?;
-        if lean_calls::lean::compiler::meta_attr::is_marked_meta(
+        if slean_compiler_ir::compiler::meta_attr::is_marked_meta(
             meta(t).env(),
             self.inductive_type_name.clone(),
         ) {
             let n = aux_fun_name.clone();
             slean_meta::imports::meta_modify_env(meta(t), |env| {
-                lean_calls::lean::compiler::meta_attr::mark_meta(env, n)
+                slean_compiler_ir::compiler::meta_attr::mark_meta(env, n)
             });
         }
         let noncomputable = t.ctx().is_noncomputable_section();
         let log_errors = !noncomputable
-            || lean_calls::lean::compiler::meta_attr::is_marked_meta(
+            || slean_compiler_ir::compiler::meta_attr::is_marked_meta(
                 meta(t).env(),
                 aux_fun_name.clone(),
             );

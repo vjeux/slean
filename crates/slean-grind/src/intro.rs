@@ -430,8 +430,7 @@ fn intro_next_step(
                         crate::handles::sym(g),
                         Expr::fvar(fvar_id.clone()),
                     )?;
-                    let h =
-                        lean_calls::lean::meta::tactic::simp::types::get_proof(meta(g), r.clone())?;
+                    let h = slean_simp::types::exports::result_get_proof(meta(g), r.clone())?;
                     crate::core::add_new_eq(g, x, r.expr().clone(), h, generation.clone())?;
                     Ok(Next::Done(IR::new_local(fvar_id.clone(), get_goal(g))))
                 }
@@ -775,7 +774,7 @@ fn assert_at(
     with_goal_context(m, &goal.clone(), |m| {
         let ((), goal) = crate::action::goal_m_run(m, goal, |g| {
             let r = crate::simp::preprocess_impl(g, prop.clone())?;
-            let h = lean_calls::lean::meta::tactic::simp::types::get_proof(meta(g), r.clone())?;
+            let h = slean_simp::types::exports::result_get_proof(meta(g), r.clone())?;
             let c = Expr::r#const(
                 EQ_MP_ASSERT.get().clone(),
                 lean_types::List::from_vec(vec![lean_types::lean::level::Level::zero()]),

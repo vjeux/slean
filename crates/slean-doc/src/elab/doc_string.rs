@@ -552,16 +552,21 @@ pub fn check_unsolved_doc_m_vars(
     initial_lctx: &lean_types::lean::local_context::LocalContext,
     doc_state: &State,
 ) -> R<()> {
-    use lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars;
     use lean_types::lean::expr::{Expr, ExprApi};
     let mut pending: Vec<lean_types::lean::expr::MVarId> = Vec::new();
     for decl in lctx_decls(doc_state.lctx()) {
         let fvar = Expr::fvar(slean_data::vocab::local_context::fvar_id(&decl));
         if !slean_data::vocab::local_context::contains_fvar(initial_lctx, &fvar) {
-            let ty = term_instantiate_mvars(t, decl_type(&decl).clone())?;
+            let ty = ::lean_obj::retype(slean_elab::term::term_elab_m::instantiate_mvars_spec(
+                t,
+                ::lean_obj::retype(decl_type(&decl).clone()),
+            )?);
             pending.extend(get_mvars(t, ty)?);
             if let Some(v) = slean_data::vocab::local_context::value_q(&decl, false).get() {
-                let v = term_instantiate_mvars(t, v.clone())?;
+                let v = ::lean_obj::retype(slean_elab::term::term_elab_m::instantiate_mvars_spec(
+                    t,
+                    ::lean_obj::retype(v.clone()),
+                )?);
                 pending.extend(get_mvars(t, v)?);
             }
         }
@@ -1615,12 +1620,12 @@ fn elab_blocks_of(m: &mut DocM<'_>, xs: &Obj) -> R<LArray<Blk>> {
 
 /// `Inline.empty`, the module's shared constant.
 fn inline_empty() -> Inl {
-    lean_calls::lean::doc_string::types::inline_empty::<ElabInline>()
+    ::lean_obj::retype(slean_data::doc_string_types::inline_empty())
 }
 
 /// `Block.empty`, the module's shared constant.
 fn block_empty() -> Blk {
-    lean_calls::lean::doc_string::types::block_empty::<ElabInline, ElabBlock>()
+    ::lean_obj::retype(slean_data::doc_string_types::block_empty())
 }
 
 /// `doc.verso.suggestions.get opts`.
@@ -2680,7 +2685,7 @@ pub fn check_doc_ext_meta(
     let env = core.env();
     let header = slean_env::environment::header(&env);
     if header.is_module()
-        && !lean_calls::lean::compiler::meta_attr::is_marked_meta(env, decl.clone())
+        && !slean_compiler_ir::compiler::meta_attr::is_marked_meta(env, decl.clone())
     {
         let msg = m!(
             "`",
@@ -3158,7 +3163,7 @@ pub fn gen_wrapper(
         None => {
             let env = t.inner().inner().env();
             let is_meta =
-                lean_calls::lean::compiler::meta_attr::is_marked_meta(env, decl_name.clone());
+                slean_compiler_ir::compiler::meta_attr::is_marked_meta(env, decl_name.clone());
             let val = DefinitionVal::mk(
                 ConstantVal::mk(name.clone(), List::nil(), parser_ty),
                 parser,
@@ -4216,7 +4221,9 @@ pub fn mk_suggestion(
             let end = lean_types::init::prelude::PosRaw::mk(Nat::small(source.as_str().len()));
             let post = lean_calls::init::data::string::basic::raw_extract(&source, &e, &end);
             let edits = mk_suggestion_edits(&source, &pre, &post, &new_strings);
-            let lines = lean_calls::init::prelude::to_list(edits);
+            let lines = ::lean_obj::retype(slean_rt_std::array::array_to_list(::lean_obj::retype(
+                edits,
+            )));
             let joined = slean_data::vocab::message::message_join_sep(lines, m!("\n"));
             Ok(m!(
                 "\n\nHint: ",
@@ -4331,7 +4338,7 @@ pub fn mk_md_renderer_wrapper(
         ],
     )?;
     let wrapper_name = name_append(&decl, MD_RENDERER.get());
-    let mark_meta = lean_calls::lean::compiler::meta_attr::is_marked_meta(m.inner().env(), decl);
+    let mark_meta = slean_compiler_ir::compiler::meta_attr::is_marked_meta(m.inner().env(), decl);
     let val = DefinitionVal::mk(
         ConstantVal::mk(wrapper_name.clone(), List::nil(), wrapper_ty),
         wrapper_val,
@@ -4850,7 +4857,7 @@ fn term_eval_const(t: &mut TermM<'_>, n: &Name) -> R<Obj> {
     use lean_types::init::prelude::ExceptView;
     use lean_types::lean::exception::ExceptionApi as _;
     let env = term_env(t);
-    if lean_calls::lean::monad_env::has_compile_error(env.clone(), n.clone()) {
+    if slean_compiler_ir::compiler::ir::compiler_m::has_compile_error(env.clone(), n.clone()) {
         // `Elab.throwAbortCommand`.
         return Err(Exception::internal(
             slean_elab::lean_globals::lean::elab::exception::ABORT_COMMAND_EXCEPTION_ID

@@ -249,7 +249,10 @@ pub fn get_handler_unsafe(core: &mut lean_types::monad::CoreM<'_>, decl_name: Na
             Name::str(p, lean_obj::LString::new(s))
         });
     let env = core.with_state(|s| s.env().clone());
-    if lean_calls::lean::monad_env::has_compile_error(env.clone(), decl_name.clone()) {
+    if slean_compiler_ir::compiler::ir::compiler_m::has_compile_error(
+        env.clone(),
+        decl_name.clone(),
+    ) {
         return Err(slean_elab::exception::abort_command_exception());
     }
     let opts = slean_core::rt::compat::core_ctx_checked_options(core.ctx());

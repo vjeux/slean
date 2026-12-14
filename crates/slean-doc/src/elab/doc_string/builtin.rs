@@ -1644,7 +1644,7 @@ pub fn attr(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
         let first = lean_obj::except::try_catch(
             m,
             |m| {
-                let p = (*lean_calls::lean::parser::term::ATTRIBUTES.get())
+                let p = (*slean_grammar::lean_globals::lean::parser::term::ATTRIBUTES.get())
                     .r#fn()
                     .clone();
                 let stx = parse_verso_code(m, p, &s)?;
@@ -1674,7 +1674,7 @@ pub fn attr(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
         let second = lean_obj::except::try_catch(
             m,
             |m| {
-                let p = lean_calls::lean::parser::attr::attr_parser(Nat::small(0))
+                let p = slean_grammar::attr::attr_parser(Nat::small(0))
                     .r#fn()
                     .clone();
                 let stx = parse_verso_code(m, p, &s)?;
@@ -1995,7 +1995,7 @@ pub fn suggest_attr(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
     let first = lean_obj::except::try_catch(
         m,
         |m| {
-            let p = (*lean_calls::lean::parser::term::ATTRIBUTES.get())
+            let p = (*slean_grammar::lean_globals::lean::parser::term::ATTRIBUTES.get())
                 .r#fn()
                 .clone();
             let stx = parse_verso_code(m, p, code)?;
@@ -2014,7 +2014,7 @@ pub fn suggest_attr(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
     let second = lean_obj::except::try_catch(
         m,
         |m| {
-            let p = lean_calls::lean::parser::attr::attr_parser(Nat::small(0))
+            let p = slean_grammar::attr::attr_parser(Nat::small(0))
                 .r#fn()
                 .clone();
             let stx = parse_verso_code(m, p, code)?;
@@ -2049,7 +2049,7 @@ pub fn suggest_option(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
     let ok = lean_obj::except::try_catch(
         m,
         |m| {
-            let p = (*lean_calls::lean::parser::command::COMMAND_SET_OPTION.get())
+            let p = (*slean_grammar::lean_globals::lean::parser::command::COMMAND_SET_OPTION.get())
                 .r#fn()
                 .clone();
             parse_verso_code(m, p, code).map(|_| true)
@@ -2400,8 +2400,12 @@ pub fn with_highlighting_info_trees<T>(
     let trees = ds::term(m).get_info_state().trees().clone();
     let new_trees = if enabled {
         let mut all = outer;
-        for t in lean_calls::lean::data::persistent_array::to_array(&trees).iter() {
-            all = lean_calls::lean::data::persistent_array::push(all, t.clone());
+        for t in slean_data::data::persistent_array::to_array(::lean_obj::retype_ref(&trees)).iter()
+        {
+            all = ::lean_obj::retype(slean_data::data::persistent_array::push(
+                ::lean_obj::retype(all),
+                t.clone(),
+            ));
         }
         all
     } else {
@@ -2558,9 +2562,10 @@ pub fn option(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
         let spec: lean_types::init::core::Sum<Syntax, Syntax> = lean_obj::except::try_catch(
             m,
             |m| {
-                let p = (*lean_calls::lean::parser::command::COMMAND_SET_OPTION.get())
-                    .r#fn()
-                    .clone();
+                let p = (*slean_grammar::lean_globals::lean::parser::command::COMMAND_SET_OPTION
+                    .get())
+                .r#fn()
+                .clone();
                 parse_verso_code(m, p, &s).map(lean_types::init::core::Sum::inl)
             },
             |m, e1: Exception| {
@@ -2568,7 +2573,7 @@ pub fn option(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
                     m,
                     |m| {
                         let id_fn =
-                            (*lean_calls::lean::parser::extra::IDENT_WITH_PARTIAL_TRAILING_DOT
+                            (*slean_grammar::lean_globals::lean::parser::extra::IDENT_WITH_PARTIAL_TRAILING_DOT
                                 .get())
                             .r#fn()
                             .clone();
@@ -3825,7 +3830,7 @@ fn term_contents_parser() -> Obj {
     use slean_parser::safe::basic as pb;
     let term = || pb::term_parser(Nat::small(0));
     let colon_term = pb::andthen(&pb::symbol(&LString::new(":")), &term());
-    let opt = lean_calls::lean::parser::extra::optional(colon_term);
+    let opt = slean_grammar::extra::optional(colon_term);
     let p = pb::node(&pb::null_kind(), &pb::andthen(&term(), &opt));
     andthen(
         parser_fn(lean_calls::lean::parser::basic::whitespace),

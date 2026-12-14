@@ -188,7 +188,7 @@ pub fn eval_pattern(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
             .with_ignore_tc_failures(true)
             .with_err_to_sorry(false);
         let p2 = p.clone();
-        let pattern_a: AbstractMVarsResult = t.with_term_ctx_tactic(&term_ctx, |t| {
+        let pattern_a: AbstractMVarsResult = ::lean_obj::retype(t.with_term_ctx_tactic(&term_ctx, |t| {
             let p3 = p2.clone();
             let act = Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(0, move |t, _| {
                 let r: MetaResult<AbstractMVarsResult> = (|| {
@@ -208,7 +208,7 @@ pub fn eval_pattern(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
             lean_calls::lean::elab::term::term_elab_m::without_modifying_elab_meta_state_with_info::<
                 AbstractMVarsResult,
             >(t.inner_mut(), act.into_obj())
-        })?;
+        })?);
         let lhs = get_lhs(t)?;
         let occs_opt = syntax::get_optional(&syntax::arg(stx, 1));
         let initial = match occs_opt {

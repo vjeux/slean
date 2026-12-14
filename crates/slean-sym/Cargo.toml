@@ -30,3 +30,5 @@ slean-sat-lean = { path = "../slean-sat-lean" }
 slean-cadical = { path = "../slean-cadical" }
 # perf-sat: the persistent answer cache's keys (spec 028 FR8).
 blake3 = { version = "1", features = ["pure"] }
+slean-compiler-ir = { path = "../slean-compiler-ir" }
+slean-pp = { path = "../slean-pp" }

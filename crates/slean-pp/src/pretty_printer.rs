@@ -131,7 +131,10 @@ fn sanitized_lctx(
     use lean_containers::tree_map::raw;
     use lean_types::lean::meta::basic::ContextApi as _;
     let st = NameSanitizerState::mk(checked_options_meta(m), raw::empty(), raw::empty());
-    let r = lean_calls::lean::local_context::sanitize_names(m.ctx().lctx().clone(), st);
+    let r = ::lean_obj::retype(slean_data::vocab::local_context::sanitize_names(
+        m.ctx().lctx().clone(),
+        st,
+    ));
     lean_types::lean::local_context::LocalContext::from_obj(
         lean_types::containers::Prod::<Obj, Obj>::from_obj(r)
             .fst()

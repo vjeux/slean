@@ -199,8 +199,7 @@ pub(crate) fn mk_global_diag(
             apps,
         ));
     }
-    let simp_msgs =
-        lean_calls::lean::meta::tactic::simp::diagnostics::mk_diag_messages(m, simp.diag())?;
+    let simp_msgs = slean_simp::diagnostics::exports::mk_diag_messages(m, simp.diag())?;
     if !simp_msgs.is_empty() {
         msgs.push(trace_node(
             CLS_GRIND.get(),

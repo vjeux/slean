@@ -188,7 +188,7 @@ fn declare_builtin_expander(
         ),
         Expr::r#const(wrapper.clone(), lean_types::List::nil()),
     );
-    lean_calls::lean::compiler::init_attr::declare_builtin(core, target, value)?;
+    slean_compiler_ir::compiler::init_attr::declare_builtin(core, target, value)?;
     declare_builtin_doc_string_and_ranges(core, wrapper)?;
     Ok(())
 }
@@ -208,7 +208,7 @@ fn declare_builtin_pair(
         ),
         Expr::r#const(value, lean_types::List::nil()),
     );
-    lean_calls::lean::compiler::init_attr::declare_builtin(core, for_decl, e)?;
+    slean_compiler_ir::compiler::init_attr::declare_builtin(core, for_decl, e)?;
     Ok(())
 }
 

@@ -485,9 +485,7 @@ pub fn init_fn_matcher_extension()
     use lean_obj::closure::Closure;
     use lean_obj::{LArray, Value as _};
     use lean_types::init::prelude::InhabitedApi as _;
-    use lean_types::lean::env_extension::{
-        SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
-    };
+    use lean_types::lean::env_extension::SimplePersistentEnvExtensionDescrApi as _;
     use lean_types::lean::environment::{
         AsyncBranch, AsyncMode, AsyncModeApi as _, LeanEnvironment, OLeanEntries,
         OLeanEntriesApi as _,
@@ -643,7 +641,7 @@ pub fn init_fn_ctor_elim_attr_doc() -> Result<(), lean_types::init::system::io_e
         299025572,
         2,
     );
-    lean_calls::lean::doc_string::extension::add_builtin_doc_string(
+    slean_parser::safe::doc_extension::rest::add_builtin_doc_string(
         lean_obj::Shared::new(n).into_inner(),
         lean_obj::Shared::new(lean_obj::LString::new(DOC_INIT_FN_CTOR_ELIM_ATTR_DOC)).into_inner(),
     )

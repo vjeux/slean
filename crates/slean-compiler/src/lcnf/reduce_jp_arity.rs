@@ -166,12 +166,14 @@ pub mod entries {
     /// .mkPerDeclaration `reduceJpArity phase (h ▸ Decl.reduceJpArity)`.
     pub fn reduce_jp_arity(phase: lean_types::lean::compiler::lcnf::compiler_m::Phase) -> Pass {
         let k = paps::reduce_lam(lean_obj::Obj::boxed(phase as usize));
-        lean_calls::lean::compiler::lcnf::pass_manager::with_purity_check(
-            crate::lean_globals::lean::compiler::lcnf::pass_manager::INST_INHABITED_PASS.get(),
-            phase as u8,
-            lean_types::lean::compiler::lcnf::basic::Purity::Pure as u8,
+        ::lean_obj::retype(crate::lcnf::pass_manager::pass_entries::with_purity_check(
+            ::lean_obj::retype_ref(
+                crate::lean_globals::lean::compiler::lcnf::pass_manager::INST_INHABITED_PASS.get(),
+            ),
+            lean_types::lean::compiler::lcnf::compiler_m::Phase::from_repr(phase as u8),
+            lean_types::lean::compiler::lcnf::basic::Purity::Pure,
             k.into_obj(),
-        )
+        ))
     }
 
     /// `reduceJpArity._lam_0 phase _`.

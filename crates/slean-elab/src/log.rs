@@ -819,12 +819,12 @@ pub fn term_record_indirect_mod_use(
     let env = m.trace_core().with_state(|s| s.env().clone());
     let ext = slean_env::lean_globals::lean::extra_mod_uses::INDIRECT_MOD_USE_EXT.get();
     let entries: lean_types::List<IndirectModUse> =
-        lean_calls::lean::env_extension::get_entries::<IndirectModUse, lean_obj::Obj>(
+        ::lean_obj::retype(slean_env::env_extension::simple_get_entries(
             lean_types::init::prelude::Inhabited::from_obj(lean_obj::Obj::boxed(0)),
             ext,
             env,
             &lean_types::lean::environment::AsyncMode::main_only(),
-        );
+        ));
     if entries.iter().any(|e| {
         e.kind().as_str() == kind.as_str()
             && lean_calls::init::prelude::name_beq(e.decl_name(), &decl_name)

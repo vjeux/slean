@@ -5,7 +5,7 @@
 //! Safe code over lean-types handles and lean-containers, calling compiled Lean through
 //! lean-calls; its C entries are generated (`ports.txt`, `gen/exports.rs`).
 
-use lean_calls::lean::data::persistent_array::{pop as parray_pop, push as parray_push};
+use lean_calls::lean::data::persistent_array::push as parray_push;
 use lean_containers::{HashSetExt, PersistentArrayExt, TreeSetExt};
 use lean_obj::closure::Closure;
 use lean_obj::{Int, LArray, Nat, Obj, Value};
@@ -223,7 +223,9 @@ pub fn shrink(a: Obj, sz: &Nat) -> Obj {
 
 fn shrink_to(mut a: RatArray, sz: &Nat) -> RatArray {
     while PersistentArrayApi::size(&a) > sz {
-        a = parray_pop(a);
+        a = ::lean_obj::retype(slean_data::data::persistent_array::pop(::lean_obj::retype(
+            a,
+        )));
     }
     a
 }

@@ -253,7 +253,7 @@ pub fn eval_sym_d_simp(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
         let mvar_id = goal.mvar_id().clone();
         let mv = mvar_id.clone();
         let res: lean_types::Prod<lean_types::lean::meta::sym::d_simp::d_simp_m::Result, DState> =
-            crate::basic::lift_grind_m(t, move |g| {
+            ::lean_obj::retype(crate::basic::lift_grind_m(t, move |g| {
                 use lean_types::lean::meta::basic::ContextApi as MetaContextApi;
                 use lean_types::lean::metavar_context::MetavarDeclApi;
                 let d = g.inner_mut().inner_mut().inner_mut().get_mvar_decl(&mv)?;
@@ -262,18 +262,18 @@ pub fn eval_sym_d_simp(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
                     .with_local_instances(d.local_instances().clone());
                 let mut g2 =
                     g.map_inner(|l| l.map_inner(|s| s.map_inner(|meta| meta.rebind(&ctx))));
-                let target = lean_calls::lean::meta::tactic::util::get_type(
+                let target = slean_tactic::meta::tactic::util::exports::get_type(
                     g2.inner_mut().inner_mut().inner_mut(),
                     mv.clone(),
                 )?;
-                lean_calls::lean::meta::sym::d_simp::d_simp_m::run(
+                slean_sym::d_simp::d_simp_m::entry_d_simp_m_run(
                     g2.inner_mut().inner_mut(),
                     dsimp_pap(target.into_obj()).into_obj(),
                     methods,
                     config,
                     dsimp_state,
                 )
-            })?;
+            })?);
         let (result, dsimp_state) = (res.fst().clone(), res.snd().clone());
         let key = cache_key.clone();
         // In place: the cache (field 3) and its `Std.HashMap` (field 3) taken out of the state.

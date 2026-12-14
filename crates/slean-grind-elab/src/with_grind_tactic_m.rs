@@ -64,12 +64,12 @@ pub fn with_grind_tactic_m(
                 },
             );
             let r: lean_types::Prod<Context, State> =
-                lean_calls::lean::meta::tactic::grind::main::run(
+                ::lean_obj::retype(slean_grind::main_run::entry_grind_m_run(
                     m.inner_mut(),
                     body.into_obj(),
                     params,
                     lean_types::Option::none(),
-                )?;
+                )?);
             let (ctx, st) = (r.fst().clone(), r.snd().clone());
             let (a, _) = crate::basic::grind_tactic_m_run(m, &ctx, st, |t| k(t, caps))?;
             Ok(a)

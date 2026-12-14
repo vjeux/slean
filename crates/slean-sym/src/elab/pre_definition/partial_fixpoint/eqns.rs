@@ -488,7 +488,7 @@ pub fn mk_fix_eq(m: &mut MetaM<'_>, decl_name_non_rec: &Name) -> Res<Name> {
         ));
         slean_env::add_decl::add_decl(m.inner_mut(), functional, false)?;
         slean_meta::imports::meta_modify_env(m, |env| {
-            lean_calls::lean::compiler::noncomputable_attr::add_noncomputable(
+            slean_compiler_ir::compiler::noncomputable_attr::add_noncomputable(
                 env,
                 functional_name.clone(),
             )

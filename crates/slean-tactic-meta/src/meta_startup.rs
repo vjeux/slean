@@ -694,7 +694,7 @@ fn add_builtin_cbv_simproc(
             m.inner_mut(),
             Name::str(decl.clone(), lean_obj::LString::new("declare")),
         )?;
-        lean_calls::lean::compiler::init_attr::declare_builtin(m.inner_mut(), init_decl_name, val)
+        slean_compiler_ir::compiler::init_attr::declare_builtin(m.inner_mut(), init_decl_name, val)
             .map(|_| ())
     })
 }

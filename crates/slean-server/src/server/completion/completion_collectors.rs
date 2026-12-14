@@ -468,7 +468,11 @@ pub fn tactic_completion(
     let lctx = slean_data::lean_globals::lean::local_context::EMPTY
         .get()
         .clone();
-    lean_calls::lean::elab::info_tree::main::context_info_run_meta_m(ctx, lctx, act.into_obj())
+    ::lean_obj::retype_result(slean_elab::info_tree::main::context_info_run_meta_m(
+        ctx,
+        lctx,
+        act.into_obj(),
+    ))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -709,7 +713,11 @@ pub fn run_m(
         f(m)
     });
     let r: Result<Except<RequestCancellation, lean_types::Prod<lean_obj::Obj, MState>>, IoError> =
-        lean_calls::lean::elab::info_tree::main::context_info_run_meta_m(ctx, lctx, act.into_obj());
+        ::lean_obj::retype_result(slean_elab::info_tree::main::context_info_run_meta_m(
+            ctx,
+            lctx,
+            act.into_obj(),
+        ));
     RUN_M_ACTIONS.with(|a| a.borrow_mut().truncate(depth - 1));
     let r = r?;
     Ok(match r.view() {
@@ -879,7 +887,10 @@ fn trie_find_prefix(
     t: &lean_types::lean::data::trie::Trie<LString>,
     pre: &LString,
 ) -> LArray<LString> {
-    lean_calls::lean::data::trie::find_prefix(t, pre)
+    ::lean_obj::retype(slean_data::data::trie::find_prefix(
+        ::lean_obj::retype_ref(t),
+        pre,
+    ))
 }
 
 /// `idCompletionCore ctx stx id hoverInfo danglingDot`.
@@ -1396,7 +1407,11 @@ pub fn option_completion(
     let lctx = slean_data::lean_globals::lean::local_context::EMPTY
         .get()
         .clone();
-    lean_calls::lean::elab::info_tree::main::context_info_run_meta_m(ctx, lctx, act.into_obj())
+    ::lean_obj::retype_result(slean_elab::info_tree::main::context_info_run_meta_m(
+        ctx,
+        lctx,
+        act.into_obj(),
+    ))
 }
 
 /// `errorNameCompletion uri pos completionInfoPos ctx partialId caps` (IO).
@@ -1473,7 +1488,11 @@ pub fn error_name_completion(
     let lctx = slean_data::lean_globals::lean::local_context::EMPTY
         .get()
         .clone();
-    lean_calls::lean::elab::info_tree::main::context_info_run_meta_m(ctx, lctx, act.into_obj())
+    ::lean_obj::retype_result(slean_elab::info_tree::main::context_info_run_meta_m(
+        ctx,
+        lctx,
+        act.into_obj(),
+    ))
 }
 
 fn meta_env(m: &MetaM<'_>) -> lean_types::lean::environment::LeanEnvironment {

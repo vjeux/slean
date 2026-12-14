@@ -586,7 +586,7 @@ pub fn entry_lam_add(
         }
         AttrKindView::Norm { post, inv } => {
             only_default(m, "normalizer")?;
-            lean_calls::lean::meta::tactic::simp::simp_theorems::meta_add_simp_theorem(
+            slean_simp::simp_theorems::exports::meta_add_simp_theorem(
                 m,
                 crate::lean_globals::lean::meta::tactic::grind::attr::NORM_EXT
                     .get()
@@ -594,14 +594,14 @@ pub fn entry_lam_add(
                 decl_name,
                 post,
                 inv,
-                attr_kind,
+                lean_types::lean::attributes::AttributeKind::from_repr(attr_kind),
                 prio_default(),
             )?;
             unit()
         }
         AttrKindView::Unfold => {
             only_default(m, "declaration to unfold")?;
-            let ok = lean_calls::lean::meta::tactic::simp::attr::add_decl_to_unfold(
+            let ok = slean_simp::attr::exports::add_decl_to_unfold(
                 m,
                 crate::lean_globals::lean::meta::tactic::grind::attr::NORM_EXT
                     .get()
@@ -610,7 +610,7 @@ pub fn entry_lam_add(
                 false,
                 false,
                 prio_default(),
-                attr_kind,
+                lean_types::lean::attributes::AttributeKind::from_repr(attr_kind),
             )?;
             if !ok {
                 return slean_meta::synth_instance::throw_error(

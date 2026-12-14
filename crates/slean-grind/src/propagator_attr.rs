@@ -226,7 +226,7 @@ pub fn add_builtin(c: &mut CoreM<'_>, propagator_name: Name, stx: &Syntax) -> Re
                     N_DECLARE.get().clone(),
                 ),
             )?;
-            lean_calls::lean::compiler::init_attr::declare_builtin(core, init_decl_name, val)
+            slean_compiler_ir::compiler::init_attr::declare_builtin(core, init_decl_name, val)
                 .map(drop)
         })
     });

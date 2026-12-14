@@ -134,13 +134,17 @@ fn get_state_core(m: &mut MetaM<'_>, goal: &Goal) -> Res<State> {
     let ext = crate::lean_globals::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT
         .get()
         .clone();
-    lean_calls::lean::meta::tactic::grind::types::get_state_core_impl::<State>(&ext, goal).map_err(
-        |err| {
+    ::lean_obj::retype_result(
+        crate::solver_ext::entry_solver_extension_get_state_core(
+            ::lean_obj::retype_ref(&ext),
+            goal,
+        )
+        .map_err(|err| {
             let msg = slean_data::vocab::message_format::string_to_message_data_port(
                 lean_calls::init::system::io_error::to_string(err),
             );
             Exception::error(m.inner().ref_(), msg)
-        },
+        }),
     )
 }
 
@@ -197,8 +201,10 @@ pub fn add_threshold_message(
     let ext = crate::lean_globals::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT
         .get()
         .clone();
-    let s: State =
-        lean_calls::lean::meta::tactic::grind::types::get_state_core_impl::<State>(&ext, goal)?;
+    let s: State = ::lean_obj::retype(crate::solver_ext::entry_solver_extension_get_state_core(
+        ::lean_obj::retype_ref(&ext),
+        goal,
+    )?);
     if s.steps() >= c.ring_steps() {
         let msg = m!(
             "maximum number of ring steps has been reached, threshold: `(ringSteps := ",

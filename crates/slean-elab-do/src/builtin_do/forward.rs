@@ -93,7 +93,7 @@ pub fn try_elab_forward_app_q(
     // The binders take their types from the wrapper's body slot.
     let ty = slean_meta::infer_type::exports::infer_type_imp(dm::meta(m), forwarded.clone())?;
     let slot_type =
-        lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(dm::term(m), ty)?;
+        slean_elab::term::term_elab_m::instantiate_mvars_spec(dm::term(m), ::lean_obj::retype(ty))?;
     // `(← `(_))`
     let hole = {
         let q = Q::of_core(dm::core_ctx(m));
@@ -134,14 +134,14 @@ pub fn try_elab_forward_app_q(
         })?;
         Ok(crate::do_::basic::mk_lambda_fvars(m, &bs_expr, lifted)?.into_obj())
     });
-    let lifted_body: Expr = lean_calls::lean::elab::binders::elab_fun_binders(
+    let lifted_body: Expr = ::lean_obj::retype(slean_elab::binders::elab_fun_binders(
         dm::term(m),
         binders,
-        LOption::some(slot_type),
+        LOption::some(::lean_obj::retype(slot_type)),
         k.into_obj(),
-    )?;
+    )?);
     let mvar_id = slean_data::vocab::expr::mvar_id_bang(&forwarded);
-    if !lean_calls::lean::meta::basic::checked_assign(dm::meta(m), mvar_id, lifted_body)? {
+    if !slean_meta::expr_def_eq::exports::checked_assign_impl(dm::meta(m), mvar_id, lifted_body)? {
         return crate::do_::basic::throw_error(
             m,
             text("the lifted body's type does not match the wrapper's body slot type"),
@@ -175,7 +175,7 @@ pub fn validate_forwarder(
     fn reject<T>(m: &mut MetaM<'_>, head_app: &TSyntax, reason: MessageData) -> R<T> {
         slean_meta::synth_instance::throw_error(m, forward_hint(head_app.clone(), reason))
     }
-    let probe_ty = lean_calls::lean::meta::basic::infer_type(m, probe_expr.clone())?;
+    let probe_ty = slean_meta::infer_type::exports::infer_type_imp(m, probe_expr.clone())?;
     let probe_ty = slean_meta::basic::MetaOps::instantiate_mvars(m, probe_ty);
     let probe_type = slean_meta::meta_basic::exports::whnf_d(m, probe_ty)?;
     let ExprView::App { arg: alpha_ret, .. } = probe_type.view() else {

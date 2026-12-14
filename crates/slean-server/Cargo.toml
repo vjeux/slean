@@ -40,3 +40,7 @@ serde_json = "1"
 slean-linter = { path = "../slean-linter" }
 slean-parser = { path = "../slean-parser" }
 slean-pp = { path = "../slean-pp" }
+slean-compiler = { path = "../slean-compiler" }
+slean-doc = { path = "../slean-doc" }
+slean-grammar = { path = "../slean-grammar" }
+slean-kernel-lean = { path = "../slean-kernel-lean" }

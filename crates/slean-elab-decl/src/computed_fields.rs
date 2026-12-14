@@ -91,7 +91,7 @@ pub fn get_computed_field_value(
         LArray::from_vec(xs),
     )?;
     let env = m.inner().env();
-    let ext = lean_calls::lean::elab::pre_definition::wf::eqns::EQN_INFO_EXT.get();
+    let ext = slean_sym::lean_globals::lean::elab::pre_definition::wf::eqns::EQN_INFO_EXT.get();
     let async_mode = ext
         .to_persistent_env_extension()
         .to_env_extension()
@@ -580,7 +580,7 @@ pub fn override_computed_fields(m: &mut ComputedFieldsM<'_>) -> R<()> {
     )?;
     mm.with_ctx(&xctx, move |mm| -> R<()> {
         for (cfn, cf) in comp_fields.iter().zip(comp_field_vars.iter()) {
-            if lean_calls::lean::compiler::extern_attr::is_extern(mm.inner().env(), cfn.clone()) {
+            if slean_compiler_ir::compiler::extern_attr::is_extern(mm.inner().env(), cfn.clone()) {
                 slean_env::core_m_ops::compile_decls(
                     mm.inner_mut(),
                     LArray::from_vec(vec![cfn.clone()]),
@@ -680,7 +680,7 @@ pub fn override_computed_fields(m: &mut ComputedFieldsM<'_>) -> R<()> {
                 all,
             );
             slean_env::add_decl::add_decl(mm.inner_mut(), Declaration::defn_decl(dval), false)?;
-            if let Some(attr) = lean_calls::lean::compiler::inline_attrs::get_inline_attribute_q(
+            if let Some(attr) = slean_compiler_ir::compiler::inline_attrs::get_inline_attribute_q(
                 mm.inner().env(),
                 cfn.clone(),
             )
@@ -857,7 +857,7 @@ pub fn set_computed_fields(
             to_compile.push(suffix(ctor, OVERRIDE_SUFFIX.get()));
         }
         for field_name in p.snd().iter() {
-            if !lean_calls::lean::compiler::extern_attr::is_extern(
+            if !slean_compiler_ir::compiler::extern_attr::is_extern(
                 m.inner().env(),
                 field_name.clone(),
             ) {

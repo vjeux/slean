@@ -810,12 +810,12 @@ pub fn add_decl_core_do_add(m: &mut CoreM<'_>, decl: Declaration) -> Result<Obj,
         })
         .call(m, Vec::new())
         .unwrap_or_else(|_| unreachable!("a partial application"));
-    lean_calls::lean::util::profile::profileit_io_unsafe::<CoreException, Obj>(
+    ::lean_obj::retype_result(slean_data::util::profile::profileit_io_unsafe(
         &lean_obj::LString::new("type checking"),
         &opts,
         eio,
         Name::anonymous(),
-    )
+    ))
 }
 
 /// `doAdd`'s body under its `Kernel` trace node: `warnIfUsesSorry`, then the kernel's check; when

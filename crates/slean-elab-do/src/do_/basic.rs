@@ -2278,7 +2278,10 @@ pub fn elab_do_with(
         elab_do_seq(&mut d, do_seq, cont, true)?
     };
     if slean_core::rt::trace::is_tracing_enabled_for(m.inner().inner(), ELAB_DO.get()) {
-        let r = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, res.clone())?;
+        let r = ::lean_obj::retype(slean_elab::term::term_elab_m::instantiate_mvars_spec(
+            m,
+            ::lean_obj::retype(res.clone()),
+        )?);
         slean_core::rt::trace::add_trace(m, ELAB_DO.get(), dm::of_expr(&r))?;
     }
     Ok(res)

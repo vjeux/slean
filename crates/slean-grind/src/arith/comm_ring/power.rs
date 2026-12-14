@@ -7,7 +7,6 @@
 
 use crate::handles::get_enode;
 use crate::handles::{Res, meta};
-use lean_calls::lean::meta::tactic::simp::types::get_proof as result_get_proof;
 use lean_types::Option as LOption;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::monad::GoalM;
@@ -95,7 +94,7 @@ pub fn propagate_power(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
                 .cloned()
                 {
                     let hb = crate::proof::mk_eq_proof(g, b.clone(), b2.clone())?;
-                    let hr = result_get_proof(meta(g), r.clone())?;
+                    let hr = slean_simp::types::exports::result_get_proof(meta(g), r.clone())?;
                     let h = [a.clone(), r.expr().clone(), b.clone(), b1, b22, hb, hr]
                         .into_iter()
                         .fold(h, Expr::app);

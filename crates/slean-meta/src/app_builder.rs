@@ -5,7 +5,6 @@
 
 use crate::basic::{MetaM, MetaOps, TransparencyMode};
 use crate::imports::{self as lean, MetaResult};
-use lean_calls::lean as lc;
 use lean_obj::{LArray, Nat};
 use slean_core::m;
 use slean_core::rt::message::{indent_d, indent_expr, of_expr, of_list, of_name};
@@ -715,10 +714,12 @@ fn mk_app_m_args(m: &mut MetaM<'_>, f: Expr, f_type: Expr, xs: &[Expr]) -> MetaR
                                 m.is_def_eq(d, x_ty)
                             })?;
                         if !ok {
-                            return lc::meta::check::throw_app_type_mismatch(
-                                m,
-                                mk_app_n(f, &args),
-                                x,
+                            return ::lean_obj::retype_result(
+                                crate::check::exports::throw_app_type_mismatch(
+                                    m,
+                                    mk_app_n(f, &args),
+                                    x,
+                                ),
                             );
                         }
                         args.push(x);
@@ -887,10 +888,12 @@ fn mk_app_opt_m_aux(
                         Some(x) => {
                             let x_ty = m.infer_type(x.clone())?;
                             if !m.is_def_eq(d, x_ty)? {
-                                return lc::meta::check::throw_app_type_mismatch(
-                                    m,
-                                    mk_app_n(f, &args),
-                                    x.clone(),
+                                return ::lean_obj::retype_result(
+                                    crate::check::exports::throw_app_type_mismatch(
+                                        m,
+                                        mk_app_n(f, &args),
+                                        x.clone(),
+                                    ),
                                 );
                             }
                             args.push(x.clone());

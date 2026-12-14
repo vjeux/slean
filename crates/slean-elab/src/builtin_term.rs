@@ -793,7 +793,10 @@ pub fn elab_synthetic_hole(
     .cloned()
     {
         Some(val) => {
-            let val = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, val)?;
+            let val = ::lean_obj::retype(crate::term::term_elab_m::instantiate_mvars_spec(
+                m,
+                ::lean_obj::retype(val),
+            )?);
             let mctx = {
                 use lean_types::lean::meta::basic::StateApi as _;
                 m.inner().with_state(|s| s.mctx().clone())
@@ -886,16 +889,15 @@ pub fn get_mvar_from_user_name(
     {
         None => {
             let msg = quoted_mvar_msg("unknown metavariable `?", id, "`");
-            lean_calls::lean::elab::builtin_term::throw_error_at_get_mvar_from_user_name::<Expr>(
-                m, msg,
-            )
-        }
-        Some(mvar_id) => {
-            lean_calls::lean::elab::builtin_term::instantiate_mvars_at_get_mvar_from_user_name(
+            ::lean_obj::retype_result(crate::app::throw_error_meta_spec(
                 m,
-                Expr::mvar(mvar_id),
-            )
+                ::lean_obj::retype(msg),
+            ))
         }
+        Some(mvar_id) => ::lean_obj::retype_result(crate::app::instantiate_mvars_meta_spec(
+            m,
+            ::lean_obj::retype(Expr::mvar(mvar_id)),
+        )),
     }
 }
 
@@ -1317,7 +1319,10 @@ pub fn resynth_inst_implicit_args(m: &mut TermM<'_>, ty: Expr) -> Result<Expr> {
     let mut all: Vec<Expr> = mvars.iter().cloned().collect();
     all.extend(args.into_iter().skip(mvars.len()));
     let e = slean_data::vocab::expr::mk_app_n(f, &lean_obj::LArray::from_vec(all));
-    lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, e)
+    ::lean_obj::retype_result(crate::term::term_elab_m::instantiate_mvars_spec(
+        m,
+        ::lean_obj::retype(e),
+    ))
 }
 
 /// `elabValueOf`: `value_of% c`: the value of a definition or local `let`.
@@ -1596,7 +1601,9 @@ pub fn is_noncomputable_decl(
     env: lean_types::lean::environment::LeanEnvironment,
     decl_name: Name,
 ) -> bool {
-    let ext = lean_calls::lean::compiler::noncomputable_attr::NONCOMPUTABLE_EXT.get();
+    let ext =
+        slean_compiler_ir::lean_globals::lean::compiler::noncomputable_attr::NONCOMPUTABLE_EXT
+            .get();
     let env_ext = ext
         .ctor()
         .expect("noncomputableExt is a structure")
@@ -1608,7 +1615,7 @@ pub fn is_noncomputable_decl(
         .field(2)
         .clone();
     let mode = lean_types::lean::environment::AsyncMode::from_obj(mode);
-    lean_calls::lean::compiler::noncomputable_attr::is_noncomputable(env, decl_name, &mode)
+    slean_compiler_ir::compiler::noncomputable_attr::is_noncomputable(env, decl_name, &mode)
 }
 
 /// `elabPrivateDecl`: `private_decl% e`: while exporting, `e` elaborated into a private auxiliary
@@ -1672,11 +1679,11 @@ pub fn elab_private_decl(
                 let decl_name_q = m.ctx().decl_name_q().clone();
                 let env = m.inner().inner().with_state(|s| s.env().clone());
                 if decl_name_q.get().is_some_and(|d| {
-                    lean_calls::lean::compiler::meta_attr::is_marked_meta(env.clone(), d.clone())
+                    slean_compiler_ir::compiler::meta_attr::is_marked_meta(env.clone(), d.clone())
                 }) {
                     let n = name.clone();
                     crate::port_util::meta_modify_env(m.inner_mut(), |env| {
-                        lean_calls::lean::compiler::meta_attr::mark_meta(env, n)
+                        slean_compiler_ir::compiler::meta_attr::mark_meta(env, n)
                     });
                 }
                 let env = m.inner().inner().with_state(|s| s.env().clone());
@@ -1837,14 +1844,14 @@ pub fn elab_infer_instance_as(
             .get()
             .is_some_and(|d| is_noncomputable_decl(env.clone(), d.clone()));
     let is_meta = decl_name_q.get().is_some_and(|d| {
-        lean_calls::lean::compiler::meta_attr::is_marked_meta(env.clone(), d.clone())
+        slean_compiler_ir::compiler::meta_attr::is_marked_meta(env.clone(), d.clone())
     });
     // `withExporting <| isDefEqGuarded type expectedType`.
     let et = expected_type.clone();
     let exposed = meta_with_exporting(m.inner_mut(), move |mm| {
         slean_meta::basic_misc::exports::is_def_eq_guarded(mm, ty, et)
     })?;
-    let inst = lean_calls::lean::meta::wrap_instance::wrap_instance(
+    let inst = slean_meta::wrap_instance::exports::wrap_instance(
         m.inner_mut(),
         inst,
         expected_type,
@@ -1927,7 +1934,12 @@ pub fn eval_file_path_unsafe(
 ) -> Result<lean_types::init::system::file_path::FilePath> {
     let ty = slean_data::vocab::expr::mk_const(FILE_PATH.get().clone(), lean_types::List::nil());
     // `DefinitionSafety.safe`.
-    lean_calls::lean::elab::eval::eval_term(m, ty, stx, 1)
+    ::lean_obj::retype_result(crate::eval::entry_eval_term(
+        m,
+        ty,
+        stx,
+        lean_types::lean::declaration::DefinitionSafety::from_repr(1),
+    ))
 }
 
 /// `elabIncludeStr` without its unused expected type: the contents of the file at the path

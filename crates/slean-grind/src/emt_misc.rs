@@ -355,14 +355,24 @@ pub fn ematch_theorems_erase_decl(
     if !slean_core::original_const_kind::was_originally_theorem(env, decl_name.clone()) {
         let eqns = slean_meta::eqns::exports::get_eqns_for_q(m, decl_name.clone())?;
         let Some(eqns) = eqns.get().cloned() else {
-            return lean_calls::lean::meta::tactic::grind::extension::throw_not_marked_with_grind_attribute(m.inner_mut(), decl_name.clone());
+            return ::lean_obj::retype_result(
+                crate::extension::throw_not_marked_with_grind_attribute(
+                    m.inner_mut(),
+                    decl_name.clone(),
+                ),
+            );
         };
         let eqns: Vec<Name> = eqns.iter().cloned().collect();
         if !eqns
             .iter()
             .all(|eqn| crate::theorems::contains(&s, &Origin::decl(eqn.clone())))
         {
-            return lean_calls::lean::meta::tactic::grind::extension::throw_not_marked_with_grind_attribute(m.inner_mut(), decl_name.clone());
+            return ::lean_obj::retype_result(
+                crate::extension::throw_not_marked_with_grind_attribute(
+                    m.inner_mut(),
+                    decl_name.clone(),
+                ),
+            );
         }
         let r = eqns
             .into_iter()
@@ -370,7 +380,10 @@ pub fn ematch_theorems_erase_decl(
         return Ok(back(r));
     }
     if !crate::theorems::contains(&s, &Origin::decl(decl_name.clone())) {
-        return lean_calls::lean::meta::tactic::grind::extension::throw_not_marked_with_grind_attribute(m.inner_mut(), decl_name.clone());
+        return ::lean_obj::retype_result(crate::extension::throw_not_marked_with_grind_attribute(
+            m.inner_mut(),
+            decl_name.clone(),
+        ));
     }
     Ok(back(crate::theorems::erase(
         s,

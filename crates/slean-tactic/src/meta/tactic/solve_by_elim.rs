@@ -372,9 +372,8 @@ pub fn apply_tactics(
             }
         }
     });
-    Ok(lean_calls::lean::meta::iterator::filter_map_m(
-        f.into_obj(),
-        iter,
+    Ok(::lean_obj::retype(
+        slean_meta::iterator::exports::filter_map_m(f.into_obj(), iter),
     ))
 }
 
@@ -455,12 +454,12 @@ pub fn elab_context_lemmas(
                 .get()
                 .clone();
         let r: lean_types::Prod<List<Expr>, lean_types::lean::elab::term::term_elab_m::TermState> =
-            lean_calls::lean::elab::term::term_elab_m::run(
+            ::lean_obj::retype(slean_elab::term::term_elab_m::term_elab_m_run(
                 m,
                 go.into_obj(),
                 slean_meta::mk_iff::default_term_context(),
                 st,
-            )?;
+            )?);
         Ok(r.fst().clone())
     })
 }

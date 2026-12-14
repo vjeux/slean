@@ -106,7 +106,7 @@ pub fn params_contains_e_match(params: &Params, decl_name: Name) -> bool {
     params
         .extensions()
         .iter()
-        .any(|ext| lean_calls::lean::meta::tactic::grind::theorems::contains(ext.ematch(), &o))
+        .any(|ext| slean_grind::theorems::contains(::lean_obj::retype_ref(ext.ematch()), &o))
 }
 
 /// `Params.isInjectiveTheorem params declName`.
@@ -136,28 +136,40 @@ pub fn params_erase_e_match_core(params: Params, decl_name: Name) -> Params {
 pub fn params_erase_e_match(m: &mut MetaM<'_>, params: Params, decl_name: Name) -> Res<Params> {
     let env = m.inner().env();
     if !slean_core::original_const_kind::was_originally_theorem(env, decl_name.clone()) {
-        match lean_calls::lean::meta::eqns::get_eqns_for_q(m, decl_name.clone())?.get().cloned() {
+        match slean_meta::eqns::exports::get_eqns_for_q(m, decl_name.clone())?
+            .get()
+            .cloned()
+        {
             Some(eqns) => {
-                if !eqns.iter().all(|eqn| params_contains_e_match(&params, eqn.clone())) {
-                    return lean_calls::lean::meta::tactic::grind::extension::throw_not_marked_with_grind_attribute(
-                        m.inner_mut(),
-                        decl_name,
+                if !eqns
+                    .iter()
+                    .all(|eqn| params_contains_e_match(&params, eqn.clone()))
+                {
+                    return ::lean_obj::retype_result(
+                        slean_grind::extension::throw_not_marked_with_grind_attribute(
+                            m.inner_mut(),
+                            decl_name,
+                        ),
                     );
                 }
                 Ok(eqns
                     .iter()
                     .fold(params, |p, eqn| params_erase_e_match_core(p, eqn.clone())))
             }
-            None => lean_calls::lean::meta::tactic::grind::extension::throw_not_marked_with_grind_attribute(
-                m.inner_mut(),
-                decl_name,
+            None => ::lean_obj::retype_result(
+                slean_grind::extension::throw_not_marked_with_grind_attribute(
+                    m.inner_mut(),
+                    decl_name,
+                ),
             ),
         }
     } else {
         if !params_contains_e_match(&params, decl_name.clone()) {
-            return lean_calls::lean::meta::tactic::grind::extension::throw_not_marked_with_grind_attribute(
-                m.inner_mut(),
-                decl_name,
+            return ::lean_obj::retype_result(
+                slean_grind::extension::throw_not_marked_with_grind_attribute(
+                    m.inner_mut(),
+                    decl_name,
+                ),
             );
         }
         Ok(params_erase_e_match_core(params, decl_name))
@@ -1212,7 +1224,7 @@ pub fn with_params<R>(
             .iter()
             .map(|ext| {
                 ext.clone()
-                    .with_ematch(lean_calls::lean::meta::tactic::grind::theorems::mk_empty())
+                    .with_ematch(::lean_obj::retype(slean_grind::theorems::mk_empty()))
             })
             .collect();
         params = params

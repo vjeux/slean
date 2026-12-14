@@ -83,10 +83,12 @@ fn modify_traces(
         let ts = s.trace_state().clone();
         let s = s.with_trace_state(lean_types::lean::util::trace::TraceState::mk(
             0,
-            lean_calls::lean::data::persistent_array::empty(),
+            ::lean_obj::retype(slean_data::data::persistent_array::empty()),
         ));
         let t = ts.traces().clone();
-        let ts = ts.with_traces(lean_calls::lean::data::persistent_array::empty());
+        let ts = ts.with_traces(::lean_obj::retype(
+            slean_data::data::persistent_array::empty(),
+        ));
         s.with_trace_state(ts.with_traces(f(t)))
     });
 }
@@ -158,7 +160,9 @@ pub fn with_trace_node<T>(
     }
     // `getResetTraces`.
     let old = traces(m);
-    modify_traces(m, |_| lean_calls::lean::data::persistent_array::empty());
+    modify_traces(m, |_| {
+        ::lean_obj::retype(slean_data::data::persistent_array::empty())
+    });
     let start = now(&opts);
     let res = k(m);
     let stop = now(&opts);
@@ -217,12 +221,13 @@ fn profileit<T: Value>(
     let eio = bind
         .call(m, Vec::new())
         .unwrap_or_else(|_| unreachable!("a partial application"));
-    let r: R<lean_types::Option<T>> = lean_calls::lean::util::profile::profileit_io_unsafe(
-        &LString::new(category),
-        &opts,
-        eio,
-        Name::anonymous(),
-    );
+    let r: R<lean_types::Option<T>> =
+        ::lean_obj::retype_result(slean_data::util::profile::profileit_io_unsafe(
+            &LString::new(category),
+            &opts,
+            eio,
+            Name::anonymous(),
+        ));
     r.map(|o| o.get().cloned().expect("the action's value"))
 }
 
@@ -261,7 +266,7 @@ struct Produced {
 impl Produced {
     fn new() -> Self {
         Produced {
-            info_trees: lean_calls::lean::data::persistent_array::empty(),
+            info_trees: ::lean_obj::retype(slean_data::data::persistent_array::empty()),
             code_quality: Vec::new(),
         }
     }
@@ -285,16 +290,21 @@ impl Produced {
                 .to_small()
                 .is_none_or(|n| n > original_size);
             if info.enabled() && grew {
-                let trees = lean_calls::lean::data::persistent_array::to_array(info.trees());
-                let mut added = lean_calls::lean::data::persistent_array::empty();
+                let trees = slean_data::data::persistent_array::to_array(::lean_obj::retype_ref(
+                    info.trees(),
+                ));
+                let mut added = slean_data::data::persistent_array::empty();
                 for t in trees.iter().skip(original_size) {
-                    added = lean_calls::lean::data::persistent_array::push(added, t.clone());
+                    added = slean_data::data::persistent_array::push(added, t.clone());
                 }
                 let old = std::mem::replace(
                     &mut self.info_trees,
-                    lean_calls::lean::data::persistent_array::empty(),
+                    ::lean_obj::retype(slean_data::data::persistent_array::empty()),
                 );
-                self.info_trees = lean_calls::lean::data::persistent_array::append(old, &added);
+                self.info_trees = ::lean_obj::retype(slean_data::data::persistent_array::append(
+                    ::lean_obj::retype(old),
+                    &added,
+                ));
             }
         }
         // The same environment as before the linter: no new code-quality entries.
@@ -762,7 +772,7 @@ fn linted_tree(m: &mut CommandM<'_>, desc: &str) -> SnapshotTree {
         lean_types::Option::none(),
         lean_types::lean::util::trace::TraceState::mk(
             0,
-            lean_calls::lean::data::persistent_array::empty(),
+            ::lean_obj::retype(slean_data::data::persistent_array::empty()),
         ),
         false,
     );

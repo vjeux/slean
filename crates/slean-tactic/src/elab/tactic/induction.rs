@@ -2205,7 +2205,10 @@ fn go_with_info_snapshot() -> lean_types::lean::language::basic::Snapshot {
             .get()
             .clone(),
         lean_types::Option::none(),
-        TraceState::mk(0, lean_calls::lean::data::persistent_array::empty()),
+        TraceState::mk(
+            0,
+            ::lean_obj::retype(slean_data::data::persistent_array::empty()),
+        ),
         false,
     )
 }
@@ -2269,10 +2272,9 @@ pub fn eval_alts(
             .inner_mut()
             .with_state(|s| s.info_state().trees().clone());
         meta(t).inner_mut().state().update(|s| {
-            let i = s
-                .info_state()
-                .clone()
-                .with_trees(lean_calls::lean::data::persistent_array::empty());
+            let i = s.info_state().clone().with_trees(::lean_obj::retype(
+                slean_data::data::persistent_array::empty(),
+            ));
             s.with_info_state(i)
         });
         crate::elab::tactic::basic::with_info_tree_context(

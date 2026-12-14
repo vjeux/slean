@@ -417,7 +417,7 @@ pub fn process_hypotheses(
     goal: lean_types::lean::meta::tactic::grind::types::Goal,
 ) -> MetaResult<lean_types::lean::meta::tactic::grind::types::Goal> {
     if v.ctx().internalize() {
-        lean_calls::lean::meta::tactic::grind::main::process_hypotheses(
+        slean_grind::main_hyps::entry_process_hypotheses(
             super::handles::grind_v(v),
             goal,
             lean_types::Option::none(),
