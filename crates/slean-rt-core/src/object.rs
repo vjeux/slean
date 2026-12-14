@@ -862,6 +862,22 @@ pub unsafe extern "C-unwind" fn lean_copy_sarray_nonlinear(
     }
 }
 
+// spec 036 FR4: v4.33's and v4.34's lean.h call these from their inline `ByteArray`/`FloatArray`
+// updates (v4.35 inlined them as `lean_copy_sarray(a, lean_sarray_capacity(a))`).
+slean_version::if_lt_4_35! {
+#[abi]
+pub unsafe extern "C-unwind" fn lean_copy_byte_array(a: lean_obj_arg) -> lean_obj_res {
+    // SAFETY: as `lean_copy_sarray`, at the owned array's own capacity.
+    unsafe { lean_copy_sarray(a, lean_sarray_capacity(a)) }
+}
+
+#[abi]
+pub unsafe extern "C-unwind" fn lean_copy_float_array(a: lean_obj_arg) -> lean_obj_res {
+    // SAFETY: as `lean_copy_sarray`, at the owned array's own capacity.
+    unsafe { lean_copy_sarray(a, lean_sarray_capacity(a)) }
+}
+}
+
 #[abi]
 pub unsafe extern "C-unwind" fn lean_sarray_ensure_capacity(
     a: lean_obj_arg,
@@ -1222,7 +1238,13 @@ pub unsafe extern "C-unwind" fn lean_st_ref_get(r: b_lean_obj_arg) -> lean_obj_r
             // replace the value and free it in between
             let v = mt_take(a);
             lean_inc(v);
-            a.swap(v, Ordering::SeqCst);
+            // A value another thread stored meanwhile (only v4.33/v4.34's `lean_st_ref_set`
+            // stores into a taken slot) is dropped, as their runtime does: this read's put-back
+            // wins.
+            let displaced = a.swap(v, Ordering::SeqCst);
+            if !displaced.is_null() {
+                lean_dec(displaced);
+            }
             v
         } else {
             let v = (*lean_to_ref(r)).m_value;
@@ -1267,6 +1289,34 @@ pub unsafe extern "C-unwind" fn lean_st_ref_put(
         }
     }
     lean_box(0)
+}
+
+// spec 036 FR4: v4.33's and v4.34's `ST.Prim.Ref.set` is this extern (v4.35 defines `Ref.set` in
+// Lean, over `swap`). As their src/runtime/io.cpp does, it stores `a` without waiting for a taken
+// slot (their `Ref.modify` code sets a value it has taken) and releases the value it replaces.
+slean_version::if_lt_4_35! {
+#[abi]
+pub unsafe extern "C-unwind" fn lean_st_ref_set(r: b_lean_obj_arg, a: lean_obj_arg) -> lean_obj_res {
+    // SAFETY: O1, O2, O3: the owned `a` replaces the slot's value (marked multi-threaded first and
+    // swapped in atomically when the ref is shared); the replaced value's reference, if any, is
+    // released.
+    unsafe {
+        if ref_maybe_mt(r) {
+            lean_mark_mt(a);
+            let old = mt_ref_val(r).swap(a, Ordering::SeqCst);
+            if !old.is_null() {
+                lean_dec(old);
+            }
+        } else {
+            let old = (*lean_to_ref(r)).m_value;
+            if !old.is_null() {
+                lean_dec(old);
+            }
+            (*lean_to_ref(r)).m_value = a;
+        }
+    }
+    lean_box(0)
+}
 }
 
 #[abi]

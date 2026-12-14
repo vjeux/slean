@@ -320,7 +320,10 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // process with every other thread known to hold nothing.
     // +1 runtime (Dec 13, coordinator-approved, spec 010 FR19): `alloc::trim_system_heap`, glibc's
     // `malloc_trim(0)` once per `task::collect_all`.
-    ("slean-rt-core", 881),
+    // +3 multi-version (Dec 13, spec 036 FR4): v4.33/v4.34's C runtime functions their compiled
+    // code calls (`lean_copy_byte_array`, `lean_copy_float_array`, `lean_st_ref_set`), built only
+    // there (`if_lt_4_35!`).
+    ("slean-rt-core", 884),
     // spec 003 DEC-4 (Dec 12, olean/db's OK, frontend): the .olean reader, writer and import maps
     // (SAFETY.md tier 1: region mapping, object layouts), every block under a SAFETY comment or
     // its function's `# Safety` contract. +1 (Dec 12, coordinator's OK: AlreadyImported for Rust
