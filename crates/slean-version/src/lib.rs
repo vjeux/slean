@@ -113,6 +113,24 @@ impl LeanMinor {
         }
     }
 
+    /// `Lean.version.specialDesc` of the release slean targets for this minor (`LEAN_SPECIAL_VERSION_DESC`):
+    /// `"rc2"` for v4.37 until v4.37.0 is out, else empty.
+    pub const fn special_desc(self) -> &'static str {
+        match self {
+            LeanMinor::V4_37 => "rc2",
+            _ => "",
+        }
+    }
+
+    /// The release string of this minor's target (`LEAN_VERSION_STRING`): the version, then `-` and the
+    /// special description when there is one (`4.37.0-rc2`).
+    pub const fn release_str(self) -> &'static str {
+        match self {
+            LeanMinor::V4_37 => "4.37.0-rc2",
+            m => m.default_version_str(),
+        }
+    }
+
     pub const fn feature_name(self) -> &'static str {
         match self {
             LeanMinor::V4_33 => "lean_4_33",
@@ -181,18 +199,12 @@ pub const LEAN_GITHASH: &str = match TARGET {
 
 /// The exact release string of the Lean slean targets, as its binaries report it and write it in
 /// `.olean` headers (`get_short_version_string`): v4.37.0-rc2 for v4.37 until v4.37.0 is out.
-pub const LEAN_RELEASE_STR: &str = match TARGET {
-    LeanMinor::V4_37 => "4.37.0-rc2",
-    _ => LEAN_VERSION_STR,
-};
+pub const LEAN_RELEASE_STR: &str = TARGET.release_str();
 
 /// `Lean.version.specialDesc` of the Lean slean targets (`LEAN_SPECIAL_VERSION_DESC`): `"rc2"` for
 /// v4.37 until v4.37.0 is out, else empty. `Lean.versionString` appends it after a `-`, so `lean
 /// --version`, `lake --version` and everything printing the version read `4.37.0-rc2` as stock does.
-pub const LEAN_SPECIAL_DESC: &str = match TARGET {
-    LeanMinor::V4_37 => "rc2",
-    _ => "",
-};
+pub const LEAN_SPECIAL_DESC: &str = TARGET.special_desc();
 
 /// `Lean.toolchain` gained the `"v"` prefix (`"leanprover/lean4:v4.36.0"`) in v4.36.0.
 pub const HAS_TOOLCHAIN_V_PREFIX: bool = LEAN_MINOR >= 36;
