@@ -59,6 +59,8 @@ pub struct Lazy {
     modules: Vec<ModuleParts>,
     /// Per module, the segment holding its own objects (none: it has none, or it is its base's).
     own: Vec<Option<usize>>,
+    /// Per module, how many own objects it has.
+    own_count: Vec<usize>,
     /// Per segment, the modules whose own objects it holds.
     held: Vec<Vec<usize>>,
     /// Per block of [`BLOCK`] objects from `first`, the segment holding its first object.
@@ -90,9 +92,11 @@ impl Lazy {
         // Each module's own range: from where the previous one of the store's own ended (the
         // shared table's end, first) to its bound, all in one segment.
         let mut own = Vec::with_capacity(modules.len());
+        let mut own_count = Vec::with_capacity(modules.len());
         let mut at = shared_end;
         for m in &modules {
             let end = m.end as usize;
+            own_count.push(end.saturating_sub(at.max(first)));
             if end <= first {
                 own.push(None);
                 continue;
@@ -133,6 +137,7 @@ impl Lazy {
             shared_end,
             modules,
             own,
+            own_count,
             held,
             blk,
             base,
@@ -347,7 +352,7 @@ impl Lazy {
             .modules
             .get(i)
             .ok_or_else(|| corrupt("no such module"))?;
-        files_of(&Objs::new(self), mp)
+        files_of(&Objs::new(self), mp, self.own_count[i])
     }
 }
 

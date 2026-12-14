@@ -2620,18 +2620,27 @@ impl Decoded {
             .modules
             .get(m)
             .ok_or_else(|| corrupt("no such module"))?;
-        files_of(self, mp)
+        files_of(self, mp, 0)
     }
 }
 
 /// The files of module `mp`'s chains, compacted from `g`, each with its suffix.
-fn files_of(g: &impl ObjGraph<Id = u32>, mp: &ModuleParts) -> Result<Vec<(&'static str, Vec<u8>)>> {
+fn files_of(
+    g: &impl ObjGraph<Id = u32>,
+    mp: &ModuleParts,
+    objects: usize,
+) -> Result<Vec<(&'static str, Vec<u8>)>> {
     {
         let mut out = Vec::new();
         for ch in &mp.chains {
             let suffixes: &[&'static str] = if ch.ir { &IR_SUFFIXES } else { &DATA_SUFFIXES };
             let version = part_version(&ch.lean_version);
             let mut c = Compactor::new(ch.base_addr);
+            // The data chain: its own objects and about a quarter more of the shared table's, ~56
+            // bytes each.
+            if !ch.ir {
+                c.reserve(objects + objects / 4, (objects + objects / 4) * 56);
+            }
             // The store's objects are deduplicated whole: equal bytes are one object already.
             c.max_shared = true;
             for (&r, &s) in ch.roots.iter().zip(suffixes) {

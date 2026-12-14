@@ -123,6 +123,13 @@ impl<Id: Copy + Eq + Hash> Compactor<Id> {
         }
     }
 
+    /// Room for `objects` more objects and `bytes` more bytes of output: a caller that knows the
+    /// size of what it compacts spares the tables' growth.
+    pub fn reserve(&mut self, objects: usize, bytes: usize) {
+        self.obj_table.reserve(objects);
+        self.buf.reserve(bytes);
+    }
+
     /// The buffer of every part written so far (offset 0 is at address [`Compactor::base`]).
     pub fn data(&self) -> &[u8] {
         &self.buf
@@ -211,19 +218,24 @@ impl<Id: Copy + Eq + Hash> Compactor<Id> {
     fn visit<G: ObjGraph<Id = Id>>(&mut self, g: &G, root: Id) -> Result<()> {
         let base = self.stack.len();
         self.stack.push((root, false));
+        // The node of each stack entry of this visit once expanded, emitted from there (each node
+        // built once).
+        let mut nodes: Vec<Option<Node<'_, Id>>> = vec![None];
         while self.stack.len() > base {
             let (id, expanded) = *self.stack.last().unwrap();
             if self.obj_table.contains_key(&id) {
                 self.stack.pop();
+                nodes.pop();
                 continue;
             }
             if !expanded && let Some(a) = g.external(id) {
                 self.obj_table.insert(id, a);
                 self.stack.pop();
+                nodes.pop();
                 continue;
             }
-            let node = g.node(id)?;
             if !expanded {
+                let node = g.node(id)?;
                 self.stack.last_mut().unwrap().1 = true;
                 let push = |c: &Child<Id>, st: &mut Vec<(Id, bool)>| {
                     if let Child::Obj(cid) = c {
@@ -246,9 +258,15 @@ impl<Id: Copy + Eq + Hash> Compactor<Id> {
                     | Node::Promise(c) => push(c, &mut self.stack),
                     _ => {}
                 }
+                *nodes.last_mut().expect("an entry's slot") = Some(node);
+                nodes.resize_with(self.stack.len() - base, || None);
                 continue;
             }
             self.stack.pop();
+            let node = match nodes.pop().flatten() {
+                Some(n) => n,
+                None => g.node(id)?,
+            };
             self.emit(id, node)?;
         }
         Ok(())
@@ -268,25 +286,25 @@ impl<Id: Copy + Eq + Hash> Compactor<Id> {
                 if size % 8 != 0 || size >= 1 << 16 {
                     return Err(corrupt(format!("constructor size {size}")));
                 }
-                let words: Vec<u64> = fields.iter().map(|c| self.child_word(*c)).collect();
                 let off = self.alloc(size);
                 self.header(off, size as u16, fields.len() as u8, tag);
-                for (i, w) in words.iter().enumerate() {
-                    self.put(off + 8 + 8 * i, *w);
+                for (i, c) in fields.iter().enumerate() {
+                    let w = self.child_word(*c);
+                    self.put(off + 8 + 8 * i, w);
                 }
                 let s = off + 8 + 8 * fields.len();
                 self.buf[s..s + scalars.len()].copy_from_slice(scalars);
                 self.save_max_sharing(id, off, size);
             }
             Node::Array(elems) => {
-                let words: Vec<u64> = elems.iter().map(|c| self.child_word(*c)).collect();
-                let size = 24 + 8 * words.len();
+                let size = 24 + 8 * elems.len();
                 let off = self.alloc(size);
                 self.header(off, 1, 0, TAG_ARRAY);
-                self.put(off + 8, words.len() as u64);
-                self.put(off + 16, words.len() as u64);
-                for (i, w) in words.iter().enumerate() {
-                    self.put(off + 24 + 8 * i, *w);
+                self.put(off + 8, elems.len() as u64);
+                self.put(off + 16, elems.len() as u64);
+                for (i, c) in elems.iter().enumerate() {
+                    let w = self.child_word(*c);
+                    self.put(off + 24 + 8 * i, w);
                 }
                 self.save_max_sharing(id, off, size);
             }
