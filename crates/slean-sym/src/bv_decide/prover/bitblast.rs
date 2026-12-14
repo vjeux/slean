@@ -361,10 +361,19 @@ fn flat_dimacs(
 fn blast(bv_expr: &BVLogicalExpr, graphviz: bool) -> Blasted {
     use lean_obj::Value;
     use lean_types::lean_std::sat::aig::basic::{AIGApi, EntrypointApi};
-    if !graphviz
-        && slean_sat_lean::bitblast::enabled()
-        && let Some((p, root)) = slean_sat_lean::bitblast::read(bv_expr)
-    {
+    // spec 036 FR4: slean-sat-lean's flat bitblaster is built from v4.36 only (BVDecide and
+    // slean-sat-lean's ports are held on <= v4.35).
+    let flat = slean_version::if_else_ge_4_36!({
+        if !graphviz && slean_sat_lean::bitblast::enabled() {
+            slean_sat_lean::bitblast::read(bv_expr)
+        } else {
+            None
+        }
+    } else {{
+        let _ = graphviz;
+        None
+    }});
+    if let Some((p, root)) = flat {
         let (aig, out) = slean_sat::bitblast::bitblast(&p, root);
         if let Some(log) = std::env::var_os("SLEAN_SAT_BITBLAST_LOG") {
             let entry = lean_calls::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::substructure::bitblast(
