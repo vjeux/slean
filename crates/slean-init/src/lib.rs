@@ -1,7 +1,7 @@
 //! Lean's `Init` and `Std` in Rust (spec 002 FR29, DEC-14). vjeux, Dec 14: "build the full zero-C
 //! compiler. This is the whole point of the project." slean links no Lean-generated C at the end:
 //! `cargo build --release -p slean-cli` builds the whole toolchain, with no `libInit.a`, no
-//! `libStd.a` and no `SLEAN_LINK_ARGS`.
+//! `libStd.a` and no `SLEAN_INTERNAL_LINK_ARGS`.
 //!
 //! # How a port plugs in
 //!

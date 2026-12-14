@@ -6,6 +6,10 @@
 //! The names are read from string literals (`"SLEAN_JIT"`) in the crates' sources, leaving out
 //! their `tests/` and `benches/` directories, slean-config's own registry and the tools that only
 //! pass variables to the binaries they test (slean-oracle, lean-abi-gen).
+//!
+//! FR10: the names the consolidation retired (slean-config's `RETIRED`) are refused anywhere in
+//! crates/ (tests and tools included), xtask/src and tests/, in code or prose: a check that still
+//! sets one runs without it, silently.
 
 use std::path::{Path, PathBuf};
 
@@ -35,6 +39,24 @@ pub fn check(root: &Path) -> Result<usize, String> {
         };
         let rel = f.strip_prefix(root).unwrap_or(f).display().to_string();
         for (line, problem) in problems(&text, &mut found) {
+            errors.push(format!("{rel}:{line}: {problem}"));
+        }
+    }
+    // FR10: the retired names, everywhere they could still be set.
+    let mut all = vec![];
+    for dir in ["crates", "xtask/src", "tests"] {
+        collect_all(&root.join(dir), &mut all);
+    }
+    all.sort();
+    for f in &all {
+        let rel = f.strip_prefix(root).unwrap_or(f).display().to_string();
+        if rel == "crates/slean-config/src/env.rs" || rel == "xtask/src/env_check.rs" {
+            continue;
+        }
+        let Ok(text) = std::fs::read_to_string(f) else {
+            continue;
+        };
+        for (line, problem) in retired_in(&text) {
             errors.push(format!("{rel}:{line}: {problem}"));
         }
     }
@@ -68,6 +90,53 @@ fn collect(dir: &Path, out: &mut Vec<PathBuf>) {
             out.push(p);
         }
     }
+}
+
+/// Every `.rs` and `.lean` file under `dir`, tests and benches included.
+fn collect_all(dir: &Path, out: &mut Vec<PathBuf>) {
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for e in rd.flatten() {
+        let p = e.path();
+        let name = e.file_name().to_string_lossy().to_string();
+        if p.is_dir() {
+            if name != "target" && !name.starts_with('.') {
+                collect_all(&p, out);
+            }
+        } else if name.ends_with(".rs") || name.ends_with(".lean") {
+            out.push(p);
+        }
+    }
+}
+
+/// FR10: the retired names a text uses, as whole words, with their lines.
+fn retired_in(text: &str) -> Vec<(usize, String)> {
+    let mut out = vec![];
+    for (i, line) in text.lines().enumerate() {
+        let mut rest = line;
+        while let Some(at) = rest.find("SLEAN_") {
+            let before = rest[..at].chars().next_back();
+            let word = &rest[at..];
+            let end = word
+                .find(|c: char| !(c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_'))
+                .unwrap_or(word.len());
+            let name = &word[..end];
+            rest = &word[end..];
+            if before.is_some_and(|c| c.is_ascii_alphanumeric() || c == '_') {
+                continue;
+            }
+            if slean_config::env::RETIRED.contains(&name) {
+                out.push((
+                    i + 1,
+                    format!(
+                        "`{name}` was retired by spec 007: its setting, if any, is now a SLEAN_LOG / SLEAN_OFF / SLEAN_TUNE / SLEAN_DEBUG item or SLEAN_INTERNAL_* (crates/slean-config/src/env.rs)"
+                    ),
+                ));
+            }
+        }
+    }
+    out
 }
 
 /// The problems of one source: an unlisted variable in a string literal, or an unlisted area,
@@ -130,6 +199,19 @@ fn problems(text: &str, found: &mut usize) -> Vec<(usize, String)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 007 FR10: a retired name is refused as a whole word, in code or prose; current names,
+    /// longer names and names inside other words pass.
+    #[test]
+    fn retired_names_are_refused() {
+        let bad = "cmd.env(\"SLEAN_LAKE_NATIVE\", \"0\");\n// see SLEAN_DAEMON_FAST_DEBUG";
+        let p = retired_in(bad);
+        assert_eq!(p.len(), 2, "{p:?}");
+        assert_eq!((p[0].0, p[1].0), (1, 2));
+        assert!(p[0].1.contains("SLEAN_LAKE_NATIVE"));
+        let ok = "SLEAN_DAEMON=1 SLEAN_TUNE=daemon-fast=full SLEAN_LAKE_NATIVE_X XSLEAN_AOT";
+        assert!(retired_in(ok).is_empty(), "{:?}", retired_in(ok));
+    }
 
     /// spec 007 FR8: a variable or area no list names is refused; listed ones, prefixes and
     /// formatted names pass (positive control).
