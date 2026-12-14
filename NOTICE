@@ -16,5 +16,9 @@ Version 2.0, with the LLVM exception.
 This product includes CaDiCaL (https://github.com/arminbiere/cadical), Copyright (c) Armin Biere
 and the CaDiCaL contributors, licensed under the MIT license.
 
+This product includes cadical-sys (https://github.com/sirandreww/cadical-sys), Copyright (c) Andrew
+Luka, licensed under the MIT license, and cxx (https://github.com/dtolnay/cxx), Copyright (c) David
+Tolnay, licensed under the MIT license or the Apache License, Version 2.0.
+
 This product includes Zstandard (https://github.com/facebook/zstd), Copyright (c) Meta Platforms,
 Inc. and affiliates, licensed under the BSD license (BSD-3-Clause).
