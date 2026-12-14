@@ -1,12 +1,14 @@
 //! The fast kernel on `addDecl` (spec 014 FR15): slean-kernel, the slean-term kernel that
 //! decides definitional equality by evaluation, checks a declaration the elaborator adds.
 //!
-//! - By default (and with `SLEAN_KERNEL=nbe`): the fast kernel's acceptance stands. An accepted
+//! - By default in a batch elaboration (`lean` on one file), and with `SLEAN_KERNEL=nbe`: the fast
+//!   kernel's acceptance stands. An accepted
 //!   declaration is added without checking (an inductive block is still added, and so checked, by
 //!   the reference, which generates its constants); a rejected one goes to the reference, whose
 //!   verdict stands (its exception and message, or its acceptance, the disagreement logged); one
 //!   the fast kernel declines or does not handle (the quotient package) goes to the reference.
-//! - `SLEAN_KERNEL=ref`: the reference kernel alone.
+//! - `SLEAN_KERNEL=ref`, and by default in a long-lived process ([`default_mode`]): the reference
+//!   kernel alone.
 //! - `SLEAN_FAST_KERNEL_CHECK=1`: the reference's result stands, and the fast kernel checks the
 //!   same declaration beside it; a different verdict (one accepts, the other rejects) is written
 //!   to `SLEAN_FAST_KERNEL_LOG` (a file, appended to; standard error when unset), as a line
@@ -53,37 +55,49 @@ pub enum Mode {
     Nbe,
 }
 
-/// The mode, once read.
-static MODE: OnceLock<Mode> = OnceLock::new();
+/// The mode the environment asks for, once read ([`mode_from`]); `None`: the default.
+static ASKED: OnceLock<Option<Mode>> = OnceLock::new();
 
 /// Makes `addDecl` use the reference kernel alone in this process, whatever the environment says:
 /// `leanchecker` checks on the fast kernel without the bridge and replays with the reference
 /// kernel when that check has no answer (spec 014 FR16). Before the first `addDecl`.
 pub fn use_reference_kernel() {
-    let _ = MODE.set(Mode::Off);
+    let _ = ASKED.set(Some(Mode::Off));
 }
 
-/// The mode from the environment (read once), [`mode_from`] `SLEAN_KERNEL` and
-/// `SLEAN_FAST_KERNEL_CHECK`.
+/// The mode: what `SLEAN_KERNEL` and `SLEAN_FAST_KERNEL_CHECK` ask for, else [`default_mode`].
 pub fn mode() -> Mode {
-    *MODE.get_or_init(|| {
+    let asked = *ASKED.get_or_init(|| {
         mode_from(
             std::env::var("SLEAN_KERNEL").ok().as_deref(),
             std::env::var("SLEAN_FAST_KERNEL_CHECK").ok().as_deref(),
         )
-    })
+    });
+    asked.unwrap_or_else(|| default_mode(slean_rt::init::batch_elaboration()))
 }
 
-/// spec 014 FR15: the fast kernel decides unless `SLEAN_KERNEL=ref` (the reference alone) or
-/// `SLEAN_FAST_KERNEL_CHECK=1` (the reference decides, the fast kernel checks beside it);
-/// `SLEAN_KERNEL=nbe` asks for the fast kernel whatever the other says.
-fn mode_from(kernel: Option<&str>, shadow: Option<&str>) -> Mode {
+/// spec 014 FR15: `SLEAN_KERNEL=ref`, the reference alone; `SLEAN_KERNEL=nbe`, the fast kernel
+/// whatever the other says; `SLEAN_FAST_KERNEL_CHECK=1`, the reference deciding with the fast
+/// kernel beside it; otherwise nothing asked.
+fn mode_from(kernel: Option<&str>, shadow: Option<&str>) -> Option<Mode> {
     match kernel {
-        Some("ref") => Mode::Off,
-        Some("nbe") => Mode::Nbe,
-        _ if shadow == Some("1") => Mode::Shadow,
-        _ => Mode::Nbe,
+        Some("ref") => Some(Mode::Off),
+        Some("nbe") => Some(Mode::Nbe),
+        _ if shadow == Some("1") => Some(Mode::Shadow),
+        _ => None,
     }
+}
+
+/// spec 014 FR15: unasked, the fast kernel decides in a batch elaboration (`lean` on one file,
+/// spec 010 FR17; read at each call, as `lean_main` decides it after the initializers) and the
+/// reference in a long-lived process (the language server's file workers, `--run`, the REPL, the
+/// daemon, Lake). The fast kernel's decoding cache ([`Known`]) keeps, per thread, every constant
+/// it decoded and every declaration it checked to the end of the process: in a process that
+/// elaborates edit after edit or command after command, the fast kernel doubled the peak memory
+/// (perf-sat, Dec 13: lean-bench tactic-tree 384 -> 913 MiB, repl-multi-client 1,465 ->
+/// 2,916 MiB, a file worker's growth over an edit session +133 -> +270 MiB).
+fn default_mode(batch: bool) -> Mode {
+    if batch { Mode::Nbe } else { Mode::Off }
 }
 
 /// The fast kernel's verdict on a declaration.
@@ -1726,17 +1740,21 @@ pub(crate) fn speculate_check(env: &Environment, d: &Obj) -> bool {
 mod tests {
     use super::*;
 
-    /// spec 014 FR15: the fast kernel decides unless `SLEAN_KERNEL=ref` or, without
-    /// `SLEAN_KERNEL=nbe`, `SLEAN_FAST_KERNEL_CHECK=1`.
+    /// spec 014 FR15: unasked, the fast kernel decides in a batch elaboration and the reference in a
+    /// long-lived process; `SLEAN_KERNEL=ref` or `nbe` decides either way, and without
+    /// `SLEAN_KERNEL=nbe`, `SLEAN_FAST_KERNEL_CHECK=1` runs the reference with the fast kernel
+    /// beside it.
     #[test]
-    fn the_fast_kernel_is_the_default() {
-        assert_eq!(mode_from(None, None), Mode::Nbe);
-        assert_eq!(mode_from(Some("nbe"), None), Mode::Nbe);
-        assert_eq!(mode_from(Some(""), None), Mode::Nbe);
-        assert_eq!(mode_from(Some("ref"), None), Mode::Off);
-        assert_eq!(mode_from(Some("ref"), Some("1")), Mode::Off);
-        assert_eq!(mode_from(None, Some("1")), Mode::Shadow);
-        assert_eq!(mode_from(Some("nbe"), Some("1")), Mode::Nbe);
-        assert_eq!(mode_from(None, Some("0")), Mode::Nbe);
+    fn the_fast_kernel_is_the_default_of_a_batch_elaboration() {
+        assert_eq!(mode_from(None, None), None);
+        assert_eq!(mode_from(Some(""), None), None);
+        assert_eq!(mode_from(None, Some("0")), None);
+        assert_eq!(default_mode(true), Mode::Nbe);
+        assert_eq!(default_mode(false), Mode::Off);
+        assert_eq!(mode_from(Some("nbe"), None), Some(Mode::Nbe));
+        assert_eq!(mode_from(Some("ref"), None), Some(Mode::Off));
+        assert_eq!(mode_from(Some("ref"), Some("1")), Some(Mode::Off));
+        assert_eq!(mode_from(None, Some("1")), Some(Mode::Shadow));
+        assert_eq!(mode_from(Some("nbe"), Some("1")), Some(Mode::Nbe));
     }
 }
