@@ -41,7 +41,7 @@ pub const USAGE: &str =
 
 /// A kind of edit, its name and its weight in the draw.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
-enum EditKind {
+pub(crate) enum EditKind {
     ProofNoop,
     ProofFail,
     ProofSorry,
@@ -482,6 +482,68 @@ fn edit(
     )
 }
 
+/// The kinds `--kinds` names (comma-separated), or all of them.
+pub(crate) fn kinds_arg(list: Option<&str>) -> Result<Vec<(EditKind, &'static str, u64)>, String> {
+    let Some(list) = list else {
+        return Ok(KINDS.to_vec());
+    };
+    list.split(',')
+        .map(|n| {
+            KINDS
+                .iter()
+                .find(|(_, name, _)| *name == n)
+                .copied()
+                .ok_or_else(|| {
+                    let names: Vec<&str> = KINDS.iter().map(|(_, n, _)| *n).collect();
+                    format!("--kinds: {n} is not one of {}", names.join(", "))
+                })
+        })
+        .collect()
+}
+
+/// An editing session of the file `rel` (its text `original`): the original text, then `edits`
+/// edits each of the last version, as (kind, description, text), reproducible from `seed` and
+/// `rel`. With `same_proof` K > 0, every K edits pick a theorem proved by tactics and each edit
+/// adds a `skip` or a failing tactic to its proof; otherwise the edits are drawn among `kinds`.
+pub(crate) fn session(
+    original: &str,
+    rel: &Path,
+    seed: u64,
+    edits: usize,
+    same_proof: usize,
+    kinds: &[(EditKind, &'static str, u64)],
+) -> Vec<(&'static str, String, String)> {
+    let mut rng = Rng(seed ^ fnv1a(rel.to_string_lossy().as_bytes()));
+    let mut texts: Vec<(&'static str, String, String)> = vec![(
+        "original",
+        "the original text".to_string(),
+        original.to_string(),
+    )];
+    // `--same-proof`: the proof being typed in.
+    let mut target: Option<String> = None;
+    let typing = [
+        (EditKind::ProofNoop, "proof-noop", 3),
+        (EditKind::ProofFail, "proof-fail", 1),
+    ];
+    for k in 1..=edits {
+        if same_proof > 0 && (k - 1).is_multiple_of(same_proof) {
+            let lines: Vec<&str> = texts[k - 1].2.split('\n').collect();
+            let named: Vec<String> = blocks(&lines)
+                .into_iter()
+                .filter(|b| !b.tactics.is_empty())
+                .filter_map(|b| b.name)
+                .collect();
+            target = pick(&named, &mut rng).cloned();
+        }
+        let (kd, t, d) = match &target {
+            Some(name) => edit(&texts[k - 1].2, original, k, &typing, Some(name), &mut rng),
+            None => edit(&texts[k - 1].2, original, k, kinds, None, &mut rng),
+        };
+        texts.push((kind_name(kd), d, t));
+    }
+    texts
+}
+
 /// What a daemon logged for one check (its `SLEAN_DAEMON_LOG` line).
 #[derive(Clone, Debug, Default, serde::Serialize)]
 struct Served {
@@ -561,7 +623,7 @@ fn reason_class(why: &str) -> String {
     out
 }
 
-fn median(mut v: Vec<f64>) -> Option<f64> {
+pub(crate) fn median(mut v: Vec<f64>) -> Option<f64> {
     if v.is_empty() {
         return None;
     }
@@ -569,7 +631,7 @@ fn median(mut v: Vec<f64>) -> Option<f64> {
     Some(v[v.len() / 2])
 }
 
-fn fmt_ms(v: Option<f64>) -> String {
+pub(crate) fn fmt_ms(v: Option<f64>) -> String {
     v.map_or("-".into(), |x| format!("{x:.0}"))
 }
 
@@ -632,23 +694,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let back_to_back = args.has("back-to-back");
     let full = args.has("full");
     let same_proof = num("same-proof", 0)? as usize;
-    let kinds: Vec<(EditKind, &'static str, u64)> = match args.value("kinds") {
-        None => KINDS.to_vec(),
-        Some(list) => {
-            let mut v = Vec::new();
-            for n in list.split(',') {
-                let k = KINDS
-                    .iter()
-                    .find(|(_, name, _)| *name == n)
-                    .ok_or_else(|| {
-                        let names: Vec<&str> = KINDS.iter().map(|(_, n, _)| *n).collect();
-                        format!("--kinds: {n} is not one of {}", names.join(", "))
-                    })?;
-                v.push(*k);
-            }
-            v
-        }
-    };
+    let kinds: Vec<(EditKind, &'static str, u64)> = kinds_arg(args.value("kinds"))?;
     let lean_args: Vec<String> = args
         .flags
         .iter()
@@ -733,37 +779,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             let dest = scratch.join("tree").join(rel);
             std::fs::create_dir_all(dest.parent().unwrap()).map_err(|e| e.to_string())?;
             let arg = Path::new("tree").join(rel).display().to_string();
-            let mut rng = Rng(seed ^ fnv1a(rel.to_string_lossy().as_bytes()));
-            // The session's versions: the original text, then each edit of the last version.
-            let mut texts: Vec<(&'static str, String, String)> = vec![(
-                "original",
-                "the original text".to_string(),
-                original.clone(),
-            )];
-            // `--same-proof`: the proof being typed in.
-            let mut target: Option<String> = None;
-            let typing = [
-                (EditKind::ProofNoop, "proof-noop", 3),
-                (EditKind::ProofFail, "proof-fail", 1),
-            ];
-            for k in 1..=edits {
-                if same_proof > 0 && (k - 1).is_multiple_of(same_proof) {
-                    let lines: Vec<&str> = texts[k - 1].2.split('\n').collect();
-                    let named: Vec<String> = blocks(&lines)
-                        .into_iter()
-                        .filter(|b| !b.tactics.is_empty())
-                        .filter_map(|b| b.name)
-                        .collect();
-                    target = pick(&named, &mut rng).cloned();
-                }
-                let (kd, t, d) = match &target {
-                    Some(name) => {
-                        edit(&texts[k - 1].2, &original, k, &typing, Some(name), &mut rng)
-                    }
-                    None => edit(&texts[k - 1].2, &original, k, &kinds, None, &mut rng),
-                };
-                texts.push((kind_name(kd), d, t));
-            }
+            let texts = session(&original, rel, seed, edits, same_proof, &kinds);
             let n = texts.len();
             let check = |k: usize, env: &[(String, String)], served: bool, what: &str| {
                 std::fs::write(&dest, &texts[k].2).map_err(|e| e.to_string())?;

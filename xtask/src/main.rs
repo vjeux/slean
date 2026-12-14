@@ -46,6 +46,7 @@ mod lean_patches;
 mod lean_scan;
 mod link_check;
 mod lint_exceptions;
+mod lsp_replay;
 mod merge_lines;
 mod merge_queue;
 mod mojibake;
@@ -150,6 +151,7 @@ fn usage() -> String {
         daemon_check::USAGE,
         daemon_check_lake::USAGE,
         edit_replay::USAGE,
+        lsp_replay::USAGE,
         lake_cdn_check::USAGE,
         lake_slean_check::USAGE,
         lake_precompile_check::USAGE,
@@ -249,6 +251,7 @@ fn main() {
         Some("ci-watch") => ci_watch::run(args),
         Some("daemon-check") => daemon_check::run_cmd(args),
         Some("edit-replay") => edit_replay::run_cmd(args),
+        Some("lsp-replay") => lsp_replay::run_cmd(args),
         Some("lake-cdn-check") => lake_cdn_check::run_cmd(args),
         Some("lake-slean-check") => lake_slean_check::run_cmd(args),
         Some("lake-precompile-check") => lake_precompile_check::run_cmd(args),
