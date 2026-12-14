@@ -19,8 +19,12 @@ const STATIC_MARK: &str = "-lslean_rt_static";
 /// The static flags' libraries, which a program on the shared library links from it instead.
 const STATIC_LIBS: &[&str] = &["-lStd", "-lInit", STATIC_MARK];
 
-/// The shared library, in the toolchain's `lib/lean`.
-const SHARED: &str = "libleanshared.so";
+/// The shared library, in the toolchain's `lib/lean` (`.dylib` on macOS, spec 035 FR7).
+const SHARED: &str = if cfg!(target_vendor = "apple") {
+    "libleanshared.dylib"
+} else {
+    "libleanshared.so"
+};
 
 /// The arguments of a link (`args`, the C compiler driver's) as slean's toolchain runs it: as they
 /// are, unless they carry slean's static flags and the program imports Lean or Lake; then on
@@ -101,19 +105,28 @@ pub fn plan(args: &[String]) -> Result<Vec<String>, String> {
             .collect();
         let built = crate::jit::shim::build_exe_shim(&needed, &what, &search, &cache, &has, &key)?;
         if let Some((shim, name)) = built {
-            let file = format!("{name}.so");
+            let file = format!("{name}{}", std::env::consts::DLL_SUFFIX);
             std::fs::create_dir_all(&exe_dir).map_err(|e| format!("{}: {e}", exe_dir.display()))?;
             let dst = exe_dir.join(&file);
             let tmp = exe_dir.join(format!("{file}.tmp.{}", std::process::id()));
             std::fs::copy(&shim, &tmp)
                 .map_err(|e| format!("{} -> {}: {e}", shim.display(), tmp.display()))?;
             std::fs::rename(&tmp, &dst).map_err(|e| format!("{}: {e}", dst.display()))?;
-            out.extend([
-                "-L".to_string(),
-                exe_dir.display().to_string(),
-                format!("-l:{file}"),
-                "-Wl,-rpath,$ORIGIN".to_string(),
-            ]);
+            if cfg!(target_vendor = "apple") {
+                // ld64 names a library by its install name (`@rpath/<file>`), found beside the
+                // executable (spec 035 FR7).
+                out.extend([
+                    dst.display().to_string(),
+                    "-Wl,-rpath,@loader_path".to_string(),
+                ]);
+            } else {
+                out.extend([
+                    "-L".to_string(),
+                    exe_dir.display().to_string(),
+                    format!("-l:{file}"),
+                    "-Wl,-rpath,$ORIGIN".to_string(),
+                ]);
+            }
         }
     }
     Ok(out)
@@ -248,6 +261,7 @@ fn inputs(args: &[String]) -> Vec<PathBuf> {
 /// The global symbols the inputs need (undefined) and define, by name: object files' and archive
 /// members' symbol tables, shared libraries' dynamic ones (definitions only).
 fn object_symbols(inputs: &[PathBuf]) -> Result<(BTreeSet<String>, HashSet<String>), String> {
+    use cranelift_object::object::BinaryFormat;
     use cranelift_object::object::read::{Object, ObjectSymbol};
     use object::read::archive::ArchiveFile;
     let mut undefined = BTreeSet::new();
@@ -255,8 +269,11 @@ fn object_symbols(inputs: &[PathBuf]) -> Result<(BTreeSet<String>, HashSet<Strin
     let mut add = |data: &[u8], file: &Path| -> Result<(), String> {
         let f = cranelift_object::object::File::parse(data)
             .map_err(|e| format!("{}: {e}", file.display()))?;
+        // A Mach-O file has no table of dynamic symbols (its symbol table holds its imports and
+        // exports), and its names carry a leading underscore (spec 035 FR7).
+        let macho = f.format() == BinaryFormat::MachO;
         let shared = matches!(f.kind(), cranelift_object::object::ObjectKind::Dynamic);
-        let syms: Vec<_> = if shared {
+        let syms: Vec<_> = if shared && !macho {
             f.dynamic_symbols().collect()
         } else {
             f.symbols().collect()
@@ -266,6 +283,10 @@ fn object_symbols(inputs: &[PathBuf]) -> Result<(BTreeSet<String>, HashSet<Strin
                 continue;
             }
             let Ok(name) = s.name() else { continue };
+            let name = match name.strip_prefix('_') {
+                Some(c) if macho => c,
+                _ => name,
+            };
             if s.is_undefined() {
                 if !shared {
                     undefined.insert(name.to_string());
@@ -314,11 +335,20 @@ pub fn library_symbols(path: &Path) -> Result<Arc<HashSet<String>>, String> {
     let cache = cranelift_object::object::read::ReadCache::new(file);
     let f = cranelift_object::object::File::parse(&cache)
         .map_err(|e| format!("{}: {e}", path.display()))?;
-    let syms: HashSet<String> = f
-        .dynamic_symbols()
-        .filter(|s| s.is_definition())
-        .filter_map(|s| s.name().ok().map(str::to_string))
-        .collect();
+    // A Mach-O library's exports are its symbol table's global definitions, named with a leading
+    // underscore (spec 035 FR7).
+    let syms: HashSet<String> = if f.format() == cranelift_object::object::BinaryFormat::MachO {
+        f.symbols()
+            .filter(|s| s.is_definition() && s.is_global())
+            .filter_map(|s| s.name().ok())
+            .map(|n| n.strip_prefix('_').unwrap_or(n).to_string())
+            .collect()
+    } else {
+        f.dynamic_symbols()
+            .filter(|s| s.is_definition())
+            .filter_map(|s| s.name().ok().map(str::to_string))
+            .collect()
+    };
     let syms = Arc::new(syms);
     CACHE
         .lock()

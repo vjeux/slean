@@ -818,8 +818,14 @@ pub fn is_slean_library(path: &Path) -> bool {
     let own = std::fs::File::open(&real).is_ok_and(|file| {
         let cache = object::read::ReadCache::new(file);
         object::File::parse(&cache).is_ok_and(|f| {
-            f.dynamic_symbols()
-                .any(|s| s.is_definition() && s.name().is_ok_and(|n| n == "slean_lib_main"))
+            // A Mach-O library's exports are in its symbol table, named with a leading underscore.
+            if f.format() == object::BinaryFormat::MachO {
+                f.symbols()
+                    .any(|s| s.is_definition() && s.name().is_ok_and(|n| n == "_slean_lib_main"))
+            } else {
+                f.dynamic_symbols()
+                    .any(|s| s.is_definition() && s.name().is_ok_and(|n| n == "slean_lib_main"))
+            }
         })
     });
     SEEN.lock().unwrap().push((real, own));

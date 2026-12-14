@@ -609,10 +609,14 @@ fn build(args: &Args) -> Result<(), String> {
     for b in slean_tools(&toolchain, &stock)? {
         stage_tool(&toolchain.join("bin").join(&b), &stage.join("bin").join(&b))?;
     }
-    // spec 035 FR10: slean's libraries in place of stock Lean's (Linux): the toolchain's, which
-    // `cargo xtask slean` installed, checked to be slean's own (its static runtime for the default
-    // Lean version, whose link flags name it; the other versions keep the stock static ones).
-    if matches!(platform, Platform::Linux | Platform::LinuxAarch64) {
+    // spec 035 FR10: slean's libraries in place of stock Lean's (Linux and macOS): the
+    // toolchain's, which `cargo xtask slean` installed, checked to be slean's own (its static
+    // runtime for the default Lean version, whose link flags name it; the other versions keep the
+    // stock static ones).
+    if matches!(
+        platform,
+        Platform::Linux | Platform::LinuxAarch64 | Platform::Darwin | Platform::DarwinAarch64
+    ) {
         let lib = toolchain.join("lib").join("lean");
         let shared = lib.join(crate::shared_lib::SONAME);
         let rt = lib.join(crate::shared_lib::RT_STATIC);
@@ -1381,8 +1385,8 @@ fn under_bar(label: &str, secs: f64, user: f64, mib: u64, bar: Bar) -> Result<St
 fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
     let lean = manifest_lean_version(tc);
     // spec 035 FR10: slean's own libraries under the stock names, and no stock static library for
-    // the default Lean version (Linux).
-    if cfg!(target_os = "linux") {
+    // the default Lean version (Linux and macOS).
+    if cfg!(any(target_os = "linux", target_os = "macos")) {
         let bad = crate::shared_lib::check_libs(tc, lean == LEAN_VERSION)?;
         if !bad.is_empty() {
             return Err(format!("spec 035 FR10: {}", bad.join("; ")));
@@ -1778,8 +1782,13 @@ pub fn seatbelt_profile(hide: &[PathBuf], keep: &Path) -> String {
 /// `release smoke` (run by `verify` under `unshare`): hides each `--hide` directory, then runs
 /// the smoke checks.
 fn smoke_inner(args: &Args) -> Result<(), String> {
-    let tc = PathBuf::from(args.value("toolchain").ok_or("--toolchain")?);
-    let work = PathBuf::from(args.value("work").ok_or("--work")?);
+    // Absolute before the working directory changes: a relative `--toolchain` (`release smoke
+    // --toolchain target/slean-toolchain`, perf-db's macOS run) named nothing from the work
+    // directory.
+    let absolute =
+        |p: PathBuf| std::fs::canonicalize(&p).map_err(|e| format!("{}: {e}", p.display()));
+    let tc = absolute(PathBuf::from(args.value("toolchain").ok_or("--toolchain")?))?;
+    let work = absolute(PathBuf::from(args.value("work").ok_or("--work")?))?;
     std::env::set_current_dir(&work).map_err(|e| e.to_string())?;
     for (_, h) in args.flags.iter().filter(|(k, _)| k == "hide") {
         let h = h.as_deref().ok_or("--hide DIR")?;

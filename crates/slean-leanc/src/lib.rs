@@ -57,16 +57,22 @@ const STOCK_STATIC_LINKER_FLAGS: &str = slean_version::if_else_ge_4_36!({
     })
 });
 /// (macOS: the stock darwin_aarch64 toolchain's value, spec 035 FR7.)
+/// (macOS, spec 035 FR7: for the default Lean version slean's, without groups: ld64 searches every
+/// archive for every symbol; the other versions keep the stock darwin_aarch64 toolchain's value.)
 #[cfg(target_os = "macos")]
-pub const LEANC_STATIC_LINKER_FLAGS: &str = slean_version::if_else_ge_4_36!({
-    "-lleancpp -lInit -lStd -lLean -lleanrt -lcadical -lc++ -lLake -lLeanExport -lgmp -luv -lssl -lcrypto -Wl,-dead_strip"
+pub const LEANC_STATIC_LINKER_FLAGS: &str = if slean_version::TARGET.is_default() {
+    "-lInit -lStd -lslean_rt_static -Wl,-dead_strip"
 } else {
-    slean_version::if_else_ge_4_35!({
-        "-lleancpp -lInit -lStd -lLean -lleanrt -lc++ -lLake -lLeanExport -lgmp -luv -lssl -lcrypto -Wl,-dead_strip"
+    slean_version::if_else_ge_4_36!({
+        "-lleancpp -lInit -lStd -lLean -lleanrt -lcadical -lc++ -lLake -lLeanExport -lgmp -luv -lssl -lcrypto -Wl,-dead_strip"
     } else {
-        "-lleancpp -lInit -lStd -lLean -lleanrt -lc++ -lLake -lgmp -luv -lssl -lcrypto -Wl,-dead_strip"
+        slean_version::if_else_ge_4_35!({
+            "-lleancpp -lInit -lStd -lLean -lleanrt -lc++ -lLake -lLeanExport -lgmp -luv -lssl -lcrypto -Wl,-dead_strip"
+        } else {
+            "-lleancpp -lInit -lStd -lLean -lleanrt -lc++ -lLake -lgmp -luv -lssl -lcrypto -Wl,-dead_strip"
+        })
     })
-});
+};
 
 /// Linker flags for linking against Lean's shared libraries (`getLinkerFlags' false`): slean's
 /// `libleanshared` (spec 035 FR10), which holds Lean, Lake and the runtime; stock Lean's other
@@ -89,11 +95,15 @@ pub const LEANC_SHARED_LINKER_FLAGS: &str = if slean_version::TARGET.is_default(
 };
 /// (macOS: the stock darwin_aarch64 toolchain's value, spec 035 FR7.)
 #[cfg(target_os = "macos")]
-pub const LEANC_SHARED_LINKER_FLAGS: &str = slean_version::if_else_ge_4_36!({
-    "-lcadical -lc++ -lLake_shared -Wl,-undefined,dynamic_lookup -Wl,-no_fixup_chains -lgmp -luv -lssl -lcrypto -Wl,-dead_strip"
+pub const LEANC_SHARED_LINKER_FLAGS: &str = if slean_version::TARGET.is_default() {
+    "-lleanshared -Wl,-undefined,dynamic_lookup -Wl,-no_fixup_chains -Wl,-dead_strip"
 } else {
-    "-lc++ -lLake_shared -Wl,-undefined,dynamic_lookup -Wl,-no_fixup_chains -lgmp -luv -lssl -lcrypto -Wl,-dead_strip"
-});
+    slean_version::if_else_ge_4_36!({
+        "-lcadical -lc++ -lLake_shared -Wl,-undefined,dynamic_lookup -Wl,-no_fixup_chains -lgmp -luv -lssl -lcrypto -Wl,-dead_strip"
+    } else {
+        "-lc++ -lLake_shared -Wl,-undefined,dynamic_lookup -Wl,-no_fixup_chains -lgmp -luv -lssl -lcrypto -Wl,-dead_strip"
+    })
+};
 
 /// Flags for the linker bundled with the toolchain (`getInternalLinkerFlags`): stock Lean's,
 /// without GMP and libuv for the default Lean version (spec 035 FR10).
@@ -369,10 +379,7 @@ mod tests {
         assert_eq!(args[at("--sysroot") + 1], "/t");
         assert_eq!(args[at("-L") + 1], "/t/lib");
         assert_eq!(args[last("-L") + 1], "/t/lib/lean");
-        #[cfg(not(target_os = "macos"))]
         assert!(args.contains(&"-lslean_rt_static".to_string()));
-        #[cfg(target_os = "macos")]
-        assert!(args.contains(&"-lleancpp".to_string()));
         assert_eq!(args.last().unwrap(), "-Wno-unused-command-line-argument");
         assert_eq!(
             env,
@@ -389,10 +396,7 @@ mod tests {
         assert_eq!(cc, "gcc");
         assert!(!args.contains(&"--sysroot".to_string()));
         assert_eq!(args.iter().filter(|a| *a == "-leanshared").count(), 1);
-        #[cfg(not(target_os = "macos"))]
         assert!(args.contains(&"-lleanshared".to_string()));
-        #[cfg(target_os = "macos")]
-        assert!(args.contains(&"-lLake_shared".to_string()));
         assert!(verbose);
     }
 
@@ -426,7 +430,8 @@ mod tests {
         let root = root.to_string_lossy().into_owned();
         let leanc = std::path::Path::new(&root).join("bin/leanc");
         let none = |_: &str| None;
-        let ldflags = if cfg!(target_os = "macos") {
+        // The linker flags are slean's own for the default Lean version (spec 035 FR10).
+        let ldflags = if !slean_version::TARGET.is_default() {
             vec![
                 s(&["--print-ldflags"]),
                 s(&["-shared", "--print-ldflags"]),
