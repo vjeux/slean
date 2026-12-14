@@ -197,6 +197,15 @@ pub struct PortItems {
 }
 
 /// The `port` items of `ports` (declarations of `module`), and the C symbols they define.
+/// Whether a declaration name is a closed term EmitC boxes (`f._closed_3._boxed_const_1`): its last
+/// component `_boxed_const_N`.
+pub fn is_boxed_const(lean: &str) -> bool {
+    lean.rsplit('.').next().is_some_and(|c| {
+        c.strip_prefix("_boxed_const_")
+            .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+    })
+}
+
 pub fn port_items(
     tdb: &TypeDb,
     env: &FileEnv,
@@ -226,9 +235,20 @@ pub fn port_items(
     let mut ordered: Vec<&Port> = ports.iter().collect();
     ordered.sort_by_key(|p| !p.rust.starts_with("derived::"));
     for p in ordered {
-        let d = *by_name
-            .get(&p.lean)
-            .ok_or_else(|| format!("{}: not a compiled declaration of {module}", p.lean))?;
+        let Some(&d) = by_name.get(&p.lean) else {
+            // spec 016 FR46: a constant generated for a closed term EmitC boxes (`._boxed_const_N`)
+            // is no IR declaration on some Lean versions (v4.37): its global is its name's C symbol.
+            if p.rust.starts_with("gen_constants::") && is_boxed_const(&p.lean) {
+                let sym = c_name(&Name::parse_escaped(&p.lean));
+                let _ = writeln!(code, "    global {sym} = {};", rust_path(&p.rust));
+                symbols.push(sym);
+                continue;
+            }
+            return Err(format!(
+                "{}: not a compiled declaration of {module}",
+                p.lean
+            ));
+        };
         let native = matches!(d, Decl::Extern { .. });
         // A constant: its value defined in Rust, stored into the C-visible global at init.
         if d.params().is_empty() && matches!(d, Decl::Fdecl { .. }) {
@@ -549,6 +569,19 @@ pub fn ir_only_signature(
 mod tests {
     use super::*;
     use slean_ir::types::Param;
+
+    /// spec 016 FR46: a closed term EmitC boxes is named `…._boxed_const_N`.
+    #[test]
+    fn boxed_constants_are_recognized() {
+        assert!(super::is_boxed_const(
+            "Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_97._boxed_const_1"
+        ));
+        assert!(super::is_boxed_const(
+            "_private.Lake.CLI.Check.0.Lake.Check.cannotRun._boxed_const_1"
+        ));
+        assert!(!super::is_boxed_const("Lean.Parser.Term.doReturn"));
+        assert!(!super::is_boxed_const("A._boxed_const_"));
+    }
 
     fn param(i: u32, borrow: bool, ty: IrType) -> Param {
         Param { x: i, borrow, ty }
