@@ -319,13 +319,14 @@ pub fn native_targets(root: &Path) -> BTreeMap<String, (String, String)> {
 }
 
 /// A crate's active ports.txt entries: Lean declaration → Rust path (relative to the crate),
-/// without its ` (via …)` note.
+/// without its notes (` (via …)`, ` (unchecked)`, ` (value-only)`: the port check's, the entry is
+/// as active as any).
 pub fn port_paths(text: &str) -> BTreeMap<String, String> {
     text.lines()
         .filter(|l| !l.trim_start().starts_with('#'))
         .filter_map(|l| l.split_once(" = "))
         .map(|(d, p)| {
-            let p = p.split(" (via ").next().unwrap_or(p).trim();
+            let p = p.split(" (").next().unwrap_or(p).trim();
             (d.trim().to_string(), p.to_string())
         })
         .filter(|(_, p)| !p.is_empty() && !p.starts_with("gen_constants::") && !p.contains(' '))
@@ -2183,6 +2184,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         apply(r, false)?;
     }
     let mut kept: Vec<Rewrite> = all.clone();
+    // The files put back as they were after an error no kept rewrite of theirs explains.
+    let mut given_up: BTreeSet<PathBuf> = BTreeSet::new();
     let mut wrapped = 0usize;
     let mut simplified: Vec<(PathBuf, String, String)> = vec![];
     let enums = repr_enums(&root);
@@ -2379,6 +2382,21 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         };
         kept = good;
         if bad.is_empty() {
+            // Errors only in rewritten files with no rewrite left (a conversion its reverted call
+            // left behind): those files come back as they were, once each, and the check reruns.
+            let files: BTreeSet<PathBuf> = lines
+                .iter()
+                .map(|(f, _)| f.clone())
+                .filter(|f| !given_up.contains(f) && originals.iter().any(|(o, _)| o == f))
+                .collect();
+            if !files.is_empty() {
+                for (f, text) in originals.iter().filter(|(f, _)| files.contains(f)) {
+                    std::fs::write(f, text).map_err(|e| e.to_string())?;
+                }
+                kept.retain(|r| !files.contains(&r.file));
+                given_up.extend(files);
+                continue;
+            }
             restore()?;
             return Err(format!(
                 "cargo check -p {krate} still fails at lines no rewrite touched: {lines:?} (every rewritten file is put back as it was)"
@@ -2596,6 +2614,18 @@ mod tests {
             "expected `Result<Obj, Lean<E>>`, found `Result<Obj, Lean<E>>`"
         ));
         assert_eq!(retype_of("expected `Lean<Expr>`, found `Obj`"), Some(false));
+    }
+
+    /// spec 016 FR54: a port with the port check's notes (`(unchecked)`, `(value-only)`) or a
+    /// `(via M)` note is as callable as any.
+    #[test]
+    fn ports_with_notes_are_callable() {
+        let ports = port_paths(
+            "Lean.A.f = a::f (value-only)\nLean.A.g = a::g (unchecked)\nLean.A.h = a::h (via M)\n",
+        );
+        assert_eq!(ports.get("Lean.A.f").map(String::as_str), Some("a::f"));
+        assert_eq!(ports.get("Lean.A.g").map(String::as_str), Some("a::g"));
+        assert_eq!(ports.get("Lean.A.h").map(String::as_str), Some("a::h"));
     }
 
     #[test]
