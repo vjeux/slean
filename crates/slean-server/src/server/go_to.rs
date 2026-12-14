@@ -8,7 +8,6 @@
 use crate::server::utils::{document_uri_from_module_q, syntax_range_to_lsp_range};
 use crate::support;
 use lean_calls::init::prelude as prelude_calls;
-use lean_calls::lean::env_extension as ext_calls;
 use lean_containers::tree_map::TreeMapExt;
 use lean_obj::closure::Closure;
 use lean_obj::monad::{LeanRef, MonadHandle, ReaderLayer};
@@ -34,6 +33,7 @@ use lean_types::lean::server::utils::DocumentMeta;
 use lean_types::monad::{GoToM, MetaM};
 use lean_types::prelude::*;
 use lean_types::{Option as LOption, Prod};
+use slean_core::ext_calls;
 use slean_meta::basic::MetaOps;
 
 type Links = LArray<LeanLocationLink>;

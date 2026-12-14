@@ -3,4 +3,3 @@ pub mod deprecated;
 pub mod init;
 pub mod missing_docs;
 pub mod persistent_lint_log;
-pub mod unused_variables;

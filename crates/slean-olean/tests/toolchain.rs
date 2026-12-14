@@ -29,17 +29,33 @@ fn lib_lean() -> PathBuf {
     lib
 }
 
-/// spec 017 FR2: the toolchain's module files have Lean v4.36.0's header.
+/// spec 017 FR2: the toolchain's module files have its own release's header: Lean v4.36.0's
+/// (format 2) or, for a v4.37 toolchain, its version and format 4 (spec 036 FR4).
 #[test]
-fn headers_are_lean_4_36_0() {
-    let img = Image::open_module(&lib_lean().join("Init/Prelude.olean")).unwrap();
+fn headers_are_the_toolchains() {
+    let lib = lib_lean();
+    // `lean --version`: `Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit …, Release)`.
+    let out = std::process::Command::new(lib.join("../../bin/lean"))
+        .arg("--version")
+        .output()
+        .expect("the toolchain's lean");
+    let text = String::from_utf8(out.stdout).unwrap();
+    let version = text
+        .split("version ")
+        .nth(1)
+        .and_then(|s| s.split([',', ' ']).next())
+        .expect("a version")
+        .to_owned();
+    let format = if version.starts_with("4.37.") { 4 } else { 2 };
+    let img = Image::open_module(&lib.join("Init/Prelude.olean")).unwrap();
     assert_eq!(
         img.parts().len(),
         3,
         ".olean, .olean.server, .olean.private"
     );
     for p in img.parts() {
-        assert_eq!(p.header().lean_version, "4.36.0");
+        assert_eq!(p.header().lean_version, version);
+        assert_eq!(p.header().version, format);
         assert!(p.header().gmp());
     }
 }

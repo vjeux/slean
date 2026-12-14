@@ -144,7 +144,11 @@ pub fn process(
     );
     let s = io_process_commands(
         input_ctx,
-        ModuleParserState::mk(PosRaw::mk(Nat::small(0)), false, true),
+        lean_types::compat::module_parser_state_mk(
+            PosRaw::mk(Nat::small(0)),
+            false,
+            Some(PosRaw::mk(Nat::small(0))),
+        ),
         crate::command::mk_state(
             env,
             slean_data::lean_globals::lean::message::EMPTY.get().clone(),
@@ -878,7 +882,8 @@ pub fn run_frontend(
             references.into_obj(),
         );
         let ilean = lean_types::lean::server::references::Ilean::mk(
-            Nat::small(5),
+            // `Ilean.version`'s default: 5, then 6 in v4.37 (Lean/Server/References.lean).
+            Nat::small(slean_version::if_else_ge_4_37!({ 6 } else { 5 })),
             main_module_name.clone(),
             lean_calls::lean::server::references::collect_imports(
                 lean_types::init::prelude::TSyntax::mk(snap.stx().clone()),
@@ -974,7 +979,7 @@ fn run_command_elab<R>(
     use lean_types::lean::parser::types::InputContextApi as _;
     let ictx = m.ctx().input_ctx().clone();
     let s = m.get_state();
-    let cmd_ctx = lean_types::lean::elab::command::Context::mk(
+    let cmd_ctx = lean_types::compat::command_context_mk(
         ictx.file_name().clone(),
         ictx.file_map().clone(),
         Nat::small(0),

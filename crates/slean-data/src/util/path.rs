@@ -629,7 +629,12 @@ pub fn find_sysroot(lean: LString) -> Result<FilePath, IoError> {
         true,
         false,
     );
-    let out = lean_calls::init::system::io::run(args, &LOption::none())?;
+    // v4.37's `IO.Process.run` takes its `input?` owned.
+    let out = slean_version::if_else_ge_4_37!({
+        lean_calls::init::system::io::run(args, LOption::none())?
+    } else {
+        lean_calls::init::system::io::run(args, &LOption::none())?
+    });
     Ok(fp(out
         .as_str()
         .trim_matches(|c| matches!(c, ' ' | '\t' | '\r' | '\n'))))

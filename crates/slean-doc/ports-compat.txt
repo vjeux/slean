@@ -41,3 +41,31 @@
 <=4.35 Lean.Doc.kw.getArgs = compat_entries::kw_get_args
 <=4.35 Lean.Doc.kw?.getArgs = compat_entries::kw_q_get_args
 <=4.35 Lean.Doc.kw!.getArgs = compat_entries::kw_bang_get_args
+
+# ---- port-drift 4.36 → 4.37: ports whose Lean source 4.37 changed, held there until re-ported (cargo xtask port-drift --write-compat) ----
+>=4.37 Lean.Doc.DocM.exec = pending
+>=4.37 Lean.Doc.suggestLean = pending
+>=4.37 Lean.Doc.suggestLeanTermBlock = pending
+# ---- end of port-drift 4.37 ----
+# ---- elaborator core: v4.37 holds port-drift does not see (spec 036 FR2) ----
+# v4.37's `registerSimpleScopedEnvExtension` descriptors carry more lambdas (`addImportedEntry`, `importGlobals`), renumbered: the six DocString extension initFns and the v4.36 lambdas they pass are held, and the compiled originals register the extensions. v4.36 names (abi-gen applies this file before and after its initFn hash rewrite).
+>=4.37 _private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.4269191401._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.4042854543._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.1180459801._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.4181173906._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.1381276721._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.3145482433._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_0._@.Lean.Elab.DocString.4269191401._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.4269191401._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_0._@.Lean.Elab.DocString.1180459801._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.1180459801._hygCtx._hyg.2 = pending
+# ---- elaborator core: redone for v4.37 (spec 036 FR2) ----
+# The four *ExpandersForUnsafe lookups report a deprecated role, code block, directive or command (`Linter.checkDeprecatedAt`, check_deprecated_expander); DocM.exec.buildContext erases the local instance with `LocalInstances.erase` (the same as the filter); Doc.lean's ModuleParserState has `leadingStartPos? := none` (compat::module_parser_state_mk).
+>=4.37 _private.Lean.Elab.DocString.0.Lean.Doc.roleExpandersForUnsafe = elab::doc_string::role_expanders_for_unsafe
+>=4.37 _private.Lean.Elab.DocString.0.Lean.Doc.codeBlockExpandersForUnsafe = elab::doc_string::code_block_expanders_for_unsafe
+>=4.37 _private.Lean.Elab.DocString.0.Lean.Doc.directiveExpandersForUnsafe = elab::doc_string::directive_expanders_for_unsafe
+>=4.37 _private.Lean.Elab.DocString.0.Lean.Doc.commandExpandersForUnsafe = elab::doc_string::command_expanders_for_unsafe
+>=4.37 _private.Lean.Elab.DocString.0.Lean.Doc.DocM.exec.buildContext = elab::doc_string::doc_m_exec_build_context
+>=4.37 Lean.Doc.lean = elab::doc_string::builtin::lean_entry
+# name: v4.37 reports a deprecated constant it names (`Linter.checkDeprecatedAt`), redone in the Rust body the registered `name.getArgs` wrapper calls.
+>=4.37 Lean.Doc.name = elab::doc_string::builtin::name

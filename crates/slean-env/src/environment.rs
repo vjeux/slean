@@ -3,8 +3,9 @@
 //! additions, and every path of theirs, Lean's panics included, in Rust (the all-Rust binary has no
 //! compiled original to fall back on).
 
+use lean_containers::const_map::ConstMapExt;
 use lean_containers::name::quick_cmp;
-use lean_containers::{HashMapExt, PersistentHashMapExt, SMapExt, TreeMapExt};
+use lean_containers::{HashMapExt, PersistentHashMapExt, TreeMapExt};
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::compat::{CompatWriteLog, env_ext_name};
@@ -28,7 +29,7 @@ use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::{List, Task};
 
-type ConstMap = lean_types::lean::data::s_map::SMap<Name, ConstantInfo>;
+type ConstMap = lean_types::compat::KernelConstants;
 use lean_types::prelude::*;
 use slean_record::{ConstPart, Fp, keyed};
 use std::cell::Cell;
@@ -77,7 +78,7 @@ fn base_get(env: &LeanEnvironment) -> &KernelEnvironment {
 /// Whether `n` is an imported constant of the current scope (`map₁` of its constant map): an
 /// imported constant cannot change while a file elaborates, so its reads are not recorded.
 fn imported(env: &LeanEnvironment, n: &Name) -> bool {
-    base_get(env).constants().map1().contains(n)
+    base_get(env).constants().imported_get(n).is_some()
 }
 
 /// Records a read of the constant `n`'s `part` when the file may have added it.
@@ -904,9 +905,9 @@ fn map1_find_read<R>(
         env.as_obj(),
         n.obj(),
         || {
-            let map1 = base_get(env).constants().map1();
-            id_memoized(&MAP1_FIND_MEMO, map1.obj(), n.obj(), || {
-                map1.get(n).cloned()
+            let consts = base_get(env).constants();
+            id_memoized(&MAP1_FIND_MEMO, consts.imported_obj(), n.obj(), || {
+                consts.imported_get(n).cloned()
             })
         },
         |c| c.as_ref().map(&read),
@@ -1060,10 +1061,16 @@ pub fn find_const_val_with<R>(
 
 type NameNatMap = PersistentHashMap<Name, Nat>;
 
-/// `Kernel.Environment.find? env n` (`lean_environment_find`): `constants.find?'`, the imported
-/// map last (imported declarations are never overwritten).
+/// `Kernel.Environment.find? env n` (`lean_environment_find`): up to v4.36 `constants.find?'`,
+/// the imported map first (imported declarations are never overwritten); v4.37's
+/// `constants.find?`, the current module's map first (a local name would walk a trie path).
 pub fn kernel_find_q(env: KernelEnvironment, n: Name) -> LOption<ConstantInfo> {
-    LOption::from_option(env.constants().find_prime(&n).cloned())
+    let c = slean_version::if_else_ge_4_37!({
+        env.constants().find(&n)
+    } else {
+        env.constants().find_prime(&n)
+    });
+    LOption::from_option(c.cloned())
 }
 /// `Kernel.Environment.markQuotInit env` (`lean_environment_mark_quot_init`).
 pub fn kernel_mark_quot_init(env: KernelEnvironment) -> KernelEnvironment {
@@ -1238,9 +1245,9 @@ fn env_async_find_read<R>(
 /// file. Neither lookup allocates.
 fn map1_find_memo(env: &LeanEnvironment, n: &Name) -> Option<ConstantInfo> {
     id_memoized(&ENV_MAP1_FIND_MEMO, env.as_obj(), n.obj(), || {
-        let map1 = base_get(env).constants().map1();
-        id_memoized(&MAP1_FIND_MEMO, map1.obj(), n.obj(), || {
-            map1.get(n).cloned()
+        let consts = base_get(env).constants();
+        id_memoized(&MAP1_FIND_MEMO, consts.imported_obj(), n.obj(), || {
+            consts.imported_get(n).cloned()
         })
     })
 }
@@ -1352,7 +1359,7 @@ fn find_found_rest<'a>(
     find_kernel_map2(env, n)
 }
 fn find_kernel_map2<'a>(env: &'a LeanEnvironment, n: &Name) -> Option<Found<'a>> {
-    let map2 = PersistentHashMap::<Name, ConstantInfo>::cast_ref(base_get(env).constants().map2());
+    let map2 = base_get(env).constants().local();
     map2.find(n).map(Found::Kernel)
 }
 fn find_async_core(
@@ -1590,9 +1597,12 @@ pub fn unlock_async(env: LeanEnvironment) -> LeanEnvironment {
 pub fn constants(env: LeanEnvironment) -> ConstMap {
     env.checked().get().constants().clone()
 }
-/// `Environment.const2ModIdx env`: the kernel's (blocks on `checked`).
-pub fn const2_mod_idx(env: LeanEnvironment) -> HashMap<Name, Nat> {
-    env.checked().get().const2_mod_idx().clone()
+slean_version::if_lt_4_37! {
+    /// `Environment.const2ModIdx env`: the kernel's (blocks on `checked`; v4.37 has
+    /// `importedExtraConsts` instead).
+    pub fn const2_mod_idx(env: LeanEnvironment) -> HashMap<Name, Nat> {
+        env.checked().get().const2_mod_idx().clone()
+    }
 }
 /// `Environment.hasExposedBody env n`: a body visible in the public scope.
 pub fn has_exposed_body(env: LeanEnvironment, n: Name) -> bool {
@@ -1601,8 +1611,32 @@ pub fn has_exposed_body(env: LeanEnvironment, n: Name) -> bool {
         .get()
         .is_some_and(|c| slean_data::vocab::declaration::has_value(c, false))
 }
+/// `Kernel.Environment.getModuleIdxFor? env n`: up to v4.36 `const2ModIdx[n]?`; in v4.37 the
+/// module index of `constants.map₁` and `importedExtraConsts` (`findConstModIdxCached?`,
+/// `findExtraModIdxCached?`), the latter first for a name that looks like the code generator's.
 pub(crate) fn module_idx_for(env: &LeanEnvironment, n: &Name) -> Option<Nat> {
-    base_get(env).const2_mod_idx().get(n).cloned()
+    slean_version::if_else_ge_4_37!({
+        {
+            use lean_containers::const_trie::find_mod_idx;
+            use lean_types::lean::environment::KernelEnvironmentApi as _;
+            let k = base_get(env);
+            let (consts, extra) = (k.constants().imported_obj(), k.imported_extra_consts().as_obj());
+            let (first, second) = if lean_containers::const_map::looks_like_codegen_name(n) {
+                (extra, consts)
+            } else {
+                (consts, extra)
+            };
+            match find_mod_idx(first, n) {
+                0 => match find_mod_idx(second, n) {
+                    0 => None,
+                    i => Some(Nat::from_u64(i as u64 - 1)),
+                },
+                i => Some(Nat::from_u64(i as u64 - 1)),
+            }
+        }
+    } else {
+        base_get(env).const2_mod_idx().get(n).cloned()
+    })
 }
 /// `Environment.getModuleIdxFor? env declName`.
 pub fn get_module_idx_for_q(env: &LeanEnvironment, n: &Name) -> LOption<Nat> {
@@ -1684,32 +1718,45 @@ pub fn is_safe_definition(env: LeanEnvironment, n: Name) -> bool {
 pub fn get_module_idx_q(env: &LeanEnvironment, m: &Name) -> LOption<Nat> {
     LOption::from_option(header_ref(env).module_name2_idx().get(m).cloned())
 }
-/// `ConstantVal.instantiateTypeLevelParams c ls`.
-pub fn constant_val_instantiate_type_level_params(c: ConstantVal, ls: List<Level>) -> Expr {
-    instantiate_val_type(&c, ls)
+/// `ConstantVal.instantiateTypeLevelParams c ls` (v4.37's compiled form borrows both).
+pub fn constant_val_instantiate_type_level_params(
+    c: impl std::borrow::Borrow<ConstantVal>,
+    ls: impl std::borrow::Borrow<List<Level>>,
+) -> Expr {
+    instantiate_val_type(c.borrow(), ls.borrow())
 }
-fn instantiate_val_type(c: &ConstantVal, ls: List<Level>) -> Expr {
-    lean_calls::lean::util::instantiate_level_params::instantiate_level_params(
-        c.r#type(),
-        c.level_params().clone(),
-        ls,
-    )
+fn instantiate_val_type(c: &ConstantVal, ls: &List<Level>) -> Expr {
+    instantiate_level_params_call(c.r#type(), c.level_params(), ls)
+}
+/// `Expr.instantiateLevelParams e ps us` through Lean's compiled function, which borrows the
+/// lists from v4.37 (where it calls the native `lean_expr_instantiate_level_params`).
+pub fn instantiate_level_params_call(e: &Expr, ps: &List<Name>, us: &List<Level>) -> Expr {
+    use lean_calls::lean::util::instantiate_level_params::instantiate_level_params;
+    slean_version::if_else_ge_4_37!({
+        instantiate_level_params(e, ps, us)
+    } else {
+        instantiate_level_params(e, ps.clone(), us.clone())
+    })
 }
 /// `ConstantInfo.instantiateTypeLevelParams c ls`.
-pub fn instantiate_type_level_params(c: &ConstantInfo, ls: List<Level>) -> Expr {
-    instantiate_val_type(&slean_data::vocab::declaration::to_constant_val(c), ls)
+pub fn instantiate_type_level_params(
+    c: &ConstantInfo,
+    ls: impl std::borrow::Borrow<List<Level>>,
+) -> Expr {
+    instantiate_val_type(
+        &slean_data::vocab::declaration::to_constant_val(c),
+        ls.borrow(),
+    )
 }
 /// `ConstantInfo.instantiateValueLevelParams! c ls allowOpaque`: no value panics in `value!`.
 pub fn instantiate_value_level_params_bang(
     c: &ConstantInfo,
-    ls: List<Level>,
+    ls: impl std::borrow::Borrow<List<Level>>,
     allow_opaque: bool,
 ) -> Expr {
     let v = slean_data::vocab::declaration::value_bang(c, allow_opaque);
-    let ps = slean_data::vocab::declaration::to_constant_val(c)
-        .level_params()
-        .clone();
-    lean_calls::lean::util::instantiate_level_params::instantiate_level_params(&v, ps, ls)
+    let cv = slean_data::vocab::declaration::to_constant_val(c);
+    instantiate_level_params_call(&v, cv.level_params(), ls.borrow())
 }
 
 // ----- Definition heights -----
@@ -1980,7 +2027,23 @@ pub fn has_unsafe(env: LeanEnvironment, e: &Expr) -> bool {
         }
         match x.view() {
             ExprView::Const { decl_name, .. } => {
-                if let Some(ci) = find_async_info(&env, decl_name, false) {
+                // v4.37 reads imported constants from `map₁` directly (no `AsyncConstantInfo`
+                // wrapper), the others through `findAsyncCore?`, which skips the imported map.
+                if slean_version::TARGET.minor() >= 37 {
+                    if let Some(ci) = base_get(&env).constants().imported_get(decl_name) {
+                        if slean_data::vocab::declaration::is_unsafe(ci) {
+                            return true;
+                        }
+                        continue;
+                    }
+                    let found = find_async_core(&env, decl_name, false);
+                    record_local(&env, decl_name, async_read_part(found.as_ref()));
+                    if let Some(ci) = found {
+                        if aci_is_unsafe(ci) {
+                            return true;
+                        }
+                    }
+                } else if let Some(ci) = find_async_info(&env, decl_name, false) {
                     if aci_is_unsafe(ci) {
                         return true;
                     }
@@ -3622,7 +3685,7 @@ pub fn of_kernel_env(env: KernelEnvironment) -> LeanEnvironment {
 /// constant map switched to stage 2 (as `finalizeImport` leaves it), fails while initializing.
 pub fn mk_empty_environment(trust_level: u32) -> Result<LeanEnvironment, ExtIoError> {
     use lean_containers::HashMapExt;
-    use lean_types::lean::data::s_map::{SMap, SMapApi};
+
     use lean_types::lean::environment::{Diagnostics, DiagnosticsApi};
     if lean_calls::init::system::io::initializing() {
         return Err(ext_io_user_error(
@@ -3642,18 +3705,14 @@ pub fn mk_empty_environment(trust_level: u32) -> Result<LeanEnvironment, ExtIoEr
         LArray::new(),
         LArray::new(),
     );
-    // `SMap.empty.switch`
-    let constants = SMap::<Name, ConstantInfo>::mk(
-        false,
-        HashMap::<Name, ConstantInfo>::empty(),
-        PersistentHashMap::<Name, ConstantInfo>::empty().into_obj(),
-    );
+    // `SMap.empty.switch` up to v4.36, v4.37's `{}` (`ConstMap`).
+    let constants = lean_containers::const_map::empty();
     let ext_gens = crate::environment::ensure_gens_array_size_port(LArray::new());
     let kenv = lean_types::compat::kernel_env_mk(
         constants,
         false,
         Diagnostics::mk(PersistentHashMap::<Name, Nat>::empty().into_obj(), false),
-        HashMap::<Name, Nat>::empty(),
+        lean_containers::const_map::empty_const_mod_idx(),
         exts.clone(),
         exts,
         ext_gens,
@@ -4152,19 +4211,36 @@ pub fn realize_value(
 // tasks: every closure is a pap of the compiled code's own lambda (spec 003 FR13).
 
 lean_obj::import! {
-    pap fn rc_lam_0_pap(skip: Obj, old: Obj, exts: Obj, new_priv: Obj, kenv: Obj) -> Closure =
-        "l_Lean_Environment_realizeConst___lam__0___boxed" / 6;
-    pap fn rc_lam_1_pap(sync: Obj, exts: Obj, new_priv: Obj, kenv: Obj, new_checked: Obj, prio: Obj) -> Closure =
-        "l_Lean_Environment_realizeConst___lam__1___boxed" / 7;
-    pap fn rc_lam_2_pap(sync: Obj, exts: Obj, new_priv: Obj, new_checked: Obj, prio: Obj, old_checked: Obj) -> Closure =
-        "l_Lean_Environment_realizeConst___lam__2___boxed" / 7;
     pap fn rc_lam_3_pap(const_name: Obj, t: Obj, realize: Obj, tn_result: Obj) -> Closure =
         "l_Lean_Environment_realizeConst___lam__3___boxed" / 7;
-    pap fn rc_lam_4_pap(ex_promise: Obj, kenv: Obj) -> Closure =
-        "l_Lean_Environment_realizeConst___lam__4___boxed" / 4;
-    pap fn rc_lam_5_pap(ex_promise: Obj, replay: Obj) -> Closure =
-        "l_Lean_Environment_realizeConst___lam__5___boxed" / 4;
-    pap fn rc_lam_6_pap(new_priv: Obj) -> Closure = "l_Lean_Environment_realizeConst___lam__6" / 2;
+}
+// v4.36's other lambdas of `realizeConst` (v4.37 renumbered them, see below).
+slean_version::if_lt_4_37! {
+    lean_obj::import! {
+        pap fn rc_lam_0_pap(skip: Obj, old: Obj, exts: Obj, new_priv: Obj, kenv: Obj) -> Closure =
+            "l_Lean_Environment_realizeConst___lam__0___boxed" / 6;
+        pap fn rc_lam_1_pap(sync: Obj, exts: Obj, new_priv: Obj, kenv: Obj, new_checked: Obj, prio: Obj) -> Closure =
+            "l_Lean_Environment_realizeConst___lam__1___boxed" / 7;
+        pap fn rc_lam_2_pap(sync: Obj, exts: Obj, new_priv: Obj, new_checked: Obj, prio: Obj, old_checked: Obj) -> Closure =
+            "l_Lean_Environment_realizeConst___lam__2___boxed" / 7;
+        pap fn rc_lam_4_pap(ex_promise: Obj, kenv: Obj) -> Closure =
+            "l_Lean_Environment_realizeConst___lam__4___boxed" / 4;
+        pap fn rc_lam_5_pap(ex_promise: Obj, replay: Obj) -> Closure =
+            "l_Lean_Environment_realizeConst___lam__5___boxed" / 4;
+        pap fn rc_lam_6_pap(new_priv: Obj) -> Closure = "l_Lean_Environment_realizeConst___lam__6" / 2;
+    }
+}
+// v4.37's lambdas of `realizeConst` (src/Lean/Environment.lean), held by ports-compat so these are
+// Lean's own: `_lam_6` maps the kernel replay (`replayKernel doCheck kenv`, `doCheck := !env.isRealizing`)
+// through `_lam_5` (v4.36's `_lam_4`), and `_lam_4` extends `allRealizations` (v4.36's `_lam_6`).
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        pap fn rc37_lam_2_pap(sync: Obj, exts: Obj, new_priv: Obj, new_checked: Obj, prio: Obj, old_checked: Obj) -> Closure =
+            "l_Lean_Environment_realizeConst___lam__2___boxed" / 8;
+        pap fn rc37_lam_4_pap(new_priv: Obj) -> Closure = "l_Lean_Environment_realizeConst___lam__4" / 2;
+        pap fn rc37_lam_6_pap(ex_promise: Obj, replay: Obj, env: Obj, do_check: Obj) -> Closure =
+            "l_Lean_Environment_realizeConst___lam__6___boxed" / 6;
+    }
 }
 lean_obj::global! {
     /// `TypeName RealizeConstKey` (the key type's name).
@@ -4182,18 +4258,24 @@ lean_obj::global! {
 }
 
 /// `realizeConst`'s `_lam_0`: `replayConsts.replayKernel skipExisting oldKEnv newKEnv exts
-/// newPrivateConsts kenv`.
+/// newPrivateConsts kenv`. (v4.37 rewrote `realizeConst`, whose ports are held there by
+/// ports-compat; v4.37's `replayKernel` also takes `doCheck`, given its default here so the held
+/// port still compiles.)
 pub fn rc_lam_0(skip: u8, old: &Obj, exts: &Obj, new_priv: Obj, kenv: Obj, new: &Obj) -> Obj {
-    crate::environment::replay_kernel_port(
-        skip != 0,
+    let (old, new) = (
         KernelEnvironment::cast_ref(old),
         KernelEnvironment::cast_ref(new),
-        LArray::cast_ref(exts),
-        List::from_obj(new_priv),
-        KernelEnvironment::from_obj(kenv),
-    )
-    .into_obj()
+    );
+    let (exts, new_priv) = (LArray::cast_ref(exts), List::from_obj(new_priv));
+    let kenv = KernelEnvironment::from_obj(kenv);
+    slean_version::if_else_ge_4_37!({
+        lean_calls::lean::environment::replay_kernel(skip != 0, old, new, exts, new_priv, kenv, true) // lean-calls: spec 036 FR4 (v4.37 arity)
+            .into_obj()
+    } else {
+        crate::environment::replay_kernel_port(skip != 0, old, new, exts, new_priv, kenv).into_obj()
+    })
 }
+slean_version::if_lt_4_37! {
 /// `_lam_1`: `newChecked.map fun newKEnv => replayKernel ..` (given the old kernel environment).
 pub fn rc_lam_1(
     sync: u8,
@@ -4228,6 +4310,7 @@ pub fn rc_lam_2(
         prio,
     );
     task_bind_core_e(old_checked, f.into_obj(), p, sync, 0)
+}
 }
 /// `_lam_3`, the realization given to `realizeValue`: `realize` on the realizing branch (kernel
 /// checks skipped), then the new constants (realized, with the extension states they saw) and
@@ -4301,14 +4384,25 @@ pub fn rc_lam_3(
             .get()
             .as_obj(),
     ));
-    let replay = rc_lam_2_pap(
-        Obj::boxed(t as usize),
-        exts,
-        new_priv.clone().into_obj(),
-        env2.checked().clone().into_obj(),
-        Obj::boxed(0),
-        renv.checked().clone().into_obj(),
-    );
+    let replay = slean_version::if_else_ge_4_37!({
+        rc37_lam_2_pap(
+            Obj::boxed(t as usize),
+            exts,
+            new_priv.clone().into_obj(),
+            env2.checked().clone().into_obj(),
+            Obj::boxed(0),
+            renv.checked().clone().into_obj(),
+        )
+    } else {
+        rc_lam_2_pap(
+            Obj::boxed(t as usize),
+            exts,
+            new_priv.clone().into_obj(),
+            env2.checked().clone().into_obj(),
+            Obj::boxed(0),
+            renv.checked().clone().into_obj(),
+        )
+    });
     let res = RealizeConstResult::mk(
         VisibilityMap::mk(new_priv, new_pub),
         replay.into_obj(),
@@ -4330,6 +4424,7 @@ pub fn rc_lam_4(ex_promise: &Obj, kenv: &Obj, r: Obj) -> Obj {
         lean_types::init::prelude::ExceptView::Ok { a0: k } => k.clone(),
     }
 }
+slean_version::if_lt_4_37! {
 /// `_lam_5`: `BaseIO.mapTask (replayKernel kenv) _lam_4`.
 pub fn rc_lam_5(ex_promise: Obj, replay: Obj, kenv: Obj) -> Obj {
     let f = rc_lam_4_pap(ex_promise, kenv.clone());
@@ -4341,6 +4436,7 @@ pub fn rc_lam_5(ex_promise: Obj, replay: Obj, kenv: Obj) -> Obj {
         false,
     )
     .into_obj()
+}
 }
 /// `_lam_6`: the realized constants added to `allRealizations` (by name).
 pub fn rc_lam_6(new_priv: Obj, all: Obj) -> Obj {
@@ -4436,15 +4532,33 @@ pub fn realize_const(
     };
     let private = add_new(env1.async_consts_map().private().clone(), &new_priv);
     let public = add_new(env1.async_consts_map().public().clone(), &new_pub);
+    // v4.37 numbers the lambdas differently and passes the replay `doCheck := !env.isRealizing`
+    // (`_lam_6`, given this environment and `true`); its `_lam_4` extends `allRealizations`.
+    let (bind_fn, all_fn) = slean_version::if_else_ge_4_37!({
+        (
+            rc37_lam_6_pap(
+                ex_promise.clone().into_obj(),
+                res.replay_kernel().clone(),
+                env1.clone().into_obj(),
+                Obj::boxed(1),
+            ),
+            rc37_lam_4_pap(new_priv.into_obj()),
+        )
+    } else {
+        (
+            rc_lam_5_pap(ex_promise.clone().into_obj(), res.replay_kernel().clone()),
+            rc_lam_6_pap(new_priv.into_obj()),
+        )
+    });
     let checked =
         lean_calls::init::system::io::base_io_bind_task::<KernelEnvironment, KernelEnvironment>(
             env1.checked().clone(),
-            rc_lam_5_pap(ex_promise.clone().into_obj(), res.replay_kernel().clone()).into_obj(),
+            bind_fn.into_obj(),
             Nat::small(0),
             true,
         );
     let all = task_map_core_e(
-        rc_lam_6_pap(new_priv.into_obj()).into_obj(),
+        all_fn.into_obj(),
         env1.all_realizations().clone().into_obj(),
         0,
         1,
@@ -5447,6 +5561,11 @@ pub fn list_to_string_names(xs: lean_obj::Obj) -> lean_obj::LString {
 pub fn display_stats(
     env: LeanEnvironment,
 ) -> Result<(), lean_types::init::system::io_error::Error> {
+    // v4.37 counts the imported constants by a traversal of their trees and drops the buckets
+    // line: there Lean's compiled function runs (held by ports-compat).
+    slean_version::if_ge_4_37! {
+        return lean_calls::lean::environment::display_stats(env).map(drop); // lean-calls: spec 036 FR4 (v4.37 held)
+    }
     use lean_types::init::data::format::basic::{Format, FormatApi as _, FormatView};
     use lean_types::lean::compacted_region::CompactedRegionApi as _;
     use lean_types::lean::environment::EnvironmentHeaderApi as _;

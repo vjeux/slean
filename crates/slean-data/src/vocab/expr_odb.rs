@@ -19,6 +19,19 @@ lean_obj::import! {
 fn nat_hash(n: &Nat) -> u64 {
     match n.to_u64() {
         Some(v) => v,
+        // v4.37 (spec 036 FR3): `Literal.natHash`, `lean_nat_big_hash` of a big number (mpz.cpp's
+        // `hash_digits`: its lowest word, each higher word mixed in, high zero words left out); before,
+        // `hash n`, `n % 2^64`
+        None if slean_version::LEAN_MINOR >= 37 => {
+            let w = n.limbs().unwrap_or(&[]);
+            let used = w.iter().rposition(|&x| x != 0).map_or(0, |i| i + 1);
+            w[..used]
+                .iter()
+                .skip(1)
+                .fold(w.first().copied().unwrap_or(0), |h, &x| {
+                    lean_types::hash_eq::mix_hash(h, x)
+                })
+        }
         None => uint64_of_big_nat(n),
     }
 }

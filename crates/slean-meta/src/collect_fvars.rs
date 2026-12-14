@@ -96,9 +96,7 @@ pub mod exports {
         let mut taken = None;
         m.state().update(|s| {
             taken = Some(s);
-            slean_data::lean_globals::lean::util::collect_f_vars::DEFAULT
-                .get()
-                .clone()
+            crate::imports::collect_fvars_state_default()
         });
         taken.unwrap_or_else(|| unreachable!())
     }

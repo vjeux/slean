@@ -6,6 +6,9 @@
 
 use crate::basic::{MetaM, MetaOps};
 use crate::imports::MetaResult;
+slean_version::if_ge_4_37! {
+    use lean_calls::lean as lc;
+}
 use lean_obj::{Int, Nat};
 use lean_types::lean::expr::LiteralView;
 use slean_core::rt::views::*;
@@ -205,6 +208,14 @@ pub fn bit_vec_of_nat(n: &Nat, v: &Nat) -> Nat {
 /// `getBitVecValue? e`: `⟨n, v⟩` for `BitVec.ofNat n v`, `BitVec.ofNatLT n v _`, or an
 /// `OfNat.ofNat` literal of type `BitVec n` (the value reduced modulo `2^n`).
 pub fn get_bit_vec_value_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<(Nat, Nat)>> {
+    // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
+    slean_version::if_else_ge_4_37!({{
+        use lean_types::init::core::SigmaApi as _;
+        // `BitVec n` is represented by its value.
+        Ok(lc::meta::lit_values::get_bit_vec_value_q(m, e.clone())? // lean-calls: spec 036 FR4 (v4.37 held)
+            .get()
+            .map(|s| (s.fst().clone(), lean_obj::Value::from_obj(s.snd().clone()))))
+    }} else {{
     // `match_expr e with` as a `do` element: matched after `instantiateMVarsIfMVarApp e`.
     let ei = crate::offset::instantiate_mvars_if_mvar_app_ref(m, e);
     let lits = if let Some(args) = let_expr(&ei, N_BIT_VEC_OF_NAT.get(), 2) {
@@ -231,15 +242,22 @@ pub fn get_bit_vec_value_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<(Na
     };
     let v = bit_vec_of_nat(&n, &v);
     Ok(Some((n, v)))
+    }})
 }
 
+slean_version::if_lt_4_37! {
 fn pow2(bits: &Nat) -> Nat {
     lean_calls::init::prelude::pow(&Nat::small(2), bits)
+}
 }
 
 /// `getLitValueModulus? α`: the number of values of a fixed-width literal type (`Fin n`,
 /// `BitVec w`, the `UInt`s and `Int`s), as a `match_expr` in a `do` block.
 pub fn get_lit_value_modulus_q(m: &mut MetaM<'_>, alpha: &Expr) -> MetaResult<Option<Nat>> {
+    // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
+    slean_version::if_else_ge_4_37!({
+        Ok(lc::meta::lit_values::get_lit_value_modulus_q(m, alpha.clone())?.get().cloned()) // lean-calls: spec 036 FR4 (v4.37 held)
+    } else {{
     let a = crate::offset::instantiate_mvars_if_mvar_app_ref(m, alpha);
     if let Some(args) = let_expr(&a, N_FIN.get(), 1) {
         return get_nat_value_q(m, &args[0]);
@@ -265,6 +283,7 @@ pub fn get_lit_value_modulus_q(m: &mut MetaM<'_>, alpha: &Expr) -> MetaResult<Op
         }
     }
     Ok(None)
+    }})
 }
 
 /// `getBoolLit? e`.
@@ -446,6 +465,7 @@ slean_core::static_name! {
     N_HDIV_HDIV = "HDiv.hDiv";
 }
 
+slean_version::if_lt_4_37! {
 /// `(n : Rat)`: Rat's `NatCast` instance (the instance object is the function).
 fn nat_to_rat(n: Nat) -> lean_types::init::data::rat::basic::Rat {
     let f = lean_obj::closure::Closure::from_obj(lean_obj::Value::into_obj(
@@ -455,7 +475,9 @@ fn nat_to_rat(n: Nat) -> lean_types::init::data::rat::basic::Rat {
     ));
     lean_obj::Value::from_obj(f.apply1(n.into_obj()))
 }
+}
 
+slean_version::if_lt_4_37! {
 /// `getRatValue?.getRatValueNum? e`: an `OfNat` literal of `Rat`, or `Neg.neg` of one.
 fn get_rat_value_num_q(
     m: &mut MetaM<'_>,
@@ -472,6 +494,7 @@ fn get_rat_value_num_q(
     };
     Ok(Some(lean_calls::init::data::rat::basic::neg(nat_to_rat(n))))
 }
+}
 
 /// `getRatValue? e`: a `Rat` numeral, its negation, or a numeral divided by a natural literal
 /// (`match_expr` as a `do` element: matched after `instantiateMVarsIfMVarApp`).
@@ -479,6 +502,10 @@ pub fn get_rat_value_q(
     m: &mut MetaM<'_>,
     e: &Expr,
 ) -> MetaResult<Option<lean_types::init::data::rat::basic::Rat>> {
+    // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
+    slean_version::if_else_ge_4_37!({
+        Ok(lc::meta::lit_values::get_rat_value_q(m, e.clone())?.get().cloned()) // lean-calls: spec 036 FR4 (v4.37 held)
+    } else {{
     let ei = crate::offset::instantiate_mvars_if_mvar_app_ref(m, e);
     if let Some(args) = let_expr(&ei, N_HDIV_HDIV.get(), 6) {
         let Some(n) = get_rat_value_num_q(m, &args[4])? else {
@@ -493,6 +520,7 @@ pub fn get_rat_value_q(
         )));
     }
     get_rat_value_num_q(m, e)
+    }})
 }
 
 /// `getFloatValue? e`: a `Float` literal, or `Neg.neg` of one.
@@ -535,15 +563,21 @@ pub fn get_float32_value_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<f32
     Ok(lit(m, &args[2])?.map(|v| -v))
 }
 
+slean_version::if_lt_4_37! {
 /// `toExpr v` through a `ToExpr` instance object (its `toExpr` closure).
 fn to_expr_via<T: lean_obj::Value>(inst: &lean_types::lean::to_expr::ToExpr<T>, v: T) -> Expr {
     use lean_types::lean::to_expr::ToExprApi as _;
     Expr::from_obj(lean_obj::closure::Closure::cast_ref(inst.to_expr()).apply1(v.into_obj()))
 }
+}
 
 /// `normLitValue e`: a recognized literal (after instantiating `e`) rebuilt in its standard
 /// encoding by its `ToExpr` instance; anything else, `Float`/`Float32` literals included, as is.
 pub fn norm_lit_value(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Expr> {
+    // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
+    slean_version::if_else_ge_4_37!({
+        lean_calls::lean::meta::lit_values::norm_lit_value(m, e.clone()) // lean-calls: spec 036 FR4 (v4.37 held)
+    } else {{
     let e = m.instantiate_mvars(e.clone());
     if let Some(n) = get_nat_value_q(m, &e)? {
         return Ok(to_expr_via(
@@ -608,10 +642,15 @@ pub fn norm_lit_value(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Expr> {
         ));
     }
     Ok(e)
+    }})
 }
 
 /// `isLitValue e`: a literal of one of the recognized types, after instantiating `e`.
 pub fn is_lit_value(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
+    // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
+    slean_version::if_else_ge_4_37!({
+        lc::meta::lit_values::is_lit_value(m, e.clone()) // lean-calls: spec 036 FR4 (v4.37 held)
+    } else {{
     let e = m.instantiate_mvars(e.clone());
     Ok(get_nat_value_q(m, &e)?.is_some()
         || get_int_value_q(m, &e)?.is_some()
@@ -625,6 +664,7 @@ pub fn is_lit_value(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
         || get_uint64_value_q(m, &e)?.is_some()
         || get_float_value_q(m, &e)?.is_some()
         || get_float32_value_q(m, &e)?.is_some())
+    }})
 }
 
 /// The compiled entries (signatures as the IR has them).

@@ -761,7 +761,25 @@ pub fn sym_m_run<R>(m: &mut MetaM<'_>, f: impl for<'b> FnOnce(&mut SymM<'b>) -> 
     let ctx = SymCtx::mk(shared, Config::mk(true, true, true));
     let empty = || PersistentHashMap::<ExprPtr, Expr>::empty().into_obj();
     let canon = CanonState::mk(HashMap::empty(), HashMap::empty());
-    let st = slean_version::if_else_ge_4_36!({
+    let st = slean_version::if_else_ge_4_37!({
+        // v4.37's `State` gains `letValue` after `proofInstInfoFVar` (spec 036 FR4).
+        SymState::mk(
+            share,
+            empty(),
+            empty(),
+            empty(),
+            empty(),
+            empty(),
+            empty(),
+            empty(),
+            empty(),
+            extensions,
+            lean_types::List::nil(),
+            canon,
+            empty(),
+            debug,
+        )
+    } else { slean_version::if_else_ge_4_36!({
         SymState::mk(
             share,
             empty(),
@@ -792,7 +810,7 @@ pub fn sym_m_run<R>(m: &mut MetaM<'_>, f: impl for<'b> FnOnce(&mut SymM<'b>) -> 
             empty(),
             debug,
         )
-    });
+    }) });
     let (r, _) = lean_obj::monad::Layer::run(&ctx, st, m.reborrow(), |s| f(&mut s.reborrow()));
     r
 }

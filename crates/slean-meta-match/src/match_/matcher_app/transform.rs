@@ -652,8 +652,15 @@ pub fn transform(
                     );
                 }
                 let alt_type = instantiate_forall(m, alt_type, &ys)?;
-                // Past the thunking unit parameter, if present.
-                let alt_type = if alt_info.has_unit_thunk() {
+                // Past the thunking unit parameter, if present: v4.37 reads the splitter's (which
+                // can have one even if the matcher has none, e.g. when it eliminates `n@5`'s
+                // variables); up to v4.36 the matcher's.
+                let unit_thunk = slean_version::if_else_ge_4_37!({
+                    splitter_alt_info.has_unit_thunk()
+                } else {
+                    alt_info.has_unit_thunk()
+                });
+                let alt_type = if unit_thunk {
                     instantiate_forall(m, &alt_type, &[mk_const0(UNIT_UNIT.get())])?
                 } else {
                     alt_type

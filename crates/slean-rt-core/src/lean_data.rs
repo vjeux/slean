@@ -638,17 +638,42 @@ pub unsafe fn lean_thunk_get(t: b_lean_obj_arg) -> b_lean_obj_res {
 // ---------------------------------------------------------------------------------------------
 // Tasks
 
+/// A task priority from its `Nat` (owned): `lean_task_prio_of_nat` from Lean v4.37 (a big one, or one
+/// of at least `UINT_MAX`, which is reserved for synchronous tasks, is `UINT_MAX - 1`: every
+/// priority above `Task.Priority.max` means the same); until v4.36, `lean_unbox` (spec 036 FR3).
+///
+/// # Safety
+/// `prio` is an owned `Nat`.
+#[inline(always)]
+pub unsafe fn lean_task_prio_of_nat(prio: lean_obj_arg) -> u32 {
+    if slean_version::LEAN_MINOR < 37 {
+        return lean_unbox(prio) as u32;
+    }
+    if lean_is_scalar(prio) && lean_unbox(prio) < u32::MAX as usize {
+        return lean_unbox(prio) as u32;
+    }
+    // SAFETY: `prio` is an owned `Nat` (the caller's contract).
+    unsafe { lean_dec(prio) };
+    u32::MAX - 1
+}
+/// # Safety
+/// `c` is an owned closure and `prio` is an owned `Nat`.
+#[inline(always)]
+pub unsafe fn lean_task_spawn(c: lean_obj_arg, prio: lean_obj_arg) -> lean_obj_res {
+    // SAFETY: `c` and `prio` satisfy `lean_task_spawn_core`'s contract.
+    unsafe { lean_task_spawn_core(c, lean_task_prio_of_nat(prio), false) }
+}
 /// # Safety
 /// `x` is an owned task, `f` an owned closure from its value to a task, and `prio` a boxed `Nat`.
 #[inline(always)]
 pub unsafe fn lean_task_bind(x: lean_obj_arg, f: lean_obj_arg, prio: lean_obj_arg, sync: u8) -> lean_obj_res {
-    unsafe { lean_task_bind_core(x, f, lean_unbox(prio) as u32, sync != 0, false) }
+    unsafe { lean_task_bind_core(x, f, lean_task_prio_of_nat(prio), sync != 0, false) }
 }
 /// # Safety
 /// `f` is an owned closure on the task's value, `t` an owned task, and `prio` a boxed `Nat`.
 #[inline(always)]
 pub unsafe fn lean_task_map(f: lean_obj_arg, t: lean_obj_arg, prio: lean_obj_arg, sync: u8) -> lean_obj_res {
-    unsafe { lean_task_map_core(f, t, lean_unbox(prio) as u32, sync != 0, false) }
+    unsafe { lean_task_map_core(f, t, lean_task_prio_of_nat(prio), sync != 0, false) }
 }
 /// # Safety
 /// `t` is an owned task object; blocks until its value is set and returns a new reference to it.
@@ -1118,6 +1143,43 @@ pub fn lean_get_usize_size(_unit: lean_obj_arg) -> lean_obj_res {
 pub fn lean_get_max_ctor_tag(_unit: lean_obj_arg) -> lean_obj_res {
     lean_box(LeanMaxCtorTag as usize)
 }
+/// `lean_uint64_mul_mod` (lean.h, Lean v4.37's `UInt64.mulMod`; spec 036 FR3): `a * b % modulus`
+/// without losing the product's high half; a `modulus` of 0 gives the wrapped product.
+#[inline(always)]
+pub fn lean_uint64_mul_mod(a: u64, b: u64, modulus: u64) -> u64 {
+    match modulus {
+        0 => a.wrapping_mul(b),
+        1 => 0,
+        _ => ((a as u128 * b as u128) % modulus as u128) as u64,
+    }
+}
+
+/// `lean_uint32_mix_hash` (lean.h, Lean v4.37): `mixHash32`, the block step of MurmurHash3_x86_32 with
+/// `k ^= k >> 15` in place of its rotation.
+#[inline(always)]
+pub fn lean_uint32_mix_hash(mut h: u32, mut k: u32) -> u32 {
+    k = k.wrapping_mul(0xcc9e2d51);
+    k ^= k >> 15;
+    k = k.wrapping_mul(0x1b873593);
+    h ^= k;
+    h = h.rotate_left(13);
+    h.wrapping_mul(5).wrapping_add(0xe6546b64)
+}
+slean_version::if_ge_4_37! {
+    /// `lean_nat_hash` (lean.h, Lean v4.37): `Literal.natHash`, a boxed number's value, else
+    /// `lean_nat_big_hash`.
+    #[inline(always)]
+    pub unsafe fn lean_nat_hash(a: b_lean_obj_arg) -> u64 {
+        // SAFETY: `a` is a live `Nat` (the caller's contract).
+        unsafe {
+            if lean_is_scalar(a) {
+                lean_unbox(a) as u64
+            } else {
+                crate::nat::lean_nat_big_hash(a)
+            }
+        }
+    }
+}
 #[inline(always)]
 pub fn lean_strict_or(b1: u8, b2: u8) -> u8 {
     (b1 != 0 || b2 != 0) as u8
@@ -1130,7 +1192,7 @@ pub const LEAN_VERSION_MAJOR: usize = slean_version::LEAN_MAJOR;
 pub const LEAN_VERSION_MINOR: usize = slean_version::LEAN_MINOR;
 pub const LEAN_VERSION_PATCH: usize = slean_version::LEAN_PATCH;
 pub const LEAN_VERSION_IS_RELEASE: u8 = 1;
-pub const LEAN_SPECIAL_VERSION_DESC: &str = "";
+pub const LEAN_SPECIAL_VERSION_DESC: &str = slean_version::LEAN_SPECIAL_DESC;
 pub const LEAN_MANUAL_ROOT: &str = slean_version::LEAN_MANUAL_ROOT;
 #[cfg(all(target_arch = "x86_64", target_os = "linux"))]
 pub const LEAN_PLATFORM_TARGET: &str = "x86_64-unknown-linux-gnu";

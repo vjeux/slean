@@ -831,13 +831,26 @@ pub fn random(
         .max_suggestions()
         .to_u64()
         .map_or(usize::MAX, |v| v as usize);
-    // `env.const2ModIdx.keysArray`.
-    let c2m = slean_env::environment::const2_mod_idx(env.clone());
-    let consts: Vec<Name> =
-        lean_containers::hash_map::raw::fold(c2m.as_obj(), Vec::new(), |mut v, k, _| {
-            v.push(Name::cast_ref(k).clone());
-            v
-        });
+    // `env.const2ModIdx.keysArray`; from v4.37 `env.constants.map₁.foldl (fun cs n _ => cs.push n) #[]`
+    // (the imported constants in their tries' order).
+    let consts: Vec<Name> = slean_version::if_else_ge_4_37!({
+        {
+            use lean_types::lean::const_map::ConstMapApi as _;
+            let consts = slean_env::environment::constants(env.clone());
+            lean_containers::const_trie::fold(consts.map1().as_obj(), Vec::new(), |mut v, n, _| {
+                v.push(n.clone());
+                v
+            })
+        }
+    } else {
+        {
+            let c2m = slean_env::environment::const2_mod_idx(env.clone());
+            lean_containers::hash_map::raw::fold(c2m.as_obj(), Vec::new(), |mut v, k, _| {
+                v.push(Name::cast_ref(k).clone());
+                v
+            })
+        }
+    });
     let size = Nat::from_u64(consts.len() as u64);
     let mut suggestions = Vec::new();
     while suggestions.len() < max {

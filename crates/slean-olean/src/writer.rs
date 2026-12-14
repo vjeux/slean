@@ -391,8 +391,12 @@ impl<Id: Copy + Eq + Hash> Compactor<Id> {
         self.buf[off..off + 8].copy_from_slice(&w.to_le_bytes());
     }
 
-    /// Write the next part of the chain (format v2, as `saveModuleDataParts`): align the
-    /// buffer to 64 KiB, reserve the header, compact `root`. Returns the file's bytes.
+    /// Write the next part of the chain as `saveModuleDataParts` does: align the buffer to
+    /// 64 KiB, reserve the header, compact `root`. Format `version` 2 (up to v4.36) puts the
+    /// data right after the header; version 4 (v4.37's `OLEAN_VERSION`) reserves the `data_size`
+    /// slot before it and, after it, the closure and library tables (both empty here) as one
+    /// 8-byte reservation, as v4.37's `lean_compacted_region_save` does. Returns the file's bytes.
+    #[allow(clippy::too_many_arguments)]
     pub fn write_part<G: ObjGraph<Id = Id>>(
         &mut self,
         g: &G,
@@ -400,25 +404,44 @@ impl<Id: Copy + Eq + Hash> Compactor<Id> {
         lean_version: &str,
         githash: &str,
         flags: u8,
+        version: u8,
     ) -> Result<Vec<u8>> {
+        if version != 2 && version != 4 {
+            return Err(corrupt(format!(
+                "format version {version} parts cannot be written"
+            )));
+        }
         let rem = self.buf.len() % PART_ALIGN;
         if rem != 0 {
             self.alloc(PART_ALIGN - rem);
         }
         let file_offset = self.buf.len();
         self.alloc(HEADER_SIZE);
+        if version == 4 {
+            self.alloc(8);
+        }
         self.compact_root(g, root)?;
         self.parts.push(file_offset);
         let header = Header {
-            version: 2,
+            version,
             flags,
             lean_version: lean_version.to_owned(),
             githash: githash.to_owned(),
             base_addr: self.addr(file_offset),
         };
-        let mut out = Vec::with_capacity(self.buf.len() - file_offset);
+        let mut out = Vec::with_capacity(self.buf.len() - file_offset + 16);
         out.extend_from_slice(&header.to_bytes());
-        out.extend_from_slice(&self.buf[file_offset + HEADER_SIZE..]);
+        if version == 2 {
+            out.extend_from_slice(&self.buf[file_offset + HEADER_SIZE..]);
+            return Ok(out);
+        }
+        let data_offset = file_offset + HEADER_SIZE + 8;
+        let data_size = (self.buf.len() - data_offset) as u64;
+        out.extend_from_slice(&data_size.to_le_bytes());
+        out.extend_from_slice(&self.buf[data_offset..]);
+        // `num_closure_offsets` and `num_libs`, both 0.
+        self.alloc(8);
+        out.extend_from_slice(&[0u8; 8]);
         Ok(out)
     }
 }
@@ -504,10 +527,13 @@ pub fn recompact_with(img: &Image, share_mpz: bool) -> Result<Vec<Vec<u8>>> {
     let g = ImageGraph { img };
     let mut out = Vec::new();
     for part in img.parts() {
-        if part.header().version != 2 {
-            return Err(corrupt("only v2 parts can be recompacted"));
+        // Format 2 parts (up to v4.36) and v4.37's format 4 ones; a format 3 part holds closures.
+        let version = part.header().version;
+        if version != 2 && version != 4 {
+            return Err(corrupt("only format 2 and 4 parts can be recompacted"));
         }
-        out.push(c.write_part(&g, child(part.root()), &h.lean_version, &h.githash, h.flags)?);
+        let root = child(part.root());
+        out.push(c.write_part(&g, root, &h.lean_version, &h.githash, h.flags, version)?);
     }
     Ok(out)
 }

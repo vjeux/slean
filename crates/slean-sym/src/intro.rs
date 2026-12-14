@@ -171,6 +171,7 @@ fn update_local_insts(
 
 /// `introCore mvarId max names hygienic` (private): introduces at most `max` leading binders,
 /// named from `names` and then after their binder names.
+#[allow(unreachable_code)]
 pub fn intro_core(
     s: &mut SymM<'_>,
     mvar_id: MVarId,
@@ -178,6 +179,19 @@ pub fn intro_core(
     names: &LArray<Name>,
     hygienic: bool,
 ) -> Res<(Vec<FVarId>, MVarId)> {
+    // spec 036 FR4: v4.37 changed introCore (Lean/Meta/Sym/Intro.lean); it is held there and
+    // intros, introN and Grind's Goal.introN reach the compiled original.
+    slean_version::if_ge_4_37! {
+        use lean_types::ProdApi;
+        let r = intro_core_v437(
+            s,
+            mvar_id,
+            lean_obj::Nat::from_u64(max as u64),
+            names.clone(),
+            hygienic,
+        )?;
+        return Ok((r.fst().iter().cloned().collect(), r.snd().clone()));
+    }
     if max == 0 {
         return Ok((Vec::new(), mvar_id));
     }
@@ -369,4 +383,11 @@ pub fn entry_intros(
     hygienic: bool,
 ) -> Res<IntrosResult> {
     intros(s, mvar_id, &names, hygienic)
+}
+
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `introCore mvarId max names hygienic`: v4.37's compiled original.
+        fn intro_core_v437(m: &mut SymM<'_>, mvar_id0: MVarId, max1: lean_obj::Nat, names2: LArray<Name>, hygienic3: bool) -> core::result::Result<lean_types::Prod<LArray<FVarId>, MVarId>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Sym_Intro_0__Lean_Meta_Sym_introCore"(mvar_id0, max1, names2, hygienic3, m..6);
+    }
 }

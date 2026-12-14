@@ -99,27 +99,51 @@ fn default_term_context() -> TermContext {
     let never = crate::support::closure_fn(1, |_args| Obj::boxed(0));
     // `{}` of a `NameMap` is the empty tree (`Std.DTreeMap.Internal.Impl.leaf`, boxed 1).
     let empty_name_map = || Obj::boxed(1);
-    TermContext::mk(
-        LOption::none(),  // declName?
-        List::nil(),      // macroStack
-        true,             // mayPostpone
-        true,             // errToSorry
-        LOption::none(),  // autoBoundImplicitContext
-        never.into_obj(), // autoBoundImplicitForbidden := fun _ => false
-        empty_name_map(), // sectionVars
-        empty_name_map(), // sectionFVars
-        true,             // implicitLambda
-        true,             // heedElabAsElim
-        false,            // isNoncomputableSection
-        false,            // isMetaSection
-        false,            // ignoreTCFailures
-        false,            // inPattern
-        LOption::none(),  // tacSnap?
-        true,             // saveRecAppSyntax
-        false,            // holesAsSyntheticOpaque
-        true,             // checkDeprecated
-        LArray::new(),    // fixedTermElabs
-    )
+    // v4.37's `Term.Context` has no `checkDeprecated` (the core context carries it).
+    slean_version::if_else_ge_4_37!({
+        TermContext::mk(
+            LOption::none(),  // declName?
+            List::nil(),      // macroStack
+            true,             // mayPostpone
+            true,             // errToSorry
+            LOption::none(),  // autoBoundImplicitContext
+            never.into_obj(), // autoBoundImplicitForbidden := fun _ => false
+            empty_name_map(), // sectionVars
+            empty_name_map(), // sectionFVars
+            true,             // implicitLambda
+            true,             // heedElabAsElim
+            false,            // isNoncomputableSection
+            false,            // isMetaSection
+            false,            // ignoreTCFailures
+            false,            // inPattern
+            LOption::none(),  // tacSnap?
+            true,             // saveRecAppSyntax
+            false,            // holesAsSyntheticOpaque
+            LArray::new(),    // fixedTermElabs
+        )
+    } else {
+        TermContext::mk(
+            LOption::none(),  // declName?
+            List::nil(),      // macroStack
+            true,             // mayPostpone
+            true,             // errToSorry
+            LOption::none(),  // autoBoundImplicitContext
+            never.into_obj(), // autoBoundImplicitForbidden := fun _ => false
+            empty_name_map(), // sectionVars
+            empty_name_map(), // sectionFVars
+            true,             // implicitLambda
+            true,             // heedElabAsElim
+            false,            // isNoncomputableSection
+            false,            // isMetaSection
+            false,            // ignoreTCFailures
+            false,            // inPattern
+            LOption::none(),  // tacSnap?
+            true,             // saveRecAppSyntax
+            false,            // holesAsSyntheticOpaque
+            true,             // checkDeprecated
+            LArray::new(),    // fixedTermElabs
+        )
+    })
 }
 
 /// `maxHeartbeats.get opts * 1000`, the core context's limit (`getMaxHeartbeats`,

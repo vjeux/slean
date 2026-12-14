@@ -484,7 +484,22 @@ pub(crate) fn empty_mctx() -> lean_types::lean::metavar_context::MetavarContext 
     use lean_containers::phash_map::PersistentHashMapExt;
     use lean_types::lean::metavar_context::{MetavarContext, MetavarContextApi};
     let zero = || lean_obj::Nat::from_u64(0);
-    slean_version::if_else_ge_4_36!({
+    // v4.36 alone has the `synthNormMemo` slot; v4.37 dropped it.
+    slean_version::if_else_ge_4_37!({
+        MetavarContext::mk(
+            zero(),
+            zero(),
+            zero(),
+            zero(),
+            PersistentHashMapExt::empty(),
+            PersistentHashMapExt::empty(),
+            PersistentHashMapExt::empty(),
+            PersistentHashMapExt::empty(),
+            PersistentHashMapExt::empty(),
+            PersistentHashMapExt::empty(),
+            PersistentHashMapExt::empty(),
+        )
+    } else { slean_version::if_else_ge_4_36!({
         {
             use lean_types::lean::metavar_context::{SynthNormMemoSlot, SynthNormMemoSlotApi};
             MetavarContext::mk(
@@ -532,7 +547,7 @@ pub(crate) fn empty_mctx() -> lean_types::lean::metavar_context::MetavarContext 
                 PersistentHashMapExt::empty(),
             )
         })
-    })
+    }) })
 }
 
 /// `throwError msg` in `CommandElabM`: `throw (.error (← getRef) (← addMessageContext msg))`, its
@@ -576,9 +591,8 @@ pub(crate) fn command_throw_error<T>(
 /// (Lean/Elab/Term/TermElabM.lean, `structure Context`).
 pub(crate) fn default_term_context() -> lean_types::lean::elab::term::term_elab_m::Context {
     use lean_containers::TreeMapExt as _;
-    use lean_types::lean::elab::term::term_elab_m::{Context as TermContext, ContextApi as _};
     use lean_types::lean_std::data::tree_map::basic::TreeMap;
-    TermContext::mk(
+    lean_types::compat::term_context_mk(
         lean_types::Option::none(),
         lean_types::List::nil(),
         true,

@@ -740,7 +740,9 @@ fn under<R>(d: &mut SimpM<'_>, xs: &[Expr], k: impl FnOnce(&mut SimpM<'_>) -> Re
 
 /// `simpForall'.close xs e`.
 fn close(d: &mut SimpM<'_>, xs: &[Expr], e: &Expr) -> Res<Expr> {
-    if slean_data::vocab::expr::has_loose_bvars(e) {
+    // v4.37 calls `instantiateRevS` unconditionally (it returns a closed term as is), spec 036 FR4.
+    if slean_version::if_else_ge_4_37!({ true } else { slean_data::vocab::expr::has_loose_bvars(e) })
+    {
         instantiate_rev_s(sym(d), e, &LArray::from_vec(xs.to_vec()))
     } else {
         Ok(e.clone())

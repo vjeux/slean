@@ -39,11 +39,11 @@ slean_version::if_lt_4_34! {
 }
 
 fn is_true(e: &Expr) -> bool {
-    lc::expr::is_true(e.clone())
+    slean_meta::imports::expr_is_true(&e)
 }
 
 fn is_false(e: &Expr) -> bool {
-    lc::expr::is_false(e.clone())
+    slean_meta::imports::expr_is_false(&e)
 }
 
 /// `let_expr f@c a₁ … aₙ ← e`: the head constant's universe levels and the arguments.

@@ -87,15 +87,23 @@ fn key_beq(a: &Key, b: &Key) -> bool {
 
 /// `createNodes keys v i`: the chain of `keys[i:]` ending in the node holding `v`.
 fn create_nodes(keys: &LArray<Key>, v: &Obj, i: usize) -> Trie<Obj> {
-    let mut t =
-        lean_types::compat::discr_trie_node(LArray::from_vec(vec![v.clone()]), LArray::new());
-    for j in (i..keys.len()).rev() {
-        t = lean_types::compat::discr_trie_chain(
-            keys.get(j).cloned().unwrap_or_else(|| unreachable!()),
-            t,
-        );
-    }
-    t
+    // v4.37: `.suffix keys i v`, one node for the whole tail. `getMatch` takes the subterm at a
+    // star key of a suffix without computing the subterm's key (`matchesSuffix`), so the trie's
+    // shape decides which keys a lookup computes, as well as what it finds.
+    slean_version::if_else_ge_4_37!({{
+        use lean_types::lean::meta::discr_tree::types::TrieApi as _;
+        Trie::suffix(keys.clone(), lean_obj::Nat::small(i), v.clone())
+    }} else {{
+        let mut t =
+            lean_types::compat::discr_trie_node(LArray::from_vec(vec![v.clone()]), LArray::new());
+        for j in (i..keys.len()).rev() {
+            t = lean_types::compat::discr_trie_chain(
+                keys.get(j).cloned().unwrap_or_else(|| unreachable!()),
+                t,
+            );
+        }
+        t
+    }})
 }
 
 /// `Name.quickLt a b`: lean-containers' `quickCmp` directly (the same function slean-data's
@@ -205,7 +213,16 @@ fn take2(o: Obj) -> (Obj, Obj) {
 /// back), as compiled code reuses the matched constructor's memory (`reset`/`reuse`); a shared one
 /// is copied first (`make_mut`).
 fn insert_aux(beq: Beq<'_>, keys: &LArray<Key>, v: &Obj, i: usize, t: Trie<Obj>) -> Trie<Obj> {
-    use lean_types::compat::{CompatTrieView as TrieView, discr_trie_node, discr_trie_view};
+    use lean_types::compat::{
+        CompatTrieView as TrieView, discr_trie_force, discr_trie_node, discr_trie_view,
+    };
+    // v4.37's lazily merged module roots (`Trie.lazy`) are forced first; an expanded trie is
+    // already a chain or a node and stays as it is.
+    let forced = match discr_trie_force(&t) {
+        std::borrow::Cow::Borrowed(_) => None,
+        std::borrow::Cow::Owned(forced) => Some(forced),
+    };
+    let t = forced.unwrap_or(t);
     let chain_key_matches = match discr_trie_view(&t) {
         TrieView::Chain { key: k, .. } => Some(
             i < keys.len() && {
@@ -473,12 +490,12 @@ pub mod exports {
     /// `Trie.format t` with the values' `ToFormat` dictionary (a one-field class: the
     /// function itself).
     fn trie_format(tofmt: &Obj, t: &Trie<Obj>) -> lean_types::init::data::format::basic::Format {
-        use lean_types::compat::{CompatTrieView as TrieView, discr_trie_view};
+        use lean_types::compat::{CompatTrieView as TrieView, discr_trie_force, discr_trie_view};
         use lean_types::init::data::format::basic::{FlattenBehavior, Format, FormatApi as _};
         let text = |s: &str| Format::text(lean_obj::LString::new(s));
         let group = |f: Format| Format::group(f, FlattenBehavior::AllOrNone);
         let paren = lean_calls::init::data::format::basic::paren;
-        match discr_trie_view(t) {
+        match discr_trie_view(&discr_trie_force(t)) {
             TrieView::Chain { key, child } => group(paren(Format::append(
                 Format::append(
                     Format::append(text("chain "), super::key_format(key)),

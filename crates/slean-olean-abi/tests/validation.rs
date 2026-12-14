@@ -85,7 +85,7 @@ unsafe fn read(
             lean_inc(d);
             *lean_array_cptr(arr).add(i) = d;
         }
-        let r = lean_compacted_region_read(fname, arr, lean_box(0));
+        let r = lean_compacted_region_read(fname, arr);
         lean_dec(fname);
         lean_dec(arr);
         if lean_io_result_is_ok(r) {
@@ -116,7 +116,7 @@ unsafe fn region_of(pair: *mut lean_object) -> *mut lean_object {
 
 unsafe fn free(region: *mut lean_object) {
     unsafe {
-        let r = lean_compacted_region_free(region, lean_box(0));
+        let r = lean_compacted_region_free(region);
         assert!(lean_io_result_is_ok(r));
         lean_dec(r);
     }

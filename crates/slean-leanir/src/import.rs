@@ -132,13 +132,11 @@ fn import_env(setup: &ModuleSetup, mod_name: &Name, opts: &Options) -> IoResult<
         0,
         true,
         false,
-        lean_types::lean::environment::OLeanLevel::from_repr(OLEAN_EXPORTED),
+        lean_types::lean::environment::OLeanLevel::Exported,
         true,
         true,
     )
 }
-
-const OLEAN_EXPORTED: u8 = 0;
 
 pub(crate) fn run(
     setup: ModuleSetup,
@@ -291,7 +289,7 @@ pub(crate) fn core_run<R>(
         ),
     );
     let flags = slean_env::core_m::option_flags_of_options(opts);
-    let ctx = lean_types::compat::core_ctx_mk(
+    let ctx: Context = lean_types::compat::core_ctx_mk(
         cold,
         Nat::from_u64(0),
         lean_types::init::prelude::Syntax::from_obj(Obj::boxed(0)),

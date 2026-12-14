@@ -78,15 +78,30 @@ fn bitvec_value(n: Nat, v: &Nat) -> BitVecValue {
     BitVecValue::mk(n, val)
 }
 
+/// `isSafeBitVecWidth w` (Lean/Util/SafeExponentiation.lean, v4.37): `w < UInt32.size`; v4.36 has
+/// no such guard (spec 036 FR4).
+fn is_safe_bitvec_width(w: &Nat) -> bool {
+    slean_version::if_else_ge_4_37!({ w < &Nat::small(1usize << 32) } else {{
+        let _ = w;
+        true
+    }})
+}
+
 /// `getBitVecValue? e`.
 pub fn get_bitvec_value(e: &Expr) -> Option<BitVecValue> {
     let (head, args) = spine(e);
     if let Some([n, v]) = app_of(&head, &args, BITVEC_OF_NAT.get(), 2) {
         let n = get_nat_value(n)?;
+        if !is_safe_bitvec_width(&n) {
+            return None;
+        }
         return Some(bitvec_value(n, &get_nat_value(v)?));
     }
     if let Some([n, v, _]) = app_of(&head, &args, BITVEC_OF_NAT_LT.get(), 3) {
         let n = get_nat_value(n)?;
+        if !is_safe_bitvec_width(&n) {
+            return None;
+        }
         return Some(bitvec_value(n, &get_nat_value(v)?));
     }
     let [ty, v, _] = app_of(&head, &args, OF_NAT.get(), 3)? else {
@@ -97,6 +112,9 @@ pub fn get_bitvec_value(e: &Expr) -> Option<BitVecValue> {
         unreachable!()
     };
     let n = get_nat_value(n)?;
+    if !is_safe_bitvec_width(&n) {
+        return None;
+    }
     Some(bitvec_value(n, &lit_nat(v)?))
 }
 
@@ -214,9 +232,16 @@ pub fn entry_get_rat_value(e: Expr) -> Obj {
     LOption::from_option(get_rat_value(&e)).into_obj()
 }
 
-pub fn entry_get_bitvec_value(e: Expr) -> Obj {
-    LOption::from_option(get_bitvec_value(&e)).into_obj()
-}
+slean_version::if_else_ge_4_37!({
+    /// v4.37's entry borrows `e` (spec 036 FR4).
+    pub fn entry_get_bitvec_value(e: &Expr) -> Obj {
+        LOption::from_option(get_bitvec_value(e)).into_obj()
+    }
+} else {
+    pub fn entry_get_bitvec_value(e: Expr) -> Obj {
+        LOption::from_option(get_bitvec_value(&e)).into_obj()
+    }
+});
 
 pub fn entry_get_uint8_value(e: Expr) -> Obj {
     boxed(get_nat_value(&e).map(|n| nat_bits(&n, 8) as u8))

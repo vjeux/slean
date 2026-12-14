@@ -109,7 +109,15 @@ pub fn process_input(
         .clone();
     match cmd_state {
         None => {
-            let r = lean_calls::lean::parser::module::parse_header(input_ctx.clone())?;
+            // v4.37 adds `startPos := 0`.
+            let r = slean_version::if_else_ge_4_37!({
+                lean_calls::lean::parser::module::parse_header( // lean-calls: spec 036 FR4 (v4.37 arity)
+                    input_ctx.clone(),
+                    PosRaw::mk(Nat::small(0)),
+                )
+            } else {
+                lean_calls::lean::parser::module::parse_header(input_ctx.clone())
+            })?;
             let (header, parser_state, messages) = (
                 r.fst().clone(),
                 r.snd().fst().clone(),

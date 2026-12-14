@@ -7,7 +7,14 @@
 
 use crate::basic::MetaM;
 use crate::imports::MetaResult;
-use lean_obj::{LString, Nat};
+slean_version::if_ge_4_37! {
+    use lean_calls::lean as lc;
+}
+use lean_obj::LString;
+slean_version::if_lt_4_37! {
+    // Used up to v4.36 only (the ports below are held on v4.37).
+    use lean_obj::Nat;
+}
 use slean_core::rt::views::*;
 
 slean_core::static_name! {
@@ -34,10 +41,13 @@ slean_core::static_name! {
     N_L = "l";
 }
 
+slean_version::if_lt_4_37! {
 fn c0(n: &Name) -> Expr {
     Expr::r#const(n.clone(), List::nil())
 }
+}
 
+slean_version::if_lt_4_37! {
 fn c(n: &Name, us: &[Level]) -> Expr {
     Expr::r#const(
         n.clone(),
@@ -46,15 +56,21 @@ fn c(n: &Name, us: &[Level]) -> Expr {
             .fold(List::nil(), |l, u| List::cons(u.clone(), l)),
     )
 }
+}
 
+slean_version::if_lt_4_37! {
 fn app_n(f: Expr, args: &[Expr]) -> Expr {
     args.iter().fold(f, |f, a| Expr::app(f, a.clone()))
 }
+}
 
+slean_version::if_lt_4_37! {
 fn one() -> Level {
     Level::succ(Level::zero())
 }
+}
 
+slean_version::if_lt_4_37! {
 /// `toExpr (c : Char)`.
 fn char_to_expr(ch: char) -> Expr {
     Expr::app(
@@ -62,7 +78,9 @@ fn char_to_expr(ch: char) -> Expr {
         slean_data::vocab::expr::mk_raw_nat_lit(Nat::small(ch as usize)),
     )
 }
+}
 
+slean_version::if_lt_4_37! {
 /// `toExpr (l : List Char)`.
 fn list_char_to_expr(l: &[char]) -> Expr {
     let ty = c0(N_CHAR.get());
@@ -72,9 +90,18 @@ fn list_char_to_expr(l: &[char]) -> Expr {
         app_n(cons.clone(), &[char_to_expr(ch), acc])
     })
 }
+}
 
 /// `mkStringLitNeProof s₁ s₂`.
 pub fn mk_string_lit_ne_proof(m: &mut MetaM<'_>, s1: &str, s2: &str) -> MetaResult<Expr> {
+    // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
+    slean_version::if_else_ge_4_37!({
+        lc::meta::string_lit_proof::mk_string_lit_ne_proof( // lean-calls: spec 036 FR4 (v4.37 held)
+            m,
+            lean_obj::LString::new(s1),
+            lean_obj::LString::new(s2),
+        )
+    } else {{
     let l1: Vec<char> = s1.chars().collect();
     let l2: Vec<char> = s2.chars().collect();
     let l1e = list_char_to_expr(&l1);
@@ -196,6 +223,7 @@ pub fn mk_string_lit_ne_proof(m: &mut MetaM<'_>, s1: &str, s2: &str) -> MetaResu
             list_ne_proof,
         ],
     ))
+    }})
 }
 
 /// The compiled entries.

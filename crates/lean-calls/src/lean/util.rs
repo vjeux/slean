@@ -4,8 +4,6 @@ pub mod collect_level_params;
 pub mod diff;
 pub mod find_expr;
 pub mod instantiate_level_params;
-pub mod path;
 pub mod pp_ext;
 pub mod profile;
-pub mod profiler;
 pub mod safe_exponentiation;

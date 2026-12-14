@@ -495,6 +495,20 @@ pub(crate) unsafe fn initialize_io() {
     // SAFETY: IO1: once, at runtime initialization, before any reader: registers the handle class
     // and builds the three default streams (made persistent) from the C library's streams.
     unsafe {
+        // v4.37 (io.cpp, spec 036 FR3): each closed standard stream connected to the null device,
+        // so that no descriptor opened later (the event loop's, a file) takes its number and is read,
+        // written and passed to children as that stream
+        if slean_version::LEAN_MINOR >= 37 {
+            for fd in 0..=2 {
+                if libc::fcntl(fd, libc::F_GETFD) == -1 && errno() == libc::EBADF {
+                    // the lowest free descriptor is `fd`, unless another thread opens one meanwhile
+                    let null_fd = libc::open(c"/dev/null".as_ptr(), libc::O_RDWR);
+                    if null_fd > 2 {
+                        libc::close(null_fd);
+                    }
+                }
+            }
+        }
         IO_HANDLE_CLASS =
             lean_register_external_class(Some(io_handle_finalizer), Some(io_handle_foreach));
         STREAM_STDOUT = lean_stream_of_handle(io_wrap_handle(stdout));
@@ -566,7 +580,12 @@ pub unsafe extern "C-unwind" fn lean_io_prim_handle_mk(
         };
         let fp = libc::fdopen(fd, fp_mode.as_ptr());
         if fp.is_null() {
-            io_error_errno(filename)
+            let r = io_error_errno(filename);
+            // v4.37 (spec 036 FR3): the descriptor `fdopen` could not wrap is closed
+            if slean_version::LEAN_MINOR >= 37 {
+                libc::close(fd);
+            }
+            r
         } else {
             lean_io_result_mk_ok(io_wrap_handle(fp))
         }
@@ -870,6 +889,10 @@ pub unsafe extern "C-unwind" fn lean_io_getenv(var: b_lean_obj_arg) -> lean_obj_
         let Some(name) = c_path(var) else {
             return lean_box(0);
         };
+        // v4.37 (spec 036 FR3): a name that cannot be a variable's (empty, or with `=`) has none.
+        if slean_version::LEAN_MINOR >= 37 && !is_env_var_name(core::ffi::CStr::from_ptr(name)) {
+            return lean_box(0);
+        }
         let v = libc::getenv(name);
         if v.is_null() {
             lean_box(0)
@@ -1180,6 +1203,14 @@ pub unsafe extern "C-unwind" fn lean_io_rename(
         if libc::rename(f, t) == 0 {
             return lean_io_result_mk_ok(lean_box(0));
         }
+        rename_error(from, to)
+    }
+}
+
+/// The error of a failed rename of `from` to `to`, from `errno`: about "`from` and/or `to`".
+unsafe fn rename_error(from: b_lean_obj_arg, to: b_lean_obj_arg) -> lean_obj_res {
+    // SAFETY: caller guarantees `from` and `to` are valid borrowed Lean `String` objects.
+    unsafe {
         let e = errno();
         let mut both = lean_string_bytes(from).to_vec();
         both.extend_from_slice(b" and/or ");
@@ -1188,6 +1219,50 @@ pub unsafe extern "C-unwind" fn lean_io_rename(
         let r = lean_io_result_mk_error(lean_decode_io_error(e, out));
         lean_dec(out);
         r
+    }
+}
+
+/// `IO.FS.renameIfNew (old new : @& FilePath) : IO Unit` (`lean_io_rename_if_new`, Lean v4.37's io.cpp):
+/// a rename that fails when `new` exists (`renameat2`'s `RENAME_NOREPLACE`; `renameatx_np`'s
+/// `RENAME_EXCL` on Darwin).
+///
+/// # Safety
+/// `from` and `to` are live strings (borrowed).
+pub unsafe fn rename_if_new(from: b_lean_obj_arg, to: b_lean_obj_arg) -> lean_obj_res {
+    unsafe {
+        let Some(f) = c_path(from) else {
+            return embedded_nul_error(from);
+        };
+        let Some(t) = c_path(to) else {
+            return embedded_nul_error(to);
+        };
+        #[cfg(target_os = "linux")]
+        let ok = libc::syscall(
+            libc::SYS_renameat2,
+            libc::AT_FDCWD,
+            f,
+            libc::AT_FDCWD,
+            t,
+            libc::RENAME_NOREPLACE,
+        ) == 0;
+        #[cfg(target_os = "macos")]
+        let ok = libc::renameatx_np(libc::AT_FDCWD, f, libc::AT_FDCWD, t, libc::RENAME_EXCL) == 0;
+        if ok {
+            return lean_io_result_mk_ok(lean_box(0));
+        }
+        rename_error(from, to)
+    }
+}
+
+slean_version::if_ge_4_37! {
+    /// `IO.FS.renameIfNew` (v4.37): [`rename_if_new`].
+    #[abi]
+    pub unsafe extern "C-unwind" fn lean_io_rename_if_new(
+        from: b_lean_obj_arg,
+        to: b_lean_obj_arg,
+    ) -> lean_obj_res {
+        // SAFETY: Lean's C ABI guarantees `from` and `to` are valid borrowed `String` objects.
+        unsafe { rename_if_new(from, to) }
     }
 }
 
@@ -1240,6 +1315,13 @@ fn temp_template() -> Result<Vec<u8>, c_int> {
     Ok(path)
 }
 
+/// Whether `name` can name an environment variable (io.cpp's `is_env_var_name`, Lean v4.37): not
+/// empty, without `=`.
+pub fn is_env_var_name(name: &core::ffi::CStr) -> bool {
+    let b = name.to_bytes();
+    !b.is_empty() && !b.contains(&b'=')
+}
+
 /// `createTempFile : IO (Handle × FilePath)`
 #[abi]
 pub unsafe extern "C-unwind" fn lean_io_create_tempfile() -> lean_obj_res {
@@ -1258,6 +1340,13 @@ pub unsafe extern "C-unwind" fn lean_io_create_tempfile() -> lean_obj_res {
             return lean_io_result_mk_error(lean_decode_uv_error(-errno(), core::ptr::null_mut()));
         }
         let fp = libc::fdopen(fd, c"r+".as_ptr());
+        // v4.37 (spec 036 FR3): a descriptor `fdopen` cannot wrap is closed, its file removed.
+        if slean_version::LEAN_MINOR >= 37 && fp.is_null() {
+            let e = errno();
+            libc::close(fd);
+            libc::unlink(path.as_ptr() as *const c_char);
+            return lean_io_result_mk_error(lean_decode_io_error(e, core::ptr::null_mut()));
+        }
         let pair = lean_alloc_ctor(0, 2, 0);
         lean_ctor_set(pair, 0, io_wrap_handle(fp));
         lean_ctor_set(
@@ -1530,5 +1619,181 @@ mod app_path_tests {
         assert_eq!(name("/toolchain/bin/lean"), None);
         assert_eq!(name("slean"), None);
         assert_eq!(name("/toolchain/bin/lake-wrapper"), None);
+    }
+}
+
+/// `IO.Runtime.deepCopy`'s copy of `o` (`lean_runtime_deep_copy`, Lean v4.37's io.cpp): a fresh
+/// single-threaded graph equal to `o`'s, sharing inside it preserved, an array's capacity its size.
+/// A closure keeps its code, an evaluated thunk or a finished task (or a resolved promise's) is
+/// copied with its value; an external object, a reference, an unevaluated thunk or an unfinished
+/// task is an error (the partial copy, a valid graph, is released).
+///
+/// # Safety
+/// `o` is a live object (borrowed).
+pub unsafe fn deep_copy(o: b_lean_obj_arg) -> lean_obj_res {
+    // SAFETY: every slot written is a field, element, argument or value cell of an object made
+    // here (held by `root`'s graph), filled with `lean_box(0)` until its copy is stored; the sources
+    // are live, borrowed through `o`'s graph; a task's or thunk's value is read once it is set.
+    unsafe {
+        let mut root: *mut lean_object = lean_box(0);
+        let mut copies: std::collections::HashMap<*mut lean_object, *mut lean_object> =
+            Default::default();
+        let mut todo: Vec<(*mut lean_object, *mut *mut lean_object)> = vec![(o, &raw mut root)];
+        // A copy of a finished task whose value is scheduled; null when it has not finished.
+        let copy_finished_task = |src: *mut lean_task_object,
+                                  todo: &mut Vec<(*mut lean_object, *mut *mut lean_object)>|
+         -> *mut lean_object {
+            let v = (*src).m_value.load(core::sync::atomic::Ordering::Acquire);
+            if v.is_null() {
+                return core::ptr::null_mut();
+            }
+            let t = crate::task::lean_task_pure(lean_box(0));
+            todo.push((v, (*lean_to_task(t)).m_value.as_ptr()));
+            t
+        };
+        let fail = |root: *mut lean_object, msg: &str| -> lean_obj_res {
+            lean_dec(root);
+            io_result_mk_error_str(msg)
+        };
+        while let Some((src, slot)) = todo.pop() {
+            if lean_is_scalar(src) {
+                *slot = src;
+                continue;
+            }
+            if let Some(&c) = copies.get(&src) {
+                lean_inc(c);
+                *slot = c;
+                continue;
+            }
+            let tag = lean_ptr_tag(src);
+            let new_o = if tag <= LeanMaxCtorTag {
+                let sz = crate::object::lean_object_byte_size(src);
+                let num_objs = lean_ctor_num_objs(src) as usize;
+                let n = lean_alloc_ctor_memory(sz as u32);
+                lean_set_st_header(n, tag as u32, num_objs as u32);
+                let off = core::mem::size_of::<lean_ctor_object>() + num_objs * 8;
+                core::ptr::copy_nonoverlapping(
+                    (src as *const u8).add(off),
+                    (n as *mut u8).add(off),
+                    sz - off,
+                );
+                let (src_objs, new_objs) = (lean_ctor_obj_cptr(src), lean_ctor_obj_cptr(n));
+                for i in 0..num_objs {
+                    *new_objs.add(i) = lean_box(0);
+                    todo.push((*src_objs.add(i), new_objs.add(i)));
+                }
+                n
+            } else {
+                match tag {
+                    LeanArray => {
+                        let sz = lean_array_size(src);
+                        let n = lean_alloc_array(sz, sz);
+                        let (s, d) = (lean_array_cptr(src), lean_array_cptr(n));
+                        for i in 0..sz {
+                            *d.add(i) = lean_box(0);
+                            todo.push((*s.add(i), d.add(i)));
+                        }
+                        n
+                    }
+                    LeanScalarArray => {
+                        let sz = lean_sarray_size(src);
+                        let elem = lean_sarray_elem_size(src);
+                        let n = lean_alloc_sarray(elem, sz, sz);
+                        core::ptr::copy_nonoverlapping(
+                            lean_sarray_cptr(src),
+                            lean_sarray_cptr(n),
+                            elem as usize * sz,
+                        );
+                        n
+                    }
+                    LeanString => {
+                        let sz = lean_string_size(src);
+                        let n = lean_alloc_string(sz, sz, lean_string_len(src));
+                        core::ptr::copy_nonoverlapping(
+                            lean_string_cstr(src),
+                            lean_string_cstr(n) as *mut u8,
+                            sz,
+                        );
+                        n
+                    }
+                    LeanMPZ => crate::nat::alloc_mpz(&crate::nat::mpz_value(src)),
+                    LeanClosure => {
+                        let num_fixed = lean_closure_num_fixed(src) as usize;
+                        // the code is shared; only the captured values are copied
+                        let n = lean_alloc_closure(
+                            lean_closure_fun(src),
+                            lean_closure_arity(src),
+                            num_fixed as u32,
+                        );
+                        let (s, d) = (lean_closure_arg_cptr(src), lean_closure_arg_cptr(n));
+                        for i in 0..num_fixed {
+                            *d.add(i) = lean_box(0);
+                            todo.push((*s.add(i), d.add(i)));
+                        }
+                        n
+                    }
+                    LeanExternal => return fail(root, "external objects cannot be copied"),
+                    LeanThunk => {
+                        let v = (*lean_to_thunk(src))
+                            .m_value
+                            .load(core::sync::atomic::Ordering::Acquire);
+                        if v.is_null() {
+                            return fail(root, "only evaluated Thunks can be copied");
+                        }
+                        let n = lean_thunk_pure(lean_box(0));
+                        todo.push((v, (*lean_to_thunk(n)).m_value.as_ptr()));
+                        n
+                    }
+                    LeanTask => {
+                        let n = copy_finished_task(lean_to_task(src), &mut todo);
+                        if n.is_null() {
+                            return fail(root, "only finished Tasks can be copied");
+                        }
+                        n
+                    }
+                    LeanPromise => {
+                        // The task is copied at once: a promise cannot hold a `lean_box(0)` hole
+                        // (freeing it would crash), and it may be shared in the graph.
+                        let src_t = (*lean_to_promise(src)).m_result as *mut lean_object;
+                        let new_t = match copies.get(&src_t) {
+                            Some(&t) => {
+                                lean_inc(t);
+                                t
+                            }
+                            None => {
+                                let t = copy_finished_task(lean_to_task(src_t), &mut todo);
+                                if t.is_null() {
+                                    return fail(root, "only resolved Promises can be copied");
+                                }
+                                copies.insert(src_t, t);
+                                t
+                            }
+                        };
+                        let n =
+                            crate::alloc::alloc_small(core::mem::size_of::<lean_promise_object>());
+                        lean_set_st_header(n, LeanPromise as u32, 0);
+                        (*lean_to_promise(n)).m_result = lean_to_task(new_t);
+                        n
+                    }
+                    LeanRef => return fail(root, "Refs cannot be copied"),
+                    _ => crate::object::internal_panic(b"unreachable code has been reached"),
+                }
+            };
+            copies.insert(src, new_o);
+            *slot = new_o;
+        }
+        lean_io_result_mk_ok(root)
+    }
+}
+
+slean_version::if_ge_4_37! {
+    /// `IO.Runtime.deepCopy` (v4.37): [`deep_copy`].
+    ///
+    /// # Safety
+    /// `o` is a live object (borrowed).
+    #[abi]
+    pub unsafe extern "C-unwind" fn lean_runtime_deep_copy(o: b_lean_obj_arg) -> lean_obj_res {
+        // SAFETY: `o` is a live borrowed object per the C ABI contract.
+        unsafe { deep_copy(o) }
     }
 }

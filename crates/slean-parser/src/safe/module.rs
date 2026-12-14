@@ -13,7 +13,7 @@ use lean_types::init::prelude::{
 };
 use lean_types::lean::data::trie::Trie;
 use lean_types::lean::message::{BaseMessage, BaseMessageApi, MessageLog, MessageSeverity};
-use lean_types::lean::parser::module::{ModuleParserState, ModuleParserStateApi};
+use lean_types::lean::parser::module::ModuleParserState;
 use lean_types::lean::parser::types::*;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
@@ -94,8 +94,14 @@ pub fn mk_error_message(
 }
 
 /// `setStartOfFileLeading stx`: the leading whitespace of the head token extended to the start of
-/// the file, and whether there was such a token.
+/// the file, and whether there was such a token (v4.37's `setLeadingStart stx 0`).
 pub fn set_start_of_file_leading(stx: Syntax) -> (Syntax, bool) {
+    set_leading_start(stx, pos(0))
+}
+
+/// `setLeadingStart stx startPos` (v4.37): the leading whitespace of the head token extended back
+/// to `startPos`, and whether there was such a token.
+pub fn set_leading_start(stx: Syntax, start_pos: PosRaw) -> (Syntax, bool) {
     let Some(info) = lean_calls::init::prelude::get_head_info_q(&stx)
         .get()
         .cloned()
@@ -111,7 +117,7 @@ pub fn set_start_of_file_leading(stx: Syntax) -> (Syntax, bool) {
     else {
         return (stx, false);
     };
-    let leading = leading.clone().with_start_pos(pos(0));
+    let leading = leading.clone().with_start_pos(start_pos);
     let info = SourceInfo::original(leading, p.clone(), trailing.clone(), end_pos.clone());
     (lean_calls::init::meta::defs::set_head_info(stx, info), true)
 }
@@ -247,12 +253,17 @@ pub fn parse_command(
             }
         }
     }
-    let stx = if mps.has_leading() {
-        set_start_of_file_leading(stx).0
-    } else {
-        stx
+    // An empty header leaves the first token's leading whitespace to the first command (v4.37:
+    // anchored at `leadingStartPos?`; up to v4.36 at the start of the file, `hasLeading`).
+    let stx = match lean_types::compat::module_parser_state_leading_start(mps) {
+        Some(start) => set_leading_start(stx, start).0,
+        None => stx,
     };
-    (stx, ModuleParserState::mk(p, recovering, false), messages)
+    (
+        stx,
+        lean_types::compat::module_parser_state_mk(p, recovering, None),
+        messages,
+    )
 }
 
 /// The kind name of a module node, for callers outside.
@@ -384,7 +395,14 @@ pub fn parse_header(
         }
     }
     let (stx, is_leading_set) = set_start_of_file_leading(stx);
-    let mps = ModuleParserState::mk(s.pos().clone(), has_error(&s), !is_leading_set);
+    // `leadingStartPos? := if isLeadingSet then none else some 0` (v4.37; `hasLeading :=
+    // !isLeadingSet` up to v4.36). v4.37's `parseHeader` also takes a `startPos`, here its default
+    // 0: its port is held there, the compiled original serving Lean's callers.
+    let mps = lean_types::compat::module_parser_state_mk(
+        s.pos().clone(),
+        has_error(&s),
+        (!is_leading_set).then(|| pos(0)),
+    );
     Ok(Prod::new(stx, Prod::new(mps, messages)))
 }
 

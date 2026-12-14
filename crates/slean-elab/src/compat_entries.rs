@@ -38,8 +38,10 @@ slean_version::if_lt_4_36! {
         crate::builtin_command::elab_choice(m, stx.clone())
     }
 
+    slean_version::if_lt_4_37! {
     pub fn elab_deprecated_syntax(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
         crate::builtin_command::elab_deprecated_syntax(m, stx.clone())
+    }
     }
 
     pub fn run_linters_async(

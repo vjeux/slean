@@ -118,6 +118,24 @@ fn to_expr_prime(m: &mut SimpM<'_>, n: &Nat, a: &BitVec) -> R<Expr> {
     }
 }
 
+slean_version::if_ge_4_37! {
+    /// `BitVec.clzFast x`, the compiled `BitVec.clz` of v4.37 (`clz` is noncomputable there and
+    /// `@[csimp] clz_eq_clzFast` replaces it, Init/Data/BitVec/Basic.lean): `w` on zero, else
+    /// `w - (x.toNat.log2 + 1)`, where `x.toNat.log2 + 1` is the bit length of `x.toNat`.
+    fn clz_fast(w: &Nat, x: &BitVec) -> BitVec {
+        let v: Nat = lean_obj::Value::from_obj(lean_obj::Value::as_obj(x).clone());
+        let bits = match v.limbs() {
+            Some(l) => {
+                let top = *l.last().expect("a big number has limbs");
+                64 * (l.len() as u64 - 1) + u64::from(64 - top.leading_zeros())
+            }
+            None => u64::from(64 - v.to_u64().expect("a small number").leading_zeros()),
+        };
+        let r = if bits == 0 { w.clone() } else { w.sub(&Nat::from_u64(bits)) };
+        lean_obj::Value::from_obj(lean_obj::Value::into_obj(r))
+    }
+}
+
 fn reduce_unary(
     m: &mut SimpM<'_>,
     e: &Expr,
@@ -501,7 +519,13 @@ pub mod exports {
         sets = "simp seval"
     )]
     pub fn reduce_clz(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
-        reduce_unary(m, e, N_CLZ.get(), 2, bv::clz)
+        reduce_unary(
+            m,
+            e,
+            N_CLZ.get(),
+            2,
+            slean_version::if_else_ge_4_37!({ super::clz_fast } else { bv::clz }),
+        )
     }
     #[lean_obj::builtin_dsimproc(
         decl = "BitVec.reduceCpop",
@@ -518,7 +542,12 @@ pub mod exports {
         keys = "c:GetElem.getElem:8 c:BitVec:1 * * * * * * * *",
         sets = "simp seval"
     )]
-    pub fn reduce_get_elem(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
+    pub fn reduce_get_elem(
+        m: &mut SimpM<'_>,
+        e: impl std::borrow::Borrow<Expr>,
+    ) -> R<TransformStep> {
+        // `e` is borrowed by v4.37's compiled signature and owned before.
+        let e: &Expr = e.borrow();
         // `let_expr getElem _coll _idx _elem _valid _inst v i _h := e`.
         let Some(args) = match_expr(&e, N_GET_ELEM.get(), 8) else {
             return Ok(dcontinue());

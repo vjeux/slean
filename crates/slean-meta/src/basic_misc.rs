@@ -515,8 +515,7 @@ pub fn pp_context_run_core_m(
         || lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty();
     let recorded_deps = slean_version::if_else_ge_4_36!({
         {
-            use lean_types::lean::core_m::{RecordedDeps, RecordedDepsApi as _};
-            RecordedDeps::mk(
+            lean_types::compat::recorded_deps_mk(
                 lean_obj::LArray::new(),
                 slean_data::lean_globals::lean::data::options::EMPTY.get().clone(),
                 lean_obj::LArray::new(),

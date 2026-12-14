@@ -210,12 +210,16 @@ pub fn process_ctor(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
 
 /// `collect.processId stx`: an identifier is a constructor-like constant or a pattern variable.
 pub fn process_id(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
-    let f = slean_elab::term::term_elab_m::resolve_id_q(
-        m.inner_mut(),
-        stx.clone(),
-        LString::new("pattern"),
-        false,
-    )?;
+    // v4.37 resolves under `withoutCheckDeprecated` (deprecated constructors are reported when the
+    // pattern is elaborated; variables are not uses).
+    let resolve = |m: &mut lean_types::monad::TermM<'_>| {
+        slean_elab::term::term_elab_m::resolve_id_q(m, stx.clone(), LString::new("pattern"), false)
+    };
+    let f = slean_version::if_else_ge_4_37!({
+        slean_elab::term::term_elab_m::without_check_deprecated(m.inner_mut(), resolve)
+    } else {
+        resolve(m.inner_mut())
+    })?;
     let Some(f) = f.get().cloned() else {
         return process_var(m, stx);
     };
@@ -332,12 +336,16 @@ pub fn process_ctor_app_core(
         );
         return throw_error(m, msg);
     };
-    let r = slean_elab::term::term_elab_m::resolve_id_q(
-        m.inner_mut(),
-        f_id.clone(),
-        LString::new("pattern"),
-        true,
-    )?;
+    // v4.37 resolves under `withoutCheckDeprecated` (deprecated constructors are reported when the
+    // pattern is elaborated).
+    let resolve = |m: &mut lean_types::monad::TermM<'_>| {
+        slean_elab::term::term_elab_m::resolve_id_q(m, f_id.clone(), LString::new("pattern"), true)
+    };
+    let r = slean_version::if_else_ge_4_37!({
+        slean_elab::term::term_elab_m::without_check_deprecated(m.inner_mut(), resolve)
+    } else {
+        resolve(m.inner_mut())
+    })?;
     let f_name = match r.get().map(|e| e.view()) {
         Some(ExprView::Const { decl_name, .. }) => decl_name.clone(),
         _ => return throw_ctor_expected_t(m, LOption::some(f_id)),
@@ -1040,6 +1048,14 @@ pub fn finalize(m: &mut M<'_>, ctx: Context) -> R<Syntax> {
     Ok(r.raw().clone())
 }
 
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `CollectPatternVars.throwCtorExpected ident` (private; `α` erased to a box): v4.37's
+        /// compiled original (its port is held there).
+        fn throw_ctor_expected_v437(m: &mut CollectPatternVarsM<'_>, alpha0: lean_obj::Obj, ident1: LOption<Syntax>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_PatternVar_0__Lean_Elab_Term_CollectPatternVars_throwCtorExpected"(alpha0, ident1, m..7);
+    }
+}
+
 /// `throwCtorExpected ident`: the pattern head is neither a constructor nor a `[match_pattern]`
 /// constant; with an identifier, the public constructors and `[match_pattern]` constants it is a
 /// suffix of are suggested.
@@ -1048,6 +1064,14 @@ pub fn throw_ctor_expected(m: &mut M<'_>, ident: LOption<Syntax>) -> R<lean_obj:
 }
 
 pub(crate) fn throw_ctor_expected_t<T>(m: &mut M<'_>, ident: LOption<Syntax>) -> R<T> {
+    // v4.37's `Environment.constants` is a `ConstMap`, whose imported constants (prefix tries)
+    // the ports only look up: held there, Lean's compiled `throwCtorExpected` reports.
+    slean_version::if_else_ge_4_37!({
+        match throw_ctor_expected_v437(m, lean_obj::Obj::boxed(0), ident) {
+            Err(e) => Err(e),
+            Ok(_) => unreachable!("throwCtorExpected throws"),
+        }
+    } else {{
     use lean_containers::hash_map::HashMapExt;
     use lean_containers::phash_map::PersistentHashMapExt;
     use lean_types::init::data::format::basic::{Format, FormatApi};
@@ -1143,6 +1167,7 @@ pub(crate) fn throw_ctor_expected_t<T>(m: &mut M<'_>, ident: LOption<Syntax>) ->
         false,
     )?;
     throw_error(m, cat(message(), hint))
+    }})
 }
 
 /// `throwInvalidPattern`.

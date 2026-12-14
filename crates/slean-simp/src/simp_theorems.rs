@@ -13,7 +13,11 @@ use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
 use lean_types::lean::message::MessageData;
 use lean_types::lean::meta::basic::ConfigWithKey;
-use lean_types::lean::meta::discr_tree::types::{DiscrTree, Key, KeyView};
+use lean_types::lean::meta::discr_tree::types::{Key, KeyView};
+slean_version::if_lt_4_37! {
+    // `addSimpTheorem`'s (held on v4.37).
+    use lean_types::lean::meta::discr_tree::types::DiscrTree;
+}
 use lean_types::lean::meta::tactic::simp::simp_theorems::{
     Origin, OriginView, SimpEntry, SimpEntryView, SimpTheorem, SimpTheoremApi, SimpTheorems,
 };
@@ -1148,8 +1152,32 @@ pub fn mk_simp_entry_of_decl_to_unfold(m: &mut MetaM<'_>, decl_name: &Name) -> R
 // ---------------------------------------------------------------------------------------------
 // SimpTheorems
 
+slean_version::if_lt_4_37! {
 fn lemma_names(d: &SimpTheorems) -> &PersistentHashSet<Origin> {
     PersistentHashSet::cast_ref(d.lemma_names())
+}
+}
+
+// v4.37 keeps the theorem names in a `SimpLemmaNames` (a `DeclKeyedMap Origin Unit`): its compiled
+// operations, which `eraseCore` and `isLemma` (unchanged in source) call there.
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `Lean.Meta.SimpLemmaNames.contains s o`.
+        fn lemma_names_contains_v437(s0: &lean_types::lean::meta::tactic::simp::simp_theorems::SimpLemmaNames, o1: &Origin) -> bool = "l_Lean_Meta_SimpLemmaNames_contains";
+        /// `Lean.Meta.SimpLemmaNames.erase s o`.
+        fn lemma_names_erase_v437(s0: lean_types::lean::meta::tactic::simp::simp_theorems::SimpLemmaNames, o1: Origin) -> lean_types::lean::meta::tactic::simp::simp_theorems::SimpLemmaNames = "l_Lean_Meta_SimpLemmaNames_erase";
+        /// `Lean.Meta.SimpTheorems.addSimpTheorem d e`: v4.37's compiled original (held there).
+        fn add_simp_theorem_v437(d0: SimpTheorems, e1: SimpTheorem) -> SimpTheorems = "l_Lean_Meta_SimpTheorems_addSimpTheorem";
+    }
+}
+
+/// `d.lemmaNames.contains o`.
+fn lemma_names_contains(d: &SimpTheorems, o: &Origin) -> bool {
+    slean_version::if_else_ge_4_37!({
+        lemma_names_contains_v437(d.lemma_names(), o)
+    } else {
+        lemma_names(d).contains(o)
+    })
 }
 fn to_unfold(d: &SimpTheorems) -> &PersistentHashSet<Name> {
     PersistentHashSet::cast_ref(d.to_unfold())
@@ -1169,9 +1197,11 @@ fn placeholder() -> &'static SimpTheorems {
 // Moving a field out of `d` before updating it: an exclusive `d` then hands over an exclusive
 // field, and the persistent structure is updated in place, as the compiled `{ d with f := … }`
 // is (a clone left in `d` makes every update copy its path; +2 G importing Mathlib's simp sets).
+slean_version::if_lt_4_37! {
 fn take_lemma_names(d: SimpTheorems) -> (SimpTheorems, PersistentHashSet<Origin>) {
     let v = lemma_names(&d).clone();
     (d.with_lemma_names(placeholder().lemma_names().clone()), v)
+}
 }
 fn take_to_unfold(d: SimpTheorems) -> (SimpTheorems, PersistentHashSet<Name>) {
     let v = to_unfold(&d).clone();
@@ -1188,6 +1218,7 @@ fn take_to_unfold_thms(d: SimpTheorems) -> (SimpTheorems, PersistentHashMap<Name
         v,
     )
 }
+slean_version::if_lt_4_37! {
 fn take_post(d: SimpTheorems) -> (SimpTheorems, DiscrTree<SimpTheorem>) {
     let v = d.post().clone();
     (d.with_post(placeholder().post().clone()), v)
@@ -1196,16 +1227,21 @@ fn take_pre(d: SimpTheorems) -> (SimpTheorems, DiscrTree<SimpTheorem>) {
     let v = d.pre().clone();
     (d.with_pre(placeholder().pre().clone()), v)
 }
+}
 
 /// `SimpTheorems.eraseCore d thmId`.
 pub fn erase_core(d: SimpTheorems, thm_id: &Origin) -> SimpTheorems {
     let (d, erased2) = take_erased(d);
     let erased2 = erased2.insert(thm_id.clone());
-    let (d, names2) = take_lemma_names(d);
-    let names2 = names2.erase(thm_id);
-    let d = d
-        .with_erased(erased2.into_obj())
-        .with_lemma_names(names2.into_obj());
+    let d = slean_version::if_else_ge_4_37!({{
+        let names2 = lemma_names_erase_v437(d.lemma_names().clone(), thm_id.clone());
+        d.with_erased(erased2.into_obj()).with_lemma_names(names2)
+    }} else {{
+        let (d, names2) = take_lemma_names(d);
+        let names2 = names2.erase(thm_id);
+        d.with_erased(erased2.into_obj())
+            .with_lemma_names(names2.into_obj())
+    }});
     if let OriginView::Decl { decl_name, .. } = thm_id.view() {
         let (d, tu) = take_to_unfold(d);
         let tu = tu.erase(decl_name);
@@ -1221,19 +1257,23 @@ pub fn erase_core(d: SimpTheorems, thm_id: &Origin) -> SimpTheorems {
     }
 }
 
+slean_version::if_lt_4_37! {
 fn erase_if_exists(d: SimpTheorems, thm_id: &Origin) -> SimpTheorems {
-    if lemma_names(&d).contains(thm_id) {
+    if lemma_names_contains(&d, thm_id) {
         erase_core(d, thm_id)
     } else {
         d
     }
 }
+}
 
+slean_version::if_lt_4_37! {
 fn erase_fwd_if_bwd(d: SimpTheorems, e: &SimpTheorem) -> SimpTheorems {
     match origin_converse(e.origin()) {
         Some(o) => erase_if_exists(d, &o),
         None => d,
     }
+}
 }
 
 /// `SimpTheorems.unerase d thmId`.
@@ -1243,6 +1283,7 @@ pub fn unerase(d: SimpTheorems, thm_id: &Origin) -> SimpTheorems {
     d.with_erased(e.into_obj())
 }
 
+slean_version::if_lt_4_37! {
 fn insert_key_value(
     t: DiscrTree<SimpTheorem>,
     keys: &LArray<Key>,
@@ -1259,9 +1300,14 @@ fn insert_key_value(
     );
     lean_obj::Value::from_obj(t.into_obj())
 }
+}
 
 /// `SimpTheorems.addSimpTheorem d e`.
 pub fn add_simp_theorem(d: SimpTheorems, e: &SimpTheorem) -> SimpTheorems {
+    // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
+    slean_version::if_else_ge_4_37!({
+        add_simp_theorem_v437(d, e.clone())
+    } else {{
     let d = erase_fwd_if_bwd(d, e);
     let (d, names) = take_lemma_names(d);
     let names = names.insert(e.origin().clone());
@@ -1274,6 +1320,7 @@ pub fn add_simp_theorem(d: SimpTheorems, e: &SimpTheorem) -> SimpTheorems {
         let pre = insert_key_value(pre, e.keys(), e.clone());
         d.with_pre(pre).with_lemma_names(names.into_obj())
     }
+    }})
 }
 
 /// `SimpTheorems.addDeclToUnfoldCore d declName`.
@@ -1303,7 +1350,7 @@ pub fn is_let_decl_to_unfold(d: &SimpTheorems, fvar_id: &lean_types::lean::expr:
 
 /// `SimpTheorems.isLemma d thmId`.
 pub fn is_lemma(d: &SimpTheorems, thm_id: &Origin) -> bool {
-    lemma_names(d).contains(thm_id)
+    lemma_names_contains(d, thm_id)
 }
 
 /// `SimpTheorems.registerDeclToUnfoldThms d declName eqThms`.
@@ -1345,6 +1392,7 @@ pub fn erase(m: &mut MetaM<'_>, d: SimpTheorems, thm_id: &Origin) -> R<SimpTheor
     Ok(d)
 }
 
+slean_version::if_lt_4_37! {
 /// `SimpTheorems.erase d thmId` at `AttrM` (`CoreM`, as `mkSimpAttr`'s erase runs it): as
 /// [`erase`], the warning logged through CoreM's `logWarning`.
 pub(crate) fn erase_attr_m(
@@ -1391,6 +1439,7 @@ pub(crate) fn erase_attr_m(
         .call(core, vec![])
         .map_err(lean_obj::Value::from_obj)?;
     Ok(d)
+}
 }
 
 /// `SimpTheorems.addSimpEntry d e`.
@@ -1633,15 +1682,18 @@ pub mod exports {
         (SimpTheorem::cast_ref(a).proof() == SimpTheorem::cast_ref(b).proof()) as u8
     }
 
-    lean_obj::import! {
-        // mkSimpExt's descriptor functions: SimpTheorems.addSimpEntry and the two lambdas below
-        // (Rust exports once switched on).
-        pap fn add_simp_entry_pap() -> lean_obj::closure::Closure =
-            "l_Lean_Meta_SimpTheorems_addSimpEntry" / 2;
-        pap fn export_entry_pap() -> lean_obj::closure::Closure =
-            "l_Lean_Meta_mkSimpExt___lam__0___boxed" / 2;
-        pap fn finalize_import_pap() -> lean_obj::closure::Closure =
-            "l_Lean_Meta_mkSimpExt___lam__1___boxed" / 1;
+    // Up to v4.36: v4.37 changed mkSimpExt (held there), whose lambdas these paps name.
+    slean_version::if_lt_4_37! {
+        lean_obj::import! {
+            // mkSimpExt's descriptor functions: SimpTheorems.addSimpEntry and the two lambdas below
+            // (Rust exports once switched on).
+            pap fn add_simp_entry_pap() -> lean_obj::closure::Closure =
+                "l_Lean_Meta_SimpTheorems_addSimpEntry" / 2;
+            pap fn export_entry_pap() -> lean_obj::closure::Closure =
+                "l_Lean_Meta_mkSimpExt___lam__0___boxed" / 2;
+            pap fn finalize_import_pap() -> lean_obj::closure::Closure =
+                "l_Lean_Meta_mkSimpExt___lam__1___boxed" / 1;
+        }
     }
 
     /// `mkSimpExt`'s `exportEntry? := fun _ e => …` (`_lam_0`): an entry about a private
@@ -1685,6 +1737,10 @@ pub mod exports {
     pub fn mk_simp_ext(
         name: Name,
     ) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+        // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
+        slean_version::if_else_ge_4_37!({
+            lc::meta::tactic::simp::simp_theorems::mk_simp_ext(name) // lean-calls: spec 036 FR4 (v4.37 held)
+        } else {{
         use lean_obj::Value as _;
 
         let initial: SimpTheorems =
@@ -1704,6 +1760,7 @@ pub mod exports {
         slean_env::scoped_env_extension::register_simple_scoped_env_extension(
             ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(descr)),
         )
+        }})
     }
 
     /// `ppOrigin o` at a monad `m` (its `Monad` dictionary): `pure` of the message.

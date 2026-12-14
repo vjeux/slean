@@ -371,6 +371,7 @@ pub fn scoped_ext_add<A: lean_obj::Value, B: lean_obj::Value, S: lean_obj::Value
     }
 }
 
+slean_version::if_lt_4_37! {
 /// `instanceExtension.add entry attrKind` in `MetaM` (`modifyEnv` resets the caches).
 fn instance_ext_add(
     m: &mut MetaM<'_>,
@@ -389,6 +390,7 @@ fn instance_ext_add(
     );
     scoped_ext_add(m, ext, entry, attr_kind)
 }
+}
 
 slean_core::static_name! {
     O_WARN_CLASS_DEF_REDUCIBILITY = "warn.classDefReducibility";
@@ -401,6 +403,10 @@ pub fn add_instance(
     attr_kind: u8,
     prio: &Nat,
 ) -> MetaResult<()> {
+    // v4.37 logs each class's instance changes (`Instances.classChanges`): held there.
+    slean_version::if_else_ge_4_37!({
+        lean_calls::lean::meta::instances::add_instance(m, decl_name.clone(), attr_kind, prio.clone()).map(|_| ()) // lean-calls: spec 036 FR4 (v4.37 held)
+    } else {{
     use lean_types::lean::declaration::ConstantInfoView;
     use lean_types::lean::meta::instances::{InstanceEntry, InstanceEntryApi as _};
     // `mkConstWithLevelParams declName`, then `getConstInfo declName`.
@@ -459,6 +465,7 @@ pub fn add_instance(
     );
     instance_ext_add(m, entry, attr_kind);
     Ok(())
+    }})
 }
 
 /// `registerInstance declName attrKind prio`.
@@ -485,10 +492,12 @@ pub fn register_instance(
 // ---------------------------------------------------------------------------------------------
 // The instance table's accessors
 
+use lean_types::lean::meta::instances::{InstanceEntry as Entry, Instances};
+
+slean_version::if_lt_4_37! {
 use lean_containers::{PersistentHashMapExt as _, PersistentHashSetExt as _};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
-use lean_types::lean::meta::instances::{InstanceEntry as Entry, Instances};
 
 pub(crate) fn instance_names(d: &Instances) -> PersistentHashMap<Name, Entry> {
     lean_obj::Value::from_obj(d.instance_names().clone())
@@ -496,6 +505,17 @@ pub(crate) fn instance_names(d: &Instances) -> PersistentHashMap<Name, Entry> {
 
 fn erased_set(d: &Instances) -> PersistentHashSet<Name> {
     lean_obj::Value::from_obj(d.erased().clone())
+}
+}
+
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `Lean.Meta.addInstanceEntry d e`: v4.37's compiled original (its port is held there).
+        fn add_instance_entry_v437(d0: Instances, e1: Entry) -> Instances = "l_Lean_Meta_addInstanceEntry";
+        /// `Lean.Meta.Instances.eraseCore d declName`: v4.37's compiled original (its port is held
+        /// there).
+        fn instances_erase_core_v437(d0: Instances, decl_name1: Name) -> Instances = "l_Lean_Meta_Instances_eraseCore";
+    }
 }
 
 /// `instanceExtension.getState (genRecorded := true) env`: the read is recorded by the caller's
@@ -525,6 +545,10 @@ pub fn instances_state(env: &lean_types::lean::environment::LeanEnvironment) -> 
 /// `d` is copied first, one level). Cloning a field out instead leaves it shared, and every
 /// insertion then copies the root map and the path below it.
 pub fn add_instance_entry(d: Instances, e: Entry) -> Instances {
+    // v4.37 logs the change into `classChanges` and keeps the names in a `DeclKeyedMap`.
+    slean_version::if_else_ge_4_37!({
+        add_instance_entry_v437(d, e)
+    } else {{
     let mut o = d.into_obj();
     {
         let mut c = o
@@ -552,14 +576,19 @@ pub fn add_instance_entry(d: Instances, e: Entry) -> Instances {
         }
     }
     Instances::from_obj(o)
+    }})
 }
 
 /// `Instances.eraseCore d declName`.
 pub fn instances_erase_core(d: Instances, decl_name: Name) -> Instances {
-    let erased = erased_set(&d).insert(decl_name.clone());
-    let names = instance_names(&d).erase(&decl_name);
-    d.with_erased(lean_obj::Value::into_obj(erased))
-        .with_instance_names(lean_obj::Value::into_obj(names))
+    slean_version::if_else_ge_4_37!({
+        instances_erase_core_v437(d, decl_name)
+    } else {{
+        let erased = erased_set(&d).insert(decl_name.clone());
+        let names = instance_names(&d).erase(&decl_name);
+        d.with_erased(lean_obj::Value::into_obj(erased))
+            .with_instance_names(lean_obj::Value::into_obj(names))
+    }})
 }
 
 /// `addDefaultInstanceEntry d e`: the priority into the (descending) priority set, and
@@ -599,7 +628,12 @@ pub fn is_instance_core(
     env: &lean_types::lean::environment::LeanEnvironment,
     decl_name: &Name,
 ) -> bool {
-    instance_names(&instances_state(env)).contains(decl_name)
+    // v4.37's instance names are a `DeclKeyedMap`: `isInstanceCore` is held there.
+    slean_version::if_else_ge_4_37!({
+        lean_calls::lean::meta::instances::is_instance_core(env.clone(), decl_name) // lean-calls: spec 036 FR4 (v4.37 held)
+    } else {
+        instance_names(&instances_state(env)).contains(decl_name)
+    })
 }
 
 /// `addDefaultInstance declName prio`: the class at the head of the declaration's type (inside
@@ -730,6 +764,7 @@ pub mod exports {
         use slean_core::rt::core_m::CoreOps as _;
         Ok(super::is_instance_core(&c.env(), decl_name))
     }
+    slean_version::if_lt_4_37! {
     pub fn get_instance_priority_q(
         c: &mut slean_core::rt::core_m::CoreM<'_>,
         decl_name: &Name,
@@ -741,6 +776,8 @@ pub mod exports {
             names.find(decl_name).map(|e| e.priority().clone()),
         ))
     }
+    }
+    slean_version::if_lt_4_37! {
     pub fn get_instance_attr_kind_q(
         c: &mut slean_core::rt::core_m::CoreM<'_>,
         decl_name: &Name,
@@ -755,6 +792,7 @@ pub mod exports {
                 .find(decl_name)
                 .map(|e| lean_types::Boxed::new(e.attr_kind())),
         ))
+    }
     }
     use super::*;
 

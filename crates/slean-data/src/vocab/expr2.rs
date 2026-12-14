@@ -514,24 +514,25 @@ fn cleanup_annotations_u(e: &Expr) -> Expr {
     cleanup_annotations_ref(e).clone()
 }
 /// `Expr.cleanupAnnotations e`: metadata and type annotations removed at the head.
-pub fn cleanup_annotations(e: Expr) -> Expr {
-    owned_via(e, cleanup_annotations_ref)
+/// Borrowed from v4.37 (`&Expr`), owned up to v4.36 (`Expr`), spec 036 FR4.
+pub fn cleanup_annotations(e: impl std::borrow::Borrow<Expr>) -> Expr {
+    cleanup_annotations_ref(e.borrow()).clone()
 }
 /// `Expr.isFalse e`.
-pub fn is_false(e: Expr) -> bool {
-    is_const_of(cleanup_annotations_ref(&e), &closed::FALSE)
+pub fn is_false(e: impl std::borrow::Borrow<Expr>) -> bool {
+    is_const_of(cleanup_annotations_ref(e.borrow()), &closed::FALSE)
 }
 /// `Expr.isTrue e`.
-pub fn is_true(e: Expr) -> bool {
-    is_const_of(cleanup_annotations_ref(&e), &closed::TRUE)
+pub fn is_true(e: impl std::borrow::Borrow<Expr>) -> bool {
+    is_const_of(cleanup_annotations_ref(e.borrow()), &closed::TRUE)
 }
 /// `Expr.isBoolFalse e`.
-pub fn is_bool_false(e: Expr) -> bool {
-    is_const_of(cleanup_annotations_ref(&e), &closed::BOOL_FALSE)
+pub fn is_bool_false(e: impl std::borrow::Borrow<Expr>) -> bool {
+    is_const_of(cleanup_annotations_ref(e.borrow()), &closed::BOOL_FALSE)
 }
 /// `Expr.isBoolTrue e`.
-pub fn is_bool_true(e: Expr) -> bool {
-    is_const_of(cleanup_annotations_ref(&e), &closed::BOOL_TRUE)
+pub fn is_bool_true(e: impl std::borrow::Borrow<Expr>) -> bool {
+    is_const_of(cleanup_annotations_ref(e.borrow()), &closed::BOOL_TRUE)
 }
 /// `Expr.getForallArity e`: through metadata, pending beta reductions and annotations.
 pub fn get_forall_arity(e: Expr) -> Nat {
@@ -601,12 +602,12 @@ fn nat_u(e: &Expr) -> Option<Nat> {
     }
 }
 /// `Expr.nat? e`: `OfNat.ofNat _ (lit n) _`.
-pub fn nat_q(e: Expr) -> LOption<Nat> {
-    LOption::from_option(nat_u(&e))
+pub fn nat_q(e: impl std::borrow::Borrow<Expr>) -> LOption<Nat> {
+    LOption::from_option(nat_u(e.borrow()))
 }
 /// `Expr.int? e`: a natural numeral, or `Neg.neg _ _ a` of a positive one.
-pub fn int_q(e: Expr) -> LOption<Int> {
-    let e = &e;
+pub fn int_q(e: impl std::borrow::Borrow<Expr>) -> LOption<Int> {
+    let e = e.borrow();
     LOption::from_option(match let_expr(e, &closed::NEG_NEG, 3) {
         Some(args) => match nat_u(&args[0]) {
             Some(n) if !n.is_zero() => Some(n.to_int().neg()),

@@ -6,6 +6,8 @@
 //! Safe code over lean-types handles, calling compiled Lean through lean-calls; its C entries
 //! are generated (`ports.txt`, `gen/exports.rs`).
 
+// spec 036 FR4: held on v4.37 (Lean.Meta.Sym.Arith.Classify builds v4.37's new Ring/Semiring fields): Rust callers reach the compiled originals.
+slean_version::if_lt_4_37! {
 use crate::arith::insts::{
     get_is_char_inst_q, get_no_zero_div_inst_q, get_pow_identity_inst_q,
     mk_is_linear_preorder_inst_q, mk_is_partial_order_inst_q, mk_is_preorder_inst_q,
@@ -1051,4 +1053,25 @@ pub mod helper_entries {
     pub fn try_order_q(s: &mut SymM<'_>, ty: Expr) -> Res<LOption<Nat>> {
         Ok(lopt(super::try_order_q(s, &ty)?))
     }
+}
+
+}
+
+slean_version::if_ge_4_37! {
+use lean_obj::Nat;
+use lean_types::containers::OptionApi as _;
+use lean_types::lean::exception::Exception;
+use lean_types::lean::expr::Expr;
+use lean_types::lean::meta::sym::arith::types::ClassifyResult;
+use lean_types::monad::SymM;
+
+/// `classify? type` on v4.37: its compiled original (held there; `Arith.Types` gained fields).
+pub fn classify_q(s: &mut SymM<'_>, ty: &Expr) -> Result<ClassifyResult, Exception> {
+    lean_calls::lean::meta::sym::arith::classify::classify_q(s, ty.clone()) // lean-calls: spec 036 FR4 (v4.37 held)
+}
+
+/// `classifyOrder? type` on v4.37: its compiled original.
+pub fn classify_order_q(s: &mut SymM<'_>, ty: &Expr) -> Result<Option<Nat>, Exception> {
+    Ok(lean_calls::lean::meta::sym::arith::classify::classify_order_q(s, ty.clone())?.get().cloned()) // lean-calls: spec 036 FR4 (v4.37 held)
+}
 }

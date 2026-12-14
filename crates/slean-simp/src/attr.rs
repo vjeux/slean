@@ -162,15 +162,25 @@ pub mod exports {
         N_SIMP_POST = "Lean.Parser.Tactic.simpPost";
     }
 
-    lean_obj::import! {
-        // mkSimpAttr's add/erase functions and the erase's state replacement (Rust exports once
-        // switched on).
-        pap fn add_pap(attr_name: lean_obj::Obj, leaf: lean_obj::Obj, ext: lean_obj::Obj) -> lean_obj::closure::Closure =
-            "l_Lean_Meta_mkSimpAttr___lam__0___boxed" / 9;
-        pap fn erase_pap(attr_name: lean_obj::Obj, ext: lean_obj::Obj, default: lean_obj::Obj) -> lean_obj::closure::Closure =
-            "l_Lean_Meta_mkSimpAttr___lam__2___boxed" / 7;
-        pap fn const_state_pap(s: lean_obj::Obj) -> lean_obj::closure::Closure =
-            "l_Lean_Meta_mkSimpAttr___lam__1___boxed" / 2;
+    // Up to v4.36: v4.37 changed mkSimpAttr (held there), whose lambdas these paps name.
+    slean_version::if_lt_4_37! {
+        lean_obj::import! {
+            // mkSimpAttr's add/erase functions and the erase's state replacement (Rust exports once
+            // switched on).
+            pap fn add_pap(attr_name: lean_obj::Obj, leaf: lean_obj::Obj, ext: lean_obj::Obj) -> lean_obj::closure::Closure =
+                "l_Lean_Meta_mkSimpAttr___lam__0___boxed" / 9;
+            pap fn erase_pap(attr_name: lean_obj::Obj, ext: lean_obj::Obj, default: lean_obj::Obj) -> lean_obj::closure::Closure =
+                "l_Lean_Meta_mkSimpAttr___lam__2___boxed" / 7;
+            pap fn const_state_pap(s: lean_obj::Obj) -> lean_obj::closure::Closure =
+                "l_Lean_Meta_mkSimpAttr___lam__1___boxed" / 2;
+        }
+    }
+    slean_version::if_ge_4_37! {
+        lean_obj::import! {
+            /// `mkSimpAttr attrName attrDescr ext ref`: v4.37's compiled original (its port is held
+            /// there).
+            fn mk_simp_attr_v437(attr_name0: Name, attr_descr1: lean_obj::LString, ext2: lean_obj::Obj, ref3: Name) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_Meta_mkSimpAttr";
+        }
     }
 
     /// Runs a Rust `AttrM` (`CoreM`) body on the raw contexts a compiled caller passes.
@@ -357,6 +367,8 @@ pub mod exports {
         s.clone()
     }
 
+    // Up to v4.36 (`_lam_2`, held on v4.37 with mkSimpAttr).
+    slean_version::if_lt_4_37! {
     /// `mkSimpAttr`'s `erase declName` (`_lam_2`): a simproc leaves the matching simproc
     /// attribute; otherwise the extension's state erases `.decl declName` (`SimpTheorems.erase` at
     /// `AttrM`: a warning when it is not there) and replaces the state.
@@ -411,6 +423,7 @@ pub mod exports {
             },
         )
     }
+    }
 
     /// `mkSimpAttr attrName attrDescr ext ref`: `registerBuiltinAttribute` of the attribute
     /// applied after compilation, with the add and erase functions above.
@@ -420,6 +433,10 @@ pub mod exports {
         ext: lean_obj::Obj,
         r#ref: Name,
     ) -> Result<(), lean_types::init::system::io_error::Error> {
+        // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
+        slean_version::if_else_ge_4_37!({
+            mk_simp_attr_v437(attr_name, attr_descr, ext, r#ref).map(drop)
+        } else {{
         use lean_types::lean::attributes::{
             AttributeApplicationTime, AttributeImpl, AttributeImplApi as _, AttributeImplCore,
             AttributeImplCoreApi as _,
@@ -439,6 +456,7 @@ pub mod exports {
         );
         let attr = AttributeImpl::mk(core, add.into_obj(), erase.into_obj());
         slean_env::attributes::register_builtin_attribute(attr).map(drop)
+        }})
     }
 
     /// `registerSimpAttr attrName attrDescr ref`: the extension (`mkSimpExt ref`), its attribute

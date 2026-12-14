@@ -259,7 +259,9 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // check mode's recognizer of Rust closures, deleted with check mode.
     // +1 (Dec 13, runtime, spec 010 FR17, pending the coordinator's OK): `Shared::freeze` over
     // slean-rt-core's `freeze_shared`.
-    ("lean-obj", 146),
+    // +2 (Dec 14, spec 036 FR4): `Thunk::pure` and `Thunk::get` (v4.37 `ConstTrie` / `ConstMap`
+    // thunked entries).
+    ("lean-obj", 148),
     // Development-only instrumentation (sanitizer-coverage callbacks), not linked into slean.
     ("slean-coverage", 7),
     // perf-sat (Dec 12, coordinator's OK): CaDiCaL in process for bv_decide (spec 028 FR5): the
@@ -327,7 +329,10 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // +3 multi-version (Dec 13, spec 036 FR4): v4.33/v4.34's C runtime functions their compiled
     // code calls (`lean_copy_byte_array`, `lean_copy_float_array`, `lean_st_ref_set`), built only
     // there (`if_lt_4_35!`).
-    ("slean-rt-core", 884),
+    // +27 runtime/step2-cabi (Dec 13-14, spec 036 FR3): v4.37 C ABI (alloc +2, init +1, io +5,
+    // lean_data +3, lean +2, process +6 incl. coordinator-approved +2 reap/finalize, uv/system +5,
+    // uv/tcp +4; -1 from b1ab08d81 mi_malloc_small on main).
+    ("slean-rt-core", 911),
     // spec 003 DEC-4 (Dec 12, olean/db's OK, frontend): the .olean reader, writer and import maps
     // (SAFETY.md tier 1: region mapping, object layouts), every block under a SAFETY comment or
     // its function's `# Safety` contract. +1 (Dec 12, coordinator's OK: AlreadyImported for Rust
@@ -336,8 +341,9 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // the compactor writes an external object as its value's replacement (an external child's tag
     // read, `compact_as_raw`; spec 003 FR15). +2 (Dec 13, coordinator's OK, olean/db's): a region read
     // from bytes in memory (spec 038 FR1: `reader::read_bytes_with` and its extern
-    // `slean_compacted_region_read_bytes`).
-    ("slean-olean-abi", 64),
+    // `slean_compacted_region_read_bytes`). +1 (Dec 13, runtime, spec 036 FR3): `save_part` over
+    // `save_part_as`, which lays out format 4 or 3.
+    ("slean-olean-abi", 65),
 ];
 
 /// Crates with `unsafe` not yet audited to the tier-1 standard (no SAFETY comment required yet),

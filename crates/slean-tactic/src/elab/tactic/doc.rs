@@ -396,8 +396,17 @@ fn show_parser_name(c: &mut CommandM<'_>, firsts: &Obj, n: &Name) -> MetaResult<
     use lean_types::init::data::format::basic::{Format, FormatApi};
     use lean_types::lean::level::{Level, LevelApi};
     let env = env(c);
-    let consts = slean_env::environment::constants(env.clone());
-    let params: lean_types::List<Level> = match lean_containers::SMapExt::find_prime(&consts, n) {
+    // v4.37's `Environment.constants` is no longer an `SMap` (spec 036 FR4): `env.find?` without
+    // realizing, which finds the same declarations.
+    let found = slean_version::if_else_ge_4_37!({
+        slean_env::environment::find(&env, n, true)
+    } else {
+        {
+            let consts = slean_env::environment::constants(env.clone());
+            lean_containers::SMapExt::find_prime(&consts, n).cloned()
+        }
+    });
+    let params: lean_types::List<Level> = match found.as_ref() {
         Some(ci) => lean_types::List::from_vec(
             slean_data::vocab::declaration::level_params(ci)
                 .iter()

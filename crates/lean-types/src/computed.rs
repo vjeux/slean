@@ -49,14 +49,16 @@ pub fn mix_hash32(mut h: u32, mut k: u32) -> u32 {
     h.wrapping_mul(5).wrapping_add(0xe654_6b64)
 }
 
-/// `Literal.natHash n` (`lean_nat_hash`, v4.37): `n` below 2^64, else mpz.cpp's `hash_digits` (the
-/// lowest word, each higher one mixed in, high zero words left out), a hash of all its bits where
-/// `hash n` is `n % 2^64`.
+/// `Literal.natHash n` (`lean_nat_hash`, v4.37): a small number's value, else
+/// `lean_nat_big_hash`, mpz.cpp's `hash_digits` over the magnitude's words (the lowest word, each
+/// higher one mixed in, high zero words left out), a hash of all its bits where `hash n` is
+/// `n % 2^64`. The magnitude whatever the sign: a negative mpz cast to `Nat` (`unsafeCast (-2^32 :
+/// Int)`, tests/lake/tests/check-audit-reject and challenge-olean-issue) hashes as `2^32`, not as
+/// `UInt64.ofNat`'s `2^64 - 2^32`.
 pub fn nat_hash_all_bits(n: &Nat) -> u64 {
-    match n.to_u64() {
-        Some(v) => v,
-        None => {
-            let w = n.limbs().unwrap_or(&[]);
+    match n.limbs() {
+        None => n.to_u64().unwrap_or(0),
+        Some(w) => {
             let used = w.iter().rposition(|&x| x != 0).map_or(0, |i| i + 1);
             w[..used]
                 .iter()
@@ -572,6 +574,12 @@ mod tests {
         let big = Nat::from_limbs(&[1, 1]);
         assert_eq!(nat_hash_all_bits(&big), mix_hash(1, 1));
         assert_eq!(nat_hash_all_bits(&Nat::from_u64(42)), 42);
+        assert_eq!(nat_hash_all_bits(&Nat::from_u64(u64::MAX)), u64::MAX);
+        // spec 036 FR3: a big number hashes its magnitude (`lean_nat_big_hash`), so a negative
+        // mpz cast to `Nat` (lake's check-audit-reject: `unsafeCast (-4294967296 : Int)`) hashes
+        // as 2^32, as Lean's runtime does, not as `UInt64.ofNat` of it (2^64 - 2^32).
+        let negative = Nat::from_obj(lean_obj::Int::from_i64(-4_294_967_296).into_obj());
+        assert_eq!(nat_hash_all_bits(&negative), 4_294_967_296);
     }
 
     /// spec 026 FR7: `Name.hash` follows Init/Prelude.lean's computed field: 1723 for `anonymous`,

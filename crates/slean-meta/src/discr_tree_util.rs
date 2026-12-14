@@ -11,7 +11,8 @@ use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::Prod;
 use lean_types::compat::{
-    CompatTrieView as TrieView, discr_trie_chain, discr_trie_node, discr_trie_view,
+    CompatTrieView as TrieView, discr_trie_chain, discr_trie_force, discr_trie_node,
+    discr_trie_view,
 };
 use lean_types::lean::meta::discr_tree::types::{DiscrTree, DiscrTreeApi as _, Key, Trie};
 #[allow(unused_imports)]
@@ -23,11 +24,13 @@ type Children = LArray<Prod<Key, T>>;
 /// `Trie.size t`.
 pub fn trie_size(t: &T) -> Nat {
     fn go(t: &T) -> u64 {
-        match discr_trie_view(t) {
+        match discr_trie_view(&discr_trie_force(t)) {
             TrieView::Chain { child, .. } => go(child),
             TrieView::Node { vs, children } => children
                 .iter()
                 .fold(vs.len() as u64, |n, c| n + go(c.snd())),
+            #[allow(unreachable_patterns)]
+            _ => unreachable!("a forced trie is a chain or a node"),
         }
     }
     Nat::from_u64(go(t))
@@ -45,38 +48,46 @@ pub fn mk_node(vs: LArray<Obj>, cs: Children) -> T {
 
 /// `Trie.asNode t`.
 pub fn as_node(t: &T) -> Prod<LArray<Obj>, Children> {
-    match discr_trie_view(t) {
+    match discr_trie_view(&discr_trie_force(t)) {
         TrieView::Chain { key, child } => Prod::new(
             LArray::new(),
             LArray::from_vec(vec![Prod::new(key.clone(), child.clone())]),
         ),
         TrieView::Node { vs, children } => Prod::new(vs.clone(), children.clone()),
+        #[allow(unreachable_patterns)]
+        _ => unreachable!("a forced trie is a chain or a node"),
     }
 }
 
 /// `Trie.nodeValues t`.
 pub fn node_values(t: &T) -> LArray<Obj> {
-    match discr_trie_view(t) {
+    match discr_trie_view(&discr_trie_force(t)) {
         TrieView::Chain { .. } => LArray::new(),
         TrieView::Node { vs, .. } => vs.clone(),
+        #[allow(unreachable_patterns)]
+        _ => unreachable!("a forced trie is a chain or a node"),
     }
 }
 
 /// `Trie.nodeChildren t`.
 pub fn node_children(t: &T) -> Children {
-    match discr_trie_view(t) {
+    match discr_trie_view(&discr_trie_force(t)) {
         TrieView::Chain { key, child } => {
             LArray::from_vec(vec![Prod::new(key.clone(), child.clone())])
         }
         TrieView::Node { children, .. } => children.clone(),
+        #[allow(unreachable_patterns)]
+        _ => unreachable!("a forced trie is a chain or a node"),
     }
 }
 
 /// `Trie.isEmptyNode t`.
 pub fn is_empty_node(t: &T) -> bool {
-    match discr_trie_view(t) {
+    match discr_trie_view(&discr_trie_force(t)) {
         TrieView::Chain { .. } => false,
         TrieView::Node { vs, children } => vs.is_empty() && children.is_empty(),
+        #[allow(unreachable_patterns)]
+        _ => unreachable!("a forced trie is a chain or a node"),
     }
 }
 
@@ -87,7 +98,7 @@ pub fn trie_fold(
     init: Obj,
     t: &T,
 ) -> Obj {
-    match discr_trie_view(t) {
+    match discr_trie_view(&discr_trie_force(t)) {
         TrieView::Chain { key, child } => {
             trie_fold(&keys.clone().push(key.clone()), f, init, child)
         }
@@ -97,12 +108,14 @@ pub fn trie_fold(
                 trie_fold(&keys.clone().push(c.fst().clone()), f, s, c.snd())
             })
         }
+        #[allow(unreachable_patterns)]
+        _ => unreachable!("a forced trie is a chain or a node"),
     }
 }
 
 /// `Trie.foldValues f init t` with a pure `f : σ → α → σ`.
 pub fn trie_fold_values(f: &dyn Fn(Obj, &Obj) -> Obj, init: Obj, t: &T) -> Obj {
-    match discr_trie_view(t) {
+    match discr_trie_view(&discr_trie_force(t)) {
         TrieView::Chain { child, .. } => trie_fold_values(f, init, child),
         TrieView::Node { vs, children } => {
             let s = vs.iter().fold(init, f);
@@ -110,6 +123,8 @@ pub fn trie_fold_values(f: &dyn Fn(Obj, &Obj) -> Obj, init: Obj, t: &T) -> Obj {
                 .iter()
                 .fold(s, |s, c| trie_fold_values(f, s, c.snd()))
         }
+        #[allow(unreachable_patterns)]
+        _ => unreachable!("a forced trie is a chain or a node"),
     }
 }
 

@@ -363,6 +363,38 @@ pub fn memcmp(s1: &LString, s2: &LString, lstart: &Nat, rstart: &Nat, len: &Nat)
     s1.as_bytes()[l..l + n] == s2.as_bytes()[r..r + n]
 }
 
+/// The order of `len` bytes at `lstart` in `s1` and `rstart` in `s2`, as `memcmp` (object.cpp's
+/// `string_memcmp_core`; the positions are valid, so small).
+fn memcmp_order(
+    s1: &LString,
+    s2: &LString,
+    lstart: &Nat,
+    rstart: &Nat,
+    len: &Nat,
+) -> std::cmp::Ordering {
+    let (l, r, n) = (
+        small(lstart).expect("a valid position"),
+        small(rstart).expect("a valid position"),
+        small(len).expect("a valid length"),
+    );
+    s1.as_bytes()[l..l + n].cmp(&s2.as_bytes()[r..r + n])
+}
+
+/// Whether those bytes of `s1` come before those of `s2` (`lean_string_memcmp_lt`, Lean v4.37).
+pub fn memcmp_lt(s1: &LString, s2: &LString, lstart: &Nat, rstart: &Nat, len: &Nat) -> bool {
+    memcmp_order(s1, s2, lstart, rstart, len).is_lt()
+}
+
+/// Their order as an `Ordering` constructor index, lt 0, eq 1, gt 2 (`lean_string_memcmp_compare`,
+/// Lean v4.37).
+pub fn memcmp_compare(s1: &LString, s2: &LString, lstart: &Nat, rstart: &Nat, len: &Nat) -> u8 {
+    match memcmp_order(s1, s2, lstart, rstart, len) {
+        std::cmp::Ordering::Less => 0,
+        std::cmp::Ordering::Equal => 1,
+        std::cmp::Ordering::Greater => 2,
+    }
+}
+
 /// `hash` of a `String.Slice`'s bytes (`lean_slice_hash`).
 pub fn slice_hash(bytes: &[u8]) -> u64 {
     slean_rt::hash::hash_str(bytes, 11)

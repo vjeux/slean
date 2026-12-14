@@ -29,8 +29,17 @@ pub fn dsimp_step(d: &mut DSimpM<'_>, e: Expr) -> Res<DResult> {
         | ExprView::Sort { .. }
         | ExprView::Bvar { .. }
         | ExprView::Const { .. }
-        | ExprView::Fvar { .. }
-        | ExprView::Mvar { .. } => Ok(DResult::rfl(false)),
+        | ExprView::Fvar { .. } => Ok(DResult::rfl(false)),
+        // v4.37 replaces an assigned metavariable head (spec 036 FR4).
+        ExprView::Mvar { .. } => slean_version::if_else_ge_4_37!({{
+            let s = crate::d_simp::d_simp_m::sym(d);
+            match crate::v437::instantiate_assigned_mvar_head_s_q(s, e.clone())?.get() {
+                Some(e2) => Ok(DResult::step(e2.clone(), false)),
+                None => Ok(DResult::rfl(false)),
+            }
+        }} else {
+            Ok(DResult::rfl(false))
+        }),
         ExprView::Proj { .. } => {
             let msg = slean_core::m!(
                 "unexpected kernel projection term during simplification",
@@ -64,9 +73,21 @@ pub fn dsimp_step(d: &mut DSimpM<'_>, e: Expr) -> Res<DResult> {
 /// `cacheResult e r`.
 fn cache_result(d: &mut DSimpM<'_>, e: &Expr, r: DResult) -> DResult {
     let key = ExprPtr::mk(e.clone());
+    // v4.37 caches the results of terms with metavariables in `transientCache` (spec 036 FR4).
+    let transient =
+        slean_version::if_else_ge_4_37!({ slean_data::vocab::expr::has_mvar(e) } else { false });
     d.inner_mut().state().update(|st| {
-        let c = Cache::from_obj(st.cache().clone()).insert(key, r.clone());
-        st.with_cache(c.into_obj())
+        if transient {
+            slean_version::if_else_ge_4_37!({{
+                let c = Cache::from_obj(st.transient_cache().clone()).insert(key, r.clone());
+                st.with_transient_cache(c.into_obj())
+            }} else {
+                unreachable!()
+            })
+        } else {
+            let c = Cache::from_obj(st.cache().clone()).insert(key, r.clone());
+            st.with_cache(c.into_obj())
+        }
     });
     r
 }
@@ -94,10 +115,16 @@ pub fn dsimp_impl(d: &mut DSimpM<'_>, e1: Expr) -> Res<DResult> {
             );
         }
         let key = ExprPtr::mk(e1.clone());
-        if let Some(r) = d
-            .inner()
-            .with_state(|st| Cache::cast_ref(st.cache()).find(&key).cloned())
-        {
+        // v4.37 looks a term with metavariables up in `transientCache` (spec 036 FR4).
+        let transient = slean_version::if_else_ge_4_37!({ slean_data::vocab::expr::has_mvar(&e1) } else { false });
+        if let Some(r) = d.inner().with_state(|st| {
+            let c = if transient {
+                slean_version::if_else_ge_4_37!({ st.transient_cache() } else { st.cache() })
+            } else {
+                st.cache()
+            };
+            Cache::cast_ref(c).find(&key).cloned()
+        }) {
             return Ok(r);
         }
         let num_steps = num_steps.add(&Nat::small(1));

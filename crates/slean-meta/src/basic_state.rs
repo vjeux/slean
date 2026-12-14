@@ -70,9 +70,14 @@ pub fn reset_synth_instance_cache(m: &mut MetaM<'_>) {
             s.with_env(env)
         });
     }
-    modify_cache(m, |c| {
-        c.with_synth_instance(Value::from_obj(empty_phash_map()))
-    });
+    // `{}` of the cache's `synthInstance` field: an empty map up to v4.36, a `SynthInstanceCache`
+    // structure (`raw`, `shared`) in v4.37, so it is read off the compiled `default : Cache`. An empty
+    // map there crashed compiled `findCachedResult?` after `#eval`'s Repr-deriving retry.
+    let empty = lean_calls::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT // lean-calls: spec 036 FR4 (v4.37 empty cache)
+        .get()
+        .synth_instance()
+        .clone();
+    modify_cache(m, |c| c.with_synth_instance(empty));
 }
 
 /// `modifyDiag f`: only when diagnostics are enabled.
@@ -208,8 +213,6 @@ pub fn save_state(m: &mut MetaM<'_>) -> MetaResult<SavedState> {
     Ok(SavedState::mk(core, meta))
 }
 
-/// `SynthInstanceCache.rollBack c env`: each key keeps the entries whose recorded dependencies
-/// (tracked generation, change-log position, constant generation) do not exceed `env`'s; a key
 slean_version::if_ge_4_36! {
     /// `SynthInstanceCache.rollBack c env`: entries whose recorded stamps are past `env`'s
     /// (`baseTrackedGen > env.trackedGen`, `baseChangeLogPos > env.declChangeLog.size`, or
@@ -284,10 +287,18 @@ pub fn saved_state_restore(m: &mut MetaM<'_>, b: &SavedState) -> MetaResult<()> 
                         .clone()
                         .with_synth_instance(bm.cache().synth_instance().clone())
                 } else if stamps_rolled_back {
-                    let rolled = synth_instance_cache_roll_back(
-                        s.cache().synth_instance().clone(),
-                        &restored,
-                    );
+                    // v4.37 rewrote the cache (`SynthInstanceCache`): its `rollBack` is held there.
+                    let rolled = slean_version::if_else_ge_4_37!({
+                        synth_instance_cache_roll_back_v437(
+                            s.cache().synth_instance().clone(),
+                            restored.clone(),
+                        )
+                    } else {
+                        synth_instance_cache_roll_back(
+                            s.cache().synth_instance().clone(),
+                            &restored,
+                        )
+                    });
                     s.cache().clone().with_synth_instance(rolled)
                 } else {
                     s.cache().clone()
@@ -319,10 +330,18 @@ pub fn saved_state_restore(m: &mut MetaM<'_>, b: &SavedState) -> MetaResult<()> 
 use lean_types::init::meta_types::{EtaStructMode, TransparencyMode};
 use lean_types::lean::meta::basic::{Config, ConfigWithKey, ProjReductionKind};
 
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `Lean.Meta.SynthInstanceCache.rollBack c env`: v4.37's compiled original (its port is
+        /// held there).
+        fn synth_instance_cache_roll_back_v437(c0: lean_types::lean::meta::basic::SynthInstanceCache, env1: lean_types::lean::environment::LeanEnvironment) -> lean_types::lean::meta::basic::SynthInstanceCache = "l_Lean_Meta_SynthInstanceCache_rollBack";
+    }
+}
+
 /// `Config.toKey c`: the configuration's flags packed into a `UInt64`.
 pub fn config_to_key(c: &Config) -> u64 {
     let b = |v: bool| v as u64;
-    (c.transparency() as u64)
+    let key = (c.transparency() as u64)
         | (b(c.fo_approx()) << 3)
         | (b(c.ctx_approx()) << 4)
         | (b(c.quasi_pattern_approx()) << 5)
@@ -341,7 +360,9 @@ pub fn config_to_key(c: &Config) -> u64 {
         | ((c.proj() as u64) << 19)
         | (b(c.zeta_have()) << 21)
         | (b(c.zeta_unused()) << 22)
-        | slean_version::if_else_ge_4_34!({ b(c.can_unfold_predicate_config()) << 23 } else { 0 })
+        | slean_version::if_else_ge_4_34!({ b(c.can_unfold_predicate_config()) << 23 } else { 0 });
+    // v4.37's `stringLitToCtor` (Lean/Meta/Basic.lean:248 there).
+    slean_version::if_else_ge_4_37!({ key | (b(c.string_lit_to_ctor()) << 24) } else { key })
 }
 
 /// `c.setTransparency transparency` on a keyed configuration: the low three bits of the key.
@@ -364,7 +385,7 @@ pub fn with_restore_or_save_full(
     reusable: Option<(Obj, lean_types::lean::meta::basic::SavedState)>,
     act: Obj,
 ) -> MetaResult<(Obj, lean_types::lean::meta::basic::SavedState)> {
-    use lean_types::lean::core_m::{ContextApi as _, SavedStateApi as CoreSavedStateApi};
+    use lean_types::lean::core_m::SavedStateApi as CoreSavedStateApi;
     use lean_types::lean::meta::basic::SavedStateApi as _;
     if let Some((_, state)) = &reusable {
         let meta = state.meta().clone();
