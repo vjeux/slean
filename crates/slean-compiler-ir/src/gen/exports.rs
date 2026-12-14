@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c36c64cde542c270
+//! ports.txt fingerprint: e725d8c5df1b70cf
 
 lean_obj::export! {
     module lean_compiler = "Lean.Compiler";
@@ -1305,6 +1305,92 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    natives lean_compiler_ir_llvmbindings_natives;
+    native fn lean_llvm_get_value_name2(x0: usize, x1: usize, x2: void) -> lean_obj::LString = crate::compiler::ir::llvm_natives::get_value_name2 boxed l_Lean_LLVM_Value_getName___boxed;
+    native fn lean_llvm_initialize_target_info(x0: void) -> () = crate::compiler::ir::llvm_natives::initialize_target_info boxed l_Lean_LLVM_llvmInitializeTargetInfo___boxed;
+    native fn lean_llvm_create_context(x0: void) -> usize = crate::compiler::ir::llvm_natives::create_context boxed l_Lean_LLVM_createContext___boxed;
+    native fn lean_llvm_create_module(x0: usize, x1: &lean_obj::LString, x2: void) -> usize = crate::compiler::ir::llvm_natives::create_module boxed l_Lean_LLVM_createModule___boxed;
+    native fn lean_llvm_module_to_string(x0: usize, x1: usize, x2: void) -> lean_obj::LString = crate::compiler::ir::llvm_natives::module_to_string boxed l_Lean_LLVM_moduleToString___boxed;
+    native fn lean_llvm_write_bitcode_to_file(x0: usize, x1: usize, x2: &lean_obj::LString, x3: void) -> () = crate::compiler::ir::llvm_natives::write_bitcode_to_file boxed l_Lean_LLVM_writeBitcodeToFile___boxed;
+    native fn lean_llvm_add_function(x0: usize, x1: usize, x2: &lean_obj::LString, x3: usize, x4: void) -> usize = crate::compiler::ir::llvm_natives::add_function boxed l_Lean_LLVM_addFunction___boxed;
+    native fn lean_llvm_get_first_function(x0: usize, x1: usize, x2: void) -> usize = crate::compiler::ir::llvm_natives::get_first_function boxed l_Lean_LLVM_getFirstFunction___boxed;
+    native fn lean_llvm_get_next_function(x0: usize, x1: usize, x2: void) -> usize = crate::compiler::ir::llvm_natives::get_next_function boxed l_Lean_LLVM_getNextFunction___boxed;
+    native fn lean_llvm_get_named_function(x0: usize, x1: usize, x2: &lean_obj::LString, x3: void) -> lean_types::Option<lean_types::Boxed<usize>> = crate::compiler::ir::llvm_natives::get_named_function boxed l_Lean_LLVM_getNamedFunction___boxed;
+    native fn lean_llvm_add_global(x0: usize, x1: usize, x2: &lean_obj::LString, x3: usize, x4: void) -> usize = crate::compiler::ir::llvm_natives::add_global boxed l_Lean_LLVM_addGlobal___boxed;
+    native fn lean_llvm_get_named_global(x0: usize, x1: usize, x2: &lean_obj::LString, x3: void) -> lean_types::Option<lean_types::Boxed<usize>> = crate::compiler::ir::llvm_natives::get_named_global boxed l_Lean_LLVM_getNamedGlobal___boxed;
+    native fn lean_llvm_get_first_global(x0: usize, x1: usize, x2: void) -> usize = crate::compiler::ir::llvm_natives::get_first_global boxed l_Lean_LLVM_getFirstGlobal___boxed;
+    native fn lean_llvm_get_next_global(x0: usize, x1: usize, x2: void) -> usize = crate::compiler::ir::llvm_natives::get_next_global boxed l_Lean_LLVM_getNextGlobal___boxed;
+    native fn lean_llvm_build_global_string(x0: usize, x1: usize, x2: &lean_obj::LString, x3: lean_obj::LString, x4: void) -> usize = crate::compiler::ir::llvm_natives::build_global_string boxed l_Lean_LLVM_buildGlobalString___boxed;
+    native fn llvm_is_declaration(x0: usize, x1: usize, x2: void) -> bool = crate::compiler::ir::llvm_natives::is_declaration boxed l_Lean_LLVM_isDeclaration___boxed;
+    native fn lean_llvm_set_initializer(x0: usize, x1: usize, x2: usize, x3: void) -> () = crate::compiler::ir::llvm_natives::set_initializer boxed l_Lean_LLVM_setInitializer___boxed;
+    native fn lean_llvm_function_type(x0: usize, x1: usize, x2: &lean_obj::LArray<lean_types::Boxed<usize>>, x3: bool, x4: void) -> usize = crate::compiler::ir::llvm_natives::function_type boxed l_Lean_LLVM_functionType___boxed;
+    native fn lean_llvm_void_type_in_context(x0: usize, x1: void) -> usize = crate::compiler::ir::llvm_natives::void_type_in_context boxed l_Lean_LLVM_voidType___boxed;
+    native fn lean_llvm_int_type_in_context(x0: usize, x1: u64, x2: void) -> usize = crate::compiler::ir::llvm_natives::int_type_in_context boxed l_Lean_LLVM_intTypeInContext___boxed;
+    native fn lean_llvm_opaque_pointer_type_in_context(x0: usize, x1: u64, x2: void) -> usize = crate::compiler::ir::llvm_natives::opaque_pointer_type_in_context boxed l_Lean_LLVM_opaquePointerTypeInContext___boxed;
+    native fn lean_llvm_float_type_in_context(x0: usize, x1: void) -> usize = crate::compiler::ir::llvm_natives::float_type_in_context boxed l_Lean_LLVM_floatTypeInContext___boxed;
+    native fn lean_llvm_double_type_in_context(x0: usize, x1: void) -> usize = crate::compiler::ir::llvm_natives::double_type_in_context boxed l_Lean_LLVM_doubleTypeInContext___boxed;
+    native fn lean_llvm_pointer_type(x0: usize, x1: usize, x2: void) -> usize = crate::compiler::ir::llvm_natives::pointer_type boxed l_Lean_LLVM_pointerType___boxed;
+    native fn lean_llvm_array_type(x0: usize, x1: usize, x2: u64, x3: void) -> usize = crate::compiler::ir::llvm_natives::array_type boxed l_Lean_LLVM_arrayType___boxed;
+    native fn lean_llvm_const_array(x0: usize, x1: usize, x2: &lean_obj::LArray<lean_types::Boxed<usize>>, x3: void) -> usize = crate::compiler::ir::llvm_natives::const_array boxed l_Lean_LLVM_constArray___boxed;
+    native fn lean_llvm_const_string(x0: usize, x1: &lean_obj::LString, x2: void) -> usize = crate::compiler::ir::llvm_natives::const_string boxed l_Lean_LLVM_constString___boxed;
+    native fn lean_llvm_const_pointer_null(x0: usize, x1: usize, x2: void) -> usize = crate::compiler::ir::llvm_natives::const_pointer_null boxed l_Lean_LLVM_constPointerNull___boxed;
+    native fn lean_llvm_get_undef(x0: usize, x1: usize, x2: void) -> usize = crate::compiler::ir::llvm_natives::get_undef boxed l_Lean_LLVM_getUndef___boxed;
+    native fn lean_llvm_create_builder_in_context(x0: usize, x1: void) -> usize = crate::compiler::ir::llvm_natives::create_builder_in_context boxed l_Lean_LLVM_createBuilderInContext___boxed;
+    native fn lean_llvm_append_basic_block_in_context(x0: usize, x1: usize, x2: &lean_obj::LString, x3: void) -> usize = crate::compiler::ir::llvm_natives::append_basic_block_in_context boxed l_Lean_LLVM_appendBasicBlockInContext___boxed;
+    native fn lean_llvm_count_basic_blocks(x0: usize, x1: usize, x2: void) -> u64 = crate::compiler::ir::llvm_natives::count_basic_blocks boxed l_Lean_LLVM_countBasicBlocks___boxed;
+    native fn lean_llvm_get_entry_basic_block(x0: usize, x1: usize, x2: void) -> usize = crate::compiler::ir::llvm_natives::get_entry_basic_block boxed l_Lean_LLVM_getEntryBasicBlock___boxed;
+    native fn lean_llvm_get_first_instruction(x0: usize, x1: usize, x2: void) -> lean_types::Option<lean_types::Boxed<usize>> = crate::compiler::ir::llvm_natives::get_first_instruction boxed l_Lean_LLVM_getFirstInstruction___boxed;
+    native fn lean_llvm_position_builder_before(x0: usize, x1: usize, x2: usize, x3: void) -> () = crate::compiler::ir::llvm_natives::position_builder_before boxed l_Lean_LLVM_positionBuilderBefore___boxed;
+    native fn lean_llvm_position_builder_at_end(x0: _ O, x1: lean_obj::Obj, x2: usize, x3: usize, x4: void) -> () = crate::compiler::ir::llvm_natives::position_builder_at_end boxed l_Lean_LLVM_positionBuilderAtEnd___boxed;
+    native fn lean_llvm_build_call2(x0: usize, x1: usize, x2: usize, x3: usize, x4: &lean_obj::LArray<lean_types::Boxed<usize>>, x5: lean_obj::LString, x6: void) -> usize = crate::compiler::ir::llvm_natives::build_call2 boxed l_Lean_LLVM_buildCall2___boxed;
+    native fn lean_llvm_set_tail_call(x0: usize, x1: usize, x2: bool, x3: void) -> () = crate::compiler::ir::llvm_natives::set_tail_call boxed l_Lean_LLVM_setTailCall___boxed;
+    native fn lean_llvm_build_cond_br(x0: usize, x1: usize, x2: usize, x3: usize, x4: usize, x5: void) -> usize = crate::compiler::ir::llvm_natives::build_cond_br boxed l_Lean_LLVM_buildCondBr___boxed;
+    native fn lean_llvm_build_br(x0: usize, x1: usize, x2: usize, x3: void) -> usize = crate::compiler::ir::llvm_natives::build_br boxed l_Lean_LLVM_buildBr___boxed;
+    native fn lean_llvm_build_alloca(x0: usize, x1: usize, x2: usize, x3: lean_obj::LString, x4: void) -> usize = crate::compiler::ir::llvm_natives::build_alloca boxed l_Lean_LLVM_buildAlloca___boxed;
+    native fn lean_llvm_build_load2(x0: usize, x1: usize, x2: usize, x3: usize, x4: lean_obj::LString, x5: void) -> usize = crate::compiler::ir::llvm_natives::build_load2 boxed l_Lean_LLVM_buildLoad2___boxed;
+    native fn lean_llvm_build_store(x0: usize, x1: usize, x2: usize, x3: usize, x4: void) -> () = crate::compiler::ir::llvm_natives::build_store boxed l_Lean_LLVM_buildStore___boxed;
+    native fn lean_llvm_build_ret(x0: usize, x1: usize, x2: usize, x3: void) -> usize = crate::compiler::ir::llvm_natives::build_ret boxed l_Lean_LLVM_buildRet___boxed;
+    native fn lean_llvm_build_unreachable(x0: usize, x1: usize, x2: void) -> usize = crate::compiler::ir::llvm_natives::build_unreachable boxed l_Lean_LLVM_buildUnreachable___boxed;
+    native fn lean_llvm_build_gep2(x0: usize, x1: usize, x2: usize, x3: usize, x4: &lean_obj::LArray<lean_types::Boxed<usize>>, x5: lean_obj::LString, x6: void) -> usize = crate::compiler::ir::llvm_natives::build_gep2 boxed l_Lean_LLVM_buildGEP2___boxed;
+    native fn lean_llvm_build_inbounds_gep2(x0: usize, x1: usize, x2: usize, x3: usize, x4: &lean_obj::LArray<lean_types::Boxed<usize>>, x5: lean_obj::LString, x6: void) -> usize = crate::compiler::ir::llvm_natives::build_inbounds_gep2 boxed l_Lean_LLVM_buildInBoundsGEP2___boxed;
+    native fn lean_llvm_build_sext(x0: usize, x1: usize, x2: usize, x3: usize, x4: lean_obj::LString, x5: void) -> usize = crate::compiler::ir::llvm_natives::build_sext boxed l_Lean_LLVM_buildSext___boxed;
+    native fn lean_llvm_build_zext(x0: usize, x1: usize, x2: usize, x3: usize, x4: lean_obj::LString, x5: void) -> usize = crate::compiler::ir::llvm_natives::build_zext boxed l_Lean_LLVM_buildZext___boxed;
+    native fn lean_llvm_build_sext_or_trunc(x0: usize, x1: usize, x2: usize, x3: usize, x4: lean_obj::LString, x5: void) -> usize = crate::compiler::ir::llvm_natives::build_sext_or_trunc boxed l_Lean_LLVM_buildSextOrTrunc___boxed;
+    native fn lean_llvm_build_switch(x0: usize, x1: usize, x2: usize, x3: usize, x4: u64, x5: void) -> usize = crate::compiler::ir::llvm_natives::build_switch boxed l_Lean_LLVM_buildSwitch___boxed;
+    native fn lean_llvm_build_ptr_to_int(x0: usize, x1: usize, x2: usize, x3: usize, x4: lean_obj::LString, x5: void) -> usize = crate::compiler::ir::llvm_natives::build_ptr_to_int boxed l_Lean_LLVM_buildPtrToInt___boxed;
+    native fn lean_llvm_build_mul(x0: usize, x1: usize, x2: usize, x3: usize, x4: lean_obj::LString, x5: void) -> usize = crate::compiler::ir::llvm_natives::build_mul boxed l_Lean_LLVM_buildMul___boxed;
+    native fn lean_llvm_build_add(x0: usize, x1: usize, x2: usize, x3: usize, x4: lean_obj::LString, x5: void) -> usize = crate::compiler::ir::llvm_natives::build_add boxed l_Lean_LLVM_buildAdd___boxed;
+    native fn lean_llvm_build_sub(x0: usize, x1: usize, x2: usize, x3: usize, x4: lean_obj::LString, x5: void) -> usize = crate::compiler::ir::llvm_natives::build_sub boxed l_Lean_LLVM_buildSub___boxed;
+    native fn lean_llvm_build_not(x0: usize, x1: usize, x2: usize, x3: lean_obj::LString, x4: void) -> usize = crate::compiler::ir::llvm_natives::build_not boxed l_Lean_LLVM_buildNot___boxed;
+    native fn lean_llvm_build_icmp(x0: usize, x1: usize, x2: u64, x3: usize, x4: usize, x5: lean_obj::LString, x6: void) -> usize = crate::compiler::ir::llvm_natives::build_icmp boxed l_Lean_LLVM_buildICmp___boxed;
+    native fn lean_llvm_add_case(x0: usize, x1: usize, x2: usize, x3: usize, x4: void) -> () = crate::compiler::ir::llvm_natives::add_case boxed l_Lean_LLVM_addCase___boxed;
+    native fn lean_llvm_get_insert_block(x0: _ O, x1: lean_obj::Obj, x2: usize, x3: void) -> usize = crate::compiler::ir::llvm_natives::get_insert_block boxed l_Lean_LLVM_getInsertBlock___boxed;
+    native fn lean_llvm_clear_insertion_position(x0: _ O, x1: lean_obj::Obj, x2: usize, x3: void) -> () = crate::compiler::ir::llvm_natives::clear_insertion_position boxed l_Lean_LLVM_clearInsertionPosition___boxed;
+    native fn lean_llvm_get_basic_block_parent(x0: usize, x1: usize, x2: void) -> usize = crate::compiler::ir::llvm_natives::get_basic_block_parent boxed l_Lean_LLVM_getBasicBlockParent___boxed;
+    native fn lean_llvm_type_of(x0: usize, x1: usize, x2: void) -> usize = crate::compiler::ir::llvm_natives::type_of boxed l_Lean_LLVM_typeOf___boxed;
+    native fn lean_llvm_const_int(x0: usize, x1: usize, x2: u64, x3: bool, x4: void) -> usize = crate::compiler::ir::llvm_natives::const_int boxed l_Lean_LLVM_constInt___boxed;
+    native fn lean_llvm_print_module_to_string(x0: usize, x1: usize, x2: void) -> lean_obj::LString = crate::compiler::ir::llvm_natives::print_module_to_string boxed l_Lean_LLVM_printModuletoString___boxed;
+    native fn lean_llvm_print_module_to_file(x0: usize, x1: usize, x2: &lean_obj::LString, x3: void) -> () = crate::compiler::ir::llvm_natives::print_module_to_file boxed l_Lean_LLVM_printModuletoFile___boxed;
+    native fn llvm_count_params(x0: usize, x1: usize, x2: void) -> u64 = crate::compiler::ir::llvm_natives::count_params boxed l_Lean_LLVM_countParams___boxed;
+    native fn llvm_get_param(x0: usize, x1: usize, x2: u64, x3: void) -> usize = crate::compiler::ir::llvm_natives::get_param boxed l_Lean_LLVM_getParam___boxed;
+    native fn lean_llvm_create_memory_buffer_with_contents_of_file(x0: usize, x1: &lean_obj::LString, x2: void) -> usize = crate::compiler::ir::llvm_natives::create_memory_buffer_with_contents_of_file boxed l_Lean_LLVM_createMemoryBufferWithContentsOfFile___boxed;
+    native fn lean_llvm_parse_bitcode(x0: usize, x1: usize, x2: void) -> usize = crate::compiler::ir::llvm_natives::parse_bitcode boxed l_Lean_LLVM_parseBitcode___boxed;
+    native fn lean_llvm_link_modules(x0: usize, x1: usize, x2: usize, x3: void) -> () = crate::compiler::ir::llvm_natives::link_modules boxed l_Lean_LLVM_linkModules___boxed;
+    native fn lean_llvm_get_default_target_triple(x0: void) -> lean_obj::LString = crate::compiler::ir::llvm_natives::get_default_target_triple boxed l_Lean_LLVM_getDefaultTargetTriple___boxed;
+    native fn lean_llvm_get_target_from_triple(x0: usize, x1: &lean_obj::LString, x2: void) -> usize = crate::compiler::ir::llvm_natives::get_target_from_triple boxed l_Lean_LLVM_getTargetFromTriple___boxed;
+    native fn lean_llvm_create_target_machine(x0: usize, x1: usize, x2: &lean_obj::LString, x3: &lean_obj::LString, x4: &lean_obj::LString, x5: void) -> usize = crate::compiler::ir::llvm_natives::create_target_machine boxed l_Lean_LLVM_createTargetMachine___boxed;
+    native fn lean_llvm_target_machine_emit_to_file(x0: usize, x1: usize, x2: usize, x3: &lean_obj::LString, x4: u64, x5: void) -> () = crate::compiler::ir::llvm_natives::target_machine_emit_to_file boxed l_Lean_LLVM_targetMachineEmitToFile___boxed;
+    native fn lean_llvm_dispose_target_machine(x0: usize, x1: usize, x2: void) -> () = crate::compiler::ir::llvm_natives::dispose_target_machine boxed l_Lean_LLVM_disposeTargetMachine___boxed;
+    native fn lean_llvm_dispose_module(x0: usize, x1: usize, x2: void) -> () = crate::compiler::ir::llvm_natives::dispose_module boxed l_Lean_LLVM_disposeModule___boxed;
+    native fn lean_llvm_verify_module(x0: usize, x1: usize, x2: void) -> lean_types::Option<lean_obj::LString> = crate::compiler::ir::llvm_natives::verify_module boxed l_Lean_LLVM_verifyModule___boxed;
+    native fn lean_llvm_create_string_attribute(x0: usize, x1: lean_obj::LString, x2: lean_obj::LString, x3: void) -> usize = crate::compiler::ir::llvm_natives::create_string_attribute boxed l_Lean_LLVM_createStringAttribute___boxed;
+    native fn lean_llvm_add_attribute_at_index(x0: usize, x1: usize, x2: u64, x3: usize, x4: void) -> () = crate::compiler::ir::llvm_natives::add_attribute_at_index boxed l_Lean_LLVM_addAttributeAtIndex___boxed;
+    native fn lean_llvm_set_visibility(x0: usize, x1: usize, x2: u64, x3: void) -> () = crate::compiler::ir::llvm_natives::set_visibility boxed l_Lean_LLVM_setVisibility___boxed;
+    native fn lean_llvm_set_dll_storage_class(x0: usize, x1: usize, x2: u64, x3: void) -> () = crate::compiler::ir::llvm_natives::set_dll_storage_class boxed l_Lean_LLVM_setDLLStorageClass___boxed;
+    native fn lean_llvm_set_linkage(x0: usize, x1: usize, x2: u64, x3: void) -> () = crate::compiler::ir::llvm_natives::set_linkage boxed l_Lean_LLVM_setLinkage___boxed;
+}
+
+lean_obj::export! {
     module lean_compiler_ir_llvmbindings = "Lean.Compiler.IR.LLVMBindings";
     initializers runtime_initialize_Lean_Compiler_IR_LLVMBindings, meta_initialize_Lean_Compiler_IR_LLVMBindings, initialize_Lean_Compiler_IR_LLVMBindings;
     imports [
@@ -1312,90 +1398,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_System_IO] meta [];
     forward [
-    ];
-    extern_boxed [
-        l_Lean_LLVM_Value_getName___boxed = lean_llvm_get_value_name2(usize, usize, void) -> O; // Lean.LLVM.Value.getName (boxed, over its extern symbol)
-        l_Lean_LLVM_addAttributeAtIndex___boxed = lean_llvm_add_attribute_at_index(usize, usize, u64, usize, void) -> O; // Lean.LLVM.addAttributeAtIndex (boxed, over its extern symbol)
-        l_Lean_LLVM_addCase___boxed = lean_llvm_add_case(usize, usize, usize, usize, void) -> O; // Lean.LLVM.addCase (boxed, over its extern symbol)
-        l_Lean_LLVM_addFunction___boxed = lean_llvm_add_function(usize, usize, O borrowed, usize, void) -> usize; // Lean.LLVM.addFunction (boxed, over its extern symbol)
-        l_Lean_LLVM_addGlobal___boxed = lean_llvm_add_global(usize, usize, O borrowed, usize, void) -> usize; // Lean.LLVM.addGlobal (boxed, over its extern symbol)
-        l_Lean_LLVM_appendBasicBlockInContext___boxed = lean_llvm_append_basic_block_in_context(usize, usize, O borrowed, void) -> usize; // Lean.LLVM.appendBasicBlockInContext (boxed, over its extern symbol)
-        l_Lean_LLVM_arrayType___boxed = lean_llvm_array_type(usize, usize, u64, void) -> usize; // Lean.LLVM.arrayType (boxed, over its extern symbol)
-        l_Lean_LLVM_buildAdd___boxed = lean_llvm_build_add(usize, usize, usize, usize, O, void) -> usize; // Lean.LLVM.buildAdd (boxed, over its extern symbol)
-        l_Lean_LLVM_buildAlloca___boxed = lean_llvm_build_alloca(usize, usize, usize, O, void) -> usize; // Lean.LLVM.buildAlloca (boxed, over its extern symbol)
-        l_Lean_LLVM_buildBr___boxed = lean_llvm_build_br(usize, usize, usize, void) -> usize; // Lean.LLVM.buildBr (boxed, over its extern symbol)
-        l_Lean_LLVM_buildCall2___boxed = lean_llvm_build_call2(usize, usize, usize, usize, O borrowed, O, void) -> usize; // Lean.LLVM.buildCall2 (boxed, over its extern symbol)
-        l_Lean_LLVM_buildCondBr___boxed = lean_llvm_build_cond_br(usize, usize, usize, usize, usize, void) -> usize; // Lean.LLVM.buildCondBr (boxed, over its extern symbol)
-        l_Lean_LLVM_buildGEP2___boxed = lean_llvm_build_gep2(usize, usize, usize, usize, O borrowed, O, void) -> usize; // Lean.LLVM.buildGEP2 (boxed, over its extern symbol)
-        l_Lean_LLVM_buildGlobalString___boxed = lean_llvm_build_global_string(usize, usize, O borrowed, O, void) -> usize; // Lean.LLVM.buildGlobalString (boxed, over its extern symbol)
-        l_Lean_LLVM_buildICmp___boxed = lean_llvm_build_icmp(usize, usize, u64, usize, usize, O, void) -> usize; // Lean.LLVM.buildICmp (boxed, over its extern symbol)
-        l_Lean_LLVM_buildInBoundsGEP2___boxed = lean_llvm_build_inbounds_gep2(usize, usize, usize, usize, O borrowed, O, void) -> usize; // Lean.LLVM.buildInBoundsGEP2 (boxed, over its extern symbol)
-        l_Lean_LLVM_buildLoad2___boxed = lean_llvm_build_load2(usize, usize, usize, usize, O, void) -> usize; // Lean.LLVM.buildLoad2 (boxed, over its extern symbol)
-        l_Lean_LLVM_buildMul___boxed = lean_llvm_build_mul(usize, usize, usize, usize, O, void) -> usize; // Lean.LLVM.buildMul (boxed, over its extern symbol)
-        l_Lean_LLVM_buildNot___boxed = lean_llvm_build_not(usize, usize, usize, O, void) -> usize; // Lean.LLVM.buildNot (boxed, over its extern symbol)
-        l_Lean_LLVM_buildPtrToInt___boxed = lean_llvm_build_ptr_to_int(usize, usize, usize, usize, O, void) -> usize; // Lean.LLVM.buildPtrToInt (boxed, over its extern symbol)
-        l_Lean_LLVM_buildRet___boxed = lean_llvm_build_ret(usize, usize, usize, void) -> usize; // Lean.LLVM.buildRet (boxed, over its extern symbol)
-        l_Lean_LLVM_buildSextOrTrunc___boxed = lean_llvm_build_sext_or_trunc(usize, usize, usize, usize, O, void) -> usize; // Lean.LLVM.buildSextOrTrunc (boxed, over its extern symbol)
-        l_Lean_LLVM_buildSext___boxed = lean_llvm_build_sext(usize, usize, usize, usize, O, void) -> usize; // Lean.LLVM.buildSext (boxed, over its extern symbol)
-        l_Lean_LLVM_buildStore___boxed = lean_llvm_build_store(usize, usize, usize, usize, void) -> O; // Lean.LLVM.buildStore (boxed, over its extern symbol)
-        l_Lean_LLVM_buildSub___boxed = lean_llvm_build_sub(usize, usize, usize, usize, O, void) -> usize; // Lean.LLVM.buildSub (boxed, over its extern symbol)
-        l_Lean_LLVM_buildSwitch___boxed = lean_llvm_build_switch(usize, usize, usize, usize, u64, void) -> usize; // Lean.LLVM.buildSwitch (boxed, over its extern symbol)
-        l_Lean_LLVM_buildUnreachable___boxed = lean_llvm_build_unreachable(usize, usize, void) -> usize; // Lean.LLVM.buildUnreachable (boxed, over its extern symbol)
-        l_Lean_LLVM_buildZext___boxed = lean_llvm_build_zext(usize, usize, usize, usize, O, void) -> usize; // Lean.LLVM.buildZext (boxed, over its extern symbol)
-        l_Lean_LLVM_clearInsertionPosition___boxed = lean_llvm_clear_insertion_position(void, O, usize, void) -> O; // Lean.LLVM.clearInsertionPosition (boxed, over its extern symbol)
-        l_Lean_LLVM_constArray___boxed = lean_llvm_const_array(usize, usize, O borrowed, void) -> usize; // Lean.LLVM.constArray (boxed, over its extern symbol)
-        l_Lean_LLVM_constInt___boxed = lean_llvm_const_int(usize, usize, u64, u8, void) -> usize; // Lean.LLVM.constInt (boxed, over its extern symbol)
-        l_Lean_LLVM_constPointerNull___boxed = lean_llvm_const_pointer_null(usize, usize, void) -> usize; // Lean.LLVM.constPointerNull (boxed, over its extern symbol)
-        l_Lean_LLVM_constString___boxed = lean_llvm_const_string(usize, O borrowed, void) -> usize; // Lean.LLVM.constString (boxed, over its extern symbol)
-        l_Lean_LLVM_countBasicBlocks___boxed = lean_llvm_count_basic_blocks(usize, usize, void) -> u64; // Lean.LLVM.countBasicBlocks (boxed, over its extern symbol)
-        l_Lean_LLVM_countParams___boxed = llvm_count_params(usize, usize, void) -> u64; // Lean.LLVM.countParams (boxed, over its extern symbol)
-        l_Lean_LLVM_createBuilderInContext___boxed = lean_llvm_create_builder_in_context(usize, void) -> usize; // Lean.LLVM.createBuilderInContext (boxed, over its extern symbol)
-        l_Lean_LLVM_createContext___boxed = lean_llvm_create_context(void) -> usize; // Lean.LLVM.createContext (boxed, over its extern symbol)
-        l_Lean_LLVM_createMemoryBufferWithContentsOfFile___boxed = lean_llvm_create_memory_buffer_with_contents_of_file(usize, O borrowed, void) -> usize; // Lean.LLVM.createMemoryBufferWithContentsOfFile (boxed, over its extern symbol)
-        l_Lean_LLVM_createModule___boxed = lean_llvm_create_module(usize, O borrowed, void) -> usize; // Lean.LLVM.createModule (boxed, over its extern symbol)
-        l_Lean_LLVM_createStringAttribute___boxed = lean_llvm_create_string_attribute(usize, O, O, void) -> usize; // Lean.LLVM.createStringAttribute (boxed, over its extern symbol)
-        l_Lean_LLVM_createTargetMachine___boxed = lean_llvm_create_target_machine(usize, usize, O borrowed, O borrowed, O borrowed, void) -> usize; // Lean.LLVM.createTargetMachine (boxed, over its extern symbol)
-        l_Lean_LLVM_disposeModule___boxed = lean_llvm_dispose_module(usize, usize, void) -> O; // Lean.LLVM.disposeModule (boxed, over its extern symbol)
-        l_Lean_LLVM_disposeTargetMachine___boxed = lean_llvm_dispose_target_machine(usize, usize, void) -> O; // Lean.LLVM.disposeTargetMachine (boxed, over its extern symbol)
-        l_Lean_LLVM_doubleTypeInContext___boxed = lean_llvm_double_type_in_context(usize, void) -> usize; // Lean.LLVM.doubleTypeInContext (boxed, over its extern symbol)
-        l_Lean_LLVM_floatTypeInContext___boxed = lean_llvm_float_type_in_context(usize, void) -> usize; // Lean.LLVM.floatTypeInContext (boxed, over its extern symbol)
-        l_Lean_LLVM_functionType___boxed = lean_llvm_function_type(usize, usize, O borrowed, u8, void) -> usize; // Lean.LLVM.functionType (boxed, over its extern symbol)
-        l_Lean_LLVM_getBasicBlockParent___boxed = lean_llvm_get_basic_block_parent(usize, usize, void) -> usize; // Lean.LLVM.getBasicBlockParent (boxed, over its extern symbol)
-        l_Lean_LLVM_getDefaultTargetTriple___boxed = lean_llvm_get_default_target_triple(void) -> O; // Lean.LLVM.getDefaultTargetTriple (boxed, over its extern symbol)
-        l_Lean_LLVM_getEntryBasicBlock___boxed = lean_llvm_get_entry_basic_block(usize, usize, void) -> usize; // Lean.LLVM.getEntryBasicBlock (boxed, over its extern symbol)
-        l_Lean_LLVM_getFirstFunction___boxed = lean_llvm_get_first_function(usize, usize, void) -> usize; // Lean.LLVM.getFirstFunction (boxed, over its extern symbol)
-        l_Lean_LLVM_getFirstGlobal___boxed = lean_llvm_get_first_global(usize, usize, void) -> usize; // Lean.LLVM.getFirstGlobal (boxed, over its extern symbol)
-        l_Lean_LLVM_getFirstInstruction___boxed = lean_llvm_get_first_instruction(usize, usize, void) -> O; // Lean.LLVM.getFirstInstruction (boxed, over its extern symbol)
-        l_Lean_LLVM_getInsertBlock___boxed = lean_llvm_get_insert_block(void, O, usize, void) -> usize; // Lean.LLVM.getInsertBlock (boxed, over its extern symbol)
-        l_Lean_LLVM_getNamedFunction___boxed = lean_llvm_get_named_function(usize, usize, O borrowed, void) -> O; // Lean.LLVM.getNamedFunction (boxed, over its extern symbol)
-        l_Lean_LLVM_getNamedGlobal___boxed = lean_llvm_get_named_global(usize, usize, O borrowed, void) -> O; // Lean.LLVM.getNamedGlobal (boxed, over its extern symbol)
-        l_Lean_LLVM_getNextFunction___boxed = lean_llvm_get_next_function(usize, usize, void) -> usize; // Lean.LLVM.getNextFunction (boxed, over its extern symbol)
-        l_Lean_LLVM_getNextGlobal___boxed = lean_llvm_get_next_global(usize, usize, void) -> usize; // Lean.LLVM.getNextGlobal (boxed, over its extern symbol)
-        l_Lean_LLVM_getParam___boxed = llvm_get_param(usize, usize, u64, void) -> usize; // Lean.LLVM.getParam (boxed, over its extern symbol)
-        l_Lean_LLVM_getTargetFromTriple___boxed = lean_llvm_get_target_from_triple(usize, O borrowed, void) -> usize; // Lean.LLVM.getTargetFromTriple (boxed, over its extern symbol)
-        l_Lean_LLVM_getUndef___boxed = lean_llvm_get_undef(usize, usize, void) -> usize; // Lean.LLVM.getUndef (boxed, over its extern symbol)
-        l_Lean_LLVM_intTypeInContext___boxed = lean_llvm_int_type_in_context(usize, u64, void) -> usize; // Lean.LLVM.intTypeInContext (boxed, over its extern symbol)
-        l_Lean_LLVM_isDeclaration___boxed = llvm_is_declaration(usize, usize, void) -> u8; // Lean.LLVM.isDeclaration (boxed, over its extern symbol)
-        l_Lean_LLVM_linkModules___boxed = lean_llvm_link_modules(usize, usize, usize, void) -> O; // Lean.LLVM.linkModules (boxed, over its extern symbol)
-        l_Lean_LLVM_llvmInitializeTargetInfo___boxed = lean_llvm_initialize_target_info(void) -> O; // Lean.LLVM.llvmInitializeTargetInfo (boxed, over its extern symbol)
-        l_Lean_LLVM_moduleToString___boxed = lean_llvm_module_to_string(usize, usize, void) -> O; // Lean.LLVM.moduleToString (boxed, over its extern symbol)
-        l_Lean_LLVM_opaquePointerTypeInContext___boxed = lean_llvm_opaque_pointer_type_in_context(usize, u64, void) -> usize; // Lean.LLVM.opaquePointerTypeInContext (boxed, over its extern symbol)
-        l_Lean_LLVM_parseBitcode___boxed = lean_llvm_parse_bitcode(usize, usize, void) -> usize; // Lean.LLVM.parseBitcode (boxed, over its extern symbol)
-        l_Lean_LLVM_pointerType___boxed = lean_llvm_pointer_type(usize, usize, void) -> usize; // Lean.LLVM.pointerType (boxed, over its extern symbol)
-        l_Lean_LLVM_positionBuilderAtEnd___boxed = lean_llvm_position_builder_at_end(void, O, usize, usize, void) -> O; // Lean.LLVM.positionBuilderAtEnd (boxed, over its extern symbol)
-        l_Lean_LLVM_positionBuilderBefore___boxed = lean_llvm_position_builder_before(usize, usize, usize, void) -> O; // Lean.LLVM.positionBuilderBefore (boxed, over its extern symbol)
-        l_Lean_LLVM_printModuletoFile___boxed = lean_llvm_print_module_to_file(usize, usize, O borrowed, void) -> O; // Lean.LLVM.printModuletoFile (boxed, over its extern symbol)
-        l_Lean_LLVM_printModuletoString___boxed = lean_llvm_print_module_to_string(usize, usize, void) -> O; // Lean.LLVM.printModuletoString (boxed, over its extern symbol)
-        l_Lean_LLVM_setDLLStorageClass___boxed = lean_llvm_set_dll_storage_class(usize, usize, u64, void) -> O; // Lean.LLVM.setDLLStorageClass (boxed, over its extern symbol)
-        l_Lean_LLVM_setInitializer___boxed = lean_llvm_set_initializer(usize, usize, usize, void) -> O; // Lean.LLVM.setInitializer (boxed, over its extern symbol)
-        l_Lean_LLVM_setLinkage___boxed = lean_llvm_set_linkage(usize, usize, u64, void) -> O; // Lean.LLVM.setLinkage (boxed, over its extern symbol)
-        l_Lean_LLVM_setTailCall___boxed = lean_llvm_set_tail_call(usize, usize, u8, void) -> O; // Lean.LLVM.setTailCall (boxed, over its extern symbol)
-        l_Lean_LLVM_setVisibility___boxed = lean_llvm_set_visibility(usize, usize, u64, void) -> O; // Lean.LLVM.setVisibility (boxed, over its extern symbol)
-        l_Lean_LLVM_targetMachineEmitToFile___boxed = lean_llvm_target_machine_emit_to_file(usize, usize, usize, O borrowed, u64, void) -> O; // Lean.LLVM.targetMachineEmitToFile (boxed, over its extern symbol)
-        l_Lean_LLVM_typeOf___boxed = lean_llvm_type_of(usize, usize, void) -> usize; // Lean.LLVM.typeOf (boxed, over its extern symbol)
-        l_Lean_LLVM_verifyModule___boxed = lean_llvm_verify_module(usize, usize, void) -> O; // Lean.LLVM.verifyModule (boxed, over its extern symbol)
-        l_Lean_LLVM_voidType___boxed = lean_llvm_void_type_in_context(usize, void) -> usize; // Lean.LLVM.voidType (boxed, over its extern symbol)
-        l_Lean_LLVM_writeBitcodeToFile___boxed = lean_llvm_write_bitcode_to_file(usize, usize, O borrowed, void) -> O; // Lean.LLVM.writeBitcodeToFile (boxed, over its extern symbol)
     ];
     aliases [];
     globals [];
@@ -2403,5 +2405,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_compiler, lean_compiler_borrowedannotation, lean_compiler_csimpattr, lean_compiler_closedtermcache, lean_compiler_exportattr, lean_compiler_externattr, lean_compiler_ffi, lean_compiler_ir, lean_compiler_ir_basic, lean_compiler_ir_checker, lean_compiler_ir_compilerm, lean_compiler_ir_emitutil, lean_compiler_ir_format, lean_compiler_ir_llvmbindings, lean_compiler_ir_meta, lean_compiler_ir_normids, lean_compiler_ir_sorry, lean_compiler_ir_unboxresult, lean_compiler_implementedbyattr, lean_compiler_initattr, lean_compiler_inlineattrs, lean_compiler_lcnf_publicdeclsext, lean_compiler_main, lean_compiler_metaattr, lean_compiler_modpkgext, lean_compiler_namedemangling, lean_compiler_namemangling, lean_compiler_neverextractattr, lean_compiler_noncomputableattr, lean_compiler_old, lean_compiler_options, lean_compiler_specialize];
+    entry_points [lean_compiler, lean_compiler_borrowedannotation, lean_compiler_csimpattr, lean_compiler_closedtermcache, lean_compiler_exportattr, lean_compiler_externattr, lean_compiler_ffi, lean_compiler_ir, lean_compiler_ir_basic, lean_compiler_ir_checker, lean_compiler_ir_compilerm, lean_compiler_ir_emitutil, lean_compiler_ir_format, lean_compiler_ir_llvmbindings_natives, lean_compiler_ir_llvmbindings, lean_compiler_ir_meta, lean_compiler_ir_normids, lean_compiler_ir_sorry, lean_compiler_ir_unboxresult, lean_compiler_implementedbyattr, lean_compiler_initattr, lean_compiler_inlineattrs, lean_compiler_lcnf_publicdeclsext, lean_compiler_main, lean_compiler_metaattr, lean_compiler_modpkgext, lean_compiler_namedemangling, lean_compiler_namemangling, lean_compiler_neverextractattr, lean_compiler_noncomputableattr, lean_compiler_old, lean_compiler_options, lean_compiler_specialize];
 }
