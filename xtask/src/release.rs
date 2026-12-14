@@ -1031,11 +1031,11 @@ fn check_tree(dir: &Path) -> Result<(), String> {
 }
 
 /// What [`core_store`] did.
-struct CoreStore {
-    modules: usize,
-    files: usize,
-    bytes: u64,
-    store: u64,
+pub(crate) struct CoreStore {
+    pub(crate) modules: usize,
+    pub(crate) files: usize,
+    pub(crate) bytes: u64,
+    pub(crate) store: u64,
 }
 
 /// spec 035 FR8: replaces `stage`'s Lean core, the module files of `lib/lean` (`.olean`,
@@ -1043,7 +1043,7 @@ struct CoreStore {
 /// `lib/lean/slean-core.slean`, which the first run writes back (`slean_cdn::core`). The store
 /// covers every module (each is a root), and is hydrated here and compared byte for byte with the
 /// files it replaces before any is removed; files that are not regions (`.ilean`, ...) stay.
-fn core_store(stage: &Path) -> Result<CoreStore, String> {
+pub(crate) fn core_store(stage: &Path) -> Result<CoreStore, String> {
     let lib = stage.join("lib/lean");
     let mut files = Vec::new();
     util::walk(&lib, &mut files);

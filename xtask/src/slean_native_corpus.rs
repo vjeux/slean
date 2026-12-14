@@ -261,3 +261,73 @@ fn write_store(
     );
     Ok(())
 }
+
+pub const STORE_TOOLCHAIN_USAGE: &str = "  slean-store-toolchain [--toolchain DIR] [--out DIR]
+      spec 038 FR1: OUT (default target/slean-store-toolchain), the toolchain DIR (default
+      target/slean-toolchain) with its Lean core held as released (spec 035 FR8): its files hard
+      links to DIR's (copies across file systems), lib/lean's module files replaced by one
+      .store.slean, checked to hydrate to them (about 13 GB of memory and a minute and a half).
+      `oracle lean-tests --slean OUT/bin/lean` then runs the corpus with every core import read
+      natively.
+";
+
+pub fn store_toolchain(mut args: impl Iterator<Item = String>) -> Result<(), String> {
+    let root = crate::util::repo_root();
+    let mut from = root.join("target/slean-toolchain");
+    let mut out = root.join("target/slean-store-toolchain");
+    while let Some(a) = args.next() {
+        match a.as_str() {
+            "--toolchain" => from = PathBuf::from(args.next().ok_or("--toolchain DIR")?),
+            "--out" => out = PathBuf::from(args.next().ok_or("--out DIR")?),
+            _ => {
+                return Err(format!(
+                    "slean-store-toolchain: unknown argument {a}\n{STORE_TOOLCHAIN_USAGE}"
+                ));
+            }
+        }
+    }
+    if !from.join("bin/lean").is_file() {
+        return Err(format!(
+            "{}: no toolchain: run `cargo xtask slean` first",
+            from.display()
+        ));
+    }
+    let _ = std::fs::remove_dir_all(&out);
+    mirror(&from, &out)?;
+    let started = std::time::Instant::now();
+    let c = crate::release::core_store(&out)?;
+    println!(
+        "slean-store-toolchain: {}: {} modules' {} files ({} bytes) replaced by a {}-byte store in \
+         {:.0} s",
+        out.display(),
+        c.modules,
+        c.files,
+        c.bytes,
+        c.store,
+        started.elapsed().as_secs_f64()
+    );
+    Ok(())
+}
+
+/// `to` made a copy of the tree `from`: directories created, symbolic links made again, files
+/// hard-linked (copied when `to` is on another file system).
+fn mirror(from: &Path, to: &Path) -> Result<(), String> {
+    std::fs::create_dir_all(to).map_err(|e| format!("{}: {e}", to.display()))?;
+    for e in std::fs::read_dir(from).map_err(|e| format!("{}: {e}", from.display()))? {
+        let e = e.map_err(|e| format!("{}: {e}", from.display()))?;
+        let (src, dst) = (e.path(), to.join(e.file_name()));
+        let kind = e
+            .file_type()
+            .map_err(|e| format!("{}: {e}", src.display()))?;
+        if kind.is_symlink() {
+            let target = std::fs::read_link(&src).map_err(|e| format!("{}: {e}", src.display()))?;
+            std::os::unix::fs::symlink(&target, &dst)
+                .map_err(|e| format!("{}: {e}", dst.display()))?;
+        } else if kind.is_dir() {
+            mirror(&src, &dst)?;
+        } else if std::fs::hard_link(&src, &dst).is_err() {
+            std::fs::copy(&src, &dst).map_err(|e| format!("{}: {e}", dst.display()))?;
+        }
+    }
+    Ok(())
+}
