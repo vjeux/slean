@@ -87,6 +87,7 @@ mod specs;
 mod stall;
 mod startup;
 mod stdlib;
+mod stock_lean;
 mod symbols;
 mod tactic_prof;
 mod unsafe_report;
