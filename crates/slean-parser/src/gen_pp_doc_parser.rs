@@ -82,95 +82,73 @@ fn pclo_static(f: direct::DirectParenthesizer) -> Obj {
     c
 }
 
-/// `Lean.Doc.Parser.withoutVersoSyntax.formatter`
-pub fn lean_doc_parser_without_verso_syntax_formatter(
-    m: &mut FormatterM<'_>,
-    p: Obj,
-) -> Result<(), Exception> {
-    frun(m, &p)
+/// The module's functions, laid out one line each by the generator.
+macro_rules! pp_fns {
+    ($($i:item)*) => {
+        $($i)*
+    };
 }
+
+/// The hoisted closures: `F`ormatters and `P`arenthesizers, each a function of the handle and the
+/// persistent static `PP_C*` built from it (`fclo_static`/`pclo_static`).
+macro_rules! pp_closures {
+    ($($k:ident $s:ident $f:ident |$m:ident| $body:block;)*) => {
+        $(pp_closures!(@one $k $s $f $m $body);)*
+    };
+    (@one F $s:ident $f:ident $m:ident $body:block) => {
+        fn $f($m: &mut FormatterM<'_>) -> Result<(), Exception> $body
+        static $s: lean_obj::LeanLazyWith<direct::DirectFormatter, Obj> =
+            lean_obj::LeanLazyWith::new(fclo_static, $f);
+    };
+    (@one P $s:ident $f:ident $m:ident $body:block) => {
+        fn $f($m: &mut ParenthesizerM<'_>) -> Result<(), Exception> $body
+        static $s: lean_obj::LeanLazyWith<direct::DirectParenthesizer, Obj> =
+            lean_obj::LeanLazyWith::new(pclo_static, $f);
+    };
+}
+
+/// The string literals, each a persistent static `PP_S*` built once.
+macro_rules! pp_strs {
+    ($($s:ident = $v:expr;)*) => {
+        $(static $s: lean_obj::LeanLazyWith<&'static str, LString> =
+            lean_obj::LeanLazyWith::new(LString::new, $v);)*
+    };
+}
+
+pp_fns! {
+/// `Lean.Doc.Parser.withoutVersoSyntax.formatter`
+pub fn lean_doc_parser_without_verso_syntax_formatter(m: &mut FormatterM<'_>, p: Obj) -> Result<(), Exception> { frun(m,
+        &p) }
 
 /// `Lean.Doc.Parser.metadataContents.formatter`
-pub fn lean_doc_parser_metadata_contents_formatter(
-    m: &mut FormatterM<'_>,
-) -> Result<(), Exception> {
-    lean_calls::lean::parser::term::basic::struct_inst_fields_formatter(m, PP_C2.get().clone())
-        .map(drop)
-}
+pub fn lean_doc_parser_metadata_contents_formatter(m: &mut FormatterM<'_>) -> Result<(),
+        Exception> { lean_calls::lean::parser::term::basic::struct_inst_fields_formatter(m,
+        PP_C2.get().clone()).map(drop) }
 
 /// `Lean.Doc.Parser.withoutVersoSyntax.parenthesizer`
-pub fn lean_doc_parser_without_verso_syntax_parenthesizer(
-    m: &mut ParenthesizerM<'_>,
-    p: Obj,
-) -> Result<(), Exception> {
-    prun(m, &p)
-}
+pub fn lean_doc_parser_without_verso_syntax_parenthesizer(m: &mut ParenthesizerM<'_>, p: Obj) -> Result<(),
+        Exception> { prun(m, &p) }
 
 /// `Lean.Doc.Parser.metadataContents.parenthesizer`
-pub fn lean_doc_parser_metadata_contents_parenthesizer(
-    m: &mut ParenthesizerM<'_>,
-) -> Result<(), Exception> {
-    lean_calls::lean::parser::term::basic::struct_inst_fields_parenthesizer(m, PP_C5.get().clone())
-        .map(drop)
+pub fn lean_doc_parser_metadata_contents_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
+        Exception> { lean_calls::lean::parser::term::basic::struct_inst_fields_parenthesizer(m,
+        PP_C5.get().clone()).map(drop) }
 }
 
-fn pp_c0(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::term::basic::struct_inst_field_formatter(m).map(drop)
+pp_closures! {
+    F PP_C0 pp_c0 |m| { lean_calls::lean::parser::term::basic::struct_inst_field_formatter(m).map(drop) };
+    F PP_C1 pp_c1 |m| { lean_calls::lean::parser::extra::symbol_formatter(m, PP_S0.get().clone()).map(drop) };
+    F PP_C2 pp_c2 |m| { lean_calls::lean::parser::extra::sep_by_indent_formatter(m, PP_C0.get().clone(),
+        &PP_S0.get().clone(), PP_C1.get().clone()).map(drop) };
+    P PP_C3 pp_c3 |m| { lean_calls::lean::parser::term::basic::struct_inst_field_parenthesizer(m).map(drop) };
+    P PP_C4 pp_c4 |m| { lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S0.get().clone()).map(drop) };
+    P PP_C5 pp_c5 |m| { lean_calls::lean::parser::extra::sep_by_indent_parenthesizer(m, PP_C3.get().clone(),
+        PP_S0.get().clone(), PP_C4.get().clone(), true).map(drop) };
 }
 
-static PP_C0: lean_obj::LeanLazyWith<direct::DirectFormatter, Obj> =
-    lean_obj::LeanLazyWith::new(fclo_static, pp_c0);
-
-fn pp_c1(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::symbol_formatter(m, PP_S0.get().clone()).map(drop)
+pp_strs! {
+    PP_S0 = ", ";
 }
-
-static PP_C1: lean_obj::LeanLazyWith<direct::DirectFormatter, Obj> =
-    lean_obj::LeanLazyWith::new(fclo_static, pp_c1);
-
-fn pp_c2(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::sep_by_indent_formatter(
-        m,
-        PP_C0.get().clone(),
-        &PP_S0.get().clone(),
-        PP_C1.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C2: lean_obj::LeanLazyWith<direct::DirectFormatter, Obj> =
-    lean_obj::LeanLazyWith::new(fclo_static, pp_c2);
-
-fn pp_c3(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::term::basic::struct_inst_field_parenthesizer(m).map(drop)
-}
-
-static PP_C3: lean_obj::LeanLazyWith<direct::DirectParenthesizer, Obj> =
-    lean_obj::LeanLazyWith::new(pclo_static, pp_c3);
-
-fn pp_c4(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S0.get().clone()).map(drop)
-}
-
-static PP_C4: lean_obj::LeanLazyWith<direct::DirectParenthesizer, Obj> =
-    lean_obj::LeanLazyWith::new(pclo_static, pp_c4);
-
-fn pp_c5(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::sep_by_indent_parenthesizer(
-        m,
-        PP_C3.get().clone(),
-        PP_S0.get().clone(),
-        PP_C4.get().clone(),
-        true,
-    )
-    .map(drop)
-}
-
-static PP_C5: lean_obj::LeanLazyWith<direct::DirectParenthesizer, Obj> =
-    lean_obj::LeanLazyWith::new(pclo_static, pp_c5);
-
-static PP_S0: lean_obj::LeanLazyWith<&'static str, LString> =
-    lean_obj::LeanLazyWith::new(LString::new, ", ");
 
 /// slean-pp's direct formatters, out of this crate's reach (slean-pp depends on it): every
 /// formatter and parenthesizer runs as its closure.
