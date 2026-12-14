@@ -40,9 +40,9 @@ fn measure(p: &Path) -> (u64, SystemTime) {
     (bytes, used)
 }
 
-/// spec 007 FR9: the caches' shares of their total budget, in 48ths: regions 24, library-search
-/// indexes 10, images 6, proof terms 6, CDN objects 1, plugin shims 1 (of the default 24 GiB: 12, 5, 3, 3,
-/// 0.5 and 0.5 GiB). Regions hold one toolchain's whole `import Mathlib` closure (7.55 GiB, olean/db)
+/// spec 007 FR9: the caches' shares of their total budget, in 50ths: regions 24, library-search
+/// indexes 10, images 6, proof terms 6, unpacked compact databases 2, CDN objects 1, plugin shims 1 (of
+/// the default 25 GiB: 12, 5, 3, 3, 1, 0.5 and 0.5 GiB). Regions hold one toolchain's whole `import Mathlib` closure (7.55 GiB, olean/db)
 /// and a second toolchain's core, so that the bound bites across toolchains and projects, never
 /// within one closure; images keep about 11 `import Mathlib` sets (0.26 GB each, runtime); proof terms
 /// most of a Mathlib build's (3.5-4 GB, perf-meta); indexes two `import Mathlib` index sets with their
@@ -53,18 +53,19 @@ pub const SHARES: &[(&str, u64)] = &[
     ("exact-index", 10),
     ("images", 6),
     ("proofs", 6),
+    ("unpacked-db", 2),
     ("cdn", 1),
     ("plugin-shims", 1),
 ];
 
 /// The denominator of [`SHARES`].
-const PARTS: u64 = 48;
+const PARTS: u64 = 50;
 
-/// The caches' total budget: `SLEAN_TUNE=cache-max-gb` (a decimal number of GiB), else 24 GiB.
+/// The caches' total budget: `SLEAN_TUNE=cache-max-gb` (a decimal number of GiB), else 25 GiB.
 pub fn total_budget() -> u64 {
     crate::tune::<f64>("cache-max-gb")
         .filter(|g| g.is_finite() && *g >= 0.0)
-        .map_or(24 << 30, |g| (g * (1u64 << 30) as f64) as u64)
+        .map_or(25 << 30, |g| (g * (1u64 << 30) as f64) as u64)
 }
 
 /// spec 007 FR9: the default budget of the cache `name` (a directory of the cache root): its share of
@@ -223,16 +224,17 @@ mod tests {
         assert_eq!(names(over_budget(&all, 100, at(4), &[kept])), ["b", "c"]);
     }
 
-    /// spec 007 FR9: the shares split the total budget whole: 24 GiB gives regions 12, indexes 5, images 3,
-    /// proof terms 3, CDN objects and shims 0.5 GiB each; an unknown cache gets none.
+    /// spec 007 FR9: the shares split the total budget whole: 25 GiB gives regions 12, indexes 5, images 3,
+    /// proof terms 3, unpacked databases 1, CDN objects and shims 0.5 GiB each; an unknown cache gets none.
     #[test]
     fn the_default_budgets_add_up_to_the_total() {
-        let total = 24u64 << 30;
+        let total = 25u64 << 30;
         let sum: u64 = SHARES.iter().map(|(n, _)| budget_of(n, total)).sum();
         assert_eq!(sum, total);
         assert_eq!(budget_of("regions", total), 12 << 30);
         assert_eq!(budget_of("images", total), 3 << 30);
         assert_eq!(budget_of("exact-index", total), 5 << 30);
+        assert_eq!(budget_of("unpacked-db", total), 1 << 30);
         assert_eq!(budget_of("plugin-shims", total), 1 << 29);
         assert_eq!(budget_of("durations", total), 0);
     }

@@ -451,7 +451,7 @@ pub const TUNE_KEYS: &[Entry] = &[
     ),
     e(
         "cache-max-gb",
-        "The caches' total budget in GiB (default 24), shared as slean-config's lru::SHARES say (spec 007 FR9).",
+        "The caches' total budget in GiB (default 25), shared as slean-config's lru::SHARES say (spec 007 FR9).",
     ),
     e(
         "cdn-max-bytes",
@@ -853,6 +853,23 @@ mod tests {
 /// flag or SLEAN_INTERNAL_* variable above. (The port switches SLEAN_RUST* and
 /// SLEAN_BUILTIN_CHECK went with the hybrid build; xtask corpus still names them in its history.)
 pub const RETIRED: &[&str] = &[
+    // olean/db's (bb602d9a1: the store and region cache's variables into the lists).
+    "SLEAN_COMPACT_DEBUG",
+    "SLEAN_DB",
+    "SLEAN_DB_BASE",
+    "SLEAN_DB_CACHE",
+    "SLEAN_DB_HYDRATE",
+    "SLEAN_DB_PROOF_CACHE_MB",
+    "SLEAN_DB_STATS",
+    "SLEAN_DECODE_THREADS",
+    "SLEAN_FILL_THREADS",
+    "SLEAN_HYDRATED_CACHE",
+    "SLEAN_OLEAN_VALIDATED",
+    "SLEAN_REGION_ARCHIVES",
+    "SLEAN_REGION_CACHE",
+    "SLEAN_REGION_CACHE_DAYS",
+    "SLEAN_REGION_CACHE_MAX_GB",
+    "SLEAN_REGION_STATS",
     // kernel-perf's (8a603e8dc: slean-kernel-lean's switches into the lists).
     "SLEAN_FAST_KERNEL_CHECK",
     "SLEAN_FAST_KERNEL_LOG",

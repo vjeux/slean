@@ -10,6 +10,7 @@ const CACHES: &[&str] = &[
     "regions",
     "proofs",
     "exact-index",
+    "unpacked-db",
     "cdn",
     "plugin-shims",
     "delegated",
@@ -79,6 +80,12 @@ pub fn main(args: &[String]) -> i32 {
         slean_meta::exact_index::gc();
     }
     slean_cdn::gc_cache(&root.join("cdn"), Path::new(""));
+    // slean-db's unpacked compact databases (spec 018 FR11): whole files, safe to remove while mapped.
+    slean_config::evict_lru(
+        &root.join("unpacked-db"),
+        slean_config::lru::budget("unpacked-db"),
+        &[],
+    );
     slean_config::evict_lru(
         &root.join("plugin-shims"),
         slean_config::tune("plugin-shims-max-bytes")
