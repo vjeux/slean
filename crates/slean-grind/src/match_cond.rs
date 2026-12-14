@@ -37,7 +37,7 @@ name! {
     CLS_FALSE = "grind.debug.matchCond.proveFalse",
 }
 
-fn has_loose_bvars(e: &Expr) -> bool {
+pub(crate) fn has_loose_bvars(e: &Expr) -> bool {
     e.loose_bvar_range() > 0
 }
 
@@ -236,7 +236,7 @@ pub fn collect_match_cond_lhss_and_abstract(
 
 /// The constructor of a constructor application (`isConstructorApp?`), with its parameter and
 /// field counts.
-fn ctor_info(g: &mut GoalM<'_>, e: &Expr) -> Res<Option<(Name, usize, usize)>> {
+pub(crate) fn ctor_info(g: &mut GoalM<'_>, e: &Expr) -> Res<Option<(Name, usize, usize)>> {
     Ok(
         slean_meta::dec_level::exports::is_constructor_app_q(meta(g), e.clone())?
             .get()

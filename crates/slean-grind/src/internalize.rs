@@ -1264,10 +1264,11 @@ pub fn add_match_eqns(g: &mut GoalM<'_>, f: Expr, generation: Nat) -> Res<()> {
             )
         });
     }
-    let eqns = slean_meta_match::match_::match_eqs::exports::gen_match_congr_eqns_impl(
-        meta(g),
-        decl_name,
-    )?;
+    let eqns = slean_version::if_else_ge_4_37!({
+        crate::v437::gen_match_congr_eqns(meta(g), decl_name)?
+    } else {
+        slean_meta_match::match_::match_eqs::exports::gen_match_congr_eqns_impl(meta(g), decl_name)?
+    });
     for eqn in eqns.iter() {
         let thm =
             crate::emt_eq::mk_ematch_eq_theorem(meta(g), eqn.clone(), false, true, false, false)?;

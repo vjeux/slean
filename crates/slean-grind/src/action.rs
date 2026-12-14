@@ -106,8 +106,31 @@ pub fn concat_tactic(m: &mut GrindM<'_>, r: ActionResult, mk: &Obj) -> Res<Actio
     Ok(r)
 }
 
+/// `recordIfNeeded s? goal r mkTac` (v4.37): when `r` closed the goal with `seq`, `mkTac` joins
+/// the script only if `seq` cannot close `goal` from the saved state `s?` without it.
+fn record_if_needed(
+    m: &mut GrindM<'_>,
+    saved: &Option<SavedState>,
+    goal: Goal,
+    r: ActionResult,
+    mk_tac: impl FnOnce(&mut GrindM<'_>) -> Res<TSyntax>,
+) -> Res<ActionResult> {
+    if let ActionResultView::Closed { seq } = r.view() {
+        let seq = seq.clone();
+        if check_seq_at(m, saved, goal, seq.clone())? {
+            Ok(r)
+        } else {
+            let tac = mk_tac(m)?;
+            Ok(ActionResult::closed(List::cons(tac, seq)))
+        }
+    } else {
+        Ok(r)
+    }
+}
+
 /// `terminalAction check mkTac goal kna kp`: `check` run on the goal; `mkTac` is in the script
-/// only when it closed the goal.
+/// when it closed the goal, and from v4.37 also when it made progress the rest of the script
+/// needs (`recordIfNeeded`).
 pub fn terminal_action(
     m: &mut GrindM<'_>,
     check: &Obj,
@@ -116,6 +139,8 @@ pub fn terminal_action(
     kna: &Obj,
     kp: &Obj,
 ) -> Res<ActionResult> {
+    let saved = slean_version::if_else_ge_4_37!({ save_state_if_tracing(m)? } else { None });
+    let goal0 = goal.clone();
     let (progress, goal2) = goal_m_run(m, goal, |g| {
         let r = Closure::cast_ref(check)
             .call(g, Vec::new())
@@ -125,7 +150,11 @@ pub fn terminal_action(
     if progress {
         if inconsistent(&goal2) {
             close_with(m, mk_tac)
+        } else if slean_version::if_else_ge_4_37!({ tracing(m)? } else { false }) {
+            let r = call_k(m, kp, goal2)?;
+            record_if_needed(m, &saved, goal0, r, |m| call_mk(m, mk_tac))
         } else {
+            let _ = (&saved, &goal0);
             call_k(m, kp, goal2)
         }
     } else {
@@ -209,6 +238,16 @@ pub fn solver_action(
             .map_err(Exception::from_obj)?;
         Ok(check_result_of(lean_types::Boxed::<u8>::cast_ref(&r).get()))
     })?;
+    // v4.37 handles `.progress` as `.propagated`: the progress may be used by later steps even if
+    // no fact was propagated.
+    let result = slean_version::if_else_ge_4_37!({
+        match result {
+            CheckResult::Progress => CheckResult::Propagated,
+            r => r,
+        }
+    } else {
+        result
+    });
     match result {
         CheckResult::None => call_k(m, kna, goal2),
         CheckResult::Progress => call_k(m, kp, goal2),
@@ -431,7 +470,8 @@ pub fn mk_grind_paren(m: &mut lean_types::monad::CoreM<'_>, s: List<TSyntax>) ->
     )
 }
 
-/// `Action.group goal kna kp`: when tracing, a closed script becomes the single `· …` step.
+/// `Action.group goal kna kp`: when tracing, a closed script becomes the single `· …` step. From
+/// v4.37 an empty script stays empty: the goal was closed without any tactic.
 pub fn group(m: &mut GrindM<'_>, goal: Goal, kp: &Obj) -> Res<ActionResult> {
     let r = call_k(m, kp, goal)?;
     if !tracing(m)? {
@@ -439,6 +479,9 @@ pub fn group(m: &mut GrindM<'_>, goal: Goal, kp: &Obj) -> Res<ActionResult> {
     }
     if let ActionResultView::Closed { seq } = r.view() {
         let seq = seq.clone();
+        if slean_version::if_else_ge_4_37!({ seq.is_nil() } else { false }) {
+            return Ok(r);
+        }
         let core = m.inner_mut().inner_mut().inner_mut().inner_mut();
         let next = mk_grind_next(core, seq);
         return Ok(ActionResult::closed(List::from_vec(vec![next])));
