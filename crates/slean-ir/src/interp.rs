@@ -427,19 +427,21 @@ mod reuse_tests {
 }
 
 /// Runs (interpreted calls and loop iterations) of a function before it is compiled just in time
-/// (`SLEAN_JIT_THRESHOLD`, default 2048, spec 015 FR12). Tactic code (Mathlib's, interpreted)
-/// crosses 1024 runs in many short functions whose compilation is never won back, while
-/// tactic-heavy code (Iris's proof mode) gains from compiling sooner. Without import images, a
-/// Mathlib file of 8 tactics ran 8.65 G instructions at 4096, 8.62 G at 2048, 8.91 G at 1024, 9.18 G
-/// at 512; Iris's 30 test modules 124.0, 117.5, 113.6 and 113.8 G; lean-bench core/interpreter's
-/// hot loops 12.51 G at 4096, 12.46 G at 2048 (Dec 13, same machine).
+/// (`SLEAN_JIT_THRESHOLD`, default 1536, spec 015 FR12), quickly: its batch is compiled again
+/// thoroughly once it ran `SLEAN_JIT_TIER2` times more (`jit::tier2_runs`). Tactic code
+/// (Mathlib's, interpreted) crosses 1024 runs in many short functions whose compilation is never
+/// won back, while tactic-heavy code (Iris's proof mode) gains from compiling sooner; the quick
+/// first tier makes 1536 as cheap as 2048 was in one tier. Without import images (Dec 13, same
+/// machine): a Mathlib file of 8 tactics ran 8.63 G instructions in one tier at 2048, 8.61 G in two
+/// at 1536 (8.78 G at 1024); IrisTest/Tactics 40.1 G, 37.9 G (35.6 G); lean-bench core/interpreter's
+/// hot loops 12.70 G, 12.78 G.
 fn jit_threshold() -> u32 {
     static T: OnceLock<u32> = OnceLock::new();
     *T.get_or_init(|| {
         std::env::var("SLEAN_JIT_THRESHOLD")
             .ok()
             .and_then(|s| s.parse().ok())
-            .unwrap_or(2048)
+            .unwrap_or(1536)
             .max(1)
     })
 }
@@ -448,7 +450,7 @@ fn jit_threshold() -> u32 {
 /// boxed wrapper, or its own entry when that takes and returns objects only ([`call_native`]
 /// boxes every argument). Without either, the interpreter runs the function itself.
 fn jit_native(code: &Code) -> Option<Native> {
-    let j = (*code.jit.get()?)?;
+    let j = code.jit_code()?;
     match j.boxed {
         Some(b) => Some(Native {
             addr: b as *mut c_void,
