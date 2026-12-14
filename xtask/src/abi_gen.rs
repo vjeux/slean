@@ -2992,6 +2992,11 @@ fn write_constants(
             g.skipped.len(),
             file.display()
         );
+        if std::env::var_os("SLEAN_ABI_GEN_CONSTANTS").is_some() {
+            for (d, why) in &g.skipped {
+                eprintln!("  left out: {d}: {why}");
+            }
+        }
         return Ok(());
     }
     let pending = if on { "" } else { CONSTANTS_PENDING };
