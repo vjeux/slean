@@ -616,7 +616,9 @@ fn exe_symbols() -> &'static ExeSymbols {
             std::process::abort();
         };
         use std::io::{Read, Seek, SeekFrom};
-        let mut f = std::fs::File::open("/proc/self/exe").unwrap_or_else(|_| fail("open"));
+        let mut f = std::env::current_exe()
+            .and_then(std::fs::File::open)
+            .unwrap_or_else(|_| fail("open"));
         let mut read_at = |off: u64, len: usize| -> Vec<u8> {
             let mut buf = vec![0u8; len];
             f.seek(SeekFrom::Start(off)).unwrap_or_else(|_| fail("seek"));
