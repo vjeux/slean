@@ -237,7 +237,7 @@ fn local_state(ext: &Ext, env: &LeanEnvironment) -> Stack {
             false,
         ))
     } else {
-        env::get_state( // lean-calls: spec 036 FR4 (v4.35 5-arg arity)
+        lean_calls::lean::environment::get_state( // lean-calls: spec 036 FR4 (v4.35 5-arg arity)
             Inhabited::mk(default_stack()),
             ext.ext(),
             env.clone(),
@@ -354,7 +354,7 @@ fn add_entry_core(ext: Ext, env: LeanEnvironment, entry: Entry<Obj>, b: &Obj) ->
     slean_version::if_else_ge_4_36!({
         crate::environment::add_entry(::lean_obj::retype(pext), env, ::lean_obj::retype(entry), &mode, Name::anonymous(), log)
     } else {
-        env::add_entry(pext, env, entry, &mode, Name::anonymous()) // lean-calls: spec 036 FR4 (v4.35 5-arg arity)
+        lean_calls::lean::environment::add_entry(pext, env, entry, &mode, Name::anonymous()) // lean-calls: spec 036 FR4 (v4.35 5-arg arity)
     })
 }
 
