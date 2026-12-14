@@ -48,8 +48,9 @@ use slean_coverage as _;
 /// `bin/leanexport`, `bin/leanchecker`, `bin/leanir` and `bin/kcheck` are links to `bin/lean`, and
 /// a process started through one runs that tool's `main`, with the compiled code of the packages
 /// its own executable did not link hidden ([`hide_packages`]).
-const TOOLS: [(&str, fn() -> !, &[&str]); 6] = [
+const TOOLS: [(&str, fn() -> !, &[&str]); 7] = [
     ("lake", tools::lake::main, &["LeanChecker"]),
+    ("cadical", tools::cadical::main, LEAN_HIDES),
     ("leanc", slean_leanc::main, LEAN_HIDES),
     (
         "leanexport",

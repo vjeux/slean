@@ -1285,6 +1285,7 @@ dependencies = [
  "rayon",
  "serde_json",
  "slean-build",
+ "slean-cadical",
  "slean-cdn",
  "slean-config",
  "slean-coverage",

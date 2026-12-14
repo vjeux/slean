@@ -13,6 +13,7 @@
 //! libc's stdio. The solver object is created by Lean's binding (`lean_cadical_solver_new`), whose
 //! external object owns it (its finalizer deletes it), adopted as an [`lean_obj::Obj`].
 
+pub mod app;
 pub mod binding;
 
 use std::ffi::{CString, c_char, c_int, c_void};

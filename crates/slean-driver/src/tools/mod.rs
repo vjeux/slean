@@ -1,6 +1,15 @@
 //! The `main`s of the toolchain's tools that the multi-call `lean` runs when started under their
-//! names (spec 004 FR26): Lean's Lake, `leanexport` and `leanchecker`, each over its library.
+//! names (spec 004 FR26): Lean's Lake, `leanexport` and `leanchecker`, each over its library, and
+//! CaDiCaL's `cadical` (spec 028 DEC-3).
 
+/// `cadical`: CaDiCaL's command-line application (slean-cadical's port of its `App`), the solver
+/// binary `bv_decide`'s external path runs.
+pub mod cadical {
+    pub fn main() -> ! {
+        let args: Vec<String> = std::env::args().skip(1).collect();
+        std::process::exit(slean_cadical::app::main(&args));
+    }
+}
 pub mod lake;
 pub mod leanchecker;
 pub mod leanexport;
