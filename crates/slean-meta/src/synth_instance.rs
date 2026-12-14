@@ -13,6 +13,7 @@ slean_version::if_lt_4_37! {
     // The engine's (not compiled on v4.37, see below).
     use crate::basic::{LocalDeclExt, expr_array};
     use crate::imports::{AbstractMVarsResult, PreprocessKind};
+    #[allow(unused_imports)] // try_catch: the v4.36 cache paths (v4.35 has none)
     use lean_obj::except::{LeanException, try_catch, try_catch_runtime};
     use lean_types::lean::meta::basic::SynthInstanceCacheKey;
     use slean_core::rt::message;
@@ -1356,21 +1357,35 @@ fn synth_instance_search(
             trace_m(m, C_SYNTH.get(), |_| {
                 m!("result ", opt_expr_message(&result_opt))
             })?;
-            if kind == PreprocessKind::NoMVars && !is_tracing_enabled_for(m.inner(), C_SYNTH.get())
-            {
-                let store = match &result_opt {
-                    Some(e) if !cache::check_may_have_side_effects(m, e.clone())? => true,
-                    None => true,
-                    _ => false,
-                };
-                if store {
-                    m.state().update(|s| {
-                        let c = s.cache().clone();
-                        let map = c.synth_instance().clone().insert(key.clone(), abst.clone());
-                        s.with_cache(c.with_synth_instance(map))
-                    });
+            // v4.35's `cacheResult cacheKey kind abstResult? result?` (Lean/Meta/SynthInstance.lean):
+            // every query's result is cached; a closed answer to a query without output
+            // metavariables is stored as the instantiated result itself.
+            let entry: lean_types::Option<AbstractMVarsResult> = match abst.get() {
+                None => lean_types::Option::none(),
+                Some(a)
+                    if a.mvars().is_empty()
+                        && a.param_names().is_empty()
+                        && matches!(
+                            kind,
+                            PreprocessKind::NoMVars | PreprocessKind::MvarsNoOutputParams
+                        ) =>
+                {
+                    match &result_opt {
+                        None => lean_types::Option::none(),
+                        Some(r) => lean_types::Option::some(AbstractMVarsResult::mk(
+                            LArray::new(),
+                            LArray::new(),
+                            r.clone(),
+                        )),
+                    }
                 }
-            }
+                Some(_) => abst.clone(),
+            };
+            m.state().update(|s| {
+                let c = s.cache().clone();
+                let map = c.synth_instance().clone().insert(key.clone(), entry);
+                s.with_cache(c.with_synth_instance(map))
+            });
             Ok(result_opt)
         }
     })
@@ -1451,11 +1466,13 @@ pub fn synth_instance(
 }
 
 slean_version::if_lt_4_37! {
+#[allow(dead_code)] // v4.36's cache-hit checks (none up to v4.35)
 /// `toString e` for an expression (`Expr.dbgToString`).
 fn expr_to_string(e: &Expr) -> String {
     lean::expr_dbg_to_string(e).as_str().to_string()
 }
 
+#[allow(dead_code)] // v4.36's cache-hit checks (none up to v4.35)
 /// `fmt` in `checkHit`: `none` or the result's expression.
 fn fmt_abst(r: &lean_types::Option<AbstractMVarsResult>) -> String {
     match r.get() {
@@ -1464,6 +1481,7 @@ fn fmt_abst(r: &lean_types::Option<AbstractMVarsResult>) -> String {
     }
 }
 
+#[allow(dead_code)] // v4.36's cache-hit checks (none up to v4.35)
 /// `a.numMVars == b.numMVars && a.paramNames == b.paramNames && a.expr == b.expr`.
 fn abst_eq(a: &AbstractMVarsResult, b: &AbstractMVarsResult) -> bool {
     let (pa, pb) = (a.param_names(), b.param_names());
@@ -1723,7 +1741,9 @@ pub mod cache {
     use super::*;
     use crate::basic::TransparencyMode;
     use lean_calls::lean as lc;
+    #[allow(unused_imports)] // the v4.36 cache paths (v4.35 has none)
     use lean_containers::{PersistentHashMapExt, PersistentHashSetExt};
+    #[allow(unused_imports)] // the v4.36 cache paths (v4.35 has none)
     use lean_obj::closure::Closure;
     use lean_types::lean::meta::synth_instance::PreprocessResult;
     slean_version::if_ge_4_36! {
@@ -2457,6 +2477,7 @@ pub mod cache {
     }
 }
 
+#[allow(dead_code)] // v4.36's cache-hit checks (none up to v4.35)
 /// `panicCacheHitDiffers msg` (private, `@[noinline]`, SynthInstance.lean:1197): `panic! msg` in
 /// `BaseIO`, Lean's panic message at the declaration and position the compiled code names.
 fn panic_cache_hit_differs(msg: &str) {
