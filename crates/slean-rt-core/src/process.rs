@@ -16,8 +16,21 @@ unsafe extern "C" {
     fn clearenv() -> c_int;
 }
 
+/// The process of a v4.37 `Child` (borrowed, alive for the call), in an `unsafe` block.
+macro_rules! proc_of {
+    ($child:expr) => {
+        &*(lean_get_external_data(lean_ctor_get($child, 3)) as *const Proc)
+    };
+}
+
 unsafe fn pid_of(child: b_lean_obj_arg) -> libc::pid_t {
-    unsafe { lean_ctor_get_uint32(child, 3 * 8) as libc::pid_t }
+    unsafe {
+        if V4_37 {
+            proc_of!(child).pid
+        } else {
+            lean_ctor_get_uint32(child, 3 * 8) as libc::pid_t
+        }
+    }
 }
 
 /// The exit code, with bash's `128 + signal` convention for a child killed by a signal.
@@ -87,12 +100,132 @@ unsafe fn find_nul(
     }
 }
 
+/// v4.37's child process (uv/process.cpp's `lean_uv_process_object`, spec 036 FR3): its exit, recorded
+/// by a thread of its own that reaps it as soon as it exits, whether or not anyone waits for it, so
+/// that no child lingers as a zombie once its `Child` is dropped (v4.37's `spawn` says so), a second
+/// `wait` answers the same exit code, and `kill` after the exit signals nothing. The `Child` holds it
+/// as its fourth field, an external object.
+struct Proc {
+    pid: libc::pid_t,
+    #[cfg_attr(not(feature = "lean_4_37"), allow(dead_code))] // read by v4.37's `kill`
+    setsid: bool,
+    /// Whether a thread of its own reaps it (else `wait` and `tryWait` do, as before v4.37).
+    watched: core::sync::atomic::AtomicBool,
+    exit: std::sync::Mutex<Option<u32>>,
+    exited: std::sync::Condvar,
+}
+
+extern "C-unwind" fn proc_finalize(p: *mut core::ffi::c_void) {
+    // SAFETY: the `Arc` the external object was made from (`spawn`), released once.
+    drop(unsafe { std::sync::Arc::from_raw(p as *const Proc) });
+}
+
+extern "C-unwind" fn proc_foreach(_: *mut core::ffi::c_void, _: b_lean_obj_arg) {}
+
+fn proc_class() -> *mut lean_external_class {
+    static CLASS: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    *CLASS.get_or_init(|| {
+        crate::object::lean_register_external_class(Some(proc_finalize), Some(proc_foreach))
+            as usize
+    }) as *mut lean_external_class
+}
+
+/// The reaping thread's body: waits for the child's exit without reaping it, then reaps it with the
+/// lock held that `kill` takes, so that the pid is free for reuse only once `kill` sees the exit.
+fn reap(p: &Proc) {
+    // SAFETY: `waitid` writes `info` and reaps nothing (`WNOWAIT`); its report's status is read for
+    // an exited child only; `waitpid` then reaps that child, this process's own.
+    unsafe {
+        let code = loop {
+            let mut info: libc::siginfo_t = core::mem::zeroed();
+            let r = libc::waitid(
+                libc::P_PID,
+                p.pid as libc::id_t,
+                &mut info,
+                libc::WEXITED | libc::WNOWAIT,
+            );
+            if r == 0 {
+                // bash's `128 + signal` for a child a signal ended
+                let status = info.si_status() as u32;
+                break if info.si_code == libc::CLD_EXITED {
+                    status
+                } else {
+                    128 + status
+                };
+            }
+            if errno() != libc::EINTR {
+                // reaped by someone else (a `waitpid(-1)` of the program's): its status is lost
+                break 255;
+            }
+        };
+        let mut exit = p.exit.lock().unwrap();
+        libc::waitpid(p.pid, core::ptr::null_mut(), 0);
+        *exit = Some(code);
+        p.exited.notify_all();
+    }
+}
+
+/// A v4.37 `Child` for the process `pid`: its standard stream handles, then its process object, whose
+/// reaping thread starts here (a thread that runs no Lean code: a small stack). Should no thread
+/// start, `wait` and `tryWait` reap the child themselves, as before v4.37.
+fn new_proc(pid: libc::pid_t, setsid: bool) -> std::sync::Arc<Proc> {
+    let p = std::sync::Arc::new(Proc {
+        pid,
+        setsid,
+        watched: core::sync::atomic::AtomicBool::new(true),
+        exit: std::sync::Mutex::new(None),
+        exited: std::sync::Condvar::new(),
+    });
+    let reaper = p.clone();
+    let watched = std::thread::Builder::new()
+        .name("lean-child-reaper".into())
+        .stack_size(64 * 1024)
+        .spawn(move || reap(&reaper))
+        .is_ok();
+    if !watched {
+        p.watched
+            .store(false, core::sync::atomic::Ordering::Relaxed);
+    }
+    p
+}
+
+/// An unwatched child's exit (`waitpid`'s result and status): `None` while it runs.
+fn exit_of_waitpid(r: libc::pid_t, status: c_int) -> Result<Option<u32>, c_int> {
+    match r {
+        -1 => Err(errno()),
+        0 => Ok(None),
+        _ => Ok(Some(exit_code(status))),
+    }
+}
+
 #[abi]
 pub unsafe extern "C-unwind" fn lean_io_process_child_wait(
     _: b_lean_obj_arg,
     child: b_lean_obj_arg,
 ) -> lean_obj_res {
     unsafe {
+        if V4_37 {
+            // v4.37: the exit code once the child has exited; refused on the event loop thread,
+            // whose waits never end in Lean, where its callbacks reap children
+            let p: &Proc = proc_of!(child);
+            let mut exit = p.exit.lock().unwrap();
+            if exit.is_none() && crate::uv::event_loop::on_loop_thread() {
+                return crate::io::io_result_mk_error_str(
+                    "cannot wait for a child process on the event loop thread",
+                );
+            }
+            if exit.is_none() && !p.watched.load(core::sync::atomic::Ordering::Relaxed) {
+                let mut status = 0;
+                match exit_of_waitpid(libc::waitpid(p.pid, &mut status, 0), status) {
+                    Ok(e) => *exit = e,
+                    Err(e) => return io_error(e),
+                }
+            }
+            while exit.is_none() {
+                exit = p.exited.wait(exit).unwrap();
+            }
+            return lean_io_result_mk_ok(lean_box_uint32(exit.unwrap()));
+        }
         let mut status = 0;
         if libc::waitpid(pid_of(child), &mut status, 0) == -1 {
             return io_error(errno());
@@ -107,6 +240,26 @@ pub unsafe extern "C-unwind" fn lean_io_process_child_try_wait(
     child: b_lean_obj_arg,
 ) -> lean_obj_res {
     unsafe {
+        if V4_37 {
+            // v4.37: the exit code if the child has exited, without waiting
+            let p: &Proc = proc_of!(child);
+            let mut exit = p.exit.lock().unwrap();
+            if exit.is_none() && !p.watched.load(core::sync::atomic::Ordering::Relaxed) {
+                let mut status = 0;
+                match exit_of_waitpid(libc::waitpid(p.pid, &mut status, libc::WNOHANG), status) {
+                    Ok(e) => *exit = e,
+                    Err(e) => return io_error(e),
+                }
+            }
+            return match *exit {
+                None => lean_io_result_mk_ok(lean_box(0)),
+                Some(code) => {
+                    let some = lean_alloc_ctor(1, 1, 0);
+                    lean_ctor_set(some, 0, lean_box_uint32(code));
+                    lean_io_result_mk_ok(some)
+                }
+            };
+        }
         let mut status = 0;
         match libc::waitpid(pid_of(child), &mut status, libc::WNOHANG) {
             -1 => io_error(errno()),
@@ -120,28 +273,24 @@ pub unsafe extern "C-unwind" fn lean_io_process_child_try_wait(
     }
 }
 
-/// Sends `sig` to `child` (to its process group under `setsid`). Under v4.37 a child that has already
-/// exited (`ESRCH`: nothing left to signal) is no error (spec 036 FR3).
-unsafe fn kill_child(child: b_lean_obj_arg, sig: c_int) -> lean_obj_res {
-    unsafe {
-        let pid = pid_of(child);
-        let setsid = lean_ctor_get_uint8(child, 3 * 8 + 4) != 0;
-        let r = if setsid {
-            libc::killpg(pid, sig)
-        } else {
-            libc::kill(pid, sig)
-        };
-        if r == -1 {
-            let e = errno();
-            if !(slean_version::LEAN_MINOR >= 37 && e == libc::ESRCH) {
-                return io_error(e);
-            }
-        }
-        lean_io_result_mk_ok(lean_box(0))
-    }
-}
-
 slean_version::if_lt_4_37! {
+    /// Sends `sig` to `child` (to its process group under `setsid`).
+    unsafe fn kill_child(child: b_lean_obj_arg, sig: c_int) -> lean_obj_res {
+        unsafe {
+            let pid = pid_of(child);
+            let setsid = lean_ctor_get_uint8(child, 3 * 8 + 4) != 0;
+            let r = if setsid {
+                libc::killpg(pid, sig)
+            } else {
+                libc::kill(pid, sig)
+            };
+            if r == -1 {
+                return io_error(errno());
+            }
+            lean_io_result_mk_ok(lean_box(0))
+        }
+    }
+
     /// `IO.Process.Child.kill` (<= v4.36): `SIGKILL`.
     #[abi]
     pub unsafe extern "C-unwind" fn lean_io_process_child_kill(
@@ -161,7 +310,25 @@ slean_version::if_ge_4_37! {
         child: b_lean_obj_arg,
         force: u8,
     ) -> lean_obj_res {
-        unsafe { kill_child(child, if force != 0 { libc::SIGKILL } else { libc::SIGTERM }) }
+        unsafe {
+            let sig = if force != 0 { libc::SIGKILL } else { libc::SIGTERM };
+            let p: &Proc = proc_of!(child);
+            // the reaping thread reaps only with this lock held: the pid is still the child's
+            let exit = p.exit.lock().unwrap();
+            // a process group outlives its leader as long as it has members: signaled after the
+            // child's exit too; nothing left to signal (`ESRCH`, an exited child) is no error
+            let r = if p.setsid {
+                libc::killpg(p.pid, sig)
+            } else if exit.is_some() {
+                0
+            } else {
+                libc::kill(p.pid, sig)
+            };
+            if r == -1 && errno() != libc::ESRCH {
+                return io_error(errno());
+            }
+            lean_io_result_mk_ok(lean_box(0))
+        }
     }
 }
 
@@ -180,6 +347,23 @@ pub unsafe extern "C-unwind" fn lean_io_process_child_take_stdin(
     child: lean_obj_arg,
 ) -> lean_obj_res {
     unsafe {
+        if V4_37 {
+            // v4.37: the handles and the process object, its stdin taken
+            let child2 = lean_alloc_ctor(0, 4, 0);
+            lean_ctor_set(child2, 0, lean_box(0));
+            for i in 1..4 {
+                let o = lean_ctor_get(child, i);
+                lean_inc(o);
+                lean_ctor_set(child2, i, o);
+            }
+            let stdin = lean_ctor_get(child, 0);
+            lean_inc(stdin);
+            lean_dec(child);
+            let r = lean_alloc_ctor(0, 2, 0);
+            lean_ctor_set(r, 0, stdin);
+            lean_ctor_set(r, 1, child2);
+            return lean_io_result_mk_ok(r);
+        }
         let child2 = lean_alloc_ctor(0, 3, 4 + 1);
         lean_ctor_set(child2, 0, lean_box(0));
         for i in 1..3 {
@@ -322,6 +506,19 @@ unsafe fn spawn(
         };
         let pid = libc::fork();
         if pid == 0 {
+            if V4_37 {
+                // libuv's child setup (uv__process_child_init): the signals this process ignores or
+                // handles (`SIGPIPE`, ignored by the runtime) have their default dispositions in the
+                // child, and none is blocked
+                for sig in 1..32 {
+                    if sig != libc::SIGKILL && sig != libc::SIGSTOP {
+                        libc::signal(sig, libc::SIG_DFL);
+                    }
+                }
+                let mut set: libc::sigset_t = core::mem::zeroed();
+                libc::sigemptyset(&mut set);
+                libc::sigprocmask(libc::SIG_SETMASK, &set, core::ptr::null_mut());
+            }
             if !inherit_env {
                 clearenv();
             }
@@ -390,6 +587,17 @@ unsafe fn spawn(
                 handles[i] = io_wrap_handle(libc::fdopen(keep, mode.as_ptr()));
             }
         }
+        if V4_37 {
+            // v4.37: the handles, then the process object, whose reaping thread starts now
+            let r = lean_alloc_ctor(0, 4, 0);
+            for (i, h) in handles.into_iter().enumerate() {
+                lean_ctor_set(r, i as u32, h);
+            }
+            let p = new_proc(pid, do_setsid);
+            let ext = lean_alloc_external(proc_class(), std::sync::Arc::into_raw(p) as *mut _);
+            lean_ctor_set(r, 3, ext);
+            return Ok(lean_io_result_mk_ok(r));
+        }
         let r = lean_alloc_ctor(0, 3, 4 + 1);
         for (i, h) in handles.into_iter().enumerate() {
             lean_ctor_set(r, i as u32, h);
@@ -439,5 +647,49 @@ pub unsafe extern "C-unwind" fn lean_io_process_spawn(args: lean_obj_arg) -> lea
             Ok(r) => r,
             Err(e) => io_error(e),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A child of this process running `sh -c script`; its pid.
+    fn sh(script: &str) -> libc::pid_t {
+        let c = std::process::Command::new("sh")
+            .args(["-c", script])
+            .spawn()
+            .expect("sh");
+        // `std`'s handle reaps nothing when dropped
+        c.id() as libc::pid_t
+    }
+
+    fn exit_of(p: &Proc) -> u32 {
+        let mut exit = p.exit.lock().unwrap();
+        while exit.is_none() {
+            exit = p.exited.wait(exit).unwrap();
+        }
+        exit.unwrap()
+    }
+
+    /// spec 036 FR3: v4.37's children are reaped by a thread of their own as soon as they exit: the
+    /// exit code (bash's `128 + signal` for a signal) is recorded for every later `wait`, and a child
+    /// whose process object is dropped before it exits does not linger as a zombie.
+    #[test]
+    fn children_are_reaped_as_they_exit() {
+        let p = new_proc(sh("exit 7"), false);
+        assert!(p.watched.load(core::sync::atomic::Ordering::Relaxed));
+        assert_eq!(exit_of(&p), 7);
+        assert_eq!(exit_of(&p), 7, "a second wait answers the same exit code");
+        let p = new_proc(sh("kill -9 $$"), false);
+        assert_eq!(exit_of(&p), 128 + libc::SIGKILL as u32);
+        // dropped before its exit: reaped all the same (no `/proc` entry left, not even a zombie)
+        let pid = sh("sleep 0.2");
+        drop(new_proc(pid, false));
+        let reaped = (0..500).any(|_| {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            std::fs::metadata(format!("/proc/{pid}")).is_err()
+        });
+        assert!(reaped, "the dropped child {pid} was not reaped");
     }
 }

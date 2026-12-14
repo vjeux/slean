@@ -309,7 +309,9 @@ pub(crate) const PENDING_BUDGETS: &[(&str, usize)] = &[
     // v4.37 runtime's behavior): spawn's start-failure error and NUL check, TCP close and its close
     // callback, task priorities from a Nat, the 32-bit send limits, the pid/priority range errors,
     // and lean_openssl_linked_version.
-    ("slean-rt-core", 961),
+    // +2 runtime (Dec 13, coordinator-approved, spec 036 FR3): v4.37's child process model, its
+    // process object's finalizer and the reaping thread's waitid/waitpid.
+    ("slean-rt-core", 963),
     // +1 (Dec 12, coordinator's OK: AlreadyImported for Rust callers); +1 (Dec 13, runtime, spec 036
     // FR3): `save_part` over `save_part_as`, which lays out format 4 or 3.
     ("slean-olean-abi", 60),
