@@ -172,9 +172,96 @@ pub fn eval_nat(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Nat>> {
         ExprView::Const { decl_name, .. } if *decl_name == *N_NAT_ZERO.get() => {
             Ok(Some(Nat::small(0)))
         }
-        ExprView::App { .. } | ExprView::Mvar { .. } => eval_nat_visit(m, e),
+        ExprView::App { .. } => eval_nat_app(m, e),
+        ExprView::Mvar { .. } => eval_nat_visit(m, e),
         _ => Ok(None),
     }
+}
+
+// -------------------------------------------------------------------------------------------------
+// spec 027 FR10: `evalNat` of an application without metavariables, memoized by object.
+//
+// The unifier calls `isDefEqOffsetNat` at each step of lazy delta reduction, and it evaluates both
+// sides from the top: on the large sums `norm_num [Nat.pow_succ, Nat.mul_succ]` leaves (121 copies
+// of `11 ^ n`), `evalNat` walked the same shared subterms millions of times (a fifth of a 460 s
+// `omega`, Lean-workbook 37427). Without expression metavariables, `instantiateMVarsIfMVarApp`
+// changes nothing and the evaluation reads neither the environment nor any context: its value is
+// the term's. Evaluations that check an exponent (`checkExponent` reads the threshold option and
+// logs when it refuses) are never memoized. A hit charges the heartbeats the evaluation charged,
+// so counts are those of the evaluation itself.
+
+/// A memoized evaluation: the term (kept alive, so its address stays its own), its value and
+/// the heartbeats its evaluation charged.
+struct EvalNatMemo {
+    map: slean_leanobj::fx::FxHashMap<usize, (Expr, Option<Nat>, u64)>,
+}
+
+/// At most this many memoized evaluations per thread: the memo is emptied when it is full.
+const EVAL_NAT_MEMO_MAX: usize = 1 << 16;
+
+thread_local! {
+    /// This thread's memo. A [`Kept`](lean_containers::regions::Kept): its terms may lie in the
+    /// imports' regions, which `freeRegions` unmaps (spec 003 FR17).
+    static EVAL_NAT_MEMO: std::cell::RefCell<lean_containers::regions::Kept<EvalNatMemo>> =
+        const { std::cell::RefCell::new(lean_containers::regions::Kept::empty()) };
+    /// The exponent checks this thread made (`eval_pow`): an evaluation during which it grew is
+    /// not memoized.
+    static EXPONENT_CHECKS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// `evalNat` of an application: memoized when it holds no expression metavariable.
+fn eval_nat_app(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Nat>> {
+    use lean_obj::Value as _;
+    use lean_types::expr_data::ExprDataApi as _;
+    if e.has_expr_mvar() {
+        return eval_nat_visit(m, e);
+    }
+    let addr = e.as_obj().addr();
+    let hit = EVAL_NAT_MEMO.with(|c| {
+        c.borrow_mut()
+            .get()
+            .and_then(|memo| memo.map.get(&addr))
+            .map(|(_, v, hb)| (v.clone(), *hb))
+    });
+    if let Some((v, hb)) = hit {
+        if hb > 0 {
+            slean_leanobj::abi::add_heartbeats(hb);
+        }
+        return Ok(v);
+    }
+    // Without metavariables `instantiateMVarsIfMVarApp e` is `e`. A head `evalNat` has no
+    // alternative for answers at once: nothing to memoize.
+    let (head, args) = crate::expr_match::safe::spine_ref(e);
+    let Some(c) = head.const_name() else {
+        return Ok(None);
+    };
+    if !is_eval_nat_head(c, args.len()) {
+        return Ok(None);
+    }
+    let checks = EXPONENT_CHECKS.with(|c| c.get());
+    let hb0 = slean_leanobj::abi::heartbeats();
+    let v = eval_nat_spine(m, c, &args)?;
+    if EXPONENT_CHECKS.with(|c| c.get()) == checks {
+        let hb = slean_leanobj::abi::heartbeats().saturating_sub(hb0);
+        let entry = (e.clone(), v.clone(), hb);
+        let old = EVAL_NAT_MEMO.with(|c| {
+            let mut kept = c.borrow_mut();
+            match kept.get_mut() {
+                Some(memo) if memo.map.len() < EVAL_NAT_MEMO_MAX => {
+                    memo.map.insert(addr, entry);
+                    None
+                }
+                _ => {
+                    let mut map = slean_leanobj::fx::FxHashMap::default();
+                    map.insert(addr, entry);
+                    Some(kept.replace(EvalNatMemo { map }))
+                }
+            }
+        });
+        // The replaced memo is released (or forgotten, regions freed) outside the borrow.
+        drop(old);
+    }
+    Ok(v)
 }
 
 /// `evalNat.evalPow b n`.
@@ -182,6 +269,8 @@ fn eval_pow(m: &mut MetaM<'_>, b: &Expr, n: &Expr) -> MetaResult<Option<Nat>> {
     let Some(n) = eval_nat(m, n)? else {
         return Ok(None);
     };
+    // spec 027 FR10: an evaluation that checks an exponent is never memoized.
+    EXPONENT_CHECKS.with(|c| c.set(c.get() + 1));
     if !slean_env::safe_exponentiation::check_exponent(m.inner_mut(), n.clone(), true)? {
         return Ok(None);
     }
@@ -215,6 +304,36 @@ fn eval_nat_visit(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Nat>> {
     let Some(c) = head.const_name() else {
         return Ok(None);
     };
+    eval_nat_spine(m, c, &args)
+}
+
+/// Whether `match_expr` in `evalNat.visit` has an alternative for the head constant `c` applied
+/// to `n` arguments (the arities tested first, as in [`eval_nat_spine`]).
+fn is_eval_nat_head(c: &Name, n: usize) -> bool {
+    let is = |name: &'static LeanLazyName| *name.get() == *c;
+    match n {
+        1 => is(&N_NAT_SUCC),
+        2 => {
+            is(&N_NAT_ADD)
+                || is(&N_NAT_SUB)
+                || is(&N_NAT_MUL)
+                || is(&N_NAT_DIV)
+                || is(&N_NAT_MOD)
+                || is(&N_NAT_POW)
+        }
+        3 => is(&N_OF_NAT),
+        4 => {
+            is(&N_ADD) || is(&N_SUB) || is(&N_MUL) || is(&N_DIV) || is(&N_MOD) || is(&N_NAT_POW_POW)
+        }
+        5 => is(&N_POW),
+        6 => is(&N_HADD) || is(&N_HSUB) || is(&N_HMUL) || is(&N_HDIV) || is(&N_HMOD) || is(&N_HPOW),
+        _ => false,
+    }
+}
+
+/// `evalNat.visit`'s alternatives, on the head constant `c` and the arguments `args` of the
+/// discriminant's spine.
+fn eval_nat_spine(m: &mut MetaM<'_>, c: &Name, args: &[&Expr]) -> MetaResult<Option<Nat>> {
     let n = args.len();
     // The arity first: a pure test, so the order changes nothing but skips most name comparisons
     // (`name_beq` under `eval_nat` was half of its samples on lean-bench core/simp).
