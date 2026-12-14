@@ -1633,8 +1633,8 @@ fn cmd_decode_info(args: &[String]) -> slean_db::Result<()> {
 }
 
 /// `gc-cache [<days> [<max GiB>]]`: removes the region cache's entries unused for `<days>` days
-/// (default `SLEAN_REGION_CACHE_DAYS`, else 30), then the least recently used past `<max GiB>`
-/// (default `SLEAN_REGION_CACHE_MAX_GB`, else 32; spec 038 FR7).
+/// (default `SLEAN_TUNE=region-cache-days`, else 30), then the least recently used past `<max GiB>`
+/// (default `SLEAN_TUNE=region-cache-max-gb`, else its share of `cache-max-gb`; spec 038 FR7).
 fn cmd_gc_cache(args: &[String]) -> slean_db::Result<()> {
     let usage = || slean_db::Error::Unsupported("gc-cache [<days> [<max GiB>]]".into());
     let days = match args.first() {

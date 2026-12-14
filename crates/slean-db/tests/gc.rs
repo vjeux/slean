@@ -28,7 +28,7 @@ fn the_region_cache_sheds_entries_unused_for_its_retention() {
     let _ = std::fs::remove_dir_all(&tmp);
     let cache = tmp.join("cache");
     // SAFETY: the test's only thread at this point; the cache root is read once, after this.
-    unsafe { std::env::set_var("SLEAN_REGION_CACHE", &cache) };
+    unsafe { std::env::set_var("SLEAN_INTERNAL_REGION_CACHE", &cache) };
     let (stale, used, fresh, foreign) = (
         "0123456789abcdef0123456789abcdef",
         "11111111111111111111111111111111",

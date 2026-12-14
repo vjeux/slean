@@ -30,8 +30,8 @@ fn a_store_fills_the_region_cache_once() {
     let record = tmp.join("validated");
     // SAFETY: this test file's only test, which sets the variables before anything reads them.
     unsafe {
-        std::env::set_var("SLEAN_REGION_CACHE", &cache);
-        std::env::set_var("SLEAN_OLEAN_VALIDATED", &record);
+        std::env::set_var("SLEAN_INTERNAL_REGION_CACHE", &cache);
+        std::env::set_var("SLEAN_INTERNAL_OLEAN_VALIDATED", &record);
     }
     let closure =
         open_closure(&SearchPath::new(vec![lib_lean()]), &[mod_name("Init.Core")]).unwrap();

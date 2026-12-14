@@ -1,6 +1,6 @@
 //! Region archives on the import path: [`crate::reader::read_file_with`] maps an archived region from
 //! its directory's archive instead of opening its file (the format and the builder are
-//! [`slean_olean::archive`]). `SLEAN_REGION_ARCHIVES=0` turns them off.
+//! [`slean_olean::archive`]). `SLEAN_OFF=region-archives` turns them off.
 
 use rustc_hash::FxHashMap;
 pub use slean_olean::archive::{Archive, BuildStats, Entry, FILE_NAME, FileId, build};
@@ -21,10 +21,10 @@ fn archives() -> &'static Mutex<Archives> {
     A.get_or_init(|| Mutex::new(Archives::default()))
 }
 
-/// Whether archives are used (`SLEAN_REGION_ARCHIVES=0` turns them off).
+/// Whether archives are used (`SLEAN_OFF=region-archives` turns them off).
 fn enabled() -> bool {
     static E: OnceLock<bool> = OnceLock::new();
-    *E.get_or_init(|| std::env::var_os("SLEAN_REGION_ARCHIVES").is_none_or(|v| v != "0"))
+    *E.get_or_init(|| !slean_config::off("region-archives"))
 }
 
 static HITS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);

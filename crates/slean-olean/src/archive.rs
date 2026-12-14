@@ -17,7 +17,7 @@
 //! (ext4), and a cold build takes minutes, too long to run lazily inside someone's `import`. The
 //! plan is a Lake post-build step that rebuilds the archive of the library directory it just
 //! wrote, only when the filesystem shares blocks (`FICLONE` succeeds) or the user opts in
-//! (`SLEAN_REGION_ARCHIVES=build`).
+//! (`SLEAN_TUNE=region-archives=build`).
 //!
 //! Layout (little-endian): a page-sized header (4096 bytes; 16 KiB on Apple Silicon): `"SLREGION"`,
 //! version (u32), entry count (u32),
@@ -879,7 +879,7 @@ pub fn read_content_addressed(path: &Path) -> Option<Vec<u8>> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Policy {
     /// Only when it is cheap: the filesystem shares blocks between files (a `FICLONE` probe in
-    /// the directory succeeds), or the user opted in with `SLEAN_REGION_ARCHIVES=build`.
+    /// the directory succeeds), or the user opted in with `SLEAN_TUNE=region-archives=build`.
     WhenCheap,
     /// Whenever the archive is missing or stale.
     Always,
@@ -890,7 +890,7 @@ pub enum Policy {
 /// or another process is writing it. The archive is a file Lake never reads, so a refresh changes
 /// no trace and no `.olean`.
 pub fn refresh(dir: &Path, policy: Policy) -> Result<Option<BuildStats>, String> {
-    let opted_in = std::env::var_os("SLEAN_REGION_ARCHIVES").is_some_and(|v| v == "build");
+    let opted_in = slean_config::tune::<String>("region-archives").is_some_and(|v| v == "build");
     if policy == Policy::WhenCheap && !opted_in && !shares_blocks(dir) {
         return Ok(None);
     }

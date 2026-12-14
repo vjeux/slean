@@ -263,7 +263,7 @@ fn bootstrapped_core_is_cached(installed: &Path, regions: &Path) -> Result<Strin
     let t = Instant::now();
     let o = Command::new(installed.join("bin/lean"))
         .arg(&file)
-        .env("SLEAN_REGION_CACHE", regions)
+        .env("SLEAN_INTERNAL_REGION_CACHE", regions)
         .output()
         .map_err(|e| format!("{}: {e}", installed.display()))?;
     let secs = t.elapsed().as_secs_f64();
@@ -1963,7 +1963,7 @@ fn verify(args: &Args) -> Result<(), String> {
             .arg(format!("file://{}", rel.display()))
             .arg("--elan-home")
             .arg(&elan)
-            .env("SLEAN_REGION_CACHE", &regions)
+            .env("SLEAN_INTERNAL_REGION_CACHE", &regions)
             .output()
             .map_err(|e| format!("{}: {e}", boot.display()))?;
         if !o.status.success() {

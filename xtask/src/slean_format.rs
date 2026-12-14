@@ -212,7 +212,7 @@ fn leanchecker(lean: &Path, dir: &Path, lib: &Path, module: &str) -> Result<(), 
         .current_dir(dir)
         .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
         .env("LEAN_PATH", lib)
-        .env("SLEAN_REGION_CACHE", dir.join("regions"))
+        .env("SLEAN_INTERNAL_REGION_CACHE", dir.join("regions"))
         .env_remove("SLEAN_OLEAN")
         .output()
         .map_err(|e| format!("{}: {e}", checker.display()))?;

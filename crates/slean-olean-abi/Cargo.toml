@@ -14,6 +14,8 @@ slean-data = { path = "../slean-data" }
 # Reads of local constants for incremental elaboration (INCREMENTAL.md 11).
 slean-record = { path = "../slean-record" }
 slean-olean = { path = "../slean-olean" }
+# spec 007: SLEAN_OFF=region-archives, SLEAN_DEBUG=compact.
+slean-config = { path = "../slean-config" }
 # External objects' replacements when compacted (spec 003 FR15).
 lean-obj = { path = "../lean-obj" }
 # API only: allocation goes through whichever Lean runtime the binary links.

@@ -168,7 +168,7 @@ mod tests {
 /// spec 038 DEC-2: fills the region cache with the Lean core of a toolchain whose `lib/lean` holds
 /// it as `.store.slean` (spec 038 FR2), as the first `lean` to import it would, so that none pays
 /// for it: what its installer runs. The number of modules written (0: no such store, or all were
-/// cached), or `None` when the region cache is off (`SLEAN_REGION_CACHE=0`).
+/// cached), or `None` when the region cache is off (`SLEAN_INTERNAL_REGION_CACHE=0`).
 pub fn fill(lib_lean: &Path) -> Result<Option<usize>, String> {
     let store = lib_lean.join(slean_db::native::STORE_FILE);
     if !store.is_file() {

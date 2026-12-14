@@ -753,7 +753,7 @@ pub const REGIONS_USAGE: &str = "  regions-archive [--when-cheap] DIR...
       the region files under it (.olean, .olean.server, .olean.private, .ir, .ir.sig), so that
       importing maps each region from one file (slean_olean::archive). --when-cheap: only a
       missing or stale archive, and only where the filesystem shares blocks or
-      SLEAN_REGION_ARCHIVES=build (what builds run).
+      SLEAN_TUNE=region-archives=build (what builds run).
 ";
 
 /// `cargo xtask regions-archive DIR...`

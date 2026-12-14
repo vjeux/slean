@@ -373,7 +373,9 @@ fn get(args: &Args) -> Result<(), String> {
             "cdn get: {project}: {n} modules into the region cache in {:.1} s",
             t.elapsed().as_secs_f64()
         ),
-        None => eprintln!("cdn get: {project}: the region cache is off (SLEAN_REGION_CACHE=0)"),
+        None => {
+            eprintln!("cdn get: {project}: the region cache is off (SLEAN_INTERNAL_REGION_CACHE=0)")
+        }
     }
     eprintln!(
         "cdn get: {project}: {} modules into {}: {} files written, {} kept",

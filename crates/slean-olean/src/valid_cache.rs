@@ -16,8 +16,9 @@
 //! go first), which a process reads once and searches without building a table. Each entry is
 //! sealed with keyed BLAKE3 (a MAC) under a key only the user can read (slean-config's secret,
 //! spec 007 FR2, outside the cache directory): whoever can write the cache directory cannot vouch
-//! for a file. An entry is checked when its identity is looked up. `SLEAN_OLEAN_VALIDATED=<path>`
-//! names another record, and `SLEAN_OLEAN_VALIDATED=0` keeps none (every region is walked).
+//! for a file. An entry is checked when its identity is looked up. For tests,
+//! `SLEAN_INTERNAL_OLEAN_VALIDATED=<path>` names another record, and `=0` keeps none (every region
+//! is walked).
 
 use crate::archive::FileId;
 use rustc_hash::FxHashMap;
@@ -182,7 +183,7 @@ fn same(a: &[u8; 32], b: &[u8; 32]) -> bool {
 }
 
 fn record_path() -> Option<PathBuf> {
-    match std::env::var_os("SLEAN_OLEAN_VALIDATED") {
+    match std::env::var_os("SLEAN_INTERNAL_OLEAN_VALIDATED") {
         Some(p) if p == "0" || p.is_empty() => None,
         Some(p) => Some(PathBuf::from(p)),
         None => Some(slean_config::cache_root()?.join(format!("olean-validated-v{VERSION}"))),

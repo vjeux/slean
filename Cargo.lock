@@ -1879,6 +1879,7 @@ dependencies = [
  "lean-types",
  "libc",
  "rustc-hash",
+ "slean-config",
  "slean-core",
  "slean-data",
  "slean-env",

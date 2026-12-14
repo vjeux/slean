@@ -3,10 +3,10 @@
 //! once compressed), it and every other section that can be under zstd, and nothing that can be
 //! recomputed is kept (the term store's hashes and indexes, the name fingerprints). A compact
 //! database is unpacked once into the database it stands for, which is mapped as any other:
-//! [`crate::Db::open`] keeps the unpacked file in the user's cache directory
-//! (`$XDG_CACHE_HOME/slean/db` or `~/.cache/slean/db`, by the compact file's identity, so a
-//! rewritten file is unpacked again; `SLEAN_DB_CACHE=<dir>` names another directory, `=0` keeps it
-//! in memory).
+//! [`crate::Db::open`] keeps the unpacked file in slean's cache, its `unpacked-db` (by the compact
+//! file's identity, so a rewritten file is unpacked again; `slean gc` bounds it, its share of
+//! `cache-max-gb`; `SLEAN_TUNE=db-cache-dir=<dir>` names another directory,
+//! `SLEAN_OFF=db-cache` keeps it in memory).
 
 use crate::Db;
 use crate::error::{Error, Result};
@@ -107,17 +107,10 @@ pub fn unpack(b: &[u8]) -> Result<Vec<u8>> {
 
 /// The directory unpacked databases are kept in, or `None` to keep them in memory.
 fn cache_dir() -> Option<PathBuf> {
-    match std::env::var_os("SLEAN_DB_CACHE") {
-        Some(v) if v == "0" || v.is_empty() => None,
-        Some(v) => Some(PathBuf::from(v)),
-        None => {
-            let base = std::env::var_os("XDG_CACHE_HOME")
-                .filter(|v| !v.is_empty())
-                .map(PathBuf::from)
-                .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")))?;
-            Some(base.join("slean").join("db"))
-        }
+    if slean_config::off("db-cache") {
+        return None;
     }
+    slean_config::tune::<PathBuf>("db-cache-dir").or_else(|| slean_config::cache_dir("unpacked-db"))
 }
 
 /// Where the unpacked form of the compact database at `path` is kept: named by the file's

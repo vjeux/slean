@@ -21,7 +21,7 @@ use std::sync::{Arc, Mutex};
 /// past it).
 pub const DEFAULT_BLOCK: usize = 256 * 1024;
 
-/// The default budget of the cache of decompressed blocks (`SLEAN_DB_PROOF_CACHE_MB` overrides).
+/// The default budget of the cache of decompressed blocks (`SLEAN_TUNE=db-proof-cache-mb` overrides).
 pub const DEFAULT_CACHE_BYTES: usize = 256 << 20;
 
 /// `ProofMetaRec::kind`.
@@ -310,12 +310,10 @@ impl BlockCache {
     }
 }
 
-/// The cache budget a store starts with: `SLEAN_DB_PROOF_CACHE_MB`, else [`DEFAULT_CACHE_BYTES`].
+/// The cache budget a store starts with: `SLEAN_TUNE=db-proof-cache-mb`, else
+/// [`DEFAULT_CACHE_BYTES`].
 pub fn default_cache_budget() -> usize {
-    std::env::var("SLEAN_DB_PROOF_CACHE_MB")
-        .ok()
-        .and_then(|v| v.parse::<usize>().ok())
-        .map_or(DEFAULT_CACHE_BYTES, |mb| mb << 20)
+    slean_config::tune::<usize>("db-proof-cache-mb").map_or(DEFAULT_CACHE_BYTES, |mb| mb << 20)
 }
 
 /// An open proof tier.

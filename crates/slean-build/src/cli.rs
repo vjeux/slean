@@ -235,7 +235,7 @@ pub fn main(args: &[String]) -> i32 {
 
 /// Refreshes the region archive of every library directory the plan builds into (slean-olean's
 /// `archive::refresh`, which only writes where copies share blocks or with
-/// `SLEAN_REGION_ARCHIVES=build`, and touches no `.olean` or trace): a failure is reported and
+/// `SLEAN_TUNE=region-archives=build`, and touches no `.olean` or trace): a failure is reported and
 /// the build still succeeds.
 fn refresh_region_archives(plan: &Plan) {
     let mut dirs: Vec<PathBuf> = plan

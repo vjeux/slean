@@ -3319,13 +3319,11 @@ pub fn store_id_of_path(path: &std::path::Path) -> Result<Option<[u8; 16]>> {
     Ok(table_of_file(m.as_ref())?.map(|(id, _)| id))
 }
 
-/// How many segments of a store decode at once (`SLEAN_DECODE_THREADS`, else the cores, at most
-/// 16): each holds its reference decoder's state while it decodes, so the count bounds the
+/// How many segments of a store decode at once (`SLEAN_TUNE=decode-threads`, else the cores, at
+/// most 16): each holds its reference decoder's state while it decodes, so the count bounds the
 /// memory decoding takes beyond the decoded store itself.
 pub fn decode_threads() -> usize {
-    std::env::var("SLEAN_DECODE_THREADS")
-        .ok()
-        .and_then(|v| v.parse().ok())
+    slean_config::tune::<usize>("decode-threads")
         .filter(|&n: &usize| n > 0)
         .unwrap_or_else(|| {
             std::thread::available_parallelism()
@@ -3362,12 +3360,10 @@ fn decode_pool() -> &'static rayon::ThreadPool {
     })
 }
 
-/// How many modules' files a store fills the region cache with at once (`SLEAN_FILL_THREADS`,
-/// else the cores, at most 8): each holds its regions and its compactor's tables until written.
+/// How many modules' files a store fills the region cache with at once
+/// (`SLEAN_TUNE=fill-threads`, else the cores, at most 8): each holds its regions and its compactor's tables until written.
 pub fn fill_threads() -> usize {
-    std::env::var("SLEAN_FILL_THREADS")
-        .ok()
-        .and_then(|v| v.parse().ok())
+    slean_config::tune::<usize>("fill-threads")
         .filter(|&n: &usize| n > 0)
         .unwrap_or_else(|| {
             std::thread::available_parallelism()

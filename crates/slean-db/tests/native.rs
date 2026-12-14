@@ -31,7 +31,7 @@ fn rust_readers_find_modules_held_natively() {
     let (dir, cache) = (tmp.join("lib"), tmp.join("cache"));
     std::fs::create_dir_all(dir.join("Init")).unwrap();
     // SAFETY: this test file's only test, which sets the variable before anything reads it.
-    unsafe { std::env::set_var("SLEAN_REGION_CACHE", &cache) };
+    unsafe { std::env::set_var("SLEAN_INTERNAL_REGION_CACHE", &cache) };
     let stock = SearchPath::new(vec![lib_lean()]);
     let closure = open_closure(&stock, &[mod_name("Init.Coe")]).unwrap();
     let names: Vec<String> = closure.iter().map(|m| m.name.join(".")).collect();

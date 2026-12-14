@@ -26,7 +26,7 @@ fn a_written_module_is_cached_as_written() {
     let _ = std::fs::remove_dir_all(&tmp);
     let cache = tmp.join("cache");
     // SAFETY: the test's only thread at this point; the cache root is read once, after this.
-    unsafe { std::env::set_var("SLEAN_REGION_CACHE", &cache) };
+    unsafe { std::env::set_var("SLEAN_INTERNAL_REGION_CACHE", &cache) };
     let stem = lib_lean().join("Init").join("Prelude");
     let parts: Vec<(String, Vec<u8>)> = values::DATA_SUFFIXES
         .iter()

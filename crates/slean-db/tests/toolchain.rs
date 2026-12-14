@@ -212,8 +212,14 @@ fn compact_database_unpacks_to_the_same_database() {
     // From a file: unpacked once into the cache directory, mapped from there.
     let dir = std::env::temp_dir().join(format!("slean-db-compact-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    // SAFETY: no other test of this process reads `SLEAN_DB_CACHE`.
-    unsafe { std::env::set_var("SLEAN_DB_CACHE", dir.join("cache")) };
+    // SAFETY: no other test of this process sets or depends on `SLEAN_TUNE` (its `db-cache-dir` is
+    // this test's alone).
+    unsafe {
+        std::env::set_var(
+            "SLEAN_TUNE",
+            format!("db-cache-dir={}", dir.join("cache").display()),
+        )
+    };
     let path = dir.join("init.sleandb");
     std::fs::write(&path, &c).unwrap();
     let opened = Db::open(&path).unwrap();

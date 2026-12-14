@@ -149,9 +149,9 @@ impl ObjGraph for LiveGraph<'_> {
                     }
                 }
                 LeanExternal => {
-                    // `SLEAN_COMPACT_DEBUG=1`: which native value it is, by the symbol of its
+                    // `SLEAN_DEBUG=compact`: which native value it is, by the symbol of its
                     // class's finalizer (the message stays Lean's otherwise)
-                    if std::env::var_os("SLEAN_COMPACT_DEBUG").is_none() {
+                    if !slean_config::debug("compact") {
                         return Err(err("external objects cannot be compacted"));
                     }
                     let fin = (*lean_get_external_class(o))

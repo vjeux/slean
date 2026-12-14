@@ -275,21 +275,21 @@ pub fn module_files(held: &Held, name: &str, search: &dyn Fn() -> Vec<PathBuf>) 
     }
 }
 
-/// spec 038 DEC-2: the machine-local region cache: `$SLEAN_REGION_CACHE`, else
-/// `$XDG_CACHE_HOME/slean/regions`, else `~/.cache/slean/regions`; none with
-/// `SLEAN_REGION_CACHE=0`. A module's regions are kept there under its own content id, written
+/// spec 038 DEC-2: the machine-local region cache: slean's cache's `regions`
+/// (`$XDG_CACHE_HOME/slean/regions`, else `~/.cache/slean/regions`), or for the oracle, xtask's
+/// checks and tests `$SLEAN_INTERNAL_REGION_CACHE`, none when that is `0`. A module's regions are kept there under its own content id, written
 /// from its `.slean` the first time it is read and mapped from there afterwards (its pages shared
 /// between processes, nothing decoded), recorded as validated when written (spec 017 FR22: the
 /// compactor's output). Nothing is kept beside a project's files.
 pub fn cache_root() -> Option<&'static PathBuf> {
     static R: OnceLock<Option<PathBuf>> = OnceLock::new();
-    R.get_or_init(
-        || match std::env::var_os("SLEAN_REGION_CACHE").filter(|v| !v.is_empty()) {
+    R.get_or_init(|| {
+        match std::env::var_os("SLEAN_INTERNAL_REGION_CACHE").filter(|v| !v.is_empty()) {
             Some(v) if v == "0" => None,
             Some(v) => Some(PathBuf::from(v)),
             None => cache_dir("regions"),
-        },
-    )
+        }
+    })
     .as_ref()
 }
 
@@ -456,7 +456,7 @@ pub fn resolve(roots: &[PathBuf], dir: &Path, m: &[String]) -> Option<Result<Pat
         Some(stem) => stem.map(|s| PathBuf::from(format!("{}.olean", s.display()))),
         None => Err(Error::Corrupt(format!(
             "{}: module {name} is held natively, and the region cache is not writable \
-             (SLEAN_REGION_CACHE): slean's Rust readers map such modules from it",
+             (SLEAN_INTERNAL_REGION_CACHE): slean's Rust readers map such modules from it",
             held.path().display()
         ))),
     })
@@ -508,7 +508,7 @@ pub fn fill_cache(path: &Path, search: &dyn Fn() -> Vec<PathBuf>) -> Result<usiz
     }
     if cache_root().is_none() {
         return Err(Error::Corrupt(
-            "no region cache (SLEAN_REGION_CACHE=0)".into(),
+            "no region cache (SLEAN_INTERNAL_REGION_CACHE=0)".into(),
         ));
     }
     let _lock = fill_lock(&store.reader.content_id());
@@ -584,25 +584,19 @@ pub fn cache_module(id: &[u8; 16], parts: &[(String, Vec<u8>)]) -> bool {
 }
 
 /// spec 038 FR7 (DEC-2: an ephemeral cache, rebuilt when evicted): how many days a region cache
-/// entry is kept unused (`SLEAN_REGION_CACHE_DAYS`, default 30; 0 keeps every entry).
+/// entry is kept unused (`SLEAN_TUNE=region-cache-days`, default 30; 0 keeps every entry).
 pub fn retention_days() -> u64 {
-    std::env::var("SLEAN_REGION_CACHE_DAYS")
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(30)
+    slean_config::tune("region-cache-days").unwrap_or(30)
 }
 
-/// spec 038 FR7: the most bytes of archives the region cache keeps (`SLEAN_REGION_CACHE_MAX_GB`
-/// gibibytes, default 32; 0 sets no bound): a native build writes an entry for every module it
-/// builds, each edit a new one, faster than they age out.
+/// spec 038 FR7: the most bytes of archives the region cache keeps (`SLEAN_TUNE=region-cache-max-gb`
+/// gibibytes, default its share of `cache-max-gb`; 0 sets no bound): a native build writes an
+/// entry for every module it builds, each edit a new one, faster than they age out.
 pub fn max_bytes() -> u64 {
-    std::env::var("SLEAN_REGION_CACHE_MAX_GB")
-        .ok()
-        .and_then(|v| v.parse::<u64>().ok())
-        .map_or_else(
-            || slean_config::lru::budget("regions"),
-            |g| g.saturating_mul(1 << 30),
-        )
+    slean_config::tune::<u64>("region-cache-max-gb").map_or_else(
+        || slean_config::lru::budget("regions"),
+        |g| g.saturating_mul(1 << 30),
+    )
 }
 
 /// spec 038 FR7: removes the region cache's entries neither used nor written for `days` days (the
@@ -717,13 +711,13 @@ fn collect_garbage_daily() {
     });
 }
 
-/// spec 038 FR4: with `SLEAN_REGION_STATS=<file>`, appends one line to `file`,
+/// spec 038 FR4: with `SLEAN_LOG=region-stats[=<file>]`, writes one line to its log,
 /// `regions <mapped> <resident>`: how many bytes of the region cache's archives this process maps,
 /// and how many of them are resident (`/proc/self/smaps`: the `Size` and `Rss` of each mapping of a
 /// cache entry's `.slean-regions`). An import maps a module's regions whole and reads what it
 /// needs: the proofs it does not ask for stay on disk. Nothing where `/proc` is not (Darwin).
 pub fn write_region_stats() {
-    let Some(out) = std::env::var_os("SLEAN_REGION_STATS") else {
+    let Some(out) = slean_config::log("region-stats") else {
         return;
     };
     let (Some(root), Ok(smaps)) = (cache_root(), std::fs::read_to_string("/proc/self/smaps"))
@@ -754,12 +748,5 @@ pub fn write_region_stats() {
             _ => {}
         }
     }
-    use std::io::Write;
-    if let Ok(mut f) = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(out)
-    {
-        let _ = writeln!(f, "regions {mapped} {resident}");
-    }
+    out.write(&format!("regions {mapped} {resident}\n"));
 }

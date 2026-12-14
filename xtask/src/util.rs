@@ -240,6 +240,17 @@ pub fn list_env(var: &str, items: &[String]) -> String {
     all.join(",")
 }
 
+/// Leaves `SLEAN_LOG`'s `area` out of the environment `cmd` runs with (spec 007 FR4), the caller's
+/// other areas kept: a check that reads what a run logs there keeps the user's own setting out.
+pub fn without_log_area(cmd: &mut std::process::Command, area: &str) {
+    match std::env::var_os("SLEAN_LOG")
+        .and_then(|v| slean_config::env::retain_items(&v, |n| n != area))
+    {
+        Some(v) => cmd.env("SLEAN_LOG", v),
+        None => cmd.env_remove("SLEAN_LOG"),
+    };
+}
+
 #[cfg(test)]
 mod build_stamp_tests {
     use super::*;

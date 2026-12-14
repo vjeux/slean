@@ -52,7 +52,7 @@ fn init() {
         std::fs::create_dir_all(&d).unwrap();
         // SAFETY: before any thread of this process reads the environment.
         unsafe {
-            std::env::set_var("SLEAN_OLEAN_VALIDATED", d.join("record"));
+            std::env::set_var("SLEAN_INTERNAL_OLEAN_VALIDATED", d.join("record"));
             std::env::set_var("XDG_CONFIG_HOME", d.join("config"));
             lean_initialize_runtime_module();
         }

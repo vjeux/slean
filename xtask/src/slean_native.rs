@@ -10,7 +10,7 @@ pub const USAGE: &str = "  slean-native-check [--lean PATH]
       kept as `.olean`) and a file importing them, then checks that the importing file prints
       what it prints over `.olean` files when the modules are held in their own `.slean` files
       (written by `lean -o M.slean`) and in a directory's `.store.slean`: read through the region
-      cache (filled on the first run, mapped on the next) and in memory (SLEAN_REGION_CACHE=0),
+      cache (filled on the first run, mapped on the next) and in memory (SLEAN_INTERNAL_REGION_CACHE=0),
       and through --setup import artifacts in the shape Lake writes for .olean files (each path
       the module's .slean, as many parts read as listed); that SLEAN_OLEAN=1 reads a module's
       .olean when it exists and a module held only natively from its store or own .slean; that a
@@ -97,9 +97,9 @@ fn lean_run(
         .env_remove("SLEAN_OLEAN")
         // A region cache of the check's own unless a case names one (`lean -o M.slean` fills it
         // too): the user's is never written.
-        .env("SLEAN_REGION_CACHE", dir.join("cache-default"))
-        .env_remove("SLEAN_REGION_STATS")
+        .env("SLEAN_INTERNAL_REGION_CACHE", dir.join("cache-default"))
         .env_remove("LEAN_PATH");
+    crate::util::without_log_area(&mut cmd, "region-stats");
     for (k, v) in env {
         cmd.env(k, v);
     }
@@ -189,7 +189,7 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
     let cache_s = cache.to_string_lossy().into_owned();
     let with_cache = [
         ("LEAN_PATH", "own"),
-        ("SLEAN_REGION_CACHE", cache_s.as_str()),
+        ("SLEAN_INTERNAL_REGION_CACHE", cache_s.as_str()),
     ];
     same(
         "own files, the cache filled",
@@ -227,7 +227,7 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
             lean,
             dir,
             &["B.lean"],
-            &[("LEAN_PATH", "own"), ("SLEAN_REGION_CACHE", "0")],
+            &[("LEAN_PATH", "own"), ("SLEAN_INTERNAL_REGION_CACHE", "0")],
         ),
     )?;
     // `SLEAN_OLEAN=1` prefers a module's `.olean` (C here) and reads one held only natively (A, M)
@@ -241,7 +241,7 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
             &[
                 ("LEAN_PATH", "own"),
                 ("SLEAN_OLEAN", "1"),
-                ("SLEAN_REGION_CACHE", cache_s.as_str()),
+                ("SLEAN_INTERNAL_REGION_CACHE", cache_s.as_str()),
             ],
         ),
     )?;
@@ -291,7 +291,7 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
             lean,
             dir,
             &["--setup", "setup-own.json", "B.lean"],
-            &[("SLEAN_REGION_CACHE", cache_s.as_str())],
+            &[("SLEAN_INTERNAL_REGION_CACHE", cache_s.as_str())],
         ),
     )?;
     same(
@@ -300,7 +300,7 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
             lean,
             dir,
             &["--setup", "setup-own.json", "B.lean"],
-            &[("SLEAN_REGION_CACHE", "0")],
+            &[("SLEAN_INTERNAL_REGION_CACHE", "0")],
         ),
     )?;
     // (a) A directory's store holding all three modules, made of their `.olean` files.
@@ -334,7 +334,7 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
     let cache2_s = cache2.to_string_lossy().into_owned();
     let store_env = [
         ("LEAN_PATH", "store"),
-        ("SLEAN_REGION_CACHE", cache2_s.as_str()),
+        ("SLEAN_INTERNAL_REGION_CACHE", cache2_s.as_str()),
     ];
     same(
         "a store, the cache filled",
@@ -371,7 +371,7 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
             lean,
             dir,
             &["B.lean"],
-            &[("LEAN_PATH", "store"), ("SLEAN_REGION_CACHE", "0")],
+            &[("LEAN_PATH", "store"), ("SLEAN_INTERNAL_REGION_CACHE", "0")],
         ),
     )?;
     // `SLEAN_OLEAN=1` with modules only in a store (a release toolchain's core): read from it.
@@ -384,7 +384,7 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
             &[
                 ("LEAN_PATH", "store"),
                 ("SLEAN_OLEAN", "1"),
-                ("SLEAN_REGION_CACHE", cache2_s.as_str()),
+                ("SLEAN_INTERNAL_REGION_CACHE", cache2_s.as_str()),
             ],
         ),
     )?;
@@ -405,7 +405,7 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
         &["--run", "Reimport.lean"],
         &[
             ("LEAN_PATH", "own"),
-            ("SLEAN_REGION_CACHE", &reimport_cache),
+            ("SLEAN_INTERNAL_REGION_CACHE", &reimport_cache),
             ("REMOVE", &reimport_cache),
             ("PATH", &bin_path.to_string_lossy()),
         ],
@@ -458,7 +458,7 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
         let cache_s = cache.to_string_lossy().into_owned();
         let env = [
             ("LEAN_PATH", path),
-            ("SLEAN_REGION_CACHE", cache_s.as_str()),
+            ("SLEAN_INTERNAL_REGION_CACHE", cache_s.as_str()),
         ];
         let outs: Vec<Result<String, String>> = std::thread::scope(|s| {
             let runs: Vec<_> = (0..8)
@@ -505,7 +505,7 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
 /// mapped whole from the region cache: a warm run that uses only its interface (`#eval p`) leaves
 /// the region mostly unread (a theorem holding a 1 MiB string), and a run that prints the proof
 /// (`#print big`) reads it, the positive control that the measurement sees reads. Linux only (the
-/// residency is read from `/proc/self/smaps`, `SLEAN_REGION_STATS`).
+/// residency is read from `/proc/self/smaps`, `SLEAN_LOG=region-stats`).
 fn check_lazy_proofs(lean: &Path, dir: &Path) -> Result<(), String> {
     if !Path::new("/proc/self/smaps").exists() {
         return Ok(());
@@ -530,16 +530,17 @@ fn check_lazy_proofs(lean: &Path, dir: &Path) -> Result<(), String> {
         lean,
         dir,
         &["P.lean", "-o", "lazy/P.slean"],
-        &[("SLEAN_REGION_CACHE", cache_s.as_str())],
+        &[("SLEAN_INTERNAL_REGION_CACHE", cache_s.as_str())],
     )?;
     let stats = dir.join("stats-lazy");
     let stats_s = stats.to_string_lossy().into_owned();
+    let stats_log = format!("region-stats={stats_s}");
     // (mapped, resident) of a warm run of `file`, after one run that may fill and validate.
     let measure = |file: &str| -> Result<(u64, u64, String), String> {
         let env = [
             ("LEAN_PATH", "lazy"),
-            ("SLEAN_REGION_CACHE", cache_s.as_str()),
-            ("SLEAN_REGION_STATS", stats_s.as_str()),
+            ("SLEAN_INTERNAL_REGION_CACHE", cache_s.as_str()),
+            ("SLEAN_LOG", stats_log.as_str()),
         ];
         lean_run(lean, dir, &[file], &env)?;
         let _ = std::fs::remove_file(&stats);
@@ -572,9 +573,9 @@ fn check_lazy_proofs(lean: &Path, dir: &Path) -> Result<(), String> {
         &["Q.lean"],
         &[
             ("LEAN_PATH", "lazy"),
-            ("SLEAN_REGION_CACHE", cache_s.as_str()),
-            ("SLEAN_REGION_STATS", stats_s.as_str()),
-            ("SLEAN_OLEAN_VALIDATED", record_s.as_str()),
+            ("SLEAN_INTERNAL_REGION_CACHE", cache_s.as_str()),
+            ("SLEAN_LOG", stats_log.as_str()),
+            ("SLEAN_INTERNAL_OLEAN_VALIDATED", record_s.as_str()),
         ],
     )?;
     let line = std::fs::read_to_string(&stats).map_err(|e| format!("{stats_s}: {e}"))?;

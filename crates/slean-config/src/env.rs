@@ -133,6 +133,14 @@ pub const INTERNAL_VARS: &[Entry] = &[
         "SLEAN_INTERNAL_LINK_ARGS",
         "The link line `cargo xtask stdlib` gives the build scripts of slean's binaries.",
     ),
+    e(
+        "SLEAN_INTERNAL_REGION_CACHE",
+        "The region cache's directory (spec 038 DEC-2), for the oracle, xtask's checks and tests (else the cache's `regions`); `0` keeps none: each import decodes the stores it reads.",
+    ),
+    e(
+        "SLEAN_INTERNAL_OLEAN_VALIDATED",
+        "The record of validated region files (spec 017 FR22), for tests (else the cache's `olean-validated-v<N>`); `0` keeps none: every region is walked.",
+    ),
 ];
 
 /// spec 007 FR4: the areas of `SLEAN_LOG`.
@@ -233,6 +241,10 @@ pub const LOG_AREAS: &[Entry] = &[
         "par-kernel",
         "Each kernel check's speculative check (spec 013 FR9): used, or why not.",
     ),
+    e(
+        "region-stats",
+        "How much of the region cache's mappings the run read, one line as it exits: `regions <mapped> <resident>` bytes (spec 038 FR4; where `/proc` is).",
+    ),
 ];
 
 /// spec 007 FR5: the features of `SLEAN_OFF`.
@@ -296,6 +308,14 @@ pub const OFF_FEATURES: &[Entry] = &[
     e(
         "spec-freeze",
         "Freezing the declarations speculative checks share across threads, in a batch elaboration (spec 010 FR17).",
+    ),
+    e(
+        "region-archives",
+        "Region archives on the import path: each region is read from its own file (spec 038 DEC-2).",
+    ),
+    e(
+        "db-cache",
+        "The cache of unpacked compact databases (spec 018 FR11): each is unpacked into memory.",
     ),
 ];
 
@@ -445,6 +465,34 @@ pub const TUNE_KEYS: &[Entry] = &[
         "par-kernel-workers",
         "The most threads that run speculative kernel checks (spec 013 FR9; default: half the CPUs, at most 8; 0: none).",
     ),
+    e(
+        "region-cache-days",
+        "Days a region cache entry is kept unused (default 30; 0 keeps every entry; spec 038 FR7).",
+    ),
+    e(
+        "region-cache-max-gb",
+        "The GiB of archives the region cache keeps (default: its share of `cache-max-gb`; spec 038 FR7).",
+    ),
+    e(
+        "region-archives",
+        "`build`: builds archive their directories' regions too, not only the region cache (spec 038 DEC-2).",
+    ),
+    e(
+        "decode-threads",
+        "The segments of a store decoded at once (default: the cores, at most 16; spec 018 FR12).",
+    ),
+    e(
+        "fill-threads",
+        "The modules whose files a store fills the region cache with at once (default: the cores, at most 8; spec 038 FR7).",
+    ),
+    e(
+        "db-cache-dir",
+        "Where unpacked compact databases are kept (default: the cache's `unpacked-db`; spec 018 FR11).",
+    ),
+    e(
+        "db-proof-cache-mb",
+        "The MiB of decompressed proof blocks a database keeps (default 256; spec 018 FR8).",
+    ),
 ];
 
 /// spec 007 FR6: the flags of `SLEAN_DEBUG`.
@@ -510,29 +558,16 @@ pub const DEBUG_FLAGS: &[Entry] = &[
         "fast-kernel-check",
         "The reference kernel decides each declaration a batch elaboration adds, and the fast kernel checks it beside it (spec 014 FR15): a different verdict goes to `SLEAN_LOG`'s `fast-kernel`.",
     ),
+    e(
+        "compact",
+        "A native value an `.olean` cannot hold is named by its class's finalizer (spec 017 FR1).",
+    ),
 ];
 
 /// spec 007 FR8: the variables read before the consolidation, not yet moved under the lists
 /// above. `cargo xtask env-check` allows them, and only them; each migration removes some, and
 /// none is ever added.
-pub const LEGACY_VARS: &[&str] = &[
-    "SLEAN_COMPACT_DEBUG",
-    "SLEAN_DB",
-    "SLEAN_DB_BASE",
-    "SLEAN_DB_CACHE",
-    "SLEAN_DB_HYDRATE",
-    "SLEAN_DB_PROOF_CACHE_MB",
-    "SLEAN_DB_STATS",
-    "SLEAN_DECODE_THREADS",
-    "SLEAN_FILL_THREADS",
-    "SLEAN_HYDRATED_CACHE",
-    "SLEAN_OLEAN_VALIDATED",
-    "SLEAN_REGION_ARCHIVES",
-    "SLEAN_REGION_CACHE",
-    "SLEAN_REGION_CACHE_DAYS",
-    "SLEAN_REGION_CACHE_MAX_GB",
-    "SLEAN_REGION_STATS",
-];
+pub const LEGACY_VARS: &[&str] = &[];
 
 /// Whether `name` is a variable slean may read: a user's, an internal one, or not yet migrated.
 pub fn is_known_var(name: &str) -> bool {
