@@ -982,6 +982,7 @@ dependencies = [
  "slean-panic",
  "slean-record",
  "slean-term",
+ "slean-version",
 ]
 
 [[package]]
@@ -1637,6 +1638,7 @@ dependencies = [
 name = "slean-olean-abi"
 version = "0.0.0"
 dependencies = [
+ "lean-containers",
  "lean-obj",
  "lean-types",
  "libc",
