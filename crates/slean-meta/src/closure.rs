@@ -112,7 +112,14 @@ impl Cl {
 
     fn preprocess(&mut self, m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Expr> {
         let e = m.instantiate_mvars(e.clone());
-        if !self.ctx.zeta_delta && self.ctx.has_let_decls {
+        // v4.36 skips the `check` when the local context has no let-declarations (`hasLetDecls`);
+        // v4.35 (Meta/Closure.lean:173) checks whenever it does not zeta-delta expand, and that
+        // check's `f a =?= f b` heuristics show in `diagnostics` (tests/elab/ack.lean; spec 036 FR4).
+        let has_let_decls = slean_version::if_else_ge_4_36!({ self.ctx.has_let_decls } else {{
+            let _ = self.ctx.has_let_decls;
+            true
+        }});
+        if !self.ctx.zeta_delta && has_let_decls {
             crate::check::check(m, &e, lean_types::init::meta_types::TransparencyMode::All)?;
         }
         Ok(e)

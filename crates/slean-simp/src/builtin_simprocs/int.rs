@@ -200,16 +200,29 @@ pub mod exports {
             return Ok(dcontinue());
         };
         let arg = args[2].clone();
-        // `match_expr arg with` as a `do` element: matched after `instantiateMVarsIfMVarApp arg`.
-        let arg_i = super::super::inst_if_mvar_app(m, &arg);
-        if let Some(oargs) = super::super::match_expr(&arg_i, N_OF_NAT.get(), 3) {
-            if let ExprView::Lit { a0 } = oargs[1].view() {
-                if let lean_types::lean::expr::LiteralView::NatVal { val } = a0.view() {
-                    if val.is_zero() {
-                        return Ok(TransformStep::done(arg));
+        // v4.36: `match_expr arg with` as a `do` element, matched after
+        // `instantiateMVarsIfMVarApp arg` and `cleanupAnnotations`, with `-0` reduced to `0`.
+        // v4.35 (BuiltinSimprocs/Int.lean:61): `if arg.isAppOfArity ``OfNat.ofNat 3` on `arg` itself,
+        // so an annotated literal (`no_index (OfNat.ofNat 2)`) goes on to `fromExpr?` and loses its
+        // annotation, which counts as progress (tests/elab/6467.lean; spec 036 FR4).
+        let literal = slean_version::if_else_ge_4_36!({{
+            let arg_i = super::super::inst_if_mvar_app(m, &arg);
+            if let Some(oargs) = super::super::match_expr(&arg_i, N_OF_NAT.get(), 3) {
+                if let ExprView::Lit { a0 } = oargs[1].view() {
+                    if let lean_types::lean::expr::LiteralView::NatVal { val } = a0.view() {
+                        if val.is_zero() {
+                            return Ok(TransformStep::done(arg));
+                        }
                     }
                 }
+                true
+            } else {
+                false
             }
+        }} else {{
+            super::super::is_app_of_arity(&arg, N_OF_NAT.get(), 3)
+        }});
+        if literal {
             return Ok(TransformStep::done(e));
         }
         let Some(v) = from_expr(m, &arg)? else {
