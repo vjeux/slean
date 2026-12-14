@@ -19,15 +19,19 @@
 //! The declaration's own terms are decoded from the live objects into its checker's overlay
 //! ([`decode_own`], through slean-kernel's `Worker::check_decoded` and
 //! `Checker::add_inductive_decoded`), and go with the check; the constants slean-kernel builds
-//! terms with ([`BUILTINS`]) into the thread's slean-term store. Every other constant a
+//! terms with ([`BUILTINS`]) into a slean-term store. Every other constant a
 //! check needs is decoded when the check first needs it ([`Loader`], slean-kernel's `EnvLoader`,
 //! for the evaluation-based checker and for the reference port that checks inductive blocks): its
 //! type, value and rules into the checker's overlay, the constants they name left for their own
-//! first use. A constant loaded is then decoded into the thread's store for the checks after it:
+//! first use. A constant loaded is then decoded into the store for the checks after it:
 //! an imported one for good, one of this file's for the checks whose environment holds the same
 //! object. Definitions', theorems' and opaque constants' values are left out of what is loaded and
 //! kept: the kernel asks for one when a check unfolds the constant ([`Loader`]'s
 //! `EnvLoader::value`), decoded into the checker's overlay for that check.
+//!
+//! The stores are shared by the threads that check ([`KNOWNS`]): a check takes one and gives it
+//! back after, so that there are as many as checks run at once, not one per thread that ever
+//! checked.
 
 use crate::declaration::{
     ConstantInfo as LConstantInfo, ConstantInfoKind, DeclKind, DefinitionSafety as LSafety,
@@ -43,6 +47,9 @@ use crate::name::{name_is_anonymous, name_is_string, name_numeral, name_prefix, 
 use crate::nat::Nat;
 use crate::obj::ObjExt as _;
 use crate::obj::{Obj, list_iter, string_to_str};
+
+/// A Lean object the stores' threads share: multi-threaded or persistent (lean-obj's `Shared`).
+type SharedObj = lean_obj::Shared<Obj>;
 use rustc_hash::{FxHashMap, FxHashSet};
 use slean_term::decl::{self as td, ConstantInfo, ExportDecl};
 use slean_term::{
@@ -390,8 +397,9 @@ struct Memo {
     fvars: FxHashMap<NameId, u32>,
     mdata: Option<MDataId>,
     /// Every object the tables key by address (a freed object's address is reused by the next
-    /// allocation: a name made for a lookup and dropped gave its id to another name).
-    keep: Vec<Obj>,
+    /// allocation: a name made for a lookup and dropped gave its id to another name), marked
+    /// multi-threaded: the stores are shared by the threads that check ([`KNOWNS`]).
+    keep: Vec<SharedObj>,
 }
 
 impl Memo {
@@ -399,7 +407,7 @@ impl Memo {
     /// module's, reference count 0) is never freed and needs no reference.
     fn retain(&mut self, o: &Obj) {
         if o.rc() != 0 {
-            self.keep.push(o.clone());
+            self.keep.push(lean_obj::Shared::new(o.clone()));
         }
     }
 }
@@ -797,7 +805,7 @@ impl<'s, B: TermsMut> Dec<'s, B> {
         }
         match env.find(n) {
             Some(ci) => {
-                if known.objs.get(&id).is_some_and(|o| o.ptr_eq(&ci.0)) {
+                if known.objs.get(&id).is_some_and(|o| o.get().ptr_eq(&ci.0)) {
                     return;
                 }
                 let c = self.constant(&ci);
@@ -809,7 +817,7 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                 if ci.0.rc() != 0 {
                     known.locals.push(id);
                 }
-                known.objs.insert(id, ci.0.clone());
+                known.objs.insert(id, lean_obj::Shared::new(ci.0.clone()));
             }
             None => {
                 if known.objs.remove(&id).is_some() {
@@ -820,7 +828,7 @@ impl<'s, B: TermsMut> Dec<'s, B> {
     }
 }
 
-/// spec 014 FR15: the constants a check names that the thread's store does not hold, decoded
+/// spec 014 FR15: the constants a check names that the store does not hold, decoded
 /// from Lean's environment into the checker's overlay when the fast kernel first needs one (its
 /// type to infer a term's, its value to unfold it), not before: a declaration's constants reach,
 /// through definitions' values, much of what it imports.
@@ -830,19 +838,19 @@ struct Loader<'e> {
     theorems: bool,
     /// The declaration's own constants: never loaded (the check holds them).
     skip: &'e FxHashSet<NameId>,
-    /// This file's constants decoded into the thread's store by earlier checks ([`Known::locals_held`]).
-    held: &'e FxHashMap<NameId, (Obj, ConstantInfo)>,
-    /// Lean's names of the thread's store's name ids ([`Known::names`]).
-    names: &'e std::cell::RefCell<FxHashMap<NameId, Obj>>,
+    /// This file's constants decoded into the store by earlier checks ([`Known::locals_held`]).
+    held: &'e FxHashMap<NameId, (SharedObj, ConstantInfo)>,
+    /// Lean's names of the store's name ids ([`Known::names`]).
+    names: &'e std::cell::RefCell<FxHashMap<NameId, SharedObj>>,
     /// The imported constants loaded (persistent objects, which their names keep for the rest of
-    /// the process), for the thread's store after the check.
+    /// the process), for the store after the check.
     imported: std::cell::RefCell<Vec<Obj>>,
-    /// This file's constants loaded without one held for their object, for the thread's store
+    /// This file's constants loaded without one held for their object, for the store
     /// after the check (name, constant).
     fresh: std::cell::RefCell<Vec<(Obj, Obj)>>,
     /// The values the kernel asked for ([`Loader::value`], for `SLEAN_FAST_KERNEL_LOG_ALL`).
     values: std::cell::Cell<usize>,
-    /// Their constants (name, constant), for the thread's store after the check.
+    /// Their constants (name, constant), for the store after the check.
     asked: std::cell::RefCell<Vec<(Obj, Obj)>>,
 }
 
@@ -851,8 +859,8 @@ impl<'e> Loader<'e> {
         env: &'e Environment,
         theorems: bool,
         skip: &'e FxHashSet<NameId>,
-        held: &'e FxHashMap<NameId, (Obj, ConstantInfo)>,
-        names: &'e std::cell::RefCell<FxHashMap<NameId, Obj>>,
+        held: &'e FxHashMap<NameId, (SharedObj, ConstantInfo)>,
+        names: &'e std::cell::RefCell<FxHashMap<NameId, SharedObj>>,
     ) -> Loader<'e> {
         Loader {
             env,
@@ -869,16 +877,16 @@ impl<'e> Loader<'e> {
 }
 
 /// Lean's name for `n`, made from its components in `t`: the store's names (whose ids stay what
-/// they are for the life of the thread's store) kept in `cache`, the overlay's made again each
+/// they are for the life of the store) kept in `cache`, the overlay's made again each
 /// time (the checker may start a new session between two loads, which drops its overlay's ids).
 fn lean_name<T: Terms>(
     n: NameId,
     t: &T,
-    cache: &std::cell::RefCell<FxHashMap<NameId, Obj>>,
+    cache: &std::cell::RefCell<FxHashMap<NameId, SharedObj>>,
 ) -> Obj {
     let held = n.0 & slean_term::LOCAL_BIT == 0;
     if held && let Some(o) = cache.borrow().get(&n) {
-        return o.clone();
+        return o.get().clone();
     }
     let o = match t.name(n).view() {
         NameView::Anonymous => Obj::nil(),
@@ -888,7 +896,9 @@ fn lean_name<T: Terms>(
         }
     };
     if held {
-        cache.borrow_mut().insert(n, o.clone());
+        cache
+            .borrow_mut()
+            .insert(n, lean_obj::Shared::new(o.clone()));
     }
     o
 }
@@ -911,7 +921,7 @@ impl slean_kernel::EnvLoader for Loader<'_> {
         let local_const = ci.0.rc() != 0;
         if local_const
             && let Some((o, c)) = self.held.get(&name)
-            && o.ptr_eq(&ci.0)
+            && o.get().ptr_eq(&ci.0)
         {
             return Ok(Some(c.clone()));
         }
@@ -998,7 +1008,7 @@ struct Known {
     memo: Memo,
     env: slean_kernel::Env,
     /// The object each constant was decoded from (kept alive), by name.
-    objs: FxHashMap<NameId, Obj>,
+    objs: FxHashMap<NameId, SharedObj>,
     /// The last worker's large allocations, for the next ([`slean_kernel::nbe::Buffers`]).
     buffers: Option<slean_kernel::nbe::Buffers>,
     /// [`regions_epoch`] when this was made: once it moves, nothing held here is touched again.
@@ -1009,18 +1019,18 @@ struct Known {
     locals: Vec<NameId>,
     /// The imported constants the last checks loaded ([`Loader`]), decoded into the store before
     /// the next check (their own constants still loaded when needed).
-    persist: Vec<Obj>,
+    persist: Vec<SharedObj>,
     /// This file's constants decoded into the store, by name, with the object each was decoded
     /// from: a check loads one from here when its environment holds the same object.
-    locals_held: FxHashMap<NameId, (Obj, ConstantInfo)>,
+    locals_held: FxHashMap<NameId, (SharedObj, ConstantInfo)>,
     /// This file's constants the last checks loaded with none held for their object (name,
     /// constant), decoded into the store before the next check.
-    locals_next: Vec<(Obj, Obj)>,
+    locals_next: Vec<(SharedObj, SharedObj)>,
     /// The constants whose values the last checks' kernel asked for (name, constant): each value
     /// decoded into the store before the next check, with its constant's record there.
-    values_next: Vec<(Obj, Obj)>,
+    values_next: Vec<(SharedObj, SharedObj)>,
     /// Lean's names of the store's name ids, made for the loads ([`Loader`]).
-    names: std::cell::RefCell<FxHashMap<NameId, Obj>>,
+    names: std::cell::RefCell<FxHashMap<NameId, SharedObj>>,
 }
 
 /// [`slean_env::free_regions::REGIONS_FREED`] now.
@@ -1056,20 +1066,33 @@ thread_local! {
     /// The values of constants the last check asked for ([`Loader::value`], for
     /// `SLEAN_FAST_KERNEL_LOG_ALL`).
     static VALUES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-    /// The constants the thread's store held after the last check (for
+    /// The constants the store held after the last check (for
     /// `SLEAN_FAST_KERNEL_LOG_ALL`).
     static HELD: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-    /// The expressions the thread's store held after the last check (for
+    /// The expressions the store held after the last check (for
     /// `SLEAN_FAST_KERNEL_LOG_ALL`): a check decodes its declaration's own terms into its checker's
     /// overlay, so only the constants it loaded grow it.
     static STORE: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     /// With the fast kernel deciding, the recursion depth the reference allows the current check: a
     /// declaration nested deeper goes to the reference, which reports `deepRecursion`.
     static DEPTH_LIMIT: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
-    /// Each thread that adds declarations keeps its own (Lean objects stay on their thread).
-    static KNOWN: std::cell::RefCell<Option<Known>> = const { std::cell::RefCell::new(None) };
 }
 
+/// spec 014 FR15: the stores of the constants decoded so far, shared by the threads that check: a
+/// check takes one (a new one when every store is in use) and gives it back after, so that there are
+/// as many as checks have run at once, not one per thread that ever checked (up to 8 elaboration
+/// and 8 speculation threads, each with its own copy of what the file's checks load). The Lean
+/// objects a store holds are multi-threaded or persistent ([`SharedObj`]).
+static KNOWNS: Mutex<Vec<Known>> = Mutex::new(Vec::new());
+
+/// Runs `f` with a store from [`KNOWNS`] (a new one when none is free), given back after it.
+fn with_known<T>(f: impl FnOnce(&mut Known) -> T) -> T {
+    let free = KNOWNS.lock().unwrap_or_else(|e| e.into_inner()).pop();
+    let mut known = free.unwrap_or_else(|| Known::new(false));
+    let r = f(&mut known);
+    KNOWNS.lock().unwrap_or_else(|e| e.into_inner()).push(known);
+    r
+}
 impl Known {
     fn new(theorems: bool) -> Known {
         Known {
@@ -1089,6 +1112,17 @@ impl Known {
             names: Default::default(),
         }
     }
+
+    /// What a check loaded, for the store before the next check: the imported constants', this
+    /// file's constants' and the asked values' objects, marked multi-threaded (the stores go from
+    /// one checking thread to another, [`KNOWNS`]).
+    fn keep_loaded(&mut self, imported: Vec<Obj>, fresh: Vec<(Obj, Obj)>, asked: Vec<(Obj, Obj)>) {
+        let pair = |(n, o): (Obj, Obj)| (lean_obj::Shared::new(n), lean_obj::Shared::new(o));
+        self.persist
+            .extend(imported.into_iter().map(lean_obj::Shared::new));
+        self.locals_next.extend(fresh.into_iter().map(pair));
+        self.values_next.extend(asked.into_iter().map(pair));
+    }
 }
 
 /// The fast kernel's verdict on adding `d` to `env`.
@@ -1104,15 +1138,7 @@ pub fn check_against(env: &Environment, d: &Obj, after: Option<&Environment>) ->
     if kind == DeclKind::Quot && env.is_quot_initialized() {
         return Verdict::Accept;
     }
-    let v = KNOWN.with(|cell| {
-        check_with(
-            cell.borrow_mut().get_or_insert_with(|| Known::new(false)),
-            env,
-            d,
-            kind,
-            after,
-        )
-    });
+    let v = with_known(|known| check_with(known, env, d, kind, after));
     match v {
         // A check without the values of theorems can miss an unfolding Lean's kernel does: a
         // rejection is checked again with every value (once, from scratch; rejections are rare).
@@ -1226,14 +1252,11 @@ fn check_with(
     VALUES.with(|n| n.set(loading.loader().values.get()));
     HELD.with(|n| n.set(known.objs.len()));
     STORE.with(|n| n.set(frozen.expr_capacity() as usize));
-    known
-        .persist
-        .extend(std::mem::take(&mut *loading.loader().imported.borrow_mut()));
+    let imported = std::mem::take(&mut *loading.loader().imported.borrow_mut());
     let fresh = std::mem::take(&mut *loading.loader().fresh.borrow_mut());
     let asked = std::mem::take(&mut *loading.loader().asked.borrow_mut());
     drop(loading);
-    known.locals_next.extend(fresh);
-    known.values_next.extend(asked);
+    known.keep_loaded(imported, fresh, asked);
     let r = match r {
         Ok((r, buffers, mismatch)) => {
             // What one large check grew the buffers to is not kept for every check after it.
@@ -1265,7 +1288,7 @@ fn check_with(
     }
 }
 
-/// Brings `known` up to date for a check of `d` (into the thread's store): the constants
+/// Brings `known` up to date for a check of `d` (into the store): the constants
 /// slean-kernel builds terms with and those earlier checks loaded; the names `d` declares, which
 /// the loader leaves out, as the set it returns; a verdict when one is known without checking.
 /// `d`'s own terms are not decoded here: the checker decodes them into its overlay for the check
@@ -1474,36 +1497,36 @@ fn decode_with<B: TermsMut>(
             .collect()
     };
     for n in std::mem::take(&mut known.persist) {
-        dec.queue_name(&n);
+        dec.queue_name(n.get());
     }
     dec.bring_queued(env, known, &skip);
     // This file's constants the last checks loaded go to the store, for the checks after this one
     // to load from it while their environment holds the same objects.
     for (n, o) in std::mem::take(&mut known.locals_next) {
-        let id = dec.name(&n);
+        let id = dec.name(n.get());
         if skip.contains(&id) {
             continue;
         }
-        let c = dec.constant(&LConstantInfo(o.clone()));
+        let c = dec.constant(&LConstantInfo(o.get().clone()));
         known.locals_held.insert(id, (o, c));
     }
     // The values the last checks' kernel asked for go to the store with their constants' records,
     // for the checks after this one to unfold them without decoding them again: a value the
     // kernel needed once it tends to need again, and most it never needs.
     for (n, o) in std::mem::take(&mut known.values_next) {
-        let id = dec.name(&n);
+        let id = dec.name(n.get());
         if skip.contains(&id) {
             continue;
         }
-        let imported = known.objs.get(&id).is_some_and(|h| h.ptr_eq(&o));
+        let imported = known.objs.get(&id).is_some_and(|h| h.get().ptr_eq(o.get()));
         let local = known
             .locals_held
             .get(&id)
-            .is_some_and(|(h, _)| h.ptr_eq(&o));
+            .is_some_and(|(h, _)| h.get().ptr_eq(o.get()));
         if !imported && !local {
             continue;
         }
-        let value = dec.expr(crate::declaration::Val(o.field(0)).get_value());
+        let value = dec.expr(crate::declaration::Val(o.get().field(0)).get_value());
         if imported {
             if let Some(e) = known.env.get(id) {
                 let mut c = e.info.clone();
@@ -2041,9 +2064,7 @@ fn nbe_inductive(env: &Environment, d: &Obj) -> IndOutcome {
     if kind == DeclKind::Quot && env.is_quot_initialized() {
         return IndOutcome::Added(env.clone());
     }
-    KNOWN.with(|cell| {
-        let mut guard = cell.borrow_mut();
-        let known = guard.get_or_insert_with(|| Known::new(false));
+    with_known(|known| {
         let (decoded, _) = prepare(known, env, d, kind, None);
         let skip = match decoded {
             Ok(skip) if matches!(kind, DeclKind::Inductive | DeclKind::Quot) => skip,
@@ -2117,9 +2138,7 @@ fn nbe_inductive(env: &Environment, d: &Obj) -> IndOutcome {
         let fresh = std::mem::take(&mut *loading.loader().fresh.borrow_mut());
         let asked = std::mem::take(&mut *loading.loader().asked.borrow_mut());
         drop(loading);
-        known.persist.extend(imported);
-        known.locals_next.extend(fresh);
-        known.values_next.extend(asked);
+        known.keep_loaded(imported, fresh, asked);
         outcome
     })
 }
@@ -2213,5 +2232,25 @@ mod tests {
         );
         let n = (BigUint::from(1u64) << 4096u32) + BigUint::from(12345u64);
         assert_eq!(big_of_limbs(&n.to_u64_digits()), n);
+    }
+
+    /// spec 014 FR15: a store given back after a check is the next check's, whichever thread it
+    /// runs on (the stores are as many as the checks running at once).
+    #[test]
+    fn a_store_goes_from_one_checking_thread_to_the_next() {
+        let marker = NameId(0x1234_5678);
+        std::thread::spawn(move || with_known(|k| k.locals.push(marker)))
+            .join()
+            .expect("the first thread");
+        let found = std::thread::spawn(move || {
+            with_known(|k| {
+                let found = k.locals.contains(&marker);
+                k.locals.retain(|&n| n != marker);
+                found
+            })
+        })
+        .join()
+        .expect("the second thread");
+        assert!(found, "the second thread made a new store");
     }
 }
