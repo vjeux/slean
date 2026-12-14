@@ -24,10 +24,9 @@ crate::name! {
 type Cache = PersistentHashMap<SparseCasesOnKey, Name>;
 
 fn cache_find(s: &Cache, key: &SparseCasesOnKey) -> Option<Name> {
-    use lean_calls::lean::meta::constructions::sparse_cases_on as sc;
     lean_calls::lean::data::persistent_hash_map::find_q(
-        sc::INST_B_EQ_SPARSE_CASES_ON_KEY.get().clone(),
-        sc::INST_HASHABLE_SPARSE_CASES_ON_KEY.get().clone(),
+        crate::lean_globals::lean::meta::constructions::sparse_cases_on::INST_B_EQ_SPARSE_CASES_ON_KEY.get().clone(),
+        crate::lean_globals::lean::meta::constructions::sparse_cases_on::INST_HASHABLE_SPARSE_CASES_ON_KEY.get().clone(),
         s,
         key.clone(),
     )
@@ -36,14 +35,13 @@ fn cache_find(s: &Cache, key: &SparseCasesOnKey) -> Option<Name> {
 }
 
 fn cache_state(env: &lean_types::lean::environment::LeanEnvironment) -> Cache {
-    use lean_calls::lean::meta::constructions::sparse_cases_on as sc;
     let ext =
         crate::lean_globals::lean::meta::constructions::sparse_cases_on::SPARSE_CASES_ON_CACHE_EXT
             .get();
-    let empty: Cache = lean_calls::lean::data::persistent_hash_map::empty(
-        sc::INST_B_EQ_SPARSE_CASES_ON_KEY.get(),
-        sc::INST_HASHABLE_SPARSE_CASES_ON_KEY.get(),
-    );
+    let empty: Cache = ::lean_obj::retype(slean_data::data::persistent_hash_map::empty(
+        ::lean_obj::retype_ref(crate::lean_globals::lean::meta::constructions::sparse_cases_on::INST_B_EQ_SPARSE_CASES_ON_KEY.get()),
+        ::lean_obj::retype_ref(crate::lean_globals::lean::meta::constructions::sparse_cases_on::INST_HASHABLE_SPARSE_CASES_ON_KEY.get()),
+    ));
     let inst: lean_types::init::prelude::Inhabited<Obj> = Value::from_obj(empty.into_obj());
     let s: Obj = slean_env::environment::get_state_unsafe(
         &inst,
@@ -272,7 +270,6 @@ pub fn get_sparse_cases_on_info_core(
     env: &lean_types::lean::environment::LeanEnvironment,
     name: &Name,
 ) -> Option<lean_types::lean::meta::constructions::sparse_cases_on::SparseCasesOnInfo> {
-    use lean_calls::lean::meta::constructions::sparse_cases_on as sc;
     use lean_types::lean::environment::{
         EnvExtensionApi, PersistentEnvExtension, PersistentEnvExtensionApi,
     };
@@ -284,7 +281,7 @@ pub fn get_sparse_cases_on_info_core(
     );
     let async_mode = pext.to_env_extension().async_mode().clone();
     lean_calls::lean::env_extension::find_q(
-        sc::INST_INHABITED_SPARSE_CASES_ON_INFO.get().clone(),
+        crate::lean_globals::lean::meta::constructions::sparse_cases_on::INST_INHABITED_SPARSE_CASES_ON_INFO.get().clone(),
         ext,
         env.clone(),
         name.clone(),
@@ -334,7 +331,6 @@ lean_obj::import! {
 /// `mkSparseCasesOn`'s `_lam_0`: the cache with `key ↦ declName`; a different name already there
 /// panics.
 pub fn cache_lam_0(key: Obj, decl_name: Obj, s: Obj) -> Obj {
-    use lean_calls::lean::meta::constructions::sparse_cases_on as sc;
     let (k, dn) = (Value::from_obj(key), Name::from_obj(decl_name));
     let s = Cache::from_obj(s);
     match cache_find(&s, &k) {
@@ -357,12 +353,12 @@ pub fn cache_lam_0(key: Obj, decl_name: Obj, s: Obj) -> Obj {
             }
             s.into_obj()
         }
-        None => lean_calls::lean::data::persistent_hash_map::insert(
-            sc::INST_B_EQ_SPARSE_CASES_ON_KEY.get().clone(),
-            sc::INST_HASHABLE_SPARSE_CASES_ON_KEY.get().clone(),
-            s,
-            k,
-            dn,
+        None => slean_data::data::persistent_hash_map::insert(
+            ::lean_obj::retype(crate::lean_globals::lean::meta::constructions::sparse_cases_on::INST_B_EQ_SPARSE_CASES_ON_KEY.get().clone()),
+            ::lean_obj::retype(crate::lean_globals::lean::meta::constructions::sparse_cases_on::INST_HASHABLE_SPARSE_CASES_ON_KEY.get().clone()),
+            ::lean_obj::retype(s),
+            ::lean_obj::retype(k),
+            ::lean_obj::retype(dn),
         )
         .into_obj(),
     }

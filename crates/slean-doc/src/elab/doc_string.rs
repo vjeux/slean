@@ -4214,9 +4214,17 @@ pub fn mk_suggestion(
             let source = get_file_map(m).source().clone();
             let (b, e) = (range.start().clone(), range.stop().clone());
             let zero = lean_types::init::prelude::PosRaw::mk(Nat::small(0));
-            let pre = lean_calls::init::data::string::basic::raw_extract(&source, &zero, &b);
+            let pre = slean_rt_std::string::utf8_extract(
+                &source,
+                ::lean_obj::retype_ref(&zero),
+                ::lean_obj::retype_ref(&b),
+            );
             let end = lean_types::init::prelude::PosRaw::mk(Nat::small(source.as_str().len()));
-            let post = lean_calls::init::data::string::basic::raw_extract(&source, &e, &end);
+            let post = slean_rt_std::string::utf8_extract(
+                &source,
+                ::lean_obj::retype_ref(&e),
+                ::lean_obj::retype_ref(&end),
+            );
             let edits = mk_suggestion_edits(&source, &pre, &post, &new_strings);
             let lines = ::lean_obj::retype(slean_rt_std::array::array_to_list(::lean_obj::retype(
                 edits,

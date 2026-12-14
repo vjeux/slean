@@ -891,8 +891,9 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
                             .map_err(|e| e.into_obj())
                         }
                     });
-                    let r: IoResult<LString> =
-                        lean_calls::lean::core_m::to_io_prime(x.into_obj(), ctx, s);
+                    let r: IoResult<LString> = ::lean_obj::retype_result(
+                        slean_env::core_m_ops::core_m_to_io_prime(x.into_obj(), ctx, s),
+                    );
                     let r = r.and_then(|data| {
                         lean_calls::init::system::io::write(
                             &out,

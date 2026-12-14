@@ -230,13 +230,13 @@ fn set_implemented_by(m: &mut MetaM<'_>, decl_name: Name, imp_name: Name) -> R<(
     use lean_types::init::prelude::ExceptView;
     use slean_core::rt::CoreOps;
     let env = m.inner().env();
-    let r = lean_calls::lean::attributes::set_param(
-        lean_calls::lean::compiler::implemented_by_attr::IMPLEMENTED_BY_ATTR
+    let r = slean_env::attributes::set_param(
+        ::lean_obj::retype(slean_compiler_ir::lean_globals::lean::compiler::implemented_by_attr::IMPLEMENTED_BY_ATTR
             .get()
-            .clone(),
+            .clone()),
         env,
         decl_name,
-        imp_name,
+        ::lean_obj::retype(imp_name),
     );
     match r.view() {
         ExceptView::Ok { a0 } => {

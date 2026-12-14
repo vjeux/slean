@@ -579,7 +579,6 @@ pub fn count_proof_over_app(
     motive: Expr,
     max_args: Nat,
 ) -> Res<Nat> {
-    use lean_calls::lean::meta::basic as mb;
     use lean_types::monad::MetaFamily;
     let k = Closure::from_monadic_fn_with::<MetaFamily>(
         vec![max_args.into_obj()],
@@ -618,7 +617,7 @@ pub fn count_proof_over_app(
             .map_err(Value::into_obj)
         },
     );
-    mb::lambda_telescope_imp::<Nat>(
+    ::lean_obj::retype_result(slean_meta::scoped::exports::lambda_telescope_imp(
         m,
         motive,
         true,
@@ -628,7 +627,7 @@ pub fn count_proof_over_app(
         &lean_types::Option::none(),
         k.into_obj(),
         false,
-    )
+    ))
 }
 
 lean_obj::import! {
@@ -2768,15 +2767,15 @@ fn num_non_prop_fields(
         },
     );
     let k = k.into_obj();
-    lift_meta(m, move |meta| {
-        lean_calls::lean::meta::basic::forall_telescope_imp(
+    ::lean_obj::retype_result(lift_meta(m, move |meta| {
+        slean_meta::scoped::exports::forall_telescope_imp(
             meta,
             ty.clone(),
             k.clone(),
             false,
             false,
         )
-    })
+    }))
 }
 
 /// `toLCNF e eType`: `e` in LCNF, `run eType` over `toCode (← visit e)`.

@@ -29,25 +29,27 @@ fn cache_find_q(
     ext: &Obj,
     key: &Obj,
 ) -> Result<lean_types::Option<Name>, Exception> {
-    use lean_calls::lean::compiler::lcnf::aux_decl_cache as adc;
     use lean_types::lean::compiler::lcnf::compiler_m::CacheExtension;
-    lean_calls::lean::compiler::lcnf::compiler_m::find_q(
+    ::lean_obj::retype_result(crate::lcnf::compiler_m_ports::m_entries::cache_extension_find_q(
         m,
-        adc::INST_B_EQ_AUX_DECL_CACHE_KEY.get().clone(),
-        adc::INST_HASHABLE_AUX_DECL_CACHE_KEY.get().clone(),
-        lean_calls::init::prelude::INST_INHABITED_NAME.get(),
+        ::lean_obj::retype(crate::lean_globals::lean::compiler::lcnf::aux_decl_cache::INST_B_EQ_AUX_DECL_CACHE_KEY.get().clone()),
+        ::lean_obj::retype(crate::lean_globals::lean::compiler::lcnf::aux_decl_cache::INST_HASHABLE_AUX_DECL_CACHE_KEY.get().clone()),
+        ::lean_obj::retype_ref(lean_calls::init::prelude::INST_INHABITED_NAME.get()),
         <CacheExtension<_, _> as lean_obj::Value>::cast_ref(ext),
         lean_obj::Value::from_obj(key.clone()),
-    )
+    ))
 }
 
 /// `auxDeclCacheExt.insert key v` (`CacheExtension.insert`), as [`cache_find_q`].
 fn cache_insert(m: &mut CoreM<'_>, ext: Obj, key: Obj, v: Name) -> Result<Obj, Exception> {
-    use lean_calls::lean::compiler::lcnf::aux_decl_cache as adc;
     lean_calls::lean::compiler::lcnf::compiler_m::insert(
         m,
-        adc::INST_B_EQ_AUX_DECL_CACHE_KEY.get().clone(),
-        adc::INST_HASHABLE_AUX_DECL_CACHE_KEY.get().clone(),
+        crate::lean_globals::lean::compiler::lcnf::aux_decl_cache::INST_B_EQ_AUX_DECL_CACHE_KEY
+            .get()
+            .clone(),
+        crate::lean_globals::lean::compiler::lcnf::aux_decl_cache::INST_HASHABLE_AUX_DECL_CACHE_KEY
+            .get()
+            .clone(),
         lean_calls::init::prelude::INST_INHABITED_NAME.get(),
         lean_obj::Value::from_obj(ext),
         lean_obj::Value::from_obj(key),

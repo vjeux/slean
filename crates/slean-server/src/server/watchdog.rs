@@ -1003,11 +1003,11 @@ fn parse_message(s: LString) -> Result<Message, LString> {
 
 /// `toJson params` of a message's `Option Structured` parameters.
 fn params_to_json(params: &LOption<lean_types::lean::data::json::basic::Structured>) -> Json {
-    lean_calls::lean::data::json::from_to_json::basic::option_to_json(
-        lean_calls::lean::data::json::from_to_json::basic::INST_TO_JSON_STRUCTURED
+    slean_data::data::json_from_to::option_to_json(
+        ::lean_obj::retype(slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_TO_JSON_STRUCTURED
             .get()
-            .clone(),
-        params.clone(),
+            .clone()),
+        ::lean_obj::retype(params.clone()),
     )
 }
 

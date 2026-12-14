@@ -1281,9 +1281,9 @@ pub mod handlers {
             };
             // `toSnapshotTree cmdParsed.elabSnap` (the instance gives a `ToSnapshotTreeM` action, run
             // with the identity transformation).
-            let tree: SnapshotTree = lean_calls::lean::language::basic::to_snapshot_tree(
-                lean_calls::lean::language::lean::types::INST_TO_SNAPSHOT_TREE_COMMAND_ELABORATING_SNAPSHOT.get().clone(),
-                cmd_parsed.elab_snap().clone(),
+            let tree: SnapshotTree = slean_elab::language::basic::to_snapshot_tree(
+                ::lean_obj::retype(slean_elab::lean_globals::lean::language::lean::types::INST_TO_SNAPSHOT_TREE_COMMAND_ELABORATING_SNAPSHOT.get().clone()),
+                ::lean_obj::retype(cmd_parsed.elab_snap().clone()),
             );
             let (text, hover_pos) = (text.clone(), hover_pos.clone());
             let fold = crate::support::closure_fn(2, move |args| {

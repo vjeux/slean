@@ -908,7 +908,7 @@ pub fn add_homo_pred_attr(
             Obj::boxed(found as usize)
         })
         .into_obj();
-        let found = lean_calls::lean::util::find_expr::find_impl_q(&p, &ty);
+        let found = slean_leanobj::for_each::find_expr(::lean_obj::retype_ref(&p), &ty);
         let Some(found) = found.get().cloned() else {
             return slean_meta::synth_instance::throw_error(
                 m,

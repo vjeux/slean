@@ -74,7 +74,7 @@ fn nested_false_elim(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<bool> {
         Obj::boxed(ok as usize)
     })
     .into_obj();
-    let found = lean_calls::lean::util::find_expr::find_impl_q(&p, &target);
+    let found = slean_leanobj::for_each::find_expr(::lean_obj::retype_ref(&p), &target);
     let Some(false_elim) = found.get() else {
         return Ok(false);
     };

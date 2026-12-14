@@ -27,14 +27,14 @@ fn sat_solver_option(
     opt: &lean_types::lean::data::options::Option<LString>,
 ) -> LString {
     use lean_types::lean::data::options::OptionApi as _;
-    lean_calls::lean::data::options::options_get(
-        lean_calls::lean::data::kv_map::INST_VALUE_STRING
+    ::lean_obj::retype(slean_data::data::options::options_get(
+        ::lean_obj::retype(slean_data::lean_globals::lean::data::kv_map::INST_VALUE_STRING
             .get()
-            .clone(),
+            .clone()),
         opts,
         opt.name(),
-        opt.def_value(),
-    )
+        ::lean_obj::retype_ref(opt.def_value()),
+    ))
 }
 
 /// `TacticContext.new.determineSolver`: the `sat.solver` option, or the `cadical` next to the

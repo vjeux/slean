@@ -76,13 +76,15 @@ pub fn ref_info_to_lsp_ref_info(i: RefInfo, decls: Decls) -> Prod<LspRefInfo, De
                 slean_data::lean_globals::lean::data::declaration_range::INST_INHABITED_DECLARATION_RANGES
                     .get()
                     .clone();
-            let ranges = lean_calls::lean::env_extension::find_q(
-                inhabited,
-                lean_calls::lean::declaration_range::DECL_RANGE_EXT.get(),
+            let ranges = slean_env::env_extension::map_find(
+                ::lean_obj::retype(inhabited),
+                ::lean_obj::retype_ref(
+                    slean_env::lean_globals::lean::declaration_range::DECL_RANGE_EXT.get(),
+                ),
                 cmd_env,
                 parent,
                 &lean_types::lean::environment::AsyncMode::local(),
-                0,
+                lean_types::lean::environment::OLeanLevel::from_repr(0),
             );
             let ranges = ranges.get()?.clone();
             Some(slean_data::data::lsp::decl_info_of_declaration_ranges(

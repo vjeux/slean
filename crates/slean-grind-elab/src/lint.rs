@@ -110,10 +110,10 @@ pub(crate) fn ext_add_entry_pub(o: &Obj, env: LeanEnvironment, n: Name) -> LeanE
     slean_version::if_else_ge_4_36!({
         {
             use lean_types::lean::environment::WriteLogApi;
-            lean_calls::lean::environment::add_entry(
-                e,
+            slean_env::environment::add_entry(
+                ::lean_obj::retype(e),
                 env,
-                n,
+                ::lean_obj::retype(n),
                 &mode,
                 Name::anonymous(),
                 lean_types::lean::environment::WriteLog::missing(),

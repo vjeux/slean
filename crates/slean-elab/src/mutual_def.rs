@@ -414,7 +414,7 @@ pub fn type_has_rec_fun(
         };
         Obj::boxed(hit as usize)
     });
-    match lean_calls::lean::util::find_expr::find_impl_q(p.as_obj(), r#type)
+    match slean_leanobj::for_each::find_expr(::lean_obj::retype_ref(p.as_obj()), r#type)
         .get()
         .map(|e| e.view())
     {
@@ -1198,10 +1198,13 @@ pub fn elab_fun_values(
                         reusable = LOption::some(Prod::new(o.value().clone(), o.state().clone()));
                     }
                     None => {
-                        let inst = lean_calls::lean::language::basic::inst_to_snapshot_tree_option(
-                            lean_calls::lean::elab::def_view::INST_TO_SNAPSHOT_TREE_BODY_PROCESSED_SNAPSHOT.get().clone(),
+                        let inst = crate::language::basic::entry_inst_to_snapshot_tree_option(
+                            ::lean_obj::retype(crate::lean_globals::lean::elab::def_view::INST_TO_SNAPSHOT_TREE_BODY_PROCESSED_SNAPSHOT.get().clone()),
                         );
-                        lean_calls::lean::language::basic::cancel_rec(inst, task);
+                        crate::language::basic::entry_cancel_rec_full(
+                            ::lean_obj::retype(inst),
+                            ::lean_obj::retype(task),
+                        );
                     }
                 }
             }
@@ -1891,10 +1894,13 @@ fn elab_headers_core(
                     LOption::none()
                 };
                 if old_body_snap.get().is_none() {
-                    let inst = lean_calls::lean::language::basic::inst_to_snapshot_tree_option(
-                        lean_calls::lean::elab::def_view::INST_TO_SNAPSHOT_TREE_BODY_PROCESSED_SNAPSHOT.get().clone(),
+                    let inst = crate::language::basic::entry_inst_to_snapshot_tree_option(
+                        ::lean_obj::retype(crate::lean_globals::lean::elab::def_view::INST_TO_SNAPSHOT_TREE_BODY_PROCESSED_SNAPSHOT.get().clone()),
                     );
-                    lean_calls::lean::language::basic::cancel_rec(inst, old.body_snap().clone());
+                    crate::language::basic::entry_cancel_rec_full(
+                        ::lean_obj::retype(inst),
+                        ::lean_obj::retype(old.body_snap().clone()),
+                    );
                 }
                 old_tac_snap = if reuse_tac {
                     match (old.tac_stx_q().get(), old.tac_snap_q().get()) {
@@ -2488,7 +2494,10 @@ pub fn command_elab_mutual_def(
                         crate::lean_globals::lean::language::basic::INST_TO_SNAPSHOT_TREE_DYNAMIC_SNAPSHOT
                             .get()
                             .clone();
-                    lean_calls::lean::language::basic::cancel_rec(inst, old.val().clone());
+                    crate::language::basic::entry_cancel_rec_full(
+                        ::lean_obj::retype(inst),
+                        ::lean_obj::retype(old.val().clone()),
+                    );
                 }
             }
             let cancel_tk = m.ctx().cancel_tk_q().clone();
@@ -2521,12 +2530,12 @@ pub fn command_elab_mutual_def(
     if let Some(snap) = snap_q.get() {
         // `.ofTyped defsParsedSnap` (the generic declaration on the snapshot's `TypeName` and
         // `ToSnapshotTree`)
-        let dynamic = lean_calls::lean::language::basic::of_typed(
+        let dynamic = crate::language::basic::dynamic_snapshot_of_typed(
             lean_types::init::dynamic::TypeName::from_obj(defs_parsed_type_name.clone().into_obj()),
-            lean_calls::lean::elab::def_view::INST_TO_SNAPSHOT_TREE_DEFS_PARSED_SNAPSHOT
+            ::lean_obj::retype(crate::lean_globals::lean::elab::def_view::INST_TO_SNAPSHOT_TREE_DEFS_PARSED_SNAPSHOT
                 .get()
-                .clone(),
-            defs_parsed_snap.clone(),
+                .clone()),
+            ::lean_obj::retype(defs_parsed_snap.clone()),
         );
         lean_calls::init::system::promise::resolve(dynamic, snap.new());
     }
@@ -2591,11 +2600,13 @@ pub fn log_goals_accomplished_snapshot_task(
         .map(|v| (v.r#ref().clone(), v.kind()))
         .collect();
     let current_log = slean_env::core_m_ops::get_message_log(m.inner_mut().inner_mut())?;
-    let tree_of = lean_calls::lean::language::basic::to_snapshot_tree(
-        lean_calls::lean::elab::def_view::INST_TO_SNAPSHOT_TREE_DEFS_PARSED_SNAPSHOT
-            .get()
-            .clone(),
-        defs_parsed_snap.clone(),
+    let tree_of = crate::language::basic::to_snapshot_tree(
+        ::lean_obj::retype(
+            crate::lean_globals::lean::elab::def_view::INST_TO_SNAPSHOT_TREE_DEFS_PARSED_SNAPSHOT
+                .get()
+                .clone(),
+        ),
+        ::lean_obj::retype(defs_parsed_snap.clone()),
     );
     let mut snaps: Vec<SnapshotTask<SnapshotTree>> = vec![SnapshotTask::<SnapshotTree>::from_obj(
         crate::language::basic::finished(LOption::none(), tree_of.into_obj()).into_obj(),

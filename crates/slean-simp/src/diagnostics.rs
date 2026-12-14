@@ -62,8 +62,8 @@ fn collect_above_threshold(counters: &lean_obj::Obj, threshold: Nat) -> Vec<(Ori
         lean_obj::Obj::boxed(r as usize)
     });
     lc::meta::diagnostics::collect_above_threshold::<Origin>(
-        lc::meta::tactic::simp::simp_theorems::INST_B_EQ_ORIGIN.get(),
-        lc::meta::tactic::simp::simp_theorems::INST_HASHABLE_ORIGIN.get(),
+        crate::lean_globals::lean::meta::tactic::simp::simp_theorems::INST_B_EQ_ORIGIN.get(),
+        crate::lean_globals::lean::meta::tactic::simp::simp_theorems::INST_HASHABLE_ORIGIN.get(),
         counters,
         threshold,
         p.into_obj(),

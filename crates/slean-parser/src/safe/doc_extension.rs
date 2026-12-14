@@ -186,14 +186,14 @@ pub mod rest {
             ext.as_obj(),
         );
         let async_mode = pext.to_env_extension().async_mode().clone();
-        lean_calls::lean::env_extension::find_q(
-            lean_types::init::prelude::Inhabited::<T>::from_obj(inh),
-            ext,
+        ::lean_obj::retype(slean_env::env_extension::map_find(
+            ::lean_obj::retype(lean_types::init::prelude::Inhabited::<T>::from_obj(inh)),
+            ::lean_obj::retype_ref(ext),
             env.clone(),
             decl_name.clone(),
             &async_mode,
-            1,
-        )
+            lean_types::lean::environment::OLeanLevel::from_repr(1),
+        ))
     }
 
     /// `findInternalDocString? env declName includeBuiltin`: the declaration's own Markdown or

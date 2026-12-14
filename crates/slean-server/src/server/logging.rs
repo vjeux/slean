@@ -32,11 +32,11 @@ pub fn message_method_q(msg: Message) -> LOption<MessageMethod> {
             method, params_q, ..
         } => {
             if method.as_str() == "$/lean/rpc/call" {
-                let params = lean_calls::lean::data::json::from_to_json::basic::option_to_json(
-                    lean_calls::lean::data::json::from_to_json::basic::INST_TO_JSON_STRUCTURED
+                let params = slean_data::data::json_from_to::option_to_json(
+                    ::lean_obj::retype(slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_TO_JSON_STRUCTURED
                         .get()
-                        .clone(),
-                    params_q.clone(),
+                        .clone()),
+                    ::lean_obj::retype(params_q.clone()),
                 );
                 let inst = slean_data::lean_globals::lean::data::lsp::extra::INST_FROM_JSON_RPC_CALL_PARAMS
                     .get()

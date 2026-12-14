@@ -8,12 +8,12 @@ use lean_types::prelude::*;
 
 /// `Expr.find? p e`: `findImpl? p e`.
 pub fn find_q(p: &Obj, e: &Expr) -> lean_types::Option<Expr> {
-    lean_calls::lean::util::find_expr::find_impl_q(p, e)
+    slean_leanobj::for_each::find_expr(::lean_obj::retype_ref(p), e)
 }
 
 /// `Expr.findExt? p e`: `findExtImpl? p e`.
 pub fn find_ext_q(p: &Obj, e: &Expr) -> lean_types::Option<Expr> {
-    lean_calls::lean::util::find_expr::find_ext_impl_q(p, e)
+    slean_leanobj::for_each::find_ext_expr(::lean_obj::retype_ref(p), e)
 }
 
 /// `Expr.occurs e t`: `(t.find? fun s => s == e).isSome` (`==` is `Expr.eqv`).
@@ -23,7 +23,7 @@ pub fn occurs(e: Expr, t: &Expr) -> bool {
         let s = Expr::from_obj(a[0].clone());
         Obj::boxed(slean_leanobj::expr_eq::expr_eqv(&s, &e) as usize)
     });
-    lean_calls::lean::util::find_expr::find_impl_q(p.as_obj(), t)
+    slean_leanobj::for_each::find_expr(::lean_obj::retype_ref(p.as_obj()), t)
         .get()
         .is_some()
 }

@@ -606,18 +606,24 @@ pub fn run_frontend(
     };
     // default `cmdlineSnapshots` to true (not done as default value for API back-compat reasons)
     // except when full-snapshotting so that enough information for resumption is available
-    let opts = lean_calls::lean::data::options::set_if_not_set(
-        bool_value(),
+    let opts = slean_data::data::options::option_set_if_not_set(
+        ::lean_obj::retype(bool_value()),
         opts,
-        lean_calls::lean::core_m::CMDLINE_SNAPSHOTS.get().clone(),
-        lean_types::Boxed::new(incr_save_file_name_q.get().is_none()),
+        ::lean_obj::retype(
+            slean_env::lean_globals::lean::core_m::CMDLINE_SNAPSHOTS
+                .get()
+                .clone(),
+        ),
+        ::lean_obj::retype(lean_types::Boxed::new(
+            incr_save_file_name_q.get().is_none(),
+        )),
     );
     // default to async elaboration; see also `Elab.async` docs
-    let opts = lean_calls::lean::data::options::set_if_not_set(
-        bool_value(),
+    let opts = slean_data::data::options::option_set_if_not_set(
+        ::lean_obj::retype(bool_value()),
         opts,
-        lean_calls::lean::core_m::R_ASYNC.get().clone(),
-        lean_types::Boxed::new(true),
+        ::lean_obj::retype(slean_env::lean_globals::lean::core_m::R_ASYNC.get().clone()),
+        ::lean_obj::retype(lean_types::Boxed::new(true)),
     );
     let ctx = lean_types::lean::language::basic::ProcessingContext::mk(input_ctx.clone());
     let setup = lean_obj::closure::Closure::from_fn_with(
@@ -773,11 +779,13 @@ pub fn run_frontend(
             let compactor = run_frontend_unsafe_12(&env, incr_file, &to_save)?;
             let module_arts =
                 regions_to_module_artifacts(slean_env::environment::header(&env).regions());
-            let json = lean_calls::lean::data::json::from_to_json::basic::array_to_json(
-                lean_calls::lean::setup::INST_TO_JSON_MODULE_ARTIFACTS
-                    .get()
-                    .clone(),
-                module_arts,
+            let json = slean_data::data::json_from_to::array_to_json(
+                ::lean_obj::retype(
+                    slean_env::lean_globals::lean::setup::INST_TO_JSON_MODULE_ARTIFACTS
+                        .get()
+                        .clone(),
+                ),
+                ::lean_obj::retype(module_arts),
             );
             lean_calls::init::system::io::write_file(
                 &lean_calls::init::system::file_path::add_extension(

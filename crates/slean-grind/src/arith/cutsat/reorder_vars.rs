@@ -12,8 +12,6 @@ use super::inv::check_invariants;
 use super::le_cnstr;
 use super::util::{at, eliminated, get, modify, vars};
 use crate::handles::{Res, trace};
-use lean_calls::lean::data::persistent_hash_map::map as phashmap_map;
-use lean_calls::lean::meta::sym::expr_ptr::{INST_B_EQ_EXPR_PTR, INST_HASHABLE_EXPR_PTR};
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt, TreeSetExt};
 use lean_obj::closure::Closure;
 use lean_obj::{Int, LArray, Nat, Obj, Value};
@@ -278,12 +276,12 @@ fn map_expr_ptr_values(
     let f = Closure::from_fn_with(vec![old2new.clone().into_obj()], 1, |caps, args| {
         renamed(LArray::<Nat>::cast_ref(&caps[0]), Nat::cast_ref(&args[0])).into_obj()
     });
-    phashmap_map(
-        INST_B_EQ_EXPR_PTR.get(),
-        INST_HASHABLE_EXPR_PTR.get(),
-        pm,
+    ::lean_obj::retype(slean_data::data::persistent_hash_map::map(
+        ::lean_obj::retype_ref(slean_sym::lean_globals::lean::meta::sym::expr_ptr::INST_B_EQ_EXPR_PTR.get()),
+        ::lean_obj::retype_ref(slean_sym::lean_globals::lean::meta::sym::expr_ptr::INST_HASHABLE_EXPR_PTR.get()),
+        ::lean_obj::retype(pm),
         f.into_obj(),
-    )
+    ))
 }
 
 /// `a.map fun _ => v` of a persistent array (structure kept).

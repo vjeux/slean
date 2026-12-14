@@ -1535,7 +1535,10 @@ fn elab_expanded_commands(m: &mut CommandM<'_>, decl: &Name, stx_new: Syntax) ->
             .clone()
     };
     if let (Some(old), None) = (snap.old_q().get(), old_snap.as_ref()) {
-        lean_calls::lean::language::basic::cancel_rec(dyn_tree(), old.val().clone());
+        crate::language::basic::entry_cancel_rec_full(
+            ::lean_obj::retype(dyn_tree()),
+            ::lean_obj::retype(old.val().clone()),
+        );
     }
     let old_cmds: Option<Vec<Syntax>> = old_snap.as_ref().map(|o| args_of(o.new_stx()));
     let promises: Vec<Promise<DynamicSnapshot>> = cmds
@@ -1616,7 +1619,10 @@ fn elab_expanded_commands(m: &mut CommandM<'_>, decl: &Name, stx_new: Syntax) ->
             if let Some(o) = old_snap.as_ref() {
                 if m.ctx().snap_q().get().is_none() {
                     if let Some(t) = o.next().iter().nth(i) {
-                        lean_calls::lean::language::basic::cancel_rec(dyn_tree(), t.clone());
+                        crate::language::basic::entry_cancel_rec_full(
+                            ::lean_obj::retype(dyn_tree()),
+                            ::lean_obj::retype(t.clone()),
+                        );
                     }
                 }
             }
@@ -1655,7 +1661,10 @@ pub fn without_command_incrementality(
                 crate::lean_globals::lean::language::basic::INST_TO_SNAPSHOT_TREE_DYNAMIC_SNAPSHOT
                     .get()
                     .clone();
-            lean_calls::lean::language::basic::cancel_rec(inst, old.val().clone());
+            crate::language::basic::entry_cancel_rec_full(
+                ::lean_obj::retype(inst),
+                ::lean_obj::retype(old.val().clone()),
+            );
         }
     }
     let snap = snap.filter(|s| {

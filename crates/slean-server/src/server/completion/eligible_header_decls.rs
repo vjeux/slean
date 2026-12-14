@@ -270,10 +270,12 @@ pub fn for_eligible_decls_m(
                 });
                 let constants =
                     slean_env::environment::constants(LeanEnvironment::from_obj(c[2].clone()));
-                lean_calls::lean::data::persistent_hash_map::for_m::<Obj, Name, ConstantInfo>(
+                slean_data::data::persistent_hash_map::for_m(
                     Value::from_obj(c[0].clone()),
-                    &lean_calls::init::prelude::INST_B_EQ.get().clone(),
-                    &lean_calls::init::prelude::INST_HASHABLE_NAME.get().clone(),
+                    ::lean_obj::retype_ref(&lean_calls::init::prelude::INST_B_EQ.get().clone()),
+                    ::lean_obj::retype_ref(
+                        &lean_calls::init::prelude::INST_HASHABLE_NAME.get().clone(),
+                    ),
                     Value::from_obj(constants.map2().clone()),
                     g.into_obj(),
                 )

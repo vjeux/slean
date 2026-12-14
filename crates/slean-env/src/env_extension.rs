@@ -450,10 +450,10 @@ pub fn map_insert(
     let entry = Prod::new(decl.clone(), val);
     slean_record::unrecorded(|| {
         slean_version::if_else_ge_4_36!({
-            env::add_entry(
-                pext,
+            crate::environment::add_entry(
+                ::lean_obj::retype(pext),
                 environment,
-                entry,
+                ::lean_obj::retype(entry),
                 &mode,
                 decl.clone(),
                 write_log_decl(decl),

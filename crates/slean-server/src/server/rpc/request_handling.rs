@@ -319,13 +319,13 @@ pub fn register_builtin_rpc_procedure(
     }
     let proc_ = wrap_rpc_procedure(method.clone(), inst_param, inst_resp, handler);
     builtin_rpc_procedures_ref().modify(|ps| {
-        phm::insert(
-            lean_calls::init::prelude::INST_B_EQ.get().clone(),
-            lean_calls::init::prelude::INST_HASHABLE_NAME.get().clone(),
-            ps,
-            method,
-            proc_,
-        )
+        ::lean_obj::retype(slean_data::data::persistent_hash_map::insert(
+            ::lean_obj::retype(lean_calls::init::prelude::INST_B_EQ.get().clone()),
+            ::lean_obj::retype(lean_calls::init::prelude::INST_HASHABLE_NAME.get().clone()),
+            ::lean_obj::retype(ps),
+            ::lean_obj::retype(method),
+            ::lean_obj::retype(proc_),
+        ))
     });
     Ok(Obj::boxed(0))
 }

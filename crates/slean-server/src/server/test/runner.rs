@@ -579,8 +579,8 @@ fn empty_rpc_object_store() -> lean_types::lean::server::rpc::basic::RpcObjectSt
             .into_obj(),
     );
     RpcObjectStore::mk(
-        lean_calls::lean::data::persistent_hash_map::empty(&beq, &hash),
-        lean_calls::lean::data::persistent_hash_map::empty(&beq, &hash),
+        ::lean_obj::retype(slean_data::data::persistent_hash_map::empty(&beq, &hash)),
+        ::lean_obj::retype(slean_data::data::persistent_hash_map::empty(&beq, &hash)),
         0,
         RpcWireFormat::V1,
     )

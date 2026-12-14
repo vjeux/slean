@@ -2002,13 +2002,16 @@ type MatcherCache = lean_types::lean::data::persistent_hash_map::PersistentHashM
 >;
 
 fn matcher_cache_state(env: &lean_types::lean::environment::LeanEnvironment) -> MatcherCache {
-    use lean_calls::lean::meta::r#match::r#match as mm;
     use lean_types::lean::environment::EnvExtensionApi;
     let ext = crate::lean_globals::lean::meta::r#match::r#match::MATCHER_EXT.get();
-    let empty: MatcherCache = lean_calls::lean::data::persistent_hash_map::empty(
-        mm::INST_B_EQ_MATCHER_KEY.get(),
-        mm::INST_HASHABLE_MATCHER_KEY.get(),
-    );
+    let empty: MatcherCache = ::lean_obj::retype(slean_data::data::persistent_hash_map::empty(
+        ::lean_obj::retype_ref(
+            crate::lean_globals::lean::meta::r#match::r#match::INST_B_EQ_MATCHER_KEY.get(),
+        ),
+        ::lean_obj::retype_ref(
+            crate::lean_globals::lean::meta::r#match::r#match::INST_HASHABLE_MATCHER_KEY.get(),
+        ),
+    ));
     let inst: lean_types::init::prelude::Inhabited<lean_obj::Obj> =
         Value::from_obj(empty.into_obj());
     let s: lean_obj::Obj = slean_env::environment::get_state_unsafe(
@@ -2026,10 +2029,13 @@ fn matcher_cache_find(
     s: &MatcherCache,
     key: &lean_types::lean::meta::r#match::r#match::MatcherKey,
 ) -> Option<Name> {
-    use lean_calls::lean::meta::r#match::r#match as mm;
     lean_calls::lean::data::persistent_hash_map::find_q(
-        mm::INST_B_EQ_MATCHER_KEY.get().clone(),
-        mm::INST_HASHABLE_MATCHER_KEY.get().clone(),
+        crate::lean_globals::lean::meta::r#match::r#match::INST_B_EQ_MATCHER_KEY
+            .get()
+            .clone(),
+        crate::lean_globals::lean::meta::r#match::r#match::INST_HASHABLE_MATCHER_KEY
+            .get()
+            .clone(),
         s,
         key.clone(),
     )
@@ -2112,7 +2118,6 @@ pub fn mk_matcher_aux_definition(
                     crate::constructions::set_reducibility_status(m, &name, 4);
                 }
                 if !is_splitter {
-                    use lean_calls::lean::meta::r#match::r#match as mm;
                     use lean_types::lean::environment::EnvExtensionApi;
                     // The key and the name are the closure's captures (spec 003 FR13): an
                     // asynchronous extension may run the update on another thread.
@@ -2122,12 +2127,12 @@ pub fn mk_matcher_aux_definition(
                         1,
                         |caps, mut args: Vec<lean_obj::Obj>| {
                             let s = MatcherCache::from_obj(args.pop().expect("one argument"));
-                            lean_calls::lean::data::persistent_hash_map::insert(
-                                mm::INST_B_EQ_MATCHER_KEY.get().clone(),
-                                mm::INST_HASHABLE_MATCHER_KEY.get().clone(),
-                                s,
+                            slean_data::data::persistent_hash_map::insert(
+                                ::lean_obj::retype(crate::lean_globals::lean::meta::r#match::r#match::INST_B_EQ_MATCHER_KEY.get().clone()),
+                                ::lean_obj::retype(crate::lean_globals::lean::meta::r#match::r#match::INST_HASHABLE_MATCHER_KEY.get().clone()),
+                                ::lean_obj::retype(s),
                                 lean_obj::Value::from_obj(caps[0].clone()),
-                                Name::cast_ref(&caps[1]).clone(),
+                                ::lean_obj::retype(Name::cast_ref(&caps[1]).clone()),
                             )
                             .into_obj()
                         },

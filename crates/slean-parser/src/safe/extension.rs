@@ -72,7 +72,11 @@ pub fn add_token_config(tokens: Trie<LString>, tk: &LString) -> Except<LString, 
     )
     .get()
     {
-        None => Except::ok(lean_calls::lean::data::trie::insert(tokens, tk, tk.clone())),
+        None => Except::ok(::lean_obj::retype(slean_data::data::trie::insert(
+            ::lean_obj::retype(tokens),
+            tk,
+            ::lean_obj::retype(tk.clone()),
+        ))),
         Some(_) => Except::ok(tokens),
     }
 }
@@ -367,7 +371,11 @@ pub fn add_syntax_node_kind(env: LeanEnvironment, k: Name) -> LeanEnvironment {
     let ext = crate::lean_globals::lean::parser::extension::PARSER_EXTENSION
         .get()
         .clone();
-    lean_calls::lean::scoped_env_extension::add_entry(ext, env, Entry::kind(k))
+    slean_env::scoped_env_extension::add_entry(
+        ::lean_obj::retype(ext),
+        env,
+        ::lean_obj::retype(Entry::kind(k)),
+    )
 }
 
 /// `mkParserState input`: `{ cache := initCacheForInput input }`.
@@ -1121,8 +1129,10 @@ pub fn add_parser_category(
         .get()
         .clone();
     let entry = Entry::category(cat_name.clone(), decl_name.clone(), behavior);
-    Except::ok(lean_calls::lean::scoped_env_extension::add_entry(
-        ext, env, entry,
+    Except::ok(slean_env::scoped_env_extension::add_entry(
+        ::lean_obj::retype(ext),
+        env,
+        ::lean_obj::retype(entry),
     ))
 }
 
@@ -2636,7 +2646,11 @@ pub fn eval_parser_const_unsafe_rs(
                 |c, s| {
                     let core = c.to_parser_context_core().clone();
                     let tokens = toks.iter().fold(core.tokens().clone(), |t, tk| {
-                        lean_calls::lean::data::trie::insert(t, tk, tk.clone())
+                        ::lean_obj::retype(slean_data::data::trie::insert(
+                            ::lean_obj::retype(t),
+                            tk,
+                            ::lean_obj::retype(tk.clone()),
+                        ))
                     });
                     super::types::run(&pf, &ParserContext::mk(core.with_tokens(tokens)), s)
                 },

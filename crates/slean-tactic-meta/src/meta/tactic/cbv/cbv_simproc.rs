@@ -32,7 +32,6 @@ use slean_core::rt::core_m::{CoreOps, CoreResult};
 use slean_meta::basic::MetaOps;
 use slean_sym::simp::simp_m::{Res, meta};
 
-use lean_calls::lean::meta::tactic::cbv::cbv_simproc as orig;
 
 slean_sym::name! {
     SIMP_PRE = "Lean.Parser.Tactic.simpPre",
@@ -204,7 +203,7 @@ pub fn get_cbv_simproc_decl_keys_q(
     {
         Some(mod_idx) => {
             let entries = lean_calls::lean::environment::get_module_entries(
-                orig::INST_INHABITED_CBV_SIMPROC_DECL_EXT_STATE
+                crate::lean_globals::lean::meta::tactic::cbv::cbv_simproc::INST_INHABITED_CBV_SIMPROC_DECL_EXT_STATE
                     .get()
                     .clone(),
                 &decl_ext(),

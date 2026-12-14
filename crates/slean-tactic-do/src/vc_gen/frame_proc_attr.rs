@@ -107,7 +107,7 @@ pub fn add_frame_proc_attr(
         .clone();
     let entry = Prod::new(decl_name.clone(), fp);
     slean_core::rt::core_m::CoreOps::modify_env(m, |env| {
-        lean_calls::lean::scoped_env_extension::add_core(env, ext, entry, kind as u8, ns)
+        slean_env::scoped_env_extension::add_core(env, ::lean_obj::retype(ext), ::lean_obj::retype(entry), lean_types::lean::attributes::AttributeKind::from_repr(kind as u8), ns)
     });
     Ok(())
 }

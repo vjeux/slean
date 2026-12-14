@@ -728,14 +728,16 @@ fn diff_lines(original: lean_obj::LArray<LString>, edited: lean_obj::LArray<LStr
     let beq = lean_calls::init::prelude::inst_b_eq_of_decidable_eq::<LString>(
         dec_eq_string_pap().into_obj(),
     );
-    let d = lean_calls::lean::util::diff::diff::<LString>(
-        beq,
-        lean_calls::init::prelude::INST_HASHABLE_STRING
-            .get()
-            .clone(),
-        INHABITED_STRING.get().clone(),
-        original,
-        edited,
+    let d = slean_data::util::diff::diff(
+        ::lean_obj::retype(beq),
+        ::lean_obj::retype(
+            lean_calls::init::prelude::INST_HASHABLE_STRING
+                .get()
+                .clone(),
+        ),
+        ::lean_obj::retype(INHABITED_STRING.get().clone()),
+        ::lean_obj::retype(original),
+        ::lean_obj::retype(edited),
     );
     slean_data::util::diff::lines_to_string(
         ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(TO_STRING_STRING.get().clone())),

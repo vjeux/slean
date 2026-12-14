@@ -2921,10 +2921,10 @@ pub fn expr_to_syntax(m: &mut TermM<'_>, e: Expr) -> TermResult<Syntax> {
             lean_calls::init::prelude::node2(info, K_SYNTHETIC_HOLE.get().clone(), atom, ident);
         let e_type = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), e.clone())?;
         let mvar = elab_term(m, result.clone(), LOption::some(e_type), true, true)?;
-        lean_calls::lean::elab::builtin_term::assign_at_elab_synthetic_hole(
+        crate::builtin_term::mvar_id_assign_spec(
             m,
-            slean_data::vocab::expr::mvar_id_bang(&mvar),
-            e,
+            ::lean_obj::retype(slean_data::vocab::expr::mvar_id_bang(&mvar)),
+            ::lean_obj::retype(e),
         )?;
         Ok(result)
     })

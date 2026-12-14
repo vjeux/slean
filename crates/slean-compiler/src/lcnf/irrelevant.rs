@@ -255,13 +255,13 @@ pub fn set_has_trivial_structure_q(
         lean_types::init::prelude::Inhabited::<lean_types::Option<TrivialStructureInfo>>::from_obj(
             Obj::boxed(0),
         );
-    if lean_calls::lean::env_extension::find_q(
-        inst,
-        info_ext,
+    if slean_env::env_extension::map_find(
+        ::lean_obj::retype(inst),
+        ::lean_obj::retype_ref(info_ext),
         env,
         decl_name.clone(),
         &async_mode,
-        0,
+        lean_types::lean::environment::OLeanLevel::from_repr(0),
     )
     .get()
     .is_some()

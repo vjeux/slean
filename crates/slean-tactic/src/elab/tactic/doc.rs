@@ -94,7 +94,10 @@ fn doc_comment_markdown(c: &mut CommandM<'_>, doc: TSyntax) -> MetaResult<LStrin
         slean_parser::lean_globals::lean::doc_string::markdown::INST_TO_MARKDOWN_VERSO_DOC_STRING
             .get();
     let md = lean_obj::closure::Closure::from_obj(inst.to_markdown().clone()).apply1(v.into_obj());
-    lean_calls::lean::elab::command::lift_core_m(c, markdown_run(md).into_obj())
+    ::lean_obj::retype_result(slean_elab::command::lift_core_m(
+        c,
+        markdown_run(md).into_obj(),
+    ))
 }
 
 fn throw_at<T>(c: &mut CommandM<'_>, r: &Syntax, msg: MessageData) -> MetaResult<T> {

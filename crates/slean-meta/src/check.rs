@@ -852,11 +852,15 @@ fn expose_diff_app(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<(Expr, Exp
                 };
                 if !same {
                     let set = |e: Expr| {
-                        lc::expr::set_option(
+                        slean_data::data::kv_map::expr_set_option(
                             e,
                             N_PP_SORRY_SOURCE.get().clone(),
-                            lc::data::kv_map::INST_VALUE_BOOL.get().clone(),
-                            lean_types::Boxed::new(true),
+                            ::lean_obj::retype(
+                                slean_data::lean_globals::lean::data::kv_map::INST_VALUE_BOOL
+                                    .get()
+                                    .clone(),
+                            ),
+                            ::lean_obj::retype(lean_types::Boxed::new(true)),
                         )
                     };
                     return Ok((set(a), set(b)));

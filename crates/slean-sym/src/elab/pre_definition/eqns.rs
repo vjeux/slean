@@ -1060,21 +1060,20 @@ pub fn mk_eqns(m: &mut MetaM<'_>, decl_name: Name, decl_names: LArray<Name>) -> 
     })?;
     let eqn_types = slean_version::if_else_ge_4_36!({
         {
-            use lean_calls::lean::elab::pre_definition::eqns as compiled;
             use lean_types::lean::elab::pre_definition::eqns::{EqnTypesApi, EqnTypesKey};
             let key = EqnTypesKey::mk(decl_name.clone(), decl_names);
             let realize = realize_eqn_types_pap(key.clone().into_obj());
             let types: lean_types::lean::elab::pre_definition::eqns::EqnTypes =
-                lean_calls::lean::meta::basic::realize_value(
+                ::lean_obj::retype(slean_meta::realize::exports::realize_value(
                     m,
-                    compiled::INST_B_EQ_EQN_TYPES_KEY.get().clone(),
-                    compiled::INST_HASHABLE_EQN_TYPES_KEY.get().clone(),
-                    compiled::INST_TYPE_NAME_EQN_TYPES_KEY.get().clone(),
-                    compiled::INST_TYPE_NAME_EQN_TYPES.get().clone(),
+                    ::lean_obj::retype(crate::lean_globals::lean::elab::pre_definition::eqns::INST_B_EQ_EQN_TYPES_KEY.get().clone()),
+                    ::lean_obj::retype(crate::lean_globals::lean::elab::pre_definition::eqns::INST_HASHABLE_EQN_TYPES_KEY.get().clone()),
+                    ::lean_obj::retype(crate::lean_globals::lean::elab::pre_definition::eqns::INST_TYPE_NAME_EQN_TYPES_KEY.get().clone()),
+                    ::lean_obj::retype(crate::lean_globals::lean::elab::pre_definition::eqns::INST_TYPE_NAME_EQN_TYPES.get().clone()),
                     decl_name.clone(),
-                    key,
+                    ::lean_obj::retype(key),
                     realize.into_obj(),
-                )?;
+                )?);
             types.types().clone()
         }
     } else {

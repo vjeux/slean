@@ -1174,10 +1174,10 @@ pub fn synthesize_synthetic_mvar(
                     },
                 )?;
                 if defeq && typed::occurs_check(m, &mvar_id, &e) {
-                    lean_calls::lean::elab::builtin_term::assign_at_elab_synthetic_hole(
+                    crate::builtin_term::mvar_id_assign_spec(
                         m,
-                        mvar_id.clone(),
-                        e,
+                        ::lean_obj::retype(mvar_id.clone()),
+                        ::lean_obj::retype(e),
                     )?;
                     return Ok(true);
                 }
@@ -1203,10 +1203,10 @@ pub fn synthesize_synthetic_mvar(
                     let info = Info::of_custom_info(CustomInfo::mk(stx.clone(), value.into_obj()));
                     crate::info_tree::main::push_info_leaf(m, info);
                     if typed::occurs_check(m, &mvar_id, &coerced) {
-                        lean_calls::lean::elab::builtin_term::assign_at_elab_synthetic_hole(
+                        crate::builtin_term::mvar_id_assign_spec(
                             m,
-                            mvar_id.clone(),
-                            coerced,
+                            ::lean_obj::retype(mvar_id.clone()),
+                            ::lean_obj::retype(coerced),
                         )?;
                         return Ok(true);
                     }
@@ -1535,7 +1535,7 @@ pub fn resume_postponed(
                             false,
                         )?;
                         if typed::occurs_check(m, &mv2, &result) {
-                            lean_calls::lean::elab::builtin_term::assign_at_elab_synthetic_hole(m, mv2.clone(), result)?;
+                            crate::builtin_term::mvar_id_assign_spec(m, ::lean_obj::retype(mv2.clone()), ::lean_obj::retype(result))?;
                             Ok(true)
                         } else {
                             Ok(false)
@@ -2002,10 +2002,10 @@ fn run_tactic_exporting(
                         typed::with_exporting(m, abs, was_exporting).map(Expr::from_obj)
                     })?;
                 }
-                lean_calls::lean::elab::builtin_term::assign_at_elab_synthetic_hole(
+                crate::builtin_term::mvar_id_assign_spec(
                     m,
-                    mvar_id.clone(),
-                    e,
+                    ::lean_obj::retype(mvar_id.clone()),
+                    ::lean_obj::retype(e),
                 )?;
             }
             Ok(())

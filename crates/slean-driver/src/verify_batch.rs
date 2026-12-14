@@ -708,19 +708,23 @@ fn worker_main(_args: Obj) -> Result<Obj, Obj> {
             .get()
             .clone()
     };
-    let opts = lean_calls::lean::data::options::set_if_not_set(
-        bool_value(),
+    let opts = slean_data::data::options::option_set_if_not_set(
+        ::lean_obj::retype(bool_value()),
         slean_data::lean_globals::lean::data::options::EMPTY
             .get()
             .clone(),
-        lean_calls::lean::core_m::CMDLINE_SNAPSHOTS.get().clone(),
-        lean_types::Boxed::new(true),
+        ::lean_obj::retype(
+            slean_env::lean_globals::lean::core_m::CMDLINE_SNAPSHOTS
+                .get()
+                .clone(),
+        ),
+        ::lean_obj::retype(lean_types::Boxed::new(true)),
     );
-    let opts = lean_calls::lean::data::options::set_if_not_set(
-        bool_value(),
+    let opts = slean_data::data::options::option_set_if_not_set(
+        ::lean_obj::retype(bool_value()),
         opts,
-        lean_calls::lean::core_m::R_ASYNC.get().clone(),
-        lean_types::Boxed::new(true),
+        ::lean_obj::retype(slean_env::lean_globals::lean::core_m::R_ASYNC.get().clone()),
+        ::lean_obj::retype(lean_types::Boxed::new(true)),
     );
     let results: Vec<Option<Json>> = match import_header(&snippets[0].code, &opts) {
         Err(e) => snippets
@@ -778,7 +782,7 @@ fn import_header(
     let split = split_header(code, "<batch>")?;
     let imports = slean_elab::import::header_to_imports(split.header.clone(), true);
     let is_module = header_key(code).starts_with("module");
-    let r = lean_calls::lean::elab::import::process_header_core(
+    let r = slean_elab::import::process_header_core(
         slean_version::if_else_ge_4_34!({
             slean_elab::import::header_start_pos(&split.header)
         } else {

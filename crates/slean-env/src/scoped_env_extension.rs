@@ -7,7 +7,6 @@
 //! `pushScope`/`popScope`/`setDelimitsLocal`/`activateScoped` loops stay Lean's (forwarded by the
 //! generated exports).
 
-use lean_calls::lean::environment as env;
 use lean_containers::{PersistentArrayExt, SMapExt, TreeSetExt, name::quick_cmp};
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Obj, Value};
@@ -353,7 +352,7 @@ fn add_entry_core(ext: Ext, env: LeanEnvironment, entry: Entry<Obj>, b: &Obj) ->
     drop(ext);
     let mode = pext.to_env_extension().async_mode().clone();
     slean_version::if_else_ge_4_36!({
-        env::add_entry(pext, env, entry, &mode, Name::anonymous(), log)
+        crate::environment::add_entry(::lean_obj::retype(pext), env, ::lean_obj::retype(entry), &mode, Name::anonymous(), log)
     } else {
         env::add_entry(pext, env, entry, &mode, Name::anonymous()) // lean-calls: spec 036 FR4 (v4.35 5-arg arity)
     })

@@ -526,11 +526,15 @@ pub fn elab_unlock_limits(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<
     // `opt.set o 0`.
     let set = |o, opt: &lean_types::lean::data::options::Option<Nat>| {
         use lean_types::lean::data::options::OptionApi as _;
-        lean_calls::lean::data::options::options_set(
-            lean_calls::lean::data::kv_map::INST_VALUE_NAT.get().clone(),
+        slean_data::data::options::options_set(
+            ::lean_obj::retype(
+                slean_data::lean_globals::lean::data::kv_map::INST_VALUE_NAT
+                    .get()
+                    .clone(),
+            ),
             o,
             opt.name().clone(),
-            zero(),
+            ::lean_obj::retype(zero()),
         )
     };
     let opts = set(

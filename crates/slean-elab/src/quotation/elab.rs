@@ -951,8 +951,11 @@ fn resolve_namespace_core(m: &mut TermM<'_>, id: Name) -> R<List<Name>> {
 /// `quote (s : Substring.Raw)`: `String.toRawSubstring' "s"`.
 fn quote_substring(s: &lean_types::init::prelude::SubstringRaw) -> Syntax {
     use lean_types::init::prelude::SubstringRawApi as _;
-    let text =
-        lean_calls::init::data::string::basic::raw_extract(s.str(), s.start_pos(), s.stop_pos());
+    let text = slean_rt_std::string::utf8_extract(
+        s.str(),
+        ::lean_obj::retype_ref(s.start_pos()),
+        ::lean_obj::retype_ref(s.stop_pos()),
+    );
     let lit = Syntax::from_obj(
         lean_calls::init::meta::defs::mk_str_lit(text, SourceInfo::none()).into_obj(),
     );

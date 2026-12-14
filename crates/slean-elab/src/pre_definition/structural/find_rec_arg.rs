@@ -300,7 +300,7 @@ fn get_rec_arg_infos_body(
         let rec_arg_info = crate::util::meta_with_ref(m, &r, move |m| {
             let (x, _scope_x) = crate::scoped::scoped_monadic_fn::<MetaFamily>(0, move |m, _| {
                 (|| -> MetaResult<Obj> {
-                    let args = build_args::<Expr>(fpp.clone(), &xs, ys.clone());
+                    let args = crate::pre_definition::fixed_params::perm_build_args(fpp.clone(), ::lean_obj::retype_ref(&xs), ::lean_obj::retype(ys.clone()));
                     let i = lean_calls::lean::elab::pre_definition::termination_measure::structural_arg(
                         m,
                         term_measure.clone(),

@@ -674,13 +674,13 @@ pub fn process_param(
                 >::from_obj(ext);
                 let async_mode = sext.ext().to_env_extension().async_mode().clone();
                 let st: ExtensionState = slean_version::if_else_ge_4_36!({
-                    lean_calls::lean::scoped_env_extension::get_state(
-                        &lean_calls::lean::meta::tactic::grind::extension::INST_INHABITED_EXTENSION_STATE.get().clone(),
-                        &sext,
+                    ::lean_obj::retype(slean_env::scoped_env_extension::get_state(
+                        ::lean_obj::retype_ref(&slean_grind::lean_globals::lean::meta::tactic::grind::extension::INST_INHABITED_EXTENSION_STATE.get().clone()),
+                        ::lean_obj::retype_ref(&sext),
                         env,
                         &async_mode,
                         false,
-                    )
+                    ))
                 } else {
                     lean_calls::lean::scoped_env_extension::get_state( // lean-calls: spec 036 FR4 (v4.35 4-arg arity)
                         &lean_calls::lean::meta::tactic::grind::extension::INST_INHABITED_EXTENSION_STATE.get().clone(), // lean-calls: spec 036 FR4 (v4.35 4-arg arity)

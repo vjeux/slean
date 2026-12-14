@@ -183,7 +183,13 @@ pub fn try_suggestion_attr_add(
             .clone(),
     );
     slean_core::rt::core_m::CoreOps::modify_env(m, |env| {
-        lean_calls::lean::scoped_env_extension::add_core(env, ext, entry, attr_kind, ns)
+        slean_env::scoped_env_extension::add_core(
+            env,
+            ::lean_obj::retype(ext),
+            ::lean_obj::retype(entry),
+            lean_types::lean::attributes::AttributeKind::from_repr(attr_kind),
+            ns,
+        )
     });
     Ok(Obj::boxed(0))
 }

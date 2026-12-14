@@ -3471,9 +3471,16 @@ pub fn lean(
         let b = slean_data::data::position::of_position(&text, msg.pos().clone());
         let e = match msg.end_pos().get() {
             Some(p) => slean_data::data::position::of_position(&text, p.clone()),
-            None => lean_calls::init::data::string::basic::raw_next(source, &b),
+            None => ::lean_obj::retype(slean_rt_std::string::utf8_next(
+                source,
+                ::lean_obj::retype_ref(&b),
+            )),
         };
-        let msg_str = lean_calls::init::data::string::basic::raw_extract(source, &b, &e);
+        let msg_str = slean_rt_std::string::utf8_extract(
+            source,
+            ::lean_obj::retype_ref(&b),
+            ::lean_obj::retype_ref(&e),
+        );
         let msg_stx =
             lean_calls::init::meta::defs::mk_str_lit(msg_str, SourceInfo::synthetic(b, e, true));
         if !msg.is_silent() {

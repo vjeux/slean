@@ -850,7 +850,10 @@ pub fn process_parse_cmd(
         }
         // On first change, immediately cancel old invocation for all subsequent commands.
         if let Some(next) = old.next_cmd_snap_q().get() {
-            lean_calls::lean::language::basic::cancel_rec(command_parsed_inst(), next.clone());
+            crate::language::basic::entry_cancel_rec_full(
+                ::lean_obj::retype(command_parsed_inst()),
+                ::lean_obj::retype(next.clone()),
+            );
         }
     }
     // check for cancellation, most likely during elaboration of previous command, before
@@ -867,9 +870,9 @@ pub fn process_parse_cmd(
             let tree_inst =
                 Value::from_obj(crate::language::basic::inst_to_snapshot_tree_snapshot_tree());
             for c in tree.children().iter() {
-                lean_calls::lean::language::basic::cancel_rec::<SnapshotTree>(
+                crate::language::basic::entry_cancel_rec_full(
                     lean_types::lean::language::basic::ToSnapshotTree::clone(&tree_inst),
-                    c.clone(),
+                    ::lean_obj::retype(c.clone()),
                 );
             }
         }
@@ -1170,8 +1173,9 @@ fn parse_cmd_elab(a: ParseCmdElab, ctx: &LeanProcessingContext) {
             let begin_pos = PosRaw::cast_ref(&caps[1]);
             let opts = Options::cast_ref(&caps[2]);
             let info_st = lean_types::lean::elab::info_tree::types::InfoState::cast_ref(&args[0]);
-            let info_tree = lean_calls::lean::data::persistent_array::get_bang(
-                lean_calls::lean::elab::info_tree::types::INST_INHABITED_INFO_TREE.get(),
+            let info_tree = slean_data::data::persistent_array::get_bang(
+                slean_data::lean_globals::lean::elab::info_tree::types::INST_INHABITED_INFO_TREE
+                    .get(),
                 info_st.trees(),
                 &Nat::small(0),
             );
@@ -1427,7 +1431,7 @@ fn parse_cmd_trace_task(
             }
             let mut msg_log = slean_data::lean_globals::lean::message::EMPTY.get().clone();
             for trace in
-                lean_calls::lean::data::persistent_array::to_array(s.trace_state().traces()).iter()
+                slean_data::data::persistent_array::to_array(s.trace_state().traces()).iter()
             {
                 msg_log = slean_data::vocab::message::add(
                     info_message(&ictx, PosRaw::cast_ref(&caps[4]), trace.msg().clone()),
@@ -1572,7 +1576,7 @@ fn process_header_body(
     let start_time = mono_seconds();
     let opts = setup.opts().clone();
     // allows `headerEnv` to be leaked, which would live until the end of the process anyway
-    let r = lean_calls::lean::elab::import::process_header_core(
+    let r = crate::import::process_header_core(
         slean_version::if_else_ge_4_34!({
             crate::import::header_start_pos(&stx)
         } else {
@@ -1680,8 +1684,8 @@ fn process_header_body(
         List::nil(),
         ctx,
     );
-    let first_tree = lean_calls::lean::data::persistent_array::get_bang(
-        lean_calls::lean::elab::info_tree::types::INST_INHABITED_INFO_TREE.get(),
+    let first_tree = slean_data::data::persistent_array::get_bang(
+        slean_data::lean_globals::lean::elab::info_tree::types::INST_INHABITED_INFO_TREE.get(),
         cmd_state.info_state().trees(),
         &Nat::small(0),
     );

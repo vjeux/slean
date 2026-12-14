@@ -178,13 +178,15 @@ pub fn record_extra_mod_use_core_in(
     } else {
         read_state()
     };
-    let contains = lean_calls::lean::data::persistent_hash_set::contains(
-        INST_BEQ_EXTRA_MOD_USE.get().clone(),
-        lean_calls::lean::extra_mod_uses::INST_HASHABLE_EXTRA_MOD_USE
-            .get()
-            .clone(),
+    let contains = slean_data::data::persistent_hash_set::contains(
+        ::lean_obj::retype(INST_BEQ_EXTRA_MOD_USE.get().clone()),
+        ::lean_obj::retype(
+            crate::lean_globals::lean::extra_mod_uses::INST_HASHABLE_EXTRA_MOD_USE
+                .get()
+                .clone(),
+        ),
         lean_types::lean::data::persistent_hash_set::PersistentHashSet::from_obj(state),
-        entry.clone(),
+        ::lean_obj::retype(entry.clone()),
     );
     if contains {
         return Ok(());
@@ -518,13 +520,15 @@ fn record_extra_mod_use_core_m(c: &[Obj], module: Name, is_meta: bool, hint: Nam
                 &LeanEnvironment::from_obj(env),
                 EMPTY_SET.get().clone(),
             );
-            let contains = lean_calls::lean::data::persistent_hash_set::contains(
-                INST_BEQ_EXTRA_MOD_USE.get().clone(),
-                lean_calls::lean::extra_mod_uses::INST_HASHABLE_EXTRA_MOD_USE
-                    .get()
-                    .clone(),
+            let contains = slean_data::data::persistent_hash_set::contains(
+                ::lean_obj::retype(INST_BEQ_EXTRA_MOD_USE.get().clone()),
+                ::lean_obj::retype(
+                    crate::lean_globals::lean::extra_mod_uses::INST_HASHABLE_EXTRA_MOD_USE
+                        .get()
+                        .clone(),
+                ),
                 lean_types::lean::data::persistent_hash_set::PersistentHashSet::from_obj(state),
-                entry.clone(),
+                ::lean_obj::retype(entry.clone()),
             );
             if contains {
                 return Dict::of(&c[I_MONAD]).pure(Obj::boxed(0));
@@ -706,13 +710,15 @@ pub fn copy_extra_mod_uses(src: LeanEnvironment, dest: LeanEnvironment) -> LeanE
     let mut env = dest;
     for entry in entries.iter() {
         let state = simple_state_local(&ext, &env, EMPTY_SET.get().clone());
-        let contains = lean_calls::lean::data::persistent_hash_set::contains(
-            INST_BEQ_EXTRA_MOD_USE.get().clone(),
-            lean_calls::lean::extra_mod_uses::INST_HASHABLE_EXTRA_MOD_USE
-                .get()
-                .clone(),
+        let contains = slean_data::data::persistent_hash_set::contains(
+            ::lean_obj::retype(INST_BEQ_EXTRA_MOD_USE.get().clone()),
+            ::lean_obj::retype(
+                crate::lean_globals::lean::extra_mod_uses::INST_HASHABLE_EXTRA_MOD_USE
+                    .get()
+                    .clone(),
+            ),
             lean_types::lean::data::persistent_hash_set::PersistentHashSet::from_obj(state),
-            ExtraModUse::cast_ref(entry).clone(),
+            ::lean_obj::retype(ExtraModUse::cast_ref(entry).clone()),
         );
         if !contains {
             env = crate::environment::add_entry(

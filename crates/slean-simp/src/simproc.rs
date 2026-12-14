@@ -604,7 +604,12 @@ pub fn simprocs_add_core(
         c.set(3, erased.into_obj());
         let i = if post { 1 } else { 0 };
         let tree = lean_types::lean::meta::discr_tree::types::DiscrTree::from_obj(c.take(i));
-        let tree = lc::meta::discr_tree::basic::insert_key_value(beq, tree, keys, entry);
+        let tree = slean_meta::discr_tree::basic::exports::insert_key_value(
+            ::lean_obj::retype(beq),
+            tree,
+            keys,
+            ::lean_obj::retype(entry),
+        );
         c.set(i, tree.into_obj());
     }
     Simprocs::from_obj(o)

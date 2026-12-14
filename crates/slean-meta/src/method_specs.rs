@@ -346,10 +346,10 @@ pub fn get_param(core: &mut CoreM<'_>, inst_name: &Name) -> CoreResult<MethodSpe
 
 fn get_attr_param(env: &Environment, n: &Name) -> Option<MethodSpecsAttrData> {
     lc::attributes::get_param_q(
-        lc::meta::method_specs::INST_INHABITED_METHOD_SPECS_ATTR_DATA
+        crate::lean_globals::lean::meta::method_specs::INST_INHABITED_METHOD_SPECS_ATTR_DATA
             .get()
             .clone(),
-        lc::meta::method_specs::METHOD_SPECS_ATTR.get(),
+        crate::lean_globals::lean::meta::method_specs::METHOD_SPECS_ATTR.get(),
         env.clone(),
         n.clone(),
     )

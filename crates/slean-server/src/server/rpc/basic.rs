@@ -8,7 +8,6 @@
 //! `Except String α`. `RpcRef` is a structure of one `USize`: a `usize`, boxed in maps.
 
 use lean_calls::init::dynamic as dynamic_calls;
-use lean_calls::lean::data::json::from_to_json::basic as fj;
 use lean_calls::lean::data::persistent_hash_map as phm;
 use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
@@ -68,12 +67,23 @@ fn alive_find(m: &AliveRefs, r: usize) -> Option<ReferencedObject> {
 
 fn alive_insert(m: AliveRefs, r: usize, o: ReferencedObject) -> AliveRefs {
     let (beq, hash) = rpc_ref_instances();
-    phm::insert(beq, hash, m, Boxed::new(r), o)
+    ::lean_obj::retype(slean_data::data::persistent_hash_map::insert(
+        ::lean_obj::retype(beq),
+        ::lean_obj::retype(hash),
+        ::lean_obj::retype(m),
+        ::lean_obj::retype(Boxed::new(r)),
+        ::lean_obj::retype(o),
+    ))
 }
 
 fn alive_erase(m: AliveRefs, r: usize) -> AliveRefs {
     let (beq, hash) = rpc_ref_instances();
-    phm::erase(beq, hash, m, Boxed::new(r))
+    ::lean_obj::retype(slean_data::data::persistent_hash_map::erase(
+        ::lean_obj::retype(beq),
+        ::lean_obj::retype(hash),
+        ::lean_obj::retype(m),
+        ::lean_obj::retype(Boxed::new(r)),
+    ))
 }
 
 fn by_id_find(m: &RefsById, id: usize) -> Option<usize> {
@@ -85,12 +95,23 @@ fn by_id_find(m: &RefsById, id: usize) -> Option<usize> {
 
 fn by_id_insert(m: RefsById, id: usize, r: usize) -> RefsById {
     let (beq, hash) = usize_instances();
-    phm::insert(beq, hash, m, Boxed::new(id), Boxed::new(r))
+    ::lean_obj::retype(slean_data::data::persistent_hash_map::insert(
+        ::lean_obj::retype(beq),
+        ::lean_obj::retype(hash),
+        ::lean_obj::retype(m),
+        ::lean_obj::retype(Boxed::new(id)),
+        ::lean_obj::retype(Boxed::new(r)),
+    ))
 }
 
 fn by_id_erase(m: RefsById, id: usize) -> RefsById {
     let (beq, hash) = usize_instances();
-    phm::erase(beq, hash, m, Boxed::new(id))
+    ::lean_obj::retype(slean_data::data::persistent_hash_map::erase(
+        ::lean_obj::retype(beq),
+        ::lean_obj::retype(hash),
+        ::lean_obj::retype(m),
+        ::lean_obj::retype(Boxed::new(id)),
+    ))
 }
 
 fn state_pair(a: impl Value, s: RpcObjectStore) -> Obj {
@@ -385,9 +406,9 @@ pub fn inst_rpc_encodable_prod(
         let mut a = a.into_iter();
         let (j, st) = (a.next().unwrap(), a.next().unwrap());
         // `fromJson? j : Except String (Json × Json)` (`instFromJsonProd`).
-        let pair = fj::prod_from_json_q(
-            fj::INST_FROM_JSON_JSON.get().clone(),
-            fj::INST_FROM_JSON_JSON.get().clone(),
+        let pair = slean_data::data::json_from_to::prod_from_json_q(
+            ::lean_obj::retype(slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_FROM_JSON_JSON.get().clone()),
+            ::lean_obj::retype(slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_FROM_JSON_JSON.get().clone()),
             Json::from_obj(j),
         );
         let (x, y) = match pair.view() {

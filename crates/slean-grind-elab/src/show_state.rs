@@ -465,11 +465,11 @@ pub fn eval_show_local_thms(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> 
         let entries = crate::basic::lift_grind_m(t, move |g| {
             slean_grind::split_anchor::entry_get_local_theorem_anchors(g, &goal)
         })?;
-        let num_digits = lean_calls::lean::meta::tactic::grind::anchor::get_num_digits_for_anchors(
-            lean_calls::lean::meta::tactic::grind::anchor::INST_HAS_ANCHOR_EXPR_WITH_ANCHOR
+        let num_digits = slean_grind::split_anchor::entry_get_num_digits_for_anchors(
+            ::lean_obj::retype(slean_grind::lean_globals::lean::meta::tactic::grind::anchor::INST_HAS_ANCHOR_EXPR_WITH_ANCHOR
                 .get()
-                .clone(),
-            entries.clone(),
+                .clone()),
+            ::lean_obj::retype(entries.clone()),
         );
         let msgs: Vec<MessageData> = entries
             .iter()

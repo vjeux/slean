@@ -49,11 +49,11 @@ pub fn is_match_eqn_theorem(env: &LeanEnvironment, decl_name: &Name) -> bool {
         false,
     );
     let eqns: PersistentHashSet<Name> = Value::from_obj(s.eqns().clone());
-    lean_calls::lean::data::persistent_hash_set::contains(
-        name_beq(),
-        name_hash(),
-        eqns,
-        decl_name.clone(),
+    slean_data::data::persistent_hash_set::contains(
+        ::lean_obj::retype(name_beq()),
+        ::lean_obj::retype(name_hash()),
+        ::lean_obj::retype(eqns),
+        ::lean_obj::retype(decl_name.clone()),
     )
 }
 
@@ -104,12 +104,12 @@ fn register_state(s: MatchEqnsExtState, n: &Name, me: &MatchEqns) -> MatchEqnsEx
     let map: PersistentHashMap<Name, MatchEqns> = Value::from_obj(s.map().clone());
     let mut eqns: PersistentHashSet<Name> = Value::from_obj(s.eqns().clone());
     for eqn in me.eqn_names().iter() {
-        eqns = lean_calls::lean::data::persistent_hash_set::insert(
-            name_beq(),
-            name_hash(),
-            eqns,
-            eqn.clone(),
-        );
+        eqns = ::lean_obj::retype(slean_data::data::persistent_hash_set::insert(
+            ::lean_obj::retype(name_beq()),
+            ::lean_obj::retype(name_hash()),
+            ::lean_obj::retype(eqns),
+            ::lean_obj::retype(eqn.clone()),
+        ));
     }
     let map = match lean_calls::lean::data::persistent_hash_map::find_q(
         name_beq(),
@@ -143,13 +143,13 @@ fn register_state(s: MatchEqnsExtState, n: &Name, me: &MatchEqns) -> MatchEqnsEx
                 map
             }
         }
-        None => lean_calls::lean::data::persistent_hash_map::insert(
-            name_beq(),
-            name_hash(),
-            map,
-            n.clone(),
-            me.clone(),
-        ),
+        None => ::lean_obj::retype(slean_data::data::persistent_hash_map::insert(
+            ::lean_obj::retype(name_beq()),
+            ::lean_obj::retype(name_hash()),
+            ::lean_obj::retype(map),
+            ::lean_obj::retype(n.clone()),
+            ::lean_obj::retype(me.clone()),
+        )),
     };
     MatchEqnsExtState::mk(map.into_obj(), eqns.into_obj())
 }

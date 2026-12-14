@@ -1366,11 +1366,11 @@ pub(crate) fn report_snapshots_fast(
         let _ = lean_calls::init::system::io::sleep(delay);
         // `toSnapshotTree doc.initSnap`: the instance gives a `ToSnapshotTreeM` action, run with the
         // identity transformation.
-        let tree = lean_calls::lean::language::basic::to_snapshot_tree(
-            lean_calls::lean::language::lean::types::INST_TO_SNAPSHOT_TREE_HEADER_PARSED_SNAPSHOT
+        let tree = slean_elab::language::basic::to_snapshot_tree(
+            ::lean_obj::retype(slean_elab::lean_globals::lean::language::lean::types::INST_TO_SNAPSHOT_TREE_HEADER_PARSED_SNAPSHOT
                 .get()
-                .clone(),
-            doc.init_snap().clone(),
+                .clone()),
+            ::lean_obj::retype(doc.init_snap().clone()),
         );
         let root =
             lean_calls::lean::language::basic::finished::<SnapshotTree>(LOption::none(), tree);
@@ -2876,17 +2876,21 @@ pub mod setup {
         let value_bool = slean_data::lean_globals::lean::data::kv_map::INST_VALUE_BOOL
             .get()
             .clone();
-        let opts = lean_calls::lean::data::options::set_if_not_set(
-            value_bool.clone(),
+        let opts = slean_data::data::options::option_set_if_not_set(
+            ::lean_obj::retype(value_bool.clone()),
             opts,
-            lean_calls::lean::core_m::R_ASYNC.get().clone(),
-            Boxed::new(true),
+            ::lean_obj::retype(slean_env::lean_globals::lean::core_m::R_ASYNC.get().clone()),
+            ::lean_obj::retype(Boxed::new(true)),
         );
-        let opts = lean_calls::lean::data::options::option_set(
-            value_bool,
+        let opts = slean_data::data::options::option_set(
+            ::lean_obj::retype(value_bool),
             opts,
-            lean_calls::lean::core_m::IN_SERVER.get().clone(),
-            Boxed::new(true),
+            ::lean_obj::retype(
+                slean_env::lean_globals::lean::core_m::IN_SERVER
+                    .get()
+                    .clone(),
+            ),
+            ::lean_obj::retype(Boxed::new(true)),
         );
         let imports = match setup.imports_q().get() {
             Some(i) => i.clone(),

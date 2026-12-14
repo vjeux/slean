@@ -409,7 +409,13 @@ pub fn add_custom_eliminator(
             .clone(),
     );
     slean_meta::imports::meta_modify_env(m, |env| {
-        lean_calls::lean::scoped_env_extension::add_core(env, ext, e, attr_kind, ns)
+        slean_env::scoped_env_extension::add_core(
+            env,
+            ::lean_obj::retype(ext),
+            ::lean_obj::retype(e),
+            lean_types::lean::attributes::AttributeKind::from_repr(attr_kind),
+            ns,
+        )
     });
     Ok(())
 }

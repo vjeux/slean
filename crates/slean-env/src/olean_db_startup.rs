@@ -306,26 +306,32 @@ pub fn extra_mod_uses_add_imported(_es: &Obj) -> Obj {
 
 /// `extraModUses`' `addEntryFn m k := m.insert k` (`instBEqExtraModUse`, `instHashableExtraModUse`).
 pub fn extra_mod_uses_add_entry(s: Obj, e: Obj) -> Obj {
-    lean_calls::lean::data::persistent_hash_set::insert(
-        crate::extra_mod_uses::INST_BEQ_EXTRA_MOD_USE.get().clone(),
-        lean_calls::lean::extra_mod_uses::INST_HASHABLE_EXTRA_MOD_USE
-            .get()
-            .clone(),
-        ExtraSet::from_obj(s),
-        lean_types::lean::extra_mod_uses::ExtraModUse::from_obj(e),
+    slean_data::data::persistent_hash_set::insert(
+        ::lean_obj::retype(crate::extra_mod_uses::INST_BEQ_EXTRA_MOD_USE.get().clone()),
+        ::lean_obj::retype(
+            crate::lean_globals::lean::extra_mod_uses::INST_HASHABLE_EXTRA_MOD_USE
+                .get()
+                .clone(),
+        ),
+        ::lean_obj::retype(ExtraSet::from_obj(s)),
+        ::lean_obj::retype(lean_types::lean::extra_mod_uses::ExtraModUse::from_obj(e)),
     )
     .into_obj()
 }
 
 /// `(·.contains ·)`, `extraModUses`' replay filter (its specialization's entry).
 pub fn extra_mod_uses_contains(s: &Obj, e: &Obj) -> u8 {
-    u8::from(lean_calls::lean::data::persistent_hash_set::contains(
-        crate::extra_mod_uses::INST_BEQ_EXTRA_MOD_USE.get().clone(),
-        lean_calls::lean::extra_mod_uses::INST_HASHABLE_EXTRA_MOD_USE
-            .get()
-            .clone(),
-        ExtraSet::from_obj(s.clone()),
-        lean_types::lean::extra_mod_uses::ExtraModUse::from_obj(e.clone()),
+    u8::from(slean_data::data::persistent_hash_set::contains(
+        ::lean_obj::retype(crate::extra_mod_uses::INST_BEQ_EXTRA_MOD_USE.get().clone()),
+        ::lean_obj::retype(
+            crate::lean_globals::lean::extra_mod_uses::INST_HASHABLE_EXTRA_MOD_USE
+                .get()
+                .clone(),
+        ),
+        ::lean_obj::retype(ExtraSet::from_obj(s.clone())),
+        ::lean_obj::retype(lean_types::lean::extra_mod_uses::ExtraModUse::from_obj(
+            e.clone(),
+        )),
     ))
 }
 
