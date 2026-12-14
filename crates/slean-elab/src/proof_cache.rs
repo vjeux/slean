@@ -212,7 +212,7 @@ const T_PROJ: u8 = 20;
 /// the source, the path to the object in it, and the object's hash.
 const T_FOREIGN: u8 = 21;
 
-const MAGIC: &[u8] = b"slean-fr6-v5\n";
+const MAGIC: &[u8] = b"slean-fr6-v6\n";
 const T_TRAILER: u8 = 0xff;
 
 /// What the encoding does not represent: free variables, metavariables, metadata holding
@@ -530,13 +530,6 @@ impl Enc {
         }
         Ok(self.seen(root.obj()).expect("the root is written"))
     }
-}
-
-/// `e`'s encoding.
-fn encode(e: &Expr) -> Result<Vec<u8>, Unsupported> {
-    let mut enc = Enc::new();
-    enc.expr(e)?;
-    Ok(enc.out)
 }
 
 struct Dec<'a> {
@@ -1327,18 +1320,198 @@ fn hash_syntax(h: &mut blake3::Hasher, root: &Syntax) {
 fn key(ty: &Expr, stx: &Syntax, scope: &[u8]) -> Option<Key> {
     let mut h = blake3::Hasher::new();
     h.update(MAGIC);
-    h.update(&encode(ty).ok()?);
+    h.update(&structural_digest(ty)?);
     hash_syntax(&mut h, stx);
     h.update(&(scope.len() as u64).to_le_bytes());
     h.update(scope);
     Some(Key(*h.finalize().as_bytes()))
 }
 
+/// A digest of `e`'s structure, not of its sharing: each node's digest covers its constructor,
+/// its data and its children's digests. The entry encoding writes a shared object once, so its
+/// bytes follow how the elaboration shared subterms, which an unrelated edit changes (a numeral
+/// an earlier definition introduced, reused in a later statement): a key from them missed after
+/// such an edit. `None` for what keys do not represent (free variables, metavariables, syntax in
+/// metadata).
+fn structural_digest(e: &Expr) -> Option<[u8; 32]> {
+    let mut memo: FxHashMap<usize, [u8; 32]> = FxHashMap::default();
+    let mut levels: FxHashMap<usize, [u8; 32]> = FxHashMap::default();
+    // The visited objects stay alive while their addresses are keys.
+    let mut keep: Vec<Expr> = Vec::new();
+    let mut stack: Vec<(Expr, bool)> = vec![(e.clone(), false)];
+    while let Some((x, expanded)) = stack.pop() {
+        let addr = x.obj().addr();
+        if memo.contains_key(&addr) {
+            continue;
+        }
+        if !expanded {
+            stack.push((x.clone(), true));
+            for (_, c) in children_of(&x) {
+                if !memo.contains_key(&c.obj().addr()) {
+                    stack.push((c, false));
+                }
+            }
+            continue;
+        }
+        let mut h = blake3::Hasher::new();
+        match x.view() {
+            ExprView::Bvar { de_bruijn_index } => {
+                h.update(&[T_BVAR]);
+                hash_nat(&mut h, de_bruijn_index);
+            }
+            ExprView::Sort { u } => {
+                h.update(&[T_SORT]);
+                h.update(&level_digest(u, &mut levels)?);
+            }
+            ExprView::Const { decl_name, us } => {
+                h.update(&[T_CONST]);
+                hash_name(&mut h, decl_name);
+                h.update(&(us.iter().count() as u64).to_le_bytes());
+                for u in us.iter() {
+                    h.update(&level_digest(u, &mut levels)?);
+                }
+            }
+            ExprView::App { .. } => {
+                h.update(&[T_APP]);
+            }
+            ExprView::Lam {
+                binder_name,
+                binder_info,
+                ..
+            }
+            | ExprView::ForallE {
+                binder_name,
+                binder_info,
+                ..
+            } => {
+                h.update(&[if matches!(x.view(), ExprView::Lam { .. }) {
+                    T_LAM
+                } else {
+                    T_PI
+                }]);
+                hash_name(&mut h, binder_name);
+                h.update(&[binder_info as u8]);
+            }
+            ExprView::LetE {
+                decl_name, nondep, ..
+            } => {
+                h.update(&[T_LET]);
+                hash_name(&mut h, decl_name);
+                h.update(&[nondep as u8]);
+            }
+            ExprView::Lit { a0 } => match a0.view() {
+                LiteralView::NatVal { val } => {
+                    h.update(&[T_LIT_NAT]);
+                    hash_nat(&mut h, val);
+                }
+                LiteralView::StrVal { val } => {
+                    h.update(&[T_LIT_STR]);
+                    hash_str(&mut h, val.as_str());
+                }
+                _ => return None,
+            },
+            ExprView::Mdata { data_0, .. } => {
+                h.update(&[T_MDATA]);
+                let entries: Vec<Prod<Name, DataValue>> =
+                    data_0.entries().iter().cloned().collect();
+                h.update(&(entries.len() as u64).to_le_bytes());
+                for kv in &entries {
+                    hash_name(&mut h, kv.fst());
+                    match kv.snd().view() {
+                        DataValueView::OfString { v } => {
+                            h.update(&[0]);
+                            hash_str(&mut h, v.as_str());
+                        }
+                        DataValueView::OfBool { v } => {
+                            h.update(&[1, v as u8]);
+                        }
+                        DataValueView::OfName { v } => {
+                            h.update(&[2]);
+                            hash_name(&mut h, v);
+                        }
+                        DataValueView::OfNat { v } => {
+                            h.update(&[3]);
+                            hash_nat(&mut h, v);
+                        }
+                        DataValueView::OfInt { v } => {
+                            h.update(&[4]);
+                            hash_str(&mut h, &v.to_string());
+                        }
+                        _ => return None,
+                    }
+                }
+            }
+            ExprView::Proj { type_name, idx, .. } => {
+                h.update(&[T_PROJ]);
+                hash_name(&mut h, type_name);
+                hash_nat(&mut h, idx);
+            }
+            _ => return None,
+        }
+        for (step, c) in children_of(&x) {
+            h.update(&[step]);
+            h.update(memo.get(&c.obj().addr())?);
+        }
+        memo.insert(addr, *h.finalize().as_bytes());
+        keep.push(x);
+    }
+    memo.get(&e.obj().addr()).copied()
+}
+
+/// [`structural_digest`] of a level.
+fn level_digest(l: &Level, memo: &mut FxHashMap<usize, [u8; 32]>) -> Option<[u8; 32]> {
+    if let Some(d) = memo.get(&l.obj().addr()) {
+        return Some(*d);
+    }
+    let mut h = blake3::Hasher::new();
+    match l.view() {
+        LevelView::Zero => {
+            h.update(&[T_LVL_ZERO]);
+        }
+        LevelView::Succ { a0 } => {
+            h.update(&[T_LVL_SUCC]);
+            h.update(&level_digest(a0, memo)?);
+        }
+        LevelView::Max { a0, a1 } | LevelView::Imax { a0, a1 } => {
+            h.update(&[if matches!(l.view(), LevelView::Max { .. }) {
+                T_LVL_MAX
+            } else {
+                T_LVL_IMAX
+            }]);
+            h.update(&level_digest(a0, memo)?);
+            h.update(&level_digest(a1, memo)?);
+        }
+        LevelView::Param { a0 } => {
+            h.update(&[T_LVL_PARAM]);
+            hash_name(&mut h, a0);
+        }
+        _ => return None,
+    }
+    let d = *h.finalize().as_bytes();
+    // A level object outlives this call (the expression holding it is kept by the caller).
+    memo.insert(l.obj().addr(), d);
+    Some(d)
+}
+
+/// A natural number into a digest (its decimal digits, length first).
+fn hash_nat(h: &mut blake3::Hasher, n: &Nat) {
+    match n.to_u64() {
+        Some(v) => {
+            h.update(&[0]);
+            h.update(&v.to_le_bytes());
+        }
+        None => {
+            h.update(&[1]);
+            hash_str(h, &n.to_string());
+        }
+    }
+}
+
 /// The cache entry under `key` (its body abstracted over the theorem's telescope).
 fn lookup(dir: &Path, key: &Key) -> Option<Entry> {
     if let Some(e) = std::fs::read(key.path(dir))
         .ok()
-        .and_then(|bytes| entry_of_file(&bytes))
+        .and_then(|bytes| entry_of_file(&bytes, key))
     {
         mark_used(&key.path(dir));
         return Some(e);
@@ -1346,19 +1519,20 @@ fn lookup(dir: &Path, key: &Key) -> Option<Entry> {
     // The second tier: the entries an imported module's `.slean` ships (olean/db's
     // `VALUES_PROOF_CACHE`), copied into the first on use.
     let bytes = slean_env::native_slean::proof_entry(&key.0)?;
-    let e = entry_of_file(&bytes)?;
+    let e = entry_of_file(&bytes, key)?;
     if let Some(enc) = bytes.get(MAGIC.len() + 32..) {
-        write_entry(&key.path(dir), enc);
+        write_entry(&key.path(dir), key, enc);
     }
     Some(e)
 }
 
-/// The entry an entry file's bytes hold: `MAGIC`, the blake3 checksum of the rest, the
-/// encoding. A damaged entry (its checksum does not match) is none.
-fn entry_of_file(bytes: &[u8]) -> Option<Entry> {
+/// The entry an entry file's bytes hold: `MAGIC`, the checksum ([`checksum`]), the encoding. A
+/// damaged entry, or one stored under another key (a file moved or copied), is none: its
+/// checksum does not match.
+fn entry_of_file(bytes: &[u8], key: &Key) -> Option<Entry> {
     let rest = bytes.strip_prefix(MAGIC)?;
     let (sum, enc) = rest.split_at_checked(32)?;
-    if blake3::hash(enc).as_bytes() != sum {
+    if checksum(key, enc) != sum {
         return None;
     }
     let mut d = Dec {
@@ -1434,18 +1608,28 @@ fn decode_uses(bytes: &[u8]) -> Option<Vec<(Name, bool, bool)>> {
     (d.at == bytes.len()).then_some(out)
 }
 
+/// An entry's checksum: the blake3 hash of its key and its encoding `enc`, so that an entry
+/// serves only the key it was stored under (a well-formed entry of another theorem under this
+/// key is another proof of a statement the kernel may accept: a `True` proved twice).
+fn checksum(key: &Key, enc: &[u8]) -> [u8; 32] {
+    let mut h = blake3::Hasher::new();
+    h.update(&key.0);
+    h.update(enc);
+    *h.finalize().as_bytes()
+}
+
 /// An entry file's bytes: `MAGIC`, the checksum, the encoding `enc` (`entry_payload`).
-fn file_bytes(enc: &[u8]) -> Vec<u8> {
+fn file_bytes(key: &Key, enc: &[u8]) -> Vec<u8> {
     let mut data = Vec::with_capacity(MAGIC.len() + 32 + enc.len());
     data.extend_from_slice(MAGIC);
-    data.extend_from_slice(blake3::hash(enc).as_bytes());
+    data.extend_from_slice(&checksum(key, enc));
     data.extend_from_slice(enc);
     data
 }
 
-/// Writes an encoded entry at `path`; a failure leaves the cache as it was (the write goes to a
-/// temporary file renamed into place).
-fn write_entry(path: &Path, enc: &[u8]) -> bool {
+/// Writes an encoded entry at `path`, `key`'s; a failure leaves the cache as it was (the write
+/// goes to a temporary file renamed into place).
+fn write_entry(path: &Path, key: &Key, enc: &[u8]) -> bool {
     let Some(parent) = path.parent() else {
         return false;
     };
@@ -1457,7 +1641,7 @@ fn write_entry(path: &Path, enc: &[u8]) -> bool {
         path.file_name().and_then(|s| s.to_str()).unwrap_or("x"),
         std::process::id()
     ));
-    let bytes = file_bytes(enc);
+    let bytes = file_bytes(key, enc);
     let ok = std::fs::write(&tmp, &bytes).is_ok() && std::fs::rename(&tmp, path).is_ok();
     if ok {
         note_written(bytes.len() as u64);
@@ -3539,12 +3723,12 @@ pub fn after_linters(m: &mut lean_types::monad::CommandM<'_>, stx: &Syntax, mark
                 continue;
             };
             let enc = entry_payload(data, &refs, &encode_uses(&uses));
-            write_entry(path, &enc);
+            write_entry(path, &Key(*key), &enc);
             unstored("stored");
             // The second tier: the module's `.slean` ships the entry (written with it), when
             // this process writes one.
             if writes_module() {
-                written.push((*key, file_bytes(&enc)));
+                written.push((*key, file_bytes(&Key(*key), &enc)));
             }
         }
     }
