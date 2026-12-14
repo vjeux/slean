@@ -547,6 +547,48 @@ impl<'a, S: TermSink> Decoder<'a, S> {
         Ok(self.exprs[&p.0])
     }
 
+    /// The constants the expression at `p` refers to, as `collect_consts` finds them in a decoded
+    /// term (a projection's structure included), without decoding the expression: only the
+    /// names of its constants (`visited`: a scratch set of objects).
+    pub fn const_refs(
+        &mut self,
+        p: Ptr,
+        visited: &mut rustc_hash::FxHashSet<u64>,
+        out: &mut Vec<S::Name>,
+    ) -> Result<()> {
+        let mut todo = vec![p];
+        while let Some(q) = todo.pop() {
+            if !visited.insert(q.0) {
+                continue;
+            }
+            let o = self.img.ctor(q, "an Expr")?;
+            match o.tag() {
+                tag::EXPR_CONST => out.push(self.name(o.field(0)?)?),
+                tag::EXPR_PROJ => {
+                    out.push(self.name(o.field(0)?)?);
+                    let c = o.field(2)?;
+                    check_child(q, c)?;
+                    todo.push(c);
+                }
+                t => {
+                    let kids: &[usize] = match t {
+                        tag::EXPR_APP => &[0, 1],
+                        tag::EXPR_LAM | tag::EXPR_FORALL => &[1, 2],
+                        tag::EXPR_LET => &[1, 2, 3],
+                        tag::EXPR_MDATA => &[1],
+                        _ => &[],
+                    };
+                    for &i in kids {
+                        let c = o.field(i)?;
+                        check_child(q, c)?;
+                        todo.push(c);
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
     fn expr_loop(&mut self, p: Ptr, base: usize) -> Result<()> {
         self.stack.push((p, false));
         while self.stack.len() > base {

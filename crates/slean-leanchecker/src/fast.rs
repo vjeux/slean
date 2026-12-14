@@ -18,7 +18,7 @@
 use rayon::prelude::*;
 use rustc_hash::{FxHashMap, FxHashSet};
 use slean_olean::closure::{ClosureModule, ModName, SearchPath, imports_of, mod_name_string};
-use slean_olean::decls::{ClosureInfos, OrderedDecls, closure_infos_with, order_decls};
+use slean_olean::decls::{ClosureInfos, OrderedDecls, closure_infos_lazy, order_decls};
 use slean_olean::image::{Part, add_extension};
 use slean_olean::module::ModuleData;
 use slean_term::decl::{ConstantInfo, ExportDecl};
@@ -79,9 +79,9 @@ pub struct Checked {
 ///   its imports), and one with a literal only in a module that imports `Init.Prelude`;
 /// - with `fresh`: the closure holds `Init.Prelude`.
 ///
-/// Without `fresh`, the imports' proofs are decoded only when a check unfolds one, and then
-/// compared as the records' terms are ([`OleanProofs`]); a theorem copy without a decoded proof
-/// counts as one with another proof.
+/// A theorem's proof is decoded only when a check needs it (its own check, or one that unfolds
+/// it), and then, without `fresh`, compared as the records' terms are ([`OleanProofs`]); the
+/// copies of a theorem several modules declare keep their proofs, for their comparison.
 pub fn check(
     search: &[PathBuf],
     targets: &[ModName],
@@ -145,8 +145,8 @@ pub fn check(
         store,
         infos,
         proofs,
-    } = closure_infos_with(&closure, &|m| fresh || is_target[m])
-        .map_err(|e| format!("decoding the closure: {e}"))?;
+        proof_refs,
+    } = closure_infos_lazy(&closure).map_err(|e| format!("decoding the closure: {e}"))?;
     let name = |n: NameId| store.name_to_string(n);
     let module = |m: u32| mod_name_string(&closure[m as usize].name);
     let unseen = |decls: &[ExportDecl], module_of: &[u32], k: usize, n: NameId, from: u32| {
@@ -201,7 +201,7 @@ pub fn check(
     let opaque = Arc::new(opaque);
     let owners = Arc::new(owners);
     let reach = Arc::new(reach);
-    let values = (!fresh).then(|| {
+    let values = Some({
         let mut at: FxHashMap<NameId, (u32, slean_olean::Ptr)> = FxHashMap::default();
         for (m, ps) in proofs.iter().enumerate() {
             for &(i, p) in ps {
@@ -218,13 +218,18 @@ pub fn check(
             owners: owners.clone(),
             reach: reach.clone(),
             prelude,
+            fresh,
         }))
     });
 
     let OrderedDecls {
         decls, module_of, ..
-    } = order_decls(&store, &infos, &|_, _, _| {})
-        .map_err(|e| format!("ordering the declarations: {e}"))?;
+    } = order_decls(&store, &infos, &|m, i, out| {
+        if let Some(rs) = proof_refs[m as usize].get(&(i as u32)) {
+            out.extend(rs.iter().copied());
+        }
+    })
+    .map_err(|e| format!("ordering the declarations: {e}"))?;
     if !fresh {
         visibility(&store, &decls, &module_of, &owners, &reach, prelude, None)
             .map_err(|(k, n, from)| unseen(&decls, &module_of, k, n, from))?;
@@ -269,21 +274,30 @@ pub fn check(
             .iter()
             .flat_map(|(n, &j)| owners.copies[n].at[..j].iter().copied())
             .collect();
-        let left: Vec<Vec<ConstantInfo>> = infos
+        // Each module's constants but the dropped copies, with their indices in `infos`.
+        let kept: Vec<Vec<u32>> = infos
             .iter()
             .enumerate()
             .map(|(m, cs)| {
-                cs.iter()
-                    .enumerate()
-                    .filter(|&(i, _)| !dropped.contains(&(m as u32, i as u32)))
-                    .map(|(_, c)| c.clone())
+                (0..cs.len() as u32)
+                    .filter(|&i| !dropped.contains(&(m as u32, i)))
                     .collect()
             })
             .collect();
+        let left: Vec<Vec<ConstantInfo>> = kept
+            .iter()
+            .enumerate()
+            .map(|(m, is)| is.iter().map(|&i| infos[m][i as usize].clone()).collect())
+            .collect();
         let OrderedDecls {
             decls, module_of, ..
-        } = order_decls(&store, &left, &|_, _, _| {})
-            .map_err(|e| format!("ordering the declarations: {e}"))?;
+        } = order_decls(&store, &left, &|m, k, out| {
+            let i = kept[m as usize][k];
+            if let Some(rs) = proof_refs[m as usize].get(&i) {
+                out.extend(rs.iter().copied());
+            }
+        })
+        .map_err(|e| format!("ordering the declarations: {e}"))?;
         let only: Vec<usize> = (0..decls.len())
             .filter(|&k| {
                 matches!(&decls[k], ExportDecl::Constant(c) if drop_before.contains_key(&c.name()))
@@ -509,9 +523,9 @@ impl Owners {
     }
 }
 
-/// The proofs of the imports' theorems, which a check without `fresh` does not decode up front:
-/// decoded from the module's image when a check unfolds one, into the overlay of the checker that
-/// needs it (spec 014 FR12). A proof must refer only to constants its module's environment holds,
+/// The proofs of the closure's theorems, which are not decoded up front: each is decoded from its
+/// module's image when a check needs it (its theorem's own check, or one that unfolds it), into
+/// the overlay of the checker that needs it (spec 014 FR12). A proof must refer only to constants its module's environment holds,
 /// as the records' terms do ([`visibility`]); a theorem held without a value (copies with
 /// different proofs) has none here either.
 struct OleanProofs {
@@ -522,6 +536,8 @@ struct OleanProofs {
     owners: Arc<Owners>,
     reach: Arc<Reach>,
     prelude: Option<u32>,
+    /// With `--fresh` every constant of the closure is in the environment, Init.Prelude included.
+    fresh: bool,
 }
 
 impl slean_kernel::TheoremValues for OleanProofs {
@@ -536,6 +552,9 @@ impl slean_kernel::TheoremValues for OleanProofs {
                 slean_olean::decode::Decoder::new(&self.closure[m as usize].image, &mut sink);
             dec.expr(p).map_err(|e| e.to_string())?
         };
+        if self.fresh {
+            return Ok(e);
+        }
         let mut refs = FxHashSet::default();
         let lit = term_refs(&*local, e, &mut FxHashSet::default(), &mut refs);
         if lit && !self.prelude.is_some_and(|q| self.reach.sees(m, q)) {

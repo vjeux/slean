@@ -254,6 +254,9 @@ pub struct ClosureInfos {
     /// `ExprId::NONE` in `infos`): (index in `infos[m]`, the proof's object in the module's
     /// image), to decode on demand.
     pub proofs: Vec<Vec<(u32, Ptr)>>,
+    /// For [`closure_infos_lazy`]: the constants each left-out proof of module `m` refers to, by
+    /// the theorem's index in `infos[m]` (for [`order_decls`]' `outside_refs`).
+    pub proof_refs: Vec<FxHashMap<u32, Vec<NameId>>>,
 }
 
 /// Decode every constant of every module of the closure into one store.
@@ -317,11 +320,119 @@ pub fn closure_infos_with(
             Ok(ks)
         })
         .collect::<Result<_>>()?;
+    let proof_refs = vec![FxHashMap::default(); decoded.len()];
     let proofs = decoded.into_iter().map(|(_, p)| p).collect();
     Ok(ClosureInfos {
         store,
         infos,
         proofs,
+        proof_refs,
+    })
+}
+
+/// [`closure_infos`] with every theorem's proof left out of the store ([`ClosureInfos::proofs`]),
+/// but those of the theorems whose name several constants of the closure declare: their copies
+/// keep their proofs, so that a caller can compare them.
+pub fn closure_infos_lazy(closure: &[ClosureModule]) -> Result<ClosureInfos> {
+    let store = Store::new();
+    // As in `closure_infos_with`: an over-estimate of the expressions, now without most proofs.
+    let bytes: usize = closure
+        .iter()
+        .flat_map(|m| m.image.parts())
+        .map(|p| p.len())
+        .sum();
+    store.reserve_exprs(u32::try_from(bytes / 32).unwrap_or(u32::MAX));
+    #[allow(clippy::type_complexity)]
+    let mut decoded: Vec<(Vec<CI>, Vec<(u32, Ptr)>)> = closure
+        .par_iter()
+        .map_init(
+            || store.builder(),
+            |b, m| -> Result<(Vec<CI>, Vec<(u32, Ptr)>)> {
+                let mut sink = TermsSink(b);
+                let mut dec = Decoder::new(&m.image, &mut sink);
+                let mut cs = Vec::with_capacity(m.data.constants.len());
+                let mut left_out = Vec::new();
+                for (i, &c) in m.data.constants.iter().enumerate() {
+                    let (ci, proof) = dec
+                        .constant_opts(c, false)
+                        .map_err(|e| e.in_file(&m.path))?;
+                    if let Some(p) = proof {
+                        left_out.push((i as u32, p));
+                    }
+                    cs.push(ci);
+                }
+                Ok((cs, left_out))
+            },
+        )
+        .collect::<Result<_>>()?;
+    // The names more than one constant declares.
+    let mut seen: FxHashMap<NameId, u32> = FxHashMap::default();
+    for (cs, _) in &decoded {
+        for c in cs {
+            *seen.entry(*c.name()).or_insert(0) += 1;
+        }
+    }
+    let shared: FxHashSet<NameId> = seen
+        .into_iter()
+        .filter(|&(_, k)| k > 1)
+        .map(|(n, _)| n)
+        .collect();
+    // The shared names' copies get their proofs; the other proofs, the constants they refer to
+    // (for `order_decls`).
+    let proof_refs: Vec<FxHashMap<u32, Vec<NameId>>> = decoded
+        .par_iter_mut()
+        .zip(closure.par_iter())
+        .map_init(
+            || store.builder(),
+            |b, ((cs, left_out), m)| -> Result<FxHashMap<u32, Vec<NameId>>> {
+                let mut sink = TermsSink(b);
+                let mut dec = Decoder::new(&m.image, &mut sink);
+                let mut kept = Vec::with_capacity(left_out.len());
+                let mut refs: FxHashMap<u32, Vec<NameId>> = FxHashMap::default();
+                let mut visited = FxHashSet::default();
+                for &(i, p) in left_out.iter() {
+                    let c = &mut cs[i as usize];
+                    if !shared.contains(c.name()) {
+                        let mut rs = Vec::new();
+                        visited.clear();
+                        dec.const_refs(p, &mut visited, &mut rs)
+                            .map_err(|e| e.in_file(&m.path))?;
+                        rs.sort_unstable_by_key(|n: &NameId| n.0);
+                        rs.dedup();
+                        refs.insert(i, rs);
+                        kept.push((i, p));
+                        continue;
+                    }
+                    let proof = dec.expr(p).map_err(|e| e.in_file(&m.path))?;
+                    if let OCI::Thm { value, .. } = c {
+                        *value = proof;
+                    }
+                }
+                *left_out = kept;
+                Ok(refs)
+            },
+        )
+        .collect::<Result<_>>()?;
+    let store = store.freeze();
+    let infos: Vec<Vec<decl::ConstantInfo>> = decoded
+        .par_iter()
+        .map(|(cs, left_out)| {
+            let mut ks: Vec<decl::ConstantInfo> =
+                cs.iter().map(to_kernel).collect::<Result<_>>()?;
+            for &(i, _) in left_out {
+                if let decl::ConstantInfo::Thm(t) = &mut ks[i as usize] {
+                    t.value = ExprId::NONE;
+                }
+            }
+            Ok(ks)
+        })
+        .collect::<Result<_>>()?;
+    let proofs = decoded.into_iter().map(|(_, p)| p).collect();
+    Ok(ClosureInfos {
+        store,
+        infos,
+        proofs,
+        proof_refs,
     })
 }
 
