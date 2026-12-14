@@ -7,6 +7,6 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-memchr = "2"
+memchr = { workspace = true }
 slean-ndjson = { path = "../slean-ndjson" }
 slean-term = { path = "../slean-term" }

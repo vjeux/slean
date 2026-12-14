@@ -15,7 +15,7 @@ lean-calls = { path = "../lean-calls" }
 # Lean's containers (Std.HashMap, TreeMap & co.) with Lean's algorithms, for results that escape.
 lean-containers = { path = "../lean-containers" }
 # Fx hashing for the passes' Rust-only maps (FVarId and Name keys hash their cached Lean hash).
-rustc-hash = "2"
+rustc-hash = { workspace = true }
 # Pass-internal maps (spec 019 FR3).
 # The ported environment extensions and attribute lookups (TagAttribute.hasTag, getParam?).
 slean-env = { path = "../slean-env" }

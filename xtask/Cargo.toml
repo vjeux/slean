@@ -7,16 +7,16 @@ license.workspace = true
 publish = false
 
 [dependencies]
-clap = { version = "4", features = ["derive"] }
-object = { version = "0.37", default-features = false, features = ["read_core", "archive", "elf", "macho", "std"] }
-cpp_demangle = "0.4"
+clap = { workspace = true, features = ["derive"] }
+object = { workspace = true, features = ["read_core", "archive", "elf", "macho", "std"] }
+cpp_demangle = { workspace = true }
 slean-oracle = { path = "../crates/slean-oracle" }
 # `cargo xtask snapshot`: the proof-state snapshot RPC's client (spec 032).
 slean-snapshot-client = { path = "../crates/slean-snapshot-client" }
 slean-ir = { path = "../crates/slean-ir" }
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-wait4 = "0.2"
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+wait4 = { workspace = true }
 slean-db = { path = "../crates/slean-db" }
 # `cargo xtask cdn` (spec 037): the CDN index and its entries.
 slean-cdn = { path = "../crates/slean-cdn" }
@@ -24,11 +24,11 @@ slean-install = { path = "../crates/slean-install" }
 slean-olean = { path = "../crates/slean-olean" }
 slean-term = { path = "../crates/slean-term" }
 slean-version = { path = "../crates/slean-version" }
-rayon = "1.10"
-rustc-hash = "2"
+rayon = { workspace = true }
+rustc-hash = { workspace = true }
 lean-abi-gen = { path = "../crates/lean-abi-gen" }
 # `cargo xtask release` (spec 035): the archives elan installs, written and read with the tar
 # crate elan itself unpacks them with, and their SHA-256 checksums.
-tar = { version = "0.4", default-features = false }
-sha2 = "0.10"
-memchr = "2"
+tar = { workspace = true }
+sha2 = { workspace = true }
+memchr = { workspace = true }

@@ -52,7 +52,7 @@ slean-env = { path = "../slean-env" }
 slean-meta-match = { path = "../slean-meta-match" }
 # `slean repl`: the proof status of a proof state (`MetaOps`).
 slean-meta = { path = "../slean-meta" }
-serde_json = "1"
+serde_json = { workspace = true }
 # `slean snapshot` (spec 032 FR11).
 slean-snapshot-client = { path = "../slean-snapshot-client" }
 # The toolchain's other tools (spec 004 FR26): `bin/lake`, `bin/leanc`, `bin/leanexport`,
@@ -65,7 +65,7 @@ slean-leanir = { path = "../slean-leanir" }
 slean-leanc = { path = "../slean-leanc" }
 # `slean verify-batch`: its workers write no core files when a checked file crashes them;
 # `slean repl`: it ends with its worker's signal.
-nix = { version = "0.32", default-features = false, features = ["resource", "signal"] }
+nix = { workspace = true, features = ["resource", "signal"] }
 slean-parser = { path = "../slean-parser" }
 slean-pp = { path = "../slean-pp" }
 slean-tactic = { path = "../slean-tactic" }
@@ -112,4 +112,4 @@ asan = [
 ]
 
 [dev-dependencies]
-serde_json = "1"
+serde_json = { workspace = true }

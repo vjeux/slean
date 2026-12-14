@@ -20,7 +20,7 @@ slean-version = { path = "../slean-version" }
 
 [dev-dependencies]
 # tests/serve.rs (the binary's `--server`).
-serde_json = "1"
+serde_json = { workspace = true }
 
 [features]
 # The same features as slean-driver's, which `cargo xtask slean` builds the binary with.

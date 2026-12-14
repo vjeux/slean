@@ -7,14 +7,14 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-blake3 = { version = "1", features = ["pure"] }
+blake3 = { workspace = true, features = ["pure"] }
 slean-term = { path = "../slean-term" }
 slean-olean = { path = "../slean-olean" }
-memmap2 = "0.9"
-rayon = "1.10"
-rustc-hash = "2"
-num-bigint = "0.5"
+memmap2 = { workspace = true }
+rayon = { workspace = true }
+rustc-hash = { workspace = true }
+num-bigint = { workspace = true }
 # Compressed proof blocks (spec 018 FR8), pure Rust.
-ruzstd = "0.9"
+ruzstd = { workspace = true }
 # spec 018 FR10: the value store's columns (codec 3), pure Rust.
-brotli = "8"
+brotli = { workspace = true }

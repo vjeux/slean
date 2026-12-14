@@ -1131,7 +1131,7 @@ fn check_elf(path: &Path, rel: &Path, libs: &BTreeSet<String>) -> Result<Vec<Str
     let strings = sections.strings(endian, &*data, link).map_err(err)?;
     let mut notes = Vec::new();
     for d in dynamic {
-        let tag = d.tag32(endian).unwrap_or(0);
+        let tag = d.tag(endian);
         if ![
             object::elf::DT_NEEDED,
             object::elf::DT_RPATH,

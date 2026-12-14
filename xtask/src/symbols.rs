@@ -198,12 +198,11 @@ pub fn object_data_symbols(path: &Path) -> Result<BTreeMap<String, bool>, String
             SymbolSection::Common => true,
             SymbolSection::Section(i) => file.section_by_index(i).is_ok_and(|sec| {
                 // (Mach-O's `__DATA,__common`, where -fno-common puts a global without an
-                // initializer, is a zero-filled section of its own kind: spec 035 FR7.)
+                // initializer, is a zero-filled section of its own kind: spec 035 FR7. The object
+                // crate reports it as uninitialized data.)
                 matches!(
                     sec.kind(),
-                    SectionKind::UninitializedData
-                        | SectionKind::UninitializedTls
-                        | SectionKind::Common
+                    SectionKind::UninitializedData | SectionKind::UninitializedTls
                 )
             }),
             _ => false,

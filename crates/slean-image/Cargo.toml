@@ -13,11 +13,11 @@ slean-olean-abi = { path = "../slean-olean-abi" }
 slean-ir = { path = "../slean-ir" }
 # API only: allocation goes through whichever Lean runtime the binary links.
 slean-rt = { path = "../slean-rt" }
-libc = "0.2"
+libc = { workspace = true }
 # Closures name their code by symbol, resolved through the executable's own table (spec 003 FR14).
 lean-obj = { path = "../lean-obj" }
 # The HMAC-SHA256 that authenticates an image (spec 003 FR14): SHA-256 on the SHA extensions.
-sha2 = "0.10"
+sha2 = { workspace = true }
 
 [dev-dependencies]
 # Tests link slean-rt's own runtime.

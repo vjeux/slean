@@ -37,8 +37,8 @@ slean-kcheck = { path = "../slean-kcheck" }
 slean-kernel = { path = "../slean-kernel" }
 # The replay of a check the fast kernel gives no answer for runs on the reference kernel alone.
 slean-kernel-lean = { path = "../slean-kernel-lean" }
-rayon = "1.10"
-rustc-hash = "2"
+rayon = { workspace = true }
+rustc-hash = { workspace = true }
 slean-coverage = { path = "../slean-coverage", optional = true }
 slean-data = { path = "../slean-data" }
 

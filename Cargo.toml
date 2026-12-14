@@ -8,6 +8,45 @@ edition = "2024"
 license = "Apache-2.0"
 repository = "https://github.com/vjeux/slean"
 
+# External dependencies, one version for the whole workspace: members inherit them with
+# `name = { workspace = true }` and add their own `features` and `optional`.
+[workspace.dependencies]
+blake3 = "1"
+brotli = "8"
+clap = "4"
+cpp_demangle = "0.4"
+cranelift-codegen = "0.138"
+cranelift-frontend = "0.138"
+cranelift-jit = "0.138"
+cranelift-module = "0.138"
+cranelift-native = "0.138"
+cranelift-object = "0.138"
+hashbrown = "0.17"
+libc = "0.2"
+memchr = "2"
+memmap2 = "0.9"
+nix = { version = "0.32", default-features = false }
+num-bigint = "0.5"
+num-integer = "0.1"
+num-traits = "0.2"
+object = { version = "0.40", default-features = false }
+proc-macro2 = "1"
+quote = "1"
+rayon = "1.10"
+rustc-hash = "2"
+ruzstd = "0.9"
+serde = "1"
+serde_json = "1"
+sha2 = "0.10"
+signal-hook = "0.4"
+smallvec = "1"
+syn = "3"
+tar = { version = "0.4", default-features = false }
+toml = "1"
+wait4 = "0.2"
+xxhash-rust = "0.8"
+yaml_serde = "0.10"
+
 # The measured toolchain (`cargo xtask slean --lto`, the PGO and coverage builds; spec 004 FR25):
 # thin LTO and no debug info. Line tables made bin/lean 3.75 GB and bin/lake 3.96 GB, and a cold
 # `--lto` build took 54 min at a 46 GB peak (Dec 12); the builds that want them take

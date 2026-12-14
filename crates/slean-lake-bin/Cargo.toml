@@ -12,7 +12,7 @@ path = "src/lib.rs"
 [dependencies]
 slean-lake = { path = "../slean-lake" }
 lean-obj = { path = "../lean-obj" }
-serde_json = { version = "1", features = ["preserve_order"] }
+serde_json = { workspace = true, features = ["preserve_order"] }
 slean-build = { path = "../slean-build" }
 # The Lean version (`LEAN_MINOR`, `if_ge_4_35!`): Lake is Lean's compiled code on v4.33 and v4.34.
 slean-version = { path = "../slean-version" }
@@ -24,7 +24,7 @@ slean-ir = { path = "../slean-ir" }
 # API only: out-of-line runtime functions bind to whichever Lean runtime the binary links.
 slean-rt = { path = "../slean-rt" }
 # The build workers' pool, whose threads give their heaps back after each request (spec 030 FR17).
-rayon = "1.10"
+rayon = { workspace = true }
 slean-coverage = { path = "../slean-coverage", optional = true }
 
 [features]

@@ -12,13 +12,13 @@ repository.workspace = true
 nbe-stats = []
 
 [dependencies]
-hashbrown = "0.17"
-rustc-hash = "2"
-smallvec = "1"
-num-bigint = "0.5"
-num-traits = "0.2"
-num-integer = "0.1"
+hashbrown = { workspace = true }
+rustc-hash = { workspace = true }
+smallvec = { workspace = true }
+num-bigint = { workspace = true }
+num-traits = { workspace = true }
+num-integer = { workspace = true }
 slean-term = { path = "../slean-term" }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-libc = "0.2"
+libc = { workspace = true }

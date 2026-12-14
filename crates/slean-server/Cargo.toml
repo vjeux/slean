@@ -36,7 +36,7 @@ slean-data = { path = "../slean-data" }
 # The attributes' helpers and `registerPersistentEnvExtension` (code action attributes' startup).
 slean-env = { path = "../slean-env" }
 # JSON of the proof-state snapshot RPC's parameters and results (spec 032).
-serde_json = "1"
+serde_json = { workspace = true }
 slean-linter = { path = "../slean-linter" }
 slean-parser = { path = "../slean-parser" }
 slean-pp = { path = "../slean-pp" }
