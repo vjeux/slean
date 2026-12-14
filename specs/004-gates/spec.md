@@ -48,7 +48,7 @@ Ten agents land on one branch. These gates keep `main` building and compatible, 
 | FR3 | `oracle lean-tests-smoke`; `oracle coverage` | integration |
 | FR4 | `key_parts_are_length_prefixed`; `cache_keys_cover_the_environment_and_the_harness_version` | unit |
 | FR5 | `byte_comparison_is_path_independent` | unit |
-| FR6 | `failures_passing_a_rerun_are_flaky_not_bisected`; `bisection_steps_fail_on_any_remaining_failure`; `a_patch_change_rebuilds_lean_first`; `a_background_save_has_landed_once_its_lock_is_gone`; `the_image_check_needs_a_hit`; `bisection_finds_the_first_failing_commit`; `only_new_failures_are_bisected`; `xtask post-merge`; `oracle mathlib-modules` | corpus |
+| FR6 | `a_failing_image_check_keeps_its_directory`; `failures_passing_a_rerun_are_flaky_not_bisected`; `bisection_steps_fail_on_any_remaining_failure`; `a_patch_change_rebuilds_lean_first`; `a_background_save_has_landed_once_its_lock_is_gone`; `the_image_check_needs_a_hit`; `bisection_finds_the_first_failing_commit`; `only_new_failures_are_bisected`; `xtask post-merge`; `oracle mathlib-modules` | corpus |
 | FR7 | `busy_check_refuses_a_loaded_machine`; `xtask perf` | unit |
 | FR8 | `review: commit messages of performance changes carry same-machine numbers` | review |
 | FR9 | `review: each fix's commit names the spec requirement its test protects` | review |

@@ -356,10 +356,22 @@ fn image_check(root: &Path, work: &Path) -> Result<String, String> {
         ));
         let _ = std::fs::remove_dir_all(&dir);
         let r = image_check_in(&lean, &lean_path, &dir, sync);
-        let _ = std::fs::remove_dir_all(&dir);
-        lines.push(r?);
+        lines.push(settle_check_dir(&dir, r)?);
     }
     Ok(format!("post-merge: image check: {}", lines.join("; ")))
+}
+
+/// spec 004 FR6: a passing image check's directory goes; a failing one's stays and the error names
+/// it, so what the saving process left there (`.unsaveable`, `.seen`, the image logs) can be read
+/// (runtime, Dec 14: a background save logged only `save-failed`, and its directory was gone).
+fn settle_check_dir(dir: &Path, r: Result<String, String>) -> Result<String, String> {
+    match r {
+        Ok(s) => {
+            let _ = std::fs::remove_dir_all(dir);
+            Ok(s)
+        }
+        Err(e) => Err(format!("{e} (its directory is kept: {})", dir.display())),
+    }
 }
 
 /// One image check in the fresh directory `dir` (see [`image_check`]).
@@ -455,6 +467,24 @@ fn image_settled(images: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 004 FR6: a passing image check's directory is removed, a failing one's is kept and
+    /// named in the error.
+    #[test]
+    fn a_failing_image_check_keeps_its_directory() {
+        let dir = std::env::temp_dir().join(format!("slean-pm-keep-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let e = super::settle_check_dir(&dir, Err("no image landed".into())).unwrap_err();
+        assert!(
+            dir.is_dir() && e.contains(&dir.display().to_string()),
+            "{e}"
+        );
+        assert_eq!(
+            super::settle_check_dir(&dir, Ok("hit".into())).unwrap(),
+            "hit"
+        );
+        assert!(!dir.exists());
+    }
 
     /// spec 004 FR6: new failures that pass a rerun alone at the same commit are flaky, not
     /// bisected; ones that fail it again are bisected (positive control).
