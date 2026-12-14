@@ -6,13 +6,16 @@
 use std::path::Path;
 use std::process::Command;
 
-pub const USAGE: &str = "  post-merge [--mathlib-hours H] [--no-bisect]
+pub const USAGE: &str = "  post-merge [--mathlib-hours H] [--no-bisect] [--no-perf]
       One post-merge cycle on origin/main (spec 004 FR6, DEC-6), in this tree: fetches, checks out
       main, builds the toolchain (incremental), runs every lean-tests item (`oracle lean-tests
       --landing-gate --full-corpus`: the standing declines only, the selftests, startup). Failures
       the last green commit passed are bisected over the commits between them (each candidate
       rebuilt, only the failing tests rerun) and the first failing commit is printed. Every H
-      hours (default 4) it also runs mathlib-modules --strict. Exits 1 on new failures. State in
+      hours (default 4) it also runs mathlib-modules --strict. Each cycle measures lean-bench's
+      PERF_ITEMS (instructions:u and peak RSS) against the previous cycle and bisects an item over
+      +5% instructions or +10% peak RSS (`--no-perf` skips it). Exits 1 on new failures or
+      regressions. State in
       ~/.cache/slean/post-merge.json; a cycle on an unchanged main does nothing.
 ";
 
@@ -22,6 +25,9 @@ struct State {
     last_green: Option<String>,
     failing: Vec<String>,
     last_mathlib_unix: u64,
+    /// spec 004 FR6: the performance check's baseline (none before its first cycle).
+    #[serde(default)]
+    perf_base: Option<PerfBase>,
 }
 
 fn state_path() -> std::path::PathBuf {
@@ -296,6 +302,21 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         Ok(line) => println!("{line}"),
         Err(e) => println!("post-merge: {head}: {e}"),
     }
+    let perf = if args.iter().any(|a| a == "--no-perf") {
+        Ok(String::new())
+    } else {
+        perf_check(
+            &root,
+            &mut state,
+            &head,
+            !args.iter().any(|a| a == "--no-bisect"),
+        )
+    };
+    match &perf {
+        Ok(line) if !line.is_empty() => println!("{line}"),
+        Ok(_) => {}
+        Err(e) => println!("{e}"),
+    }
     if now.saturating_sub(state.last_mathlib_unix) >= hours * 3600 {
         let t = std::time::Instant::now();
         let mm = xtask(
@@ -326,6 +347,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         ));
     }
     image?;
+    perf?;
     proof_cache.unwrap_or(Ok(String::new())).map(|_| ())
 }
 
@@ -476,6 +498,236 @@ pub fn proof_cache_verdict(cold: &str, warm: &str) -> Result<String, String> {
     Ok(line)
 }
 
+/// spec 004 FR6: the lean-bench items of post-merge's performance check, measured in elab mode
+/// (about two minutes in all): one per kind of work (tactics, the SAT path, the compiler and a
+/// compiled program, deriving and structural recursion, a parallel Lake build, Mathlib's import and
+/// tactics), so a regression in instructions or memory shows the cycle it lands.
+pub const PERF_ITEMS: &[&str] = &[
+    "core/simp",
+    "core/grind",
+    "core/omega",
+    "core/bv-decide",
+    "core/interpreter",
+    "core/compiled",
+    "core/deriving",
+    "core/structural",
+    "core/lake-parallel",
+    "mathlib/startup",
+    "mathlib/tactics",
+];
+
+/// The allowed growth of an item's instructions (`instructions:u`, all threads) over the
+/// baseline, in percent: instruction counts don't depend on the box's load.
+pub const PERF_INSTRUCTIONS_PERCENT: f64 = 5.0;
+
+/// The allowed growth of an item's peak memory (max RSS) over the baseline, in percent.
+pub const PERF_RSS_PERCENT: f64 = 10.0;
+
+/// An item's measure: instructions and peak RSS (KiB).
+pub type PerfMeasure = std::collections::BTreeMap<String, (u64, u64)>;
+
+/// The baseline the performance check compares with: the last measured cycle's commit and
+/// measures (each cycle's measures become the next one's baseline, so a regression is reported
+/// the cycle it lands, once).
+#[derive(Default, Clone, serde::Serialize, serde::Deserialize)]
+struct PerfBase {
+    commit: String,
+    items: PerfMeasure,
+}
+
+/// The items of `now` over their allowance against `base`, one line each.
+pub fn perf_regressions(base: &PerfMeasure, now: &PerfMeasure) -> Vec<String> {
+    let mut out = vec![];
+    for (id, &(i1, r1)) in now {
+        let Some(&(i0, r0)) = base.get(id) else {
+            continue;
+        };
+        let pct = |a: u64, b: u64| (b as f64 / a.max(1) as f64 - 1.0) * 100.0;
+        if i0 > 0 && i1 > 0 && pct(i0, i1) > PERF_INSTRUCTIONS_PERCENT {
+            out.push(format!(
+                "{id}: instructions {:.2} G -> {:.2} G (+{:.1}%, over +{PERF_INSTRUCTIONS_PERCENT}%)",
+                i0 as f64 / 1e9,
+                i1 as f64 / 1e9,
+                pct(i0, i1)
+            ));
+        }
+        if r0 > 0 && r1 > 0 && pct(r0, r1) > PERF_RSS_PERCENT {
+            out.push(format!(
+                "{id}: peak RSS {} MiB -> {} MiB (+{:.1}%, over +{PERF_RSS_PERCENT}%)",
+                r0 / 1024,
+                r1 / 1024,
+                pct(r0, r1)
+            ));
+        }
+    }
+    out
+}
+
+/// The ids named in [`perf_regressions`]' lines.
+fn regressed_ids(lines: &[String]) -> Vec<String> {
+    let mut ids: Vec<String> = lines
+        .iter()
+        .filter_map(|l| l.split(':').next().map(String::from))
+        .collect();
+    ids.dedup();
+    ids
+}
+
+/// The best (smallest) of two measures of each item, as `xtask perf` keeps a side's best round.
+pub fn perf_best(a: &PerfMeasure, b: &PerfMeasure) -> PerfMeasure {
+    let mut out = a.clone();
+    for (id, &(i, r)) in b {
+        out.entry(id.clone())
+            .and_modify(|m| {
+                if i > 0 {
+                    m.0 = if m.0 == 0 { i } else { m.0.min(i) };
+                }
+                if r > 0 {
+                    m.1 = if m.1 == 0 { r } else { m.1.min(r) };
+                }
+            })
+            .or_insert((i, r));
+    }
+    out
+}
+
+/// Measures `items` (lean-bench ids) with the tree's toolchain: `xtask perf`, slean only, one
+/// round, elab mode.
+fn perf_measure(root: &Path, items: &[String]) -> Result<PerfMeasure, String> {
+    let out = state_path().with_file_name("post-merge-perf.json");
+    let _ = std::fs::remove_file(&out);
+    let slean = root.join("target/slean-toolchain/bin/lean");
+    let (slean, out_s) = (
+        slean.to_string_lossy().to_string(),
+        out.to_string_lossy().to_string(),
+    );
+    let mut args = vec![
+        "perf",
+        "--corpus",
+        "lean-bench",
+        "--slean",
+        &slean,
+        "--slean-only",
+        "--runs",
+        "1",
+        "--busy-ok",
+        "--no-write",
+        "--no-port-progress",
+        "--mode",
+        "elab",
+        "--out",
+        &out_s,
+    ];
+    for id in items {
+        args.push("--filter");
+        args.push(id);
+    }
+    if !xtask(root, &args)? {
+        return Err("post-merge: perf check: `xtask perf` failed".into());
+    }
+    let text = std::fs::read_to_string(&out).map_err(|e| format!("{}: {e}", out.display()))?;
+    Ok(perf_measure_of(&text))
+}
+
+/// spec 004 FR6: the performance check. [`PERF_ITEMS`] measured with the cycle's toolchain against
+/// the baseline (the previous cycle's measures); an item over its allowance is measured again and
+/// the best of the two counts, and what is still over is reported and bisected (each step builds
+/// the commit and measures the regressed items), then the measures become the next baseline. The
+/// first cycle only records the baseline.
+fn perf_check(root: &Path, state: &mut State, head: &str, bisect: bool) -> Result<String, String> {
+    let all: Vec<String> = PERF_ITEMS.iter().map(|s| s.to_string()).collect();
+    let mut now = perf_measure(root, &all)?;
+    let Some(base) = state.perf_base.clone() else {
+        state.perf_base = Some(PerfBase {
+            commit: head.to_string(),
+            items: now.clone(),
+        });
+        return Ok(format!(
+            "post-merge: {head}: perf baseline recorded ({} items)",
+            now.len()
+        ));
+    };
+    let mut regs = perf_regressions(&base.items, &now);
+    if !regs.is_empty() {
+        let again = perf_measure(root, &regressed_ids(&regs))?;
+        now = perf_best(&now, &again);
+        regs = perf_regressions(&base.items, &now);
+    }
+    state.perf_base = Some(PerfBase {
+        commit: head.to_string(),
+        items: now.clone(),
+    });
+    if regs.is_empty() {
+        return Ok(format!(
+            "post-merge: {head}: perf check: {} items within +{PERF_INSTRUCTIONS_PERCENT}% instructions and +{PERF_RSS_PERCENT}% peak RSS of {}",
+            now.len(),
+            base.commit
+        ));
+    }
+    let mut msg = format!(
+        "post-merge: {head}: perf regression against {}:\n  {}",
+        base.commit,
+        regs.join("\n  ")
+    );
+    if bisect {
+        let list = git(
+            root,
+            &[
+                "rev-list",
+                "--reverse",
+                "--first-parent",
+                &format!("{}..{head}", base.commit),
+            ],
+        )?;
+        let commits: Vec<String> = list.lines().map(String::from).collect();
+        let ids = regressed_ids(&regs);
+        let culprit = if commits.len() > 1 {
+            let i = first_bad(commits.len(), |i| {
+                let c = &commits[i];
+                if !build(root, c)? {
+                    return Ok(true);
+                }
+                let mut m = perf_measure(root, &ids)?;
+                if !perf_regressions(&base.items, &m).is_empty() {
+                    m = perf_best(&m, &perf_measure(root, &ids)?);
+                }
+                let bad = !perf_regressions(&base.items, &m).is_empty();
+                println!(
+                    "post-merge: perf bisect {c}: {}",
+                    if bad { "bad" } else { "good" }
+                );
+                Ok(bad)
+            })?;
+            let _ = build(root, head);
+            Some(commits[i].clone())
+        } else {
+            commits.first().cloned()
+        };
+        if let Some(c) = culprit {
+            let subject = git(root, &["log", "-1", "--format=%h %an: %s", &c]).unwrap_or_default();
+            msg.push_str(&format!("\npost-merge: PERF CULPRIT {subject}"));
+        }
+    }
+    Err(msg)
+}
+
+/// The measures in an `xtask perf` report (`items[].slean.instructions`, `.max_rss_kb`).
+pub fn perf_measure_of(report: &str) -> PerfMeasure {
+    let v: serde_json::Value = serde_json::from_str(report).unwrap_or_default();
+    let mut out = PerfMeasure::new();
+    for it in v["items"].as_array().into_iter().flatten() {
+        let (Some(id), Some(s)) = (it["id"].as_str(), it.get("slean")) else {
+            continue;
+        };
+        let i = s["instructions"].as_u64().unwrap_or(0);
+        let r = s["max_rss_kb"].as_u64().unwrap_or(0);
+        if i > 0 || r > 0 {
+            out.insert(id.to_string(), (i, r));
+        }
+    }
+    out
+}
+
 /// Whether an image log (`SLEAN_IMAGE_LOG`: `<event> <key> <pid>` lines) records a hit.
 pub fn image_hit(log: &str) -> bool {
     log.lines().any(|l| l.split(' ').next() == Some("hit"))
@@ -623,6 +875,52 @@ fn image_settled(images: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 004 FR6: an item over +5% instructions or +10% peak RSS against the baseline is a
+    /// regression, named with both counts; within the allowance, a missing measure, or an item
+    /// the baseline lacks is not (positive controls).
+    #[test]
+    fn perf_regressions_need_five_percent_instructions_or_ten_percent_rss() {
+        let m = |v: &[(&str, u64, u64)]| -> super::PerfMeasure {
+            v.iter()
+                .map(|&(id, i, r)| (id.to_string(), (i, r)))
+                .collect()
+        };
+        let base = m(&[("a", 1000, 1000), ("b", 1000, 1000), ("c", 1000, 0)]);
+        let now = m(&[
+            ("a", 1060, 1000),
+            ("b", 1040, 1110),
+            ("c", 1000, 5000),
+            ("new", 9, 9),
+        ]);
+        let r = super::perf_regressions(&base, &now);
+        assert_eq!(r.len(), 2, "{r:?}");
+        assert!(
+            r[0].starts_with("a: instructions") && r[0].contains("+6.0%"),
+            "{r:?}"
+        );
+        assert!(
+            r[1].starts_with("b: peak RSS") && r[1].contains("+11.0%"),
+            "{r:?}"
+        );
+        assert_eq!(super::regressed_ids(&r), ["a", "b"]);
+        assert!(super::perf_regressions(&base, &m(&[("a", 1049, 1099)])).is_empty());
+        // The best of two measures is kept per count.
+        let best = super::perf_best(&m(&[("a", 1060, 900)]), &m(&[("a", 1001, 950)]));
+        assert_eq!(best["a"], (1001, 900));
+    }
+
+    /// spec 004 FR6: the measures are read from `xtask perf`'s report (`items[].slean`); an item
+    /// slean wasn't measured on is left out.
+    #[test]
+    fn perf_measures_are_read_from_the_report() {
+        let report = r#"{"items":[
+            {"id":"core/simp","mode":"elab","slean":{"instructions":70830000000,"wall_s":9.7,"user_s":9.0,"sys_s":0.5,"max_rss_kb":659456,"major_faults":0}},
+            {"id":"mathlib/kernel-grh","mode":"elab","slean":null}]}"#;
+        let m = super::perf_measure_of(report);
+        assert_eq!(m.len(), 1);
+        assert_eq!(m["core/simp"], (70_830_000_000, 659_456));
+    }
 
     /// spec 004 FR6: with `stored` events, every theorem the cold pass stored must hit when warm,
     /// per name and as often (positive control: all stored theorems hitting, plus a theorem stored
