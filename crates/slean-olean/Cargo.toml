@@ -12,7 +12,6 @@ slean-ndjson = { path = "../slean-ndjson" }
 libc = { workspace = true }
 memmap2 = { workspace = true }
 rustc-hash = { workspace = true }
-sha2 = { workspace = true }
 blake3 = { workspace = true }
 hashbrown = { workspace = true }
 rayon = { workspace = true }

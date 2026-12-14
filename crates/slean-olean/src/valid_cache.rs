@@ -14,7 +14,7 @@
 //! process appends the identities it validates to and, once the log passes [`LOG_MAX`], a sorted
 //! index it is merged into (`<record>.idx`, at most [`INDEX_MAX`] identities: the oldest merges'
 //! go first), which a process reads once and searches without building a table. Each entry is
-//! sealed with HMAC-SHA256 under a key only the user can read
+//! sealed with keyed BLAKE3 (a MAC) under a key only the user can read
 //! (`$XDG_CONFIG_HOME/slean/olean-validated.key` or `~/.config/slean/…`, mode 0600, outside the
 //! cache directory): whoever can write the cache directory cannot vouch for a file. An entry is
 //! checked when its identity is looked up. `SLEAN_OLEAN_VALIDATED=<path>` names another record,
@@ -22,7 +22,6 @@
 
 use crate::archive::FileId;
 use rustc_hash::FxHashMap;
-use sha2::{Digest, Sha256};
 use std::io::{Read, Write};
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
@@ -57,10 +56,12 @@ const LOG_MAX: u64 = 1 << 20;
 const INDEX_MAX: usize = 1 << 19;
 /// Bumped when validation changes what it checks: a record of an older version is not read.
 /// Version 2: entries are found by the identity without its change time, and carry the digest of
-/// the file's bytes (see [`known_bytes`]).
-const VERSION: u32 = 2;
-/// The version a snapshot's seal is made under (unchanged by the record's).
-const SNAPSHOT_VERSION: u32 = 1;
+/// the file's bytes (see [`known_bytes`]). Version 3: entries are sealed with keyed BLAKE3
+/// instead of HMAC-SHA256.
+const VERSION: u32 = 3;
+/// The version a snapshot's seal is made under (unchanged by the record's). Version 2: keyed
+/// BLAKE3 instead of HMAC-SHA256.
+const SNAPSHOT_VERSION: u32 = 2;
 /// A snapshot's seal file: its identity's words, then their seal.
 const SNAPSHOT_ENTRY: usize = 8 * 8 + 32;
 /// The digest of an entry recorded without one (a file the compactor wrote, a whole archive): a
@@ -109,54 +110,40 @@ fn bytes_of(w: &Words) -> [u8; 64] {
     b
 }
 
-/// HMAC-SHA256 (RFC 2104) under a key, its padded key blocks hashed once: a seal then costs three
-/// SHA-256 blocks rather than five (start-up looks up every imported region's identity).
+/// The seals' key: BLAKE3 in its keyed mode (a MAC by design) over the record's version, the
+/// identity and the digest. A seal is two BLAKE3 compressions (its 100 bytes of message), where
+/// HMAC-SHA256 with precomputed pad states took three SHA-256 blocks (start-up looks up every
+/// imported region's identity).
 #[derive(Clone)]
 struct Keyed {
-    inner: Sha256,
-    outer: Sha256,
+    key: [u8; 32],
 }
 
 impl Keyed {
     fn new(key: &[u8; 32]) -> Keyed {
-        let mut ipad = [0x36u8; 64];
-        let mut opad = [0x5cu8; 64];
-        for (i, k) in key.iter().enumerate() {
-            ipad[i] ^= k;
-            opad[i] ^= k;
-        }
-        Keyed {
-            inner: Sha256::new().chain_update(ipad),
-            outer: Sha256::new().chain_update(opad),
-        }
+        Keyed { key: *key }
     }
 
     /// The seal of an entry: the identity and the digest of the file's bytes, with the record's
     /// version.
     fn seal(&self, w: &Words, digest: &[u8; 32]) -> [u8; 32] {
-        let inner = self
-            .inner
-            .clone()
-            .chain_update(VERSION.to_le_bytes())
-            .chain_update(bytes_of(w))
-            .chain_update(digest)
-            .finalize();
-        self.outer.clone().chain_update(inner).finalize().into()
+        let mut m = [0u8; 4 + 64 + 32];
+        m[..4].copy_from_slice(&VERSION.to_le_bytes());
+        m[4..68].copy_from_slice(&bytes_of(w));
+        m[68..].copy_from_slice(digest);
+        *blake3::keyed_hash(&self.key, &m).as_bytes()
     }
 
     /// The seal of a snapshot's identity ([`seal_snapshot`]).
     fn seal_identity(&self, w: &Words) -> [u8; 32] {
-        let inner = self
-            .inner
-            .clone()
-            .chain_update(SNAPSHOT_VERSION.to_le_bytes())
-            .chain_update(bytes_of(w))
-            .finalize();
-        self.outer.clone().chain_update(inner).finalize().into()
+        let mut m = [0u8; 4 + 64];
+        m[..4].copy_from_slice(&SNAPSHOT_VERSION.to_le_bytes());
+        m[4..].copy_from_slice(&bytes_of(w));
+        *blake3::keyed_hash(&self.key, &m).as_bytes()
     }
 }
 
-/// HMAC-SHA256 (RFC 2104) of an entry (the identity and the digest), with the record's version,
+/// The keyed BLAKE3 seal of an entry (the identity and the digest), with the record's version,
 /// under `key`.
 #[cfg(test)]
 fn seal(key: &[u8; 32], w: &Words, digest: &[u8; 32]) -> [u8; 32] {
@@ -260,7 +247,7 @@ fn key_path() -> Option<PathBuf> {
 struct Record {
     path: Option<PathBuf>,
     key: Option<[u8; 32]>,
-    /// The key's HMAC states.
+    /// The key, for the seals.
     keyed: Option<Keyed>,
     /// Entries read from the log, by identity without change time (the last of each), their seals
     /// not yet checked.
@@ -712,7 +699,7 @@ fn seal_path(path: &str) -> String {
 
 /// spec 017 FR22: seals the version-3 region file this process just wrote at `path` (Lean's
 /// `--incr-save` snapshots hold closures): `<path>.seal` gets its identity and that identity's
-/// HMAC seal, so that [`snapshot_sealed`] lets this user's own unchanged snapshot be read with its
+/// keyed seal, so that [`snapshot_sealed`] lets this user's own unchanged snapshot be read with its
 /// closures. Best effort: without a key, the snapshot is refused when read.
 pub fn seal_snapshot(path: &str) {
     let (Some(id), Some(key)) = (
@@ -847,42 +834,34 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
-    /// spec 017 FR22: a seal from the key's precomputed HMAC states is the HMAC-SHA256 of the
-    /// identity (RFC 2104: SHA-256 of the outer padded key and the SHA-256 of the inner padded key
-    /// and the message), so records sealed before stay valid; the states are reused across seals.
+    /// spec 017 FR22: a seal is the keyed BLAKE3 hash, under the key, of the version, the identity
+    /// and the digest (a snapshot's: of the snapshot version and the identity), computed here
+    /// independently; the key is reused across seals.
     #[test]
-    fn keyed_seals_are_hmac_sha256() {
+    fn keyed_seals_are_blake3_keyed_hashes() {
         let key: [u8; 32] = std::array::from_fn(|i| (i * 7 + 3) as u8);
         let keyed = Keyed::new(&key);
         let d = [7u8; 32];
-        let hmac = |msg: &[&[u8]]| -> [u8; 32] {
-            let mut ipad = [0x36u8; 64];
-            let mut opad = [0x5cu8; 64];
-            for (i, k) in key.iter().enumerate() {
-                ipad[i] ^= k;
-                opad[i] ^= k;
-            }
-            let mut inner = ipad.to_vec();
+        let mac = |msg: &[&[u8]]| -> [u8; 32] {
+            let mut h = blake3::Hasher::new_keyed(&key);
             for m in msg {
-                inner.extend_from_slice(m);
+                h.update(m);
             }
-            let mut outer = opad.to_vec();
-            outer.extend_from_slice(&Sha256::digest(&inner));
-            Sha256::digest(&outer).into()
+            *h.finalize().as_bytes()
         };
         for w in [words(&id(), Policy::DATA), words(&id(), Policy::IMAGE)] {
-            let expected = hmac(&[&VERSION.to_le_bytes(), &bytes_of(&w), &d]);
+            let expected = mac(&[&VERSION.to_le_bytes(), &bytes_of(&w), &d]);
             assert_eq!(keyed.seal(&w, &d), expected);
-            assert_eq!(keyed.seal(&w, &d), expected, "the states are not consumed");
+            assert_eq!(keyed.seal(&w, &d), expected, "the key is not consumed");
             assert_eq!(seal(&key, &w, &d), expected);
             // A snapshot's seal: its identity alone, under the snapshot version.
-            let snapshot = hmac(&[&SNAPSHOT_VERSION.to_le_bytes(), &bytes_of(&w)]);
+            let snapshot = mac(&[&SNAPSHOT_VERSION.to_le_bytes(), &bytes_of(&w)]);
             assert_eq!(keyed.seal_identity(&w), snapshot);
         }
     }
 
     /// spec 017 FR22: a seal depends on the key and on every field of the identity (the change
-    /// time included), and is the RFC 4231 HMAC-SHA256 construction.
+    /// time included).
     #[test]
     fn seals_depend_on_the_key_and_every_field() {
         let k1 = [1u8; 32];

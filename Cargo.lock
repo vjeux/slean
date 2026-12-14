@@ -1757,7 +1757,6 @@ dependencies = [
  "rayon",
  "rustc-hash",
  "serde_json",
- "sha2",
  "slean-ndjson",
  "slean-term",
 ]
