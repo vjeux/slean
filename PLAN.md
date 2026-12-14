@@ -143,6 +143,14 @@ Every stage below runs in parallel across disjoint crates except where a depende
   5. Lake `preferReleaseBuild` / `precompileModules` (`IR`, `perf-daemon`): never `dlopen` prebuilt `.so`/`.dylib` from downloaded archives; run `.ir` through our compiler/JIT and keep `dlopen` strictly for explicit CLI `--plugin`/`--load-dynlib` or locally compiled sources.
   6. `.ir` `@[extern]` (`perf-jit`): allowlist runtime/`Init`/`Std` symbols or gate untrusted FFI `dlsym`.
 
+### Zero C — Init and Std in Rust (vjeux, Dec 14 2026; spec 002 FR29, DEC-14)
+vjeux, Dec 14 12:42 PT: "nonono, don't do the pragmatic one, build the full zero-C compiler. This is the whole point of the project." Lead: elaborator core.
+1. **slean-init skeleton** (elaborator core): the crate, one module and one `ports.txt` section per lane; `xtask stdlib` swaps Init and Std modules like Lean's (their originals kept while forwarders reach them).
+2. **Port the Init and Std code Rust calls** (about 650 functions, 64 modules, as lean-calls items), in parallel, each lane in its own module: `system` (runtime: `Init.System.*`, `Std.Internal.*`, `Std.Sync.*`, `Std.Time.*`, and slean-rt's callbacks), `core_data` (frontend: `Init.Prelude`, `Init.Core`, `Init.Meta.*`, containers, strings, formatting, `Std.Data.*`), `arith` (perf-kernel: `Nat`, `Int`, `Fin`, `UInt*`, `SInt*`, `BitVec`, `Rat`, `Float`), `tactics` (tactics: `Init.Tactics`, `Init.Omega.*`, `Init.Grind.*`, simprocs, `Std.Tactic.Do.*`), `sat` (perf-sat: `Std.Sat.*`, `Std.Tactic.BVDecide.*`); callers switched with `direct-calls --write` in the same batch.
+3. **Startup in Rust** (elaborator core): the registrations of Init's and Std's `builtin_*` attributes, then `initialize_Init` and `initialize_Std`.
+4. **No Lean C in the link**: `cargo build --release -p slean-cli` with no `libInit.a`, `libStd.a`, `SLEAN_LINK_ARGS` or stock toolchain; the IR interpreter and JIT run what no port defines; lean-bench measured before and after.
+5. **Init and Std elaborated by slean**: their sources fetched by Lean version (a pinned release tarball, cached under the user's cache directory, never checked in) and compiled by slean itself; CaDiCaL built from source with no stock archive.
+
 ### Phase 5 — Ecosystem, platforms, AI-for-math & Lean v4.37.0
 - **`linux_aarch64` packaging + macOS single-range `mmap` reservation** (`perf-db`, spec 035); Windows if requested.
 - **AI-for-math prover benchmarks** (`perf-snapshot`, `perf-corpus-lake`): `slean repl` + `verify-batch` on Goedel-Prover, Kimina, Pantograph, LeanDojo, MiniF2F, PutnamBench, OpenAI math (`EffectiveABC`), `grh-lean`.

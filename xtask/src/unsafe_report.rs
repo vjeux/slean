@@ -362,6 +362,8 @@ pub(crate) const PENDING_BUDGETS: &[(&str, usize)] = &[];
 pub(crate) const FORBID: &[&str] = &[
     // The shared hash functions (Lean's mixHash and String.hash, FNV-1a): a leaf crate.
     "slean-hash",
+    // Init and Std in Rust (spec 002 FR29): ported code, on lean-types.
+    "slean-init",
     // perf-db: the CDN fetcher and the bootstrapper (spec 037).
     "slean-cdn",
     "slean-install",
