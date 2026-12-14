@@ -678,8 +678,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             return mask;
         };
         let value = match d {
-            ConstantInfo::Defn(x) if self.nat_op(c).is_none() => Some(x.value),
-            // A theorem value left out of the store: every argument may matter.
+            // A value left out (of the store, or by a loader): every argument may matter.
+            ConstantInfo::Defn(x) if x.value != ExprId::NONE && self.nat_op(c).is_none() => {
+                Some(x.value)
+            }
             ConstantInfo::Thm(x) if x.value != ExprId::NONE => Some(x.value),
             _ => None,
         };

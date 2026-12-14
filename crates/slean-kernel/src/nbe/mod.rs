@@ -1104,6 +1104,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             return Ok(e);
         }
         let Some(src) = self.theorem_values.clone() else {
+            // A theorem a loader returned without its value.
+            if L::LOADS && self.loading.is_some() {
+                return self.load_value(name);
+            }
             return decline("the value of a theorem is not available");
         };
         if !OVERLAY {
@@ -1115,6 +1119,42 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let e = match src.0.value(name, &mut self.st) {
             Ok(e) => e,
             Err(m) => return decline(format!("the value of a theorem could not be loaded: {m}")),
+        };
+        if self.st.expr(e).loose_bvar_range() == u32::MAX {
+            return decline(crate::TOO_DEEP);
+        }
+        self.loaded.insert(name, e);
+        Ok(e)
+    }
+
+    /// The value `v` of the definition, theorem or opaque constant `name`, or, when its loader
+    /// left it out (`ExprId::NONE`, [`crate::EnvLoader::value`]), its value loaded into the
+    /// overlay (once a session). A theorem's goes through [`Vk::theorem_value`].
+    pub(crate) fn def_value(&mut self, name: NameId, v: ExprId) -> R<ExprId> {
+        if v != ExprId::NONE {
+            return Ok(v);
+        }
+        if let Some(&e) = self.loaded.get(&name) {
+            return Ok(e);
+        }
+        self.load_value(name)
+    }
+
+    /// [`Vk::def_value`] of a value not loaded yet.
+    #[cold]
+    #[inline(never)]
+    fn load_value(&mut self, name: NameId) -> R<ExprId> {
+        let Some(loading) = self.loading.filter(|_| L::LOADS) else {
+            return decline("the value of a definition is not available");
+        };
+        let e = match loading.loader().value(name, &mut self.st) {
+            Ok(e) => e,
+            Err(m) => {
+                return decline(format!(
+                    "the value of '{}' could not be loaded: {m}",
+                    self.name_str(name)
+                ));
+            }
         };
         if self.st.expr(e).loose_bvar_range() == u32::MAX {
             return decline(crate::TOO_DEEP);

@@ -333,11 +333,50 @@ impl<'a> Checker<'a> {
             return Ok(e);
         }
         let Some(src) = self.theorem_values.clone() else {
+            // A theorem a loader returned without its value.
+            if self.loader.is_some() {
+                return self.load_value(name);
+            }
             return decline("the value of a theorem is not available");
         };
         let e = match src.0.value(name, &mut self.st) {
             Ok(e) => e,
             Err(m) => return decline(format!("the value of a theorem could not be loaded: {m}")),
+        };
+        if self.st.expr(e).loose_bvar_range() == u32::MAX {
+            return decline(crate::TOO_DEEP);
+        }
+        self.loaded.insert(name, e);
+        Ok(e)
+    }
+
+    /// The value `v` of the definition, theorem or opaque constant `name`, or, when its loader
+    /// left it out (`ExprId::NONE`, [`crate::EnvLoader::value`]), its value loaded into the
+    /// overlay (once a session).
+    pub(crate) fn def_value(&mut self, name: NameId, v: ExprId) -> R<ExprId> {
+        if v != ExprId::NONE {
+            return Ok(v);
+        }
+        if let Some(&e) = self.loaded.get(&name) {
+            return Ok(e);
+        }
+        self.load_value(name)
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn load_value(&mut self, name: NameId) -> R<ExprId> {
+        let Some(loader) = self.loader else {
+            return decline("the value of a definition is not available");
+        };
+        let e = match loader.load_value(name, &mut self.st) {
+            Ok(e) => e,
+            Err(m) => {
+                return decline(format!(
+                    "the value of '{}' could not be loaded: {m}",
+                    self.st.name_to_string(name)
+                ));
+            }
         };
         if self.st.expr(e).loose_bvar_range() == u32::MAX {
             return decline(crate::TOO_DEEP);
@@ -1769,7 +1808,14 @@ impl<'a> Checker<'a> {
                     return None;
                 }
             },
-            _ => d.value().expect("delta constants have values"),
+            // So is a value its loader left out that cannot be loaded.
+            _ => match self.def_value(d.name(), d.value().expect("delta constants have values")) {
+                Ok(v) => v,
+                Err(_) => {
+                    self.value_missing = true;
+                    return None;
+                }
+            },
         };
         let ls: Vec<LevelId> = self.st.levels(us).to_vec();
         if ls.is_empty() {

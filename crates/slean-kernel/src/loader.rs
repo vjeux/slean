@@ -6,7 +6,7 @@
 use std::cell::{Cell, OnceCell};
 
 use slean_term::decl::ConstantInfo;
-use slean_term::{Local, NameId};
+use slean_term::{ExprId, Local, NameId};
 
 /// Where the constants an environment does not hold come from.
 pub trait EnvLoader {
@@ -18,6 +18,15 @@ pub trait EnvLoader {
     /// cleared with its session): `Ok(None)` when there is no such constant, `Err` when it
     /// cannot be loaded (the check then declines).
     fn load(&self, name: NameId, local: &mut Local<'_>) -> Result<Option<ConstantInfo>, String>;
+
+    /// The value of the definition, theorem or opaque constant `name` that [`EnvLoader::load`]
+    /// returned without one (`ExprId::NONE`), interned into `local`: asked the first time a
+    /// check in a session unfolds it (a check that only needs a constant's type never asks).
+    /// `Err` when it cannot be loaded: the check then declines.
+    fn value(&self, name: NameId, local: &mut Local<'_>) -> Result<ExprId, String> {
+        let _ = (name, local);
+        Err("the loader keeps no values apart".into())
+    }
 }
 
 /// Loads nothing: the environment holds every constant (`slean check`, the arena,
@@ -115,6 +124,8 @@ pub(crate) trait DynLoading {
         name: NameId,
         local: &mut Local<'_>,
     ) -> Result<Option<ConstantInfo>, String>;
+    /// [`EnvLoader::value`].
+    fn load_value(&self, name: NameId, local: &mut Local<'_>) -> Result<ExprId, String>;
 }
 
 impl<L: EnvLoader> DynLoading for Loading<L> {
@@ -124,6 +135,10 @@ impl<L: EnvLoader> DynLoading for Loading<L> {
         local: &mut Local<'_>,
     ) -> Result<Option<ConstantInfo>, String> {
         self.loader.load(name, local)
+    }
+
+    fn load_value(&self, name: NameId, local: &mut Local<'_>) -> Result<ExprId, String> {
+        self.loader.value(name, local)
     }
 }
 

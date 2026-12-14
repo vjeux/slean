@@ -19,12 +19,15 @@ const AND_NO_WHNF: &str = include_str!("data/eta-struct-major-and-no-whnf.ndjson
 
 /// Serves the constants of `env`, their terms copied into the worker's overlay (as the kernel
 /// on `addDecl` decodes Lean's), and records the names it was asked for. `refuse` has no
-/// constant; loading `fail` fails.
+/// constant; loading `fail` fails. With `lazy`, definitions, theorems and opaque constants come
+/// without their values, which it serves when asked (recording the names in `values`).
 struct Copying<'e> {
     env: &'e Env,
     asked: RefCell<Vec<NameId>>,
     refuse: Option<NameId>,
     fail: Option<NameId>,
+    lazy: bool,
+    values: RefCell<Vec<NameId>>,
 }
 
 /// A copy of `e` in the overlay `l` (its leaves shared with the store).
@@ -105,7 +108,25 @@ impl EnvLoader for Copying<'_> {
                 }
             }
         }
+        if self.lazy {
+            match &mut c {
+                ConstantInfo::Defn(v) => v.value = ExprId::NONE,
+                ConstantInfo::Thm(v) => v.value = ExprId::NONE,
+                ConstantInfo::Opaque(v) => v.value = ExprId::NONE,
+                _ => {}
+            }
+        }
         Ok(Some(c))
+    }
+
+    fn value(&self, name: NameId, local: &mut Local<'_>) -> Result<ExprId, String> {
+        self.values.borrow_mut().push(name);
+        let v = self
+            .env
+            .get(name)
+            .and_then(|e| e.info.value())
+            .ok_or("no value")?;
+        Ok(copy(local, v, &mut HashMap::new()))
     }
 }
 
@@ -120,7 +141,8 @@ fn verdicts(
     refuse: Option<&'static str>,
     fail: Option<&'static str>,
     blocks: bool,
-) -> Vec<(Verdict, Verdict, Vec<NameId>)> {
+    lazy: bool,
+) -> Vec<(Verdict, Verdict, Vec<NameId>, Vec<NameId>)> {
     std::thread::Builder::new()
         .stack_size(64 << 20)
         .spawn(move || {
@@ -161,6 +183,8 @@ fn verdicts(
                     asked: RefCell::new(Vec::new()),
                     refuse,
                     fail,
+                    lazy,
+                    values: RefCell::new(Vec::new()),
                 });
                 let mut w = Worker::<true, false, Copying>::with_loader(
                     &ex.store,
@@ -171,7 +195,8 @@ fn verdicts(
                 w.set_stack_room(64 << 20);
                 let got = w.check(&ex.decls, k).map_err(|e| (e.failure, e.msg));
                 let asked = loading.loader().asked.borrow().clone();
-                out.push((want, got, asked));
+                let values = loading.loader().values.borrow().clone();
+                out.push((want, got, asked, values));
             }
             out
         })
@@ -188,9 +213,9 @@ fn verdicts(
 #[test]
 fn a_loader_serves_the_constants_the_environment_lacks() {
     for text in [AND, AND_NO_WHNF] {
-        let vs = verdicts(text, None, None, true);
-        assert!(vs.iter().any(|(_, _, asked)| asked.len() > 4));
-        for (want, got, asked) in vs {
+        let vs = verdicts(text, None, None, true, false);
+        assert!(vs.iter().any(|(_, _, asked, _)| asked.len() > 4));
+        for (want, got, asked, _) in vs {
             assert_eq!(want, Ok(()));
             assert_eq!(got, want);
             let distinct: HashSet<NameId> = asked.iter().copied().collect();
@@ -204,13 +229,13 @@ fn a_loader_serves_the_constants_the_environment_lacks() {
 /// leaves the check without a verdict (a decline).
 #[test]
 fn a_constant_the_loader_lacks_is_unknown_and_one_it_cannot_load_declines() {
-    for (want, got, _) in verdicts(AND, Some("And"), None, false) {
+    for (want, got, _, _) in verdicts(AND, Some("And"), None, false, false) {
         assert_eq!(want, Ok(()));
         let (failure, msg) = got.expect_err("And is unknown");
         assert_eq!(failure, Failure::Reject, "{msg}");
         assert!(msg.contains("unknown constant"), "{msg}");
     }
-    for (want, got, _) in verdicts(AND, None, Some("And"), false) {
+    for (want, got, _, _) in verdicts(AND, None, Some("And"), false, false) {
         assert_eq!(want, Ok(()));
         let (failure, msg) = got.expect_err("And cannot be loaded");
         assert_eq!(failure, Failure::Decline, "{msg}");
@@ -223,9 +248,24 @@ fn a_constant_the_loader_lacks_is_unknown_and_one_it_cannot_load_declines() {
 /// names from the same loader, with the verdict of a full environment.
 #[test]
 fn a_declaration_for_the_reference_port_is_checked_with_a_loader() {
-    let r = std::thread::Builder::new()
+    for lazy in [false, true] {
+        let (want, got, _) = port_check(lazy);
+        assert_eq!(
+            want,
+            Ok(()),
+            "the reference port accepts it with every constant"
+        );
+        assert_eq!(got, want);
+    }
+}
+
+/// The verdicts on `andConst` made unsafe (checked by the reference port): with every constant
+/// in the environment, and with the others from a loader (`lazy` as for [`Copying`]); and the
+/// number of values asked for.
+fn port_check(lazy: bool) -> (Verdict, Verdict, usize) {
+    std::thread::Builder::new()
         .stack_size(64 << 20)
-        .spawn(|| {
+        .spawn(move || {
             let mut ex =
                 slean_ndjson::read_bytes(AND_NO_WHNF.as_bytes(), 1).expect("read the export");
             // `andConst`, which names `And`, made unsafe.
@@ -255,6 +295,8 @@ fn a_declaration_for_the_reference_port_is_checked_with_a_loader() {
                 asked: RefCell::new(Vec::new()),
                 refuse: None,
                 fail: None,
+                lazy,
+                values: RefCell::new(Vec::new()),
             });
             let mut w = Worker::<true, false, Copying>::with_loader(
                 &ex.store,
@@ -264,18 +306,11 @@ fn a_declaration_for_the_reference_port_is_checked_with_a_loader() {
             );
             w.set_stack_room(64 << 20);
             let got = w.check(&ex.decls, k).map_err(|e| (e.failure, e.msg));
-            (want, got)
+            (want, got, loading.loader().values.borrow().len())
         })
         .expect("spawn")
         .join()
-        .expect("the check thread");
-    let (want, got) = r;
-    assert_eq!(
-        want,
-        Ok(()),
-        "the reference port accepts it with every constant"
-    );
-    assert_eq!(got, want);
+        .expect("the check thread")
 }
 
 /// spec 014 FR15: a constant the environment holds brings, from the loader, the constants its
@@ -304,6 +339,8 @@ fn a_held_inductive_brings_its_constructors_from_the_loader() {
                 asked: RefCell::new(Vec::new()),
                 refuse: None,
                 fail: None,
+                lazy: false,
+                values: RefCell::new(Vec::new()),
             });
             let mut tc = slean_kernel::Checker::with_loader(&ex.store, &env, &loading);
             tc.set_stack_room(64 << 20);
@@ -382,6 +419,8 @@ fn decoded_verdict(text: Vec<u8>, hole: Option<&'static str>) -> (Verdict, usize
                 asked: RefCell::new(Vec::new()),
                 refuse: None,
                 fail: None,
+                lazy: false,
+                values: RefCell::new(Vec::new()),
             });
             let mut w = Worker::<true, false, Copying>::with_loader(
                 &ex.store,
@@ -440,4 +479,150 @@ fn a_worker_decodes_again_after_a_declined_declaration() {
     // The evaluation-based checker's copy, the port's (`And.left` with its value), and the
     // evaluation-based checker's again after the session `And.left` ended.
     assert_eq!(calls, 3);
+}
+
+/// spec 014 FR15: a loader may return definitions, theorems and opaque constants without
+/// their values; the worker (and its reference port) asks for a value only when a check
+/// unfolds the constant, once a session, and gives the verdicts of a full environment. A
+/// check that only needs a constant's type never asks for its value.
+#[test]
+fn a_loader_serves_definition_values_when_a_check_unfolds_them() {
+    let (mut loaded_defs, mut asked_values) = (0, 0);
+    for text in [AND, AND_NO_WHNF] {
+        let ex = slean_ndjson::read_bytes(text.as_bytes(), 1).expect("read the export");
+        let full = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
+        let has_value = |n: &NameId| full.get(*n).is_some_and(|e| e.info.value().is_some());
+        for (want, got, asked, values) in verdicts(text, None, None, true, true) {
+            assert_eq!(want, Ok(()));
+            assert_eq!(got, want);
+            let distinct: HashSet<NameId> = values.iter().copied().collect();
+            assert_eq!(distinct.len(), values.len(), "each value asked for once");
+            assert!(
+                values.iter().all(|n| asked.contains(n)),
+                "values of loaded constants"
+            );
+            loaded_defs += asked.iter().filter(|n| has_value(n)).count();
+            asked_values += values.len();
+        }
+    }
+    assert!(asked_values > 0, "some check unfolds a loaded definition");
+    assert!(
+        asked_values < loaded_defs,
+        "some loaded definition is never unfolded ({asked_values} of {loaded_defs})"
+    );
+}
+
+/// spec 014 FR15: a value the loader cannot serve leaves the check without a verdict.
+#[test]
+fn a_value_the_loader_cannot_serve_declines() {
+    let r = std::thread::Builder::new()
+        .stack_size(64 << 20)
+        .spawn(|| {
+            let ex = slean_ndjson::read_bytes(AND_NO_WHNF.as_bytes(), 1).expect("read the export");
+            let full = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
+            let (k, c) = ex
+                .decls
+                .iter()
+                .enumerate()
+                .find_map(|(k, d)| match d {
+                    ExportDecl::Constant(c @ ConstantInfo::Thm(t))
+                        if ex.store.name_to_string(t.cval.name) == "andMajorNoWhnf" =>
+                    {
+                        Some((k, c.clone()))
+                    }
+                    _ => None,
+                })
+                .expect("andMajorNoWhnf");
+            let mut env = Env::new();
+            env.add(c, k as u32);
+            // Values are left out and the loader has none to give.
+            struct NoValues<'e>(Copying<'e>);
+            impl EnvLoader for NoValues<'_> {
+                fn load(
+                    &self,
+                    name: NameId,
+                    local: &mut Local<'_>,
+                ) -> Result<Option<ConstantInfo>, String> {
+                    self.0.load(name, local)
+                }
+            }
+            let loading = Loading::new(NoValues(Copying {
+                env: &full,
+                asked: RefCell::new(Vec::new()),
+                refuse: None,
+                fail: None,
+                lazy: true,
+                values: RefCell::new(Vec::new()),
+            }));
+            let mut w = Worker::<true, false, NoValues>::with_loader(
+                &ex.store,
+                &env,
+                Buffers::new(),
+                &loading,
+            );
+            w.set_stack_room(64 << 20);
+            w.check(&ex.decls, k).map_err(|e| (e.failure, e.msg))
+        })
+        .expect("spawn")
+        .join()
+        .expect("the check thread");
+    let (failure, msg) =
+        r.expect_err("andMajorNoWhnf unfolds definitions whose values are missing");
+    assert_eq!(failure, Failure::Decline, "{msg}");
+}
+
+/// spec 014 FR15: the reference port with a loader that leaves values out asks for a value when
+/// it unfolds the constant (here every constant declaration of both exports, checked by the
+/// port alone), with the verdicts of a full environment.
+#[test]
+fn the_reference_port_loads_values_when_it_unfolds() {
+    let mut asked_values = 0;
+    for text in [AND, AND_NO_WHNF] {
+        let (verdicts, values) = std::thread::Builder::new()
+            .stack_size(64 << 20)
+            .spawn(move || {
+                let ex = slean_ndjson::read_bytes(text.as_bytes(), 1).expect("read the export");
+                let full = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
+                let mut out = Vec::new();
+                let mut values = 0;
+                for (k, d) in ex.decls.iter().enumerate() {
+                    let ExportDecl::Constant(c) = d else {
+                        continue;
+                    };
+                    if matches!(c, ConstantInfo::Quot(_)) {
+                        continue;
+                    }
+                    let mut tc = slean_kernel::Checker::new(&ex.store, &full);
+                    tc.set_stack_room(64 << 20);
+                    let want = slean_kernel::check_decl(&mut tc, &ex.decls, k)
+                        .map_err(|e| (e.failure, e.msg));
+                    let mut env = Env::new();
+                    env.add(c.clone(), k as u32);
+                    let loading = Loading::new(Copying {
+                        env: &full,
+                        asked: RefCell::new(Vec::new()),
+                        refuse: None,
+                        fail: None,
+                        lazy: true,
+                        values: RefCell::new(Vec::new()),
+                    });
+                    let mut tc = slean_kernel::Checker::with_loader(&ex.store, &env, &loading);
+                    tc.set_stack_room(64 << 20);
+                    let got = slean_kernel::check_decl(&mut tc, &ex.decls, k)
+                        .map_err(|e| (e.failure, e.msg));
+                    values += loading.loader().values.borrow().len();
+                    out.push((want, got));
+                }
+                (out, values)
+            })
+            .expect("spawn")
+            .join()
+            .expect("the check thread");
+        for (want, got) in verdicts {
+            assert_eq!(want, Ok(()));
+            assert_eq!(got, want);
+        }
+        asked_values += values;
+    }
+    assert!(asked_values > 0, "the port unfolds some loaded definition");
 }

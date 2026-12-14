@@ -228,7 +228,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
         let value = match d {
             ConstantInfo::Thm(t) => self.theorem_value(t.cval.name, t.value)?,
-            _ => d.value().expect("definitions and theorems have values"),
+            _ => {
+                let v = d.value().expect("definitions and theorems have values");
+                // Only a loader leaves a definition's value out.
+                if L::LOADS { self.def_value(c, v)? } else { v }
+            }
         };
         let f = match self.delta.get(&(c, ls)) {
             Some(&f) => f,

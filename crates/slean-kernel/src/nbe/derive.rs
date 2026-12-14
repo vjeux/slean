@@ -194,7 +194,11 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             return Ok(Hot::Never);
         };
         let mut arity = 0;
-        let mut e = d.value;
+        let mut e = if L::LOADS {
+            self.def_value(c, d.value)?
+        } else {
+            d.value
+        };
         while let ExprView::Lam(_, _, b, _) = self.ex(e).view() {
             arity += 1;
             e = b;
