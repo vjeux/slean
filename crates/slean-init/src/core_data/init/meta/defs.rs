@@ -8,7 +8,7 @@ use crate::core_data::init::data::repr::{char_quote, repr_add_app_paren, string_
 use crate::core_data::init::data::to_string::name::{escape_part, is_id_rest, name_to_string};
 use crate::core_data::init::prelude::{
     add_macro_scope, char_lit_kind, extract_macro_scopes, field_idx_kind, group_kind, hexnum_kind,
-    macro_scopes_view_review, mk_atom, mk_atom_from, mk_node, mk_null_node,
+    macro_scopes_view_review, mk_atom, mk_atom_from, mk_node, mk_null_node, monad_bind, monad_pure,
     name_erase_macro_scopes, name_has_macro_scopes, name_lit_kind, null_kind, num_lit_kind,
     scientific_lit_kind, source_info_from_ref, source_info_get_pos_q, source_info_get_tail_pos_q,
     str_lit_kind, string_to_raw_substring, syntax_get_arg, syntax_get_args, syntax_get_head_info,
@@ -18,12 +18,13 @@ use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Value};
 use lean_types::init::data::format::basic::{Format, FormatApi};
 use lean_types::init::data::repr::{Repr, ReprApi};
-use lean_types::init::meta::defs::{Quote, QuoteApi};
+use lean_types::init::meta::defs::{MonadNameGenerator, MonadNameGeneratorApi, Quote, QuoteApi};
 use lean_types::init::meta_types::{NameGenerator, NameGeneratorApi};
 use lean_types::init::prelude::{
-    MacroScopesViewApi, Name, NameApi, NameView, PosRaw, PosRawApi, Preresolved, PreresolvedApi,
-    PreresolvedView, SepArray, SepArrayApi, SourceInfo, SourceInfoApi, SourceInfoView,
-    SubstringRaw, SubstringRawApi, Syntax, SyntaxApi, SyntaxView, TSyntax, TSyntaxApi,
+    MacroScopesViewApi, Monad, Name, NameApi, NameView, PosRaw, PosRawApi, Preresolved,
+    PreresolvedApi, PreresolvedView, SepArray, SepArrayApi, SourceInfo, SourceInfoApi,
+    SourceInfoView, SubstringRaw, SubstringRawApi, Syntax, SyntaxApi, SyntaxView, TSyntax,
+    TSyntaxApi,
 };
 use lean_types::prelude::*;
 use lean_types::{Boxed, BoxedApi, List, ListApi, Prod, ProdApi};
@@ -1651,4 +1652,25 @@ static INST_QUOTE_NAME: LeanLazy<Quote<Name>> = LeanLazy::new(|| {
 /// `Lean.instQuoteNameMkStr1`: `⟨quoteNameMk⟩`.
 pub fn inst_quote_name_mk_str1() -> Quote<Name> {
     INST_QUOTE_NAME.get().clone()
+}
+
+/// `Lean.mkFreshId`: the generator's current name, the generator advanced
+/// (`let ngen ← getNGen; setNGen ngen.next; pure ngen.curr`).
+pub fn mk_fresh_id(
+    inst: Monad<lean_obj::Obj>,
+    inst_gen: MonadNameGenerator<lean_obj::Obj>,
+) -> lean_obj::Obj {
+    let get = inst_gen.get_n_gen().clone();
+    let caps = vec![inst.clone().into_obj(), inst_gen.into_obj()];
+    let k = Closure::from_fn_with(caps, 1, |c, mut args| {
+        let ngen = NameGenerator::from_obj(args.remove(0));
+        let r = name_generator_curr(ngen.clone());
+        let set = MonadNameGenerator::<lean_obj::Obj>::cast_ref(&c[1]).set_n_gen();
+        let x = Closure::cast_ref(set).apply1(name_generator_next(ngen).into_obj());
+        let then = Closure::from_fn_with(vec![c[0].clone(), r.into_obj()], 1, |c, _| {
+            monad_pure(Monad::cast_ref(&c[0]), c[1].clone())
+        });
+        monad_bind(Monad::cast_ref(&c[0]), x, then)
+    });
+    monad_bind(&inst, get, k)
 }

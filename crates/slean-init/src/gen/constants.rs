@@ -8970,15 +8970,6 @@ pub fn d_l_lean_macro_throwerrorat_redarg(p_1: &lean_obj::Obj, p_2: lean_obj::Ob
         return x_13;
 }
 
-/// `Lean.Macro.throwUnsupported._redArg` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_lean_macro_throwunsupported_redarg(p_1: lean_obj::Obj) -> lean_obj::Obj {
-    let mut x_1 = p_1;
-        let mut x_2 = lean_obj::Obj::boxed(1);
-        let mut x_3 = lean_obj::Obj::new_ctor(1, [x_2.clone(), x_1.clone()], 0).finish();
-        return x_3;
-}
-
 /// `List.repr._redArg` (spec 016 FR53: compiled code downstream calls it)
 #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
 pub fn d_l_list_repr_redarg(p_1: lean_obj::Obj, p_2: lean_obj::Obj) -> lean_obj::Obj {

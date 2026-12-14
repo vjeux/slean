@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: ddd7e75dcace99c5
+//! ports.txt fingerprint: 6dfad88ff64301c0
 
 lean_obj::export! {
     module init_control_basic = "Init.Control.Basic";
@@ -4823,8 +4823,6 @@ lean_obj::export! {
         l_Lean_mkCIdentFromRef___boxed(O, O, O, O, O) -> O; // Lean.mkCIdentFromRef (boxed)
         l_Lean_mkCIdentFromRef___redArg(O, O, O, u8) -> O; // Lean.mkCIdentFromRef._redArg def (Object, Object, TObject, UInt8) : TObject
         l_Lean_mkCIdentFromRef___redArg___boxed(O, O, O, O) -> O; // Lean.mkCIdentFromRef._redArg (boxed)
-        l_Lean_mkFreshId(O, O, O) -> O; // Lean.mkFreshId def (Erased, Object, Object) : TObject
-        l_Lean_mkFreshId___redArg(O, O) -> O; // Lean.mkFreshId._redArg def (Object, Object) : TObject
         l_Lean_mkIdentFromRef(O, O, O, O, u8) -> O; // Lean.mkIdentFromRef def (Erased, Object, Object, TObject, UInt8) : TObject
         l_Lean_mkIdentFromRef___boxed(O, O, O, O, O) -> O; // Lean.mkIdentFromRef (boxed)
         l_Lean_mkIdentFromRef___redArg(O, O, O, u8) -> O; // Lean.mkIdentFromRef._redArg def (Object, Object, TObject, UInt8) : TObject
@@ -5132,6 +5130,10 @@ lean_obj::export! {
     }
     global l_Lean_Name_instRepr = crate::core_data::init::meta::defs::name_inst_repr;
     global l_Lean_instQuoteNameMkStr1 = crate::core_data::init::meta::defs::inst_quote_name_mk_str1;
+    port "Lean.mkFreshId" = crate::core_data::init::meta::defs::mk_fresh_id {
+        fn l_Lean_mkFreshId(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::init::meta::defs::MonadNameGenerator<lean_obj::Obj>) -> lean_obj::Obj;
+        red_arg l_Lean_mkFreshId___redArg(x1, x2);
+    }
 }
 
 lean_obj::export! {
@@ -5614,26 +5616,16 @@ lean_obj::export! {
         l_Lean_Macro_Exception_unsupportedSyntax_elim___redArg(O, O) -> O; // Lean.Macro.Exception.unsupportedSyntax.elim._redArg def (TObject, TObject) : TObject
         l_Lean_Macro_addMacroScope(O, O, O) -> O; // Lean.Macro.addMacroScope def (TObject, @& Object, Object) : Object
         l_Lean_Macro_addMacroScope___boxed(O, O, O) -> O; // Lean.Macro.addMacroScope (boxed)
-        l_Lean_Macro_expandMacro_x3f(O, O, O) -> O; // Lean.Macro.expandMacro? def (TObject, @& Object, Object) : Object
-        l_Lean_Macro_expandMacro_x3f___boxed(O, O, O) -> O; // Lean.Macro.expandMacro? (boxed)
-        l_Lean_Macro_getCurrNamespace(O, O) -> O; // Lean.Macro.getCurrNamespace def (@& Object, Object) : Object
-        l_Lean_Macro_getCurrNamespace___boxed(O, O) -> O; // Lean.Macro.getCurrNamespace (boxed)
         l_Lean_Macro_getMethodsImp(O, O) -> O; // Lean.Macro.getMethodsImp def (@& Object, Object) : Object
         l_Lean_Macro_getMethodsImp___boxed(O, O) -> O; // Lean.Macro.getMethodsImp (boxed)
-        l_Lean_Macro_hasDecl(O, O, O) -> O; // Lean.Macro.hasDecl def (TObject, @& Object, Object) : Object
-        l_Lean_Macro_hasDecl___boxed(O, O, O) -> O; // Lean.Macro.hasDecl (boxed)
         l_Lean_Macro_mkMethodsImp(O) -> O; // Lean.Macro.mkMethodsImp def (@& Object) : TObject
         l_Lean_Macro_mkMethodsImp___boxed(O) -> O; // Lean.Macro.mkMethodsImp (boxed)
-        l_Lean_Macro_resolveGlobalName(O, O, O) -> O; // Lean.Macro.resolveGlobalName def (TObject, @& Object, Object) : Object
-        l_Lean_Macro_resolveGlobalName___boxed(O, O, O) -> O; // Lean.Macro.resolveGlobalName (boxed)
         l_Lean_Macro_resolveNamespace(O, O, O) -> O; // Lean.Macro.resolveNamespace def (TObject, @& Object, Object) : Object
         l_Lean_Macro_resolveNamespace___boxed(O, O, O) -> O; // Lean.Macro.resolveNamespace (boxed)
         l_Lean_Macro_throwError(O, O, O, O) -> O; // Lean.Macro.throwError def (Erased, Object, @& Object, Object) : Object
         l_Lean_Macro_throwErrorAt(O, O, O, O, O) -> O; // Lean.Macro.throwErrorAt def (Erased, @& TObject, Object, @& Object, Object) : Object
         l_Lean_Macro_throwErrorAt___boxed(O, O, O, O, O) -> O; // Lean.Macro.throwErrorAt (boxed)
         l_Lean_Macro_throwError___boxed(O, O, O, O) -> O; // Lean.Macro.throwError (boxed)
-        l_Lean_Macro_throwUnsupported(O, O, O) -> O; // Lean.Macro.throwUnsupported def (Erased, @& Object, Object) : Object
-        l_Lean_Macro_throwUnsupported___boxed(O, O, O) -> O; // Lean.Macro.throwUnsupported (boxed)
         l_Lean_Macro_trace(O, O, O, O) -> O; // Lean.Macro.trace def (TObject, Object, @& Object, Object) : Object
         l_Lean_Macro_trace___boxed(O, O, O, O) -> O; // Lean.Macro.trace (boxed)
         l_Lean_Macro_trace___redArg(O, O, O) -> O; // Lean.Macro.trace._redArg def (TObject, Object, Object) : Object
@@ -5750,10 +5742,6 @@ lean_obj::export! {
         l_Lean_instMonadQuotationOfMonadFunctorOfMonadLift___redArg(O, O, O) -> O; // Lean.instMonadQuotationOfMonadFunctorOfMonadLift._redArg def (TObject, TObject, Object) : Object
         l_Lean_instMonadRefOfMonadLiftOfMonadFunctor(O, O, O, O, O) -> O; // Lean.instMonadRefOfMonadLiftOfMonadFunctor def (Erased, Erased, TObject, TObject, Object) : Object
         l_Lean_instMonadRefOfMonadLiftOfMonadFunctor___redArg(O, O, O) -> O; // Lean.instMonadRefOfMonadLiftOfMonadFunctor._redArg def (TObject, TObject, Object) : Object
-        l_Lean_withRef(O, O, O, O, O, O) -> O; // Lean.withRef def (Erased, Object, Object, Erased, TObject, TObject) : TObject
-        l_Lean_withRef___redArg(O, O, O, O) -> O; // Lean.withRef._redArg def (Object, Object, TObject, TObject) : TObject
-        l_Lean_withRef_x3f(O, O, O, O, O, O) -> O; // Lean.withRef? def (Erased, Object, Object, Erased, TObject, TObject) : TObject
-        l_Lean_withRef_x3f___redArg(O, O, O, O) -> O; // Lean.withRef?._redArg def (Object, Object, TObject, TObject) : TObject
         l_List_append(O, O, O) -> O; // List.append def (Erased, TObject, @& TObject) : TObject
         l_List_append___boxed(O, O, O) -> O; // List.append (boxed)
         l_List_append___redArg(O, O) -> O; // List.append._redArg def (TObject, @& TObject) : TObject
@@ -6393,11 +6381,37 @@ lean_obj::export! {
         red_arg l_panic___redArg(x1 borrowed, x2) boxed l_panic___redArg___boxed;
     }
     global l_ByteArray_empty = crate::core_data::init::prelude::byte_array_empty;
+    port "Lean.withRef" = crate::core_data::init::prelude::with_ref {
+        fn l_Lean_withRef(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::init::prelude::MonadRef<lean_obj::Obj>, x3: _ O, x4: lean_types::init::prelude::Syntax, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_withRef___redArg(x1, x2, x4, x5);
+    }
+    port "Lean.withRef?" = crate::core_data::init::prelude::with_ref_q {
+        fn l_Lean_withRef_x3f(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::init::prelude::MonadRef<lean_obj::Obj>, x3: _ O, x4: lean_types::Option<lean_types::init::prelude::Syntax>, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_withRef_x3f___redArg(x1, x2, x4, x5);
+    }
+    port "Lean.Macro.expandMacro?" = crate::core_data::init::prelude::macro_expand_macro_q {
+        fn l_Lean_Macro_expandMacro_x3f(x0: lean_types::init::prelude::Syntax, x1: &lean_types::init::prelude::Context, x2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::Option<lean_types::init::prelude::Syntax>>;
+        boxed l_Lean_Macro_expandMacro_x3f___boxed;
+    }
+    port "Lean.Macro.getCurrNamespace" = crate::core_data::init::prelude::macro_get_curr_namespace {
+        fn l_Lean_Macro_getCurrNamespace(x0: &lean_types::init::prelude::Context, x1: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Name>;
+        boxed l_Lean_Macro_getCurrNamespace___boxed;
+    }
+    port "Lean.Macro.hasDecl" = crate::core_data::init::prelude::macro_has_decl {
+        fn l_Lean_Macro_hasDecl(x0: lean_types::init::prelude::Name, x1: &lean_types::init::prelude::Context, x2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::Boxed<bool>>;
+        boxed l_Lean_Macro_hasDecl___boxed;
+    }
+    port "Lean.Macro.resolveGlobalName" = crate::core_data::init::prelude::macro_resolve_global_name {
+        fn l_Lean_Macro_resolveGlobalName(x0: lean_types::init::prelude::Name, x1: &lean_types::init::prelude::Context, x2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::List<lean_types::Prod<lean_types::init::prelude::Name, lean_types::List<lean_obj::LString>>>>;
+        boxed l_Lean_Macro_resolveGlobalName___boxed;
+    }
+    port "Lean.Macro.throwUnsupported" = crate::core_data::init::prelude::macro_throw_unsupported {
+        fn l_Lean_Macro_throwUnsupported(x0: _ O, x1: &lean_types::init::prelude::Context, x2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_obj::Obj>;
+        boxed l_Lean_Macro_throwUnsupported___boxed;
+        red_arg l_Lean_Macro_throwUnsupported___redArg(x2);
+    }
     port "ReaderT.instMonadFunctor._redArg._lam_0" = crate::gen_constants::d_l_readert_instmonadfunctor_redarg_lam_0 {
         fn l_ReaderT_instMonadFunctor___redArg___lam__0(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lean.Macro.throwUnsupported._redArg" = crate::gen_constants::d_l_lean_macro_throwunsupported_redarg {
-        fn l_Lean_Macro_throwUnsupported___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "instBEqOfDecidableEq._redArg._lam_0" = crate::gen_constants::d_l_instbeqofdecidableeq_redarg_lam_0 {
         fn l_instBEqOfDecidableEq___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> u8;

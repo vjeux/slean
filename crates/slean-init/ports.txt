@@ -270,6 +270,13 @@ Lean.instInhabitedSyntax = core_data::init::prelude::inst_inhabited_syntax
 instBEqOfDecidableEq = core_data::init::prelude::inst_beq_of_decidable_eq
 panic = core_data::init::prelude::panic
 ByteArray.empty = core_data::init::prelude::byte_array_empty
+Lean.withRef = core_data::init::prelude::with_ref
+Lean.withRef? = core_data::init::prelude::with_ref_q
+Lean.Macro.expandMacro? = core_data::init::prelude::macro_expand_macro_q
+Lean.Macro.getCurrNamespace = core_data::init::prelude::macro_get_curr_namespace
+Lean.Macro.hasDecl = core_data::init::prelude::macro_has_decl
+Lean.Macro.resolveGlobalName = core_data::init::prelude::macro_resolve_global_name
+Lean.Macro.throwUnsupported = core_data::init::prelude::macro_throw_unsupported
 
 # Init.Meta.Defs (Init/Meta/Defs.lean)
 Lean.isLetterLike = core_data::init::meta::defs::is_letter_like
@@ -354,6 +361,7 @@ Lean.versionString = core_data::init::meta::defs::version_string
 Lean.Name.reprPrec = core_data::init::meta::defs::name_repr_prec
 Lean.Name.instRepr = core_data::init::meta::defs::name_inst_repr
 Lean.instQuoteNameMkStr1 = core_data::init::meta::defs::inst_quote_name_mk_str1
+Lean.mkFreshId = core_data::init::meta::defs::mk_fresh_id
 
 # Init.Syntax (Init/Syntax.lean)
 Lean.Syntax.setArgs = core_data::init::syntax::syntax_set_args
@@ -1627,7 +1635,6 @@ Lean.Grind.AC.hugeFuel = gen_constants::c_l_lean_grind_ac_hugefuel
 # pending (generated constants, off until their landing gate): instNatPowNat = gen_constants::c_l_instnatpownat
 # pending (generated constants, off until their landing gate): instSubNat = gen_constants::c_l_instsubnat
 ReaderT.instMonadFunctor._redArg._lam_0 = gen_constants::d_l_readert_instmonadfunctor_redarg_lam_0
-Lean.Macro.throwUnsupported._redArg = gen_constants::d_l_lean_macro_throwunsupported_redarg
 instBEqOfDecidableEq._redArg._lam_0 = gen_constants::d_l_instbeqofdecidableeq_redarg_lam_0
 ReaderT.instFunctorOfMonad._redArg._lam_1 = gen_constants::d_l_readert_instfunctorofmonad_redarg_lam_1
 ReaderT.instApplicativeOfMonad._redArg._lam_3 = gen_constants::d_l_readert_instapplicativeofmonad_redarg_lam_3
