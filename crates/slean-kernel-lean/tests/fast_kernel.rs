@@ -21,13 +21,66 @@ fn data(name: &str) -> PathBuf {
 
 /// `lean`'s output on the test file, with `env` set.
 fn run(lean: &PathBuf, file: &str, env: &[(&str, String)]) -> String {
+    run_path(lean, &data(file), env)
+}
+
+/// `lean`'s output on the file at `path`, with `env` set.
+fn run_path(lean: &PathBuf, path: &std::path::Path, env: &[(&str, String)]) -> String {
     let mut c = Command::new(lean);
-    c.arg(data(file));
+    c.arg(path);
     for (k, v) in env {
         c.env(k, v);
     }
     let out = c.output().expect("run lean");
     String::from_utf8_lossy(&out.stdout).into_owned() + &String::from_utf8_lossy(&out.stderr)
+}
+
+/// spec 014 FR15: with the fast kernel deciding, no declaration of Lean's tests that build
+/// structures over a file's own classes and projections is rejected where the reference accepts
+/// it, with speculative checks and without (post-merge cycle 105: an inductive block, closed over
+/// constants earlier checks had decoded one level deep, was rejected for an unknown `Quiver` and
+/// an unknown `RingHom.toFun`). Skipped when Lean's sources are not in `target/lean4`.
+#[test]
+fn structures_over_the_files_own_constants_are_not_rejected() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let tests = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/lean4/tests/elab");
+    for file in [
+        "6123_cat_adjunction.lean",
+        "projWithNestedIrrelevantFields.lean",
+    ] {
+        let path = tests.join(file);
+        if !path.exists() {
+            eprintln!("skipped: no {}", path.display());
+            continue;
+        }
+        let reference = run_path(&lean, &path, &[("SLEAN_KERNEL", "ref".into())]);
+        for par in ["1", "0"] {
+            let log = std::env::temp_dir().join(format!(
+                "slean-fast-kernel-structures-{}-{par}.log",
+                std::process::id()
+            ));
+            let _ = std::fs::remove_file(&log);
+            let out = run_path(
+                &lean,
+                &path,
+                &[
+                    ("SLEAN_KERNEL", "nbe".into()),
+                    ("SLEAN_PAR_KERNEL", par.into()),
+                    ("SLEAN_FAST_KERNEL_LOG", log.display().to_string()),
+                ],
+            );
+            let text = std::fs::read_to_string(&log).unwrap_or_default();
+            let _ = std::fs::remove_file(&log);
+            assert!(
+                !text.contains("disagreement"),
+                "{file}, SLEAN_PAR_KERNEL={par}:\n{text}"
+            );
+            assert_eq!(out, reference, "{file}, SLEAN_PAR_KERNEL={par}");
+        }
+    }
 }
 
 /// The positions (`line:column`) of the kernel's rejections in `lean`'s output.

@@ -319,12 +319,12 @@ pub(crate) fn add_checked(
                 }
             };
             DEPTH_LIMIT.with(|c| c.set(crate::interrupt::rec_depth_budget()));
+            // An inductive block and the quotient package are the reference's: slean-kernel
+            // checks them with its reference port, which does not load constants on demand, and
+            // decoding every constant they name, transitively, could take far longer than Lean's
+            // kernel takes to check them.
             let r = if matches!(decl_kind(d), DeclKind::Inductive | DeclKind::Quot) {
-                match nbe_inductive_caught(env, d) {
-                    IndOutcome::Added(e) => Ok(Ok(e)),
-                    IndOutcome::Rejected(m) => Err(Some(m)),
-                    IndOutcome::Unknown => Err(None),
-                }
+                Err(None)
             } else {
                 match check_caught(env, d, None) {
                     Verdict::Accept => Ok(env.add(d, false)),
@@ -816,18 +816,30 @@ struct Loader<'e> {
     theorems: bool,
     /// The declaration's own constants: never loaded (the check holds them).
     skip: &'e FxHashSet<NameId>,
+    /// This file's constants decoded into the thread's store by earlier checks ([`Known::locals_held`]).
+    held: &'e FxHashMap<NameId, (Obj, ConstantInfo)>,
     /// The imported constants loaded (persistent objects, which their names keep for the rest of
     /// the process), for the thread's store after the check.
     imported: std::cell::RefCell<Vec<Obj>>,
+    /// This file's constants loaded without one held for their object, for the thread's store
+    /// after the check (name, constant).
+    fresh: std::cell::RefCell<Vec<(Obj, Obj)>>,
 }
 
 impl<'e> Loader<'e> {
-    fn new(env: &'e Environment, theorems: bool, skip: &'e FxHashSet<NameId>) -> Loader<'e> {
+    fn new(
+        env: &'e Environment,
+        theorems: bool,
+        skip: &'e FxHashSet<NameId>,
+        held: &'e FxHashMap<NameId, (Obj, ConstantInfo)>,
+    ) -> Loader<'e> {
         Loader {
             env,
             theorems,
             skip,
+            held,
             imported: Default::default(),
+            fresh: Default::default(),
         }
     }
 }
@@ -855,6 +867,15 @@ impl slean_kernel::EnvLoader for Loader<'_> {
         let Some(ci) = self.env.find(&n) else {
             return Ok(None);
         };
+        // One of this file's constants decoded by an earlier check, from the object the
+        // environment holds now (another branch's constant of the same name is another object).
+        let local_const = ci.0.rc() != 0;
+        if local_const
+            && let Some((o, c)) = self.held.get(&name)
+            && o.ptr_eq(&ci.0)
+        {
+            return Ok(Some(c.clone()));
+        }
         // A memo of this load's own: the overlay's ids may not outlive the session.
         let mut dec = Dec::new(local, Memo::default(), self.theorems);
         dec.scratch = true;
@@ -864,7 +885,9 @@ impl slean_kernel::EnvLoader for Loader<'_> {
         {
             return Err("a term nested near the reference's depth limit".into());
         }
-        if ci.0.rc() == 0 {
+        if local_const {
+            self.fresh.borrow_mut().push((n, ci.0.clone()));
+        } else {
             self.imported.borrow_mut().push(n);
         }
         Ok(Some(c))
@@ -921,6 +944,12 @@ struct Known {
     /// The imported constants the last checks loaded ([`Loader`]), decoded into the store before
     /// the next check (their own constants still loaded when needed).
     persist: Vec<Obj>,
+    /// This file's constants decoded into the store, by name, with the object each was decoded
+    /// from: a check loads one from here when its environment holds the same object.
+    locals_held: FxHashMap<NameId, (Obj, ConstantInfo)>,
+    /// This file's constants the last checks loaded with none held for their object (name,
+    /// constant), decoded into the store before the next check.
+    locals_next: Vec<(Obj, Obj)>,
 }
 
 /// [`slean_env::free_regions::REGIONS_FREED`] now.
@@ -937,6 +966,8 @@ impl Drop for Known {
             std::mem::forget(std::mem::take(&mut self.objs));
             std::mem::forget(std::mem::take(&mut self.memo));
             std::mem::forget(std::mem::take(&mut self.persist));
+            std::mem::forget(std::mem::take(&mut self.locals_held));
+            std::mem::forget(std::mem::take(&mut self.locals_next));
         }
     }
 }
@@ -972,6 +1003,8 @@ impl Known {
             epoch: regions_epoch(),
             locals: Vec::new(),
             persist: Vec::new(),
+            locals_held: FxHashMap::default(),
+            locals_next: Vec::new(),
         }
     }
 }
@@ -989,15 +1022,23 @@ pub fn check_against(env: &Environment, d: &Obj, after: Option<&Environment>) ->
     if kind == DeclKind::Quot && env.is_quot_initialized() {
         return Verdict::Accept;
     }
-    let v = KNOWN.with(|cell| {
-        check_with(
-            cell.borrow_mut().get_or_insert_with(|| Known::new(false)),
-            env,
-            d,
-            kind,
-            after,
-        )
-    });
+    // An inductive block or the quotient package (the differential mode's: the fast kernel never
+    // decides them) is checked on a store of its own: its constants are decoded transitively, and
+    // the thread's store holds constants decoded one level deep, with a memo whose terms' names were
+    // never brought.
+    let v = if matches!(kind, DeclKind::Inductive | DeclKind::Quot) {
+        check_with(&mut Known::new(false), env, d, kind, after)
+    } else {
+        KNOWN.with(|cell| {
+            check_with(
+                cell.borrow_mut().get_or_insert_with(|| Known::new(false)),
+                env,
+                d,
+                kind,
+                after,
+            )
+        })
+    };
     match v {
         // A check without the values of theorems can miss an unfolding Lean's kernel does: a
         // rejection is checked again with every value (once, from scratch; rejections are rare).
@@ -1034,7 +1075,8 @@ fn check_with(
     let env_ref = &known.env;
     // spec 014 FR15: the constants the check names beyond those, loaded when it needs one.
     let skip: FxHashSet<NameId> = names.iter().copied().collect();
-    let loading = slean_kernel::Loading::new(Loader::new(env, known.theorems, &skip));
+    let loading =
+        slean_kernel::Loading::new(Loader::new(env, known.theorems, &skip, &known.locals_held));
     let buffers = known
         .buffers
         .take()
@@ -1113,7 +1155,9 @@ fn check_with(
     known
         .persist
         .extend(std::mem::take(&mut *loading.loader().imported.borrow_mut()));
+    let fresh = std::mem::take(&mut *loading.loader().fresh.borrow_mut());
     drop(loading);
+    known.locals_next.extend(fresh);
     debug_assert!(known.env.len() >= base);
     let r = match r {
         Ok((r, buffers, mismatch)) => {
@@ -1310,6 +1354,17 @@ fn decode_with<B: TermsMut>(
     }
     if lazy {
         dec.bring_queued(env, known, &skip);
+        // This file's constants the last checks loaded go to the store, for the checks after
+        // this one to load from it while their environment holds the same objects.
+        for (n, o) in std::mem::take(&mut known.locals_next) {
+            let id = dec.name(&n);
+            if skip.contains(&id) {
+                continue;
+            }
+            let c = dec.constant(&LConstantInfo(o.clone()));
+            known.locals_held.insert(id, (o, c));
+        }
+        dec.pending.clear();
     } else {
         dec.close_over(env, known, &skip);
     }
@@ -1484,7 +1539,9 @@ fn expr_diff<T: Terms>(t: &T, a: ExprId, b: ExprId) -> Option<String> {
 /// Lean objects for slean-term terms: the constants slean-kernel generates for an inductive
 /// declaration, added to the environment by the fast kernel (spec 014 FR15). `None` for a
 /// term Lean's generated constants never hold (free variables, metavariables, metadata, numerals
-/// past 2^64).
+/// past 2^64). Unused while inductive blocks are the reference's ([`add_checked`]): the fast
+/// kernel adds them again once slean-kernel's reference port loads constants on demand.
+#[allow(dead_code)]
 struct Enc<'t, T: Terms> {
     t: &'t T,
     names: FxHashMap<NameId, Obj>,
@@ -1492,6 +1549,7 @@ struct Enc<'t, T: Terms> {
     exprs: FxHashMap<ExprId, Obj>,
 }
 
+#[allow(dead_code)]
 impl<'t, T: Terms> Enc<'t, T> {
     fn new(t: &'t T) -> Self {
         Enc {
@@ -1810,7 +1868,9 @@ fn prepare(
     (decoded, expected)
 }
 
-/// What slean-kernel makes of an inductive declaration when it decides.
+/// What slean-kernel makes of an inductive declaration when it decides (unused while inductive
+/// blocks are the reference's, as [`Enc`]).
+#[allow(dead_code)]
 enum IndOutcome {
     /// Checked, and its generated constants added to the environment.
     Added(Environment),
@@ -1823,6 +1883,7 @@ enum IndOutcome {
 /// With the fast kernel deciding, checks the inductive declaration `d` (or the quotient package) with
 /// slean-kernel and adds the constants it generates (spec 014 FR15), on this thread: Lean objects
 /// are made here.
+#[allow(dead_code)]
 fn nbe_inductive(env: &Environment, d: &Obj) -> IndOutcome {
     let kind = decl_kind(d);
     if kind == DeclKind::Quot && env.is_quot_initialized() {
@@ -1872,6 +1933,7 @@ fn nbe_inductive(env: &Environment, d: &Obj) -> IndOutcome {
 }
 
 /// [`nbe_inductive`], with a panic logged and taken as no verdict.
+#[allow(dead_code)]
 fn nbe_inductive_caught(env: &Environment, d: &Obj) -> IndOutcome {
     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| nbe_inductive(env, d))) {
         Ok(o) => o,
