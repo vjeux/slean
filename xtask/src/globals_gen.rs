@@ -23,6 +23,13 @@ pub fn storage_of(text: &str) -> Vec<(String, String)> {
     let mut module = String::new();
     for line in text.lines() {
         let t = line.trim_start();
+        // A pending block (`pending <ident>;`, glue type-checked only) defines no storage: its
+        // `global` lines are not the module above it (slean-init's Init.Data.Rat.Basic constants were
+        // read from Init.Data.UInt.Basic's block, which has no such symbol).
+        if t.starts_with("pending ") {
+            module.clear();
+            continue;
+        }
         if let Some(rest) = t.strip_prefix("module ") {
             module = rest.chars().take_while(|&c| ident(c)).collect();
         } else if let Some(rest) = t.strip_prefix("global ") {
@@ -310,6 +317,20 @@ mod tests {
         assert_eq!(st["l_Lean_ppExt"].1, "lean_util_pp_ext_v");
         assert_eq!(st["l_Lean_instInhabitedPPFns"].1, "lean_util_pp_ext");
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// spec 016 FR59: the globals of a pending block (type-checked glue) have no storage, not the
+    /// storage of the module block before it.
+    #[test]
+    fn a_pending_blocks_globals_have_no_storage() {
+        let glue = "lean_obj::export! {\n    module init_data_uint_basic = \"Init.Data.UInt.Basic\";\n    globals [l_instLEUInt16];\n}\n\nlean_obj::export! {\n    pending init_data_rat_basic_pending;\n    global l_Rat_instNatCast = crate::gen_constants::c_l_rat_instnatcast;\n}\n";
+        assert_eq!(
+            storage_of(glue),
+            [(
+                "l_instLEUInt16".to_string(),
+                "init_data_uint_basic".to_string()
+            )]
+        );
     }
 
     #[test]
