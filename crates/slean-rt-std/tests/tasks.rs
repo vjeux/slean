@@ -229,6 +229,7 @@ fn sync_maps_read_the_finished_value() {
 }
 
 /// glibc's `struct mallinfo2`.
+#[cfg(target_os = "linux")]
 #[repr(C)]
 struct Mallinfo2 {
     arena: usize,
@@ -243,11 +244,13 @@ struct Mallinfo2 {
     keepcost: usize,
 }
 
+#[cfg(target_os = "linux")]
 unsafe extern "C" {
     fn mallinfo2() -> Mallinfo2;
 }
 
 /// The C library's allocated bytes (the runtime's heaps are its blocks; objects come from them).
+#[cfg(target_os = "linux")]
 fn malloc_in_use() -> usize {
     // SAFETY: glibc's mallinfo2 reads its own statistics.
     let m = unsafe { mallinfo2() };
@@ -255,6 +258,7 @@ fn malloc_in_use() -> usize {
 }
 
 /// The process's resident memory in bytes (`/proc/self/statm`).
+#[cfg(target_os = "linux")]
 fn rss() -> usize {
     let s = std::fs::read_to_string("/proc/self/statm").unwrap_or_default();
     s.split_whitespace()
@@ -270,6 +274,8 @@ fn rss() -> usize {
 /// cache per working thread before `lean_finalize_thread` dropped them) shows as steady growth.
 /// After a warm-up, 2,000 more tasks must not grow resident memory by 4 MiB, or the C library's
 /// heap by 2 MiB.
+/// Linux only: it reads glibc's mallinfo2 and `/proc`, which macOS has neither of.
+#[cfg(target_os = "linux")]
 #[test]
 fn dedicated_task_memory() {
     task_manager();

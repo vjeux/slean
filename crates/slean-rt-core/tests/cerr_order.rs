@@ -16,6 +16,8 @@ fn cerr_writes_flush_stdout_first() {
         // SAFETY: a NUL-terminated string to the C library's own `stdout`.
         unsafe {
             unsafe extern "C" {
+                // Darwin's `stdout` is a macro over `__stdoutp` (as slean-rt-core's io.rs links it).
+                #[cfg_attr(target_vendor = "apple", link_name = "__stdoutp")]
                 static mut stdout: *mut libc::FILE;
             }
             libc::fputs(c"out before\n".as_ptr(), stdout);
