@@ -110,6 +110,7 @@ fn precheck() -> bool {
 slean_core::static_name! {
     ELAB_ASYNC = "Elab.async";
     ELAB_IN_SERVER = "Elab.inServer";
+    CMDLINE_SNAPSHOTS = "internal.cmdlineSnapshots";
 }
 
 /// Where each theorem's outcome is logged (`SLEAN_PROOF_CACHE_LOG`).
@@ -1881,10 +1882,13 @@ pub fn probe(
 ) -> Option<Probe> {
     use lean_types::expr_data::ExprDataApi as _;
     dir()?;
-    // Under slean-record (spec 030 queries) the elaboration's reads are what is recorded.
-    if slean_record::recording_enabled() {
-        return None;
-    }
+    // Under slean-record (spec 030 FR2) a hit records what decides it, as the elaboration it
+    // replaces would: the statement and scope are read before the probe; every constant the cached
+    // proof names is read by the missing-constants check (`Environment.contains` records a
+    // definition's body and a theorem's interface); a constant the kernel's check reaches through
+    // another one was read by that one's command, which follows it (a command naming a definition
+    // records its body), so an edit to it is not answered fast (FR18); and the replays write
+    // through the environment.
     // Without `Elab.async` the linters do not see the messages of the body's snapshots, which
     // decide whether an entry is written.
     {
@@ -2440,7 +2444,9 @@ impl Probe {
                 use slean_meta::basic::MetaOps as _;
                 m.inner_mut().instantiate_mvars(self.header_ty.clone())
             };
-            entry_sources(&m.inner_mut().inner_mut().env(), &header, &terms, &own)
+            // What the entry records, never what the elaboration read (spec 030 FR2).
+            let env = m.inner_mut().inner_mut().env();
+            slean_record::unrecorded(|| entry_sources(&env, &header, &terms, &own))
         };
         let foreign = {
             let mut terms: Vec<&Expr> = vec![&body];
@@ -3747,6 +3753,67 @@ pub fn after_linters(m: &mut lean_types::monad::CommandM<'_>, stx: &Syntax, mark
     }
 }
 
+/// The options by content: their entries in key order, each name with its value (a digest of the
+/// tree map would follow its shape, which depends on the order the entries were set in), without
+/// `internal.cmdlineSnapshots`. That one is on in a command-line run and off in the daemon's, and
+/// decides only what snapshots keep (Lean's `Language.Lean`), not what elaboration makes: with
+/// it, the daemon's runs missed every entry a command-line build stored, and the reverse.
+fn options_digest(opts: &lean_types::lean::data::options::Options) -> Option<[u8; 32]> {
+    use lean_types::lean::data::options::OptionsApi as _;
+    let mut h = blake3::Hasher::new();
+    h.update(&[opts.has_trace() as u8]);
+    // An in-order walk of `Std.DTreeMap.Internal.Impl`: `inner size k v l r` (a constructor with
+    // five fields), `leaf` (a scalar).
+    let mut stack: Vec<(Obj, bool)> = vec![(opts.map().clone(), false)];
+    while let Some((node, visit)) = stack.pop() {
+        if node.is_scalar() {
+            continue;
+        }
+        let c = node.ctor()?;
+        let [_, k, v, l, r] = c.fields() else {
+            return None;
+        };
+        if !visit {
+            stack.push((r.clone(), false));
+            stack.push((node.clone(), true));
+            stack.push((l.clone(), false));
+            continue;
+        }
+        let k = Name::from_obj(k.clone());
+        if &k == CMDLINE_SNAPSHOTS.get() {
+            continue;
+        }
+        hash_name(&mut h, &k);
+        match DataValue::from_obj(v.clone()).view() {
+            DataValueView::OfString { v } => {
+                h.update(&[0]);
+                hash_str(&mut h, v.as_str());
+            }
+            DataValueView::OfBool { v } => {
+                h.update(&[1, v as u8]);
+            }
+            DataValueView::OfName { v } => {
+                h.update(&[2]);
+                hash_name(&mut h, v);
+            }
+            DataValueView::OfNat { v } => {
+                h.update(&[3]);
+                hash_nat(&mut h, v);
+            }
+            DataValueView::OfInt { v } => {
+                h.update(&[4]);
+                hash_str(&mut h, &v.to_string());
+            }
+            DataValueView::OfSyntax { v } => {
+                h.update(&[5]);
+                hash_syntax(&mut h, v);
+            }
+            _ => return None,
+        }
+    }
+    Some(*h.finalize().as_bytes())
+}
+
 /// The bytes of the elaboration scope that the key covers: the options, the current namespace
 /// and the open declarations.
 fn scope_bytes(
@@ -3756,10 +3823,7 @@ fn scope_bytes(
 ) -> Option<Vec<u8>> {
     use lean_types::lean::data::open_decl::OpenDeclView;
     let mut enc = Enc::new();
-    // The options by content (a tree map: equal maps built in another order may differ, which
-    // only costs a miss).
-    let fp = lean_obj::graph::Walk::new(1 << 20).fingerprint(lean_obj::Value::as_obj(opts))?;
-    enc.out.extend_from_slice(&fp.to_le_bytes());
+    enc.out.extend_from_slice(&options_digest(opts)?);
     enc.name(ns);
     for d in open.iter() {
         match d.view() {

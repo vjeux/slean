@@ -6,7 +6,8 @@ it off; `SLEAN_PROOF_CACHE=<dir>` moves it; an unwritable directory turns it off
 logs a hit for each of the four theorems); `SLEAN_PROOF_CACHE_MAX_GB` bounds the directory; a body
 elaborated in less than `SLEAN_PROOF_CACHE_MIN_MS` is not stored (the other runs set it to 0); a
 key follows the statement's structure, not how its objects are shared, so an edit elsewhere that
-only changes the sharing keeps a theorem served. Every run prints what the run with the cache off
+only changes the sharing keeps a theorem served; entries stored with `internal.cmdlineSnapshots`
+off (as the daemon runs) serve a command-line run, where it is on. Every run prints what the run with the cache off
 prints. A slean-only selftest (`lean --run`):
 child `lean` processes elaborate a small file under each setting, each with its own cache home.
 -/
@@ -165,6 +166,16 @@ def main : IO Unit := do
   let lines3 := (← IO.FS.readFile log3).splitOn "\n"
   check "sharedTwo was not served after the edit"
     (lines3.any (·.startsWith "proof-cache hit sharedTwo "))
+  -- `internal.cmdlineSnapshots`, on in a command-line run and off in the daemon's, is not in the
+  -- key: entries stored with it off serve a run with it on.
+  let log4 := tmp / "snapshots.log"
+  let env4 := #[("XDG_CACHE_HOME", some (home "snapshots").toString), ("SLEAN_PROOF_CACHE", none),
+    ("SLEAN_PROOF_CACHE_LOG", some log4.toString), ("SLEAN_PROOF_CACHE_MIN_MS", some "0")]
+  let _ ← run file #["-Dinternal.cmdlineSnapshots=false"] env4
+  let snap ← run file #[] env4
+  check "the run after one without command-line snapshots prints differently" (snap == off)
+  let hits4 := ((← IO.FS.readFile log4).splitOn "proof-cache hit ").length - 1
+  check s!"the run after one without command-line snapshots records {hits4} hits, not 4" (hits4 == 4)
   -- `--no-proof-cache`.
   let flag ← run file #["--no-proof-cache"] (env "flag" none)
   check "--no-proof-cache prints differently" (flag == off)
