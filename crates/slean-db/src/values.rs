@@ -646,7 +646,7 @@ impl Fenwick {
         for x in &self.bits[blk * BLOCK_WORDS..w] {
             s += i64::from(x.count_ones());
         }
-        if i % 64 != 0 {
+        if !i.is_multiple_of(64) {
             s += i64::from((self.bits[w] & ((1u64 << (i % 64)) - 1)).count_ones());
         }
         s
@@ -745,7 +745,7 @@ pub fn encode_parts(modules: Vec<PartsModule>) -> Result<Encoded> {
 /// sorted by key, one per key (the first given), as a count (`u32`), a table of (key, offset,
 /// length: 32 + 8 + 8 bytes) and the blobs, offsets counted from the section's start.
 pub fn proof_cache_section(mut entries: Vec<([u8; 32], Vec<u8>)>) -> Vec<u8> {
-    entries.sort_by(|a, b| a.0.cmp(&b.0));
+    entries.sort_by_key(|a| a.0);
     entries.dedup_by(|b, a| a.0 == b.0);
     let mut out = (entries.len() as u32).to_le_bytes().to_vec();
     let mut off = (4 + 48 * entries.len()) as u64;
@@ -1532,7 +1532,9 @@ fn encode_impl(
     };
     // Each segment's references (context, parent, reference, move-to-front rank), coded once the
     // segment is complete, the segments in parallel (refcode: one block per segment).
-    let mut segs: Vec<(u32, usize, Vec<(RefCtx, u32, Ref, u64)>)> = Vec::new();
+    // A segment: its first object, its first reference, and its references.
+    type SegRefs = (u32, usize, Vec<(RefCtx, u32, Ref, u64)>);
+    let mut segs: Vec<SegRefs> = Vec::new();
     let mut nrefs = 0usize;
     let mut seg_starts: Vec<(usize, usize, usize, usize)> = Vec::new();
     let mut last = vec![0usize; count];
@@ -1637,7 +1639,7 @@ fn encode_impl(
     let entry_ids: Vec<u32> = closure[base_len..]
         .iter()
         .map(|m| {
-            let e = entry_of(&m.path, &m.name);
+            let e = entry_of(m.path, m.name);
             match entries.iter().position(|x| x.0 == e.0) {
                 Some(i) => i as u32,
                 None => {
@@ -2263,7 +2265,7 @@ impl<'a> Decoder<'a> {
         // At most [`decode_threads`] segments at once: each holds its reference decoder's state
         // (its models and its sibling map, tens of MB) while it decodes (a whole Mathlib store
         // decoded on 166 threads at once peaked at 24 GB, 7 GB of it the decoded store).
-        let decoded: Vec<(Vec<u8>, Vec<(u32, u64)>)> = run_on(decode_pool(), || {
+        let decoded: Vec<SegmentOut> = run_on(decode_pool(), || {
             jobs.into_par_iter()
                 .map(|(k, out)| segment_into(enc, segs, blocks, total, k, out))
                 .collect::<Result<_>>()
@@ -2377,6 +2379,10 @@ fn seg_sizes(
     Ok((end_id - s.id, kids, data))
 }
 
+/// What decoding a segment gives ([`segment_into`]): its objects' formulas and the children whose
+/// words do not fit in 32 bits.
+type SegmentOut = (Vec<u8>, Vec<(u32, u64)>);
+
 /// Decodes segment `k` on its own into `out`: its references' blocks with their contexts, then its
 /// objects, replaying the move-to-front list from its start (every earlier object at its id).
 /// Returns each object's formula (the derived fields are left zero).
@@ -2387,7 +2393,7 @@ fn segment_into(
     total: usize,
     k: usize,
     out: SegSlices<'_>,
-) -> Result<(Vec<u8>, Vec<(u32, u64)>)> {
+) -> Result<SegmentOut> {
     let s = segs[k];
     // The children whose words do not fit in 32 bits ([`BIG`]), by their index in `kids`.
     let mut big: Vec<(u32, u64)> = Vec::new();
@@ -2538,7 +2544,7 @@ fn segment_into(
                 let mut c = Cursor { b: &b[2..], pos: 0 };
                 let len = c.var()? as usize;
                 let bytes = c.take(len)?;
-                if elem == 0 || len % usize::from(elem) != 0 {
+                if elem == 0 || !len.is_multiple_of(usize::from(elem)) {
                     return Err(corrupt("a scalar array's element size"));
                 }
                 put(data, &mut nd, &[elem])?;
@@ -2790,10 +2796,16 @@ pub fn of_path(path: &std::path::Path) -> Result<Option<Encoded>> {
     of_file(crate::map_file(path)?.as_ref())
 }
 
+/// A store's content id and its modules' own content ids, by name ([`ids_of_path`]).
+pub type StoreIds = ([u8; 16], Vec<(String, [u8; 16])>);
+
+/// A module's part files, `(suffix, bytes)` per part ([`StoreReader::module_files`]).
+pub type PartFiles = Vec<(&'static str, Vec<u8>)>;
+
 /// spec 038 FR2: the content id of the store file at `path` and each of its modules' own content
 /// ids ([`module_id`]: a module's own `.slean` gives its module's), read from its module table
 /// alone; `None` for a file without a value store.
-pub fn ids_of_path(path: &std::path::Path) -> Result<Option<([u8; 16], Vec<(String, [u8; 16])>)>> {
+pub fn ids_of_path(path: &std::path::Path) -> Result<Option<StoreIds>> {
     let m = crate::map_file(path)?;
     let Some((id, enc)) = table_of_file(m.as_ref())? else {
         return Ok(None);
@@ -3194,7 +3206,7 @@ impl StoreReader {
 
     /// The part files of the module `name` (`(suffix, bytes)` per part), decoding the segment
     /// holding its own objects; `None` when the store does not hold it.
-    pub fn module_files(&self, name: &str) -> Result<Option<Vec<(&'static str, Vec<u8>)>>> {
+    pub fn module_files(&self, name: &str) -> Result<Option<PartFiles>> {
         let Some(&i) = self.by_name.get(name) else {
             return Ok(None);
         };
@@ -3400,12 +3412,13 @@ fn parse_part_hashes(b: &[u8]) -> Result<Vec<Vec<(&'static str, u64)>>> {
     Ok(out)
 }
 
+/// Each module's part hashes, by dotted name: `(suffix, hash)` per part ([`part_hashes_of_path`]).
+pub type PartHashes = Vec<(String, Vec<(&'static str, u64)>)>;
+
 /// The Lake hashes of the parts of each module the store file at `path` holds (dotted name, then
 /// `(suffix, hash)` per part), read from its tables alone (nothing decoded); `None` when the store
 /// records none (written before they were).
-pub fn part_hashes_of_path(
-    path: &std::path::Path,
-) -> Result<Option<Vec<(String, Vec<(&'static str, u64)>)>>> {
+pub fn part_hashes_of_path(path: &std::path::Path) -> Result<Option<PartHashes>> {
     let m = crate::map_file(path)?;
     let h = crate::format::parse_header(m.as_ref())?;
     let Some(i) = h
