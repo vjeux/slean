@@ -423,7 +423,11 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         // A build with its own codegen flags (thin LTO, PGO) reads the normal build's libraries (the
         // same symbols, nothing compiled twice): no explicit target, no codegen flags, the normal
         // target directory and link-argument file.
-        let (scan_target, scan_link) = if !codegen.is_empty() {
+        // The gate build's only codegen flag is the no-op `--cfg slean_no_crosscheck` (FR27): its
+        // libraries are the binaries' own, so the scan builds them under the binaries' target and
+        // flags, and the binaries' build below compiles none of them again.
+        let mirror = scan_mirrors_binaries(&codegen, asan);
+        let (scan_target, scan_link) = if !codegen.is_empty() && !mirror {
             if let Some(i) = scan.iter().position(|a| a == "--target") {
                 scan.drain(i..i + 2);
             }
@@ -449,6 +453,9 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         scan.push("--lib".into());
         scan.push("--message-format=json-render-diagnostics".into());
         let mut c = Command::new(&cargo);
+        if mirror {
+            c.envs(codegen_env.iter().map(|(k, v)| (*k, v.as_str())));
+        }
         c.current_dir(&root)
             .args(&scan)
             .envs(wrapper.iter().map(|(k, v)| (*k, v.as_str())))
@@ -1087,6 +1094,15 @@ fn binary_rustflags(profile: &str, instrumented: bool, pgo: &Pgo) -> Vec<String>
         flags.push("slean_no_crosscheck".to_string());
     }
     flags
+}
+
+/// Whether the symbol scan builds the toolchain's libraries under the binaries' own target and
+/// codegen flags `codegen` (spec 004 FR18): when those are only the no-op `--cfg
+/// slean_no_crosscheck` (FR27, the gate profile), so that the binaries' build reuses every library
+/// it compiled. A build with real codegen flags (thin LTO, PGO, a sanitizer) reads the normal
+/// build's libraries instead: an LTO profile's rlibs hold bitcode without symbol tables.
+fn scan_mirrors_binaries(codegen: &[String], asan: bool) -> bool {
+    !asan && codegen.len() == 2 && codegen[0] == "--cfg" && codegen[1] == "slean_no_crosscheck"
 }
 
 /// The C compiler flags of a PGO build, and what its object cache key must also cover (the
@@ -3092,6 +3108,33 @@ mod tests {
         assert!(super::lean_rebuild_needed(&build, &patches, false));
         assert!(!super::lean_rebuild_needed(&build, &patches, true));
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// spec 004 FR18: the gate build's symbol scan builds the libraries under the binaries' own
+    /// target and flags (the no-op crosscheck cfg), so the binaries' build compiles none again;
+    /// the release, PGO and sanitizer builds read the normal build's libraries (positive control).
+    #[test]
+    fn the_gate_scan_builds_the_binaries_libraries() {
+        use super::{Pgo, binary_rustflags, scan_mirrors_binaries};
+        assert!(scan_mirrors_binaries(
+            &binary_rustflags("gate", false, &Pgo::Off),
+            false
+        ));
+        assert!(!scan_mirrors_binaries(
+            &binary_rustflags("gate", false, &Pgo::Off),
+            true
+        ));
+        assert!(!scan_mirrors_binaries(
+            &binary_rustflags("release", false, &Pgo::Generate),
+            false
+        ));
+        assert!(!scan_mirrors_binaries(&[], false));
+        if super::STATIC_RELOCATION {
+            assert!(!scan_mirrors_binaries(
+                &binary_rustflags("release", false, &Pgo::Off),
+                false
+            ));
+        }
     }
 
     /// spec 004 FR27: every build but the PGO ones keeps passing the no-op `--cfg
