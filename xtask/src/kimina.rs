@@ -21,7 +21,7 @@ pub const USAGE: &str =
       problem_id and full_proof, as Kimina's own benchmark reads it) as JSON lines {id, code},
       through the datasets server's rows API (curl, $https_proxy).
   kimina bench (--url URL | --server DIR --python PY --repl PATH --project DIR [--max-repls N]
-               [--repl-mem SIZE] [--env K=V]...) --problems FILE [--n N] [--batch-size B]
+               [--repl-mem SIZE] [--env K=V]... [--repl-server SOCK]) --problems FILE [--n N] [--batch-size B]
                [--workers W] [--timeout SECS] [--out FILE] [--compare FILE] [--server-pid PID]
       Kimina Lean Server's benchmark against the server at URL (spec 034 FR6, FR12): the first N
       proofs of FILE (all by default) in `/api/check` requests of B snippets (default 8), W requests
@@ -37,6 +37,10 @@ pub const USAGE: &str =
       LEAN_SERVER_MAX_REPL_MEM, default 64G: Lean on many cores reserves more than Kimina's 12G
       default, and its REPLs then fail to start), the --env variables added; the server and
       every process under it are stopped at the end, and its memory reported.
+      --repl-server first starts `PATH --serve SOCK`, slean's shared REPL server (spec 034 FR6),
+      outside Kimina, and gives Kimina's REPLs `SLEAN_REPL_SERVER=SOCK`: a server one of them
+      started would inherit the address-space limit Kimina puts on each REPL, too small for the
+      threads of many sessions (1 GiB of stack each, as Lean reserves).
 ";
 
 pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
@@ -264,11 +268,26 @@ fn bench(args: impl Iterator<Item = String>) -> Result<(), String> {
         "max-repls",
         "repl-mem",
         "env",
+        "repl-server",
     ];
     let args = Args::parse(args, &known)?;
     args.check(&known)?;
+    // A shared `slean repl` server started here, before Kimina, so that it does not inherit the
+    // address-space limit Kimina puts on each REPL process (spec 034 FR6).
+    let repl_server = match args.value("repl-server") {
+        Some(sock) => Some(start_repl_server(&args, sock)?),
+        None => None,
+    };
     let server = match args.value("server") {
-        Some(dir) => Some(start_server(&args, dir)?),
+        Some(dir) => match start_server(&args, dir) {
+            Ok(s) => Some(s),
+            Err(e) => {
+                if let Some((child, pid)) = repl_server {
+                    stop_tree(child, pid);
+                }
+                return Err(e);
+            }
+        },
         None => None,
     };
     let (host, port) = match &server {
@@ -285,14 +304,62 @@ fn bench(args: impl Iterator<Item = String>) -> Result<(), String> {
                 .ok_or("--url: http://HOST:PORT")?
         }
     };
-    let result = run_bench(&args, &host, port, server.as_ref().map(|s| s.pid));
+    let pids: Vec<u32> = server
+        .as_ref()
+        .map(|s| s.pid)
+        .into_iter()
+        .chain(repl_server.as_ref().map(|r| r.1))
+        .collect();
+    let result = run_bench(&args, &host, port, pids);
     if let Some(s) = server {
         s.stop();
+    }
+    if let Some((child, pid)) = repl_server {
+        stop_tree(child, pid);
     }
     result
 }
 
-fn run_bench(args: &Args, host: &str, port: u16, server_pid: Option<u32>) -> Result<(), String> {
+/// Starts `REPL --serve SOCK` (`--repl-server`: slean's shared server, spec 034 FR6) and waits until
+/// it accepts connections; Kimina's REPLs, given `SLEAN_REPL_SERVER=SOCK`, are its clients.
+fn start_repl_server(args: &Args, sock: &str) -> Result<(std::process::Child, u32), String> {
+    let repl = args.value("repl").ok_or("--repl-server needs --repl")?;
+    let _ = std::fs::remove_file(sock);
+    let log_path = format!("{sock}.serve.log");
+    let log = std::fs::File::create(&log_path).map_err(|e| format!("{log_path}: {e}"))?;
+    let mut cmd = std::process::Command::new(repl);
+    cmd.args(["--serve", sock])
+        .current_dir(args.value("project").unwrap_or("."))
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(log);
+    // Its search path is every session's: the Mathlib project's, as `lake env` gives the REPLs.
+    if let Some(project) = args.value("project") {
+        let out = std::process::Command::new("lake")
+            .args(["env", "printenv", "LEAN_PATH"])
+            .current_dir(project)
+            .output()
+            .map_err(|e| format!("lake env in {project}: {e}"))?;
+        cmd.env("LEAN_PATH", String::from_utf8_lossy(&out.stdout).trim());
+    }
+    let child = cmd
+        .spawn()
+        .map_err(|e| format!("{repl} --serve {sock}: {e}"))?;
+    let pid = child.id();
+    let started = Instant::now();
+    while std::os::unix::net::UnixStream::connect(sock).is_err() {
+        if started.elapsed() > std::time::Duration::from_secs(60) {
+            stop_tree(child, pid);
+            return Err(format!(
+                "{repl} --serve {sock} accepted nothing in 60 s (log {log_path})"
+            ));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    Ok((child, pid))
+}
+
+fn run_bench(args: &Args, host: &str, port: u16, server_pids: Vec<u32>) -> Result<(), String> {
     let num = |name: &str, default: usize| -> Result<usize, String> {
         args.value(name)
             .map(|v| v.parse().map_err(|_| format!("--{name}: {v}")))
@@ -398,12 +465,15 @@ fn run_bench(args: &Args, host: &str, port: u16, server_pid: Option<u32>) -> Res
             .collect::<Vec<_>>()
             .join(", ")
     );
-    let pid = match args.value("server-pid") {
-        Some(p) => Some(p.parse::<u32>().map_err(|_| format!("--server-pid: {p}"))?),
-        None => server_pid,
+    let pids = match args.value("server-pid") {
+        Some(p) => vec![p.parse::<u32>().map_err(|_| format!("--server-pid: {p}"))?],
+        None => server_pids,
     };
-    if let Some(pid) = pid {
-        let (rss, peak) = tree_memory(pid);
+    if !pids.is_empty() {
+        let (rss, peak) = pids.iter().fold((0, 0), |(r, h), &p| {
+            let (a, b) = tree_memory(p);
+            (r + a, h + b)
+        });
         println!(
             "kimina bench: the server's processes: {} MiB proportional set size at the end, peak resident {} MiB summed",
             rss / 1024,
@@ -468,9 +538,17 @@ struct Server {
 impl Server {
     /// Stops the server and every process under it (its REPLs, `lake env`, a shared `slean repl`
     /// server one of them started): TERM, then KILL for what is left a few seconds later.
-    fn stop(mut self) {
-        let mut pids = descendants(self.pid);
-        pids.push(self.pid);
+    fn stop(self) {
+        stop_tree(self.child, self.pid);
+    }
+}
+
+/// Stops `child` (process `pid`) and every process under it: TERM, then KILL for what is left a
+/// few seconds later.
+fn stop_tree(mut child: std::process::Child, pid: u32) {
+    {
+        let mut pids = descendants(pid);
+        pids.push(pid);
         let signal = |sig: &str, pids: &[u32]| {
             if !pids.is_empty() {
                 let _ = std::process::Command::new("kill")
@@ -494,7 +572,7 @@ impl Server {
             .filter(|p| std::path::Path::new(&format!("/proc/{p}")).exists())
             .collect();
         signal("-KILL", &left);
-        let _ = self.child.wait();
+        let _ = child.wait();
     }
 }
 
@@ -572,6 +650,9 @@ fn start_server(args: &Args, dir: &str) -> Result<Server, String> {
         .stdin(std::process::Stdio::null())
         .stdout(log.try_clone().map_err(|e| e.to_string())?)
         .stderr(log);
+    if let Some(sock) = args.value("repl-server") {
+        cmd.env("SLEAN_REPL_SERVER", sock);
+    }
     for (name, value) in &args.flags {
         if name == "env" {
             let kv = value.as_deref().unwrap_or("");
