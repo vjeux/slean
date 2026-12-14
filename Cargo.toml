@@ -11,6 +11,8 @@ repository = "https://github.com/vjeux/slean"
 # External dependencies, one version for the whole workspace: members inherit them with
 # `name = { workspace = true }` and add their own `features` and `optional`.
 [workspace.dependencies]
+# BLAKE3 with its SIMD backends: SSE4.1, AVX2 and AVX-512 assembly on x86_64, NEON on aarch64 (the
+# `pure` feature left out AVX-512, NEON and the assembly; 3x the throughput on 64 KiB inputs).
 blake3 = "1"
 brotli = "8"
 clap = "4"

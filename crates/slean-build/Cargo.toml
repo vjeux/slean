@@ -18,7 +18,7 @@ rayon = { workspace = true }
 # spec 037 FR4: prebuilt dependencies from the CDN before a native `lake build`.
 slean-cdn = { path = "../slean-cdn" }
 slean-db = { path = "../slean-db" }
-blake3 = { workspace = true, features = ["pure"] }
+blake3 = { workspace = true }
 # The daemon (src/daemon): stdout/stderr redirection, sessions, the user's id (the oracle uses
 # the same version, so no new crate).
 nix = { workspace = true, features = ["fs", "process", "user"] }

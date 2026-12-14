@@ -9,7 +9,7 @@ repository.workspace = true
 [dependencies]
 slean-rt = { package = "slean-rt-core", path = "../slean-rt-core" }
 # graph: structural digests (slean-record's content versions).
-blake3 = { workspace = true, features = ["pure"] }
+blake3 = { workspace = true }
 # graph: in-memory digests (`Walk::in_memory`, slean-record's versions).
 xxhash-rust = { workspace = true, features = ["xxh3"] }
 # import! (tier-2 glue, syntax by IR).
