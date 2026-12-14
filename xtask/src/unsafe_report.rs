@@ -415,6 +415,8 @@ pub(crate) const FORBID: &[&str] = &[
     "slean-rt-macros",
     "slean-rt-static",
     "slean-snapshot-client",
+    // perf-sat: the adversarial suites of the untrusted-input readers (spec 003 FR18).
+    "slean-fuzz",
 ];
 
 /// Tier-2 glue crates: files of lean-obj macro invocations only (spec 003 FR3).

@@ -1,0 +1,85 @@
+# cargo-fuzz targets for slean's untrusted-input boundaries (spec 003 FR18), run from the
+# repository's root: `cargo +nightly fuzz run <target> fuzz/corpus/<target>`. Each target is the
+# function of `slean_fuzz::targets` its name says, the one `crates/slean-fuzz`'s suites run under
+# `cargo test`. The seeds: `cargo run -p slean-fuzz --bin slean-fuzz-seeds -- <Lean v4.36.0
+# sysroot> fuzz/corpus`.
+[package]
+name = "slean-fuzz-targets"
+version = "0.0.0"
+publish = false
+edition = "2024"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+slean-fuzz = { path = "../crates/slean-fuzz" }
+slean-rt = { path = "../crates/slean-rt", features = ["abi"] }
+
+# Its own workspace: cargo-fuzz builds it with nightly's sanitizers, apart from slean's.
+[workspace]
+members = ["."]
+
+[[bin]]
+name = "olean_region"
+path = "fuzz_targets/olean_region.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "olean_decode"
+path = "fuzz_targets/olean_decode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "regions_archive"
+path = "fuzz_targets/regions_archive.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "store"
+path = "fuzz_targets/store.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "database"
+path = "fuzz_targets/database.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "image_section"
+path = "fuzz_targets/image_section.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "image_sealed"
+path = "fuzz_targets/image_sealed.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "json"
+path = "fuzz_targets/json.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "repl"
+path = "fuzz_targets/repl.rs"
+test = false
+doc = false
+bench = false

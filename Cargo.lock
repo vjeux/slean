@@ -1335,6 +1335,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "slean-fuzz"
+version = "0.0.0"
+dependencies = [
+ "lean-obj",
+ "lean-types",
+ "slean-data",
+ "slean-db",
+ "slean-driver",
+ "slean-image",
+ "slean-olean",
+ "slean-olean-abi",
+ "slean-rt",
+ "slean-term",
+]
+
+[[package]]
 name = "slean-grammar"
 version = "0.0.0"
 dependencies = [

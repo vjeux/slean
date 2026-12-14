@@ -250,19 +250,23 @@ impl P<'_> {
         let mut acc = Vec::with_capacity(4);
         loop {
             acc.push(self.any_core_d(depth)?);
-            let c = self.any()?;
-            if c == ']' {
-                self.ws();
+            if self.array_sep()? {
                 return Ok(acc);
-            } else if c == ',' {
-                self.ws();
-            } else {
-                return fail("unexpected character in array");
             }
         }
     }
-    fn object_core(&mut self, depth: usize) -> R<Map> {
-        self.object_core_from_d(Map::empty(), depth)
+    /// `arrayCore`'s step after an element: `]` closes the array (true), `,` goes on.
+    fn array_sep(&mut self) -> R<bool> {
+        let c = self.any()?;
+        if c == ']' {
+            self.ws();
+            Ok(true)
+        } else if c == ',' {
+            self.ws();
+            Ok(false)
+        } else {
+            fail("unexpected character in array")
+        }
     }
     /// `objectCore kvs`.
     fn object_core_from(&mut self, kvs: Map) -> R<Map> {
@@ -272,35 +276,97 @@ impl P<'_> {
     fn object_core_from_d(&mut self, kvs: Map, depth: usize) -> R<Map> {
         let mut kvs = kvs;
         loop {
-            self.lookahead(|c| c == '"', "\"")?;
-            self.pos += 1;
-            let k = LString::new(&self.str()?);
-            self.ws();
-            if kvs.contains(cmp, &k) {
-                let q = lean_calls::init::data::repr::string_quote(k);
-                return fail(&format!("duplicate object key {}", q.as_str()));
-            }
-            self.lookahead(|c| c == ':', ":")?;
-            self.pos += 1;
-            self.ws();
+            let k = self.key(&kvs)?;
             let v = self.any_core_d(depth)?;
-            let c = self.any()?;
+            let closed = self.object_sep()?;
             kvs = kvs.insert(cmp, k, v);
-            if c == '}' {
-                self.ws();
+            if closed {
                 return Ok(kvs);
-            } else if c == ',' {
-                self.ws();
-            } else {
-                return fail("unexpected character in object");
             }
+        }
+    }
+    /// `objectCore`'s steps before a value: its key (not one of `kvs`'), `:`, whitespace.
+    fn key(&mut self, kvs: &Map) -> R<LString> {
+        self.lookahead(|c| c == '"', "\"")?;
+        self.pos += 1;
+        let k = LString::new(&self.str()?);
+        self.ws();
+        if kvs.contains(cmp, &k) {
+            let q = lean_calls::init::data::repr::string_quote(k);
+            return fail(&format!("duplicate object key {}", q.as_str()));
+        }
+        self.lookahead(|c| c == ':', ":")?;
+        self.pos += 1;
+        self.ws();
+        Ok(k)
+    }
+    /// `objectCore`'s step after a value: `}` closes the object (true), `,` goes on.
+    fn object_sep(&mut self) -> R<bool> {
+        let c = self.any()?;
+        if c == '}' {
+            self.ws();
+            Ok(true)
+        } else if c == ',' {
+            self.ws();
+            Ok(false)
+        } else {
+            fail("unexpected character in object")
         }
     }
     fn any_core(&mut self) -> R<Json> {
         self.any_core_d(TOP_DEPTH)
     }
     /// `anyCore depth`: from v4.37 an array or object `depth` levels down fails (`maxDepth`).
+    ///
+    /// Lean's `anyCore`, `arrayCore` and `objectCore` recurse into each other once per level of
+    /// nesting; here the open arrays and objects are a stack on the heap (innermost last), with
+    /// the same steps in the same order, so that a value nests as deep as stock Lean v4.36 reads
+    /// (a million levels) on any thread's stack, its errors at the same offsets (spec 003 FR18).
     fn any_core_d(&mut self, depth: usize) -> R<Json> {
+        let mut open: Vec<Open> = Vec::new();
+        loop {
+            // A value: the outermost, or the next of the innermost open array or object.
+            let mut v = match self.start(depth - open.len())? {
+                Start::Value(v) => v,
+                Start::Array => {
+                    open.push(Open::Array(Vec::with_capacity(4)));
+                    continue;
+                }
+                Start::Object(k) => {
+                    open.push(Open::Object(Map::empty(), k));
+                    continue;
+                }
+            };
+            // `v` is read whole: it joins the innermost open array or object, which goes on (with
+            // its next element, or its next key read) or closes, its value joining the next.
+            loop {
+                match open.pop() {
+                    None => return Ok(v),
+                    Some(Open::Array(mut acc)) => {
+                        acc.push(v);
+                        if !self.array_sep()? {
+                            open.push(Open::Array(acc));
+                            break;
+                        }
+                        v = Json::arr(LArray::from_vec(acc));
+                    }
+                    Some(Open::Object(kvs, k)) => {
+                        let closed = self.object_sep()?;
+                        let kvs = kvs.insert(cmp, k, v);
+                        if !closed {
+                            let k = self.key(&kvs)?;
+                            open.push(Open::Object(kvs, k));
+                            break;
+                        }
+                        v = Json::obj_(Raw::from_obj(kvs.into_obj()));
+                    }
+                }
+            }
+        }
+    }
+    /// `anyCore depth`'s first steps: a scalar, an empty array or an empty object read whole; or
+    /// the start of an array (its first element next) or of an object (its first key read).
+    fn start(&mut self, depth: usize) -> R<Start> {
         let c = self.peek()?;
         if (c == '[' || c == '{') && depth == 0 {
             return fail(&format!("nesting deeper than {MAX_DEPTH} levels"));
@@ -313,53 +379,68 @@ impl P<'_> {
                 if c == ']' {
                     self.skip(c);
                     self.ws();
-                    Ok(Json::arr(LArray::from_vec(Vec::new())))
+                    Ok(Start::Value(Json::arr(LArray::from_vec(Vec::new()))))
                 } else {
-                    Ok(Json::arr(LArray::from_vec(self.array_core_d(depth - 1)?)))
+                    Ok(Start::Array)
                 }
             }
             '{' => {
                 self.skip(c);
                 self.ws();
                 let c = self.peek()?;
-                let kvs = if c == '}' {
+                if c == '}' {
                     self.skip(c);
                     self.ws();
-                    Map::empty()
+                    Ok(Start::Value(Json::obj_(Raw::from_obj(
+                        Map::empty().into_obj(),
+                    ))))
                 } else {
-                    self.object_core(depth - 1)?
-                };
-                Ok(Json::obj_(Raw::from_obj(kvs.into_obj())))
+                    Ok(Start::Object(self.key(&Map::empty())?))
+                }
             }
             '"' => {
                 self.skip(c);
                 let s = self.str()?;
                 self.ws();
-                Ok(Json::str(LString::new(&s)))
+                Ok(Start::Value(Json::str(LString::new(&s))))
             }
             'f' => {
                 self.skip_string("false")?;
                 self.ws();
-                Ok(Json::bool(false))
+                Ok(Start::Value(Json::bool(false)))
             }
             't' => {
                 self.skip_string("true")?;
                 self.ws();
-                Ok(Json::bool(true))
+                Ok(Start::Value(Json::bool(true)))
             }
             'n' => {
                 self.skip_string("null")?;
                 self.ws();
-                Ok(Json::null())
+                Ok(Start::Value(Json::null()))
             }
             '-' | '0'..='9' => {
                 let n = self.num()?;
                 self.ws();
-                Ok(Json::num(n))
+                Ok(Start::Value(Json::num(n)))
             }
             _ => fail("unexpected input"),
         }
     }
+}
+
+/// An array or object [`P::any_core_d`] is inside of: its elements so far, or its entries so far
+/// and the key whose value comes next.
+enum Open {
+    Array(Vec<Json>),
+    Object(Map, LString),
+}
+
+/// What [`P::start`] read.
+enum Start {
+    Value(Json),
+    Array,
+    Object(LString),
 }
 
 fn cmp(a: &LString, b: &LString) -> std::cmp::Ordering {

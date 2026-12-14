@@ -23,6 +23,8 @@ mod daemon;
 use slean_reuse::lean as daemon_fast;
 mod export;
 mod repl;
+/// The REPL's input parsing (spec 034 FR1), for slean-fuzz's adversarial suites (spec 003 FR18).
+pub use repl::{Input, get_lines_parts, parse};
 mod tools;
 mod verify_batch;
 
