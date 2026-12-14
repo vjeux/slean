@@ -1087,14 +1087,17 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
         stat!(self.interns);
         let h32 = n.hash32();
         let vals = &self.vals;
-        if let Some(id) = self.val_index.find(h32, |id| vals[id as usize] == n) {
-            return V(id);
+        match self
+            .val_index
+            .find_or_vacant(h32, |id| vals[id as usize] == n)
+        {
+            Ok(id) => V(id),
+            Err(slot) => self.intern_new(n, h32, slot),
         }
-        self.intern_new(n, h32)
     }
 
     #[inline(never)]
-    fn intern_new(&mut self, n: Node, h32: u32) -> V {
+    fn intern_new(&mut self, n: Node, h32: u32, slot: usize) -> V {
         stat!(self.new_values);
         stat!(self.new_by_tag[n.tag as usize]);
         let id = self.vals.len() as u32;
@@ -1102,7 +1105,7 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
         self.vals.push(n);
         self.memo.push(Memo::EMPTY);
         debug_assert_eq!(val_hash32(&n), h32);
-        self.val_index.insert(h32, id);
+        self.val_index.insert_at(slot, h32, id);
         V(id)
     }
 
@@ -1222,7 +1225,7 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
         let len = m + args.len();
         let h32 = spine_hash(head, len, self.spine[lo..lo + m].iter().chain(args));
         let (vals, spine) = (&self.vals, &self.spine);
-        if let Some(id) = self.val_index.find(h32, |id| {
+        let slot = match self.val_index.find_or_vacant(h32, |id| {
             // An application keeps its spine's hash in `d`.
             let c = vals[id as usize];
             c.tag == Tag::App && c.d == h32 && c.a == head.0 && c.c as usize == len && {
@@ -1230,8 +1233,9 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
                 s[..m] == spine[lo..lo + m] && s[m..] == *args
             }
         }) {
-            return V(id);
-        }
+            Ok(id) => return V(id),
+            Err(slot) => slot,
+        };
         // A new value: the joined spine is copied into the arena once.
         let open = n.open || args.iter().any(|&a| self.open(a));
         let start = self.spine.len() as u32;
@@ -1244,6 +1248,7 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
         self.intern_new(
             Node::new(Tag::App, open, head.0, start, len as u32, h32),
             h32,
+            slot,
         )
     }
 
@@ -1253,7 +1258,7 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
         stat!(self.interns);
         let h32 = spine_hash(head, args.len(), args.iter());
         let (vals, spine) = (&self.vals, &self.spine);
-        if let Some(id) = self.val_index.find(h32, |id| {
+        match self.val_index.find_or_vacant(h32, |id| {
             let n = vals[id as usize];
             n.tag == Tag::App
                 && n.d == h32
@@ -1261,13 +1266,13 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
                 && n.c as usize == args.len()
                 && spine[n.b as usize..(n.b + n.c) as usize] == *args
         }) {
-            return V(id);
+            Ok(id) => V(id),
+            Err(slot) => self.mk_spine_new(head, args, h32, slot),
         }
-        self.mk_spine_new(head, args, h32)
     }
 
     #[inline(never)]
-    fn mk_spine_new(&mut self, head: V, args: &[V], h32: u32) -> V {
+    fn mk_spine_new(&mut self, head: V, args: &[V], h32: u32, slot: usize) -> V {
         let open = self.open(head) || args.iter().any(|&a| self.open(a));
         let start = self.spine.len() as u32;
         assert!(
@@ -1278,6 +1283,7 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
         self.intern_new(
             Node::new(Tag::App, open, head.0, start, args.len() as u32, h32),
             h32,
+            slot,
         )
     }
 
@@ -1337,17 +1343,17 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
         stat!(self.pushes);
         let h32 = (mix2(u64::from(v.0), u64::from(env.0)) >> 32) as u32;
         let envs = &self.envs;
-        if let Some(id) = self.env_index.find(h32, |id| {
+        match self.env_index.find_or_vacant(h32, |id| {
             let n = &envs[id as usize];
             n.head == v && n.tail == env && !n.frame
         }) {
-            return EnvId(id);
+            Ok(id) => EnvId(id),
+            Err(slot) => self.push_new(env, v, h32, slot),
         }
-        self.push_new(env, v, h32)
     }
 
     #[inline(never)]
-    fn push_new(&mut self, env: EnvId, v: V, h32: u32) -> EnvId {
+    fn push_new(&mut self, env: EnvId, v: V, h32: u32, slot: usize) -> EnvId {
         let t = self.envs[env.0 as usize];
         let (base, depth) = if t.frame || t.len == 0 {
             (env, 1)
@@ -1377,7 +1383,7 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
             frame: false,
         });
         debug_assert_eq!(env_hash32(&self.envs[id as usize], &self.frame_vals), h32);
-        self.env_index.insert(h32, id);
+        self.env_index.insert_at(slot, h32, id);
         EnvId(id)
     }
 
@@ -1399,15 +1405,18 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
         stat!(self.frames);
         let h32 = frame_hash(&self.frame_vals[start..]);
         let (envs, fv) = (&self.envs, &self.frame_vals);
-        if let Some(id) = self.env_index.find(h32, |id| {
+        let slot = match self.env_index.find_or_vacant(h32, |id| {
             let n = &envs[id as usize];
             n.frame
                 && n.len as usize == len
                 && fv[n.head.0 as usize..(n.head.0 + n.len) as usize] == fv[start..]
         }) {
-            self.frame_vals.truncate(start);
-            return EnvId(id);
-        }
+            Ok(id) => {
+                self.frame_vals.truncate(start);
+                return EnvId(id);
+            }
+            Err(slot) => slot,
+        };
         stat!(self.new_envs);
         let open = self.frame_vals[start..].iter().any(|&v| self.open(v));
         let id = self.envs.len() as u32;
@@ -1421,7 +1430,7 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
             frame: true,
         });
         debug_assert_eq!(env_hash32(&self.envs[id as usize], &self.frame_vals), h32);
-        self.env_index.insert(h32, id);
+        self.env_index.insert_at(slot, h32, id);
         EnvId(id)
     }
 

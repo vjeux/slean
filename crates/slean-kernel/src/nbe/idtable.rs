@@ -37,20 +37,39 @@ impl IdTable {
         ((u64::from(h32).wrapping_mul(0x9e37_79b9_7f4a_7c15) >> 32) as usize) & self.mask
     }
 
-    /// The id under `h32` for which `eq` holds.
+    /// The id under `h32` for which `eq` holds, or else the empty slot where its probe ended,
+    /// where [`IdTable::insert_at`] puts a new entry under `h32` without probing again.
     #[inline(always)]
-    pub(crate) fn find(&self, h32: u32, mut eq: impl FnMut(u32) -> bool) -> Option<u32> {
+    pub(crate) fn find_or_vacant(
+        &self,
+        h32: u32,
+        mut eq: impl FnMut(u32) -> bool,
+    ) -> Result<u32, usize> {
         let mut i = self.home(h32);
         loop {
             let [id1, h] = self.slots[i];
             if id1 == 0 {
-                return None;
+                return Err(i);
             }
             if h == h32 && eq(id1 - 1) {
-                return Some(id1 - 1);
+                return Ok(id1 - 1);
             }
             i = (i + 1) & self.mask;
         }
+    }
+
+    /// Adds `id`, which the table does not hold, under `h32` at `slot`: the empty slot
+    /// [`IdTable::find_or_vacant`] gave for `h32`, with nothing added since.
+    #[inline(always)]
+    pub(crate) fn insert_at(&mut self, slot: usize, h32: u32, id: u32) {
+        if (self.len + 1) * 4 > self.slots.len() * 3 {
+            self.grow();
+            self.insert(h32, id);
+            return;
+        }
+        debug_assert_eq!(self.slots[slot][0], 0);
+        self.slots[slot] = [id + 1, h32];
+        self.len += 1;
     }
 
     /// Adds `id`, which the table does not hold, under `h32`.
@@ -114,20 +133,23 @@ mod tests {
     #[test]
     fn the_id_table_finds_what_it_holds() {
         let mut t = IdTable::with_capacity(4);
-        // Ids 0..1000, hashes with many collisions (id % 37).
+        // Ids 0..1000, hashes with many collisions (id % 37), each added at the slot its
+        // failed probe ended at (through the table's growth too).
         for id in 0..1000u32 {
-            assert_eq!(t.find(id % 37, |x| x == id), None);
-            t.insert(id % 37, id);
+            let slot = t
+                .find_or_vacant(id % 37, |x| x == id)
+                .expect_err("not held yet");
+            t.insert_at(slot, id % 37, id);
         }
         assert_eq!(t.len(), 1000);
         for id in 0..1000u32 {
-            assert_eq!(t.find(id % 37, |x| x == id), Some(id));
-            assert_eq!(t.find(id % 37 + 1000, |x| x == id), None);
+            assert_eq!(t.find_or_vacant(id % 37, |x| x == id), Ok(id));
+            assert!(t.find_or_vacant(id % 37 + 1000, |x| x == id).is_err());
         }
         t.reset(4);
         assert_eq!(t.len(), 0);
-        assert_eq!(t.find(5, |_| true), None);
+        assert!(t.find_or_vacant(5, |_| true).is_err());
         t.insert(5, 7);
-        assert_eq!(t.find(5, |x| x == 7), Some(7));
+        assert_eq!(t.find_or_vacant(5, |x| x == 7), Ok(7));
     }
 }
