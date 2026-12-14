@@ -1,26 +1,28 @@
 /-!
-spec 038 FR6: the proof-term cache (`SLEAN_PROOF_CACHE`) changes nothing a build prints or
-writes to its `.olean` and `.ilean`. A child `lean` elaborates the same file with the cache off,
-then storing into a fresh cache, then served from it, then from damaged entries (a byte of their
+spec 038 FR6: the proof-term cache (`SLEAN_PROOF_CACHE`) changes nothing a build prints or writes
+to its `.olean` and `.ilean`. A child `lean` elaborates the same file with the cache off, then
+storing into a fresh cache, then served from it, then from damaged entries (a byte of their
 checksummed part flipped), then from swapped entries (each key holding another theorem's
-well-formed entry, which the kernel rejects); every run prints what the run without a cache
-prints and writes the same `.olean` and `.ilean` bytes (a cached body's references are recorded
-with its entry). Lean itself ignores the variable, so the reference prints `true` throughout.
+well-formed entry, which the kernel rejects); every run prints what the run without a cache prints
+and writes the same `.olean` and `.ilean` bytes (a cached body's references are recorded with its
+entry). Lean itself ignores the variable, so the reference prints `true` throughout.
 
 The child covers a tactic proof, a term proof, a proof that realizes an equation lemma, a proof
 naming an earlier theorem, a section variable and a universe, `decide`, `omega` (an auxiliary
-theorem), a `match` (an auxiliary definition: never cached), `sorry`, a proof that logs, a
-`where` (a lifted `let rec`), an unused `have` in a tactic proof and in a term proof (there the
-unused-variables linter warns inside the body: never cached) and an unused theorem argument
-(warned from the body's value on a hit too), with `linter.extra.unreachableTactic` on (a cached
-body has no tactic info trees for it to read) and a theorem under
-`linter.unusedVariables.analyzeTactics` (the linter then reads binder uses from the tactics'
-info trees), and `split` on a `match` (its splitter is realized as a compiled definition: never
-cached), and `simp [← lemma]` (an auxiliary lemma `mkAuxLemma` tags `defeq` and caches; the next
-proof reuses it). A further file pins a lemma deprecated after the proof naming it was stored:
-that proof is elaborated again, so the deprecation warning shows. Three last files are modules,
-the last one's theorems proved by `simp` with a lemma another module tagged: their elaboration
-records module uses (`extraModUses`, in the `.olean.private`), which a cached proof replays.
+theorem), a `match` (an auxiliary definition: never cached), `sorry`, a proof that logs, a `where`
+(a lifted `let rec`), an unused `have` in a tactic proof and in a term proof (there the
+unused-variables linter warns inside the body: never cached) and an unused theorem argument (warned
+from the body's value on a hit too), with `linter.extra.unreachableTactic` on (a cached body has no
+tactic info trees for it to read) and a theorem under `linter.unusedVariables.analyzeTactics` (the
+linter then reads binder uses from the tactics' info trees), and `split` on a `match` (its splitter
+is realized as a compiled definition: never cached), and `simp [← lemma]` (an auxiliary lemma
+`mkAuxLemma` tags `defeq` and caches; the next proof reuses it), and a proof unfolding a definition
+its statement names (its auxiliary theorem holds the definition's value's very objects, which a
+module writes once: an entry names them by where they lie, and a hit takes them from there). A
+further file pins a lemma deprecated after the proof naming it was stored: that proof is elaborated
+again, so the deprecation warning shows. Three last files are modules, the last one's theorems
+proved by `simp` with a lemma another module tagged: their elaboration records module uses
+(`extraModUses`, in the `.olean.private`), which a cached proof replays.
 -/
 
 def child : String := "\n".intercalate [
@@ -66,7 +68,10 @@ def child : String := "\n".intercalate [
   "def dbl (n : Nat) : Nat := n + n",
   "theorem dbl_def (n : Nat) : dbl n = n + n := rfl",
   "theorem t18 (n : Nat) (h : dbl n = 4) : n + n = 4 := by simp [← dbl_def, h]",
-  "theorem t19 (n : Nat) (h : dbl n = 6) : n + n = 6 := by simp [← dbl_def, h]"
+  "theorem t19 (n : Nat) (h : dbl n = 6) : n + n = 6 := by simp [← dbl_def, h]",
+  "def bigMin : Int := -9223372036854775808",
+  "theorem t20 (x : Int) (h : x < bigMin) : x < -9223372036854775807 := by",
+  "  unfold bigMin at h; omega"
 ] ++ "\n"
 
 /-- A file whose lemma becomes deprecated between a storing run and a cached run: the proof that

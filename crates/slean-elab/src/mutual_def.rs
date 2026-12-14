@@ -1455,6 +1455,7 @@ fn elab_fun_value_telescope(
                 data.level_names(),
                 vars,
                 &xs,
+                data.r#type(),
                 &ty,
                 &val_stx,
                 view.r#ref(),
