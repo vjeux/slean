@@ -4,7 +4,7 @@
 //! `registerSimpleScopedEnvExtension`, the extensions `crate::parallel_import` runs on workers) a
 //! thunk in place of its imported state, and the state is computed when a read or a write of the
 //! extension first needs it, so a module pays only for the extensions it uses (on `import Lean`
-//! the specialization cache alone is a third of them). On unless `SLEAN_LAZY_IMPORT=0`.
+//! the specialization cache alone is a third of them). On unless `SLEAN_OFF=lazy-import`.
 //!
 //! The thunk sits in the extension's slot of the environment's extension states, where the
 //! sequential loop puts `{ importedEntries, state := ← addImportedFn importedEntries }`, and only
@@ -25,7 +25,7 @@
 //! thunks it reaches (slean-olean-abi's `LiveGraph`); `.olean` writing does not force a state the
 //! module never touched (`computeExtEntries`, [`unmodified_export_state`]).
 //!
-//! `SLEAN_LAZY_IMPORT=check` also computes each such state in the loop, forces the thunk at once
+//! `SLEAN_DEBUG=lazy-import-check` also computes each such state in the loop, forces the thunk at once
 //! and reports any structural difference on stderr. No compiled original of a ported module runs
 //! (the port switch and the check modes, under which one read a slot without forcing it, were
 //! deleted with the hybrid build), so nothing else turns it off.
@@ -36,7 +36,7 @@ use lean_types::lean::environment::{PersistentEnvExtensionState, PersistentEnvEx
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-/// What `SLEAN_LAZY_IMPORT` asks for.
+/// What `SLEAN_OFF=lazy-import` and `SLEAN_DEBUG=lazy-import-check` ask for.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Mode {
     Off,
@@ -44,7 +44,7 @@ pub enum Mode {
     Check,
 }
 
-/// The mode, read once: on unless `SLEAN_LAZY_IMPORT=0` (off on non-default Lean versions, where
+/// The mode, read once: on unless `SLEAN_OFF=lazy-import` (off on non-default Lean versions, where
 /// held compiled originals such as v4.37's `replayKernel` read extension-state slots directly
 /// without forcing thunks; spec 017 FR23, spec 036 FR4).
 pub fn mode() -> Mode {
@@ -52,15 +52,22 @@ pub fn mode() -> Mode {
         return Mode::Off;
     }
     static M: OnceLock<Mode> = OnceLock::new();
-    *M.get_or_init(|| mode_of(std::env::var("SLEAN_LAZY_IMPORT").ok().as_deref()))
+    *M.get_or_init(|| {
+        mode_of(
+            slean_config::off("lazy-import"),
+            slean_config::debug("lazy-import-check"),
+        )
+    })
 }
 
-/// [`mode`] from `SLEAN_LAZY_IMPORT`'s value.
-fn mode_of(lazy_import: Option<&str>) -> Mode {
-    match lazy_import {
-        Some("0") => Mode::Off,
-        Some("check") => Mode::Check,
-        _ => Mode::On,
+/// [`mode`] from `SLEAN_OFF=lazy-import` (`off`) and `SLEAN_DEBUG=lazy-import-check` (`check`).
+fn mode_of(off: bool, check: bool) -> Mode {
+    if off {
+        Mode::Off
+    } else if check {
+        Mode::Check
+    } else {
+        Mode::On
     }
 }
 
@@ -193,12 +200,12 @@ pub fn lazy_state(idx: usize, add_imported_fn: Obj, entries: Obj) -> Option<Obj>
     Some(thunk_mk_boxed(Obj::boxed(0), f.into_obj()))
 }
 
-/// `SLEAN_LAZY_IMPORT=check`: `lazy` forced at once, compared with `eager` (the loop's state for
+/// `SLEAN_DEBUG=lazy-import-check`: `lazy` forced at once, compared with `eager` (the loop's state for
 /// the same extension); any difference is reported on stderr.
 pub fn check(name: &str, idx: usize, lazy: &Obj, eager: &Obj) {
     let forced = force(idx, lazy.clone());
     if let Some(d) = crate::parallel_import::graph_diff(&forced, eager) {
-        eprintln!("slean: SLEAN_LAZY_IMPORT=check: {name}: the lazy state differs ({d})");
+        eprintln!("slean: lazy-import-check: {name}: the lazy state differs ({d})");
     }
 }
 
@@ -401,12 +408,11 @@ pub fn force_all(
 mod tests {
     use super::{Mode, mode_of};
 
-    /// spec 017 FR23: the lazy imported states are on unless `SLEAN_LAZY_IMPORT=0`.
+    /// spec 017 FR23: the lazy imported states are on unless `SLEAN_OFF=lazy-import`.
     #[test]
     fn lazy_import_mode() {
-        assert_eq!(mode_of(None), Mode::On);
-        assert_eq!(mode_of(Some("1")), Mode::On);
-        assert_eq!(mode_of(Some("check")), Mode::Check);
-        assert_eq!(mode_of(Some("0")), Mode::Off);
+        assert_eq!(mode_of(false, false), Mode::On);
+        assert_eq!(mode_of(false, true), Mode::Check);
+        assert_eq!(mode_of(true, true), Mode::Off);
     }
 }

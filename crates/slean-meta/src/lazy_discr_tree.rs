@@ -1569,7 +1569,7 @@ fn append_dropped(r: &Obj, extracted: Vec<Obj>) {
     r.set(lean_types::Option::some(LArray::from_vec(all)));
 }
 
-/// `findImportMatches`'s tree on first use, through a saved index when `SLEAN_EXACT_INDEX` names
+/// `findImportMatches`'s tree on first use, through a saved index when the exact index (`SLEAN_TUNE=exact-index-dir`, the cache) has
 /// one for this import (`crate::exact_index`): mapped when it is saved, else built (with the
 /// index's name generator) and saved.
 #[allow(clippy::too_many_arguments)]

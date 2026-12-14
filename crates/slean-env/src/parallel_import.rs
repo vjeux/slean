@@ -1,4 +1,4 @@
-//! Parallel import (on unless `SLEAN_PARALLEL_IMPORT=0`; `SLEAN_PARALLEL_IMPORT=check` also checks
+//! Parallel import (on unless `SLEAN_OFF=parallel-import`; `SLEAN_DEBUG=parallel-import-check` also checks
 //! it): `finalizePersistentExtensions` computes the imported state of every extension whose
 //! `addImportedFn` is pure by construction on its own worker thread, started before the loop, and
 //! the loop takes each result at the extension's own index, so the environment is updated in the
@@ -30,7 +30,7 @@ use lean_types::init::system::io::{BufferApi, Stream, StreamApi};
 use std::collections::{HashMap as FxHashMap, HashSet as FxHashSet};
 use std::sync::{Mutex, OnceLock};
 
-/// What `SLEAN_PARALLEL_IMPORT` asks for.
+/// What `SLEAN_OFF=parallel-import` and `SLEAN_DEBUG=parallel-import-check` ask for.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Mode {
     Off,
@@ -38,13 +38,17 @@ pub enum Mode {
     Check,
 }
 
-/// The mode, read once: on unless `SLEAN_PARALLEL_IMPORT=0`.
+/// The mode, read once: on unless `SLEAN_OFF=parallel-import`.
 pub fn mode() -> Mode {
     static M: OnceLock<Mode> = OnceLock::new();
-    *M.get_or_init(|| match std::env::var("SLEAN_PARALLEL_IMPORT").as_deref() {
-        Ok("check") => Mode::Check,
-        Ok("0") => Mode::Off,
-        _ => Mode::On,
+    *M.get_or_init(|| {
+        if slean_config::off("parallel-import") {
+            Mode::Off
+        } else if slean_config::debug("parallel-import-check") {
+            Mode::Check
+        } else {
+            Mode::On
+        }
     })
 }
 
@@ -307,9 +311,7 @@ impl Prefetch {
                 _ => Some("one of them failed".into()),
             };
             if let Some(d) = diff {
-                eprintln!(
-                    "slean: SLEAN_PARALLEL_IMPORT=check: {name}: the worker's state differs ({d})"
-                );
+                eprintln!("slean: parallel-import-check: {name}: the worker's state differs ({d})");
             }
             return Some(s);
         }

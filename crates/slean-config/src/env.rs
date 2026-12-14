@@ -209,6 +209,10 @@ pub const LOG_AREAS: &[Entry] = &[
         "server-fast",
         "The language server's fast reports: each version's decision and why (spec 030 FR24).",
     ),
+    e(
+        "exact-index",
+        "Each library-search index lookup (hit, miss, refused) and save (saved, skipped, removed).",
+    ),
 ];
 
 /// spec 007 FR5: the features of `SLEAN_OFF`.
@@ -248,6 +252,18 @@ pub const OFF_FEATURES: &[Entry] = &[
     e(
         "repl-header-cache",
         "The REPL's cache of imported headers: every request imports again.",
+    ),
+    e(
+        "exact-index",
+        "The library-search index: neither read nor saved (spec 027 FR6).",
+    ),
+    e(
+        "lazy-import",
+        "Pure extensions' imported states computed on first use; computed at import instead (spec 017 FR23).",
+    ),
+    e(
+        "parallel-import",
+        "Pure extensions' imported states computed on workers (spec 017 FR10).",
     ),
 ];
 
@@ -357,6 +373,22 @@ pub const TUNE_KEYS: &[Entry] = &[
         "snapshot-max-stuck",
         "Stuck snapshot candidates before a worker refuses branch requests (default: half the threads).",
     ),
+    e(
+        "exact-index-dir",
+        "A directory of library-search indexes, read and saved from every process (20 GiB budget).",
+    ),
+    e(
+        "exact-index-save",
+        "`all`: every process saves to the cache's index directory, not only long-lived ones (20 GiB budget).",
+    ),
+    e(
+        "exact-index-max-bytes",
+        "The library-search index directory's budget (default 5 GiB, 20 GiB when every process saves).",
+    ),
+    e(
+        "exact-index-min-build-ms",
+        "The tree build time below which an index is not saved (default 2000).",
+    ),
 ];
 
 /// spec 007 FR6: the flags of `SLEAN_DEBUG`.
@@ -406,6 +438,18 @@ pub const DEBUG_FLAGS: &[Entry] = &[
         "pp-unresolve-check",
         "Checks each name unresolve answer against the one MetaM computes (a panic on a difference).",
     ),
+    e(
+        "lazy-import-check",
+        "Each lazily imported state also computed at import and compared (a report on stderr).",
+    ),
+    e(
+        "parallel-import-check",
+        "Each state a worker computed also computed in the loop and compared (a report on stderr).",
+    ),
+    e(
+        "import-rescan-check",
+        "Each later import pass also rescans every module, compared structurally (spec 017 FR25).",
+    ),
 ];
 
 /// spec 007 FR8: the variables read before the consolidation, not yet moved under the lists
@@ -420,20 +464,13 @@ pub const LEGACY_VARS: &[&str] = &[
     "SLEAN_DB_PROOF_CACHE_MB",
     "SLEAN_DB_STATS",
     "SLEAN_DECODE_THREADS",
-    "SLEAN_EXACT_INDEX",
-    "SLEAN_EXACT_INDEX_LOG",
-    "SLEAN_EXACT_INDEX_MAX_BYTES",
-    "SLEAN_EXACT_INDEX_MIN_BUILD_MS",
     "SLEAN_FAST_KERNEL_CHECK",
     "SLEAN_FAST_KERNEL_LOG",
     "SLEAN_FAST_KERNEL_LOG_ALL",
     "SLEAN_FILL_THREADS",
     "SLEAN_HYDRATED_CACHE",
-    "SLEAN_IMPORT_RESCAN_CHECK",
-    "SLEAN_LAZY_IMPORT",
     "SLEAN_NATIVE_SLEAN",
     "SLEAN_OLEAN_VALIDATED",
-    "SLEAN_PARALLEL_IMPORT",
     "SLEAN_PAR_KERNEL",
     "SLEAN_PAR_KERNEL_LOG",
     "SLEAN_PROOF_CACHE_LOG",

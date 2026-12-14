@@ -14,7 +14,7 @@ def run : IO Unit := do
   let out ← IO.Process.output {
     cmd := (← IO.appPath).toString
     args := #[src.toString]
-    env := #[("SLEAN_EXACT_INDEX", some dir.toString), ("SLEAN_EXACT_INDEX_MIN_BUILD_MS", some "0")]
+    env := #[("SLEAN_TUNE", some s!"exact-index-dir={dir},exact-index-min-build-ms=0")]
   }
   IO.println s!"exit {out.exitCode}"
   IO.print out.stdout

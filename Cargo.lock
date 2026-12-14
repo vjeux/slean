@@ -1298,6 +1298,7 @@ dependencies = [
  "lean-containers",
  "lean-obj",
  "lean-types",
+ "slean-config",
  "slean-core",
  "slean-data",
  "slean-db",

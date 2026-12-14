@@ -754,8 +754,8 @@ pub fn register_simple_persistent_env_extension(
         rspe_no_entries_lam_pap().into_obj(),
     );
     let ext = crate::environment::register_persistent_env_extension_unsafe(inst, d)?;
-    // Pure by construction: `SLEAN_PARALLEL_IMPORT` may compute its imported state on a worker,
-    // `SLEAN_LAZY_IMPORT` on first use; without `exportEntriesFnEx?`, its exported entries are
+    // Pure by construction: parallel import may compute its imported state on a worker,
+    // lazy import on first use; without `exportEntriesFnEx?`, its exported entries are
     // `toArrayFn` of its local entries only.
     {
         use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};

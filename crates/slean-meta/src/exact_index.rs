@@ -9,11 +9,11 @@
 //! process that builds the tree a ~30 s compaction and ~5 GB more at its peak for Mathlib, which a
 //! command-line run should not pay unasked. So by default only a long-lived process (a server's
 //! file worker, the resident daemon) saves, in the background, under a 5 GiB budget, and it
-//! abandons an unfinished save when it exits. `SLEAN_EXACT_INDEX=1` (the cache directory) or
-//! `SLEAN_EXACT_INDEX=<dir>` makes any process save, under a 20 GiB budget, and a run waits for
-//! its saves before it exits; `SLEAN_EXACT_INDEX=0` reads and saves nothing.
-//! `SLEAN_EXACT_INDEX_MAX_BYTES` sets the budget. A tree is saved only when building it took at
-//! least 2 s on the search's path (`SLEAN_EXACT_INDEX_MIN_BUILD_MS`), and only while the
+//! abandons an unfinished save when it exits. `SLEAN_TUNE=exact-index-save=all` (the cache
+//! directory) or `SLEAN_TUNE=exact-index-dir=<dir>` makes any process save, under a 20 GiB budget,
+//! and a run waits for its saves before it exits; `SLEAN_OFF=exact-index` reads and saves nothing.
+//! `SLEAN_TUNE=exact-index-max-bytes` sets the budget. A tree is saved only when building it took
+//! at least 2 s on the search's path (`SLEAN_TUNE=exact-index-min-build-ms`), and only while the
 //! machine's available memory covers the save. The directory is kept under its budget by evicting
 //! the least recently used indexes, and saving an index removes the other indexes of its import
 //! set (the same modules, search and options, built from other files or by another binary: they
@@ -38,7 +38,7 @@
 //! process finishes or abandons before it exits (`IO.Process.exit` runs [`finish_saves`]). One
 //! process at a time saves an index (a lock file), and a tree that cannot be saved (it holds
 //! closures) is simply not saved.
-//! `SLEAN_EXACT_INDEX_LOG=<file>` appends one line per lookup and save.
+//! `SLEAN_LOG=exact-index=<file>` appends one line per lookup and save.
 
 use lean_obj::closure::Closure;
 use lean_obj::graph::Walk;
@@ -77,10 +77,11 @@ pub struct Policy {
     pub max_bytes: u64,
 }
 
-/// The policy for `SLEAN_EXACT_INDEX=var` in a process that is long-lived or not, given the
-/// cache directory: `0` reads and saves nothing; `1` (the cache directory) or a directory reads
-/// and saves; unset (or empty) reads the cache directory and saves only in a long-lived process
-/// (a server's file worker or the daemon), under a smaller default budget.
+/// The policy for `var` in a process that is long-lived or not, given the cache directory: `0`
+/// (`SLEAN_OFF=exact-index`) reads and saves nothing; `1` (`SLEAN_TUNE=exact-index-save=all`: the
+/// cache directory) or a directory (`SLEAN_TUNE=exact-index-dir=<dir>`) reads and saves from every
+/// process; unset (or empty) reads the cache directory and saves only in a long-lived process (a
+/// server's file worker or the daemon), under a smaller default budget.
 pub fn decide(var: Option<&str>, long_lived: bool, cache: Option<PathBuf>) -> Option<Policy> {
     match var {
         Some("0") => None,
@@ -99,11 +100,22 @@ pub fn decide(var: Option<&str>, long_lived: bool, cache: Option<PathBuf>) -> Op
     }
 }
 
-/// This process's policy, read once.
+/// This process's policy, read once (spec 007: `SLEAN_OFF=exact-index`, `SLEAN_TUNE=exact-index-dir`
+/// and `exact-index-save=all`, as [`decide`]'s `var`).
 fn policy() -> Option<&'static Policy> {
     static P: OnceLock<Option<Policy>> = OnceLock::new();
     P.get_or_init(|| {
-        let var = std::env::var("SLEAN_EXACT_INDEX").ok();
+        let var = if slean_config::off("exact-index") {
+            Some("0".to_string())
+        } else if let Some(d) =
+            slean_config::tune::<String>("exact-index-dir").filter(|d| !d.is_empty())
+        {
+            Some(d)
+        } else if slean_config::tune::<String>("exact-index-save").as_deref() == Some("all") {
+            Some("1".to_string())
+        } else {
+            None
+        };
         decide(var.as_deref(), long_lived(), cache_dir())
     })
     .as_ref()
@@ -122,22 +134,16 @@ fn cache_dir() -> Option<PathBuf> {
     slean_config::cache_dir("exact-index")
 }
 
-/// The directory's budget: `SLEAN_EXACT_INDEX_MAX_BYTES`, else the policy's.
+/// The directory's budget: `SLEAN_TUNE=exact-index-max-bytes`, else the policy's.
 fn max_bytes(policy_default: u64) -> u64 {
-    std::env::var("SLEAN_EXACT_INDEX_MAX_BYTES")
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(policy_default)
+    slean_config::tune("exact-index-max-bytes").unwrap_or(policy_default)
 }
 
 /// A tree is saved only when building it took at least this long on the search's path
-/// (`SLEAN_EXACT_INDEX_MIN_BUILD_MS`, else 2 s): a smaller import gains less from an index than
+/// (`SLEAN_TUNE=exact-index-min-build-ms`, else 2 s): a smaller import gains less from an index than
 /// the index costs on disk.
 fn min_build_ms() -> u64 {
-    std::env::var("SLEAN_EXACT_INDEX_MIN_BUILD_MS")
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(2000)
+    slean_config::tune("exact-index-min-build-ms").unwrap_or(2000)
 }
 
 /// The memory a save needs, from the bytes of the import's region files: about as much again
@@ -175,20 +181,12 @@ fn role() -> Option<&'static str> {
     ROLE.with(|r| r.get())
 }
 
-/// `SLEAN_EXACT_INDEX_LOG=<file>`: one line per lookup (`hit`, `miss`, `refused (<why>)`) and save
+/// `SLEAN_LOG=exact-index[=<file>]`: one line per lookup (`hit`, `miss`, `refused (<why>)`) and save
 /// (`saved`, `save-failed`, `save-skipped`, `removed`), with the index file, to check that runs
 /// used an index without touching their output.
 fn log(what: &str, path: &Path) {
-    use std::io::Write;
-    if let Some(f) = std::env::var_os("SLEAN_EXACT_INDEX_LOG")
-        && let Ok(mut f) = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(f)
-    {
-        // one write per line: tasks log concurrently
-        let _ = f.write_all(format!("{what} {}\n", path.display()).as_bytes());
-    }
+    // one write per line: tasks log concurrently
+    slean_config::logln!("exact-index", "{what} {}", path.display());
 }
 
 /// The saved index of one import.

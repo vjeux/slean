@@ -677,7 +677,7 @@ pub fn add_imported_fn(
                 let forced = crate::lazy_import::force_scoped(lazy.clone());
                 if let Some(d) = crate::parallel_import::graph_diff(&forced, head.state()) {
                     eprintln!(
-                        "slean: SLEAN_LAZY_IMPORT=check: {}: the lazy scoped state differs ({d})",
+                        "slean: lazy-import-check: {}: the lazy scoped state differs ({d})",
                         crate::module_data::name_string(descr.name())
                     );
                 }
@@ -686,7 +686,7 @@ pub fn add_imported_fn(
                 .is_some()
             {
                 eprintln!(
-                    "slean: SLEAN_LAZY_IMPORT=check: {}: the scoped entries differ",
+                    "slean: lazy-import-check: {}: the scoped entries differ",
                     crate::module_data::name_string(descr.name())
                 );
             }
@@ -970,7 +970,7 @@ pub fn register_simple_scoped_env_extension(
     });
     let ext = register_scoped_env_extension_unsafe(d)?;
     // Pure by construction (`ofOLeanEntry` returns its entry, `mkInitial` the initial state):
-    // `SLEAN_PARALLEL_IMPORT` may compute its imported state on a worker, `SLEAN_LAZY_IMPORT` on
+    // Parallel import may compute its imported state on a worker, lazy import on
     // first use; its exported entries are its `newEntries` only (`exportEntriesFn`).
     {
         use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};

@@ -15,13 +15,15 @@ def run (env : Array (String × Option String)) (args : Array String) : IO Unit 
   let out ← IO.Process.output {
     cmd := (← IO.appPath).toString
     args := args
-    env := #[("SLEAN_EXACT_INDEX_MIN_BUILD_MS", some "999999999")] ++ env
+    env := #[("SLEAN_TUNE", some "exact-index-min-build-ms=999999999")] ++ env
   }
   IO.println s!"exit {out.exitCode}"
   IO.print out.stdout
 
-def on : Array (String × Option String) := #[("SLEAN_EXACT_INDEX", some idx.toString)]
-def off : Array (String × Option String) := #[("SLEAN_EXACT_INDEX", some "0")]
+-- `SLEAN_TUNE` replaces `run`'s, so it keeps the build-time bound.
+def on : Array (String × Option String) :=
+  #[("SLEAN_TUNE", some s!"exact-index-min-build-ms=999999999,exact-index-dir={idx}")]
+def off : Array (String × Option String) := #[("SLEAN_OFF", some "exact-index")]
 
 def leanPath : IO (String × Option String) :=
   return ("LEAN_PATH", some s!"{dir}:{(← IO.getEnv "LEAN_PATH").getD ""}")

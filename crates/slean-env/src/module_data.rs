@@ -460,10 +460,8 @@ pub fn set_imported_entries(
     {
         // A later pass over the same import's modules (extensions that `[init]` declarations
         // registered): only the entries no earlier pass placed can belong to them.
-        // `SLEAN_IMPORT_RESCAN_CHECK=1`: the full rescan too, compared structurally.
-        let check = std::env::var_os("SLEAN_IMPORT_RESCAN_CHECK")
-            .is_some_and(|v| v == "1")
-            .then(|| states.clone());
+        // `SLEAN_DEBUG=import-rescan-check`: the full rescan too, compared structurally.
+        let check = slean_config::debug("import-rescan-check").then(|| states.clone());
         let mut still = Vec::new();
         for (mod_idx, e) in left {
             match ext_name_idx.get(e.fst()) {
@@ -481,7 +479,7 @@ pub fn set_imported_entries(
                 }
             }
             if let Some(d) = crate::parallel_import::graph_diff(full.as_obj(), states.as_obj()) {
-                eprintln!("slean: SLEAN_IMPORT_RESCAN_CHECK: the states differ ({d})");
+                eprintln!("slean: import-rescan-check: the states differ ({d})");
             }
         }
         return Ok(states);
@@ -1694,9 +1692,9 @@ pub fn finalize_persistent_extensions_loop(
         Name::str(Name::anonymous(), lean_obj::LString::new("Lean")),
         lean_obj::LString::new("regularInitAttr"),
     );
-    // `SLEAN_PARALLEL_IMPORT` (crate::parallel_import): the pure extensions' imported states,
+    // Parallel import (crate::parallel_import): the pure extensions' imported states,
     // computed on workers from the start, each taken at its extension's index below.
-    // `SLEAN_LAZY_IMPORT` (crate::lazy_import): the pure extensions' imported states computed on
+    // Lazy import (crate::lazy_import): the pure extensions' imported states computed on
     // first use instead (nothing left for the workers).
     let lazy = crate::lazy_import::mode();
     let mut prefetch = if i == 0 && lazy == crate::lazy_import::Mode::Off {
