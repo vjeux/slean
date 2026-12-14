@@ -17,8 +17,10 @@ body has no tactic info trees for it to read) and a theorem under
 `linter.unusedVariables.analyzeTactics` (the linter then reads binder uses from the tactics'
 info trees), and `split` on a `match` (its splitter is realized as a compiled definition: never
 cached), and `simp [← lemma]` (an auxiliary lemma `mkAuxLemma` tags `defeq` and caches; the next
-proof reuses it). A last file pins a lemma deprecated after the proof naming it was stored: that
-proof is elaborated again, so the deprecation warning shows.
+proof reuses it). A further file pins a lemma deprecated after the proof naming it was stored:
+that proof is elaborated again, so the deprecation warning shows. Three last files are modules,
+the last one's theorems proved by `simp` with a lemma another module tagged: their elaboration
+records module uses (`extraModUses`, in the `.olean.private`), which a cached proof replays.
 -/
 
 def child : String := "\n".intercalate [
@@ -74,6 +76,41 @@ def depChild (deprecated : Bool) : String := "\n".intercalate [
     "theorem old_lemma : True := trivial",
   "theorem uses_old : True := old_lemma"
 ] ++ "\n"
+
+/-- Three modules: `ProofCacheFr6A` states a lemma, `ProofCacheFr6C` makes it `@[simp]`, and
+`ProofCacheFr6B`'s public theorem is proved by `simp` with it, so its elaboration records module
+uses (`extraModUses`, in the `.olean.private`) that a cached proof must replay. -/
+def modA : String :=
+  "module\n\npublic theorem pcFr6Two (n : Nat) : n * 2 = n + n := by omega\n"
+def modC : String :=
+  "module\n\npublic import ProofCacheFr6A\n\nattribute [simp] pcFr6Two\n"
+def modB : String := "\n".intercalate [
+  "module",
+  "public import ProofCacheFr6C",
+  "public theorem pcFr6Use (n : Nat) : n * 2 = n + n := by",
+  "  simp only [pcFr6Two]",
+  "public theorem pcFr6Use2 (n : Nat) : (n * 2 = n + n) ∧ True := by",
+  "  refine ⟨?_, trivial⟩",
+  "  first",
+  "  | (simp only [pcFr6Two]; fail)",
+  "  | omega"
+] ++ "\n"
+
+/-- What a child `lean` prints compiling the module `file` (rooted here, with this directory on
+the search path), and the three `.olean` parts it writes to `out`. -/
+def runModule (cache? : Option String) (file out : String) : IO (String × Array ByteArray) := do
+  let cwd ← IO.currentDir
+  let path := match ← IO.getEnv "LEAN_PATH" with
+    | some p => s!"{cwd}:{p}"
+    | none => cwd.toString
+  let o ← IO.Process.output {
+    cmd := (← IO.appPath).toString
+    args := #["--root=.", "-o", out, file]
+    env := #[("SLEAN_PROOF_CACHE", cache?), ("SLEAN_PROOF_CACHE_LOG", none),
+      ("LEAN_PATH", some path)]
+  }
+  let parts ← #[out, out ++ ".server", out ++ ".private"].mapM (IO.FS.readBinFile ⟨·⟩)
+  return (s!"{o.stdout}{o.stderr}exit code {o.exitCode}", parts)
 
 def childFile : System.FilePath := "proof_cache_fr6_child.lean"
 def cacheDir : System.FilePath := "proof_cache_fr6.cache"
@@ -135,4 +172,17 @@ def entries : IO (Array System.FilePath) := do
   let same (a b : ByteArray) : Bool := a.data == b.data
   IO.println s!"deprecated-lemma run writes the same .olean: {same depCached.2.1 depPlain.2.1}"
   IO.println s!"deprecated-lemma run writes the same .ilean: {same depCached.2.2 depPlain.2.2}"
+  -- Module uses: the cached run writes the same three `.olean` parts.
+  IO.FS.writeFile "ProofCacheFr6A.lean" modA
+  IO.FS.writeFile "ProofCacheFr6C.lean" modC
+  IO.FS.writeFile "ProofCacheFr6B.lean" modB
+  let _ ← runModule (some "0") "ProofCacheFr6A.lean" "ProofCacheFr6A.olean"
+  let _ ← runModule (some "0") "ProofCacheFr6C.lean" "ProofCacheFr6C.olean"
+  let modPlain ← runModule (some "0") "ProofCacheFr6B.lean" "proof_cache_fr6_b.olean"
+  IO.println modPlain.1
+  let _ ← runModule (some cacheDir.toString) "ProofCacheFr6B.lean" "proof_cache_fr6_b.olean"
+  let modCached ← runModule (some cacheDir.toString) "ProofCacheFr6B.lean" "proof_cache_fr6_b.olean"
+  IO.println s!"module-uses run prints the same: {modCached.1 == modPlain.1}"
+  let same := modCached.2.map (·.data) == modPlain.2.map (·.data)
+  IO.println s!"module-uses run writes the same .olean parts: {same}"
   try IO.FS.removeDirAll cacheDir catch _ => pure ()

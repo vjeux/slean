@@ -8,7 +8,8 @@
 //! left out) and the elaboration scope (options, namespace, open declarations). An entry holds
 //! the elaborated proof abstracted over that telescope and what its elaboration added that a
 //! hit must replay: the reserved names it realized, its auxiliary theorems and its
-//! `extraModUses` entries. It is written only once the command's linters have run, if the
+//! `extraModUses` entries (in the branch's own state and in the `checked` environment, which
+//! keeps writes a backtrack undid in the branch). It is written only once the command's linters have run, if the
 //! command logged nothing inside the body and its linters nothing inside the declaration.
 //!
 //! A hit is kernel-checked against the current type on a scratch kernel environment and used
@@ -206,7 +207,7 @@ const T_LIT_STR: u8 = 18;
 const T_MDATA: u8 = 19;
 const T_PROJ: u8 = 20;
 
-const MAGIC: &[u8] = b"slean-fr6-v3\n";
+const MAGIC: &[u8] = b"slean-fr6-v4\n";
 const T_TRAILER: u8 = 0xff;
 
 /// What the encoding does not represent: free variables, metavariables, metadata holding
@@ -704,6 +705,10 @@ struct Entry {
     aux: Vec<Aux>,
     body: Expr,
     refs: Vec<u8>,
+    /// The `extraModUses` entries the elaboration added to the `checked` environment (oldest
+    /// first): what the module's `.olean` takes. It keeps a write a later backtrack undid in the
+    /// branch's own state, so it can hold more than the `Aux::ModUse` list (the branch's own).
+    checked_uses: Vec<(Name, bool, bool)>,
 }
 
 /// `entry`'s encoding: the records, then the trailer naming the auxiliary declarations' parts
@@ -810,6 +815,7 @@ fn decode_entry(bytes: &[u8]) -> Option<Entry> {
         aux,
         body,
         refs: Vec::new(),
+        checked_uses: Vec::new(),
     })
 }
 
@@ -949,23 +955,72 @@ fn entry_of_file(bytes: &[u8]) -> Option<Entry> {
         objs: Vec::new(),
     };
     let n = usize::try_from(d.var()?).ok()?;
-    let (main, refs) = enc.get(d.at..)?.split_at_checked(n)?;
+    let main = enc.get(d.at..)?.get(..n)?;
+    d.at += n;
+    let r = usize::try_from(d.var()?).ok()?;
+    let refs = enc.get(d.at..)?.get(..r)?;
+    d.at += r;
+    let uses = enc.get(d.at..)?;
     let mut e = decode_entry(main)?;
     e.refs = refs.to_vec();
+    e.checked_uses = decode_uses(uses)?;
     Some(e)
 }
 
-/// What an entry file holds after its checksum: the entry's encoding (its length first), then
-/// its references'.
-fn entry_with_refs(entry: &[u8], refs: &[u8]) -> Vec<u8> {
+/// What an entry file holds after its checksum: the entry's encoding, its references' and its
+/// `checked` module uses' (the first two after their lengths).
+fn entry_payload(entry: &[u8], refs: &[u8], uses: &[u8]) -> Vec<u8> {
     let mut enc = Enc::new();
     enc.var(entry.len() as u64);
     enc.out.extend_from_slice(entry);
+    enc.var(refs.len() as u64);
     enc.out.extend_from_slice(refs);
+    enc.out.extend_from_slice(uses);
     enc.out
 }
 
-/// An entry file's bytes: `MAGIC`, the checksum, the encoding `enc` (`entry_with_refs`).
+/// `extraModUses` entries (module, exported, meta) as records and a trailer.
+fn encode_uses(uses: &[(Name, bool, bool)]) -> Vec<u8> {
+    let mut enc = Enc::new();
+    let ids: Vec<(u32, u64)> = uses
+        .iter()
+        .map(|(n, e, m)| (enc.name(n), (*e as u64) | ((*m as u64) << 1)))
+        .collect();
+    enc.out.push(T_TRAILER);
+    enc.var(ids.len() as u64);
+    for (i, f) in ids {
+        enc.var(i as u64);
+        enc.var(f);
+    }
+    enc.out
+}
+
+fn decode_uses(bytes: &[u8]) -> Option<Vec<(Name, bool, bool)>> {
+    let mut d = Dec {
+        b: bytes,
+        at: 0,
+        objs: Vec::new(),
+    };
+    while *bytes.get(d.at)? != T_TRAILER {
+        let o = d.record()?;
+        d.objs.push(o);
+    }
+    d.at += 1;
+    let n = d.var()? as usize;
+    let mut out = Vec::with_capacity(n);
+    for _ in 0..n {
+        let i = d.var()? as usize;
+        let f = d.var()?;
+        out.push((
+            Name::from_obj(d.objs.get(i)?.clone()),
+            f & 1 != 0,
+            f & 2 != 0,
+        ));
+    }
+    (d.at == bytes.len()).then_some(out)
+}
+
+/// An entry file's bytes: `MAGIC`, the checksum, the encoding `enc` (`entry_payload`).
 fn file_bytes(enc: &[u8]) -> Vec<u8> {
     let mut data = Vec::with_capacity(MAGIC.len() + 32 + enc.len());
     data.extend_from_slice(MAGIC);
@@ -1279,14 +1334,16 @@ impl Probe {
                 }
             }
         }
-        // The module uses its elaboration recorded, in order and with their repeats, but for
-        // those the replays above already recorded (counted once each).
+        // The module uses its elaboration recorded, in order and with their repeats, into each
+        // view: `checked` (what the `.olean` takes) and the branch's own (what later `contains`
+        // checks see); but for those the replays above already recorded in both (counted once
+        // each).
         {
             use lean_types::lean::extra_mod_uses::{ExtraModUse, ExtraModUseApi as _};
             use slean_core::rt::CoreOps as _;
             let core = m.inner_mut().inner_mut();
             let now: Vec<Obj> = mod_uses(&core.env()).iter().cloned().collect();
-            let mut done: Vec<(String, bool, bool)> = now
+            let replayed: Vec<(String, bool, bool)> = now
                 .iter()
                 .take(now.len().saturating_sub(mod_uses_at_start))
                 .map(|o| {
@@ -1294,14 +1351,26 @@ impl Probe {
                     (name_string(u.module()), u.is_exported(), u.is_meta())
                 })
                 .collect();
-            for a in &entry.aux {
-                if let Aux::ModUse(module, exported, meta) = a {
+            let local: Vec<(Name, bool, bool)> = entry
+                .aux
+                .iter()
+                .filter_map(|a| match a {
+                    Aux::ModUse(n, e, m) => Some((n.clone(), *e, *m)),
+                    _ => None,
+                })
+                .collect();
+            for (uses, view) in [
+                (&entry.checked_uses, ModUseView::Checked),
+                (&local, ModUseView::Local),
+            ] {
+                let mut done = replayed.clone();
+                for (module, exported, meta) in uses {
                     let k = (name_string(module), *exported, *meta);
                     if let Some(i) = done.iter().position(|d| *d == k) {
                         done.swap_remove(i);
                         continue;
                     }
-                    add_mod_use(core, module, *exported, *meta);
+                    add_mod_use_in(core, module, *exported, *meta, view);
                 }
             }
         }
@@ -1478,6 +1547,7 @@ impl Probe {
             aux,
             body,
             refs: Vec::new(),
+            checked_uses: Vec::new(),
         }) else {
             log("skip-encode", &self.decl, us);
             return;
@@ -1495,6 +1565,7 @@ impl Probe {
                 decl: name_string(&self.decl),
                 origin,
                 body_key,
+                envs: lean_obj::Shared::new(Prod::new(self.env_before.clone(), env_after.clone())),
             },
         ) {
             log("pend", &self.decl, us);
@@ -2523,6 +2594,15 @@ enum PendingKind {
         decl: String,
         origin: Origin,
         body_key: StxKey,
+        /// The environment before and after the elaboration: their `checked` module uses,
+        /// read once the command's tasks finished (`after_linters`), are what the entry replays
+        /// into `checked`.
+        envs: lean_obj::Shared<
+            Prod<
+                lean_types::lean::environment::LeanEnvironment,
+                lean_types::lean::environment::LeanEnvironment,
+            >,
+        >,
     },
 }
 
@@ -2668,26 +2748,41 @@ pub fn after_linters(m: &mut lean_types::monad::CommandM<'_>, stx: &Syntax, mark
             decl,
             origin,
             body_key,
+            envs,
         } = &p.kind
         {
-            if !all.iter().any(|msg| in_body(msg, p))
-                && !unreported.iter().skip(mark).any(|msg| in_decl(msg, p))
-            {
-                // The body's references, from the command's complete info trees.
-                let refs = match collect_refs(m, body_key, origin) {
-                    Ok(refs) => refs,
-                    Err(why) => {
-                        if log_enabled() {
-                            log_line(&format!("proof-cache {why} {decl} 0us"));
-                        }
-                        continue;
-                    }
-                };
-                let enc = entry_with_refs(data, &refs);
-                write_entry(path, &enc);
-                // The second tier: the module's `.slean` ships the entry (written with it).
-                written.push((*key, file_bytes(&enc)));
+            let unstored = |why: &str| {
+                if log_enabled() {
+                    log_line(&format!("proof-cache {why} {decl} 0us"));
+                }
+            };
+            if all.iter().any(|msg| in_body(msg, p)) {
+                unstored("unstored-messages");
+                continue;
             }
+            if unreported.iter().skip(mark).any(|msg| in_decl(msg, p)) {
+                unstored("unstored-linter");
+                continue;
+            }
+            // The body's references, from the command's complete info trees.
+            let refs = match collect_refs(m, body_key, origin) {
+                Ok(refs) => refs,
+                Err(why) => {
+                    unstored(why);
+                    continue;
+                }
+            };
+            // The module uses the elaboration added to `checked` (its tasks have finished).
+            let (before, after) = (envs.get().fst(), envs.get().snd());
+            let Some(uses) = new_mod_uses_in(before, after, ModUseView::Checked) else {
+                unstored("unstored-moduses");
+                continue;
+            };
+            let enc = entry_payload(data, &refs, &encode_uses(&uses));
+            write_entry(path, &enc);
+            unstored("stored");
+            // The second tier: the module's `.slean` ships the entry (written with it).
+            written.push((*key, file_bytes(&enc)));
         }
     }
     if !written.is_empty() {
@@ -2738,38 +2833,81 @@ fn scope_bytes(
     Some(enc.out)
 }
 
-/// The `extraModUses` entries of `env`'s own module, newest first.
-fn mod_uses(env: &lean_types::lean::environment::LeanEnvironment) -> List<Obj> {
+/// Which state of an extension to read: the branch's own (`local`) or the `checked`
+/// environment's (`sync`; the `.olean` is written from it).
+#[derive(Clone, Copy)]
+enum ModUseView {
+    Local,
+    Checked,
+}
+
+/// The `extraModUses` entries of `env`'s own module in `view`, newest first.
+fn mod_uses_in(
+    env: &lean_types::lean::environment::LeanEnvironment,
+    view: ModUseView,
+) -> List<Obj> {
+    use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     let ext = lean_calls::lean::extra_mod_uses::EXTRA_MOD_USES // lean-calls: the extension object
         .get()
         .clone();
+    let mode = match view {
+        ModUseView::Local => AsyncMode::local(),
+        ModUseView::Checked => AsyncMode::sync(),
+    };
     slean_env::env_extension::simple_get_entries(
         lean_types::init::prelude::Inhabited::from_obj(Obj::boxed(0)),
         &ext,
         env.clone(),
-        &<lean_types::lean::environment::AsyncMode as lean_types::lean::environment::AsyncModeApi>::local(),
+        &mode,
     )
 }
 
-/// The `extraModUses` entries `after` has that `before` lacks (`after` extends `before`), oldest
+/// The `extraModUses` entries of `env`'s own module (the branch's own state), newest first.
+fn mod_uses(env: &lean_types::lean::environment::LeanEnvironment) -> List<Obj> {
+    mod_uses_in(env, ModUseView::Local)
+}
+
+/// The `extraModUses` entries `after` has that `before` lacks in `view`, oldest first; none
+/// when `after`'s do not extend `before`'s.
+fn new_mod_uses_in(
+    before: &lean_types::lean::environment::LeanEnvironment,
+    after: &lean_types::lean::environment::LeanEnvironment,
+    view: ModUseView,
+) -> Option<Vec<(Name, bool, bool)>> {
+    use lean_types::lean::extra_mod_uses::{ExtraModUse, ExtraModUseApi as _};
+    let b: Vec<Obj> = mod_uses_in(before, view).iter().cloned().collect();
+    let a: Vec<Obj> = mod_uses_in(after, view).iter().cloned().collect();
+    let n = a.len().checked_sub(b.len())?;
+    // Newest first: `after`'s oldest entries are `before`'s.
+    if a.get(n..)?
+        .iter()
+        .zip(b.iter())
+        .any(|(x, y)| x.addr() != y.addr())
+    {
+        return None;
+    }
+    let mut out: Vec<(Name, bool, bool)> = a[..n]
+        .iter()
+        .map(|o| {
+            let u = ExtraModUse::from_obj(o.clone());
+            (u.module().clone(), u.is_exported(), u.is_meta())
+        })
+        .collect();
+    out.reverse();
+    Some(out)
+}
+
+/// The `extraModUses` entries `after` has that `before` lacks (the branch's own state), oldest
 /// first.
 fn new_mod_uses(
     before: &lean_types::lean::environment::LeanEnvironment,
     after: &lean_types::lean::environment::LeanEnvironment,
 ) -> Vec<Aux> {
-    use lean_types::lean::extra_mod_uses::{ExtraModUse, ExtraModUseApi as _};
-    let b = mod_uses(before).iter().count();
-    let a: Vec<Obj> = mod_uses(after).iter().cloned().collect();
-    let mut out: Vec<Aux> = a
-        .iter()
-        .take(a.len().saturating_sub(b))
-        .map(|o| {
-            let u = ExtraModUse::from_obj(o.clone());
-            Aux::ModUse(u.module().clone(), u.is_exported(), u.is_meta())
-        })
-        .collect();
-    out.reverse();
-    out
+    new_mod_uses_in(before, after, ModUseView::Local)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(n, e, m)| Aux::ModUse(n, e, m))
+        .collect()
 }
 
 fn mod_uses_ext() -> lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj> {
@@ -2795,6 +2933,31 @@ fn add_mod_use(core: &mut lean_types::monad::CoreM<'_>, module: &Name, exported:
         Name::anonymous(),
         lean_types::compat::write_log_missing(),
     );
+    core.modify_env(|_| env);
+}
+
+/// [`add_mod_use`] in one view only: the other is left as it was (`checked` keeps writes a
+/// backtrack undid in the branch's own state; the branch's own then lacks them).
+fn add_mod_use_in(
+    core: &mut lean_types::monad::CoreM<'_>,
+    module: &Name,
+    exported: bool,
+    meta: bool,
+    view: ModUseView,
+) {
+    use lean_types::lean::environment::{LeanEnvironmentApi as _, VisibilityMapApi as _};
+    use slean_core::rt::CoreOps as _;
+    let env0 = core.env();
+    add_mod_use(core, module, exported, meta);
+    let env1 = core.env();
+    let env = match view {
+        // The branch's own state (and its generations) as before the write.
+        ModUseView::Checked => {
+            let private0 = env0.base().private().clone();
+            env1.update_base(|b| b.update_private(|_| private0))
+        }
+        ModUseView::Local => env1.with_checked(env0.checked().clone()),
+    };
     core.modify_env(|_| env);
 }
 
