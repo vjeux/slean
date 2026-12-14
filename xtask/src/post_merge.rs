@@ -290,6 +290,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or(0);
+    let mut proof_cache: Option<Result<String, String>> = None;
     let image = image_check(&root, &work);
     match &image {
         Ok(line) => println!("{line}"),
@@ -307,6 +308,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             t.elapsed().as_secs()
         );
         state.last_mathlib_unix = now;
+        proof_cache = Some(proof_cache_check(&root));
+        if let Some(Ok(line)) | Some(Err(line)) = &proof_cache {
+            println!("{line}");
+        }
     }
     state.last_run = Some(head.clone());
     if ok {
@@ -320,7 +325,120 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             fresh.len()
         ));
     }
-    image.map(|_| ())
+    image?;
+    proof_cache.unwrap_or(Ok(String::new())).map(|_| ())
+}
+
+/// spec 004 FR6: the proof-term cache's parity at scale (spec 038 DEC-3 turns it on by default,
+/// and every other oracle run keeps it off, spec 040 FR54): Lean's Lake and pkg tests run twice
+/// with one fresh cache, cold then warm, each logging every theorem's outcome
+/// (`SLEAN_PROOF_CACHE_LOG`). Either pass failing (a build output that differs included) fails
+/// the check, and so does [`proof_cache_verdict`] on the two logs (perf-meta, Dec 14: a cached
+/// body once recorded no info trees, and `.ilean` lost its references). A failing check keeps its
+/// directory and names it.
+fn proof_cache_check(root: &Path) -> Result<String, String> {
+    let dir = std::env::temp_dir().join(format!("slean-proof-cache-check-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let slean = root.join("target/slean-toolchain/bin/lean");
+    let slean = slean.to_string_lossy().to_string();
+    let cache = format!("SLEAN_PROOF_CACHE={}", dir.join("cache").display());
+    for pass in ["cold", "warm"] {
+        let log = format!(
+            "SLEAN_PROOF_CACHE_LOG={}",
+            dir.join(format!("{pass}.log")).display()
+        );
+        let mut args = vec![
+            "oracle",
+            "lean-tests",
+            "--slean",
+            &slean,
+            "--slean-env",
+            &cache,
+            "--slean-env",
+            &log,
+            "--filter",
+            "tests/lake",
+            "--filter",
+            "tests/pkg",
+            "--strict",
+            "--no-latest",
+        ];
+        if pass == "warm" {
+            args.push("--rerun");
+        }
+        if !xtask(root, &args)? {
+            return Err(format!(
+                "proof-cache check: the {pass} pass of Lake's and pkg's tests failed (its directory is kept: {})",
+                dir.display()
+            ));
+        }
+    }
+    let read = |p: &str| std::fs::read_to_string(dir.join(p)).unwrap_or_default();
+    let verdict = proof_cache_verdict(&read("cold.log"), &read("warm.log"))
+        .map_err(|e| format!("{e} (its directory is kept: {})", dir.display()))?;
+    let _ = std::fs::remove_dir_all(&dir);
+    Ok(verdict)
+}
+
+/// The verdict on a cold and a warm pass's proof-cache logs (`proof-cache <event> <decl> <µs>us`
+/// lines; `pend` is a body stored once the linters pass): the warm pass must hit at least once.
+/// Per theorem name (names repeat across the tests' projects), a warm miss beyond the cold pass's
+/// unstored ones (its misses less its stores) is a stored proof that wasn't reused: reported by
+/// name, as a cache-effectiveness finding, not a parity failure (Dec 14: `ex1`, `ex2`, stored with
+/// `ext-changed`/`mod-uses` events, missed and were stored again when warm).
+pub fn proof_cache_verdict(cold: &str, warm: &str) -> Result<String, String> {
+    use std::collections::BTreeMap;
+    let counts = |log: &str, event: &str| -> BTreeMap<String, usize> {
+        let mut m = BTreeMap::new();
+        for l in log.lines() {
+            let mut w = l.split_whitespace();
+            if w.next() == Some("proof-cache")
+                && w.next() == Some(event)
+                && let Some(d) = w.next()
+            {
+                *m.entry(d.to_string()).or_insert(0) += 1;
+            }
+        }
+        m
+    };
+    let (cold_miss, cold_pend) = (counts(cold, "miss"), counts(cold, "pend"));
+    let warm_miss = counts(warm, "miss");
+    let hits: usize = counts(warm, "hit").values().sum();
+    let stored: usize = cold_pend.values().sum();
+    if hits == 0 {
+        return Err(format!(
+            "proof-cache check: the warm pass hit no stored proof ({stored} stored cold)"
+        ));
+    }
+    let unreused: Vec<&str> = warm_miss
+        .iter()
+        .filter(|(d, n)| {
+            let unstored = cold_miss
+                .get(*d)
+                .copied()
+                .unwrap_or(0)
+                .saturating_sub(cold_pend.get(*d).copied().unwrap_or(0));
+            **n > unstored
+        })
+        .map(|(d, _)| d.as_str())
+        .collect();
+    let mut line = format!(
+        "post-merge: proof-cache check: Lake's and pkg's tests pass cold and warm, {stored} stored, {hits} hit"
+    );
+    if !unreused.is_empty() {
+        line.push_str(&format!(
+            "; {} stored theorem(s) missed when warm: {}",
+            unreused.len(),
+            unreused
+                .iter()
+                .take(10)
+                .copied()
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+    }
+    Ok(line)
 }
 
 /// Whether an image log (`SLEAN_IMAGE_LOG`: `<event> <key> <pid>` lines) records a hit.
@@ -470,6 +588,27 @@ fn image_settled(images: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 004 FR6: the warm pass must hit; a theorem name missing when warm more often than the
+    /// cold pass left it unstored is named (positive control: a name whose warm misses are the
+    /// cold pass's unstored ones, as with repeated names, is not; other lines are ignored).
+    #[test]
+    fn a_warm_pass_must_hit_what_the_cold_pass_stored() {
+        let cold = "proof-cache miss A 1us\nproof-cache pend A 10us\nproof-cache miss B 1us\nproof-cache pend B 12us\nproof-cache miss C 1us\nproof-cache skip-mvar-sorry C 1us\n";
+        let ok = super::proof_cache_verdict(
+            cold,
+            "noise\nproof-cache hit A 3us\nproof-cache hit B 2us\nproof-cache miss C 1us\n",
+        )
+        .unwrap();
+        assert!(
+            ok.contains("2 stored, 2 hit") && !ok.contains("missed"),
+            "{ok}"
+        );
+        let r = super::proof_cache_verdict(cold, "proof-cache hit A 3us\nproof-cache miss B 5us\n")
+            .unwrap();
+        assert!(r.contains("1 stored theorem(s) missed when warm: B"), "{r}");
+        assert!(super::proof_cache_verdict(cold, "proof-cache miss C 1us\n").is_err());
+    }
 
     /// spec 004 FR6: a passing image check's directory is removed, a failing one's is kept and
     /// named in the error.
