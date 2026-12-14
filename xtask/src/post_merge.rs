@@ -551,6 +551,55 @@ pub type PerfMeasure = std::collections::BTreeMap<String, (u64, u64)>;
 struct PerfBase {
     commit: String,
     items: PerfMeasure,
+    /// The measures of the last [`PERF_WINDOW`] cycles, newest last (`items` among them).
+    #[serde(default)]
+    window: Vec<PerfMeasure>,
+}
+
+/// How many cycles' measures the performance check compares with: an item regresses only past
+/// the highest of them, so a measure that alternates between two levels from cycle to cycle
+/// (Dec 14: core/compiled's peak RSS, 423 MiB or 502 MiB on unchanged code) is no regression.
+pub const PERF_WINDOW: usize = 5;
+
+/// Each item's highest instructions and highest peak RSS over `window`.
+pub fn perf_band(window: &[PerfMeasure]) -> PerfMeasure {
+    let mut out = PerfMeasure::new();
+    for m in window {
+        for (id, &(i, r)) in m {
+            let e = out.entry(id.clone()).or_insert((0, 0));
+            e.0 = e.0.max(i);
+            e.1 = e.1.max(r);
+        }
+    }
+    out
+}
+
+impl PerfBase {
+    /// The band the check compares with: the window's highs (the last measures alone before a
+    /// window was kept).
+    fn band(&self) -> PerfMeasure {
+        if self.window.is_empty() {
+            self.items.clone()
+        } else {
+            perf_band(&self.window)
+        }
+    }
+
+    /// The next baseline: `now` at `commit`, the window slid by one.
+    fn next(&self, commit: &str, now: &PerfMeasure) -> PerfBase {
+        let mut window = self.window.clone();
+        if window.is_empty() {
+            window.push(self.items.clone());
+        }
+        window.push(now.clone());
+        let drop = window.len().saturating_sub(PERF_WINDOW);
+        window.drain(..drop);
+        PerfBase {
+            commit: commit.to_string(),
+            items: now.clone(),
+            window,
+        }
+    }
 }
 
 /// The items of `now` over their allowance against `base`, one line each.
@@ -659,31 +708,32 @@ fn perf_check(root: &Path, state: &mut State, head: &str, bisect: bool) -> Resul
         state.perf_base = Some(PerfBase {
             commit: head.to_string(),
             items: now.clone(),
+            window: vec![now.clone()],
         });
         return Ok(format!(
             "post-merge: {head}: perf baseline recorded ({} items)",
             now.len()
         ));
     };
-    let mut regs = perf_regressions(&base.items, &now);
+    let band = base.band();
+    let mut regs = perf_regressions(&band, &now);
     if !regs.is_empty() {
         let again = perf_measure(root, &regressed_ids(&regs))?;
         now = perf_best(&now, &again);
-        regs = perf_regressions(&base.items, &now);
+        regs = perf_regressions(&band, &now);
     }
-    state.perf_base = Some(PerfBase {
-        commit: head.to_string(),
-        items: now.clone(),
-    });
+    state.perf_base = Some(base.next(head, &now));
     if regs.is_empty() {
         return Ok(format!(
-            "post-merge: {head}: perf check: {} items within +{PERF_INSTRUCTIONS_PERCENT}% instructions and +{PERF_RSS_PERCENT}% peak RSS of {}",
+            "post-merge: {head}: perf check: {} items within +{PERF_INSTRUCTIONS_PERCENT}% instructions and +{PERF_RSS_PERCENT}% peak RSS of the last {} cycles' highs (since {})",
             now.len(),
+            base.window.len().max(1),
             base.commit
         ));
     }
     let mut msg = format!(
-        "post-merge: {head}: perf regression against {}:\n  {}",
+        "post-merge: {head}: perf regression against the last {} cycles' highs (since {}):\n  {}",
+        base.window.len().max(1),
         base.commit,
         regs.join("\n  ")
     );
@@ -706,10 +756,10 @@ fn perf_check(root: &Path, state: &mut State, head: &str, bisect: bool) -> Resul
                     return Ok(true);
                 }
                 let mut m = perf_measure(root, &ids)?;
-                if !perf_regressions(&base.items, &m).is_empty() {
+                if !perf_regressions(&band, &m).is_empty() {
                     m = perf_best(&m, &perf_measure(root, &ids)?);
                 }
-                let bad = !perf_regressions(&base.items, &m).is_empty();
+                let bad = !perf_regressions(&band, &m).is_empty();
                 println!(
                     "post-merge: perf bisect {c}: {}",
                     if bad { "bad" } else { "good" }
@@ -926,6 +976,35 @@ mod tests {
         // The best of two measures is kept per count.
         let best = super::perf_best(&m(&[("a", 1060, 900)]), &m(&[("a", 1001, 950)]));
         assert_eq!(best["a"], (1001, 900));
+    }
+
+    /// spec 004 FR6: the check compares with the highs of the last cycles, so a measure that
+    /// alternates between two levels is no regression, while one past every recent level is; the
+    /// window keeps the last PERF_WINDOW cycles (positive control: past the band, it regresses).
+    #[test]
+    fn perf_regresses_only_past_the_recent_highs() {
+        let m = |i: u64, r: u64| -> super::PerfMeasure { [("x".to_string(), (i, r))].into() };
+        let mut base = super::PerfBase {
+            commit: "c0".into(),
+            items: m(1000, 502),
+            window: vec![m(1000, 502)],
+        };
+        base = base.next("c1", &m(1000, 423));
+        assert_eq!(base.band()["x"], (1000, 502));
+        assert!(super::perf_regressions(&base.band(), &m(1010, 502)).is_empty());
+        assert_eq!(
+            super::perf_regressions(&base.band(), &m(1000, 560)).len(),
+            1
+        );
+        for k in 2..10 {
+            base = base.next(&format!("c{k}"), &m(1000, 423));
+        }
+        assert_eq!(base.window.len(), super::PERF_WINDOW);
+        // The 502 MiB level slid out: 470 MiB is now past 423 + 10%.
+        assert_eq!(
+            super::perf_regressions(&base.band(), &m(1000, 470)).len(),
+            1
+        );
     }
 
     /// spec 004 FR6: the measures are read from `xtask perf`'s report (`items[].slean`); an item
