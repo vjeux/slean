@@ -481,7 +481,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     // link arguments, linked by the wrapper from the same objects; `cargo rustc` gives the binary
     // alone that linker (one package: slean-version's features named through slean-cli). The
     // library also defines the compiled-only Lean functions the stock toolchain's bundled programs
-    // (lean-beam, ...) call, compiled from its IR (`SLEAN_SHARED_BUNDLED`).
+    // (lean-beam, ...) call, compiled from its IR (`SLEAN_INTERNAL_SHARED_BUNDLED`).
     let shared_out = cfg!(target_os = "linux").then(|| out.join(crate::shared_lib::SONAME));
     let linker_wrapper = out.join(crate::shared_lib::WRAPPER_NAME);
     if shared_out.is_some() {
@@ -598,7 +598,8 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     let toolchain = assemble_toolchain(&built, &base, &toolchain_dir)?;
     // spec 035 FR10: slean's libraries in place of stock Lean's (Linux; macOS keeps the stock
-    // ones until its shared library is built).
+    // ones until its shared library is built): its libleanshared for every Lean version, its
+    // static runtime in place of the stock static libraries for the default one.
     if let Some(shared) = &shared_out {
         if !shared.is_file() {
             return Err(format!(
@@ -606,8 +607,12 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
                 shared.display()
             ));
         }
-        let rt = build_rt_static(&cargo, &root)?;
-        crate::shared_lib::replace_stock_libs(&toolchain, shared, &rt)?;
+        let rt = if minor.is_default() {
+            Some(build_rt_static(&cargo, &root)?)
+        } else {
+            None
+        };
+        crate::shared_lib::replace_stock_libs(&toolchain, shared, rt.as_deref())?;
     }
     // Symbolic links to it: slean-rt's `IO.appPath` names the tool started.
     link_tools(&toolchain.join("bin"), MULTICALL_TOOLS, "lean")?;

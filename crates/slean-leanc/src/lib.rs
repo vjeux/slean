@@ -22,14 +22,40 @@ pub const LEANC_EXTRA_CC_FLAGS: &str = "-fstack-clash-protection -ffp-contract=o
 /// toolchain directory).
 pub const LEANC_INTERNAL_FLAGS: &str = "--sysroot ROOT -nostdinc -isystem ROOT/include/clang";
 
-/// Linker flags for linking against Lean's static libraries (`getLinkerFlags' true`): slean's
-/// (spec 035 FR10), Lean's `Std` and `Init` over slean's runtime, `libslean_rt_static.a`, in place
-/// of stock Lean's C++ runtime and library, GMP and libuv. A program that imports Lean or Lake
-/// links against slean's `libleanshared` instead (slean-ir's `exe_link`, which Lake's
-/// `compileExe` and leanc's links run).
+/// Linker flags for linking against Lean's static libraries (`getLinkerFlags' true`). For the
+/// default Lean version, slean's (spec 035 FR10): Lean's `Std` and `Init` over slean's runtime,
+/// `libslean_rt_static.a`, in place of stock Lean's C++ runtime and library, GMP and libuv; a
+/// program that imports Lean or Lake links against slean's `libleanshared` instead (slean-ir's
+/// `exe_link`, which Lake's `compileExe` and leanc's links run). The other versions keep the
+/// official release's flags and libraries: their Lake is Lean's compiled code, whose `compileExe`
+/// does not plan the link.
 #[cfg(not(target_os = "macos"))]
-pub const LEANC_STATIC_LINKER_FLAGS: &str = "-lStd -Wl,--start-group -lInit -lslean_rt_static -Wl,--end-group \
-     -Wl,--as-needed -lpthread -ldl -lrt -Wl,--no-as-needed -Wl,--gc-sections -lm -ldl -pthread";
+pub const LEANC_STATIC_LINKER_FLAGS: &str = if slean_version::TARGET.is_default() {
+    "-lStd -Wl,--start-group -lInit -lslean_rt_static -Wl,--end-group \
+     -Wl,--as-needed -lpthread -ldl -lrt -Wl,--no-as-needed -Wl,--gc-sections -lm -ldl -pthread"
+} else {
+    STOCK_STATIC_LINKER_FLAGS
+};
+/// The official release's static linker flags (other Lean versions than the default).
+#[cfg(not(target_os = "macos"))]
+const STOCK_STATIC_LINKER_FLAGS: &str = slean_version::if_else_ge_4_36!({
+    "-Wl,--start-group -lleancpp -lLean -Wl,--end-group -lStd \
+     -Wl,--start-group -lInit -lleanrt -Wl,--end-group -lcadical -Wl,-Bstatic -lc++ -lc++abi -Wl,-Bdynamic \
+     -lLake -lLeanExport -Wl,--as-needed -lgmp -luv -lssl -lcrypto -lpthread -ldl -lrt -Wl,--no-as-needed \
+     -Wl,--gc-sections -lm -ldl -pthread"
+} else {
+    slean_version::if_else_ge_4_35!({
+        "-Wl,--start-group -lleancpp -lLean -Wl,--end-group -lStd \
+         -Wl,--start-group -lInit -lleanrt -Wl,--end-group -Wl,-Bstatic -lc++ -lc++abi -Wl,-Bdynamic \
+         -lLake -lLeanExport -Wl,--as-needed -lgmp -luv -lssl -lcrypto -lpthread -ldl -lrt -Wl,--no-as-needed \
+         -Wl,--gc-sections -lm -ldl -pthread"
+    } else {
+        "-Wl,--start-group -lleancpp -lLean -Wl,--end-group -lStd \
+         -Wl,--start-group -lInit -lleanrt -Wl,--end-group -Wl,-Bstatic -lc++ -lc++abi -Wl,-Bdynamic \
+         -lLake -Wl,--as-needed -lgmp -luv -lssl -lcrypto -lpthread -ldl -lrt -Wl,--no-as-needed \
+         -Wl,--gc-sections -lm -ldl -pthread"
+    })
+});
 /// (macOS: the stock darwin_aarch64 toolchain's value, spec 035 FR7.)
 #[cfg(target_os = "macos")]
 pub const LEANC_STATIC_LINKER_FLAGS: &str = slean_version::if_else_ge_4_36!({
@@ -44,10 +70,23 @@ pub const LEANC_STATIC_LINKER_FLAGS: &str = slean_version::if_else_ge_4_36!({
 
 /// Linker flags for linking against Lean's shared libraries (`getLinkerFlags' false`): slean's
 /// `libleanshared` (spec 035 FR10), which holds Lean, Lake and the runtime; stock Lean's other
-/// shared libraries are names of it in the toolchain's `lib/lean`.
+/// shared libraries are names of it in the toolchain's `lib/lean`. (Other Lean versions than the
+/// default keep the official release's flags, whose `-lLake_shared` names slean's library too.)
 #[cfg(not(target_os = "macos"))]
-pub const LEANC_SHARED_LINKER_FLAGS: &str = "-Wl,--as-needed -lleanshared -Wl,--no-as-needed -Wl,-Bsymbolic \
-     -Wl,--as-needed -lpthread -ldl -lrt -Wl,--no-as-needed -Wl,--gc-sections -lm -ldl -pthread";
+pub const LEANC_SHARED_LINKER_FLAGS: &str = if slean_version::TARGET.is_default() {
+    "-Wl,--as-needed -lleanshared -Wl,--no-as-needed -Wl,-Bsymbolic \
+     -Wl,--as-needed -lpthread -ldl -lrt -Wl,--no-as-needed -Wl,--gc-sections -lm -ldl -pthread"
+} else {
+    slean_version::if_else_ge_4_36!({
+        "-lcadical -Wl,-Bstatic -lc++ -lc++abi -Wl,-Bdynamic \
+         -Wl,--as-needed -lLake_shared -Wl,--no-as-needed -Wl,-Bsymbolic -Wl,--as-needed -lgmp -luv -lssl \
+         -lcrypto -lpthread -ldl -lrt -Wl,--no-as-needed -Wl,--gc-sections -lm -ldl -pthread"
+    } else {
+        "-Wl,-Bstatic -lc++ -lc++abi -Wl,-Bdynamic \
+         -Wl,--as-needed -lLake_shared -Wl,--no-as-needed -Wl,-Bsymbolic -Wl,--as-needed -lgmp -luv -lssl \
+         -lcrypto -lpthread -ldl -lrt -Wl,--no-as-needed -Wl,--gc-sections -lm -ldl -pthread"
+    })
+};
 /// (macOS: the stock darwin_aarch64 toolchain's value, spec 035 FR7.)
 #[cfg(target_os = "macos")]
 pub const LEANC_SHARED_LINKER_FLAGS: &str = slean_version::if_else_ge_4_36!({
@@ -56,12 +95,18 @@ pub const LEANC_SHARED_LINKER_FLAGS: &str = slean_version::if_else_ge_4_36!({
     "-lc++ -lLake_shared -Wl,-undefined,dynamic_lookup -Wl,-no_fixup_chains -lgmp -luv -lssl -lcrypto -Wl,-dead_strip"
 });
 
-/// Flags for the linker bundled with the toolchain (`getInternalLinkerFlags`): stock Lean's
-/// without GMP and libuv (spec 035 FR10).
+/// Flags for the linker bundled with the toolchain (`getInternalLinkerFlags`): stock Lean's,
+/// without GMP and libuv for the default Lean version (spec 035 FR10).
 #[cfg(not(target_os = "macos"))]
-pub const LEANC_INTERNAL_LINKER_FLAGS: &str = "--sysroot ROOT -L ROOT/lib -L ROOT/lib/glibc -lc -lc_nonshared \
+pub const LEANC_INTERNAL_LINKER_FLAGS: &str = if slean_version::TARGET.is_default() {
+    "--sysroot ROOT -L ROOT/lib -L ROOT/lib/glibc -lc -lc_nonshared \
      -Wl,--as-needed -l:ld.so -Wl,--no-as-needed -lpthread_nonshared -Wl,--as-needed -Wl,-Bstatic \
-     -lunwind -lssl -lcrypto -Wl,-Bdynamic -Wl,--no-as-needed -fuse-ld=lld";
+     -lunwind -lssl -lcrypto -Wl,-Bdynamic -Wl,--no-as-needed -fuse-ld=lld"
+} else {
+    "--sysroot ROOT -L ROOT/lib -L ROOT/lib/glibc -lc -lc_nonshared \
+     -Wl,--as-needed -l:ld.so -Wl,--no-as-needed -lpthread_nonshared -Wl,--as-needed -Wl,-Bstatic -lgmp \
+     -lunwind -luv -lssl -lcrypto -Wl,-Bdynamic -Wl,--no-as-needed -fuse-ld=lld"
+};
 /// (macOS: the stock darwin_aarch64 toolchain's value, spec 035 FR7.)
 #[cfg(target_os = "macos")]
 pub const LEANC_INTERNAL_LINKER_FLAGS: &str =

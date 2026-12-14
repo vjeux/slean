@@ -73,12 +73,9 @@ fn hide_packages(packages: &[&str]) {
     let mut exact = Vec::new();
     let mut prefixes = Vec::new();
     for p in packages {
-        for phase in ["", "runtime_", "meta_"] {
-            exact.push(format!("{phase}initialize_{p}"));
-            prefixes.push(format!("{phase}initialize_{p}_"));
-        }
-        prefixes.push(format!("l_{p}_"));
-        prefixes.push(format!("l___private_{p}_"));
+        let (e, pre) = slean_ir::abi::package_symbols(p);
+        exact.extend(e);
+        prefixes.extend(pre);
     }
     slean_ir::abi::hide_symbols(exact, prefixes);
 }

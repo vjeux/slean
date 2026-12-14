@@ -1105,12 +1105,16 @@ pub fn test_toolchain(
     // linked lake is a relative link, as shipped. 4: one directory per binary.
     k.u64(7).str(&ctx.reference.dir.to_string_lossy());
     // spec 035 FR10: slean's toolchain carries Lean's libraries of its own (its `libleanshared`,
-    // `libslean_rt_static.a`, no stock C++ library), which slean's tools link programs against:
-    // slean's side uses that `lib` (the stock one, linked, for a bare binary).
+    // under the stock shared names: `libLake_shared.so` a link to it; for the default Lean version
+    // `libslean_rt_static.a` and no stock C++ library), which slean's tools load and link programs
+    // against: slean's side uses that `lib` (the stock one, linked, for a bare binary).
     let slean_lib = slean
         .and_then(|sl| sl.bin.parent().and_then(Path::parent))
         .map(|root| root.join("lib"))
-        .filter(|lib| lib.join("lean").join("libslean_rt_static.a").is_file());
+        .filter(|lib| {
+            std::fs::read_link(lib.join("lean").join("libLake_shared.so"))
+                .is_ok_and(|t| t == Path::new("libleanshared.so"))
+        });
     k.str(
         &slean_lib
             .as_ref()

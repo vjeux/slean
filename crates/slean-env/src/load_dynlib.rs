@@ -54,17 +54,23 @@ fn is_own_library(path: &FilePath) -> bool {
 /// `loadPlugin path initFn?`: loads the library at `path`'s real path and runs its initializer
 /// (`initFn?`, else [`default_init_fn`]), the handle marked persistent first so that what the
 /// initializer stores is never collected with it. This toolchain's own library is this process
-/// (spec 035 FR10): nothing to load or run.
+/// (spec 035 FR10): loaded under the name given (which reveals the package it stands for, the
+/// `Dynlib.load` of slean-frontend), its initializer not run: the package's modules are
+/// initialized as they are imported.
 pub fn load_plugin(path: FilePath, init_fn: lean_types::Option<LString>) -> Result<(), IoError> {
+    let given = path.clone();
     let path = lean_calls::init::system::io::real_path(path)?;
-    if is_own_library(&path) {
-        return Ok(());
-    }
-    let name = match init_fn.get() {
-        Some(n) => n.clone(),
-        None => default_init_fn(&path)?,
+    let own = is_own_library(&path);
+    let name = match (own, init_fn.get()) {
+        (true, _) => None,
+        (false, Some(n)) => Some(n.clone()),
+        (false, None) => Some(default_init_fn(&path)?),
     };
-    let dynlib: Obj = load(&path)?;
+    let dynlib: Obj = load(if own { &given } else { &path })?;
+    let Some(name) = name else {
+        let _ = mark_persistent(dynlib);
+        return Ok(());
+    };
     let Some(sym) = get_q(&dynlib, &name).get().cloned() else {
         return Err(IoError::user_error(LString::new(&format!(
             "error loading plugin, initializer not found '{}'",

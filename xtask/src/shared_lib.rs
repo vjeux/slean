@@ -15,9 +15,9 @@ use std::process::Command;
 /// `-C linker` for the multi-call binary's link.
 pub const WRAPPER_NAME: &str = "slean-cc";
 /// The variable naming the shared library the wrapper writes.
-pub const OUT_ENV: &str = "SLEAN_SHARED_OUT";
+pub const OUT_ENV: &str = "SLEAN_INTERNAL_SHARED_OUT";
 /// The variable naming the C compiler driver the wrapper links with (default `cc`, rustc's).
-pub const CC_ENV: &str = "SLEAN_SHARED_CC";
+pub const CC_ENV: &str = "SLEAN_INTERNAL_SHARED_CC";
 /// The library's file name and SONAME: the name plugins built against Lean's need.
 pub const SONAME: &str = "libleanshared.so";
 /// The binary's entry point (its Rust `main`, which starts Rust's runtime) under the name a
@@ -216,7 +216,7 @@ fn split_response(text: &str) -> Vec<String> {
 }
 
 /// The variable naming the stock toolchain whose bundled programs slean's library serves.
-pub const BUNDLED_ENV: &str = "SLEAN_SHARED_BUNDLED";
+pub const BUNDLED_ENV: &str = "SLEAN_INTERNAL_SHARED_BUNDLED";
 /// The name the bundled programs' shim gives its module initializer in slean's library, which
 /// slean's `lean_initialize` runs once Lean is initialized.
 pub const BUNDLED_INIT: &str = "slean_bundled_shim_initialize";
@@ -377,11 +377,16 @@ pub const STOCK_LIBS: &[&str] = &[
 ];
 
 /// `root` (a toolchain, or a release's stage) given slean's libraries in place of stock Lean's
-/// (spec 035 FR10): slean's `libleanshared.so` (`shared`) under the stock names, slean's static
-/// runtime (`rt`) in `lib/lean`, and none of [`STOCK_LIBS`].
-pub fn replace_stock_libs(root: &Path, shared: &Path, rt: &Path) -> Result<(), String> {
+/// (spec 035 FR10): slean's `libleanshared` (`shared`) under the stock names, and, with `rt`
+/// (the default Lean version), slean's static runtime in `lib/lean` and none of [`STOCK_LIBS`].
+/// Other Lean versions keep the stock static libraries, which their link flags name (their Lake,
+/// Lean's compiled code, does not plan the link of a program importing Lean).
+pub fn replace_stock_libs(root: &Path, shared: &Path, rt: Option<&Path>) -> Result<(), String> {
     let lib_lean = root.join("lib").join("lean");
     install(shared, &lib_lean)?;
+    let Some(rt) = rt else {
+        return Ok(());
+    };
     let dst = lib_lean.join(RT_STATIC);
     let _ = std::fs::remove_file(&dst);
     std::fs::copy(rt, &dst).map_err(|e| format!("{} -> {}: {e}", rt.display(), dst.display()))?;
@@ -405,19 +410,24 @@ pub fn is_sleans(path: &Path) -> Result<bool, String> {
         .any(|s| s.is_definition() && s.name().is_ok_and(|n| n == ENTRY)))
 }
 
-/// Problems with `root`'s libraries (a release's unpacked toolchain) under spec 035 FR10: a stock
-/// library left, or a `libleanshared.so` that is not slean's.
-pub fn check_libs(root: &Path) -> Result<Vec<String>, String> {
-    let mut bad: Vec<String> = STOCK_LIBS
-        .iter()
-        .filter(|rel| std::fs::symlink_metadata(root.join(rel)).is_ok())
-        .map(|rel| format!("stock {rel}"))
-        .collect();
+/// Problems with `root`'s libraries (a release's unpacked toolchain) under spec 035 FR10: a
+/// `libleanshared` that is not slean's, a stock name that is not a link to it, and for the default
+/// Lean version (`default_version`) a stock static library left or slean's static runtime missing.
+pub fn check_libs(root: &Path, default_version: bool) -> Result<Vec<String>, String> {
+    let mut bad: Vec<String> = if default_version {
+        STOCK_LIBS
+            .iter()
+            .filter(|rel| std::fs::symlink_metadata(root.join(rel)).is_ok())
+            .map(|rel| format!("stock {rel}"))
+            .collect()
+    } else {
+        Vec::new()
+    };
     let lib = root.join("lib").join("lean");
     if !is_sleans(&lib.join(SONAME))? {
         bad.push(format!("lib/lean/{SONAME} is not slean's"));
     }
-    if !lib.join(RT_STATIC).is_file() {
+    if default_version && !lib.join(RT_STATIC).is_file() {
         bad.push(format!("no lib/lean/{RT_STATIC}"));
     }
     for alias in ALIASES {
@@ -503,6 +513,35 @@ mod tests {
                 Path::new(SONAME)
             );
             assert_eq!(std::fs::read(lib_lean.join(a)).unwrap(), b"slean");
+        }
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    /// spec 035 FR10: the default Lean version's toolchain loses the stock static libraries for
+    /// slean's static runtime; another version's keeps them (its link flags name them) and only
+    /// gets slean's shared library.
+    #[test]
+    fn stock_static_libraries_go_for_the_default_version_only() {
+        let d = std::env::temp_dir().join(format!("slean-shared-replace-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let ours = d.join("built.so");
+        let rt = d.join("rt.a");
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(&ours, b"slean").unwrap();
+        std::fs::write(&rt, b"rt").unwrap();
+        for default_version in [true, false] {
+            let root = d.join(format!("tc-{default_version}"));
+            let lib_lean = root.join("lib/lean");
+            std::fs::create_dir_all(&lib_lean).unwrap();
+            for rel in STOCK_LIBS {
+                std::fs::write(root.join(rel), b"stock").unwrap();
+            }
+            replace_stock_libs(&root, &ours, default_version.then_some(rt.as_path())).unwrap();
+            assert_eq!(std::fs::read(lib_lean.join(SONAME)).unwrap(), b"slean");
+            assert_eq!(lib_lean.join(RT_STATIC).is_file(), default_version);
+            for rel in STOCK_LIBS {
+                assert_eq!(root.join(rel).exists(), !default_version, "{rel}");
+            }
         }
         std::fs::remove_dir_all(&d).unwrap();
     }

@@ -311,11 +311,51 @@ pub fn hidden_by(exact: &[String], prefixes: &[String], name: &str) -> bool {
     exact.iter().any(|e| e == name) || prefixes.iter().any(|p| name.starts_with(p.as_str()))
 }
 
-/// Whether [`hide_symbols`] hides `name`.
+/// Whether [`hide_symbols`] hides `name` (and no [`reveal_package`] revealed it since).
 pub fn is_hidden(name: &str) -> bool {
     HIDDEN
         .get()
         .is_some_and(|(exact, prefixes)| hidden_by(exact, prefixes, name))
+        && !REVEALED
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+            .any(|(exact, prefixes)| hidden_by(exact, prefixes, name))
+}
+
+/// The names of package `p`'s compiled code that a tool hides (spec 004 FR26): its modules'
+/// initializers (`initialize_P`, `initialize_P_…`, in every phase) and its declarations
+/// (`l_P_…`, `l___private_P_…`), as exact names and prefixes for [`hide_symbols`].
+pub fn package_symbols(p: &str) -> (Vec<String>, Vec<String>) {
+    let mut exact = Vec::new();
+    let mut prefixes = Vec::new();
+    for phase in ["", "runtime_", "meta_"] {
+        exact.push(format!("{phase}initialize_{p}"));
+        prefixes.push(format!("{phase}initialize_{p}_"));
+    }
+    prefixes.push(format!("l_{p}_"));
+    prefixes.push(format!("l___private_{p}_"));
+    (exact, prefixes)
+}
+
+/// The packages [`reveal_package`] revealed, as [`package_symbols`].
+static REVEALED: std::sync::RwLock<Vec<(Vec<String>, Vec<String>)>> =
+    std::sync::RwLock::new(Vec::new());
+
+/// spec 035 FR10: package `p`'s compiled code is visible to [`lookup_symbol`] again, whatever
+/// [`hide_symbols`] hid: the program loaded slean's own library under the package's name (Lake
+/// names the toolchain's `lib/lean/libLake_shared.so`, a link to slean's `libleanshared`, as the
+/// plugin of modules that import Lake). Stock Lean's process then has the package's code linked
+/// and initialized by the plugin; slean's has it in its own executable, which `runModInit` now
+/// initializes module by module (v4.37 treats a module whose initializer it does not find as
+/// having no native code, and every module importing it too: Verso's plugin modules then ran
+/// their `[init]` declarations twice, "Option already exists").
+pub fn reveal_package(p: &str) {
+    let mut revealed = REVEALED.write().unwrap_or_else(|e| e.into_inner());
+    let symbols = package_symbols(p);
+    if !revealed.contains(&symbols) {
+        revealed.push(symbols);
+    }
 }
 
 /// Looks a symbol up among the registered ones, then in the running process and every library it

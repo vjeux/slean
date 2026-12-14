@@ -92,14 +92,14 @@ pub fn plan(args: &[String]) -> Result<Vec<String>, String> {
         let cache = crate::jit::shim::cache_dir().ok_or("no cache directory for shims")?;
         let key = crate::jit::seal::key()?;
         let what = exe.display().to_string();
-        let built = crate::jit::shim::build_exe_shim(
-            &needed,
-            &what,
-            std::slice::from_ref(&lib_dir),
-            &cache,
-            &has,
-            &key,
-        )?;
+        // The toolchain's IR: a release whose Lean core is a store ships none, which
+        // `store_ir_dir` writes out of the store once (perf-jit's, spec 015 FR18), before the
+        // toolchain's `lib/lean`.
+        let search: Vec<PathBuf> = crate::jit::shim::store_ir_dir(&lib_dir)
+            .into_iter()
+            .chain([lib_dir.clone()])
+            .collect();
+        let built = crate::jit::shim::build_exe_shim(&needed, &what, &search, &cache, &has, &key)?;
         if let Some((shim, name)) = built {
             let file = format!("{name}.so");
             std::fs::create_dir_all(&exe_dir).map_err(|e| format!("{}: {e}", exe_dir.display()))?;

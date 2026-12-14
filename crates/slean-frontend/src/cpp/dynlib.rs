@@ -78,6 +78,37 @@ fn prepare(file: &CStr) {
     }
 }
 
+/// spec 035 FR10: the Lean package a stock shared library's name stands for, the one its default
+/// plugin initializer names (`lib/lean/libLake_shared.so`: `Lake`, as `initialize_Lake`): the file
+/// stem without a `lib` prefix and a `_shared` suffix. None for Lean's own (`libleanshared`,
+/// `libleanshared_1`, ...), which no tool hides.
+fn own_library_package(file: &str) -> Option<String> {
+    let stem = std::path::Path::new(file).file_stem()?.to_str()?;
+    let stem = stem.strip_prefix("lib").unwrap_or(stem);
+    let package = stem.strip_suffix("_shared")?;
+    (!package.is_empty()).then(|| package.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::own_library_package;
+
+    /// spec 035 FR10: a stock library name stands for the package its plugin initializer names.
+    #[test]
+    fn stock_library_names_stand_for_their_package() {
+        assert_eq!(
+            own_library_package("/t/lib/lean/libLake_shared.so").as_deref(),
+            Some("Lake")
+        );
+        assert_eq!(
+            own_library_package("libInit_shared.dylib").as_deref(),
+            Some("Init")
+        );
+        assert_eq!(own_library_package("/t/lib/lean/libleanshared.so"), None);
+        assert_eq!(own_library_package("libleanshared_1.so"), None);
+    }
+}
+
 /// `Dynlib.load : System.FilePath → IO Dynlib`: `path` borrowed. spec 035 FR10: slean's own
 /// `libleanshared` (the toolchain's `lib/lean/libLake_shared.so` and Lean's other shared libraries
 /// are names of it) is this process: a second slean, with a runtime of its own, is never loaded;
@@ -92,6 +123,11 @@ pub unsafe extern "C" fn lean_dynlib_load(path: *mut lean_object) -> *mut lean_o
         let file = lean_string_cstr(path) as *const c_char;
         let name = CStr::from_ptr(file).to_string_lossy().into_owned();
         if slean_ir::abi::is_slean_library(std::path::Path::new(&name)) {
+            // The package the name stands for (`libLake_shared` for Lake) is this process's:
+            // its code, which the tool may hide, is found again (spec 035 FR10).
+            if let Some(package) = own_library_package(&name) {
+                slean_ir::abi::reveal_package(&package);
+            }
             dlopen(std::ptr::null(), RTLD_LAZY | RTLD_GLOBAL)
         } else {
             prepare(CStr::from_ptr(file));

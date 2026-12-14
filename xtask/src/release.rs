@@ -610,18 +610,21 @@ fn build(args: &Args) -> Result<(), String> {
         stage_tool(&toolchain.join("bin").join(&b), &stage.join("bin").join(&b))?;
     }
     // spec 035 FR10: slean's libraries in place of stock Lean's (Linux): the toolchain's, which
-    // `cargo xtask slean` installed, checked to be slean's own.
+    // `cargo xtask slean` installed, checked to be slean's own (its static runtime for the default
+    // Lean version, whose link flags name it; the other versions keep the stock static ones).
     if matches!(platform, Platform::Linux | Platform::LinuxAarch64) {
         let lib = toolchain.join("lib").join("lean");
         let shared = lib.join(crate::shared_lib::SONAME);
         let rt = lib.join(crate::shared_lib::RT_STATIC);
-        if !rt.is_file() || !crate::shared_lib::is_sleans(&shared)? {
+        let default_version = tag.lean == LEAN_VERSION;
+        if (default_version && !rt.is_file()) || !crate::shared_lib::is_sleans(&shared)? {
             return Err(format!(
                 "spec 035 FR10: {} has stock Lean's libraries (built before slean's own): rebuild it",
                 toolchain.display()
             ));
         }
-        crate::shared_lib::replace_stock_libs(&stage, &shared, &rt)?;
+        let rt = default_version.then_some(rt.as_path());
+        crate::shared_lib::replace_stock_libs(&stage, &shared, rt)?;
     }
     for r in [util::BUILD_STAMP, "slean-profile.txt"] {
         if toolchain.join(r).is_file() {
@@ -1377,9 +1380,10 @@ fn under_bar(label: &str, secs: f64, user: f64, mib: u64, bar: Bar) -> Result<St
 /// and the system's, `HOME` and `TMPDIR` in `work`.
 fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
     let lean = manifest_lean_version(tc);
-    // spec 035 FR10: no stock library, and slean's own under the stock names (Linux).
+    // spec 035 FR10: slean's own libraries under the stock names, and no stock static library for
+    // the default Lean version (Linux).
     if cfg!(target_os = "linux") {
-        let bad = crate::shared_lib::check_libs(tc)?;
+        let bad = crate::shared_lib::check_libs(tc, lean == LEAN_VERSION)?;
         if !bad.is_empty() {
             return Err(format!("spec 035 FR10: {}", bad.join("; ")));
         }
