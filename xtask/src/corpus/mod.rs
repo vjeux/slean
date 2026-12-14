@@ -208,6 +208,11 @@ struct CorpusArgs {
     /// Build with the reference even when a cached reference result exists.
     #[arg(long)]
     fresh_reference: bool,
+    /// Measure slean as users get it (FR18): no parity defaults and no `--slean-env` (slean's
+    /// own defaults: native `.slean` files, the CDN, the proof-term cache), and compare Lean's
+    /// results (exit status, failing targets, every module's messages), not output bytes.
+    #[arg(long)]
+    out_of_the_box: bool,
     /// Timeout of each build in seconds (default: the manifest's, else 3600).
     #[arg(long)]
     timeout: Option<u64>,
@@ -247,7 +252,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             if a.recompare {
                 // The verdicts again from the recorded runs, with the current comparison rules.
                 for p in r.packages.iter_mut().filter(|p| !p.slean.is_empty()) {
-                    let (v, problems, notes) = judge(&p.reference, &p.slean);
+                    let (v, problems, notes) = judge(&p.reference, &p.slean, r.out_of_the_box);
                     p.verdict = v;
                     p.problems = problems;
                     p.notes.retain(|n| !n.contains("heartbeat counts"));
@@ -549,9 +554,13 @@ fn run_corpus(a: &CorpusArgs) -> Result<(), String> {
         })
         .collect::<Result<_, _>>()?;
     // spec 040 FR54: builds compared with the reference get the oracle's parity defaults (the
-    // proof-term cache and the CDN off, spec 038 DEC-3) unless `--slean-env` sets them.
+    // proof-term cache and the CDN off, spec 038 DEC-3) unless `--slean-env` sets them. Out of the
+    // box (FR18) slean runs as users get it: no parity defaults and no extra environment.
+    if a.out_of_the_box && !slean_env.is_empty() {
+        return Err("--out-of-the-box runs slean with its own defaults: no --slean-env".into());
+    }
     for (k, v) in slean_oracle::slean::PARITY_DEFAULTS {
-        if !slean_env.iter().any(|(e, _)| e == k) {
+        if !a.out_of_the_box && !slean_env.iter().any(|(e, _)| e == k) {
             slean_env.push((k.to_string(), v.to_string()));
         }
     }
@@ -574,6 +583,7 @@ fn run_corpus(a: &CorpusArgs) -> Result<(), String> {
         cpus: a.cpus.clone(),
         machine: report::machine(),
         started_utc: slean_oracle::perf::utc(started),
+        out_of_the_box: a.out_of_the_box,
         packages: vec![],
     };
     eprintln!(
@@ -593,7 +603,9 @@ fn run_corpus(a: &CorpusArgs) -> Result<(), String> {
                     .into_iter()
                     .filter(|p| !p.key.is_empty() && p.verdict != Verdict::NotPrepared)
                     // From another slean only agreement is kept: the rest is built again.
-                    .filter(|p| !other || p.verdict == Verdict::Identical)
+                    .filter(|p| {
+                        !other || matches!(p.verdict, Verdict::Identical | Verdict::LeanMatch)
+                    })
                     .map(|mut p| {
                         if other {
                             p.notes.push(format!(
@@ -873,7 +885,7 @@ fn run_package(
         res.verdict = Verdict::ReferenceOnly;
         return res;
     };
-    let (verdict, problems, notes) = judge(&res.reference, &res.slean);
+    let (verdict, problems, notes) = judge(&res.reference, &res.slean, a.out_of_the_box);
     res.verdict = verdict;
     res.problems = problems;
     res.notes.extend(notes);
@@ -882,8 +894,8 @@ fn run_package(
     }
     // Trees: slean's of an agreeing package go; everything goes with --prune, except the first
     // round's trees of a package that differs, which `corpus bisect` replays.
-    let agree = matches!(res.verdict, Verdict::Identical | Verdict::SameFailure);
-    let differs = res.verdict == Verdict::Differs;
+    let agree = res.verdict.agrees();
+    let differs = matches!(res.verdict, Verdict::Differs | Verdict::LeanDiffers);
     let first: Vec<&Option<PathBuf>> = [res.reference.first(), res.slean.first()]
         .into_iter()
         .flatten()
@@ -1044,8 +1056,13 @@ fn run_bisect(a: &CorpusArgs) -> Result<(), String> {
 }
 
 /// A package's verdict and problems from its runs (FR3–FR5, FR9): the first rounds compared, the
-/// no-op rebuilds compared, and every later round checked against its side's first.
-pub fn judge(reference: &[SideRun], slean: &[SideRun]) -> (Verdict, Vec<String>, Vec<String>) {
+/// no-op rebuilds compared, and every later round checked against its side's first; out of the
+/// box (FR18, `lean_results`) on Lean's results only, without comparing outputs.
+pub fn judge(
+    reference: &[SideRun],
+    slean: &[SideRun],
+    lean_results: bool,
+) -> (Verdict, Vec<String>, Vec<String>) {
     let (Some(r0), Some(s0)) = (reference.first(), slean.first()) else {
         return (Verdict::ReferenceOnly, vec![], vec![]);
     };
@@ -1056,19 +1073,23 @@ pub fn judge(reference: &[SideRun], slean: &[SideRun]) -> (Verdict, Vec<String>,
             "{hb} job block(s) differ only in heartbeat counts (not compared: spec 001 FR5, DEC-4)"
         ));
     }
-    let (verdict, mut problems) = compare::compare(
-        &compare::Side {
+    let sides = (
+        compare::Side {
             exit: r0.exit,
             log: &r0.log,
             outputs: &r0.outputs,
         },
-        &compare::Side {
+        compare::Side {
             exit: s0.exit,
             log: &s0.log,
             outputs: &s0.outputs,
         },
-        8,
     );
+    let (verdict, mut problems) = if lean_results {
+        compare::compare_lean_results(&sides.0, &sides.1, 8)
+    } else {
+        compare::compare(&sides.0, &sides.1, 8)
+    };
     // FR9: the no-op rebuilds end alike and write nothing on either side.
     if let (Some(rn), Some(sn)) = (&r0.noop, &s0.noop) {
         if rn.exit != sn.exit {
@@ -1077,7 +1098,7 @@ pub fn judge(reference: &[SideRun], slean: &[SideRun]) -> (Verdict, Vec<String>,
                 rn.exit, sn.exit
             ));
         }
-        if rn.changed != sn.changed {
+        if rn.changed != sn.changed && !lean_results {
             problems.push(format!(
                 "the no-op rebuild writes {:?} on the reference, {:?} on slean",
                 rn.changed, sn.changed
@@ -1087,7 +1108,7 @@ pub fn judge(reference: &[SideRun], slean: &[SideRun]) -> (Verdict, Vec<String>,
     // Later rounds must repeat the first round's outputs on each side (determinism).
     for (name, runs) in [("reference", reference), ("slean", slean)] {
         for (i, r) in runs.iter().enumerate().skip(1) {
-            if r.outputs != runs[0].outputs || r.exit != runs[0].exit {
+            if (r.outputs != runs[0].outputs && !lean_results) || r.exit != runs[0].exit {
                 problems.push(format!(
                     "the {name}'s round {} differs from its first round",
                     i + 1
@@ -1097,6 +1118,8 @@ pub fn judge(reference: &[SideRun], slean: &[SideRun]) -> (Verdict, Vec<String>,
     }
     let verdict = if problems.is_empty() || verdict == Verdict::Timeout {
         verdict
+    } else if lean_results {
+        Verdict::LeanDiffers
     } else {
         Verdict::Differs
     };

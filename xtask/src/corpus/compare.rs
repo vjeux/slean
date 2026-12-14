@@ -269,6 +269,11 @@ pub enum Verdict {
     NotPrepared,
     /// Only the reference was built (`--reference-only`).
     ReferenceOnly,
+    /// `--out-of-the-box` (FR18): both succeeded and Lean's results match (exit status, failing
+    /// targets, every module's messages); outputs are not compared.
+    LeanMatch,
+    /// `--out-of-the-box` (FR18): Lean's results differ (the problems say how).
+    LeanDiffers,
 }
 
 impl Verdict {
@@ -280,8 +285,113 @@ impl Verdict {
             Verdict::Timeout => "timeout",
             Verdict::NotPrepared => "not-prepared",
             Verdict::ReferenceOnly => "reference-only",
+            Verdict::LeanMatch => "lean-results-match",
+            Verdict::LeanDiffers => "lean-results-differ",
         }
     }
+
+    /// Whether the two builds agree: identical, the same failure, or (out of the box) Lean's
+    /// results match.
+    pub fn agrees(self) -> bool {
+        matches!(
+            self,
+            Verdict::Identical | Verdict::SameFailure | Verdict::LeanMatch
+        )
+    }
+}
+
+/// A job block as Lean's result (FR18): its status mark and target without Lake's verb (`⚠ Built
+/// M` and `⚠ Replayed M` are both `⚠ M`), and its message lines without Lake's command traces;
+/// none for a block that succeeded without messages (a build step, a fetch, a facet).
+pub fn lean_result(block: &str) -> Option<String> {
+    let mut lines = block.lines();
+    let head = lines.next()?;
+    let mark = head.chars().next()?;
+    let target = head
+        .split_once(' ')
+        .map(|(_, rest)| rest)
+        .unwrap_or("")
+        .split_once(' ')
+        .map(|(_, t)| t)
+        .unwrap_or("");
+    let messages: Vec<&str> = lines.filter(|l| !l.starts_with("trace: ")).collect();
+    if mark == '✔' && messages.is_empty() {
+        return None;
+    }
+    let mut out = format!("{mark} {target}");
+    for m in messages {
+        out.push('\n');
+        out.push_str(m);
+    }
+    Some(mask_heartbeats(&out))
+}
+
+/// FR18 (`--out-of-the-box`): the builds compared on Lean's results only: exit status, the failing
+/// targets, and every module's messages (heartbeat counts masked). Job counts, Lake's verbs and
+/// command traces, and outputs are slean's own business there (native `.slean` files, the CDN,
+/// the proof-term cache) and are not compared.
+pub fn compare_lean_results(r: &Side, s: &Side, max: usize) -> (Verdict, Vec<String>) {
+    use slean_oracle::process::Exit;
+    if r.exit == Exit::Timeout || s.exit == Exit::Timeout {
+        return (
+            Verdict::Timeout,
+            vec![format!("reference: {}, slean: {}", r.exit, s.exit)],
+        );
+    }
+    let mut problems = vec![];
+    if r.exit != s.exit {
+        problems.push(format!(
+            "Lean's result differs: the reference's build ends with {}, slean's with {}",
+            r.exit, s.exit
+        ));
+    }
+    if r.log.summary != s.log.summary {
+        problems.push(format!(
+            "the failing targets differ: reference {:?}, slean {:?}",
+            r.log.summary, s.log.summary
+        ));
+    }
+    let results = |l: &NormalizedLog| {
+        let mut v: Vec<String> = l.blocks.iter().filter_map(|b| lean_result(b)).collect();
+        v.sort();
+        v
+    };
+    let (rr, sr) = (results(r.log), results(s.log));
+    let only = |a: &[String], b: &[String]| -> Vec<String> {
+        let mut b: Vec<&String> = b.iter().collect();
+        let mut out = vec![];
+        for x in a {
+            if let Some(i) = b.iter().position(|y| *y == x) {
+                b.remove(i);
+            } else {
+                out.push(x.clone());
+            }
+        }
+        out
+    };
+    let (br, bs) = (only(&rr, &sr), only(&sr, &rr));
+    let shown = |b: &String| b.lines().take(4).collect::<Vec<_>>().join(" ⏎ ");
+    for b in br.iter().take(max) {
+        problems.push(format!("only the reference's Lean reported: {}", shown(b)));
+    }
+    for b in bs.iter().take(max) {
+        problems.push(format!("only slean's Lean reported: {}", shown(b)));
+    }
+    if br.len() + bs.len() > 2 * max {
+        problems.push(format!(
+            "{} module result(s) only in the reference's build, {} only in slean's",
+            br.len(),
+            bs.len()
+        ));
+    }
+    let verdict = if !problems.is_empty() {
+        Verdict::LeanDiffers
+    } else if r.exit == Exit::Code(0) {
+        Verdict::LeanMatch
+    } else {
+        Verdict::SameFailure
+    };
+    (verdict, problems)
 }
 
 /// What one side's build gave, as compared.
@@ -457,6 +567,67 @@ mod tests {
         let native = "✔ [0/2] Ran job computation\n✔ [1/2] Ran p:extraDep\n✔ [2/2] Built A\nBuild completed successfully (2 jobs).\n";
         assert_eq!(normalize_log(lake, &[]).jobs, Some(2));
         assert_eq!(normalize_log(lake, &[]), normalize_log(native, &[]));
+    }
+
+    /// spec 041 FR18: out of the box, the builds are compared on Lean's results only: equal
+    /// messages with other outputs, verbs, traces and job counts match; a different message or exit
+    /// status does not, and says so plainly.
+    #[test]
+    fn out_of_the_box_compares_lean_results() {
+        let r_log = normalize_log(
+            "✔ [1/3] Built A (1s)\n⚠ [2/3] Built B (2s)\nwarning: B.lean:1:0: unused\n✔ [3/3] Built A:c.o\nBuild completed successfully (3 jobs).\n",
+            &[],
+        );
+        let s_log = normalize_log(
+            "⚠ [1/2] Replayed B (0.1s)\nwarning: B.lean:1:0: unused\n✔ [2/2] Built A (0.5s)\nBuild completed successfully (2 jobs).\n",
+            &[],
+        );
+        let (mut ro, mut so) = (BTreeMap::new(), BTreeMap::new());
+        ro.insert("A.olean".to_string(), "h1".to_string());
+        so.insert("A.slean".to_string(), "h2".to_string());
+        let side = |exit, log, outputs| Side { exit, log, outputs };
+        let r = side(Exit::Code(0), &r_log, &ro);
+        let (v, p) = compare_lean_results(&r, &side(Exit::Code(0), &s_log, &so), 5);
+        assert_eq!((v, p.len()), (Verdict::LeanMatch, 0), "{p:?}");
+        assert_eq!(v.as_str(), "lean-results-match");
+        assert!(v.agrees());
+        // The byte comparison of the same builds differs (outputs, job counts).
+        assert_eq!(
+            compare(&r, &side(Exit::Code(0), &s_log, &so), 5).0,
+            Verdict::Differs
+        );
+        let other = normalize_log(
+            "⚠ [1/2] Built B\nwarning: B.lean:1:0: unused variable\nBuild completed successfully (2 jobs).\n",
+            &[],
+        );
+        let (v, p) = compare_lean_results(&r, &side(Exit::Code(0), &other, &so), 5);
+        assert_eq!(v, Verdict::LeanDiffers);
+        assert!(!v.agrees());
+        assert!(
+            p.iter().any(|l| l.starts_with(
+                "only slean's Lean reported: ⚠ B ⏎ warning: B.lean:1:0: unused variable"
+            )),
+            "{p:?}"
+        );
+        let fail = normalize_log(
+            "✖ [1/1] Building B\ntrace: .> lean B.lean -o B.slean\nerror: B.lean:2:0: unknown identifier\nSome required targets logged failures:\n- B\nerror: build failed\n",
+            &[],
+        );
+        let (v, p) = compare_lean_results(&r, &side(Exit::Code(1), &fail, &so), 5);
+        assert_eq!(v, Verdict::LeanDiffers);
+        assert!(
+            p[0].starts_with("Lean's result differs: the reference's build ends with exit code 0"),
+            "{p:?}"
+        );
+        let fail_r = normalize_log(
+            "✖ [1/1] Building B\ntrace: .> lean B.lean -o B.olean\nerror: B.lean:2:0: unknown identifier\nSome required targets logged failures:\n- B\nerror: build failed\n",
+            &[],
+        );
+        let rf = side(Exit::Code(1), &fail_r, &ro);
+        assert_eq!(
+            compare_lean_results(&rf, &side(Exit::Code(1), &fail, &so), 5).0,
+            Verdict::SameFailure
+        );
     }
 
     /// spec 041 FR5: one verdict per package; a failure on both sides with equal messages and

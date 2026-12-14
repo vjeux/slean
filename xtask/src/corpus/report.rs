@@ -61,7 +61,7 @@ impl PackageResult {
     /// The reference's best wall time over slean's (above 1: slean is faster), only for a
     /// package whose builds agree (FR6).
     pub fn speedup(&self) -> Option<f64> {
-        if !matches!(self.verdict, Verdict::Identical | Verdict::SameFailure) {
+        if !self.verdict.agrees() {
             return None;
         }
         let (r, s) = (best(&self.reference)?, best(&self.slean)?);
@@ -70,7 +70,7 @@ impl PackageResult {
 
     /// The reference's fastest no-op rebuild over slean's (FR9), for an agreeing package.
     pub fn noop_speedup(&self) -> Option<f64> {
-        if !matches!(self.verdict, Verdict::Identical | Verdict::SameFailure) {
+        if !self.verdict.agrees() {
             return None;
         }
         let fastest = |runs: &[SideRun]| {
@@ -87,7 +87,7 @@ impl PackageResult {
     /// slean's peak RSS over the reference's (above 1: slean uses more memory), from the runs
     /// that count for timing (FR6), only for a package whose builds agree (FR17).
     pub fn rss_ratio(&self) -> Option<f64> {
-        if !matches!(self.verdict, Verdict::Identical | Verdict::SameFailure) {
+        if !self.verdict.agrees() {
             return None;
         }
         let (r, s) = (best(&self.reference)?, best(&self.slean)?);
@@ -153,6 +153,10 @@ pub struct Report {
     /// CPU model, CPU count and memory, no hostname (spec 005 FR7).
     pub machine: String,
     pub started_utc: String,
+    /// FR18: slean ran with its own defaults and the verdicts compare Lean's results, not
+    /// outputs.
+    #[serde(default)]
+    pub out_of_the_box: bool,
     pub packages: Vec<PackageResult>,
 }
 
@@ -195,6 +199,9 @@ impl Report {
                 .unwrap_or_default(),
             self.rounds
         );
+        if self.out_of_the_box {
+            s.push_str("Out of the box (spec 041 FR18): slean ran with its own defaults (no SLEAN_* settings: native `.slean` files, the CDN and the proof-term cache as shipped), so its outputs are its own; each verdict says whether **Lean's results match** (exit status, failing targets, every module's messages).\n\n");
+        }
         s.push_str("| package | category | verdict | ref exit | slean exit | jobs | outputs | ref wall | slean wall | speedup | ref RSS GB | slean RSS GB | ref no-op | slean no-op | no-op speedup | slean lake |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
         let mut counts: std::collections::BTreeMap<&str, usize> = Default::default();
         let mut speedups = vec![];
@@ -511,6 +518,7 @@ mod tests {
             cpus: None,
             machine: "x".into(),
             started_utc: "u".into(),
+            out_of_the_box: false,
             packages,
         };
         let md = report(vec![slow, heavy, fine.clone(), differs]).markdown();
@@ -554,6 +562,7 @@ mod tests {
             cpus: None,
             machine: machine(),
             started_utc: "2026-12-12T07:00:00Z".into(),
+            out_of_the_box: false,
             packages: vec![p("x/a", 10.0, 5.0), p("x/b", 10.0, 20.0)],
         };
         let md = rep.markdown();
