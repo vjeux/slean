@@ -336,7 +336,7 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // +27 runtime/step2-cabi (Dec 13-14, spec 036 FR3): v4.37 C ABI (alloc +2, init +1, io +5,
     // lean_data +3, lean +2, process +6 incl. coordinator-approved +2 reap/finalize, uv/system +5,
     // uv/tcp +4; -1 from b1ab08d81 mi_malloc_small on main).
-    ("slean-rt-core", 911),
+    ("slean-rt-core", 912),
     // spec 003 DEC-4 (Dec 12, olean/db's OK, frontend): the .olean reader, writer and import maps
     // (SAFETY.md tier 1: region mapping, object layouts), every block under a SAFETY comment or
     // its function's `# Safety` contract. +1 (Dec 12, coordinator's OK: AlreadyImported for Rust

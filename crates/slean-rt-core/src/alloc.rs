@@ -1420,6 +1420,30 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
     }
 
     #[inline]
+    unsafe fn alloc_zeroed(&self, l: core::alloc::Layout) -> *mut u8 {
+        // SAFETY: as the impl states; a block of this heap is cleared here, and `calloc`'s comes
+        // cleared (16-aligned, as the C library's blocks are).
+        unsafe {
+            if !from_heap(l.size(), l.align()) && l.align() <= 16 && cfg!(not(feature = "memcheck"))
+            {
+                // spec 010 FR23: the C library skips clearing fresh mmapped memory, so a large
+                // zeroed block's untouched pages stay out of the resident set (the default
+                // `alloc` plus a memset made every page resident at once)
+                let p = libc::calloc(1, l.size()) as *mut u8;
+                if p.is_null() {
+                    crate::object::out_of_memory();
+                }
+                return p;
+            }
+            let p = self.alloc(l);
+            if !p.is_null() {
+                core::ptr::write_bytes(p, 0, l.size());
+            }
+            p
+        }
+    }
+
+    #[inline]
     unsafe fn dealloc(&self, p: *mut u8, l: core::alloc::Layout) {
         // SAFETY: `p` was allocated by `alloc` with layout `l` (`GlobalAlloc`'s contract).
         unsafe {
