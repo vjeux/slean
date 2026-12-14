@@ -3795,3 +3795,11 @@
 >=4.37 _private.Lean.Meta.Tactic.Grind.Split.0.Lean.Meta.Grind.Action.getFalseProof? = pending
 >=4.37 _private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.PendingSolverPropagationsData.ctorElim = pending
 # ---- end of port-drift 4.37 ----
+
+# tactics: v4.37 borrows these arguments (`e`, `parent?`): v4.37 C entries (spec 036 FR2).
+>=4.37 _private.Lean.Meta.Tactic.Grind.Order.Internalize.0.Lean.Meta.Grind.Order.getType? = order::internalize::entry_get_type_q_v437
+>=4.37 Lean.Meta.Grind.Order.internalize = order::internalize::entry_internalize_v437
+# tactics: NormSym's module is left out of v4.37 builds (lib.rs): its remaining ports are held there too.
+>=4.37 _private.Lean.Meta.Tactic.Grind.NormSym.0.Lean.Meta.Grind.addNormSymTheorem = hold
+>=4.37 Lean.Meta.Grind.mkNormSymTheorems = hold
+>=4.37 Lean.Meta.Grind.mkNormSymDSimpMethods = hold

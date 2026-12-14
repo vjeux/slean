@@ -128,6 +128,18 @@ pub fn entry_get_type_q(e: Expr) -> LOption<Expr> {
     LOption::from_option(get_type_q(&e))
 }
 
+slean_version::if_ge_4_37! {
+    /// `getType?`'s v4.37 C entry signature (`e` borrowed).
+    pub fn entry_get_type_q_v437(e: &Expr) -> LOption<Expr> {
+        LOption::from_option(get_type_q(e))
+    }
+
+    /// `internalize e parent?`'s v4.37 C entry signature (`parent?` borrowed).
+    pub fn entry_internalize_v437(g: &mut GoalM<'_>, e: Expr, parent: &LOption<Expr>) -> Res<()> {
+        internalize(g, e, parent.clone())
+    }
+}
+
 /// `isForbiddenParent parent?`: linarith's virtual parent, an arithmetic parent other than an
 /// equality, or `•`/casts/`OfNatModule.toQ`.
 pub fn is_forbidden_parent(parent: LOption<Expr>) -> bool {
