@@ -7,6 +7,17 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-# The solver object comes from Lean's own CaDiCaL binding (`lean_cadical_solver_new`, an external
-# object owning the `CaDiCaL::Solver`), adopted through lean-obj's FFI door.
+# The solver object is a Lean external object owning the `CaDiCaL::Solver` (Lean's binding,
+# `lean_cadical_solver_new`, ported in `binding`), adopted through lean-obj's FFI door.
 lean-obj = { path = "../lean-obj" }
+slean-rt = { package = "slean-rt-core", path = "../slean-rt-core" }
+# CaDiCaL 2.1.2, the solver Lean v4.36.0 links, compiled from the crate's bundled source
+# (byte-identical to the source Lean builds) by its build script, offline; its C++ API through cxx
+# (spec 028 DEC-3).
+cadical-sys = "=0.4.1"
+cxx = "1"
+
+[dev-dependencies]
+# The runtime's C entries (`lean_register_external_class`, ...), which the binary gets from
+# slean-rt's `abi` feature.
+slean-rt = { package = "slean-rt-core", path = "../slean-rt-core", features = ["abi"] }
