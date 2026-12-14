@@ -104,6 +104,26 @@ pub fn throw_not_marked_with_grind_attribute(m: &mut CoreM<'_>, decl_name: Name)
     Err(lean_types::lean::exception::Exception::error(r, msg))
 }
 
+slean_version::if_ge_4_37! {
+    mod v437_paps {
+        lean_obj::import! {
+            /// `addImportedGlobals mkInitial ofOLeanEntry addImportedEntry` over its three erased types.
+            pub pap fn add_imported_globals(
+                sigma: lean_obj::Obj,
+                alpha: lean_obj::Obj,
+                beta: lean_obj::Obj,
+                mk_initial: lean_obj::Obj,
+                of_o_lean_entry: lean_obj::Obj,
+                add_imported_entry: lean_obj::Obj,
+            ) -> lean_obj::closure::Closure = "l_Lean_ScopedEnvExtension_addImportedGlobals___boxed" / 9;
+            /// v4.37's compiled `mkExtension._lam_3`: `pure initial`.
+            pub pap fn pure_initial(initial: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_mkExtension___lam__3___boxed" / 2;
+            /// v4.37's compiled `mkExtension._lam_2`: `fun _ a => pure a`.
+            pub pap fn of_o_lean_entry() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_mkExtension___lam__2___boxed" / 4;
+        }
+    }
+}
+
 lean_obj::import! {
     /// `ExtensionState.addEntry` as a closure (the entry is Rust's).
     pap fn add_entry_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_ExtensionState_addEntry" / 2;
@@ -176,16 +196,51 @@ pub fn mk_extension_lam_1(s: &Obj) -> Obj {
 /// extension over `ExtensionState.addEntry` from the empty state, annotations on private
 /// declarations exported privately.
 pub fn mk_extension(name: Name) -> Result<Obj, lean_types::init::system::io_error::Error> {
-    let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<Entry, ExtensionState>(
-        name,
-        add_entry_closure().into_obj(),
-        empty_extension_state(),
-        finalize_import_closure().into_obj(),
-        export_entry_closure().into_obj(),
-        false,
-        false,
-        lean_types::Option::none(),
-    );
+    // v4.37's descriptor has `importGlobals`, built as the compiled `mkExtension` builds its default
+    // (`addImportedGlobals (pure initial) (fun _ a => pure a) addImportedEntry`): closures over
+    // compiled code, which a compacted snapshot (`--incr-header-save`) can hold where a Rust
+    // closure is an external object it refuses.
+    let descr = slean_version::if_else_ge_4_37!({
+        {
+            use lean_types::lean::scoped_env_extension::{
+                SimpleScopedEnvExtensionDescr, SimpleScopedEnvExtensionDescrApi as _,
+            };
+            let add = add_entry_closure().into_obj();
+            let initial = empty_extension_state();
+            let import_globals = v437_paps::add_imported_globals(
+                Obj::boxed(0),
+                Obj::boxed(0),
+                Obj::boxed(0),
+                v437_paps::pure_initial(initial.clone().into_obj()).into_obj(),
+                v437_paps::of_o_lean_entry().into_obj(),
+                add.clone(),
+            )
+            .into_obj();
+            SimpleScopedEnvExtensionDescr::<Entry, ExtensionState>::mk(
+                name,
+                add.clone(),
+                add,
+                initial,
+                finalize_import_closure().into_obj(),
+                export_entry_closure().into_obj(),
+                false,
+                false,
+                lean_types::Option::none(),
+                import_globals,
+            )
+        }
+    } else {
+        lean_types::compat::simple_scoped_env_ext_descr_mk::<Entry, ExtensionState>(
+            name,
+            add_entry_closure().into_obj(),
+            empty_extension_state(),
+            finalize_import_closure().into_obj(),
+            export_entry_closure().into_obj(),
+            false,
+            false,
+            lean_types::Option::none(),
+        )
+    });
     slean_env::scoped_env_extension::register_simple_scoped_env_extension(
         ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(descr)),
     )

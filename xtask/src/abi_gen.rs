@@ -2057,15 +2057,16 @@ fn write_exports(
             }
         }
         if !is_default && minor.minor() >= 37 {
-            // spec 036 FR4: Lake, Grind, Grind-Elab, and Tactic-Do run as compiled originals on
-            // >= v4.37 (their Rust modules are gated behind `if_lt_4_37!`), and SemanticHighlighting
-            // is gated out of `slean-server`.
+            // spec 036 FR4: Lake, Grind-Elab, and Tactic-Do run as compiled originals on >= v4.37
+            // (their Rust modules are gated behind `if_lt_4_37!`), and SemanticHighlighting is
+            // gated out of `slean-server`. slean-grind's ports run there except the ones its
+            // ports-compat.txt holds (cutsat, CommRing, start-up, port-drift).
             let skip_37: Vec<String> = by_module
                 .keys()
                 .filter(|m| {
                     matches!(
                         krate.as_str(),
-                        "slean-lake" | "slean-grind" | "slean-grind-elab" | "slean-tactic-do"
+                        "slean-lake" | "slean-grind-elab" | "slean-tactic-do"
                     ) || m.as_str() == "Lean.Server.FileWorker.SemanticHighlighting"
                 })
                 .cloned()

@@ -152,6 +152,24 @@ fn classify_arrow(m: &mut MetaM<'_>, head_type: &Expr, args: &[Expr]) -> Res<Qui
     }
 }
 
+/// The type of the constant `declName` at the universe levels `us`. From v4.37
+/// `instantiateTypeLevelParams (← getConstVal declName) us` (CoreM's, cached): the signature only,
+/// which an asynchronous theorem has before its proof, so `grind +locals` does not wait for a prior
+/// theorem's body (lean4#13705). Before, the `ConstantInfo`'s.
+fn const_type_at(
+    m: &mut MetaM<'_>,
+    decl_name: &lean_types::init::prelude::Name,
+    us: &lean_types::List<lean_types::lean::level::Level>,
+) -> Res<Expr> {
+    slean_version::if_else_ge_4_37!({{
+        let c = slean_meta::imports::get_const_val(m, decl_name.clone())?;
+        slean_meta::imports::instantiate_type_level_params(m, c, us.clone())
+    }} else {{
+        let info = slean_core::rt::monad_env::get_const_info(m, decl_name.clone())?;
+        Ok(slean_env::environment::instantiate_type_level_params(&info, us.clone()))
+    }})
+}
+
 /// `isProofOrDecidableQuick e` (private).
 fn is_proof_or_decidable_quick(m: &mut MetaM<'_>, e: &Expr) -> Res<Quick> {
     match e.view() {
@@ -169,17 +187,14 @@ fn is_proof_or_decidable_quick(m: &mut MetaM<'_>, e: &Expr) -> Res<Quick> {
             classify_result_type(m, &t)
         }
         ExprView::Const { decl_name, us } => {
-            let info = slean_core::rt::monad_env::get_const_info(m, decl_name.clone())?;
-            let t = slean_env::environment::instantiate_type_level_params(&info, us.clone());
+            let t = const_type_at(m, decl_name, us)?;
             classify_result_type(m, &t)
         }
         ExprView::App { .. } => {
             let (f, args) = app_spine(e);
             match f.view() {
                 ExprView::Const { decl_name, us } => {
-                    let info = slean_core::rt::monad_env::get_const_info(m, decl_name.clone())?;
-                    let t =
-                        slean_env::environment::instantiate_type_level_params(&info, us.clone());
+                    let t = const_type_at(m, decl_name, us)?;
                     classify_arrow(m, &t, &args)
                 }
                 ExprView::Fvar { fvar_id } => {

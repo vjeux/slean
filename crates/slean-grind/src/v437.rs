@@ -13,6 +13,7 @@ use lean_types::lean::expr::Expr;
 lean_obj::import! {
     fn solvers_mk_action_core_c() -> core::result::Result<Obj, IoError> = "l_Lean_Meta_Grind_Solvers_mkActionCore";
     fn is_morally_iff_c(e0: &Expr) -> bool = "l_Lean_Meta_Grind_isMorallyIff";
+    fn gen_match_congr_eqns_c(m: &mut lean_types::monad::MetaM<'_>, match_decl_name0: Name) -> core::result::Result<lean_obj::LArray<Name>, lean_types::lean::exception::Exception> = "lean_get_congr_match_equations_for"(match_decl_name0, m..4 owned(0, 1, 2, 3));
     fn mk_grind_attr_c(attr_name0: Name, min_indexable1: bool, show_info2: bool, ext3: Obj, ref4: Name) -> core::result::Result<Obj, IoError> = "l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_mkGrindAttr";
 }
 
@@ -35,4 +36,14 @@ pub fn mk_grind_attr(
     r#ref: Name,
 ) -> core::result::Result<(), IoError> {
     mk_grind_attr_c(attr_name, min_indexable, show_info, ext, r#ref).map(drop)
+}
+
+/// `Match.genMatchCongrEqnsImpl matchDeclName` (Lean/Meta/Match/MatchEqs.lean): v4.37 realizes each
+/// alternative's congruence equation on its own (`realizeMatchCongrEqn`); slean-meta-match holds
+/// its port there.
+pub fn gen_match_congr_eqns(
+    m: &mut lean_types::monad::MetaM<'_>,
+    match_decl_name: Name,
+) -> core::result::Result<Vec<Name>, lean_types::lean::exception::Exception> {
+    Ok(gen_match_congr_eqns_c(m, match_decl_name)?.iter().cloned().collect())
 }

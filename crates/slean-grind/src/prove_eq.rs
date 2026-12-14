@@ -44,7 +44,9 @@ fn ensure_internalized(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
 
 /// `AbstractM.State`.
 struct Abs {
-    cache: HashMap<Prod<Expr, Expr>, Expr>,
+    /// Keyed by `(offset, lhs, rhs)` from v4.37 (results carry loose bound variables whose indices
+    /// depend on the enclosing binders): one map per offset. Before, by `(lhs, rhs)`: the one map.
+    cache: Vec<HashMap<Prod<Expr, Expr>, Expr>>,
     var_types: Vec<Expr>,
     lhss: Vec<Expr>,
     rhss: Vec<Expr>,
@@ -60,14 +62,18 @@ fn go(g: &mut GoalM<'_>, s: &mut Abs, offset: usize, lhs: &Expr, rhs: &Expr) -> 
     if lhs.ptr_eq(rhs) {
         return Ok(Some(lhs.clone()));
     }
+    let depth = slean_version::if_else_ge_4_37!({ offset } else { 0 });
     let key = Prod::new(lhs.clone(), rhs.clone());
-    if let Some(e) = s.cache.get(&key) {
+    if let Some(e) = s.cache.get(depth).and_then(|c| c.get(&key)) {
         return Ok(Some(e.clone()));
     }
     let Some(r) = go_core(g, s, offset, lhs, rhs)? else {
         return Ok(None);
     };
-    s.cache = std::mem::replace(&mut s.cache, HashMap::empty()).insert(key, r.clone());
+    if s.cache.len() <= depth {
+        s.cache.resize_with(depth + 1, HashMap::empty);
+    }
+    s.cache[depth] = std::mem::replace(&mut s.cache[depth], HashMap::empty()).insert(key, r.clone());
     Ok(Some(r))
 }
 
@@ -203,12 +209,16 @@ fn go_core(
     })
 }
 
-/// `mkLambdaWithBodyAndVarType varTypes b` (private). Lean never increments its counter, so
-/// every binder is named `_x_0`.
+/// `mkLambdaWithBodyAndVarType varTypes b` (private): `fun x_n … x_0 => b`, `#i` referring to
+/// `x_i`. Before v4.37 Lean never increments its counter, so every binder is named `_x_0`.
 fn mk_lambda_with_body_and_var_type(var_types: &[Expr], b: Expr) -> Expr {
-    let name = append_index_after(X.get().clone(), Nat::small(0));
-    var_types.iter().fold(b, |f, t| {
-        Expr::lam(name.clone(), t.clone(), f, BinderInfo::Default)
+    var_types.iter().enumerate().fold(b, |f, (i, t)| {
+        let i = slean_version::if_else_ge_4_37!({ i } else {{
+            let _ = i;
+            0
+        }});
+        let name = append_index_after(X.get().clone(), Nat::from_u64(i as u64));
+        Expr::lam(name, t.clone(), f, BinderInfo::Default)
     })
 }
 
@@ -221,7 +231,7 @@ fn abstract_ground_mismatches_q(
     let lhs = slean_sym::sym_m::share_common(sym(g), lhs)?;
     let rhs = slean_sym::sym_m::share_common(sym(g), rhs)?;
     let mut s = Abs {
-        cache: HashMap::empty(),
+        cache: Vec::new(),
         var_types: Vec::new(),
         lhss: Vec::new(),
         rhss: Vec::new(),
@@ -242,8 +252,14 @@ fn abstract_ground_mismatches_q(
         ),
         f,
     );
-    let l = s.lhss.into_iter().fold(f.clone(), Expr::app);
-    let r = s.rhss.into_iter().fold(f, Expr::app);
+    // From v4.37 `s.lhss[0]` is bound by the innermost binder of `f`, so it is the last argument.
+    let (mut lhss, mut rhss) = (s.lhss, s.rhss);
+    slean_version::if_ge_4_37! {
+        lhss.reverse();
+        rhss.reverse();
+    }
+    let l = lhss.into_iter().fold(f.clone(), Expr::app);
+    let r = rhss.into_iter().fold(f, Expr::app);
     Ok(Some((l, r)))
 }
 

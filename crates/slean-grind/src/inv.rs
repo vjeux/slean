@@ -83,7 +83,20 @@ pub fn check_eqc(g: &mut GoalM<'_>, root: &ENode) -> Res<()> {
             4,
             "isSameExpr (← getRoot curr) root.self\n    ",
         );
-        if is_app(&curr) {
+        // From v4.37 literals are not in the congruence table: given `x = 1`, `-1` is congruent to
+        // `-x`, but the satellite solvers are responsible for `-x = -1`.
+        let congr_checked = is_app(&curr)
+            && slean_version::if_else_ge_4_37!({
+                matches!(
+                    crate::lit_kind_v437::get_lit_kind(meta(g), &curr)?,
+                    crate::lit_kind_v437::LitKind::NotLit
+                )
+            } else {
+                true
+            });
+        // The assertions' positions in v4.37's Inv.lean, one line further down from here.
+        let dl = slean_version::if_else_ge_4_37!({ 1 } else { 0 });
+        if congr_checked {
             if let Some(e) = crate::core::congr_table_find(g, &curr) {
                 let same = has_same_type(meta(g), app_fn(&e).clone(), app_fn(&curr).clone())?;
                 if same {
@@ -91,19 +104,19 @@ pub fn check_eqc(g: &mut GoalM<'_>, root: &ENode) -> Res<()> {
                     check(
                         e.ptr_eq(&cr),
                         D,
-                        28,
+                        28 + dl,
                         10,
                         "isSameExpr e (← getCongrRoot curr)\n      ",
                     );
                 }
             } else {
                 let c = is_congr_root(g, &curr)?;
-                check(c, D, 30, 8, "(← isCongrRoot curr)\n    ");
+                check(c, D, 30 + dl, 8, "(← isCongrRoot curr)\n    ");
             }
         }
         if !root.heq_proofs() {
             let same = has_same_type(meta(g), curr.clone(), root.self_().clone())?;
-            check(same, D, 33, 6, "(← hasSameType curr root.self)\n    ");
+            check(same, D, 33 + dl, 6, "(← hasSameType curr root.self)\n    ");
         }
         let mut n = curr.clone();
         while let Some(t) = crate::types_misc::get_target_q(g, &n)?.get().cloned() {
@@ -112,7 +125,7 @@ pub fn check_eqc(g: &mut GoalM<'_>, root: &ENode) -> Res<()> {
         check(
             n.ptr_eq(root.self_()),
             D,
-            41,
+            41 + slean_version::if_else_ge_4_37!({ 1 } else { 0 }),
             4,
             "isSameExpr n root.self\n    ",
         );
@@ -124,7 +137,7 @@ pub fn check_eqc(g: &mut GoalM<'_>, root: &ENode) -> Res<()> {
     check(
         *root.size() == Nat::from_u64(size),
         D,
-        47,
+        47 + slean_version::if_else_ge_4_37!({ 1 } else { 0 }),
         2,
         "root.size == size\n\n",
     );
@@ -136,6 +149,67 @@ pub fn check_child(g: &mut GoalM<'_>, e: &Expr, child: &Expr) -> Res<bool> {
     match get_root_q(g, child)?.get() {
         Some(r) => Ok(r.ptr_eq(e)),
         None => Ok(false),
+    }
+}
+
+slean_version::if_ge_4_37! {
+    /// `args[i]!`: Lean's out-of-bounds panic, then `default` (`.bvar 0`).
+    fn get_bang(args: &lean_obj::LArray<Expr>, i: usize) -> Expr {
+        match args.iter().nth(i) {
+            Some(a) => a.clone(),
+            None => {
+                let none = lean_types::init::prelude::Inhabited::mk(Obj::boxed(0));
+                let _ = lean_calls::init::prelude::panic::<Obj>(
+                    &none,
+                    lean_obj::LString::new(
+                        "PANIC at Array.get!Internal Init.GetElem:242:14: index out of bounds",
+                    ),
+                );
+                Expr::bvar(Nat::small(0))
+            }
+        }
+    }
+
+    /// `checkMatchCondNestedChild e lhs pat` (v4.37): `e` is the root of a field of a constructor
+    /// application in `lhs`'s class that the pattern `pat` constrains, or recursively of such a
+    /// field: the parents `isMatchCondFalseHyp` registers (MatchCond.lean). Classes only grow, so
+    /// every constructor application of the class counts, not only the root.
+    fn check_match_cond_nested_child(
+        g: &mut GoalM<'_>,
+        e: &Expr,
+        lhs: &Expr,
+        pat: &Expr,
+    ) -> Res<bool> {
+        let Some((pat_ctor, _, _)) = crate::match_cond::ctor_info(g, pat)? else {
+            return Ok(false);
+        };
+        let pat_args = slean_data::vocab::expr::get_app_args(pat.clone());
+        let eqc = crate::split_info::get_eqc(g, lhs, false)?;
+        for c in eqc.iter() {
+            let Some((name, num_params, num_fields)) = crate::match_cond::ctor_info(g, c)? else {
+                continue;
+            };
+            let num_args = num_params + num_fields;
+            if !(name == pat_ctor && pat_args.len() == num_args) {
+                continue;
+            }
+            let args = slean_data::vocab::expr::get_app_args(c.clone());
+            for i in num_params..num_args {
+                let pat_i = get_bang(&pat_args, i);
+                if matches!(
+                    slean_data::vocab::expr::get_app_fn(&pat_i).view(),
+                    ExprView::Bvar { .. }
+                ) {
+                    continue;
+                }
+                if check_child(g, e, &get_bang(&args, i))?
+                    || check_match_cond_nested_child(g, e, &get_bang(&args, i), &pat_i)?
+                {
+                    return Ok(true);
+                }
+            }
+        }
+        Ok(false)
     }
 }
 
@@ -159,16 +233,32 @@ pub fn check_match_cond_parent(g: &mut GoalM<'_>, e: &Expr, parent: &Expr) -> Re
         };
         let (d, b) = (d.clone(), b.clone());
         let (h, args) = spine(&d);
-        if let Some([_, lhs, _]) = app_of(&h, &args, EQ.get(), 3) {
-            let lhs = lhs.clone();
+        if let Some([_, lhs, rhs]) = app_of(&h, &args, EQ.get(), 3) {
+            let (lhs, rhs) = (lhs.clone(), rhs.clone());
             if check_child(g, e, &lhs)? {
                 return Ok(true);
             }
-        } else if let Some([alpha, lhs, _, _]) = app_of(&h, &args, HEQ.get(), 4) {
-            let (alpha, lhs) = (alpha.clone(), lhs.clone());
+            slean_version::if_ge_4_37! {
+                if !crate::match_cond::has_loose_bvars(&lhs)
+                    && check_match_cond_nested_child(g, e, &lhs, &rhs)?
+                {
+                    return Ok(true);
+                }
+            }
+            let _ = rhs;
+        } else if let Some([alpha, lhs, _, rhs]) = app_of(&h, &args, HEQ.get(), 4) {
+            let (alpha, lhs, rhs) = (alpha.clone(), lhs.clone(), rhs.clone());
             if check_child(g, e, &alpha)? || check_child(g, e, &lhs)? {
                 return Ok(true);
             }
+            slean_version::if_ge_4_37! {
+                if !crate::match_cond::has_loose_bvars(&lhs)
+                    && check_match_cond_nested_child(g, e, &lhs, &rhs)?
+                {
+                    return Ok(true);
+                }
+            }
+            let _ = rhs;
         }
         curr = b;
     }
