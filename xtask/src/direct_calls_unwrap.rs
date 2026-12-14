@@ -23,7 +23,7 @@ const WRAPPERS: &[(&str, &str)] = &[
 
 /// The index just past the bracket closing the one at `open`, skipping string and character
 /// literals and comments; `None` when unbalanced.
-fn close_of(text: &str, open: usize) -> Option<usize> {
+pub(crate) fn close_of(text: &str, open: usize) -> Option<usize> {
     let b = text.as_bytes();
     let mut depth = 0usize;
     let mut i = open;

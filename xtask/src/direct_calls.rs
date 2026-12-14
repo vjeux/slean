@@ -617,6 +617,66 @@ pub(crate) fn path_text(s: &str) -> &str {
 /// The rewrites of `text`'s lean-calls calls whose declaration a port has. A lean-calls function is
 /// generic over its result view, so a call's turbofish (`f::<T>(..)`) goes with the rewrite unless
 /// `generic` says the port takes generic parameters too.
+/// The byte ranges of `text` that only another Lean version compiles (spec 036 FR1): the arguments
+/// of `slean_version` version macros (`if_ge_4_37! { … }`, `if_else_ge_4_36!({ … } else { … })`,
+/// both branches), and the items under a `#[cfg(…)]` naming a version feature (`lean_4_3x`).
+/// `cargo check` of the default version verifies no rewrite there.
+fn gated_regions(text: &str) -> Vec<(usize, usize)> {
+    let b = text.as_bytes();
+    let mut out = vec![];
+    // Version macros: `if_<...>4_3<digit>!` then a delimiter.
+    let mut from = 0;
+    while let Some(at) = text[from..].find("if_") {
+        let s = from + at;
+        from = s + 3;
+        if text[..s].ends_with(|c: char| c.is_alphanumeric() || c == '_') {
+            continue;
+        }
+        let name_end = s + text[s..]
+            .find(|c: char| !(c.is_alphanumeric() || c == '_'))
+            .unwrap_or(text.len() - s);
+        let name = &text[s..name_end];
+        if !name.contains("4_3") || !text[name_end..].starts_with('!') {
+            continue;
+        }
+        let open = name_end
+            + 1
+            + text[name_end + 1..]
+                .find(|c: char| !c.is_whitespace())
+                .unwrap_or(0);
+        if matches!(b.get(open), Some(b'(' | b'{' | b'['))
+            && let Some(close) = crate::direct_calls_unwrap::close_of(text, open)
+        {
+            out.push((open, close));
+        }
+    }
+    // `#[cfg(...)]` attributes naming a version feature: the item after them.
+    let mut from = 0;
+    while let Some(at) = text[from..].find("#[cfg(") {
+        let s = from + at;
+        from = s + 6;
+        let Some(attr_end) = crate::direct_calls_unwrap::close_of(text, s + 1) else {
+            continue;
+        };
+        if !text[s..attr_end].contains("lean_4_3") {
+            continue;
+        }
+        let rest = &text[attr_end..];
+        let brace = rest.find('{');
+        let semi = rest.find(';');
+        let end = match (brace, semi) {
+            (Some(o), Some(sc)) if sc < o => attr_end + sc + 1,
+            (Some(o), _) => {
+                crate::direct_calls_unwrap::close_of(text, attr_end + o).unwrap_or(text.len())
+            }
+            (None, Some(sc)) => attr_end + sc + 1,
+            (None, None) => text.len(),
+        };
+        out.push((s, end));
+    }
+    out
+}
+
 pub fn rewrites_of(
     file: &Path,
     text: &str,
@@ -640,6 +700,9 @@ pub fn rewrites_with(
 ) -> Vec<Rewrite> {
     let mut out = vec![];
     let uses = lc_uses(text);
+    // Code only another Lean version compiles: no check of this one verifies a rewrite there.
+    let gated = gated_regions(text);
+    let in_gated = |o: usize| gated.iter().any(|&(s, e)| s <= o && o < e);
     let mut line_start = 0;
     for (i, line) in text.lines().enumerate() {
         let start = line_start;
@@ -659,6 +722,9 @@ pub fn rewrites_with(
             let path = path_text(rest);
             let after = &rest[path.len()..];
             at = start + "lean_calls::".len() + path.len();
+            if in_gated(line_start - line.len() - 1 + start) {
+                continue;
+            }
             if let Some(base) = statics.get(&path.replace("r#", "")) {
                 out.push(Rewrite {
                     file: file.to_path_buf(),
@@ -700,6 +766,9 @@ pub fn rewrites_with(
             .flat_map(|u| &u.names)
         {
             for at in name_uses(line, name) {
+                if in_gated(start + at) {
+                    continue;
+                }
                 let tail = &line[at + name.len()..];
                 let rest = match tail.strip_prefix("::") {
                     Some(t) if !path_text(t).is_empty() => format!("::{}", path_text(t)),
@@ -3126,6 +3195,13 @@ mod tests {
         assert_eq!(repr_wrapper("expected `Expr`, found `u8`", &enums), None);
         assert!(repr_index("expected `u8`, found `Purity`", &enums));
         assert!(compared_index("expected `Purity`, found integer", &enums));
+        // spec 036 FR1: code only another Lean version compiles is left alone.
+        let text = "let a = lean_calls::f(x);\nlet r = slean_version::if_else_ge_4_37!({ lean_calls::f(y) } else { 0 });\n#[cfg(feature = \"lean_4_33\")]\nfn g() { lean_calls::f(z); }\nslean_version::if_ge_4_35! { use x; }\nlet b = lean_calls::f(w);\n";
+        let gated = gated_regions(text);
+        let at = |s: &str| text.find(s).unwrap();
+        let inside = |o: usize| gated.iter().any(|&(s, e)| s <= o && o < e);
+        assert!(!inside(at("f(x)")) && !inside(at("f(w)")));
+        assert!(inside(at("f(y)")) && inside(at("f(z)")) && inside(at("use x")));
         assert!(compared_index("expected `Purity`, found `u8`", &enums));
         assert!(!compared_index("expected `Expr`, found integer", &enums));
         let text = "if a::f(&x) != 0 { }";
