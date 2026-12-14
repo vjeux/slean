@@ -666,3 +666,63 @@ fn a_module_needs_the_shared_table_and_its_own_segment() {
         }
     }
 }
+
+/// spec 018 FR12 (perf-db: v4.37's `.olean` files are version 4 regions, the data size before the
+/// data and empty closure and library tables after it): a module whose parts are version 4
+/// regions of Lean 4.37 is stored and its parts rebuilt byte for byte; a version 4 region of an
+/// older Lean, or a version 2 one of 4.37, is refused.
+#[test]
+fn version_4_parts_round_trip() {
+    use slean_olean::writer::Compactor;
+    let closure = open_closure(
+        &SearchPath::new(vec![lib_lean()]),
+        &[mod_name("Init.Prelude")],
+    )
+    .unwrap();
+    let dec = decode(&encode(&closure).unwrap()).unwrap();
+    let m = &dec.modules[0];
+    let ch = &m.chains[0];
+    // Init.Prelude's data parts, written again as Lean 4.37 writes them.
+    let as_version = |lean: &str, version: u8| -> Vec<(String, Vec<u8>)> {
+        let mut c = Compactor::new(ch.base_addr);
+        c.max_shared = true;
+        ch.roots
+            .iter()
+            .zip(slean_db::values::DATA_SUFFIXES)
+            .map(|(&r, s)| {
+                let b = c
+                    .write_part(&dec, r, lean, &ch.githash, ch.flags, version)
+                    .unwrap();
+                (s.to_string(), b)
+            })
+            .collect()
+    };
+    let module = |parts| slean_db::values::PartsModule {
+        name: vec!["Init".into(), "Prelude".into()],
+        path: lib_lean().join("Init/Prelude.olean"),
+        parts,
+    };
+    let v4 = as_version("4.37.0", 4);
+    assert_eq!(&v4[0].1[..1], b"o");
+    let enc = slean_db::values::encode_parts(vec![module(v4.clone())]).unwrap();
+    let back = decode(&enc).unwrap().module_files(0).unwrap();
+    assert_eq!(back.len(), v4.len());
+    for ((s, b), (t, c)) in back.iter().zip(&v4) {
+        assert_eq!((s.to_string(), b), (t.clone(), c), "{s}");
+    }
+    // Through a shipped file too.
+    let file = slean_db::values::to_file(enc).unwrap();
+    let enc = slean_db::values::of_file(&file).unwrap().unwrap();
+    assert_eq!(decode(&enc).unwrap().module_files(0).unwrap(), back);
+    // A version 4 region of Lean 4.36, a version 2 region of Lean 4.37: refused.
+    for (lean, version) in [("4.36.0", 4), ("4.37.0", 2)] {
+        let err = slean_db::values::encode_parts(vec![module(as_version(lean, version))])
+            .err()
+            .expect("refused")
+            .to_string();
+        assert!(
+            err.contains(&format!("a version {version} region")),
+            "{err}"
+        );
+    }
+}

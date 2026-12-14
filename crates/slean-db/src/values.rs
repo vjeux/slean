@@ -1136,6 +1136,17 @@ fn renumber(
     (next[1], next[2..].to_vec(), perm)
 }
 
+/// The region version a chain of Lean `lean_version` is stored and rebuilt as: v4.37's `OLEAN_VERSION`
+/// is 4 (the data size, the data, then empty closure and library tables); v4.33-v4.36 plain parts
+/// are version 2 (spec 036 FR4).
+fn part_version(lean_version: &str) -> u8 {
+    if lean_version.starts_with("4.37") {
+        4
+    } else {
+        2
+    }
+}
+
 /// The parallel pass over one chain: every object normalized, its children resolved to earlier
 /// objects of the chain, its key computed.
 fn chain_objs(module: u32, ir: bool, img: &Image, path: &std::path::Path) -> Result<ChainObjs> {
@@ -1177,11 +1188,27 @@ fn chain_objs(module: u32, ir: bool, img: &Image, path: &std::path::Path) -> Res
             .copied()
             .ok_or_else(|| corrupt(format!("{p:?}: not an earlier object")))
     };
+    // The version its parts are rebuilt as (v4.37's `OLEAN_VERSION` is 4), which each must be: a
+    // version 4 region only as v4.37 writes one, its closure and library tables empty.
+    let version = part_version(&h.lean_version);
     for part in parts {
-        if part.header().version != 2 {
+        let v = part.header().version;
+        let whole_v4 = || {
+            let (b, d) = (part.bytes(), part.data());
+            part.closure_offsets().is_empty()
+                && b.len() == slean_olean::header::HEADER_SIZE + 8 + d.len() + 8
+                && b[b.len() - 8..] == [0u8; 8]
+        };
+        if v != version || (v == 4 && !whole_v4()) {
             return Err(corrupt(format!(
-                "{}: not a version 2 region",
-                part.path().display()
+                "{}: a version {v} region of Lean {} (stored are version {version} regions{})",
+                part.path().display(),
+                h.lean_version,
+                if version == 4 {
+                    ", their closure and library tables empty"
+                } else {
+                    ""
+                }
             )));
         }
         let range = part.object_range();
@@ -2603,12 +2630,7 @@ fn files_of(g: &impl ObjGraph<Id = u32>, mp: &ModuleParts) -> Result<Vec<(&'stat
         let mut out = Vec::new();
         for ch in &mp.chains {
             let suffixes: &[&'static str] = if ch.ir { &IR_SUFFIXES } else { &DATA_SUFFIXES };
-            // v4.37's `OLEAN_VERSION` is 4; v4.33-v4.36 plain parts are version 2 (spec 036 FR4).
-            let version = if ch.lean_version.starts_with("4.37") {
-                4
-            } else {
-                2
-            };
+            let version = part_version(&ch.lean_version);
             let mut c = Compactor::new(ch.base_addr);
             // The store's objects are deduplicated whole: equal bytes are one object already.
             c.max_shared = true;
