@@ -994,6 +994,39 @@ fn read_v36_lam_port_blocks(
 /// where `<pred>` is one of `<=4.3X`, `<4.3X`, `>=4.3X`, `>4.3X`, `==4.3X`.
 /// Matching overrides replace the Rust target path for `<Lean.Decl.Name>` on that minor while
 /// leaving `ports.txt` and default `v4.36.0` `src/gen/exports.rs` byte-for-byte untouched.
+/// spec 036 FR2: another version's ports text with its generated constants (`entries`, its
+/// `.entries.txt`) merged in. A declaration the crate ports by hand keeps its hand entry (that
+/// version's generated constants may include it: a lambda its compiler made a closed term), unless
+/// the version holds it (`held`): then the generated constant replaces the hand line, which the
+/// version's compat would drop anyway (two entries for one declaration are refused).
+fn merge_version_constants(
+    base: &str,
+    entries: &str,
+    held: &std::collections::BTreeSet<String>,
+) -> String {
+    let decl_of = |l: &str| l.split_once('=').map(|(d, _)| d.trim().to_owned());
+    let generated: std::collections::BTreeSet<String> =
+        entries.lines().filter_map(decl_of).collect();
+    let hand: std::collections::BTreeSet<String> = base.lines().filter_map(decl_of).collect();
+    let mut out = String::new();
+    for l in base.lines() {
+        if decl_of(l).is_some_and(|d| held.contains(&d) && generated.contains(&d)) {
+            continue;
+        }
+        out.push_str(l);
+        out.push('\n');
+    }
+    out.push('\n');
+    for l in entries.lines() {
+        if decl_of(l).is_some_and(|d| hand.contains(&d) && !held.contains(&d)) {
+            continue;
+        }
+        out.push_str(l);
+        out.push('\n');
+    }
+    out
+}
+
 /// spec 036 FR2: the declarations a version's ports-compat holds (`<pred> <decl> = pending`).
 fn held_by_compat(
     compat: &std::collections::HashMap<String, String>,
@@ -1535,24 +1568,7 @@ fn write_exports(
                 if let Ok(c) =
                     std::fs::read_to_string(abi_base.join(format!("constants/{krate}.entries.txt")))
                 {
-                    // A declaration the crate ports by hand keeps its hand-written entry: this
-                    // version's generated constants may include it (a lambda its compiler made a
-                    // closed term).
-                    let hand: BTreeSet<String> = base
-                        .lines()
-                        .filter_map(|l| l.split_once('=').map(|(d, _)| d.trim().to_owned()))
-                        // One this version's ports-compat holds (`= pending`) is not ported by
-                        // hand here: its generated constant serves it.
-                        .filter(|d| !held.contains(d))
-                        .collect();
-                    base.push('\n');
-                    for l in c.lines() {
-                        let decl = l.split_once('=').map(|(d, _)| d.trim());
-                        if decl.is_none_or(|d| !hand.contains(d)) {
-                            base.push_str(l);
-                            base.push('\n');
-                        }
-                    }
+                    base = merge_version_constants(&base, &c, &held);
                 }
                 if krate == "slean-lake" {
                     for f in ["lake/encoders.entries.txt", "lake/decoders.entries.txt"] {
@@ -5777,6 +5793,21 @@ mod tests {
                 .into_iter()
                 .collect::<Vec<_>>(),
             ["Lean.Parser.Term.doReturn".to_string()]
+        );
+        // A held hand entry gives way to the version's generated constant; an active one keeps it.
+        let base = "A.held = do_::held\nA.kept = lcnf::kept_entry\nA.other = x::y\n";
+        let entries = "A.held = gen_constants::c_a_held\nA.kept = gen_constants::c_a_kept\nA.new = gen_constants::c_a_new\n";
+        let held: std::collections::BTreeSet<String> = ["A.held".to_string()].into();
+        let merged = super::merge_version_constants(base, entries, &held);
+        let lines: Vec<&str> = merged.lines().filter(|l| !l.is_empty()).collect();
+        assert_eq!(
+            lines,
+            [
+                "A.kept = lcnf::kept_entry",
+                "A.other = x::y",
+                "A.held = gen_constants::c_a_held",
+                "A.new = gen_constants::c_a_new"
+            ]
         );
     }
 
