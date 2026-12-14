@@ -5,67 +5,34 @@
 
 #![forbid(unsafe_code)]
 
-use crate::handles::Res;
 use lean_obj::Obj;
-use lean_types::lean::exception::Exception;
+use lean_types::init::prelude::Name;
+use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::expr::Expr;
-use lean_types::monad::GoalM;
-
-type R<T> = core::result::Result<T, Exception>;
 
 lean_obj::import! {
-    fn linear_propagate_ineq_c(m: &mut GoalM<'_>, e0: Expr, eq_true1: bool) -> R<Obj> = "l_Lean_Meta_Grind_Arith_Linear_propagateIneq"(e0, eq_true1, m..10);
-    fn solvers_mk_action_core_c() -> core::result::Result<Obj, lean_types::init::system::io_error::Error> = "l_Lean_Meta_Grind_Solvers_mkActionCore";
+    fn solvers_mk_action_core_c() -> core::result::Result<Obj, IoError> = "l_Lean_Meta_Grind_Solvers_mkActionCore";
     fn is_morally_iff_c(e0: &Expr) -> bool = "l_Lean_Meta_Grind_isMorallyIff";
+    fn mk_grind_attr_c(attr_name0: Name, min_indexable1: bool, show_info2: bool, ext3: Obj, ref4: Name) -> core::result::Result<Obj, IoError> = "l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_mkGrindAttr";
 }
-
-
-
-
-
-/// `Arith.Linear.propagateIneq e eqTrue`.
-pub fn linear_propagate_ineq(g: &mut GoalM<'_>, e: Expr, eq_true: bool) -> Res<()> {
-    linear_propagate_ineq_c(g, e, eq_true).map(drop)
-}
-
-
-
-
-
-
-
 
 /// `Solvers.mkActionCore`.
-pub fn solvers_mk_action_core() -> core::result::Result<Obj, lean_types::init::system::io_error::Error> {
+pub fn solvers_mk_action_core() -> core::result::Result<Obj, IoError> {
     solvers_mk_action_core_c()
 }
-
-
-
 
 /// `isMorallyIff e`.
 pub fn is_morally_iff(e: &Expr) -> bool {
     is_morally_iff_c(e)
 }
 
-lean_obj::import! {
-    fn mk_grind_attr_c(attr_name0: lean_types::init::prelude::Name, min_indexable1: bool, show_info2: bool, ext3: Obj, ref4: lean_types::init::prelude::Name) -> core::result::Result<Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_mkGrindAttr";
-}
-
-
-
-
 /// `mkGrindAttr attrName minIndexable showInfo ext ref` (private).
 pub fn mk_grind_attr(
-    attr_name: lean_types::init::prelude::Name,
+    attr_name: Name,
     min_indexable: bool,
     show_info: bool,
     ext: Obj,
-    r#ref: lean_types::init::prelude::Name,
-) -> core::result::Result<(), lean_types::init::system::io_error::Error> {
+    r#ref: Name,
+) -> core::result::Result<(), IoError> {
     mk_grind_attr_c(attr_name, min_indexable, show_info, ext, r#ref).map(drop)
 }
-
-lean_obj::import! {
-}
-

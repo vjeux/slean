@@ -282,12 +282,7 @@ fn app_args(e: &Expr) -> Vec<Expr> {
 
 /// `propagateIneq e eqTrue`: a decided `α`-inequality asserted in `α`'s structure (ordered
 /// commutative ring or int module) or `Nat` module.
-#[allow(unreachable_code)]
 pub fn propagate_ineq(g: &mut GoalM<'_>, e: Expr, eq_true: bool) -> Res<()> {
-    // spec 036 FR4: v4.37 changed this function (port-drift); its compiled original runs there.
-    slean_version::if_ge_4_37! {
-        return crate::v437::linear_propagate_ineq(g, e, eq_true);
-    }
     if !config(g).linarith() {
         return Ok(());
     }
@@ -309,7 +304,12 @@ pub fn propagate_ineq(g: &mut GoalM<'_>, e: Expr, eq_true: bool) -> Res<()> {
             } else {
                 return Ok(());
             };
-            if strict && s.lawful_order_lt_inst_q().get().is_none() {
+            // v4.37: also ignored without an ordered additive structure.
+            let no_order_add =
+                slean_version::if_else_ge_4_37!({ s.ordered_add_inst_q().get().is_none() } else {
+                    false
+                });
+            if no_order_add || (strict && s.lawful_order_lt_inst_q().get().is_none()) {
                 ignore(m, e.clone());
                 return Ok(());
             }
