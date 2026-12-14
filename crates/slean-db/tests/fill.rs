@@ -17,8 +17,6 @@ fn lib_lean() -> PathBuf {
     root.join("lib").join("lean")
 }
 
-/// spec 038 FR3: `Init.Prelude` from a directory's `.store.slean`, `Init.Coe` from its own
-
 /// spec 038 FR1 (DEC-2's region cache, filled by a store's installer): `native::fill_cache`
 /// writes every module of a store into the cache, one content-addressed archive each, and writes
 /// nothing the second time (the archives' files are the stock toolchain's byte for byte:
@@ -53,6 +51,20 @@ fn a_store_fills_the_region_cache_once() {
             .collect();
         assert_eq!(names, [".slean-regions"], "{}", e.display());
     }
+    assert_eq!(slean_db::native::fill_cache(&path, &search).unwrap(), 0);
+    // spec 038 FR7: an entry whose archive was cut short (a crash during a fill, written without
+    // fsync) or left empty is not complete: the next fill writes it again, as it was.
+    let archive = |e: &PathBuf| e.join(".slean-regions");
+    let (cut, empty) = (&entries[0], &entries[1]);
+    let (cut_bytes, empty_bytes) = (
+        std::fs::read(archive(cut)).unwrap(),
+        std::fs::read(archive(empty)).unwrap(),
+    );
+    std::fs::write(archive(cut), &cut_bytes[..cut_bytes.len() / 2]).unwrap();
+    std::fs::write(archive(empty), b"").unwrap();
+    assert_eq!(slean_db::native::fill_cache(&path, &search).unwrap(), 2);
+    assert_eq!(std::fs::read(archive(cut)).unwrap(), cut_bytes);
+    assert_eq!(std::fs::read(archive(empty)).unwrap(), empty_bytes);
     assert_eq!(slean_db::native::fill_cache(&path, &search).unwrap(), 0);
     // Lake's hashes of a module's parts, from the store's tables (spec 038 FR2).
     let held = slean_db::native::find(&dir, "Init.Core", &search).unwrap();

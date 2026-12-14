@@ -154,6 +154,9 @@ pub struct Archive {
     content: bool,
     /// The archive file's own identity.
     id: FileId,
+    /// Where its regions end (its tables start): a record whose region would pass it (a damaged
+    /// table) maps nothing, rather than pages past the end of the file.
+    regions_end: u64,
 }
 
 /// An archive's record and name tables: mapped, or read (a content-addressed archive's, a few
@@ -226,7 +229,15 @@ impl Archive {
             names: rec_len as usize,
             content,
             id: FileId::of_metadata(&meta),
+            regions_end: rec_off,
         })
+    }
+
+    /// Whether the entry `e`'s region lies inside the archive's regions.
+    fn inside(&self, e: &Entry) -> bool {
+        e.offset
+            .checked_add(e.size)
+            .is_some_and(|end| end <= self.regions_end)
     }
 
     fn tables(&self) -> &[u8] {
@@ -340,6 +351,9 @@ impl Archive {
     }
 
     fn map_with(&self, e: &Entry, anywhere: bool) -> Option<*mut u8> {
+        if !self.inside(e) {
+            return None;
+        }
         let p = self.with_file(|file| {
             // SAFETY: fresh private mappings of our file; MAP_FIXED_NOREPLACE never replaces an
             // existing mapping, and without it (not Linux) the address is a hint the kernel may
@@ -395,7 +409,7 @@ impl Archive {
     /// without mapping the region), or `None` past its end.
     pub fn read_at(&self, e: &Entry, off: u64, len: usize) -> Option<Vec<u8>> {
         use std::os::unix::fs::FileExt;
-        if off.checked_add(len as u64)? > e.size {
+        if off.checked_add(len as u64)? > e.size || !self.inside(e) {
             return None;
         }
         let mut b = vec![0u8; len];
@@ -1084,6 +1098,21 @@ mod content_addressed_tests {
         assert_eq!(read_content_addressed(&dir.join("m.ir")), None);
         // The entry is the archive alone.
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+        // spec 038 FR7: a record whose region would pass the regions (a damaged table) reads and
+        // maps nothing, rather than pages past the end of the file.
+        let e = ar.entries()[0];
+        let past = Entry {
+            offset: ar.regions_end,
+            ..e
+        };
+        assert_eq!(ar.read_at(&past, 0, 8), None);
+        assert!(ar.map_anywhere(&past).is_none());
+        let wrapped = Entry {
+            size: u64::MAX,
+            ..e
+        };
+        assert_eq!(ar.read_at(&wrapped, 0, 8), None);
+        assert!(ar.map_anywhere(&wrapped).is_none());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

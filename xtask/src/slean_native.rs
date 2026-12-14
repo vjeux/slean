@@ -317,6 +317,27 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
         "a store, the cache mapped",
         lean_run(lean, dir, &["B.lean"], &store_env),
     )?;
+    // An entry cut short (a crash during a fill: archives are written without fsync) is written
+    // again by the next run, which prints the same.
+    let first = std::fs::read_dir(&cache2)
+        .map_err(|e| format!("{}: {e}", cache2.display()))?
+        .flatten()
+        .map(|e| e.path().join(".slean-regions"))
+        .find(|p| p.is_file())
+        .ok_or("the store's cache holds no entry")?;
+    let whole = std::fs::read(&first).map_err(|e| format!("{}: {e}", first.display()))?;
+    std::fs::write(&first, &whole[..whole.len() / 2])
+        .map_err(|e| format!("{}: {e}", first.display()))?;
+    same(
+        "a store, an entry of the cache cut short",
+        lean_run(lean, dir, &["B.lean"], &store_env),
+    )?;
+    if std::fs::read(&first).ok().as_deref() != Some(&whole[..]) {
+        return Err(format!(
+            "{}: an entry cut short was not written again",
+            first.display()
+        ));
+    }
     same(
         "a store, in memory",
         lean_run(

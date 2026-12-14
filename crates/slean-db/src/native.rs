@@ -249,11 +249,14 @@ fn entry_dir(id: &[u8; 16]) -> Option<PathBuf> {
     Some(cache_root()?.join(hex(id)))
 }
 
-/// The cache directory of the module with content id `id`, and whether it is complete (holds its
-/// archive).
+/// The cache directory of the module with content id `id`, and whether it is complete: its archive
+/// opens (spec 038 FR7: an archive cut short or left unwritten, as a crash during a fill can leave
+/// one, written without fsync, is not complete and is written again, rather than leaving its
+/// module unreadable). Opened and closed: nothing kept open.
 fn entry(id: &[u8; 16]) -> Option<(PathBuf, bool)> {
     let dir = entry_dir(id)?;
-    let complete = dir.join(slean_olean::archive::FILE_NAME).is_file();
+    let complete = dir.join(slean_olean::archive::FILE_NAME).is_file()
+        && slean_olean::archive::Archive::open(&dir).is_some_and(|a| a.content_addressed());
     Some((dir, complete))
 }
 
