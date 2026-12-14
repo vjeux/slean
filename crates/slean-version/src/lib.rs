@@ -25,6 +25,18 @@ compile_error!(
     "at most one of lean_4_33, lean_4_34, lean_4_35, lean_4_36, lean_4_37 may be enabled"
 );
 
+/// Pinned upstream Lean 4 GitHub source tarball (spec 036 FR7): release version, official
+/// archive URL, and verified lowercase hex SHA-256 digest.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SourceTarball {
+    /// Upstream git tag without leading `v`, matching the archive's `lean4-<version>/` root dir.
+    pub version: &'static str,
+    /// Official GitHub source archive URL (`https://github.com/leanprover/lean4/archive/refs/tags/v<version>.tar.gz`).
+    pub url: &'static str,
+    /// Verified lowercase hex SHA-256 digest of the `.tar.gz` archive.
+    pub sha256: &'static str,
+}
+
 /// Supported Lean 4 minor releases.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum LeanMinor {
@@ -157,6 +169,47 @@ impl LeanMinor {
                 "leanprover--lean4---v4.37.0-rc2",
             ],
         }
+    }
+
+    /// Pinned official GitHub source tarball URL and SHA-256 digest for this minor (spec 036 FR7).
+    pub const fn source_tarball(self) -> SourceTarball {
+        match self {
+            LeanMinor::V4_33 => SourceTarball {
+                version: "4.33.1",
+                url: "https://github.com/leanprover/lean4/archive/refs/tags/v4.33.1.tar.gz",
+                sha256: "561b500da16419aec0baeba5dc47ad11979b5bdcd30a02aafc88c3eed599b766",
+            },
+            LeanMinor::V4_34 => SourceTarball {
+                version: "4.34.1",
+                url: "https://github.com/leanprover/lean4/archive/refs/tags/v4.34.1.tar.gz",
+                sha256: "9bb0bed7bae752a281e9923163d50da4193e36480cf5f639658e2e1502294056",
+            },
+            LeanMinor::V4_35 => SourceTarball {
+                version: "4.35.0",
+                url: "https://github.com/leanprover/lean4/archive/refs/tags/v4.35.0.tar.gz",
+                sha256: "6747b099d03d3675f2716e7cf5924a16bfbf75822b13a3d36f51f933ffcc307b",
+            },
+            LeanMinor::V4_36 => SourceTarball {
+                version: "4.36.0",
+                url: "https://github.com/leanprover/lean4/archive/refs/tags/v4.36.0.tar.gz",
+                sha256: "9057b59c21958c68b2052fb0411e575f8ed5479b7f931a219b86be7833602eaf",
+            },
+            LeanMinor::V4_37 => SourceTarball {
+                version: "4.37.0-rc2",
+                url: "https://github.com/leanprover/lean4/archive/refs/tags/v4.37.0-rc2.tar.gz",
+                sha256: "0f3211d32d75766ab673ac22076ac16ab1d8fae3351914746436bdeb33af4ebd",
+            },
+        }
+    }
+
+    /// Official GitHub source tarball URL for this minor (spec 036 FR7).
+    pub const fn source_tarball_url(self) -> &'static str {
+        self.source_tarball().url
+    }
+
+    /// Verified lowercase hex SHA-256 digest of the official GitHub source tarball (spec 036 FR7).
+    pub const fn source_tarball_sha256(self) -> &'static str {
+        self.source_tarball().sha256
     }
 }
 
@@ -785,5 +838,34 @@ mod tests {
         if_ge_4_34! { seen.0 = true; }
         if_lt_4_34! { seen.1 = true; }
         assert_eq!(seen, (LEAN_MINOR >= 34, LEAN_MINOR < 34));
+    }
+
+    /// spec 036 FR7: every supported Lean minor pins its official GitHub source tarball URL and a
+    /// distinct 64-character lowercase hex SHA-256 digest matching its release string.
+    #[test]
+    fn source_tarballs_are_pinned_for_every_minor() {
+        let mut seen = std::collections::BTreeSet::new();
+        for minor in LeanMinor::ALL {
+            let pin = minor.source_tarball();
+            assert_eq!(pin.version, minor.release_str());
+            assert_eq!(
+                pin.url,
+                format!(
+                    "https://github.com/leanprover/lean4/archive/refs/tags/v{}.tar.gz",
+                    minor.release_str()
+                )
+            );
+            assert_eq!(pin.url, minor.source_tarball_url());
+            assert_eq!(pin.sha256, minor.source_tarball_sha256());
+            assert_eq!(pin.sha256.len(), 64, "{minor:?}");
+            assert!(
+                pin.sha256
+                    .bytes()
+                    .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')),
+                "{minor:?}: non-hex sha256 {}",
+                pin.sha256
+            );
+            assert!(seen.insert(pin.sha256), "duplicate sha256 for {minor:?}");
+        }
     }
 }

@@ -44,6 +44,7 @@ mod lander;
 mod layout_fields;
 mod lean_build;
 mod lean_scan;
+mod lean_src;
 mod link_check;
 mod lint_exceptions;
 mod lsp_replay;
@@ -108,6 +109,7 @@ const EXTERNS_USAGE: &str =
 fn usage() -> String {
     let tasks = [
         lean_build::USAGE,
+        lean_src::USAGE,
         compiler_diff::USAGE,
         export_diff::USAGE,
         lint_exceptions::USAGE,
@@ -215,6 +217,7 @@ fn main() {
         }
         Some("lean-deps") => lean_build::deps(args),
         Some("lean-build") => lean_build::build(args),
+        Some("lean-src") => lean_src::run(args),
         Some("compiler-diff") => compiler_diff::run(args),
         Some("export-diff") => export_diff::run_cmd(args),
         Some("port-sigs") => port_sigs::port_sigs(args),
