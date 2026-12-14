@@ -1,0 +1,1187 @@
+//! Init/Meta/Defs.lean (Lean 4, Apache 2.0): name utilities (roots, prefixes, suffixes,
+//! `appendAfter`/`appendBefore`, name generators), syntax position information (tail info,
+//! trailing whitespace, head/tail info updates), syntax builders (separators, literals, holes)
+//! and the literal decoders (`isNatLit?`, `isStrLit?`, `isCharLit?`, `isScientificLit?`, ...)
+//! (spec 002 FR29).
+
+use crate::core_data::init::prelude::{
+    char_lit_kind, extract_macro_scopes, field_idx_kind, group_kind, hexnum_kind,
+    macro_scopes_view_review, mk_atom, mk_atom_from, mk_node, mk_null_node, name_has_macro_scopes,
+    name_lit_kind, null_kind, num_lit_kind, scientific_lit_kind, source_info_from_ref,
+    source_info_get_pos_q, source_info_get_tail_pos_q, str_lit_kind, syntax_get_arg,
+    syntax_get_args, syntax_get_head_info, syntax_get_id,
+};
+use lean_obj::{LArray, LString, LeanLazy, Nat};
+use lean_types::init::meta_types::{NameGenerator, NameGeneratorApi};
+use lean_types::init::prelude::{
+    MacroScopesViewApi, Name, NameApi, NameView, PosRaw, PosRawApi, Preresolved, PreresolvedView,
+    SepArray, SepArrayApi, SourceInfo, SourceInfoApi, SourceInfoView, SubstringRaw,
+    SubstringRawApi, Syntax, SyntaxApi, SyntaxView, TSyntax, TSyntaxApi,
+};
+use lean_types::prelude::*;
+use lean_types::{Boxed, BoxedApi, ListApi, Prod, ProdApi};
+use slean_rt::slean_rt_std::string as rt_string;
+
+type LOption<T> = lean_types::Option<T>;
+
+static HOLE_KIND: LeanLazy<Name> = LeanLazy::new(|| {
+    ["Lean", "Parser", "Term", "hole"]
+        .iter()
+        .fold(Name::anonymous(), |n, s| Name::str(n, LString::new(s)))
+});
+static COMMENT_BODY_KIND: LeanLazy<Name> = LeanLazy::new(|| {
+    ["Lean", "Parser", "Command", "commentBody"]
+        .iter()
+        .fold(Name::anonymous(), |n, s| Name::str(n, LString::new(s)))
+});
+static S_UNDERSCORE: LeanLazy<LString> = LeanLazy::new(|| LString::new("_"));
+static S_EMPTY: LeanLazy<LString> = LeanLazy::new(|| LString::new(""));
+
+// ----- String.Internal, through the runtime's own functions (the externs compiled Lean calls) ----
+
+/// `String.Internal.get s i` (`lean_string_utf8_get`): the default character `'A'` at an
+/// invalid position.
+fn get(s: &LString, i: usize) -> char {
+    char::from_u32(rt_string::utf8_get(s, &Nat::small(i))).unwrap_or('A')
+}
+
+/// `String.Internal.next s i` (`lean_string_utf8_next`).
+fn next(s: &LString, i: usize) -> usize {
+    let b = s.as_bytes();
+    if i < b.len() {
+        i + rt_string::utf8_width(b[i])
+    } else {
+        i + 1
+    }
+}
+
+/// `String.Internal.atEnd s i` (`lean_string_utf8_at_end`).
+fn at_end(s: &LString, i: usize) -> bool {
+    i >= s.as_bytes().len()
+}
+
+/// `String.Internal.extract s b e` (`lean_string_utf8_extract`).
+fn extract(s: &LString, b: usize, e: usize) -> LString {
+    rt_string::utf8_extract(s, &Nat::small(b), &Nat::small(e))
+}
+
+/// `String.push s c`.
+fn push(s: LString, c: char) -> LString {
+    s.push(c)
+}
+
+/// `Char.isDigit`: an ASCII digit.
+fn is_digit(c: char) -> bool {
+    c.is_ascii_digit()
+}
+
+/// `Char.isWhitespace`: space, tab, carriage return or newline.
+fn is_whitespace(c: char) -> bool {
+    matches!(c, ' ' | '\t' | '\r' | '\n')
+}
+
+/// `c.toNat - '0'.toNat`.
+fn digit(c: char, zero: char) -> u64 {
+    (c as u64).saturating_sub(zero as u64)
+}
+
+// ----- Identifiers' characters -----
+
+/// `Lean.isLetterLike`: the Greek, Coptic, letter-like and Latin-1/Extended-A letters an
+/// identifier may contain.
+pub fn is_letter_like(c: char) -> bool {
+    let v = c as u32;
+    (0x3b1..=0x3c9).contains(&v) && v != 0x3bb
+        || (0x391..=0x3A9).contains(&v) && v != 0x3A0 && v != 0x3A3
+        || (0x3ca..=0x3fb).contains(&v)
+        || (0x1f00..=0x1ffe).contains(&v)
+        || (0x2100..=0x214f).contains(&v)
+        || (0x1d49c..=0x1d59f).contains(&v)
+        || (0x00c0..=0x00ff).contains(&v) && v != 0x00d7 && v != 0x00f7
+        || (0x0100..=0x017f).contains(&v)
+}
+
+/// `Lean.isSubScriptAlnum`.
+pub fn is_sub_script_alnum(c: char) -> bool {
+    let v = c as u32;
+    (0x2080..=0x2089).contains(&v)
+        || (0x2090..=0x209c).contains(&v)
+        || (0x1d62..=0x1d6a).contains(&v)
+        || v == 0x2c7c
+}
+
+/// `Lean.isIdFirst`: an ASCII letter, `_` or a letter-like character.
+pub fn is_id_first(c: char) -> bool {
+    c.is_ascii_alphabetic() || c == '_' || is_letter_like(c)
+}
+
+// ----- Names -----
+
+/// `Lean.Name.getRoot`: the first component.
+pub fn name_get_root(n: &Name) -> Name {
+    let mut n = n;
+    loop {
+        match n.view() {
+            NameView::Str { pre, .. } | NameView::Num { pre, .. } => {
+                if matches!(pre.view(), NameView::Anonymous) {
+                    return n.clone();
+                }
+                n = pre;
+            }
+            _ => return Name::anonymous(),
+        }
+    }
+}
+
+/// `Lean.Name.isInaccessibleUserName`: a component containing `✝`, or `_inaccessible`.
+pub fn name_is_inaccessible_user_name(n: Name) -> bool {
+    let mut n = &n;
+    loop {
+        match n.view() {
+            NameView::Str { str, .. } => {
+                let s = str.as_str();
+                return s.contains('✝') || s == "_inaccessible";
+            }
+            NameView::Num { pre, .. } => n = pre,
+            _ => return false,
+        }
+    }
+}
+
+/// `String.Internal.capitalize s`: the first character in ASCII upper case (`s.set 0`).
+fn capitalize_string(s: LString) -> LString {
+    let c = rt_string::utf8_get(&s, &Nat::small(0));
+    let upper = if (b'a' as u32..=b'z' as u32).contains(&c) {
+        c - 32
+    } else {
+        c
+    };
+    rt_string::utf8_set(s, &Nat::small(0), upper)
+}
+
+/// `Lean.Name.capitalize`: the last string component capitalized.
+pub fn name_capitalize(n: Name) -> Name {
+    match n.view() {
+        NameView::Str { pre, str } => Name::str(pre.clone(), capitalize_string(str.clone())),
+        _ => n,
+    }
+}
+
+/// `Lean.Name.replacePrefix n queryP newP`.
+pub fn name_replace_prefix(n: Name, query_p: &Name, new_p: &Name) -> Name {
+    match n.view() {
+        NameView::Str { pre, str } => {
+            if n == *query_p {
+                new_p.clone()
+            } else {
+                Name::str(
+                    name_replace_prefix(pre.clone(), query_p, new_p),
+                    str.clone(),
+                )
+            }
+        }
+        NameView::Num { pre, i } => {
+            if n == *query_p {
+                new_p.clone()
+            } else {
+                Name::num(name_replace_prefix(pre.clone(), query_p, new_p), i.clone())
+            }
+        }
+        _ => {
+            if matches!(query_p.view(), NameView::Anonymous) {
+                new_p.clone()
+            } else {
+                Name::anonymous()
+            }
+        }
+    }
+}
+
+/// `Lean.Name.eraseSuffix? n s`: `n'` when `n = n' ++ s`.
+pub fn name_erase_suffix_q(n: Name, s: &Name) -> LOption<Name> {
+    let mut n = n;
+    let mut s = s.clone();
+    loop {
+        let (np, sp) = match (n.view(), s.view()) {
+            (_, NameView::Anonymous) => return LOption::some(n),
+            (NameView::Str { pre: p, str: a }, NameView::Str { pre: p2, str: b })
+                if a.as_str() == b.as_str() =>
+            {
+                (p.clone(), p2.clone())
+            }
+            (NameView::Num { pre: p, i: a }, NameView::Num { pre: p2, i: b }) if a == b => {
+                (p.clone(), p2.clone())
+            }
+            _ => return LOption::none(),
+        };
+        n = np;
+        s = sp;
+    }
+}
+
+/// `Lean.Name.modifyBase n f`: `f` applied under the macro scopes.
+fn modify_base(n: Name, f: impl FnOnce(Name) -> Name) -> Name {
+    if name_has_macro_scopes(&n) {
+        let view = extract_macro_scopes(n);
+        let name = f(view.name().clone());
+        macro_scopes_view_review(view.with_name(name))
+    } else {
+        f(n)
+    }
+}
+
+/// `Lean.Name.appendAfter n suffix` (`@[export lean_name_append_after]`).
+pub fn name_append_after(n: Name, suffix: LString) -> Name {
+    modify_base(n, |n| match n.view() {
+        NameView::Str { pre, str } => Name::str(pre.clone(), str.clone().append(suffix.as_str())),
+        _ => Name::str(n, suffix),
+    })
+}
+
+/// `Lean.Name.appendIndexAfter n idx` (`@[export lean_name_append_index_after]`).
+pub fn name_append_index_after(n: Name, idx: Nat) -> Name {
+    let digits = nat_to_string(&idx);
+    modify_base(n, |n| match n.view() {
+        NameView::Str { pre, str } => {
+            let s = str.clone().append("_").append(digits.as_str());
+            Name::str(pre.clone(), s)
+        }
+        _ => Name::str(n, LString::new("_").append(digits.as_str())),
+    })
+}
+
+/// `Lean.Name.appendBefore n pre`.
+pub fn name_append_before(n: Name, pre: LString) -> Name {
+    modify_base(n, |n| match n.view() {
+        NameView::Anonymous => Name::str(Name::anonymous(), pre),
+        NameView::Str { pre: p, str } => Name::str(p.clone(), pre.append(str.as_str())),
+        NameView::Num { pre: p, i } => Name::num(Name::str(p.clone(), pre), i.clone()),
+        _ => n.clone(),
+    })
+}
+
+/// `toString n` of a natural number: its decimal digits (`Nat.repr`).
+fn nat_to_string(n: &Nat) -> LString {
+    LString::new(&n.to_string())
+}
+
+/// `Lean.NameGenerator.curr`.
+pub fn name_generator_curr(g: NameGenerator) -> Name {
+    Name::num(g.name_prefix().clone(), g.idx().clone())
+}
+
+/// `Lean.NameGenerator.next`.
+pub fn name_generator_next(g: NameGenerator) -> NameGenerator {
+    let idx = g.idx().add(&Nat::small(1));
+    g.with_idx(idx)
+}
+
+/// `Lean.NameGenerator.mkChild`: a generator below the current name, and the next generator.
+pub fn name_generator_mk_child(g: NameGenerator) -> Prod<NameGenerator, NameGenerator> {
+    let child = NameGenerator::mk(
+        Name::num(g.name_prefix().clone(), g.idx().clone()),
+        Nat::small(1),
+    );
+    Prod::new(child, name_generator_next(g))
+}
+
+// ----- Syntax: equality and source information -----
+
+/// `Substring.Raw.Internal.beq`: the same bytes.
+fn substring_beq(a: &SubstringRaw, b: &SubstringRaw) -> bool {
+    let range = |s: &SubstringRaw| -> Option<(usize, usize)> {
+        Some((
+            s.start_pos().byte_idx().to_small()?,
+            s.stop_pos().byte_idx().to_small()?,
+        ))
+    };
+    let (Some((sa, ea)), Some((sb, eb))) = (range(a), range(b)) else {
+        return false;
+    };
+    let (la, lb) = (ea.saturating_sub(sa), eb.saturating_sub(sb));
+    if la != lb {
+        return false;
+    }
+    let (ba, bb) = (a.str().as_bytes(), b.str().as_bytes());
+    sa + la <= ba.len() && sb + lb <= bb.len() && ba[sa..sa + la] == bb[sb..sb + lb]
+}
+
+/// `Preresolved`'s derived `BEq`.
+fn preresolved_beq(a: &Preresolved, b: &Preresolved) -> bool {
+    match (a.view(), b.view()) {
+        (PreresolvedView::Namespace { ns: a }, PreresolvedView::Namespace { ns: b }) => a == b,
+        (
+            PreresolvedView::Decl { n: a, fields: fa },
+            PreresolvedView::Decl { n: b, fields: fb },
+        ) => {
+            a == b
+                && fa.len() == fb.len()
+                && fa
+                    .iter()
+                    .zip(fb.iter())
+                    .all(|(x, y)| x.as_str() == y.as_str())
+        }
+        _ => false,
+    }
+}
+
+/// `Lean.Syntax.structEq`: equality ignoring source information.
+pub fn syntax_struct_eq(a: &Syntax, b: &Syntax) -> bool {
+    match (a.view(), b.view()) {
+        (SyntaxView::Missing, SyntaxView::Missing) => true,
+        (
+            SyntaxView::Node { kind: k, args, .. },
+            SyntaxView::Node {
+                kind: k2,
+                args: args2,
+                ..
+            },
+        ) => {
+            k == k2
+                && args.len() == args2.len()
+                && args
+                    .iter()
+                    .zip(args2.iter())
+                    .all(|(x, y)| syntax_struct_eq(x, y))
+        }
+        (SyntaxView::Atom { val, .. }, SyntaxView::Atom { val: val2, .. }) => {
+            val.as_str() == val2.as_str()
+        }
+        (
+            SyntaxView::Ident {
+                raw_val,
+                val,
+                preresolved,
+                ..
+            },
+            SyntaxView::Ident {
+                raw_val: raw_val2,
+                val: val2,
+                preresolved: pre2,
+                ..
+            },
+        ) => {
+            substring_beq(raw_val, raw_val2)
+                && val == val2
+                && preresolved.len() == pre2.len()
+                && preresolved
+                    .iter()
+                    .zip(pre2.iter())
+                    .all(|(x, y)| preresolved_beq(x, y))
+        }
+        _ => false,
+    }
+}
+
+/// `Lean.Syntax.getTailInfo?`: the source information of the last token, or of the last node
+/// that has some.
+pub fn syntax_get_tail_info_q(stx: &Syntax) -> LOption<SourceInfo> {
+    match stx.view() {
+        SyntaxView::Atom { info, .. } | SyntaxView::Ident { info, .. } => {
+            LOption::some(info.clone())
+        }
+        SyntaxView::Node { info, args, .. } => {
+            if matches!(info.view(), SourceInfoView::None) {
+                for a in args.as_slice().iter().rev() {
+                    let r = syntax_get_tail_info_q(a);
+                    if r.get().is_some() {
+                        return r;
+                    }
+                }
+                LOption::none()
+            } else {
+                LOption::some(info.clone())
+            }
+        }
+        _ => LOption::none(),
+    }
+}
+
+/// `Lean.Syntax.getTailInfo`.
+pub fn syntax_get_tail_info(stx: &Syntax) -> SourceInfo {
+    syntax_get_tail_info_q(stx)
+        .get()
+        .cloned()
+        .unwrap_or_else(SourceInfo::none)
+}
+
+/// `Lean.Syntax.getTrailingSize`: the byte size of the trailing whitespace.
+pub fn syntax_get_trailing_size(stx: &Syntax) -> Nat {
+    match syntax_get_tail_info_q(stx).get().map(|i| i.view()) {
+        Some(SourceInfoView::Original { trailing, .. }) => {
+            crate::core_data::init::prelude::substring_raw_bsize(trailing)
+        }
+        _ => Nat::small(0),
+    }
+}
+
+/// `Lean.SourceInfo.getTrailing?`.
+fn source_info_get_trailing_q(info: &SourceInfo) -> LOption<SubstringRaw> {
+    match info.view() {
+        SourceInfoView::Original { trailing, .. } => LOption::some(trailing.clone()),
+        _ => LOption::none(),
+    }
+}
+
+/// `Lean.Syntax.getTrailing?`.
+pub fn syntax_get_trailing_q(stx: &Syntax) -> LOption<SubstringRaw> {
+    source_info_get_trailing_q(&syntax_get_tail_info(stx))
+}
+
+/// `Lean.Syntax.getTrailingTailPos? stx canonicalOnly`.
+pub fn syntax_get_trailing_tail_pos_q(stx: &Syntax, canonical_only: bool) -> LOption<PosRaw> {
+    let info = syntax_get_tail_info(stx);
+    match source_info_get_trailing_q(&info).get() {
+        Some(trailing) => LOption::some(trailing.stop_pos().clone()),
+        None => source_info_get_tail_pos_q(&info, canonical_only),
+    }
+}
+
+/// `Lean.Syntax.getSubstring? stx withLeading withTrailing`: the source text of `stx`.
+pub fn syntax_get_substring_q(
+    stx: &Syntax,
+    with_leading: bool,
+    with_trailing: bool,
+) -> LOption<SubstringRaw> {
+    let (head, tail) = (syntax_get_head_info(stx), syntax_get_tail_info(stx));
+    match (head.view(), tail.view()) {
+        (
+            SourceInfoView::Original {
+                leading,
+                pos: start,
+                ..
+            },
+            SourceInfoView::Original {
+                trailing,
+                end_pos: stop,
+                ..
+            },
+        ) => LOption::some(SubstringRaw::mk(
+            leading.str().clone(),
+            if with_leading {
+                leading.start_pos().clone()
+            } else {
+                start.clone()
+            },
+            if with_trailing {
+                trailing.stop_pos().clone()
+            } else {
+                stop.clone()
+            },
+        )),
+        _ => LOption::none(),
+    }
+}
+
+/// `setTailInfoAux info stx`: the last token's source information replaced.
+fn set_tail_info_aux(info: &SourceInfo, stx: &Syntax) -> Option<Syntax> {
+    match stx.view() {
+        SyntaxView::Atom { val, .. } => Some(Syntax::atom(info.clone(), val.clone())),
+        SyntaxView::Ident {
+            raw_val,
+            val,
+            preresolved,
+            ..
+        } => Some(Syntax::ident(
+            info.clone(),
+            raw_val.clone(),
+            val.clone(),
+            preresolved.clone(),
+        )),
+        SyntaxView::Node {
+            info: info2,
+            kind,
+            args,
+        } => {
+            // `updateLast`: the last argument that takes the information
+            for i in (0..args.len()).rev() {
+                if let Some(v) = set_tail_info_aux(info, &args.as_slice()[i]) {
+                    let args = args.clone().set(i, v);
+                    return Some(Syntax::node(info2.clone(), kind.clone(), args));
+                }
+            }
+            None
+        }
+        _ => None,
+    }
+}
+
+/// `Lean.Syntax.setTailInfo`.
+pub fn syntax_set_tail_info(stx: Syntax, info: SourceInfo) -> Syntax {
+    set_tail_info_aux(&info, &stx).unwrap_or(stx)
+}
+
+/// `Lean.Syntax.unsetTrailing`: the trailing whitespace made empty.
+pub fn syntax_unset_trailing(stx: Syntax) -> Syntax {
+    let info = syntax_get_tail_info(&stx);
+    match info.view() {
+        SourceInfoView::Original {
+            leading,
+            pos,
+            trailing,
+            end_pos,
+        } => {
+            let trailing = trailing.clone().with_stop_pos(trailing.start_pos().clone());
+            let info =
+                SourceInfo::original(leading.clone(), pos.clone(), trailing, end_pos.clone());
+            syntax_set_tail_info(stx, info)
+        }
+        _ => stx,
+    }
+}
+
+/// `setHeadInfoAux info stx`: the first token's source information replaced.
+fn set_head_info_aux(info: &SourceInfo, stx: &Syntax) -> Option<Syntax> {
+    match stx.view() {
+        SyntaxView::Atom { val, .. } => Some(Syntax::atom(info.clone(), val.clone())),
+        SyntaxView::Ident {
+            raw_val,
+            val,
+            preresolved,
+            ..
+        } => Some(Syntax::ident(
+            info.clone(),
+            raw_val.clone(),
+            val.clone(),
+            preresolved.clone(),
+        )),
+        SyntaxView::Node {
+            info: info2,
+            kind,
+            args,
+        } => {
+            // `updateFirst`: the first argument that takes the information
+            for i in 0..args.len() {
+                if let Some(v) = set_head_info_aux(info, &args.as_slice()[i]) {
+                    let args = args.clone().set(i, v);
+                    return Some(Syntax::node(info2.clone(), kind.clone(), args));
+                }
+            }
+            None
+        }
+        _ => None,
+    }
+}
+
+/// `Lean.Syntax.setHeadInfo`.
+pub fn syntax_set_head_info(stx: Syntax, info: SourceInfo) -> Syntax {
+    set_head_info_aux(&info, &stx).unwrap_or(stx)
+}
+
+/// `Lean.Syntax.setInfo info stx`: the outermost source information replaced.
+pub fn syntax_set_info(info: SourceInfo, stx: Syntax) -> Syntax {
+    match stx.view() {
+        SyntaxView::Atom { val, .. } => Syntax::atom(info, val.clone()),
+        SyntaxView::Ident {
+            raw_val,
+            val,
+            preresolved,
+            ..
+        } => Syntax::ident(info, raw_val.clone(), val.clone(), preresolved.clone()),
+        SyntaxView::Node { kind, args, .. } => Syntax::node(info, kind.clone(), args.clone()),
+        _ => stx,
+    }
+}
+
+/// `Lean.Syntax.getHead?`: the first token with a position, or the first node with source
+/// information.
+pub fn syntax_get_head_q(stx: Syntax) -> LOption<Syntax> {
+    match stx.view() {
+        SyntaxView::Atom { info, .. } | SyntaxView::Ident { info, .. } => {
+            if source_info_get_pos_q(info, false).get().is_some() {
+                LOption::some(stx.clone())
+            } else {
+                LOption::none()
+            }
+        }
+        SyntaxView::Node { info, args, .. } => {
+            if matches!(info.view(), SourceInfoView::None) {
+                for a in args.iter() {
+                    let r = syntax_get_head_q(a.clone());
+                    if r.get().is_some() {
+                        return r;
+                    }
+                }
+                LOption::none()
+            } else {
+                LOption::some(stx.clone())
+            }
+        }
+        _ => LOption::none(),
+    }
+}
+
+/// `Lean.Syntax.copyHeadTailInfoFrom target source`.
+pub fn syntax_copy_head_tail_info_from(target: Syntax, source: &Syntax) -> Syntax {
+    let target = syntax_set_head_info(target, syntax_get_head_info(source));
+    syntax_set_tail_info(target, syntax_get_tail_info(source))
+}
+
+/// `Lean.Syntax.mkSynthetic`: synthetic head information spanning `stx`.
+pub fn syntax_mk_synthetic(stx: Syntax) -> Syntax {
+    let info = source_info_from_ref(&stx, false);
+    syntax_set_head_info(stx, info)
+}
+
+// ----- Syntax builders -----
+
+/// `Lean.mkGroupNode args`.
+pub fn mk_group_node(args: LArray<Syntax>) -> Syntax {
+    mk_node(group_kind(), args).raw().clone()
+}
+
+/// `Lean.mkSepArray as sep`: `sep` between the elements.
+pub fn mk_sep_array(xs: &LArray<Syntax>, sep: Syntax) -> LArray<Syntax> {
+    let mut r: LArray<Syntax> = LArray::new();
+    for (i, a) in xs.iter().enumerate() {
+        if i > 0 {
+            r = r.push(sep.clone());
+        }
+        r = r.push(a.clone());
+    }
+    r
+}
+
+/// `Lean.mkOptionalNode arg`.
+pub fn mk_optional_node(arg: LOption<Syntax>) -> Syntax {
+    match arg.get() {
+        Some(a) => mk_null_node(LArray::from_vec(vec![a.clone()])),
+        None => mk_null_node(LArray::new()),
+    }
+}
+
+/// `Lean.mkHole ref canonical`: `_`.
+pub fn mk_hole(r: &Syntax, canonical: bool) -> TSyntax {
+    let atom = mk_atom_from(r, S_UNDERSCORE.get().clone(), canonical);
+    mk_node(HOLE_KIND.get().clone(), LArray::from_vec(vec![atom]))
+}
+
+/// `Lean.Syntax.mkSep a sep`.
+pub fn syntax_mk_sep(a: &LArray<Syntax>, sep: Syntax) -> Syntax {
+    mk_null_node(mk_sep_array(a, sep))
+}
+
+/// `Lean.Syntax.SepArray.ofElems sep elems`.
+pub fn sep_array_of_elems(sep: LString, elems: &LArray<Syntax>) -> SepArray {
+    let sep = if sep.as_bytes().is_empty() {
+        mk_null_node(LArray::new())
+    } else {
+        mk_atom(sep)
+    };
+    SepArray::mk(mk_sep_array(elems, sep))
+}
+
+/// `Lean.Syntax.mkLit kind val info`: a node of `kind` around the atom `val`.
+pub fn syntax_mk_lit(kind: Name, val: LString, info: SourceInfo) -> TSyntax {
+    let atom = Syntax::atom(info, val);
+    mk_node(kind, LArray::from_vec(vec![atom]))
+}
+
+/// `Lean.Syntax.mkNumLit`.
+pub fn syntax_mk_num_lit(val: LString, info: SourceInfo) -> TSyntax {
+    syntax_mk_lit(num_lit_kind(), val, info)
+}
+
+/// `Lean.Syntax.mkNatLit`.
+pub fn syntax_mk_nat_lit(val: Nat, info: SourceInfo) -> TSyntax {
+    syntax_mk_lit(num_lit_kind(), nat_to_string(&val), info)
+}
+
+/// `Lean.Syntax.mkScientificLit`.
+pub fn syntax_mk_scientific_lit(val: LString, info: SourceInfo) -> TSyntax {
+    syntax_mk_lit(scientific_lit_kind(), val, info)
+}
+
+/// `Lean.Syntax.mkNameLit`.
+pub fn syntax_mk_name_lit(val: LString, info: SourceInfo) -> TSyntax {
+    syntax_mk_lit(name_lit_kind(), val, info)
+}
+
+// ----- Literal decoders -----
+
+/// `decodeBinLitAux s i val`.
+fn decode_bin_lit_aux(s: &LString, mut i: usize, mut val: Nat) -> Option<Nat> {
+    loop {
+        if at_end(s, i) {
+            return Some(val);
+        }
+        let c = get(s, i);
+        val = match c {
+            '0' => val.mul(&Nat::small(2)),
+            '1' => val.mul(&Nat::small(2)).add(&Nat::small(1)),
+            '_' => val,
+            _ => return None,
+        };
+        i = next(s, i);
+    }
+}
+
+/// `decodeOctalLitAux s i val`.
+fn decode_octal_lit_aux(s: &LString, mut i: usize, mut val: Nat) -> Option<Nat> {
+    loop {
+        if at_end(s, i) {
+            return Some(val);
+        }
+        let c = get(s, i);
+        if ('0'..='7').contains(&c) {
+            val = val.mul(&Nat::small(8)).add(&Nat::from_u64(digit(c, '0')));
+        } else if c != '_' {
+            return None;
+        }
+        i = next(s, i);
+    }
+}
+
+/// `decodeHexDigit s i`: the digit's value and the position after it.
+fn decode_hex_digit(s: &LString, i: usize) -> Option<(u64, usize)> {
+    let c = get(s, i);
+    let i = next(s, i);
+    if c.is_ascii_digit() {
+        Some((digit(c, '0'), i))
+    } else if ('a'..='f').contains(&c) {
+        Some((10 + digit(c, 'a'), i))
+    } else if ('A'..='F').contains(&c) {
+        Some((10 + digit(c, 'A'), i))
+    } else {
+        None
+    }
+}
+
+/// `Lean.Syntax.decodeHexLitAux s i val`.
+fn decode_hex_lit_aux(s: &LString, mut i: usize, mut val: Nat) -> Option<Nat> {
+    loop {
+        if at_end(s, i) {
+            return Some(val);
+        }
+        match decode_hex_digit(s, i) {
+            Some((d, j)) => {
+                val = val.mul(&Nat::small(16)).add(&Nat::from_u64(d));
+                i = j;
+            }
+            None => {
+                if get(s, i) == '_' {
+                    i = next(s, i);
+                } else {
+                    return None;
+                }
+            }
+        }
+    }
+}
+
+/// `decodeDecimalLitAux s i val`.
+fn decode_decimal_lit_aux(s: &LString, mut i: usize, mut val: Nat) -> Option<Nat> {
+    loop {
+        if at_end(s, i) {
+            return Some(val);
+        }
+        let c = get(s, i);
+        if c.is_ascii_digit() {
+            val = val.mul(&Nat::small(10)).add(&Nat::from_u64(digit(c, '0')));
+        } else if c != '_' {
+            return None;
+        }
+        i = next(s, i);
+    }
+}
+
+/// `Lean.Syntax.decodeNatLitVal? s`: a decimal, hexadecimal (`0x`), binary (`0b`) or octal
+/// (`0o`) numeral, with `_` separators.
+pub fn decode_nat_lit_val_q(s: &LString) -> LOption<Nat> {
+    LOption::from_option(decode_nat_lit_val(s))
+}
+
+fn decode_nat_lit_val(s: &LString) -> Option<Nat> {
+    let len = s.utf8_len();
+    if len == 0 {
+        return None;
+    }
+    let c = get(s, 0);
+    if c == '0' {
+        if len == 1 {
+            return Some(Nat::small(0));
+        }
+        let c = get(s, 1);
+        if c == 'x' || c == 'X' {
+            decode_hex_lit_aux(s, 2, Nat::small(0))
+        } else if c == 'b' || c == 'B' {
+            decode_bin_lit_aux(s, 2, Nat::small(0))
+        } else if c == 'o' || c == 'O' {
+            decode_octal_lit_aux(s, 2, Nat::small(0))
+        } else if is_digit(c) {
+            decode_decimal_lit_aux(s, 0, Nat::small(0))
+        } else {
+            None
+        }
+    } else if is_digit(c) {
+        decode_decimal_lit_aux(s, 0, Nat::small(0))
+    } else {
+        None
+    }
+}
+
+/// `Lean.Syntax.isLit? litKind stx`: the atom of a one-atom node of `litKind`.
+pub fn syntax_is_lit_q(lit_kind: &Name, stx: &Syntax) -> LOption<LString> {
+    LOption::from_option(is_lit(lit_kind, stx))
+}
+
+fn is_lit(lit_kind: &Name, stx: &Syntax) -> Option<LString> {
+    match stx.view() {
+        SyntaxView::Node { kind, args, .. } if kind == lit_kind && args.len() == 1 => {
+            match args.as_slice()[0].view() {
+                SyntaxView::Atom { val, .. } => Some(val.clone()),
+                _ => None,
+            }
+        }
+        _ => None,
+    }
+}
+
+/// `isNatLitAux litKind stx`.
+fn is_nat_lit_aux(lit_kind: &Name, stx: &Syntax) -> Option<Nat> {
+    decode_nat_lit_val(&is_lit(lit_kind, stx)?)
+}
+
+/// `Lean.Syntax.isNatLit?`.
+pub fn syntax_is_nat_lit_q(s: &Syntax) -> LOption<Nat> {
+    LOption::from_option(is_nat_lit_aux(&num_lit_kind(), s))
+}
+
+/// `Lean.Syntax.isFieldIdx?`.
+pub fn syntax_is_field_idx_q(s: &Syntax) -> LOption<Nat> {
+    LOption::from_option(is_nat_lit_aux(&field_idx_kind(), s))
+}
+
+/// `Lean.Syntax.toNat`: a numeral's value, else 0.
+pub fn syntax_to_nat(stx: &Syntax) -> Nat {
+    is_nat_lit_aux(&num_lit_kind(), stx).unwrap_or_else(|| Nat::small(0))
+}
+
+/// `Lean.Syntax.decodeScientificLitVal? s`: the mantissa, whether the exponent is negative,
+/// and its magnitude.
+pub fn decode_scientific_lit_val_q(s: &LString) -> LOption<Prod<Nat, Prod<Boxed<bool>, Nat>>> {
+    let r = decode_scientific(s).map(|(m, sign, e)| Prod::new(m, Prod::new(Boxed::new(sign), e)));
+    LOption::from_option(r)
+}
+
+fn decode_scientific(s: &LString) -> Option<(Nat, bool, Nat)> {
+    if s.utf8_len() == 0 || !is_digit(get(s, 0)) {
+        return None;
+    }
+    sci_decode(s, 0, Nat::small(0))
+}
+
+/// `10 * acc + (c - '0')`.
+fn push_digit(acc: &Nat, c: char) -> Nat {
+    Nat::small(10).mul(acc).add(&Nat::from_u64(digit(c, '0')))
+}
+
+/// `decodeScientificLitVal?.decode i val`: the integer part.
+fn sci_decode(s: &LString, mut i: usize, mut val: Nat) -> Option<(Nat, bool, Nat)> {
+    loop {
+        if at_end(s, i) {
+            return None;
+        }
+        let c = get(s, i);
+        if c.is_ascii_digit() {
+            val = push_digit(&val, c);
+        } else if c == '.' {
+            return sci_after_dot(s, next(s, i), val, Nat::small(0));
+        } else if c == 'e' || c == 'E' {
+            return sci_exp(s, next(s, i), val, Nat::small(0));
+        } else if c != '_' {
+            return None;
+        }
+        i = next(s, i);
+    }
+}
+
+/// `decodeScientificLitVal?.decodeAfterDot i val e`: the fraction, counted in `e`.
+fn sci_after_dot(s: &LString, mut i: usize, mut val: Nat, mut e: Nat) -> Option<(Nat, bool, Nat)> {
+    loop {
+        if at_end(s, i) {
+            return Some((val, true, e));
+        }
+        let c = get(s, i);
+        if c.is_ascii_digit() {
+            val = push_digit(&val, c);
+            e = e.add(&Nat::small(1));
+        } else if c == 'e' || c == 'E' {
+            return sci_exp(s, next(s, i), val, e);
+        } else if c != '_' {
+            return None;
+        }
+        i = next(s, i);
+    }
+}
+
+/// `decodeScientificLitVal?.decodeExp i val e`: the exponent's sign.
+fn sci_exp(s: &LString, i: usize, val: Nat, e: Nat) -> Option<(Nat, bool, Nat)> {
+    if at_end(s, i) {
+        return None;
+    }
+    match get(s, i) {
+        '-' => sci_after_exp(s, next(s, i), val, e, true),
+        '+' => sci_after_exp(s, next(s, i), val, e, false),
+        _ => sci_after_exp(s, i, val, e, false),
+    }
+}
+
+/// `decodeScientificLitVal?.decodeAfterExp i val e sign 0`: the exponent, net of `e`.
+fn sci_after_exp(
+    s: &LString,
+    mut i: usize,
+    val: Nat,
+    e: Nat,
+    sign: bool,
+) -> Option<(Nat, bool, Nat)> {
+    let mut exp = Nat::small(0);
+    loop {
+        if at_end(s, i) {
+            return Some(if sign {
+                (val, sign, exp.add(&e))
+            } else if exp >= e {
+                (val, sign, exp.sub(&e))
+            } else {
+                (val, true, e.sub(&exp))
+            });
+        }
+        let c = get(s, i);
+        if c.is_ascii_digit() {
+            exp = push_digit(&exp, c);
+        } else if c != '_' {
+            return None;
+        }
+        i = next(s, i);
+    }
+}
+
+/// `Lean.Syntax.isScientificLit?`.
+pub fn syntax_is_scientific_lit_q(stx: &Syntax) -> LOption<Prod<Nat, Prod<Boxed<bool>, Nat>>> {
+    match is_lit(&scientific_lit_kind(), stx) {
+        Some(val) => decode_scientific_lit_val_q(&val),
+        None => LOption::none(),
+    }
+}
+
+/// `Lean.Syntax.isIdOrAtom?`: an atom's text or an identifier's source text.
+pub fn syntax_is_id_or_atom_q(stx: Syntax) -> LOption<LString> {
+    match stx.view() {
+        SyntaxView::Atom { val, .. } => LOption::some(val.clone()),
+        SyntaxView::Ident { raw_val, .. } => LOption::some(substring_to_string(raw_val)),
+        _ => LOption::none(),
+    }
+}
+
+/// `Substring.Raw.Internal.toString`: `str.extract startPos stopPos`.
+fn substring_to_string(s: &SubstringRaw) -> LString {
+    rt_string::utf8_extract(s.str(), s.start_pos().byte_idx(), s.stop_pos().byte_idx())
+}
+
+/// `Lean.Syntax.decodeQuotedChar s i`: an escape sequence after its `\`.
+fn decode_quoted_char(s: &LString, i: usize) -> Option<(char, usize)> {
+    let c = get(s, i);
+    let i = next(s, i);
+    let c = match c {
+        '\\' => '\\',
+        '"' => '"',
+        '\'' => '\'',
+        'r' => '\r',
+        'n' => '\n',
+        't' => '\t',
+        'x' => {
+            let (d1, i) = decode_hex_digit(s, i)?;
+            let (d2, i) = decode_hex_digit(s, i)?;
+            return Some((char_of_u64(16 * d1 + d2), i));
+        }
+        'u' => {
+            let (d1, i) = decode_hex_digit(s, i)?;
+            let (d2, i) = decode_hex_digit(s, i)?;
+            let (d3, i) = decode_hex_digit(s, i)?;
+            let (d4, i) = decode_hex_digit(s, i)?;
+            return Some((char_of_u64(16 * (16 * (16 * d1 + d2) + d3) + d4), i));
+        }
+        _ => return None,
+    };
+    Some((c, i))
+}
+
+/// `Char.ofNat`: `'\0'` for a value that is no Unicode scalar value.
+fn char_of_u64(v: u64) -> char {
+    u32::try_from(v)
+        .ok()
+        .and_then(char::from_u32)
+        .unwrap_or('\0')
+}
+
+/// `Lean.Syntax.decodeStringGap s i`: a `\` followed by whitespace.
+fn decode_string_gap(s: &LString, i: usize) -> Option<usize> {
+    if !is_whitespace(get(s, i)) {
+        return None;
+    }
+    // `String.Internal.nextWhile s Char.isWhitespace (next s i)`
+    let mut i = next(s, i);
+    while !at_end(s, i) && is_whitespace(get(s, i)) {
+        i = next(s, i);
+    }
+    Some(i)
+}
+
+/// `Lean.Syntax.decodeStrLitAux s i acc`.
+fn decode_str_lit_aux(s: &LString, mut i: usize, mut acc: LString) -> Option<LString> {
+    loop {
+        let c = get(s, i);
+        i = next(s, i);
+        if c == '"' {
+            return Some(acc);
+        } else if at_end(s, i) {
+            return None;
+        } else if c == '\\' {
+            if let Some((c, j)) = decode_quoted_char(s, i) {
+                acc = push(acc, c);
+                i = j;
+            } else if let Some(j) = decode_string_gap(s, i) {
+                i = j;
+            } else {
+                return None;
+            }
+        } else {
+            acc = push(acc, c);
+        }
+    }
+}
+
+/// `Lean.Syntax.decodeRawStrLitAux s i num`: the contents of `r#…#"…"#…#`.
+fn decode_raw_str_lit_aux(s: &LString, mut i: usize, mut num: usize) -> LString {
+    loop {
+        let c = get(s, i);
+        i = next(s, i);
+        if c == '#' {
+            num += 1;
+        } else {
+            let end = s.as_bytes().len().saturating_sub(num + 1);
+            return extract(s, i, end);
+        }
+    }
+}
+
+/// `Lean.Syntax.decodeStrLit s`: a string literal's value, escapes and gaps decoded.
+pub fn decode_str_lit(s: LString) -> LOption<LString> {
+    LOption::from_option(decode_str_lit_opt(&s))
+}
+
+fn decode_str_lit_opt(s: &LString) -> Option<LString> {
+    if get(s, 0) == 'r' {
+        Some(decode_raw_str_lit_aux(s, 1, 0))
+    } else {
+        decode_str_lit_aux(s, 1, S_EMPTY.get().clone())
+    }
+}
+
+/// `Lean.Syntax.isStrLit?`.
+pub fn syntax_is_str_lit_q(stx: &Syntax) -> LOption<LString> {
+    LOption::from_option(is_lit(&str_lit_kind(), stx).and_then(|v| decode_str_lit_opt(&v)))
+}
+
+/// `Lean.Syntax.decodeCharLit s`.
+fn decode_char_lit(s: &LString) -> Option<char> {
+    let c = get(s, 1);
+    if c == '\\' {
+        decode_quoted_char(s, 2).map(|(c, _)| c)
+    } else {
+        Some(c)
+    }
+}
+
+/// `Lean.Syntax.isCharLit?`.
+pub fn syntax_is_char_lit_q(stx: &Syntax) -> LOption<Boxed<u32>> {
+    let c = is_lit(&char_lit_kind(), stx).and_then(|v| decode_char_lit(&v));
+    LOption::from_option(c.map(|c| Boxed::new(c as u32)))
+}
+
+/// `Lean.Syntax.isAtom`.
+pub fn syntax_is_atom(stx: &Syntax) -> bool {
+    matches!(stx.view(), SyntaxView::Atom { .. })
+}
+
+/// `Lean.Syntax.isNone`: an empty null node, or `missing`.
+pub fn syntax_is_none(stx: &Syntax) -> bool {
+    match stx.view() {
+        SyntaxView::Node { kind, args, .. } => *kind == null_kind() && args.is_empty(),
+        SyntaxView::Missing => true,
+        _ => false,
+    }
+}
+
+// ----- TSyntax accessors -----
+
+/// `Lean.TSyntax.getNat`.
+pub fn tsyntax_get_nat(s: &TSyntax) -> Nat {
+    syntax_to_nat(s.raw())
+}
+
+/// `Lean.TSyntax.getHexNumVal`.
+pub fn tsyntax_get_hex_num_val(s: &TSyntax) -> Nat {
+    is_lit(&hexnum_kind(), s.raw())
+        .and_then(|val| decode_hex_lit_aux(&val, 0, Nat::small(0)))
+        .unwrap_or_else(|| Nat::small(0))
+}
+
+/// `Lean.TSyntax.getHexNumSize`: the number of hexadecimal digits.
+pub fn tsyntax_get_hex_num_size(s: &TSyntax) -> Nat {
+    match is_lit(&hexnum_kind(), s.raw()) {
+        Some(val) => {
+            let (mut p, mut n) = (0, 0usize);
+            while !at_end(&val, p) {
+                if get(&val, p) != '_' {
+                    n += 1;
+                }
+                p = next(&val, p);
+            }
+            Nat::small(n)
+        }
+        None => Nat::small(0),
+    }
+}
+
+/// `Lean.TSyntax.getId`.
+pub fn tsyntax_get_id(s: &TSyntax) -> Name {
+    syntax_get_id(s.raw())
+}
+
+/// `Lean.TSyntax.getString`.
+pub fn tsyntax_get_string(s: &TSyntax) -> LString {
+    is_lit(&str_lit_kind(), s.raw())
+        .and_then(|v| decode_str_lit_opt(&v))
+        .unwrap_or_else(|| S_EMPTY.get().clone())
+}
+
+/// `Lean.TSyntax.getHygieneInfo`.
+pub fn tsyntax_get_hygiene_info(s: &TSyntax) -> Name {
+    syntax_get_id(&syntax_get_arg(s.raw(), &Nat::small(0)))
+}
+
+/// `Lean.Syntax.getSepArgs`: the arguments at even positions (`getSepElems`).
+pub fn syntax_get_sep_args(stx: &Syntax) -> LArray<Syntax> {
+    let args = syntax_get_args(stx);
+    let mut r: LArray<Syntax> = LArray::new();
+    for (i, a) in args.iter().enumerate() {
+        if i % 2 == 0 {
+            r = r.push(a.clone());
+        }
+    }
+    r
+}
+
+/// `Lean.TSyntax.getDocString`: the text of a doc comment.
+pub fn tsyntax_get_doc_string(stx: &TSyntax) -> LString {
+    let body = syntax_get_arg(stx.raw(), &Nat::small(1));
+    if let SyntaxView::Node { kind, args, .. } = body.view()
+        && *kind == *COMMENT_BODY_KIND.get()
+        && args.len() == 2
+        && let SyntaxView::Atom { val, .. } = args.as_slice()[0].view()
+    {
+        return val.clone();
+    }
+    S_EMPTY.get().clone()
+}
