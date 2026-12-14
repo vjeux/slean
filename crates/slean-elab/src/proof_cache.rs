@@ -2026,32 +2026,99 @@ fn scratch_kernel_env(
     roots: &[&Expr],
     aux: &[Aux],
 ) -> Result<lean_types::lean::environment::KernelEnvironment, String> {
+    use lean_obj::Value as _;
     use lean_types::lean::environment::{LeanEnvironmentApi as _, VisibilityMapApi as _};
-    let mut s = Scratch {
-        env,
-        kenv: env.base().private().clone(),
-        seen: std::collections::HashSet::new(),
+    let base = env.base().private().clone();
+    // This thread's last scratch environment, when it extends the same base: what it holds stays
+    // (the same kernel objects, so the kernel's per-constant state stays warm, spec 038 DEC-3).
+    let reused = SCRATCH.with(|c| {
+        c.borrow_mut()
+            .get()
+            .filter(|sc| sc.base.as_obj().ptr_eq(base.as_obj()))
+            .map(|sc| (sc.kenv.clone(), sc.added.clone()))
+    });
+    let mut s = match reused {
+        Some((kenv, added)) => {
+            let s = fill_scratch(env, kenv, added, roots, aux)?;
+            // A constant kept from another elaboration (another file of a batch, on the same
+            // base): start afresh.
+            if s.stale {
+                fill_scratch(env, base.clone(), FxHashMap::default(), roots, aux)?
+            } else {
+                s
+            }
+        }
+        None => fill_scratch(env, base.clone(), FxHashMap::default(), roots, aux)?,
     };
+    let old = SCRATCH.with(|c| {
+        c.borrow_mut().replace(ScratchKept {
+            base,
+            kenv: s.kenv.clone(),
+            added: s.added.clone(),
+        })
+    });
+    drop(old);
     for a in aux {
         if let Aux::Thm {
             name, lparams, ty, ..
         } = a
+            && !s.has(name)
         {
+            s.add(&axiom_of(ConstantVal::mk(
+                name.clone(),
+                List::from_vec(lparams.clone()),
+                ty.clone(),
+            )))?;
+        }
+    }
+    Ok(s.kenv)
+}
+
+/// `kenv` (holding the constants in `added`) with what `roots` and the auxiliary theorems' types
+/// name; the auxiliary theorems themselves are not looked up (`scratch_kernel_env` adds them on
+/// top of what it keeps).
+fn fill_scratch<'a>(
+    env: &'a lean_types::lean::environment::LeanEnvironment,
+    kenv: lean_types::lean::environment::KernelEnvironment,
+    added: FxHashMap<String, Obj>,
+    roots: &[&Expr],
+    aux: &[Aux],
+) -> Result<Scratch<'a>, String> {
+    let mut s = Scratch {
+        env,
+        kenv,
+        seen: std::collections::HashSet::new(),
+        added,
+        stale: false,
+    };
+    for a in aux {
+        if let Aux::Thm { name, ty, .. } = a {
             s.seen.insert(name_string(name));
             s.need_expr(ty)?;
-            if !s.has(name) {
-                s.add(&axiom_of(ConstantVal::mk(
-                    name.clone(),
-                    List::from_vec(lparams.clone()),
-                    ty.clone(),
-                )))?;
-            }
         }
     }
     for r in roots {
         s.need_expr(r)?;
     }
-    Ok(s.kenv)
+    Ok(s)
+}
+
+/// A thread's last scratch kernel environment (`scratch_kernel_env`): the base it extends, and
+/// each constant added to it with the elaboration object it was made from.
+struct ScratchKept {
+    base: lean_types::lean::environment::KernelEnvironment,
+    kenv: lean_types::lean::environment::KernelEnvironment,
+    added: FxHashMap<String, Obj>,
+}
+
+thread_local! {
+    /// The scratch kernel environment this thread built last: the next pre-check on the same base
+    /// extends it, so a constant a check needs is added once per thread, as one kernel object, and
+    /// the kernel keeps what it derived from it (NbE's decoded terms are validated by the
+    /// constant's identity: a fresh copy per hit was decoded again, and kept, on every hit). A
+    /// [`Kept`](lean_containers::regions::Kept): it holds imported objects (spec 003 FR17).
+    static SCRATCH: std::cell::RefCell<lean_containers::regions::Kept<ScratchKept>> =
+        const { std::cell::RefCell::new(lean_containers::regions::Kept::empty()) };
 }
 
 fn axiom_of(cv: ConstantVal) -> Declaration {
@@ -2065,9 +2132,33 @@ struct Scratch<'a> {
     kenv: lean_types::lean::environment::KernelEnvironment,
     // Names added or being added (a mutual block, a definition naming itself through another).
     seen: std::collections::HashSet<String>,
+    // Each constant added from the elaboration environment, with the object it was made from.
+    added: FxHashMap<String, Obj>,
+    // A kept constant whose elaboration object is no longer the environment's.
+    stale: bool,
 }
 
 impl Scratch<'_> {
+    /// The elaboration object `need` makes `n`'s kernel constant from: a theorem's or axiom's
+    /// statement, else its constant (an inductive's type or constructor for those).
+    fn source(&self, n: &Name) -> Option<Obj> {
+        use lean_obj::Value as _;
+        use lean_types::OptionApi as _;
+        use lean_types::lean::environment::{
+            AsyncConstApi as _, AsyncConstantInfoApi as _, ConstantKind,
+        };
+        let ac = slean_env::environment::find_async_const_q(self.env.clone(), n.clone(), true);
+        if let Some(ac) = ac.get() {
+            let info = ac.const_info();
+            if matches!(info.kind(), ConstantKind::Thm | ConstantKind::Axiom) {
+                return Some(info.sig().get().as_obj().clone());
+            }
+        }
+        slean_env::environment::find_q(self.env.clone(), n.clone(), false)
+            .get()
+            .map(|i| i.as_obj().clone())
+    }
+
     fn has(&self, n: &Name) -> bool {
         use lean_types::OptionApi as _;
         slean_env::environment::kernel_find_q(self.kenv.clone(), n.clone())
@@ -2101,6 +2192,7 @@ impl Scratch<'_> {
     /// `n` in the kernel environment, after everything its type (and value, for a definition)
     /// names.
     fn need(&mut self, n: &Name) -> Result<(), String> {
+        use lean_obj::Value as _;
         use lean_types::OptionApi as _;
         use lean_types::lean::declaration::{
             AxiomValApi as _, ConstantInfoView, ConstantValApi as _, ConstructorValApi as _,
@@ -2109,7 +2201,18 @@ impl Scratch<'_> {
         use lean_types::lean::environment::{
             AsyncConstApi as _, AsyncConstantInfoApi as _, ConstantKind,
         };
-        if self.has(n) || !self.seen.insert(name_string(n)) {
+        let key = name_string(n);
+        if self.has(n) {
+            // Kept from an earlier check: still the environment's constant?
+            if let Some(src) = self.added.get(&key)
+                && self.seen.insert(key.clone())
+                && !self.source(n).is_some_and(|o| o.ptr_eq(src))
+            {
+                self.stale = true;
+            }
+            return Ok(());
+        }
+        if !self.seen.insert(key.clone()) {
             return Ok(());
         }
         // A theorem or axiom of this file: its statement, without waiting for its proof.
@@ -2119,6 +2222,7 @@ impl Scratch<'_> {
             if matches!(info.kind(), ConstantKind::Thm | ConstantKind::Axiom) {
                 let sig = info.sig().get().clone();
                 self.need_expr(sig.r#type())?;
+                self.added.insert(key, sig.as_obj().clone());
                 return self.add(&axiom_of(sig));
             }
         }
@@ -2126,6 +2230,7 @@ impl Scratch<'_> {
         let Some(info) = info.get() else {
             return Err(format!("reject-scratch-unknown({})", name_string(n)));
         };
+        self.added.insert(key, info.as_obj().clone());
         match info.view() {
             ConstantInfoView::DefnInfo { val } => {
                 self.need_expr(val.to_constant_val().r#type())?;
@@ -2184,6 +2289,10 @@ impl Scratch<'_> {
             let ConstantInfoView::InductInfo { val } = info.view() else {
                 return Err(format!("reject-scratch-kind({})", name_string(t)));
             };
+            {
+                use lean_obj::Value as _;
+                self.added.insert(name_string(t), info.as_obj().clone());
+            }
             let cv = val.to_constant_val();
             if header.is_none() {
                 header = Some((
@@ -2203,6 +2312,10 @@ impl Scratch<'_> {
                 let ConstantInfoView::CtorInfo { val: cval } = ci.view() else {
                     return Err(format!("reject-scratch-kind({})", name_string(c)));
                 };
+                {
+                    use lean_obj::Value as _;
+                    self.added.insert(name_string(c), ci.as_obj().clone());
+                }
                 let cty = cval.to_constant_val().r#type().clone();
                 needed.push(cty.clone());
                 ctors.push(Constructor::mk(c.clone(), cty));
