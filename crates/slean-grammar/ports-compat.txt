@@ -10,6 +10,7 @@
 <=4.35 Lean.Parser.Command.commentBody.formatter = hold
 <=4.35 Lean.Parser.Command.commentBody.parenthesizer = hold
 <=4.35 Lean.Parser.Command.versoCommentBody = hold
+<=4.35 Lean.Parser.Command.versoCommentBody._lam_0 = hold
 <=4.35 Lean.Parser.Command.versoCommentBody.formatter = hold
 <=4.35 Lean.Parser.Command.versoCommentBody.parenthesizer = hold
 <=4.35 Lean.Parser.Command.contractDeclVal = manual::command_contract_decl_val_v435
