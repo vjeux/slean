@@ -291,7 +291,7 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // readers, without lean-obj (entry and diff fingerprints, slean-hooks' until its deletion on
     // Dec 13; a command's syntax fingerprint, the command hooks); the dead raw state path
     // (StateFns, write_ext_state, drop_noop_writes, obj_eq) deleted for keyed's typed one.
-    ("slean-record", 24),
+    ("slean-record", 25),
     // spec 003 DEC-4 (Dec 12, olean/db's OK): region archives' system calls (the tables' private
     // read-only mapping, a region mapped at its base address, `copy_file_range`, two `FICLONE`
     // ioctls) and image.rs's file mapping; stat/pread/pwrite went to std. Dec 13 (the coordinator's

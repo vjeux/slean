@@ -1303,6 +1303,15 @@ fn unbox_nat(o: *mut std::ffi::c_void) -> usize {
     if v & 1 == 1 { v >> 1 } else { 0 }
 }
 
+/// [`syntax_fp`] of a syntax object: what [`CollectedCommand::syntax`] holds, for a consumer
+/// matching collected frames to the commands of a snapshot (the language server's fast path,
+/// spec 030 FR24).
+#[cfg(feature = "keyed")]
+pub fn syntax_fp_of(stx: &lean_obj::Obj) -> Fp {
+    // SAFETY: `stx` is a live `Lean.Syntax` (the caller's handle keeps it alive for the walk).
+    unsafe { syntax_fp(lean_obj::ffi::as_raw(stx).cast()) }
+}
+
 /// A fingerprint of a command's `Syntax` without its source positions (`SourceInfo` is
 /// skipped), so a command can be matched across edits that move it. Reads Lean's object layout
 /// (lean.h, v4.36): an 8-byte header (`m_rc`, `m_cs_sz`, `m_other` = field count, `m_tag`), then

@@ -18,6 +18,9 @@ lean-containers = { path = "../lean-containers" }
 slean-leanobj = { path = "../slean-leanobj" }
 # API only: out-of-line runtime functions bind to whichever Lean runtime the binary links.
 slean-rt = { path = "../slean-rt" }
+# The fast report (spec 030 FR24): the daemon's reuse decisions, on recorded reads.
+slean-reuse = { path = "../slean-reuse" }
+slean-record = { path = "../slean-record", features = ["keyed"] }
 # MetaOps (instantiateMVars, inferType, withLocalDecl, ...) for the widget and request ports.
 slean-meta = { path = "../slean-meta" }
 # `liftMetaTactic1` for the `suggestions` tactic (Lean.LibrarySuggestions.Basic).

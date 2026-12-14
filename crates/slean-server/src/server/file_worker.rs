@@ -1,6 +1,7 @@
 //! Port of `Lean.Server.FileWorker` (`src/Lean/Server/FileWorker.lean`) and its submodules.
 
 pub mod example_hover;
+pub(crate) mod fast_report;
 pub mod inlay_hints;
 pub mod request_handling;
 pub mod semantic_highlighting;
@@ -379,13 +380,20 @@ pub fn update_document(
     let init_snap = lean_types::lean::language::lean::types::HeaderParsedSnapshot::from_obj(
         crate::support::run_base_io(ctx.processor(), vec![input.into_obj()]),
     );
+    // spec 030 FR24: whether the later commands may keep the last reported version's diagnostics.
+    let fast = fast_report::start(
+        meta.text().source().as_str(),
+        &init_snap,
+        ctx.cmdline_opts(),
+    );
     let doc = crate::server::file_worker::utils::editable_document_core_update(
         r.get().doc().to_editable_document_core().clone(),
         meta,
         init_snap,
     );
     let reporter_cancel_tk = lean_calls::init::system::cancel_token::new();
-    let reporter = report_snapshots(ctx.clone(), doc.clone(), reporter_cancel_tk.clone());
+    let reporter =
+        report_snapshots_fast(ctx.clone(), doc.clone(), reporter_cancel_tk.clone(), fast);
     let version = doc.meta().version().clone();
     r.modify(|s| {
         s.with_doc(
@@ -1015,6 +1023,8 @@ struct Rs {
     all_info_trees: Vec<InfoTree>,
     new_info_trees: Vec<InfoTree>,
     has_fatal: bool,
+    /// The version's fast report (spec 030 FR24), when its decision was started.
+    fast: Option<fast_report::Reporting>,
 }
 
 impl Rs {
@@ -1024,8 +1034,16 @@ impl Rs {
             all_info_trees: s.all_info_trees().iter().cloned().collect(),
             new_info_trees: s.new_info_trees().iter().cloned().collect(),
             has_fatal: s.has_fatal(),
+            fast: None,
         }
     }
+    /// Whether the fast report went out (the reporter then stays quiet until the full run ends).
+    fn quiet(&self) -> bool {
+        self.fast
+            .as_ref()
+            .is_some_and(fast_report::Reporting::quiet)
+    }
+
     fn to_lean(self) -> ReportSnapshotsState {
         ReportSnapshotsState::mk(
             self.has_blocked,
@@ -1059,8 +1077,20 @@ fn report_handle_tasks(
             next.extend(report_handle_finished(ctx, doc, t, st));
         }
         ts = next;
+        if let Some(f) = st.fast.as_mut() {
+            let starts: Vec<Option<usize>> = ts
+                .iter()
+                .map(|t| match t.reporting_range().view() {
+                    ReportingRangeView::Some { range } => range.start().byte_idx().to_small(),
+                    _ => None,
+                })
+                .collect();
+            f.poll(ctx, doc, cancel_tk, &starts);
+        }
         // All of `ts` are (likely) in progress: report them.
-        report_send_file_progress(ctx, doc, &ts);
+        if !st.quiet() {
+            report_send_file_progress(ctx, doc, &ts);
+        }
         // Check again before committing to waiting.
         if ts
             .iter()
@@ -1073,12 +1103,17 @@ fn report_handle_tasks(
         }
         if !st.has_blocked {
             // "Debouncing 2."
-            publish_diagnostics(ctx.clone(), doc.clone());
+            if !st.quiet() {
+                publish_diagnostics(ctx.clone(), doc.clone());
+            }
             st.has_blocked = true;
         }
         // Wait for at least one task (progress may be briefly out of date if one finished
         // in between).
-        let tasks: Vec<lean_types::Task<Obj>> = ts.iter().map(task_obj).collect();
+        let mut tasks: Vec<lean_types::Task<Obj>> = ts.iter().map(task_obj).collect();
+        if let Some(t) = st.fast.as_ref().and_then(fast_report::Reporting::deciding) {
+            tasks.push(t);
+        }
         let _ = lean_calls::init::system::io::wait_any(&lean_types::List::from_vec(tasks));
     }
 }
@@ -1203,7 +1238,7 @@ fn report_handle_node(
             doc.clone(),
             Value::from_obj(diags.into_obj()),
         );
-        if st.has_blocked {
+        if st.has_blocked && !st.quiet() {
             publish_diagnostics(ctx.clone(), doc.clone());
         }
     }
@@ -1299,9 +1334,26 @@ pub fn report_snapshots(
     doc: EditableDocumentCore,
     cancel_tk: lean_types::init::system::cancel_token::CancelToken,
 ) -> ServerTask<Obj> {
+    report_snapshots_fast(ctx, doc, cancel_tk, None)
+}
+
+/// [`report_snapshots`], with the fast report of a version whose fast decision `fast` started
+/// (spec 030 FR24). Every version it reports to the end is kept for the next one's decision.
+pub(crate) fn report_snapshots_fast(
+    ctx: WorkerContext,
+    doc: EditableDocumentCore,
+    cancel_tk: lean_types::init::system::cancel_token::CancelToken,
+    fast: Option<fast_report::Pending>,
+) -> ServerTask<Obj> {
     let (ctx, doc, cancel_tk) = (Shared::new(ctx), Shared::new(doc), Shared::new(cancel_tk));
+    let fast = std::sync::Mutex::new(fast);
     let act = crate::support::closure_fn(1, move |_| {
         let (ctx, doc, cancel_tk) = (ctx.get(), doc.get(), cancel_tk.get());
+        let fast = fast
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take()
+            .map(fast_report::Reporting::new);
         // "Debouncing 1."
         let delay = crate::support::get_nat(
             ctx.cmdline_opts(),
@@ -1325,6 +1377,7 @@ pub fn report_snapshots(
             all_info_trees: Vec::new(),
             new_info_trees: Vec::new(),
             has_fatal: false,
+            fast,
         };
         report_handle_tasks(ctx, doc, cancel_tk, vec![root], &mut st);
         if lean_calls::init::system::cancel_token::is_set(cancel_tk) {
@@ -1355,9 +1408,16 @@ pub fn report_snapshots(
             ctx.chan_out().clone(),
             output_message_of_msg(notification_msg(&n, inst)),
         );
-        if !st.has_blocked {
+        if let Some(f) = &st.fast {
+            // The full run's diagnostics replace the fast report's, if they differ.
+            f.finish(doc);
+        }
+        if !st.has_blocked || st.quiet() {
             // "Debouncing 4."
             publish_diagnostics(ctx.clone(), doc.clone());
+        }
+        if !st.has_fatal {
+            fast_report::keep(doc.meta().text().source().as_str(), doc.init_snap());
         }
         // Overwrites the .ilean data, in case the incremental updates went wrong.
         let n = mk_ilean_info_final_notification(
@@ -2211,6 +2271,8 @@ pub fn init_and_run_worker(
     e: lean_types::init::system::io::Stream,
     opts: lean_types::lean::data::options::Options,
 ) -> Result<Obj, IoError> {
+    // spec 030 FR24: every command's reads recorded, for the fast report.
+    fast_report::init();
     use lean_calls::lean::data::lsp as lsp_calls;
     let init_params = lsp_calls::communication::read_lsp_request_as::<
         lean_types::lean::data::lsp::init_shutdown::InitializeParams,

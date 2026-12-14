@@ -1927,6 +1927,8 @@ dependencies = [
  "slean-meta",
  "slean-parser",
  "slean-pp",
+ "slean-record",
+ "slean-reuse",
  "slean-rt",
  "slean-tactic",
  "slean-version",

@@ -16,15 +16,20 @@ use std::time::{Duration, Instant};
 
 pub const USAGE: &str =
     "  lsp-replay [--slean BIN] [--root DIR] [--lean-path PATH] [--edits N] [--seed S]
-               [--same-proof K] [--kinds K,K...] [--timeout SECS] [--arg ARG]... [--compare]
-               [--out FILE] <file>...
+               [--same-proof K] [--kinds K,K...] [--timeout SECS] [--arg ARG]... [--env K=V]...
+               [--compare] [--reference BIN] [--versions] [--out FILE] <file or dir>...
       Editing sessions through the language server (spec 030 FR23, B4): each file is copied
       into a scratch tree at its path relative to --root, opened in `BIN --server` (no Lake:
       LEAN_PATH, from --lean-path, finds the imports), then sent the versions of
       `cargo xtask edit-replay`'s session (same --edits, --seed, --same-proof and --kinds) as
       whole-text changes, one after the other. Prints, per kind of edit, the median time until
       the file worker reports the file processed. With --compare, each version's final
-      diagnostics must equal those of a fresh server opening it. Each --arg goes to the server.
+      diagnostics must equal those of a fresh server opening it (`--reference BIN`'s server,
+      e.g. stock Lean's, implies --compare). Each --arg goes to the server,
+      each --env to its environment. The server's fast reports (spec 030 FR24) are counted from
+      its log, and a full run that contradicted one fails the run.
+      With --versions, each file (or each `.lean` file of a directory) holds its versions, as
+      `cargo xtask daemon-check` files do (tests/daemon), instead of random edits.
       BIN defaults to target/slean-toolchain/bin/lean.
 ";
 
@@ -43,6 +48,7 @@ impl Lsp {
         args: &[String],
         dir: &Path,
         env: &[(String, String)],
+        log: Option<&Path>,
     ) -> Result<Lsp, String> {
         let mut cmd = Command::new(bin);
         cmd.arg("--server")
@@ -50,7 +56,15 @@ impl Lsp {
             .current_dir(dir)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::null());
+            .stderr(match log {
+                Some(p) => Stdio::from(
+                    std::fs::File::create(p).map_err(|e| format!("{}: {e}", p.display()))?,
+                ),
+                None => Stdio::null(),
+            });
+        // The watchdog runs `$LEAN_WORKER_PATH`, else `$LEAN_SYSROOT/bin/lean`, as its workers: the
+        // binary under test, whatever the caller's environment says.
+        cmd.env_remove("LEAN_SYSROOT").env("LEAN_WORKER_PATH", bin);
         for (k, v) in env {
             cmd.env(k, v);
         }
@@ -231,6 +245,35 @@ struct Version {
     ms: f64,
     diagnostics: usize,
     mismatch: Option<String>,
+    /// What the server logged about the version's fast report (spec 030 FR24).
+    fast: Option<String>,
+}
+
+/// The versions of a `cargo xtask daemon-check` file (tests/daemon): the texts between
+/// `-- daemon-check: next version` lines, those marked `answered fast` kept apart.
+pub(crate) fn split_versions(text: &str) -> Vec<(&'static str, String, String)> {
+    let mut out = Vec::new();
+    let mut cur = String::new();
+    let mut kind = "original";
+    for line in text.split_inclusive('\n') {
+        if let Some(rest) = line
+            .trim_end()
+            .strip_prefix("-- daemon-check: next version")
+        {
+            let n = out.len() + 1;
+            out.push((kind, format!("version {n}"), std::mem::take(&mut cur)));
+            kind = if rest.contains("answered fast") {
+                "marked fast"
+            } else {
+                "version"
+            };
+            continue;
+        }
+        cur.push_str(line);
+    }
+    let n = out.len() + 1;
+    out.push((kind, format!("version {n}"), cur));
+    out
 }
 
 pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
@@ -246,7 +289,9 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             "kinds",
             "timeout",
             "arg",
+            "env",
             "out",
+            "reference",
         ],
     )?;
     args.check(&[
@@ -259,8 +304,11 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         "kinds",
         "timeout",
         "arg",
+        "env",
         "out",
+        "reference",
         "compare",
+        "versions",
     ])?;
     let num = |name: &str, default: u64| -> Result<u64, String> {
         args.value(name)
@@ -280,36 +328,80 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let same_proof = num("same-proof", 0)? as usize;
     let timeout = Duration::from_secs(num("timeout", 600)?);
     let kinds = kinds_arg(args.value("kinds"))?;
-    let compare = args.has("compare");
+    // The fresh servers --compare starts: the binary under test, or --reference (stock Lean).
+    let reference = match args.value("reference") {
+        Some(r) => std::fs::canonicalize(r).map_err(|e| format!("{r}: {e}"))?,
+        None => bin.clone(),
+    };
+    let compare = args.has("compare") || args.value("reference").is_some();
     let server_args: Vec<String> = args
         .flags
         .iter()
         .filter(|(k, _)| k == "arg")
         .filter_map(|(_, v)| v.clone())
         .collect();
-    let env: Vec<(String, String)> = args
+    let mut env: Vec<(String, String)> = args
         .value("lean-path")
         .map(|lp| vec![("LEAN_PATH".to_string(), lp.to_string())])
         .unwrap_or_default();
+    for (k, v) in &args.flags {
+        if k == "env"
+            && let Some(v) = v
+        {
+            let (name, value) = v
+                .split_once('=')
+                .ok_or(format!("--env {v}: not KEY=VALUE"))?;
+            env.push((name.to_string(), value.to_string()));
+        }
+    }
     let scratch = std::env::temp_dir().join(format!("slean-lsp-replay-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&scratch);
     std::fs::create_dir_all(&scratch).map_err(|e| e.to_string())?;
     let mut versions: Vec<Version> = Vec::new();
+    let mut fast_reports = 0usize;
+    let mut declined: BTreeMap<String, usize> = BTreeMap::new();
+    let mut contradicted: Vec<String> = Vec::new();
+    let versions_mode = args.has("versions");
+    // Directories stand for their `.lean` files.
+    let mut files: Vec<PathBuf> = Vec::new();
     for p in &args.positional {
-        let file = root.join(p);
+        let path = root.join(p);
+        if path.is_dir() {
+            let mut v: Vec<PathBuf> = std::fs::read_dir(&path)
+                .map_err(|e| format!("{}: {e}", path.display()))?
+                .filter_map(|e| e.ok().map(|e| e.path()))
+                .filter(|p| p.extension().is_some_and(|x| x == "lean"))
+                .collect();
+            v.sort();
+            files.extend(v);
+        } else {
+            files.push(path);
+        }
+    }
+    let mut expected_fast: Vec<String> = Vec::new();
+    for file in &files {
+        let file = file.clone();
         let rel = file
             .strip_prefix(&root)
             .map_err(|_| format!("{} is not under --root {}", file.display(), root.display()))?
             .to_path_buf();
         let original =
             std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
-        let texts = session(&original, &rel, seed, edits, same_proof, &kinds);
+        let texts = if versions_mode {
+            split_versions(&original)
+        } else {
+            session(&original, &rel, seed, edits, same_proof, &kinds)
+        };
         let dest = scratch.join(&rel);
         std::fs::create_dir_all(dest.parent().unwrap()).map_err(|e| e.to_string())?;
         std::fs::write(&dest, &original).map_err(|e| e.to_string())?;
         let uri = format!("file://{}", dest.display());
         eprintln!("lsp-replay: {} ({} versions)", rel.display(), texts.len());
-        let mut lsp = Lsp::start(&bin, &server_args, &scratch, &env)?;
+        // The server's own account of its fast reports (spec 030 FR24).
+        let log = scratch.join(format!("server-{}.log", versions.len()));
+        let mut session_env = env.clone();
+        session_env.push(("SLEAN_SERVER_FAST_LOG".to_string(), "1".to_string()));
+        let mut lsp = Lsp::start(&bin, &server_args, &scratch, &session_env, Some(&log))?;
         lsp.initialize(&scratch, timeout)?;
         let mut session_versions = Vec::new();
         for (k, (kind, desc, text)) in texts.iter().enumerate() {
@@ -338,10 +430,42 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             session_versions.push((k, *kind, desc.clone(), took, diagnostics));
         }
         lsp.stop();
+        let mut fast_versions: BTreeMap<u64, String> = BTreeMap::new();
+        let text = std::fs::read_to_string(&log).unwrap_or_default();
+        for line in text.lines() {
+            if let Some(rest) = line.strip_prefix("slean server fast: version ") {
+                let what = rest.split_once(": ").map_or(rest, |(_, w)| w);
+                if let Some((v, _)) = rest.split_once(": ")
+                    && let Ok(v) = v.parse::<u64>()
+                {
+                    fast_versions.entry(v).or_insert_with(|| what.to_string());
+                }
+                if what.starts_with("fast report") {
+                    fast_reports += 1;
+                } else if let Some(why) = what.strip_prefix("declined: ") {
+                    *declined.entry(why.to_string()).or_default() += 1;
+                }
+            } else if line.contains("the fast path is off") {
+                contradicted.push(format!("{}: {line}", rel.display()));
+            }
+        }
         for (k, kind, desc, took, diagnostics) in session_versions {
+            let decision = fast_versions.get(&(k as u64 + 1)).cloned();
+            if kind == "marked fast"
+                && !decision
+                    .as_deref()
+                    .is_some_and(|w| w.starts_with("fast report"))
+            {
+                expected_fast.push(format!(
+                    "{} version {}: {}",
+                    rel.display(),
+                    k + 1,
+                    decision.as_deref().unwrap_or("no decision")
+                ));
+            }
             let mismatch = if compare {
                 // A fresh server opening the same text.
-                let mut fresh = Lsp::start(&bin, &server_args, &scratch, &env)?;
+                let mut fresh = Lsp::start(&reference, &server_args, &scratch, &env, None)?;
                 fresh.initialize(&scratch, timeout)?;
                 fresh.notify(
                     "textDocument/didOpen",
@@ -370,6 +494,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
                 ms: took.as_secs_f64() * 1000.0,
                 diagnostics: diagnostics.as_array().map_or(0, Vec::len),
                 mismatch,
+                fast: decision,
             });
         }
     }
@@ -406,22 +531,53 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             fmt_ms(median(ms))
         );
     }
+    let mut reasons: Vec<(&String, &usize)> = declined.iter().collect();
+    reasons.sort_by(|a, b| b.1.cmp(a.1));
+    println!(
+        "lsp-replay: the server sent {fast_reports} fast reports and declined {} edits{}",
+        declined.values().sum::<usize>(),
+        reasons
+            .iter()
+            .take(5)
+            .map(|(r, n)| format!("; {n}× {r}"))
+            .collect::<String>()
+    );
+    for c in &contradicted {
+        println!("CONTRADICTED: {c}");
+    }
+    for e in &expected_fast {
+        println!("EXPECTED FAST (the daemon answers it fast): {e}");
+    }
     println!(
         "lsp-replay: {} files, {} versions, {} mismatches",
-        args.positional.len(),
+        files.len(),
         versions.len(),
         mismatches.len()
     );
-    if mismatches.is_empty() {
-        Ok(())
-    } else {
+    if !mismatches.is_empty() {
         Err("lsp-replay: diagnostics after edits differ from a fresh server's".into())
+    } else if !contradicted.is_empty() {
+        Err("lsp-replay: a full run contradicted a fast report".into())
+    } else {
+        Ok(())
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 030 FR24: daemon-check files split into their versions, the marked ones apart.
+    #[test]
+    fn lsp_replay_splits_daemon_check_versions() {
+        let v = split_versions(
+            "a\n-- daemon-check: next version\nb\n-- daemon-check: next version, answered fast\nc\n",
+        );
+        let kinds: Vec<&str> = v.iter().map(|x| x.0).collect();
+        let texts: Vec<&str> = v.iter().map(|x| x.2.as_str()).collect();
+        assert_eq!(kinds, ["original", "version", "marked fast"]);
+        assert_eq!(texts, ["a\n", "b\n", "c\n"]);
+    }
 
     /// spec 030 FR23: diagnostics compare in any order.
     #[test]

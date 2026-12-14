@@ -67,6 +67,40 @@ pub fn commands(snap: &HeaderParsedSnapshot) -> Option<Commands> {
     })
 }
 
+/// The commands of a processed file up to the first one starting at or after byte `until` (that
+/// one included), waiting only for those to be parsed: a command is parsed once the commands
+/// before it have elaborated (their notations may change the parser), so the commands after an
+/// edit need not elaborate first. The last one's span runs to the end of the text.
+pub fn commands_to(snap: &HeaderParsedSnapshot, until: usize) -> Option<Commands> {
+    let parsed = snap.result_q().get()?;
+    let header_end = byte_pos(parsed.parser_state().pos());
+    let processed = parsed.processed_snap().task().get().clone();
+    let hps = processed.result_q().get()?;
+    let header_state = hps.cmd_state().clone();
+    let mut cmd = hps.first_cmd_snap().task().get().clone();
+    let mut cmds = Vec::new();
+    let mut start = header_end;
+    loop {
+        let this_start = start;
+        start = byte_pos(cmd.parser_state().pos());
+        let next = if this_start < until {
+            cmd.next_cmd_snap_q().get().map(|n| n.task().get().clone())
+        } else {
+            None
+        };
+        cmds.push(cmd);
+        match next {
+            Some(n) => cmd = n,
+            None => break,
+        }
+    }
+    Some(Commands {
+        header_end,
+        header_state,
+        cmds,
+    })
+}
+
 impl Commands {
     /// Each command's byte range in a text of `len` bytes: from where the previous command ended
     /// to its parser position after it (its trailing whitespace and comments included); the last
