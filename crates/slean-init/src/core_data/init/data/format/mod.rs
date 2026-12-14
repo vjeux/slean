@@ -2,3 +2,4 @@
 
 pub mod basic;
 pub mod instances;
+pub mod syntax;
