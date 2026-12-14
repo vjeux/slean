@@ -337,8 +337,7 @@ pub fn resolve_global_name(
     let private_in_public = env.is_exporting()
         && slean_data::data::options::get_bool(opts, PRIVATE_IN_PUBLIC.get(), false);
     let key = NameKey(id);
-    let hit = GLOBAL_NAME_MEMO.with(|m| {
-        let mut m = m.borrow_mut();
+    let hit = with_global_name_memo(|m| {
         let i = match m
             .iter()
             .position(|memo| memo.answers_for(&env, &ns, &open_decls, private_in_public))
@@ -372,8 +371,7 @@ pub fn resolve_global_name(
         open_decls.clone(),
         key.0.clone(),
     );
-    GLOBAL_NAME_MEMO.with(|m| {
-        let mut m = m.borrow_mut();
+    with_global_name_memo(|m| {
         if let Some(memo) = m
             .iter_mut()
             .find(|memo| memo.answers_for(&env, &ns, &open_decls, private_in_public))
@@ -454,8 +452,23 @@ const GLOBAL_NAME_MEMO_SCOPES: usize = 4;
 const GLOBAL_NAME_MEMO_CAPACITY: usize = 4096;
 
 thread_local! {
-    static GLOBAL_NAME_MEMO: std::cell::RefCell<Vec<GlobalNameMemo>> =
-        const { std::cell::RefCell::new(Vec::new()) };
+    /// A [`Kept`](lean_containers::regions::Kept) (spec 003 FR17): `Environment.freeRegions`
+    /// (leanchecker) unmaps the imports this memo's objects may point into, and releasing one
+    /// then, at the thread's exit or when a scope or its answers are dropped, read freed memory.
+    static GLOBAL_NAME_MEMO: std::cell::RefCell<lean_containers::regions::Kept<Vec<GlobalNameMemo>>> =
+        const { std::cell::RefCell::new(lean_containers::regions::Kept::empty()) };
+}
+
+/// `f` on this thread's memo: a fresh one when none is kept yet or regions were unmapped since
+/// (the stale one is forgotten, never released).
+fn with_global_name_memo<R>(f: impl FnOnce(&mut Vec<GlobalNameMemo>) -> R) -> R {
+    GLOBAL_NAME_MEMO.with(|m| {
+        let mut kept = m.borrow_mut();
+        if kept.get_mut().is_none() {
+            drop(kept.replace(Vec::new()));
+        }
+        f(kept.get_mut().expect("a memo is kept"))
+    })
 }
 
 /// A name as a hash-map key: `Name.hash` and `Name.beq`.
