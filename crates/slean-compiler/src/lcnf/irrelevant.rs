@@ -251,7 +251,7 @@ pub fn set_has_trivial_structure_q(
         );
     if slean_env::env_extension::map_find(
         lean_types::init::prelude::Inhabited::<Obj>::from_obj(Obj::boxed(0)),
-        ::lean_obj::retype_ref(info_ext),
+        info_ext,
         env,
         decl_name.clone(),
         &async_mode,

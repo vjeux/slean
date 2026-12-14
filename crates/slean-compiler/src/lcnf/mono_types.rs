@@ -295,7 +295,7 @@ fn mono_type_find_q(
                 .as_obj()
                 .clone(),
         ),
-        ::lean_obj::retype_ref(&ext),
+        &ext,
         env,
         decl_name.clone(),
         &async_mode,

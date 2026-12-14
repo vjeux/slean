@@ -164,7 +164,7 @@ pub fn elab_register_sym_simp(c: &mut CommandM<'_>, stx: &Syntax) -> Res<()> {
             .clone(),
     );
     command_modify_env(c, |env| {
-        slean_env::scoped_env_extension::add_entry(::lean_obj::retype(ext), env, ::lean_obj::retype(entry))
+        slean_env::scoped_env_extension::add_entry(ext, env, entry)
     });
     Ok(())
 }

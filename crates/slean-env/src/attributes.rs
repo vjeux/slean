@@ -164,7 +164,23 @@ fn param_from_ext_ref(
     }
 }
 /// `ParametricAttribute.getParam? attr env decl`.
-pub fn get_param_q(
+/// `ParametricAttribute.getParam?` over any view of the parameter (spec 016 FR54: lean-calls'
+/// item is generic, the export glue instantiates `Obj`; the same objects).
+pub fn get_param_q<T: lean_obj::Value>(
+    inst: Inhabited<T>,
+    attr: &ParametricAttribute<T>,
+    env: LeanEnvironment,
+    decl: Name,
+) -> LOption<T> {
+    lean_obj::retype(get_param_q_obj(
+        lean_obj::retype(inst),
+        lean_obj::retype_ref(attr),
+        env,
+        decl,
+    ))
+}
+
+pub fn get_param_q_obj(
     inst: Inhabited<Obj>,
     attr: &ParametricAttribute<Obj>,
     env: LeanEnvironment,
