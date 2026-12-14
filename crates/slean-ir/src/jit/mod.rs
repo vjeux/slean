@@ -317,10 +317,23 @@ fn hot_batch(
     if names.is_empty() {
         return Ok(Some((0, 0)));
     }
-    let compiled = Jit::new(env.clone(), env.clone()).and_then(|mut jit| {
-        jit.inline_rc = rc_inline_for(size);
-        let compiled = jit.compile_unregistered(&names)?;
-        Ok((jit, compiled))
+    // A panic in the compiler (a relocation cranelift-jit cannot apply, say) declines the batch:
+    // the interpreter keeps running its functions (spec 015 FR11), instead of the process aborting.
+    let compiled = slean_panic::catching(|| {
+        Jit::new(env.clone(), env.clone()).and_then(|mut jit| {
+            jit.inline_rc = rc_inline_for(size);
+            let compiled = jit.compile_unregistered(&names)?;
+            Ok((jit, compiled))
+        })
+    })
+    .unwrap_or_else(|p| {
+        Err(format!(
+            "the compiler panicked: {}",
+            p.downcast_ref::<String>()
+                .cloned()
+                .or_else(|| p.downcast_ref::<&str>().map(|s| s.to_string()))
+                .unwrap_or_else(|| "panic".into())
+        ))
     });
     let (jit, compiled) = match compiled {
         Ok(x) => x,
@@ -777,6 +790,7 @@ fn build_rc_helpers() -> Result<RcHelpers, String> {
         b.ins().return_(&[]);
         b.seal_all_blocks();
         b.finalize(module.target_config());
+        far_references(&mut ctx.func);
         module
             .define_function(slow, &mut ctx)
             .map_err(|e| format!("dec_slow: {e:?}"))?;
@@ -809,6 +823,7 @@ fn build_rc_helpers() -> Result<RcHelpers, String> {
         b.ins().return_(&[]);
         b.seal_all_blocks();
         b.finalize(module.target_config());
+        far_references(&mut ctx.func);
         module
             .define_function(id, &mut ctx)
             .map_err(|e| format!("{name}: {e:?}"))?;
@@ -1154,6 +1169,9 @@ impl Jit {
             r?;
             b.seal_all_blocks();
             b.finalize(target);
+        }
+        if !self.is_aot() {
+            far_references(&mut ctx.func);
         }
         self.m()
             .define_function(func, &mut ctx)
@@ -2534,4 +2552,91 @@ fn refused_symbol(name: &str) -> bool {
     let r = !abi::lookup_symbol(name).is_null() && abi::lookup_native(name).is_null();
     c.write().unwrap().insert(name.to_string(), r);
     r
+}
+
+/// spec 015 FR11: makes every function and data reference of `func`, code compiled just in time,
+/// absolute (Cranelift's far references: a 64-bit address loaded, then called or used), as code
+/// placed anywhere in the process must reach them. A near reference is a 32-bit offset from the
+/// code, which cranelift-jit's code and data memory, taken where the system gives it, can be out
+/// of: in processes of several gigabytes, a data or function-address relocation overflowed and
+/// cranelift-jit panicked while finalizing the batch (`compiled_blob.rs`, X86PCRel4), killing
+/// the process (Dec 14).
+fn far_references(func: &mut ir::Function) {
+    for f in func.dfg.ext_funcs.values_mut() {
+        f.colocated = false;
+    }
+    for gv in func.global_values.values_mut() {
+        if let ir::GlobalValueData::Symbol { colocated, .. } = gv {
+            *colocated = false;
+        }
+    }
+}
+
+#[cfg(test)]
+mod far_reference_tests {
+    use cranelift_codegen::binemit::Reloc;
+    use cranelift_codegen::ir::{self, AbiParam, InstBuilder, UserExternalName, types};
+
+    /// A function calling, taking the address of, and loading the address of data at, external
+    /// symbols declared near (`colocated`), as cranelift-module declares a module's own; then
+    /// [`super::far_references`] when `far`. The relocations of its machine code for this host
+    /// in just-in-time settings.
+    fn relocs(far: bool) -> Vec<Reloc> {
+        let isa = super::host_isa(false).unwrap();
+        let mut func = ir::Function::new();
+        func.signature.returns.push(AbiParam::new(types::I64));
+        let mut sig = ir::Signature::new(isa.default_call_conv());
+        sig.returns.push(AbiParam::new(types::I64));
+        let sig = func.import_signature(sig);
+        let f = func.declare_imported_user_function(UserExternalName::new(0, 1));
+        let f = func.import_function(ir::ExtFuncData {
+            name: ir::ExternalName::user(f),
+            signature: sig,
+            colocated: true,
+            patchable: false,
+        });
+        let d = func.declare_imported_user_function(UserExternalName::new(1, 2));
+        let d = func.create_global_value(ir::GlobalValueData::Symbol {
+            name: ir::ExternalName::user(d),
+            offset: ir::immediates::Imm64::new(0),
+            colocated: true,
+            tls: false,
+        });
+        let mut fctx = cranelift_frontend::FunctionBuilderContext::new();
+        let mut b = cranelift_frontend::FunctionBuilder::new(&mut func, &mut fctx);
+        let entry = b.create_block();
+        b.switch_to_block(entry);
+        let c = b.ins().call(f, &[]);
+        let r = b.inst_results(c)[0];
+        let fa = b.ins().func_addr(types::I64, f);
+        let da = b.ins().symbol_value(types::I64, d);
+        let r = b.ins().iadd(r, fa);
+        let r = b.ins().iadd(r, da);
+        b.ins().return_(&[r]);
+        b.seal_all_blocks();
+        b.finalize(isa.frontend_config());
+        if far {
+            super::far_references(&mut func);
+        }
+        let mut ctx = cranelift_codegen::Context::for_function(func);
+        let code = ctx
+            .compile(&*isa, &mut Default::default())
+            .map_err(|e| format!("{e:?}"))
+            .unwrap();
+        code.buffer.relocs().iter().map(|r| r.kind).collect()
+    }
+
+    /// spec 015 FR11: code compiled just in time reaches the functions and data it names through
+    /// 64-bit absolute relocations only: none limited to a 32-bit offset from the code, which
+    /// cranelift-jit cannot apply when its memory lands more than 2 GiB from the target (a
+    /// several-gigabyte process aborted while finalizing a batch, Dec 14). Declared near, the
+    /// same code takes 32-bit relative relocations.
+    #[test]
+    fn jit_code_reaches_functions_and_data_absolutely() {
+        let far = relocs(true);
+        assert!(!far.is_empty(), "the function names external symbols");
+        assert!(far.iter().all(|k| matches!(k, Reloc::Abs8)), "{far:?}");
+        let near = relocs(false);
+        assert!(near.iter().any(|k| !matches!(k, Reloc::Abs8)), "{near:?}");
+    }
 }
