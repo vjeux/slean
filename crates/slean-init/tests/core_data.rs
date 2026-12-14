@@ -884,3 +884,37 @@ fn arrays_match_lean() {
          47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59]"
     );
 }
+
+/// spec 002 FR29: `Name.reprPrec` (backquoted names, `mkStr`/`mkNum` applications once a
+/// numeric component is involved, parentheses at application precedence), `Lean.versionString`
+/// and `Lean.githash` give Lean v4.36.0's results.
+#[test]
+fn name_repr_and_version_match_lean() {
+    let r = |n: Name, prec: usize| render(d::name_repr_prec(n, &Nat::small(prec)));
+    let n1 = Name::str(num(name(&["x"]), 1), s("y"));
+    assert_eq!(r(name(&["a", "b c"]), 0), "`a.«b c»");
+    assert_eq!(
+        r(n1.clone(), 0),
+        "Lean.Name.mkStr (Lean.Name.mkNum `x 1) \"y\""
+    );
+    assert_eq!(
+        r(n1, 1024),
+        "(Lean.Name.mkStr (Lean.Name.mkNum `x 1) \"y\")"
+    );
+    assert_eq!(
+        r(num(Name::anonymous(), 3), 1024),
+        "(Lean.Name.mkNum Lean.Name.anonymous 3)"
+    );
+    assert_eq!(r(Name::anonymous(), 0), "Lean.Name.anonymous");
+    assert_eq!(
+        r(Name::str(num(num(name(&["a"]), 1), 2), s("q\"")), 0),
+        "Lean.Name.mkStr (Lean.Name.mkNum (Lean.Name.mkNum `a 1) 2) \"q\\\"\""
+    );
+    if slean_version::LEAN_MINOR == 36 {
+        assert_eq!(d::version_string().as_str(), "4.36.0");
+        assert_eq!(
+            d::githash().as_str(),
+            "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9"
+        );
+    }
+}
