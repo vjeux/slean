@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 91327ba0c6370775
+//! ports.txt fingerprint: ddd7e75dcace99c5
 
 lean_obj::export! {
     module init_control_basic = "Init.Control.Basic";
@@ -7785,9 +7785,6 @@ lean_obj::export! {
         l_Std_HashMap_forIn(O, O, O, O, O, O, O, O, O, O) -> O; // Std.HashMap.forIn def (Erased, Erased, @& Object, @& Object, Erased, Object, Erased, TObject, TObject, Object) : TObject
         l_Std_HashMap_forIn___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Std.HashMap.forIn (boxed)
         l_Std_HashMap_forIn___redArg(O, O, O, O) -> O; // Std.HashMap.forIn._redArg def (Object, TObject, TObject, Object) : TObject
-        l_Std_HashMap_forM(O, O, O, O, O, O, O, O) -> O; // Std.HashMap.forM def (Erased, Erased, @& Object, @& Object, Erased, Object, TObject, Object) : TObject
-        l_Std_HashMap_forM___boxed(O, O, O, O, O, O, O, O) -> O; // Std.HashMap.forM (boxed)
-        l_Std_HashMap_forM___redArg(O, O, O) -> O; // Std.HashMap.forM._redArg def (Object, TObject, Object) : TObject
         l_Std_HashMap_get(O, O, O, O, O, O, O) -> O; // Std.HashMap.get def (Erased, Erased, Object, Object, @& Object, TObject, Erased) : TObject
         l_Std_HashMap_getD(O, O, O, O, O, O, O) -> O; // Std.HashMap.getD def (Erased, Erased, Object, Object, @& Object, TObject, @& TObject) : TObject
         l_Std_HashMap_getD___boxed(O, O, O, O, O, O, O) -> O; // Std.HashMap.getD (boxed)
@@ -7942,6 +7939,11 @@ lean_obj::export! {
     port "Std.HashMap.ofList" = crate::core_data::lean_std::data::hash_map::basic::hash_map_of_list {
         fn l_Std_HashMap_ofList(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: lean_types::List<lean_types::Prod<lean_obj::Obj, lean_obj::Obj>>) -> lean_types::lean_std::data::hash_map::basic::HashMap<lean_obj::Obj, lean_obj::Obj>;
         red_arg l_Std_HashMap_ofList___redArg(x2, x3, x4);
+    }
+    port "Std.HashMap.forM" = crate::core_data::lean_std::data::hash_map::basic::hash_map_for_m {
+        fn l_Std_HashMap_forM(x0: _ O, x1: _ O, x2: &lean_types::init::prelude::BEq<lean_obj::Obj>, x3: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: _ O, x5: lean_types::init::prelude::Monad<lean_obj::Obj>, x6: lean_obj::Obj, x7: lean_types::lean_std::data::hash_map::basic::HashMap<lean_obj::Obj, lean_obj::Obj>) -> lean_obj::Obj;
+        boxed l_Std_HashMap_forM___boxed;
+        red_arg l_Std_HashMap_forM___redArg(x5, x6, x7);
     }
     port "Array.groupByKey" = crate::core_data::lean_std::data::hash_map::basic::array_group_by_key {
         fn l_Array_groupByKey(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: lean_obj::Obj, x5: lean_obj::LArray<lean_obj::Obj>) -> lean_types::lean_std::data::hash_map::basic::HashMap<lean_obj::Obj, lean_obj::LArray<lean_obj::Obj>>;
