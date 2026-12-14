@@ -423,16 +423,29 @@ fn add_eq_go(
         lhs_node.root().clone(),
         lr.with_next(rhs_root.next().clone()),
     )?;
+    let heq_proofs = is_heq || rhs_root.heq_proofs() || lhs_root.heq_proofs();
+    // v4.37 (#15871): `rhsRoot` is retrieved again, since it may be a parent of `lhsRoot.self` whose
+    // `congr` field `reinsertParents` updated; the merge below uses the retrieved node.
+    let rhs_root_now = slean_version::if_else_ge_4_37!({
+        get_enode(g, rhs_root.self_())?
+    } else {
+        rhs_root.clone()
+    });
+    let rhs_root = &rhs_root_now;
     let new_rhs = rhs_root
         .clone()
         .with_next(lhs_root.next().clone())
         .with_size(rhs_root.size().add(lhs_root.size()))
         .with_has_lambdas(rhs_root.has_lambdas() || lhs_root.has_lambdas())
-        .with_heq_proofs(is_heq || rhs_root.heq_proofs() || lhs_root.heq_proofs());
+        .with_heq_proofs(heq_proofs);
     set_enode(g, rhs_node.root().clone(), new_rhs)?;
     propagate_beta(g, &lams1, &fns1)?;
     propagate_beta(g, &lams2, &fns2)?;
-    let to_propagate_solvers = solvers_merge_terms(g, &rhs_root, &lhs_root)?;
+    let to_propagate_solvers = slean_version::if_else_ge_4_37!({
+        crate::solvers_v437::merge_terms(g, rhs_root, lhs_root, heq_proofs)?
+    } else {
+        solvers_merge_terms(g, rhs_root, lhs_root)?
+    });
     reset_parents_of(g, lhs_root.self_())?;
     copy_parents_to(g, &parents, rhs_node.root())?;
     if !is_inconsistent(g)? {
@@ -457,12 +470,7 @@ fn add_eq_go(
 /// `addEqStep lhs rhs proof isHEq` (private): the classes of `lhs` and `rhs` merged (the smaller
 /// into the larger, interpreted values and constructors kept as roots), with the conflicts it
 /// reveals (`True = False`, distinct values, constructors).
-#[allow(unreachable_code)]
 pub fn add_eq_step(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr, is_heq: bool) -> Res<()> {
-    // spec 036 FR4: v4.37 changed this function (port-drift); its compiled original runs there.
-    slean_version::if_ge_4_37! {
-        return crate::v437::add_eq_step(g, lhs, rhs, proof, is_heq);
-    }
     let lhs_node = get_enode(g, &lhs)?;
     let rhs_node = get_enode(g, &rhs)?;
     if lhs_node.root().ptr_eq(rhs_node.root()) {
@@ -591,14 +599,29 @@ fn pop_new_fact(g: &mut GoalM<'_>) -> Option<lean_types::lean::meta::tactic::gri
 }
 }
 
+slean_version::if_ge_4_37! {
+    /// v4.37's `ToProcessElement.internalizeRhsAddEq lhs rhs proof gen` (`processToDoImpl`):
+    /// `internalize rhs gen`, then `addEqStep lhs rhs proof false`. `false` for another element.
+    fn process_internalize_rhs_add_eq(g: &mut GoalM<'_>, el: &ToProcessElement) -> Res<bool> {
+        let ToProcessElementView::InternalizeRhsAddEq {
+            lhs,
+            rhs,
+            proof,
+            generation,
+        } = el.view()
+        else {
+            return Ok(false);
+        };
+        let (l, r, p, gen_) = (lhs.clone(), rhs.clone(), proof.clone(), generation.clone());
+        crate::internalize::internalize_impl(g, r.clone(), gen_, LOption::none())?;
+        add_eq_step(g, l, r, p, false)?;
+        Ok(true)
+    }
+}
+
 /// `processToDoImpl` (`lean_grind_process_to_do`): the queue drained until empty or
 /// inconsistent.
-#[allow(unreachable_code)]
 pub fn process_to_do(g: &mut GoalM<'_>) -> Res<()> {
-    // spec 036 FR4: v4.37 changed this function (port-drift); its compiled original runs there.
-    slean_version::if_ge_4_37! {
-        return crate::v437::process_to_do(g);
-    }
     loop {
         if is_inconsistent(g)? {
             reset_to_process(g);
@@ -648,7 +671,15 @@ pub fn process_to_do(g: &mut GoalM<'_>) -> Res<()> {
                         let (id, l, r) = (solver_id.clone(), lhs.clone(), rhs.clone());
                         solvers_new_diseq(g, &id, l, r)?;
                     }
-                    _ => return Ok(()),
+                    _ => {
+                        slean_version::if_else_ge_4_37!({
+                            if !process_internalize_rhs_add_eq(g, &next)? {
+                                return Ok(());
+                            }
+                        } else {
+                            return Ok(());
+                        });
+                    }
                 }
             }
         } else {
@@ -1110,7 +1141,12 @@ pub fn propagate_unit_const_funs(
         let val = crate::simp::preprocess_light(g, dv)?;
         let lhs = slean_leanobj::instantiate::instantiate1(&b1, &val);
         let rhs = slean_leanobj::instantiate::instantiate1(&b2, &val);
-        let h = crate::proof::mk_eq_proof(g, l1[0].clone(), l2[0].clone())?;
+        // v4.37: the proof relates the two lambdas used (v4.36 used each list's first).
+        let h = slean_version::if_else_ge_4_37!({
+            crate::proof::mk_eq_proof(g, lam1.clone(), lam2.clone())?
+        } else {
+            crate::proof::mk_eq_proof(g, l1[0].clone(), l2[0].clone())?
+        });
         let cf = slean_meta::app_builder::exports::mk_congr_fun(meta(g), h, val)?;
         let eq = mk_eq(meta(g), lhs, rhs)?;
         let p = crate::meta_calls::mk_expected_prop_hint(cf, eq);

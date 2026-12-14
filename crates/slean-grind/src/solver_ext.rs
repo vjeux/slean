@@ -90,7 +90,12 @@ pub(crate) fn with_solver_terms_of(
 }
 
 /// `pushSolverDiseqOf id lhs rhs` (private): the solver's disequality queued.
+#[allow(unreachable_code)]
 pub fn push_solver_diseq_of(g: &mut GoalM<'_>, id: &Nat, lhs: &Expr, rhs: &Expr) -> Res<()> {
+    // spec 036 FR4: v4.37 reworked this function (solvers_v437).
+    slean_version::if_ge_4_37! {
+        return crate::solvers_v437::push_solver_diseq_of(g, id, lhs, rhs);
+    }
     let id2 = id.clone();
     with_solver_terms_of(g, id, lhs, rhs, move |g, l, r| {
         slean_version::if_else_ge_4_36!({
@@ -174,9 +179,9 @@ pub fn solver_extension_mark_term(
     ext: &SolverExtension<lean_obj::Obj>,
     e: Expr,
 ) -> Res<()> {
-    // spec 036 FR4: v4.37 changed this function (port-drift); its compiled original runs there.
+    // spec 036 FR4: v4.37 reworked this function (solvers_v437).
     slean_version::if_ge_4_37! {
-        return crate::v437::solver_extension_mark_term(g, ext.clone(), e);
+        return crate::solvers_v437::mark_term(g, ext, e);
     }
     let root = get_root_enode(g, &e)?;
     let id = ext.id().clone();

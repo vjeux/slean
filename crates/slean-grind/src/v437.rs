@@ -25,12 +25,7 @@ lean_obj::import! {
     fn order_add_edge_c(m: &mut OrderM<'_>, u0: Nat, v1: Nat, k2: Weight, h3: Expr) -> R<Obj> = "l_Lean_Meta_Grind_Order_addEdge"(u0, v1, k2, h3, m..11);
     fn linear_propagate_ineq_c(m: &mut GoalM<'_>, e0: Expr, eq_true1: bool) -> R<Obj> = "l_Lean_Meta_Grind_Arith_Linear_propagateIneq"(e0, eq_true1, m..10);
     fn push_eq_heq_c(m: &mut GoalM<'_>, lhs0: Expr, rhs1: Expr, proof2: Expr) -> R<Obj> = "l_Lean_Meta_Grind_pushEqHEq"(lhs0, rhs1, proof2, m..10);
-    fn solver_extension_mark_term_c(m: &mut GoalM<'_>, ext1: SolverExtension<Obj>, e2: Expr) -> R<Obj> = "l_Lean_Meta_Grind_SolverExtension_markTerm"(_, ext1, e2, m..10);
-    fn process_to_do_c(m: &mut GoalM<'_>) -> R<Obj> = "lean_grind_process_to_do"(m..10 owned(0, 1, 2, 3, 4, 5, 6, 7, 8, 9));
     fn internalize_impl_c(m: &mut GoalM<'_>, e0: Expr, generation1: Nat, parent2: LOption<Expr>) -> R<Obj> = "lean_grind_internalize"(e0, generation1, parent2, m..10);
-    fn solvers_internalize_c(m: &mut GoalM<'_>, e0: Expr, parent1: LOption<Expr>) -> R<Obj> = "l_Lean_Meta_Grind_Solvers_internalize"(e0, parent1, m..10);
-    fn solvers_check_q_c(m: &mut GoalM<'_>) -> R<LOption<LArray<Nat>>> = "l_Lean_Meta_Grind_Solvers_check_x3f"(m..10);
-    fn solvers_propagate_diseqs_c(m: &mut GoalM<'_>, lhs0: Expr, rhs1: Expr) -> R<Obj> = "l_Lean_Meta_Grind_Solvers_propagateDiseqs"(lhs0, rhs1, m..10);
     fn solvers_mk_action_core_c() -> core::result::Result<Obj, lean_types::init::system::io_error::Error> = "l_Lean_Meta_Grind_Solvers_mkActionCore";
     fn is_interpreted_c(m: &mut MetaM<'_>, e0: Expr) -> R<bool> = "l_Lean_Meta_Grind_isInterpreted"(e0, m..4);
     fn preprocess_hypothesis_c(m: &mut GoalM<'_>, e0: Expr) -> R<SimpResult> = "l_Lean_Meta_Grind_preprocessHypothesis"(e0, m..10);
@@ -68,35 +63,15 @@ pub fn push_eq_heq(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr) -> Res<
     push_eq_heq_c(g, lhs, rhs, proof).map(drop)
 }
 
-/// `SolverExtension.markTerm ext e`.
-pub fn solver_extension_mark_term(g: &mut GoalM<'_>, ext: SolverExtension<Obj>, e: Expr) -> Res<()> {
-    solver_extension_mark_term_c(g, ext, e).map(drop)
-}
 
-/// `processToDo`.
-pub fn process_to_do(g: &mut GoalM<'_>) -> Res<()> {
-    process_to_do_c(g).map(drop)
-}
 
 /// `internalizeImpl e generation parent?`.
 pub fn internalize_impl(g: &mut GoalM<'_>, e: Expr, generation: Nat, parent: LOption<Expr>) -> Res<()> {
     internalize_impl_c(g, e, generation, parent).map(drop)
 }
 
-/// `Solvers.internalize e parent?`.
-pub fn solvers_internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) -> Res<()> {
-    solvers_internalize_c(g, e, parent).map(drop)
-}
 
-/// `Solvers.check?`.
-pub fn solvers_check_q(g: &mut GoalM<'_>) -> Res<LOption<LArray<Nat>>> {
-    solvers_check_q_c(g)
-}
 
-/// `Solvers.propagateDiseqs lhs rhs`.
-pub fn solvers_propagate_diseqs(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr) -> Res<()> {
-    solvers_propagate_diseqs_c(g, lhs, rhs).map(drop)
-}
 
 /// `Solvers.mkActionCore`.
 pub fn solvers_mk_action_core() -> core::result::Result<Obj, lean_types::init::system::io_error::Error> {
@@ -157,10 +132,5 @@ pub fn mk_grind_attr(
 }
 
 lean_obj::import! {
-    fn add_eq_step_c(m: &mut GoalM<'_>, lhs0: Expr, rhs1: Expr, proof2: Expr, is_heq3: bool) -> R<Obj> = "l___private_Lean_Meta_Tactic_Grind_Core_0__Lean_Meta_Grind_addEqStep"(lhs0, rhs1, proof2, is_heq3, m..10);
 }
 
-/// `addEqStep lhs rhs proof isHEq` (private).
-pub fn add_eq_step(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr, is_heq: bool) -> Res<()> {
-    add_eq_step_c(g, lhs, rhs, proof, is_heq).map(drop)
-}
