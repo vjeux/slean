@@ -327,11 +327,23 @@ pub fn lookup_symbol(name: &str) -> *mut c_void {
     if let Some(&p) = registered_symbols().read().unwrap().get(name) {
         return p as *mut c_void;
     }
+    dynamic_symbol(name)
+}
+
+/// The dynamic linker's process-wide definition of `name` (`dlsym(RTLD_DEFAULT)`), null when none.
+fn dynamic_symbol(name: &str) -> *mut c_void {
     let Ok(c) = CString::new(name) else {
         return std::ptr::null_mut();
     };
     // SAFETY: dlsym with a valid C string.
     unsafe { dlsym(RTLD_DEFAULT, c.as_ptr()) }
+}
+
+/// spec 015 FR18: whether a library loaded now can bind `name`: the dynamic linker's definition
+/// (`dlsym(RTLD_DEFAULT)`), whatever [`lookup_symbol`] answers from the functions slean-ir
+/// compiled and registered in this process, which are in no symbol table a library sees.
+pub fn bindable(name: &str) -> bool {
+    !dynamic_symbol(name).is_null()
 }
 
 /// Opens the shared library `path` globally (`RTLD_NOW | RTLD_GLOBAL`), noted among the objects
@@ -1338,6 +1350,16 @@ mod native_tests {
             super::lookup_native("slean_fr14_registered_probe") as usize,
             0x1000
         );
+    }
+
+    /// spec 015 FR18: a function slean-ir compiled and registered is no definition a loaded library
+    /// can bind (the plugin shim must provide it), while the process's own symbols are.
+    #[test]
+    fn registered_symbols_are_not_bindable() {
+        super::register_symbol("slean_fr18_registered_probe", 0x1000);
+        assert!(!super::lookup_symbol("slean_fr18_registered_probe").is_null());
+        assert!(!super::bindable("slean_fr18_registered_probe"));
+        assert!(super::bindable("malloc"));
     }
 }
 

@@ -2097,7 +2097,9 @@ pub fn note_import(olean: &Path) {
 fn load_library(lib: &Path) -> Result<(), String> {
     let key = crate::jit::seal::key()?;
     if let Some(cache) = crate::jit::shim::cache_dir() {
-        let has = |s: &str| !crate::abi::lookup_symbol(s).is_null();
+        // What the library can bind: not the functions the JIT compiled and registered here, which
+        // no symbol table holds (the shim compiles them again for it).
+        let has = |s: &str| crate::abi::bindable(s);
         let search = crate::jit::shim::library_search_path();
         crate::jit::shim::load_library_shim(lib, &search, &cache, &has, &key)?;
     }

@@ -317,7 +317,8 @@ pub fn compile_objects(
 }
 
 /// The search path for the toolchain's IR: `$LEAN_PATH`, then the `lib/lean` of the toolchain
-/// this binary runs from (`<toolchain>/bin/lean`).
+/// this binary runs from (`<toolchain>/bin/lean`), and when that holds a core store rather than
+/// `.ir` files (a release, spec 035 FR8), the store's IR written out ([`store_ir_dir`]).
 fn search_path() -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> = std::env::var_os("LEAN_PATH")
         .map(|p| std::env::split_paths(&p).collect())
@@ -325,9 +326,68 @@ fn search_path() -> Vec<PathBuf> {
     if let Ok(exe) = std::env::current_exe()
         && let Some(root) = exe.parent().and_then(Path::parent)
     {
-        out.push(root.join("lib").join("lean"));
+        let lib = root.join("lib").join("lean");
+        if let Some(ir) = store_ir_dir(&lib) {
+            out.push(ir);
+        }
+        out.push(lib);
     }
     out
+}
+
+/// spec 015 FR18: the IR of a toolchain whose `lib/lean` holds its modules as a core store
+/// (`.store.slean`, spec 035 FR8: a release carries no `.ir` files), written once into
+/// slean-config's cache `ir/<store id>` (every module's `.ir.sig` and `.ir`, moved into place
+/// whole) for the shims to compile from. `None` when `lib_lean` has no store, still has its `.ir`
+/// files (`Init.ir`), or the IR cannot be written.
+pub fn store_ir_dir(lib_lean: &Path) -> Option<PathBuf> {
+    store_ir_dir_in(lib_lean, &slean_config::cache_dir("ir")?)
+}
+
+/// [`store_ir_dir`] with the IR cache at `cache`.
+fn store_ir_dir_in(lib_lean: &Path, cache: &Path) -> Option<PathBuf> {
+    const COMPLETE: &str = ".slean-ir-complete";
+    let store = lib_lean.join(slean_db::native::STORE_FILE);
+    if !store.is_file() || lib_lean.join("Init.ir").is_file() {
+        return None;
+    }
+    let id = slean_db::values::store_id_of_path(&store).ok()??;
+    let hex: String = id.iter().map(|b| format!("{b:02x}")).collect();
+    let dir = cache.join(hex);
+    if dir.join(COMPLETE).is_file() {
+        return Some(dir);
+    }
+    let tmp = dir.with_extension(format!("tmp.{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp);
+    let written = (|| -> Result<(), String> {
+        let reader =
+            slean_db::values::StoreReader::open(&store, |_| None).map_err(|e| e.to_string())?;
+        for name in reader.names() {
+            let Some(files) = reader.module_files(&name).map_err(|e| e.to_string())? else {
+                continue;
+            };
+            let rel: PathBuf = name.split('.').collect();
+            for (suffix, bytes) in files {
+                if !slean_db::values::IR_SUFFIXES.contains(&suffix) {
+                    continue;
+                }
+                let mut path = tmp.join(&rel).into_os_string();
+                path.push(suffix);
+                let path = PathBuf::from(path);
+                if let Some(parent) = path.parent() {
+                    std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+                }
+                std::fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+            }
+        }
+        std::fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
+        std::fs::write(tmp.join(COMPLETE), b"").map_err(|e| e.to_string())
+    })();
+    // Whole or not at all: another process may have put its copy in place first.
+    if written.is_err() || std::fs::rename(&tmp, &dir).is_err() {
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+    dir.join(COMPLETE).is_file().then_some(dir)
 }
 
 /// Where shims are cached: slean-config's cache `plugin-shims` (spec 007 FR1).
@@ -448,7 +508,9 @@ pub fn library_search_path() -> Vec<PathBuf> {
 /// [`note_library_shim`] for this process, with the plugin shims' cache and search path.
 pub fn note_shim_for_library(lib: &Path, key: &crate::jit::seal::Key) -> Result<(), String> {
     let cache = cache_dir().ok_or("no cache directory for shims")?;
-    let has = |s: &str| !crate::abi::lookup_symbol(s).is_null();
+    // What the library can bind: not the functions the JIT compiled and registered here, which
+    // no symbol table holds (the shim compiles them again for it).
+    let has = |s: &str| crate::abi::bindable(s);
     note_library_shim(lib, &search_path(), &cache, &has, key).map(|_| ())
 }
 
@@ -505,7 +567,9 @@ pub fn prepare(plugin: &Path) -> Result<Option<PathBuf>, String> {
     // The runtime functions slean-ir calls, bound to this process's (the frontend's `Dynlib.load`
     // may run before anything else of slean-ir).
     crate::abi::load_process()?;
-    let has = |s: &str| !crate::abi::lookup_symbol(s).is_null();
+    // What the library can bind: not the functions the JIT compiled and registered here, which
+    // no symbol table holds (the shim compiles them again for it).
+    let has = |s: &str| crate::abi::bindable(s);
     let cache = cache_dir().ok_or("no cache directory for plugin shims")?;
     // spec 003 FR14: every library loaded from the cache is sealed under this user's key.
     let key = crate::jit::seal::key()?;
@@ -532,6 +596,36 @@ pub fn prepare(plugin: &Path) -> Result<Option<PathBuf>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 015 FR18: a toolchain whose `lib/lean` holds a core store and no `.ir` files (a
+    /// release, spec 035 FR8) has its modules' IR written once into the cache, byte for byte the
+    /// files the store was made from; a `lib/lean` with its `.ir` files needs none.
+    #[test]
+    fn a_core_stores_ir_is_written_out_for_the_shims() {
+        let Ok(sysroot) = crate::abi::toolchain_dir() else {
+            return;
+        };
+        let stock = sysroot.join("lib").join("lean");
+        let d = std::env::temp_dir().join(format!("slean-store-ir-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let lib = d.join("lib");
+        std::fs::create_dir_all(&lib).unwrap();
+        let search = slean_olean::closure::SearchPath::new(vec![stock.clone()]);
+        let roots = [slean_olean::closure::mod_name("Init.Prelude")];
+        let closure = slean_olean::closure::open_closure(&search, &roots).unwrap();
+        let enc = slean_db::values::encode(&closure).unwrap();
+        let packed = slean_db::values::to_file(enc).unwrap();
+        std::fs::write(lib.join(slean_db::native::STORE_FILE), packed).unwrap();
+        let cache = d.join("cache");
+        let ir = store_ir_dir_in(&lib, &cache).expect("the store's IR");
+        assert_eq!(
+            std::fs::read(ir.join("Init").join("Prelude.ir")).unwrap(),
+            std::fs::read(stock.join("Init").join("Prelude.ir")).unwrap()
+        );
+        assert_eq!(store_ir_dir_in(&lib, &cache), Some(ir));
+        assert_eq!(store_ir_dir_in(&stock, &cache), None);
+        let _ = std::fs::remove_dir_all(&d);
+    }
 
     /// spec 015 FR18: a plugin's imported modules are read from the initializers it calls.
     #[test]
