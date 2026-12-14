@@ -1,10 +1,11 @@
-//! On-demand verified fetcher for upstream Lean 4 `Init` + `Std` `.lean` sources (spec 036 FR7).
+//! On-demand verified fetcher for upstream Lean 4 `.lean` sources (`Init`, `Std`, `Lean`, `lake`)
+//! (spec 036 FR7).
 //!
 //! Downloads the pinned GitHub source tarball for any supported [`LeanMinor`] via
 //! [`slean_cdn::curl`], verifies its SHA-256 against [`LeanMinor::source_tarball`] before
-//! extracting, and unpacks only `LICENSE`, `src/Init.lean`, `src/Init/**`, `src/Std.lean`, and
-//! `src/Std/**` into `~/.cache/slean/lean-src/<version>/` — with zero `elan` and zero stock
-//! `lean` binary. Once verified on disk, subsequent calls stay completely offline.
+//! extracting, and unpacks only `LICENSE`, `src/Init*`, `src/Std*`, `src/Lean*`, and `src/lake/**`
+//! into `~/.cache/slean/lean-src/<version>/` — with zero `elan` and zero stock `lean` binary.
+//! Once verified on disk, subsequent calls stay completely offline.
 
 use crate::util::Args;
 use sha2::{Digest, Sha256};
@@ -14,10 +15,10 @@ use std::path::{Component, Path, PathBuf};
 use std::process::{Command, Stdio};
 
 pub const USAGE: &str = "  lean-src [--lean-version V] [--cache-dir DIR] [--refresh]
-      Ensure upstream Lean's verified Init/Std .lean sources (plus LICENSE) are extracted in
-      DIR/<version>/ (default ~/.cache/slean/lean-src/<version>/) with zero elan and zero stock
-      lean binary. Reuses a verified cache offline without touching the network unless --refresh
-      is passed, and prints the verified directory path to stdout.
+      Ensure upstream Lean's verified Init/Std/Lean/lake .lean sources (plus LICENSE) are
+      extracted in DIR/<version>/ (default ~/.cache/slean/lean-src/<version>/) with zero elan and
+      zero stock lean binary. Reuses a verified cache offline without touching the network unless
+      --refresh is passed, and prints the verified directory path to stdout.
 ";
 
 /// Marker file inside `<cache>/<version>/` recording the verified tarball SHA-256.
@@ -29,9 +30,11 @@ pub fn default_cache_root() -> Result<PathBuf, String> {
     Ok(PathBuf::from(home).join(".cache/slean/lean-src"))
 }
 
-/// Ensure `minor`'s verified `Init`/`Std` source tree exists under [`default_cache_root`],
-/// returning `<cache>/<version>` (which contains `LICENSE`, `src/Init.lean`, `src/Init/`,
-/// `src/Std.lean`, `src/Std/`). Never hits the network when a verified copy is already cached.
+/// Ensure `minor`'s verified `Init`/`Std`/`Lean`/`lake` source tree exists under
+/// [`default_cache_root`], returning `<cache>/<version>` (which contains `LICENSE`,
+/// `src/Init.lean`, `src/Init/`, `src/Std.lean`, `src/Std/`, `src/Lean.lean`, `src/Lean/`,
+/// `src/lake/Lake.lean`, `src/lake/Lake/`). Never hits the network when a verified copy is
+/// already cached.
 #[allow(dead_code)]
 pub fn ensure(minor: LeanMinor) -> Result<PathBuf, String> {
     ensure_in(minor, &default_cache_root()?, false)
@@ -93,7 +96,7 @@ fn ensure_from(
     if !is_verified(&staging, pin.sha256) {
         let _ = std::fs::remove_dir_all(&staging);
         return Err(format!(
-            "lean-src ({}): extracted tree missing LICENSE, src/Init.lean, or src/Std.lean",
+            "lean-src ({}): extracted tree missing LICENSE, src/Init.lean, src/Std.lean, src/Lean.lean, or src/lake/Lake.lean",
             pin.version
         ));
     }
@@ -130,9 +133,12 @@ pub fn is_verified(dir: &Path, expected_sha256: &str) -> bool {
         && dir.join("LICENSE").is_file()
         && dir.join("src/Init.lean").is_file()
         && dir.join("src/Std.lean").is_file()
+        && dir.join("src/Lean.lean").is_file()
+        && dir.join("src/lake/Lake.lean").is_file()
 }
 
-/// Whether a relative path inside the Lean repository should be extracted for Init/Std builds.
+/// Whether a relative path inside the Lean repository should be extracted for zero-elan builds
+/// (`LICENSE`, `src/Init*`, `src/Std*`, `src/Lean*`, and `src/lake/**`).
 fn wanted_rel(rel: &Path) -> bool {
     let s = rel.to_string_lossy();
     s == "LICENSE"
@@ -142,6 +148,9 @@ fn wanted_rel(rel: &Path) -> bool {
         || s == "src/Std.lean"
         || s == "src/Std"
         || s.starts_with("src/Std/")
+        || s.starts_with("src/Lean")
+        || s == "src/lake"
+        || s.starts_with("src/lake/")
 }
 
 /// Validate a tar entry path under expected top-level prefix `lean4-<version>/`, returning the
@@ -326,7 +335,8 @@ mod tests {
     }
 
     /// spec 036 FR7: fetches a pinned archive via `slean_cdn::curl`, verifies SHA-256, extracts
-    /// only `LICENSE`, `src/Init*`, and `src/Std*`, and stays completely offline on cache hit.
+    /// only `LICENSE`, `src/Init*`, `src/Std*`, `src/Lean*`, and `src/lake/**`, and stays
+    /// completely offline on cache hit.
     #[test]
     fn verified_cache_stays_offline() {
         let base = fresh_tmp("offline");
@@ -360,9 +370,29 @@ mod tests {
                     b"def stdOk := 1\n",
                 ),
                 (
-                    "lean4-4.36.0/src/Lean/IgnoreMe.lean",
+                    "lean4-4.36.0/src/Lean.lean",
                     tar::EntryType::Regular,
-                    b"should not be extracted\n",
+                    b"import Lean.CoreM\n",
+                ),
+                (
+                    "lean4-4.36.0/src/Lean/CoreM.lean",
+                    tar::EntryType::Regular,
+                    b"def coreOk := 1\n",
+                ),
+                (
+                    "lean4-4.36.0/src/lake/Lake.lean",
+                    tar::EntryType::Regular,
+                    b"import Lake.DSL\n",
+                ),
+                (
+                    "lean4-4.36.0/src/lake/Lake/DSL.lean",
+                    tar::EntryType::Regular,
+                    b"def lakeOk := 1\n",
+                ),
+                (
+                    "lean4-4.36.0/src/runtime/ignore.cpp",
+                    tar::EntryType::Regular,
+                    b"// should not be extracted\n",
                 ),
             ],
         );
@@ -384,8 +414,12 @@ mod tests {
         assert!(dir.join("src/Init/Prelude.lean").is_file());
         assert!(dir.join("src/Std.lean").is_file());
         assert!(dir.join("src/Std/Basic.lean").is_file());
-        assert!(!dir.join("src/Lean/IgnoreMe.lean").exists());
-        assert!(!dir.join("src/Lean").exists());
+        assert!(dir.join("src/Lean.lean").is_file());
+        assert!(dir.join("src/Lean/CoreM.lean").is_file());
+        assert!(dir.join("src/lake/Lake.lean").is_file());
+        assert!(dir.join("src/lake/Lake/DSL.lean").is_file());
+        assert!(!dir.join("src/runtime/ignore.cpp").exists());
+        assert!(!dir.join("src/runtime").exists());
 
         // Delete the source tarball AND pass a nonexistent curl binary: a verified cache hit MUST
         // succeed offline without touching curl or the network.
