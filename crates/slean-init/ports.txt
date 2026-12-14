@@ -324,6 +324,23 @@ Lean.TSyntax.getString = core_data::init::meta::defs::tsyntax_get_string
 Lean.TSyntax.getHygieneInfo = core_data::init::meta::defs::tsyntax_get_hygiene_info
 Lean.Syntax.getSepArgs = core_data::init::meta::defs::syntax_get_sep_args
 Lean.TSyntax.getDocString = core_data::init::meta::defs::tsyntax_get_doc_string
+Lean.mkIdent = core_data::init::meta::defs::mk_ident
+Lean.mkIdentFrom = core_data::init::meta::defs::mk_ident_from
+Lean.mkCIdentFrom = core_data::init::meta::defs::mk_c_ident_from
+Lean.mkCIdent = core_data::init::meta::defs::mk_c_ident
+Lean.HygieneInfo.mkIdent = core_data::init::meta::defs::hygiene_info_mk_ident
+Lean.Syntax.mkApp = core_data::init::meta::defs::syntax_mk_app
+Lean.Syntax.mkCApp = core_data::init::meta::defs::syntax_mk_c_app
+Lean.Syntax.mkCharLit = core_data::init::meta::defs::syntax_mk_char_lit
+Lean.Syntax.mkStrLit = core_data::init::meta::defs::syntax_mk_str_lit
+Lean.Syntax.isToken = core_data::init::meta::defs::syntax_is_token
+Lean.Syntax.splitNameLit = core_data::init::meta::defs::syntax_split_name_lit
+String.toName = core_data::init::meta::defs::string_to_name
+Lean.Syntax.decodeNameLit = core_data::init::meta::defs::syntax_decode_name_lit
+Lean.Syntax.isNameLit? = core_data::init::meta::defs::syntax_is_name_lit_q
+Lean.quoteNameMk = core_data::init::meta::defs::quote_name_mk
+_private.Init.Meta.Defs.0.Lean.getEscapedNameParts? = core_data::init::meta::defs::get_escaped_name_parts_q
+_private.Init.Meta.Defs.0.Lean.Name.Internal.Meta.toString = core_data::init::meta::defs::name_internal_meta_to_string
 
 # Init.Syntax (Init/Syntax.lean)
 Lean.Syntax.setArgs = core_data::init::syntax::syntax_set_args
@@ -334,6 +351,10 @@ Char.quote = core_data::init::data::repr::char_quote
 String.quote = core_data::init::data::repr::string_quote
 Nat.reprFast = core_data::init::data::repr::nat_repr_fast
 Nat.toSuperscriptString = core_data::init::data::repr::nat_to_superscript_string
+Repr.addAppParen = core_data::init::data::repr::repr_add_app_paren
+repr = core_data::init::data::repr::repr
+instReprTupleOfRepr = core_data::init::data::repr::inst_repr_tuple_of_repr
+instReprProdOfReprTuple = core_data::init::data::repr::inst_repr_prod_of_repr_tuple
 
 # Init.Data.ToString.Name (Init/Data/ToString/Name.lean)
 Lean.Name.escapePart = core_data::init::data::to_string::name::escape_part
@@ -1275,6 +1296,7 @@ stdRange = gen_constants::c_l_stdrange
 # pending (generated constants, off until their landing gate): instReprUSize = gen_constants::c_l_instreprusize
 # pending (generated constants, off until their landing gate): instReprUnit = gen_constants::c_l_instreprunit
 instReprTupleOfRepr._redArg._lam_0 = gen_constants::d_l_instreprtupleofrepr_redarg_lam_0
+List.repr._redArg = gen_constants::d_l_list_repr_redarg
 # pending (generated constants, off until their landing gate): ISize.instNeg = gen_constants::c_l_isize_instneg
 # pending (generated constants, off until their landing gate): Int16.instNeg = gen_constants::c_l_int16_instneg
 # pending (generated constants, off until their landing gate): Int16.maxValue = gen_constants::c_l_int16_maxvalue
