@@ -1027,6 +1027,17 @@ fn merge_version_constants(
     out
 }
 
+/// spec 036 FR2: whether another version has the declaration a port names: one of its module's IR
+/// declarations, or a constant generated from that version (`gen_constants::`), which may be no IR
+/// declaration (a `._boxed_const_N` closed term EmitC makes).
+fn version_port_exists(
+    ir_names: &std::collections::BTreeSet<String>,
+    lean: &str,
+    rust: &str,
+) -> bool {
+    ir_names.contains(lean) || rust.starts_with("gen_constants::")
+}
+
 /// spec 036 FR2: the declarations a version's ports-compat holds (`<pred> <decl> = pending`).
 fn held_by_compat(
     compat: &std::collections::HashMap<String, String>,
@@ -1771,7 +1782,8 @@ fn write_exports(
                 filtered_ports = ports
                     .iter()
                     .filter(|p| {
-                        let ok = ir_names.contains(&p.lean) && seen_lean.insert(p.lean.clone());
+                        let ok = version_port_exists(&ir_names, &p.lean, &p.rust)
+                            && seen_lean.insert(p.lean.clone());
                         if !ok {
                             skipped_missing += 1;
                         }
@@ -5794,6 +5806,15 @@ mod tests {
                 .collect::<Vec<_>>(),
             ["Lean.Parser.Term.doReturn".to_string()]
         );
+        // A generated `._boxed_const_N` (no IR declaration) is ported on the version.
+        let ir: std::collections::BTreeSet<String> = ["A.f".to_string()].into();
+        assert!(super::version_port_exists(&ir, "A.f", "a::f"));
+        assert!(super::version_port_exists(
+            &ir,
+            "A.f._boxed_const_1",
+            "gen_constants::c_a_f_boxed_const_1"
+        ));
+        assert!(!super::version_port_exists(&ir, "A.g", "a::g"));
         // A held hand entry gives way to the version's generated constant; an active one keeps it.
         let base = "A.held = do_::held\nA.kept = lcnf::kept_entry\nA.other = x::y\n";
         let entries = "A.held = gen_constants::c_a_held\nA.kept = gen_constants::c_a_kept\nA.new = gen_constants::c_a_new\n";
