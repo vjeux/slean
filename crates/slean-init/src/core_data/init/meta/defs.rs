@@ -4,7 +4,7 @@
 //! and the literal decoders (`isNatLit?`, `isStrLit?`, `isCharLit?`, `isScientificLit?`, ...)
 //! (spec 002 FR29).
 
-use crate::core_data::init::data::repr::{char_quote, string_quote};
+use crate::core_data::init::data::repr::{char_quote, repr_add_app_paren, string_quote};
 use crate::core_data::init::data::to_string::name::{escape_part, is_id_rest, name_to_string};
 use crate::core_data::init::prelude::{
     add_macro_scope, char_lit_kind, extract_macro_scopes, field_idx_kind, group_kind, hexnum_kind,
@@ -14,7 +14,11 @@ use crate::core_data::init::prelude::{
     str_lit_kind, string_to_raw_substring, syntax_get_arg, syntax_get_args, syntax_get_head_info,
     syntax_get_id,
 };
+use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Value};
+use lean_types::init::data::format::basic::{Format, FormatApi};
+use lean_types::init::data::repr::{Repr, ReprApi};
+use lean_types::init::meta::defs::{Quote, QuoteApi};
 use lean_types::init::meta_types::{NameGenerator, NameGeneratorApi};
 use lean_types::init::prelude::{
     MacroScopesViewApi, Name, NameApi, NameView, PosRaw, PosRawApi, Preresolved, PreresolvedApi,
@@ -1551,4 +1555,100 @@ fn decode_name_lit(s: &LString) -> Option<Name> {
 /// `Lean.Syntax.isNameLit?`.
 pub fn syntax_is_name_lit_q(stx: &Syntax) -> LOption<Name> {
     LOption::from_option(is_lit(&name_lit_kind(), stx).and_then(|v| decode_name_lit(&v)))
+}
+
+// ----- Versions, `Repr Name`, `Quote Name` -----
+
+static GITHASH: LeanLazy<LString> = LeanLazy::new(|| LString::new(slean_version::LEAN_GITHASH));
+static VERSION_STRING: LeanLazy<LString> = LeanLazy::new(|| {
+    // `version.isRelease` is the runtime's constant `true`
+    let core = format!(
+        "{}.{}.{}",
+        slean_version::LEAN_MAJOR,
+        slean_version::LEAN_MINOR,
+        slean_version::LEAN_PATCH
+    );
+    if slean_version::LEAN_SPECIAL_DESC.is_empty() {
+        LString::new(&core)
+    } else {
+        LString::new(&format!("{core}-{}", slean_version::LEAN_SPECIAL_DESC))
+    }
+});
+
+/// `Lean.githash`: the commit of the Lean release.
+pub fn githash() -> LString {
+    GITHASH.get().clone()
+}
+
+/// `Lean.versionString`: `major.minor.patch`, with the special description after a `-`.
+pub fn version_string() -> LString {
+    VERSION_STRING.get().clone()
+}
+
+/// `Lean.Name.hasNum`.
+fn name_has_num(n: &Name) -> bool {
+    let mut n = n;
+    loop {
+        match n.view() {
+            NameView::Num { .. } => return true,
+            NameView::Str { pre, .. } => n = pre,
+            _ => return false,
+        }
+    }
+}
+
+/// `Lean.Name.reprPrec n prec`: `` `a.b ``, or `Lean.Name.mkStr`/`mkNum` applications once a
+/// numeric component is involved.
+pub fn name_repr_prec(n: Name, prec: &Nat) -> Format {
+    let text = |s: &str| Format::text(LString::new(s));
+    let app = |head: &str, p: &Name, arg: Format| -> Format {
+        let f = Format::append(
+            Format::append(
+                Format::append(text(head), name_repr_prec(p.clone(), &Nat::small(1024))),
+                text(" "),
+            ),
+            arg,
+        );
+        repr_add_app_paren(f, prec)
+    };
+    match n.view() {
+        NameView::Num { pre, i } => app("Lean.Name.mkNum ", pre, Format::text(nat_to_string(i))),
+        NameView::Str { pre, str } => {
+            if name_has_num(pre) {
+                app(
+                    "Lean.Name.mkStr ",
+                    pre,
+                    Format::text(string_quote(str.clone())),
+                )
+            } else {
+                Format::append(text("`"), Format::text(name_to_string(n.clone(), true)))
+            }
+        }
+        _ => text("Lean.Name.anonymous"),
+    }
+}
+
+static NAME_INST_REPR: LeanLazy<Repr<Name>> = LeanLazy::new(|| {
+    let f = Closure::from_fn(2, |mut args| {
+        let prec = Nat::from_obj(args.remove(1));
+        name_repr_prec(Name::from_obj(args.remove(0)), &prec).into_obj()
+    });
+    Repr::mk(f.into_obj())
+});
+
+/// `Lean.Name.instRepr`: `⟨Name.reprPrec⟩`.
+pub fn name_inst_repr() -> Repr<Name> {
+    NAME_INST_REPR.get().clone()
+}
+
+static INST_QUOTE_NAME: LeanLazy<Quote<Name>> = LeanLazy::new(|| {
+    let f = Closure::from_fn(1, |mut args| {
+        quote_name_mk(Name::from_obj(args.remove(0))).into_obj()
+    });
+    Quote::mk(f.into_obj())
+});
+
+/// `Lean.instQuoteNameMkStr1`: `⟨quoteNameMk⟩`.
+pub fn inst_quote_name_mk_str1() -> Quote<Name> {
+    INST_QUOTE_NAME.get().clone()
 }
