@@ -445,10 +445,14 @@ pub fn add_import(
 }
 
 /// `Lake.Module.clearOutputArtifacts mod`: every output file removed (the archive, oleans,
-/// ilean, IR, C and bitcode), else "failed to remove output artifacts: <error>".
+/// ilean, IR, C and bitcode), else "failed to remove output artifacts: <error>". Also the module's
+/// own `.slean`, which a native build writes in place of its `.olean` files (spec 038 FR2): a
+/// rebuild that fails leaves none, as Lake's leaves no `.olean` (tests/pkg/ver_clash kept phase 1's
+/// `.slean` of a module whose phase-2 rebuild failed).
 pub fn clear_output_artifacts(m: Obj) -> Result<(), IoError> {
-    wrap(
-        remove_all(&all_outputs(&m)),
-        "failed to remove output artifacts",
-    )
+    let mut files = all_outputs(&m);
+    files.push(crate::build::native_slean::output_file(&md::olean_file(
+        m.clone(),
+    )));
+    wrap(remove_all(&files), "failed to remove output artifacts")
 }

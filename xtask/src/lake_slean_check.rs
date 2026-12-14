@@ -27,8 +27,9 @@ pub const USAGE: &str = "  lake-slean-check [--slean BIN]
       `leanir`'s files beside its `.slean`, from which an importer's `leanir` reads it; and an
       import's public change must rebuild its importer, an executable then running the new code
       (Lake's tests/lake/tests/rebuild); a module named with an escaped component (`Num.«3d»`)
-      must be built and replayed; and SIGTERM to a building `lake` must stop its `lean` (exit 143,
-      the child gone, no temporary file left). BIN is a
+      must be built and replayed; SIGTERM to a building `lake` must stop its `lean` (exit 143,
+      the child gone, no temporary file left); and a failing rebuild must leave no `.slean` of the
+      module, natively and through Lake's own build (SLEAN_LAKE_NATIVE=0). BIN is a
       slean toolchain's lake (default
       target/slean-toolchain/bin/lake).
 ";
@@ -543,6 +544,51 @@ pub fn run(args: &Args) -> Result<(), String> {
     st_write("Slow.lean", "#eval IO.sleep 120000\n")?;
     let (ok, detail) = stop_check(&st_ws, &lake, &native_env)?;
     step(14, "SIGTERM to lake stops its lean", ok, detail);
+    // 15. A rebuild that fails leaves no `.slean` of the module, on both of slean's paths (Lake's
+    // leaves no `.olean`: it clears a module's outputs before its `lean` runs): Lake's own build
+    // kept phase 1's (tests/pkg/ver_clash).
+    for (k, (what, env)) in [
+        ("native", native_env.to_vec()),
+        (
+            "Lake's own build",
+            vec![native_env[0], ("SLEAN_LAKE_NATIVE", "0")],
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let fl_ws = scratch.join(format!("fail-{k}"));
+        let fl_write = |rel: &str, text: &str| -> Result<(), String> {
+            let f = fl_ws.join(rel);
+            std::fs::create_dir_all(f.parent().unwrap_or(&fl_ws)).map_err(|e| e.to_string())?;
+            std::fs::write(&f, text).map_err(|e| format!("{}: {e}", f.display()))
+        };
+        fl_write(
+            "lakefile.toml",
+            "name = \"fail\"\ndefaultTargets = [\"Fail\"]\n\n[[lean_lib]]\nname = \"Fail\"\n",
+        )?;
+        fl_write("Fail.lean", "def x : Nat := 1\n")?;
+        let f1 = run_in(&fl_ws, &lake, &["build"], &env)?;
+        let held = fl_ws.join(".lake/build/lib/lean/Fail.slean");
+        let first = held.is_file();
+        fl_write("Fail.lean", "def x : Nat := \"no\"\n")?;
+        let f2 = run_in(&fl_ws, &lake, &["build"], &env)?;
+        let olean = fl_ws.join(".lake/build/lib/lean/Fail.olean");
+        step(
+            15,
+            &format!("a failing rebuild leaves no .slean ({what})"),
+            f1.code == 0 && first && f2.code != 0 && !held.exists() && !olean.exists(),
+            format!(
+                "first build exit {} (Fail.slean: {first}); failing rebuild exit {} (Fail.slean left: {}, Fail.olean: {}):\n{}{}",
+                f1.code,
+                f2.code,
+                held.exists(),
+                olean.exists(),
+                f2.out,
+                f2.err
+            ),
+        );
+    }
     if failures.is_empty() {
         Ok(())
     } else {
