@@ -371,6 +371,35 @@ pub struct Ctx {
     pub olean_leanchecker: bool,
 }
 
+/// The reference toolchain's identity, the key of its cached results: its commit, its shared
+/// library and its `lean`, and (spec 040 FR55) each root module of its library that is missing:
+/// a toolchain whose `.olean` files are gone (Dec 13: a release's `lib/lean` was copied over the
+/// stock one, and the reference's runs failed with "Init.olean does not exist") is another
+/// reference, and none of its failures is ever served for the whole toolchain. A healthy
+/// toolchain's identity doesn't change.
+pub fn reference_identity(reference: &Reference) -> Result<H, String> {
+    let mut k = KeyBuilder::new("reference");
+    k.str(&reference.githash);
+    let lib = reference.dir.join("lib").join("lean");
+    k.file(&lib.join("libleanshared.so"))?;
+    k.file(&reference.bin("lean"))?;
+    for probe in REFERENCE_LIBRARY_PROBES {
+        if !lib.join(probe).is_file() {
+            k.str("missing").str(probe);
+        }
+    }
+    Ok(k.finish())
+}
+
+/// The library files whose absence makes another reference (spec 040 FR55).
+const REFERENCE_LIBRARY_PROBES: &[&str] = &[
+    "Init.olean",
+    "Init/Prelude.olean",
+    "Std.olean",
+    "Lean.olean",
+    "Lake.olean",
+];
+
 impl Ctx {
     pub fn new(
         work: PathBuf,
@@ -382,16 +411,7 @@ impl Ctx {
     ) -> Result<Ctx, String> {
         let logs = work.join("logs");
         std::fs::create_dir_all(&logs).map_err(|e| format!("{}: {e}", logs.display()))?;
-        let mut k = KeyBuilder::new("reference");
-        k.str(&reference.githash);
-        let lib = reference
-            .dir
-            .join("lib")
-            .join("lean")
-            .join("libleanshared.so");
-        k.file(&lib)?;
-        k.file(&reference.bin("lean"))?;
-        let reference_id = k.finish();
+        let reference_id = reference_identity(&reference)?;
         let ctx = Ctx {
             cache: Cache::new(work.join("cache"), rerun),
             work,
@@ -2649,6 +2669,34 @@ mod tests {
         assert!(!transient(true, &run(Exit::Code(1), Some(""), 3.0)));
         assert!(!transient(true, &run(Exit::Code(0), Some(""), 0.099)));
         assert!(!transient(true, &run(Exit::Timeout, Some(""), 0.099)));
+    }
+
+    /// spec 040 FR55: a reference toolchain whose library lost a root module is another
+    /// reference (its results are never served for the healthy toolchain, nor the other way
+    /// round), and the same toolchain restored is the same reference again (positive control).
+    #[test]
+    fn a_reference_without_its_library_is_another_reference() {
+        let dir = std::env::temp_dir().join(format!("slean-refid-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let lib = dir.join("lib/lean");
+        std::fs::create_dir_all(lib.join("Init")).unwrap();
+        std::fs::create_dir_all(dir.join("bin")).unwrap();
+        std::fs::write(dir.join("bin/lean"), "lean").unwrap();
+        std::fs::write(lib.join("libleanshared.so"), "so").unwrap();
+        for probe in REFERENCE_LIBRARY_PROBES {
+            std::fs::write(lib.join(probe), probe).unwrap();
+        }
+        let reference = Reference {
+            dir: dir.clone(),
+            version: "Lean (version 4.36.0)".into(),
+            githash: "abc".into(),
+        };
+        let healthy = reference_identity(&reference).unwrap();
+        std::fs::remove_file(lib.join("Init/Prelude.olean")).unwrap();
+        assert_ne!(reference_identity(&reference).unwrap(), healthy);
+        std::fs::write(lib.join("Init/Prelude.olean"), "Init/Prelude.olean").unwrap();
+        assert_eq!(reference_identity(&reference).unwrap(), healthy);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// spec 040 FR52: a module's native `.slean` counts as the build outputs it holds (each part
