@@ -113,7 +113,7 @@ fn internalize_pattern(
         }
         Ok(out.into_iter().fold(f, Expr::app))
     }
-    let p = lean_calls::lean::meta::sym::sym_m::share_common_without_checks(
+    let p = slean_sym::sym_m::share_common_without_checks(
         sym(g),
         pattern,
         lean_containers::hash_map::HashMapExt::empty(),
@@ -127,7 +127,7 @@ pub fn preprocess_theorem(
     thm: EMatchTheorem,
     generation: Nat,
 ) -> Res<EMatchTheorem> {
-    let proof = lean_calls::lean::meta::sym::sym_m::share_common(sym(g), thm.proof().clone())?;
+    let proof = slean_sym::sym_m::share_common(sym(g), thm.proof().clone())?;
     let origin = thm.origin().clone();
     let pats: Vec<Expr> = thm.patterns().iter().cloned().collect();
     let mut out = Vec::with_capacity(pats.len());

@@ -59,7 +59,7 @@ pub fn freshen_lctx_user_names_since_idx(
         return throw_error(m, m!("unknown metavariable ", mvar_id.name()));
     };
     let mut lctx = decl.lctx().clone();
-    let decls = lean_calls::lean::data::persistent_array::to_array(lctx.decls());
+    let decls = slean_data::data::persistent_array::to_array(lctx.decls());
     let start = idx.to_small().unwrap_or(usize::MAX);
     for d in decls.iter().skip(start) {
         let Some(d) = d.get() else { continue };

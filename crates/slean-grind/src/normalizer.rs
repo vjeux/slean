@@ -37,14 +37,14 @@ pub fn normalize_imp(m: &mut MetaM<'_>, e: Expr, config: Config) -> Res<Expr> {
     }
     slean_version::if_else_ge_4_36!({
         slean_sym::sym_m::sym_m_run(m, |s| {
-            let e = lean_calls::lean::meta::sym::util::preprocess_expr(s, e)?;
+            let e = slean_sym::util::preprocess_expr(s, e)?;
             let thms = crate::norm_sym::mk_norm_sym_theorems(s.inner_mut())?;
             let methods = crate::norm_sym::mk_norm_sym_methods(&config, thms);
             // `{ maxSteps := 100000, maxDischargeDepth := 2 }`, the defaults.
             let sym_config = SymSimpConfig::mk(Nat::small(100000), Nat::small(2));
             let target = e.clone();
             let r = slean_sym::simp::simp_m::simp_m_run_prime(s, &methods, sym_config, move |d| {
-                lean_calls::lean::meta::sym::simp::simp_m::simp_simp(d, target)
+                slean_sym::simp::main::simp_impl(d, target)
             })?;
             Ok(match r.view() {
                 ResultView::Step { e_prime, .. } => e_prime.clone(),

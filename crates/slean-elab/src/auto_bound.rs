@@ -3,7 +3,6 @@
 //! the context's `Inhabited`/`EmptyCollection` instances are the module's (initializer) constants.
 
 use lean_calls::init::meta::defs::is_sub_script_alnum;
-use lean_calls::lean::data::persistent_array::push as pa_push;
 use lean_obj::{LString, LeanLazy, Value};
 use lean_types::Boxed;
 use lean_types::init::prelude::Except;
@@ -100,7 +99,7 @@ pub fn is_valid_auto_bound_level_name(n: Name, relaxed: bool) -> bool {
 /// `AutoBoundImplicitContext.push ctx x := { ctx with boundVariables := ctx.boundVariables.push x }`
 pub fn push(ctx: AutoBoundImplicitContext, x: Expr) -> AutoBoundImplicitContext {
     let vars = PersistentArray::<Expr>::cast_ref(ctx.bound_variables()).clone();
-    let vars = pa_push(vars, x);
+    let vars = slean_data::data::persistent_array::push(vars, x);
     ctx.with_bound_variables(vars.into_obj())
 }
 

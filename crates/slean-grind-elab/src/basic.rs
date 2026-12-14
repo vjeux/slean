@@ -1184,7 +1184,7 @@ pub fn grind_tactic_m_run_at_goal<R>(
                     if goal.to_goal_state().inconsistent() {
                         List::nil()
                     } else {
-                        let mvar_id = lean_calls::lean::meta::sym::util::preprocess_m_var(
+                        let mvar_id = slean_sym::util::preprocess_mvar(
                             g.inner_mut().inner_mut(),
                             goal.mvar_id().clone(),
                         )?;

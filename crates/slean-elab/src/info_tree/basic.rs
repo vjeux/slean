@@ -8,7 +8,6 @@
 
 use lean_calls::init::prelude::panic_core;
 use lean_calls::init::util::mk_panic_message_with_decl;
-use lean_calls::lean::data::persistent_array as pa;
 use lean_containers::PersistentHashMapExt;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
@@ -355,7 +354,10 @@ pub fn push_info_child(t: InfoTree, child: InfoTree) -> InfoTree {
     match parts {
         Some((ctx, i, cs)) => {
             drop(t);
-            InfoTree::context(ctx, InfoTree::node(i, pa::push(cs, child)))
+            InfoTree::context(
+                ctx,
+                InfoTree::node(i, slean_data::data::persistent_array::push(cs, child)),
+            )
         }
         None => t,
     }
@@ -569,7 +571,7 @@ fn add_trailing(trailing: &SubstringRaw, t: &InfoTree) -> Option<InfoTree> {
             });
             let changed = !changes.is_empty();
             let new_children = changes.into_iter().fold(children.clone(), |cs, (i, c)| {
-                pa::set(cs, &Nat::from_u64(i), c)
+                slean_data::data::persistent_array::set(cs, &Nat::from_u64(i), c)
             });
             let info = match stx.get() {
                 None if !changed => return None,

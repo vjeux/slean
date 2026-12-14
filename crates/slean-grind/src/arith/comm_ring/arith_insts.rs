@@ -36,8 +36,8 @@ macro_rules! solver_mk_var {
 
 /// `canonExpr e` in the solver monads: `shareCommon (← canon e)`.
 pub(crate) fn goal_canon_expr(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
-    let e = lean_calls::lean::meta::sym::canon::sym_canon(crate::handles::sym(g), e)?;
-    lean_calls::lean::meta::sym::sym_m::share_common(crate::handles::sym(g), e)
+    let e = slean_sym::canon::sym_canon(crate::handles::sym(g), e)?;
+    slean_sym::sym_m::share_common(crate::handles::sym(g), e)
 }
 
 /// `synthInstance? e` in the solver monads: `Grind.synthInstance? e` (`Sym.synthInstance?`).

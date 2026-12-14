@@ -399,7 +399,7 @@ fn update_bounds(
             s.uppers()
         })
         .clone();
-        let arr = lean_calls::lean::data::persistent_array::set(arr, &y2, kept);
+        let arr = slean_data::data::persistent_array::set(arr, &y2, kept);
         if lowers {
             s.with_lowers(arr.into_obj())
         } else {
@@ -480,7 +480,7 @@ fn diseq_assert(m: &mut LinearM<'_>, c: DiseqCnstr) -> Res<()> {
     modify_struct_with(m, move |s: Struct| {
         let arr = PersistentArray::<PersistentArray<DiseqCnstr>>::cast_ref(s.diseqs()).clone();
         let arr = match x2.to_small().and_then(|i| arr.get(i).cloned()) {
-            Some(cs) => lean_calls::lean::data::persistent_array::set(arr, &x2, cs.push(c2)),
+            Some(cs) => slean_data::data::persistent_array::set(arr, &x2, cs.push(c2)),
             None => arr,
         };
         s.with_diseqs(arr.into_obj())
@@ -506,7 +506,7 @@ fn update_diseqs(m: &mut LinearM<'_>, a: &Int, x: &Nat, c: &EqCnstr, y: &Nat) ->
     let y2 = y.clone();
     modify_struct_with(m, move |s: Struct| {
         let arr = PersistentArray::<PersistentArray<DiseqCnstr>>::cast_ref(s.diseqs()).clone();
-        let arr = lean_calls::lean::data::persistent_array::set(arr, &y2, kept);
+        let arr = slean_data::data::persistent_array::set(arr, &y2, kept);
         s.with_diseqs(arr.into_obj())
     });
     for (b, c2) in todo {
@@ -536,11 +536,8 @@ fn update_occs(m: &mut LinearM<'_>, a: &Nat, x: &Nat, c: &EqCnstr) -> Res<()> {
     let x2 = x.clone();
     modify_struct_with(m, move |s: Struct| {
         let occ = PersistentArray::<TreeSet<Nat>>::cast_ref(s.occurs()).clone();
-        let occ = lean_calls::lean::data::persistent_array::set(
-            occ,
-            &x2,
-            lean_containers::TreeSetExt::empty(),
-        );
+        let occ =
+            slean_data::data::persistent_array::set(occ, &x2, lean_containers::TreeSetExt::empty());
         s.with_occurs(occ.into_obj())
     });
     update_occs_at(m, a, x, c, x)?;
@@ -617,7 +614,7 @@ fn eq_cnstr_assert(m: &mut LinearM<'_>, c: EqCnstr) -> Res<()> {
     let (x2, c2) = (x.clone(), c.clone());
     modify_struct_with(m, move |s: Struct| {
         let elim = PersistentArray::<LOption<EqCnstr>>::cast_ref(s.elim_eqs()).clone();
-        let elim = lean_calls::lean::data::persistent_array::set(elim, &x2, LOption::some(c2));
+        let elim = slean_data::data::persistent_array::set(elim, &x2, LOption::some(c2));
         let stack = List::cons(x2, s.elim_stack().clone());
         s.with_elim_eqs(elim.into_obj()).with_elim_stack(stack)
     });

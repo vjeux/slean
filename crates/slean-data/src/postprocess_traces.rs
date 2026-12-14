@@ -846,10 +846,8 @@ pub fn run_and_collect_messages(m: &mut CommandM<'_>, cmd: Syntax) -> CoreResult
     })();
     // `finally`: the earlier trees and messages before the new ones
     m.state().update(|s: CommandState| {
-        let trees = lean_calls::lean::data::persistent_array::append(
-            saved_trees.clone(),
-            s.info_state().trees(),
-        );
+        let trees =
+            crate::data::persistent_array::append(saved_trees.clone(), s.info_state().trees());
         let info = s.info_state().clone().with_trees(trees);
         let msgs = crate::vocab::message::message_log_append(saved.clone(), s.messages().clone());
         s.with_info_state(info).with_messages(msgs)

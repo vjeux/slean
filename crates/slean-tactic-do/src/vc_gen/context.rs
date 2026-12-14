@@ -95,7 +95,7 @@ pub fn scope_collect_local_specs(
 ) -> MetaResult<Scope> {
     with_mvar_context_v(v, goal, |v| {
         let lctx = meta_v(v).lctx().clone();
-        let decls = lean_calls::lean::data::persistent_array::to_array(lctx.decls());
+        let decls = slean_data::data::persistent_array::to_array(lctx.decls());
         let size = decls.len();
         let start = scope.next_decl_idx().to_small().unwrap_or(usize::MAX);
         if start == size {

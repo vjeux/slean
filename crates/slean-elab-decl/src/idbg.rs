@@ -873,9 +873,12 @@ pub fn elab_idbg_core(
         Expr::app(Expr::r#const(name_of("List.toArray"), zero), import_ty),
         list,
     );
-    let imports_stx = lean_calls::lean::elab::term::term_elab_m::expr_to_syntax(m, imports_expr)?;
+    let imports_stx = ::lean_obj::retype(slean_elab::term::term_elab_m::expr_to_syntax(
+        m,
+        imports_expr,
+    )?);
     let stx = quote_client_loop(m, site_lit, imports_stx, closure_stx, body);
-    lean_calls::lean::elab::term::term_elab_m::elab_term(m, stx, expected_type_q, true, true)
+    slean_elab::term::term_elab_m::elab_term(m, stx, expected_type_q, true, true)
 }
 
 /// `(Lean.Idbg.idbgClientLoop $siteLit $importsStx $closureStx >>= fun _ => $body)` as the

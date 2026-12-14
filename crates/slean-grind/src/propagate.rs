@@ -8,7 +8,6 @@
 
 use crate::handles::{Res, get_enode, meta, sym};
 use crate::meta_calls::{mk_eq, mk_eq_refl};
-use lean_calls::lean::meta::sym::sym_m::share_common;
 use lean_obj::LArray;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
 use lean_types::lean::level::Level;
@@ -680,7 +679,7 @@ pub fn propagate_beq_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
             cu(EQ.get(), List::from_vec(vec![Level::succ(u0)])),
             [alpha.clone(), a.clone(), b.clone()],
         );
-        let eq = share_common(sym(g), eq)?;
+        let eq = slean_sym::sym_m::share_common(sym(g), eq)?;
         let gen_a = crate::goal_types::get_generation(g, &a)?;
         crate::internalize::internalize_impl(g, eq.clone(), gen_a, LOption::none())?;
         let ff = slean_sym::sym_m::get_bool_false_expr(sym(g))?;

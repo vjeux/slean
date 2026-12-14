@@ -373,7 +373,7 @@ pub fn try_eta(g: &mut GoalM<'_>, e: Expr, generation: Nat) -> Res<()> {
     if lean_glue::instances::lean_expr_eqv(e.obj(), e2.obj()) {
         return Ok(());
     }
-    let e2 = lean_calls::lean::meta::sym::sym_m::share_common(sym(g), e2)?;
+    let e2 = slean_sym::sym_m::share_common(sym(g), e2)?;
     crate::internalize::internalize_impl(g, e2.clone(), generation, LOption::none())?;
     let pf = mk_eq_refl(meta(g), e.clone())?;
     push_eq(g, e, e2, pf)
@@ -696,7 +696,7 @@ fn add_split_candidates_for_ext_found(
                 Expr::r#const(EQ.get().clone(), List::from_vec(vec![u])),
                 &[ty.clone(), arg.clone(), other.arg().clone()],
             );
-            let eq = lean_calls::lean::meta::sym::sym_m::share_common(sym(g), eq)?;
+            let eq = slean_sym::sym_m::share_common(sym(g), eq)?;
             crate::internalize::internalize_impl(
                 g,
                 eq.clone(),

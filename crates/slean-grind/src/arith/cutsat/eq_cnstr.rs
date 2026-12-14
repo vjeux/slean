@@ -22,8 +22,6 @@ use crate::handles::{
     Res, config, meta, panic_m, report_issue, sym, throw_error, trace, with_inc_rec_depth,
 };
 use lean_calls::init::data::int::linear as poly_ops;
-use lean_calls::lean::data::persistent_array::set as parray_set;
-use lean_calls::lean::meta::sym::sym_m::share_common;
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt, PersistentHashSetExt, TreeSetExt};
 use lean_obj::{Int, Nat, Value};
 use lean_types::init::data::int::linear::{Expr as LinExpr, Poly, PolyView};
@@ -270,7 +268,7 @@ fn push_at<T: Value>(
     c: T,
 ) -> PersistentArray<PersistentArray<T>> {
     let cs = at(&a, idx(x)).push(c);
-    parray_set(a, x, cs)
+    slean_data::data::persistent_array::set(a, x, cs)
 }
 
 /// `DiseqCnstr.assert c`.
@@ -383,7 +381,11 @@ fn update_dvd_cnstr(g: &mut GoalM<'_>, a: &Int, x: &Nat, c: &EqCnstr, y: &Nat) -
     }
     let y2 = y.clone();
     modify(g, |s| {
-        let d = parray_set(Dvds::from_obj(s.dvds().clone()), &y2, LOption::none());
+        let d = slean_data::data::persistent_array::set(
+            Dvds::from_obj(s.dvds().clone()),
+            &y2,
+            LOption::none(),
+        );
         s.with_dvds(d.into_obj())
     });
     let c2 = super::dvd_cnstr::apply_eq(g, a, x, c, &b, &c2)?;
@@ -451,10 +453,18 @@ fn update_bounds(
     let y2 = y.clone();
     modify(g, |s| {
         if lowers {
-            let b = parray_set(Bounds::from_obj(s.lowers().clone()), &y2, kept);
+            let b = slean_data::data::persistent_array::set(
+                Bounds::from_obj(s.lowers().clone()),
+                &y2,
+                kept,
+            );
             s.with_lowers(b.into_obj())
         } else {
-            let b = parray_set(Bounds::from_obj(s.uppers().clone()), &y2, kept);
+            let b = slean_data::data::persistent_array::set(
+                Bounds::from_obj(s.uppers().clone()),
+                &y2,
+                kept,
+            );
             s.with_uppers(b.into_obj())
         }
     });
@@ -470,7 +480,11 @@ fn update_diseqs(g: &mut GoalM<'_>, a: &Int, x: &Nat, c: &EqCnstr, y: &Nat) -> R
     let (kept, todo) = split_by_coeff(&cs, |c: &DiseqCnstr| c.p().clone(), x);
     let y2 = y.clone();
     modify(g, |s| {
-        let d = parray_set(Diseqs::from_obj(s.diseqs().clone()), &y2, kept);
+        let d = slean_data::data::persistent_array::set(
+            Diseqs::from_obj(s.diseqs().clone()),
+            &y2,
+            kept,
+        );
         s.with_diseqs(d.into_obj())
     });
     for (b, c2) in todo {
@@ -623,7 +637,7 @@ fn propagate_nonlinear_div_mod(g: &mut GoalM<'_>, x: &Nat, div: bool) -> Res<boo
                 slean_data::vocab::expr3::mk_int_lit(&k),
             )
         };
-        let t = share_common(sym(g), t)?;
+        let t = slean_sym::sym_m::share_common(sym(g), t)?;
         let generation = crate::goal_types::get_generation(g, &e)?;
         crate::internalize::internalize_impl(g, t.clone(), generation, LOption::none())?;
         let y = mk_var(g, t)?;
@@ -781,7 +795,7 @@ fn update_elim_eqs(g: &mut GoalM<'_>, a: &Int, x: &Nat, c: &EqCnstr, y: &Nat) ->
     })?;
     let y2 = y.clone();
     modify(g, |s| {
-        let e = parray_set(
+        let e = slean_data::data::persistent_array::set(
             ElimEqs::from_obj(s.elim_eqs().clone()),
             &y2,
             LOption::some(c2),
@@ -804,7 +818,11 @@ fn update_occs(g: &mut GoalM<'_>, k: &Int, x: &Nat, c: &EqCnstr) -> Res<()> {
     let ys = at(Occurs::cast_ref(get(g)?.occurs()), idx(x));
     let x2 = x.clone();
     modify(g, |s| {
-        let o = parray_set(Occurs::from_obj(s.occurs().clone()), &x2, TreeSet::empty());
+        let o = slean_data::data::persistent_array::set(
+            Occurs::from_obj(s.occurs().clone()),
+            &x2,
+            TreeSet::empty(),
+        );
         s.with_occurs(o.into_obj())
     });
     update_occs_at(g, k, x, c, x)?;
@@ -880,7 +898,7 @@ pub fn eq_assert(g: &mut GoalM<'_>, c: EqCnstr) -> Res<()> {
     }
     let (x2, c2) = (x.clone(), c.clone());
     modify(g, |s| {
-        let e = parray_set(
+        let e = slean_data::data::persistent_array::set(
             ElimEqs::from_obj(s.elim_eqs().clone()),
             &x2,
             LOption::some(c2),
@@ -1209,11 +1227,11 @@ fn expand_div_mod(g: &mut GoalM<'_>, a: &Expr, b: &Int) -> Res<()> {
         let d = DivMod::from_obj(s.div_mod().clone()).insert(key);
         s.with_div_mod(d.into_obj())
     });
-    let b2 = share_common(sym(g), slean_data::vocab::expr3::mk_int_lit(b))?;
+    let b2 = slean_sym::sym_m::share_common(sym(g), slean_data::vocab::expr3::mk_int_lit(b))?;
     if *b == int(0) || *b == int(1) || *b == int(-1) {
         let generation = crate::goal_types::get_generation(g, a)?;
         let internalize = |g: &mut GoalM<'_>, t: Expr| -> Res<Expr> {
-            let t = share_common(sym(g), t)?;
+            let t = slean_sym::sym_m::share_common(sym(g), t)?;
             crate::internalize::internalize_impl(
                 g,
                 t.clone(),
@@ -1390,7 +1408,10 @@ fn internalize_nat_term(
     }
     let e2 = to_linear_expr(g, eh.fst().clone(), Nat::small(0))?;
     let p = poly_ops::expr_norm(&e2);
-    let nat_cast_e = share_common(sym(g), slean_data::vocab::expr3::mk_int_nat_cast(e.clone()))?;
+    let nat_cast_e = slean_sym::sym_m::share_common(
+        sym(g),
+        slean_data::vocab::expr3::mk_int_nat_cast(e.clone()),
+    )?;
     let generation = crate::goal_types::get_generation(g, e)?;
     crate::internalize::internalize_impl(g, nat_cast_e.clone(), generation, LOption::none())?;
     let x = mk_var(g, nat_cast_e)?;
@@ -1528,7 +1549,7 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: &LOption<Expr>) -> Res<()
         };
         m
     };
-    let marker = share_common(sym(g), marker)?;
+    let marker = slean_sym::sym_m::share_common(sym(g), marker)?;
     if !crate::goal_types::already_internalized(g, &marker)? {
         let generation = crate::goal_types::get_generation(g, &e)?;
         crate::internalize::internalize_impl(g, marker, generation, LOption::none())?;

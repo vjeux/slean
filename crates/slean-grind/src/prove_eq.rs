@@ -13,7 +13,6 @@ use crate::handles::{Res, get_goal, meta, sym, trace};
 use crate::meta_calls::get_level;
 use crate::meta_calls::infer_type;
 use lean_calls::init::meta::defs::append_index_after;
-use lean_calls::lean::meta::sym::sym_m::share_common;
 use lean_calls::lean::meta::tactic::grind::types::already_internalized;
 use lean_containers::HashMapExt;
 use lean_obj::{LArray, Nat};
@@ -219,8 +218,8 @@ fn abstract_ground_mismatches_q(
     lhs: Expr,
     rhs: Expr,
 ) -> Res<Option<(Expr, Expr)>> {
-    let lhs = share_common(sym(g), lhs)?;
-    let rhs = share_common(sym(g), rhs)?;
+    let lhs = slean_sym::sym_m::share_common(sym(g), lhs)?;
+    let rhs = slean_sym::sym_m::share_common(sym(g), rhs)?;
     let mut s = Abs {
         cache: HashMap::empty(),
         var_types: Vec::new(),

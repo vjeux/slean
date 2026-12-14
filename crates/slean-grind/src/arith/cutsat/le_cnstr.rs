@@ -17,7 +17,6 @@ use super::util::{
 use super::var::to_poly;
 use crate::handles::{Res, config, meta, report_issue, trace, with_inc_rec_depth};
 use lean_calls::init::data::int::linear as poly_ops;
-use lean_calls::lean::data::persistent_array::set as parray_set;
 use lean_containers::PersistentArrayExt;
 use lean_obj::{Int, Nat, Value};
 use lean_types::List;
@@ -150,7 +149,7 @@ fn modify_at<T: Value>(
     f: impl FnOnce(PersistentArray<T>) -> PersistentArray<T>,
 ) -> PersistentArray<PersistentArray<T>> {
     let cs = at(&a, idx(x));
-    parray_set(a, x, f(cs))
+    slean_data::data::persistent_array::set(a, x, f(cs))
 }
 
 /// `LeCnstr.erase c`: `c` removed from its variable's bounds.

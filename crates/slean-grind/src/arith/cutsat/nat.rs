@@ -10,7 +10,6 @@ use super::util::{get, modify};
 use crate::handles::{Res, meta, sym};
 use lean_calls::lean::meta::int_inst_testers as int_inst;
 use lean_calls::lean::meta::nat_inst_testers as nat_inst;
-use lean_calls::lean::meta::sym::sym_m::share_common;
 use lean_containers::PersistentHashMapExt;
 use lean_obj::{Int, Nat, Value};
 use lean_types::init::data::int::linear::Poly;
@@ -95,7 +94,10 @@ pub fn mk_nat_var(g: &mut GoalM<'_>, e: Expr) -> Res<Prod<Expr, Expr>> {
     if let Some(p) = nat_to_int_map(&get(g)?).find(&key) {
         return Ok(p.clone());
     }
-    let e2 = share_common(sym(g), slean_data::vocab::expr3::mk_int_nat_cast(e.clone()))?;
+    let e2 = slean_sym::sym_m::share_common(
+        sym(g),
+        slean_data::vocab::expr3::mk_int_nat_cast(e.clone()),
+    )?;
     let refl = Expr::r#const(
         EQ_REFL.get().clone(),
         List::cons(Level::succ(Level::zero()), List::nil()),
@@ -121,7 +123,7 @@ pub fn mk_nat_var(g: &mut GoalM<'_>, e: Expr) -> Res<Prod<Expr, Expr>> {
 
 /// `natImage e e'` (private): `e'` maximally shared and internalized at `e`'s generation.
 fn nat_image(g: &mut GoalM<'_>, e: &Expr, e2: Expr) -> Res<Expr> {
-    let e2 = share_common(sym(g), e2)?;
+    let e2 = slean_sym::sym_m::share_common(sym(g), e2)?;
     let generation = crate::goal_types::get_generation(g, e)?;
     crate::internalize::internalize_impl(g, e2.clone(), generation, LOption::none())?;
     Ok(e2)
@@ -209,7 +211,7 @@ fn nat_to_int_aux(g: &mut GoalM<'_>, e: &Expr) -> Res<(Expr, Expr)> {
 /// `natToInt a`: `(a', h)` with `a' : Int` maximally shared and `h : ↑a = a'`.
 pub fn nat_to_int(g: &mut GoalM<'_>, a: Expr) -> Res<Prod<Expr, Expr>> {
     let (b, h) = nat_to_int_aux(g, &a)?;
-    let b = share_common(sym(g), b)?;
+    let b = slean_sym::sym_m::share_common(sym(g), b)?;
     Ok(Prod::new(b, h))
 }
 

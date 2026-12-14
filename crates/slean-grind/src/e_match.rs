@@ -463,14 +463,8 @@ pub fn process_offset(
                             e_arg,
                             slean_data::vocab::expr::mk_nat_lit(k2.sub(k)),
                         );
-                        let e2 = lean_calls::lean::meta::sym::canon::sym_canon(
-                            crate::handles::sym(goal(m)),
-                            e2,
-                        )?;
-                        let e2 = lean_calls::lean::meta::sym::sym_m::share_common(
-                            crate::handles::sym(goal(m)),
-                            e2,
-                        )?;
+                        let e2 = slean_sym::canon::sym_canon(crate::handles::sym(goal(m)), e2)?;
+                        let e2 = slean_sym::sym_m::share_common(crate::handles::sym(goal(m)), e2)?;
                         crate::internalize::internalize_impl(
                             goal(m),
                             e2.clone(),
@@ -494,14 +488,8 @@ pub fn process_offset(
                 && k2 >= *k
             {
                 let e2 = slean_data::vocab::expr::mk_nat_lit(k2.sub(k));
-                let e2 = lean_calls::lean::meta::sym::canon::sym_canon(
-                    crate::handles::sym(goal(m)),
-                    e2,
-                )?;
-                let e2 = lean_calls::lean::meta::sym::sym_m::share_common(
-                    crate::handles::sym(goal(m)),
-                    e2,
-                )?;
+                let e2 = slean_sym::canon::sym_canon(crate::handles::sym(goal(m)), e2)?;
+                let e2 = slean_sym::sym_m::share_common(crate::handles::sym(goal(m)), e2)?;
                 crate::internalize::internalize_impl(
                     goal(m),
                     e2.clone(),

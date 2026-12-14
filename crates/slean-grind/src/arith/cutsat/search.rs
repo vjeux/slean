@@ -201,7 +201,7 @@ fn skip_assignment(g: &mut GoalM<'_>, x: &Nat) -> Res<()> {
 fn set_assignment_at(g: &mut GoalM<'_>, x: &Nat, v: Rat) {
     let x = x.clone();
     modify(g, |s| {
-        let a = lean_calls::lean::data::persistent_array::set(
+        let a = slean_data::data::persistent_array::set(
             Assignment::from_obj(s.assignment().clone()),
             &x,
             v,

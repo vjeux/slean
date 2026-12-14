@@ -203,9 +203,7 @@ pub fn rw_target(t: &mut GrindTacticM<'_>, symm: bool, term_stx: Syntax) -> Res<
             }
         }
         let e_new0 = r.e_new().clone();
-        let e_new = lift_sym_m(t, move |s| {
-            lean_calls::lean::meta::sym::util::preprocess_expr(s, e_new0)
-        })?;
+        let e_new = lift_sym_m(t, move |s| slean_sym::util::preprocess_expr(s, e_new0))?;
         if e_new.has_expr_mvar() {
             return crate::runtime::throw_error(
                 t,
@@ -231,9 +229,7 @@ pub fn rw_target(t: &mut GrindTacticM<'_>, symm: bool, term_stx: Syntax) -> Res<
         for id in open {
             let target = slean_tactic::meta::tactic::util::exports::get_type(meta(t), id.clone())?;
             let target0 = target.clone();
-            let target2 = lift_sym_m(t, move |s| {
-                lean_calls::lean::meta::sym::util::preprocess_expr(s, target0)
-            })?;
+            let target2 = lift_sym_m(t, move |s| slean_sym::util::preprocess_expr(s, target0))?;
             if target.ptr_eq(&target2) {
                 // Created by `forallMetaTelescopeReducing` as `.natural`: no assignment by later
                 // unification.

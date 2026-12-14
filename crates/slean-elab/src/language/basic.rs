@@ -11,9 +11,6 @@ use lean_calls::init::data::to_string::name::to_string as name_to_string;
 use lean_calls::init::system::io::{base_io_as_task, base_io_bind_task, get_task_state, mk_ref};
 use lean_calls::init::system::io_error::to_string as io_error_to_string;
 use lean_calls::lean::data::name_map::basic::find_q as name_map_find_q;
-use lean_calls::lean::data::persistent_array::to_array as pa_to_array;
-use lean_calls::lean::language::basic::MAX_ERRORS;
-use lean_calls::lean::message::message_data_kind;
 use lean_obj::closure::{Closure, decode_est_out};
 use lean_obj::{LArray, LString, LTask, LeanLazy, Nat, Obj, Value};
 use lean_types::containers::ListView;
@@ -276,11 +273,11 @@ pub fn report_messages(
         end_pos_opt.name(),
         end_pos_opt.def_value().view(),
     );
-    let max_errors_opt = MAX_ERRORS.get();
+    let max_errors_opt = crate::lean_globals::lean::language::basic::MAX_ERRORS.get();
     let mut num_errors = num_errors;
-    for msg in pa_to_array(msg_log.unreported()).iter() {
+    for msg in slean_data::data::persistent_array::to_array(msg_log.unreported()).iter() {
         let is_silent = msg.is_silent();
-        let kind = message_data_kind(msg.data());
+        let kind = slean_data::vocab::message::kind(msg.data());
         let mut msg = match name_map_find_q::<Boxed<u8>>(severity_overrides, &kind).get() {
             Some(severity) => msg
                 .clone()

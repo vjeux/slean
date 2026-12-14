@@ -426,7 +426,7 @@ fn intro_next_step(
                     )?;
                     let v = slean_data::vocab::local_context::value(&decl, false);
                     let r = preprocess_hypothesis(g, v)?;
-                    let x = lean_calls::lean::meta::sym::sym_m::share_common(
+                    let x = slean_sym::sym_m::share_common(
                         crate::handles::sym(g),
                         Expr::fvar(fvar_id.clone()),
                     )?;

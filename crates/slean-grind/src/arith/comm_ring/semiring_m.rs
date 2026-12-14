@@ -191,7 +191,7 @@ fn denote_as_ring_expr_go(
                     ),
                 ),
             };
-            let e = lean_calls::lean::meta::sym::sym_m::share_common(
+            let e = slean_sym::sym_m::share_common(
                 crate::handles::sym(m.inner_mut()),
                 Expr::app(to_q, v),
             )?;
@@ -239,7 +239,7 @@ pub fn expr_denote_as_ring_expr(
     gen_: Nat,
 ) -> Res<Expr> {
     let r = denote_as_ring_expr_go(m, &gen_, &e)?;
-    lean_calls::lean::meta::sym::sym_m::share_common(crate::handles::sym(m.inner_mut()), r)
+    slean_sym::sym_m::share_common(crate::handles::sym(m.inner_mut()), r)
 }
 
 /// `Expr.denoteAsRingExpr.go`'s C entry signature.

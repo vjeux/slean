@@ -1421,7 +1421,7 @@ pub fn report_stuck_synthetic_mvar(
 pub fn throw_stuck_at_universe_cnstr(m: &mut TermM<'_>) -> TermResult<()> {
     use lean_types::lean::meta::basic::{PostponedEntry, PostponedEntryApi, StateApi as _};
     let entries = m.inner().with_state(|s| s.postponed().clone());
-    let entries = lean_calls::lean::data::persistent_array::to_array(&entries);
+    let entries = slean_data::data::persistent_array::to_array(&entries);
     let mut found: std::collections::HashSet<(
         lean_types::lean::level::Level,
         lean_types::lean::level::Level,
@@ -1444,7 +1444,7 @@ pub fn throw_stuck_at_universe_cnstr(m: &mut TermM<'_>) -> TermResult<()> {
         slean_core::rt::log::log_error_at(m, entry.r#ref(), msg)?;
     }
     let first = unique.first().cloned().unwrap_or_else(|| {
-        lean_calls::lean::meta::basic::INST_INHABITED_POSTPONED_ENTRY_DEFAULT
+        slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_POSTPONED_ENTRY_DEFAULT
             .get()
             .clone()
     });
@@ -1473,7 +1473,7 @@ fn with_info_hole_term<A>(
     let mvar_id = mvar_id.clone();
     m.modify_info_state(move |s| {
         // The trees `x` pushed (usually one or two).
-        let trees = lean_calls::lean::data::persistent_array::to_array(s.trees());
+        let trees = slean_data::data::persistent_array::to_array(s.trees());
         if let Some(last) = trees.iter().last().cloned() {
             let assignment = typed::assignment_insert(s.assignment().clone(), mvar_id, last);
             s.with_trees(saved).with_assignment(assignment)

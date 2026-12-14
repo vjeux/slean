@@ -354,7 +354,7 @@ pub fn elab_disch_grind(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<Obj> {
     }
     let goal = crate::basic::get_main_goal(t)?;
     crate::basic::lift_grind_m(t, move |g| {
-        lean_calls::lean::meta::sym::grind::goal_mk_sym_simp_discharger(g, goal)
+        slean_sym::grind::entry_goal_mk_sym_simp_discharger(g, goal)
     })
 }
 

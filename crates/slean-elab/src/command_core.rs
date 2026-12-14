@@ -155,19 +155,21 @@ pub fn run_core_with<A>(m: &mut CommandM<'_>, x: impl FnOnce(&mut CoreM<'_>) -> 
     let core_s: lean_types::lean::core_m::State = core_s;
     m.state().update(|s| {
         let info = s.info_state().clone();
-        let trees = lean_calls::lean::data::persistent_array::append(
+        let trees = slean_data::data::persistent_array::append(
             info.trees().clone(),
             core_s.info_state().trees(),
         );
         let info = info
             .with_trees(trees)
             .with_lazy_assignment(core_s.info_state().lazy_assignment().clone());
-        let traces =
-            lean_calls::lean::data::persistent_array::to_array(core_s.trace_state().traces());
-        let mut mapped = lean_calls::lean::data::persistent_array::empty();
+        let traces = slean_data::data::persistent_array::to_array(core_s.trace_state().traces());
+        let mut mapped = ::lean_obj::retype(slean_data::data::persistent_array::empty());
         for t in traces.iter() {
             let r = lean_calls::init::prelude::replace_ref(t.r#ref(), &cmd_ref);
-            mapped = lean_calls::lean::data::persistent_array::push(mapped, t.clone().with_ref(r));
+            mapped = slean_data::data::persistent_array::push(
+                mapped,
+                ::lean_obj::retype(t.clone().with_ref(r)),
+            );
         }
         let trace_state = s.trace_state().clone().with_traces(mapped);
         let messages = slean_data::vocab::message::message_log_append(
@@ -299,7 +301,7 @@ pub fn lift_command_elab_m_core(core: &mut CoreM<'_>, cmd: Obj, throw_on_error: 
     let a = r?;
     let cs: lean_types::lean::elab::command::State = cs;
     core.state().update(|s| {
-        let traces = lean_calls::lean::data::persistent_array::append(
+        let traces = slean_data::data::persistent_array::append(
             s.trace_state().traces().clone(),
             cs.trace_state().traces(),
         );
@@ -322,7 +324,7 @@ pub fn lift_command_elab_m_core(core: &mut CoreM<'_>, cmd: Obj, throw_on_error: 
     }
     core.state().update(|s| {
         let info = s.info_state().clone();
-        let trees = lean_calls::lean::data::persistent_array::append(
+        let trees = slean_data::data::persistent_array::append(
             info.trees().clone(),
             cs.info_state().trees(),
         );

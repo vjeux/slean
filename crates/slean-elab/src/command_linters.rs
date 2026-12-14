@@ -177,9 +177,7 @@ pub fn with_trace_node<T>(
     let stop = now(&opts);
     let above = profiler && stop - start > threshold(&opts);
     if !(cls_enabled || above) {
-        modify_traces(m, |t| {
-            lean_calls::lean::data::persistent_array::append(old, &t)
-        });
+        modify_traces(m, |t| slean_data::data::persistent_array::append(old, &t));
         return res;
     }
     let r = m.ctx().r#ref().clone();
@@ -198,14 +196,14 @@ pub fn with_trace_node<T>(
         LString::new(tag),
     );
     // `addTraceNode oldTraces data ref msg`.
-    let children = lean_calls::lean::data::persistent_array::to_array(&traces(m));
+    let children = slean_data::data::persistent_array::to_array(&traces(m));
     let mut msgs = LArray::new();
     for e in children.iter() {
         msgs = msgs.push(e.msg().clone());
     }
     let node = add_message_context(m, MessageData::trace(data, message, msgs))?;
     modify_traces(m, |_| {
-        lean_calls::lean::data::persistent_array::push(old, TraceElem::mk(r, node))
+        slean_data::data::persistent_array::push(old, TraceElem::mk(r, node))
     });
     res
 }

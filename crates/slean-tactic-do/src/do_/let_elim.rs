@@ -270,7 +270,7 @@ pub fn count_uses_lctx(
         uses = fvs;
     }
     // NB: decls are in reverse order; root comes first
-    let old = lean_calls::lean::data::persistent_array::to_array(ctx.decls());
+    let old = slean_data::data::persistent_array::to_array(ctx.decls());
     let mut out: Vec<LOption<LocalDecl>> = Vec::with_capacity(old.len());
     for d in old.iter() {
         if d.get().is_none() {

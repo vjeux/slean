@@ -12,8 +12,6 @@ use super::types::{
     CompatCommRingState as CommRingState, CompatCommRingStateApi as CommRingStateApi,
 };
 use crate::handles::{Res, config, report_issue, sym, throw_error};
-use lean_calls::lean::meta::sym::canon::sym_canon;
-use lean_calls::lean::meta::sym::sym_m::share_common;
 use lean_containers::{PersistentHashMapExt, TreeSetExt};
 use lean_obj::{LArray, Nat, Value};
 use lean_types::init::grind::ring::comm_solver::Poly;
@@ -209,8 +207,8 @@ pub fn mk_one(m: &mut RingM<'_>, u: Level, ty: Expr, semiring_inst: Expr) -> Res
     let e = [ty, n, of_nat_inst]
         .into_iter()
         .fold(Expr::r#const(OF_NAT_OF_NAT.get().clone(), us()), Expr::app);
-    let e = sym_canon(sym(m.inner_mut()), e)?;
-    share_common(sym(m.inner_mut()), e)
+    let e = slean_sym::canon::sym_canon(sym(m.inner_mut()), e)?;
+    slean_sym::sym_m::share_common(sym(m.inner_mut()), e)
 }
 
 /// `getNext?`: the queue's least constraint, removed, one step counted.

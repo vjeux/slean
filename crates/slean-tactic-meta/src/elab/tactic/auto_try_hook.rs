@@ -347,7 +347,7 @@ fn run_meta_m_in_scope<T: Value + 'static>(
                 slean_data::vocab::message::message_log_append(s.messages().clone(), new_msgs);
             let ts = s.trace_state().clone();
             let traces =
-                lean_calls::lean::data::persistent_array::append(ts.traces().clone(), &new_traces);
+                slean_data::data::persistent_array::append(ts.traces().clone(), &new_traces);
             s.with_messages(msgs)
                 .with_trace_state(ts.with_traces(traces))
         });
@@ -371,8 +371,8 @@ fn has_non_unsolved_goal_error(m: &mut CommandM<'_>, stx: &Syntax) -> R<bool> {
     let fm = file_map(m);
     let msgs = m.with_state(|s| s.messages().clone());
     let all = slean_data::vocab::message::reported_plus_unreported(msgs);
-    for msg in lean_calls::lean::data::persistent_array::to_array(&all).iter() {
-        let pos = lean_calls::lean::data::position::of_position(&fm, msg.pos().clone());
+    for msg in slean_data::data::persistent_array::to_array(&all).iter() {
+        let pos = slean_data::data::position::of_position(&fm, msg.pos().clone());
         if range_contains(&range, &pos, true) && is_error(msg) && !is_unsolved_goals(msg) {
             return Ok(true);
         }
@@ -444,7 +444,7 @@ fn collect_trigger_points(
             return Ok(acc);
         };
         let mut seen: Vec<(Nat, Nat, Name)> = Vec::new();
-        for msg in lean_calls::lean::data::persistent_array::to_array(msgs).iter() {
+        for msg in slean_data::data::persistent_array::to_array(msgs).iter() {
             if !is_error(msg) || !is_unsolved_goals(msg) {
                 continue;
             }
@@ -452,7 +452,7 @@ fn collect_trigger_points(
                 continue;
             };
             let msg_range = Range::mk(
-                lean_calls::lean::data::position::of_position(&fm, msg.pos().clone()),
+                slean_data::data::position::of_position(&fm, msg.pos().clone()),
                 slean_data::data::position::of_position(&fm, end_pos),
             );
             if !range_includes(&cmd_range, &msg_range) {
@@ -858,7 +858,7 @@ fn run(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
     let msgs = m.with_state(|s| s.messages().clone());
     let msgs = slean_data::vocab::message::reported_plus_unreported(msgs);
     let trees = slean_linter::rt_helpers::get_info_trees(m)?;
-    for tree in lean_calls::lean::data::persistent_array::to_array(&trees).iter() {
+    for tree in slean_data::data::persistent_array::to_array(&trees).iter() {
         let candidates = collect_trigger_points(m, stx, &opts, tree, &msgs)?;
         let n = Nat::from_u64(candidates.len() as u64);
         cmd_trace(m, || {

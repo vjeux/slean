@@ -77,7 +77,7 @@ fn find_all_info(
                 out.push((i.clone(), ctx.clone()));
             }
             if !stop(i) {
-                for c in lean_calls::lean::data::persistent_array::to_list(children).iter() {
+                for c in slean_data::data::persistent_array::to_list(children).iter() {
                     find_all_info(c, ctx.clone(), p, stop, out);
                 }
             }
@@ -258,7 +258,7 @@ fn find_all_info_tactics(
                     out.push((ti.clone(), ctx.clone(), rg));
                 }
             }
-            for c in lean_calls::lean::data::persistent_array::to_list(children).iter() {
+            for c in slean_data::data::persistent_array::to_list(children).iter() {
                 find_all_info_tactics(c, ctx.clone(), root_goals, out);
             }
         }
@@ -333,7 +333,7 @@ fn find_root_goals(
                 }
             }
             _ => {
-                for c in lean_calls::lean::data::persistent_array::to_list(children).iter() {
+                for c in slean_data::data::persistent_array::to_list(children).iter() {
                     find_root_goals(c, ctx.clone(), out);
                 }
             }

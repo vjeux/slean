@@ -294,10 +294,7 @@ pub fn with_info_context<T>(
     let trees = term(m).get_info_state().trees().clone();
     let tree = lean_types::lean::elab::info_tree::types::InfoTree::node(info, trees);
     term(m).modify_info_state(|s| {
-        s.with_trees(lean_calls::lean::data::persistent_array::push(
-            trees_saved,
-            tree,
-        ))
+        s.with_trees(slean_data::data::persistent_array::push(trees_saved, tree))
     });
     r
 }
@@ -526,7 +523,7 @@ pub fn lctx_decls(
     lctx: &lean_types::lean::local_context::LocalContext,
 ) -> Vec<lean_types::lean::local_context::LocalDecl> {
     use lean_types::lean::local_context::LocalContextApi as _;
-    lean_calls::lean::data::persistent_array::to_array(lctx.decls())
+    slean_data::data::persistent_array::to_array(lctx.decls())
         .iter()
         .filter_map(|d| d.get().cloned())
         .collect()

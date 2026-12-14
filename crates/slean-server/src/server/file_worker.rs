@@ -2577,8 +2577,7 @@ pub fn initialize_worker(
         )
         .into_obj(),
     );
-    let processor =
-        lean_calls::lean::language::basic::mk_incremental_processor(processor.into_obj());
+    let processor = slean_elab::language::basic::mk_incremental_processor(processor.into_obj());
     let init_snap = lean_types::lean::language::lean::types::HeaderParsedSnapshot::from_obj(
         crate::support::run_base_io(
             &processor,

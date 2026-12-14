@@ -38,7 +38,6 @@ lean_obj::export! {
     native fn l_SleanTactic_repeat1(_m: _ O, _e: _ O, _s: _ O, monad: lean_types::init::prelude::Monad<lean_obj::Obj>, error: lean_types::lean::exception::MonadError<lean_obj::Obj>, except: lean_types::init::prelude::MonadExcept<lean_obj::Obj>, backtrack: lean_types::lean::util::monad_backtrack::MonadBacktrack<lean_obj::Obj>, mctx: lean_types::lean::metavar_context::MonadMCtx<lean_obj::Obj>, f: lean_obj::Obj, goals: lean_types::List<lean_types::lean::expr::MVarId>, max_iters: lean_obj::Nat) -> lean_obj::Obj = crate::meta::tactic::repeat::repeat1_export;
 }
 
-use lean_calls::lean::meta::tactic::repeat as repeat_calls;
 use lean_types::init::prelude::{Monad, MonadExcept};
 use lean_types::lean::exception::MonadError;
 use lean_types::lean::metavar_context::MonadMCtx;
@@ -54,7 +53,9 @@ pub fn repeat_core_orig(
     goals: List<MVarId>,
     max_iters: Nat,
 ) -> Obj {
-    repeat_calls::repeat_prime_core::<Obj>(monad, except, backtrack, mctx, f, goals, max_iters)
+    crate::meta::tactic::repeat::repeat_core_export(
+        monad, except, backtrack, mctx, f, goals, max_iters,
+    )
 }
 
 /// `repeat'` through its generic symbol.
@@ -67,7 +68,7 @@ pub fn repeat_orig(
     goals: List<MVarId>,
     max_iters: Nat,
 ) -> Obj {
-    repeat_calls::repeat_prime::<Obj>(monad, except, backtrack, mctx, f, goals, max_iters)
+    crate::meta::tactic::repeat::repeat_export(monad, except, backtrack, mctx, f, goals, max_iters)
 }
 
 /// `repeat1'` through its generic symbol.
@@ -82,7 +83,9 @@ pub fn repeat1_orig(
     goals: List<MVarId>,
     max_iters: Nat,
 ) -> Obj {
-    repeat_calls::repeat1_prime::<Obj>(monad, error, except, backtrack, mctx, f, goals, max_iters)
+    crate::meta::tactic::repeat::repeat1_export(
+        monad, error, except, backtrack, mctx, f, goals, max_iters,
+    )
 }
 
 lean_obj::export! {

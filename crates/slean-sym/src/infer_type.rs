@@ -6,7 +6,6 @@
 //! lean-calls; its C entries are generated (`ports.txt`, `gen/exports.rs`).
 
 use crate::name;
-use lean_calls::lean::meta::sym::sym_m::share_common_inc;
 use lean_containers::PersistentHashMapExt;
 use lean_obj::Value;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
@@ -37,7 +36,7 @@ pub fn infer_type(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
         return Ok(t);
     }
     let t = infer_type_without_cache(s.inner_mut(), e)?;
-    let t = share_common_inc(s, t)?;
+    let t = crate::sym_m::share_common_inc(s, t)?;
     let mut st = s.state();
     st.update(|st| {
         let cache = Cache::from_obj(st.infer_type().clone()).insert(key, t.clone());

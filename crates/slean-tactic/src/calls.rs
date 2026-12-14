@@ -515,7 +515,7 @@ pub fn push_fvar_alias_info(m: &mut MetaM<'_>, id: &FVarId, base_id: &FVarId, us
             ::lean_obj::retype(slean_data::data::persistent_array::empty()),
         );
         let is = s.info_state().clone();
-        let trees = lean_calls::lean::data::persistent_array::push(is.trees().clone(), tree);
+        let trees = slean_data::data::persistent_array::push(is.trees().clone(), tree);
         s.with_info_state(InfoState::with_trees(is, trees))
     });
 }
@@ -902,7 +902,7 @@ pub fn push_info_leaf(m: &mut MetaM<'_>, info: lean_types::lean::elab::info_tree
             ::lean_obj::retype(slean_data::data::persistent_array::empty()),
         );
         let is = s.info_state().clone();
-        let trees = lean_calls::lean::data::persistent_array::push(is.trees().clone(), tree);
+        let trees = slean_data::data::persistent_array::push(is.trees().clone(), tree);
         s.with_info_state(InfoState::with_trees(is, trees))
     });
 }

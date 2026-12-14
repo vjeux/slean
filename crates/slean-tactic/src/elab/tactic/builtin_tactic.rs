@@ -1327,7 +1327,7 @@ fn cancel_rec_parsed(t: &lean_types::lean::language::basic::SnapshotTask<ParsedS
     let inst = lean_types::lean::language::basic::ToSnapshotTree::from_obj(
         to_snapshot_tree_tactic_pap().into_obj(),
     );
-    let _ = lean_calls::lean::language::basic::cancel_rec(inst, t.clone());
+    let _ = slean_elab::language::basic::entry_cancel_rec_full(inst, ::lean_obj::retype(t.clone()));
 }
 
 /// `Term.withReuseContext stx act`: `stx` as the reference, error suppression kept only for
@@ -1651,7 +1651,7 @@ fn sep_go_even_body(
     }
     meta(t).inner_mut().state().update(|s| {
         let st = s.info_state().clone();
-        let merged = lean_calls::lean::data::persistent_array::append(trees.clone(), st.trees());
+        let merged = slean_data::data::persistent_array::append(trees.clone(), st.trees());
         s.with_info_state(st.with_trees(merged))
     });
     r?;

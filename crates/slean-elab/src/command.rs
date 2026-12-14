@@ -2163,7 +2163,7 @@ pub fn with_trace_node_cmd<T>(
     let times = if profiler { (start, stop) } else { (0.0, 0.0) };
     let data = slean_core::rt::trace::trace_data(cls, collapsed, tag, Some(result(&res)), times);
     // `addTraceNode oldTraces data ref msg`
-    let children = lean_calls::lean::data::persistent_array::to_array(&traces(m));
+    let children = slean_data::data::persistent_array::to_array(&traces(m));
     let mut msgs = lean_obj::LArray::new();
     for e in children.iter() {
         msgs = msgs.push(e.msg().clone());

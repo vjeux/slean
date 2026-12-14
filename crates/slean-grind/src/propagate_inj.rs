@@ -7,7 +7,6 @@
 //! export!.
 
 use crate::handles::{Res, get_goal, meta, sym, trace};
-use lean_calls::lean::meta::sym::sym_m::share_common;
 use lean_containers::PersistentHashMapExt;
 use lean_containers::key::KeyOps;
 use lean_obj::{Nat, Obj, Value};
@@ -269,7 +268,7 @@ pub fn propagate_char_to_nat_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     else {
         return Ok(());
     };
-    let n = share_common(
+    let n = slean_sym::sym_m::share_common(
         sym(g),
         slean_data::vocab::expr::mk_nat_lit(Nat::small(v.get() as usize)),
     )?;
@@ -305,7 +304,7 @@ pub fn propagate_char_val_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
         u32_ty.clone(),
         Nat::small(v.get() as usize),
     )?;
-    let n = share_common(sym(g), num)?;
+    let n = slean_sym::sym_m::share_common(sym(g), num)?;
     let fun = konst(CHAR_VAL.get(), vec![]);
     let pxc = crate::proof::mk_eq_proof(g, x, c.clone())?;
     let h1 = slean_meta::app_builder::exports::mk_congr_arg(meta(g), fun.clone(), pxc)?;
@@ -349,7 +348,7 @@ pub fn propagate_char_of_nat_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
         fun.clone(),
         slean_data::vocab::expr::mk_raw_nat_lit(Nat::small(char_of_nat(&v) as usize)),
     );
-    let c = share_common(sym(g), lit)?;
+    let c = slean_sym::sym_m::share_common(sym(g), lit)?;
     let pnk = crate::proof::mk_eq_proof(g, n, k.clone())?;
     let h1 = slean_meta::app_builder::exports::mk_congr_arg(meta(g), fun.clone(), pnk)?;
     push_char_eq(g, e, konst(CHAR.get(), vec![]), Expr::app(fun, k), c, h1)

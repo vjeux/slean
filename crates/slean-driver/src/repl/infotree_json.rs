@@ -29,7 +29,7 @@ pub fn filter(t: &InfoTree, p: &dyn Fn(&Info) -> bool) -> Vec<InfoTree> {
             .map(|c| InfoTree::context(i.clone(), c))
             .collect(),
         InfoTreeView::Node { i, children } => {
-            let kids: Vec<InfoTree> = lean_calls::lean::data::persistent_array::to_list(children)
+            let kids: Vec<InfoTree> = slean_data::data::persistent_array::to_list(children)
                 .iter()
                 .flat_map(|c| filter(c, p))
                 .collect();
@@ -328,7 +328,7 @@ pub fn to_json(t: &InfoTree, ctx: Option<ContextInfo>) -> Result<Json, Uncaught>
                 _ => Json::null(),
             };
             let mut kids = vec![];
-            for c in lean_calls::lean::data::persistent_array::to_list(children).iter() {
+            for c in slean_data::data::persistent_array::to_list(children).iter() {
                 kids.push(to_json(c, Some(ctx.clone()))?);
             }
             Ok(mk_obj(vec![

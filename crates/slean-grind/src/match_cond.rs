@@ -13,7 +13,6 @@ use crate::handles::{
 use crate::meta_calls::mk_eq;
 use crate::meta_calls::{infer_type, is_def_eq, is_def_eq_d};
 use lean_calls::init::meta::defs::append_index_after;
-use lean_calls::lean::meta::sym::sym_m::share_common;
 use lean_calls::lean::meta::tactic::contradiction::mk_gen_diseq_mask;
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
@@ -220,7 +219,7 @@ pub fn collect_match_cond_lhss_and_abstract(
             BinderInfo::Implicit,
         )?;
         let e2 = args.iter().cloned().fold(e_lam, Expr::app);
-        let e2 = share_common(sym(g), e2)?;
+        let e2 = slean_sym::sym_m::share_common(sym(g), e2)?;
         Ok(Prod::new(LArray::from_vec(args), e2))
     }
     go(
@@ -354,7 +353,7 @@ fn mk_proof_go(g: &mut GoalM<'_>, outer: &Expr, h: Expr) -> Res<Option<Expr>> {
     let Some((alpha, lhs, rhs)) = is_eq_heq(&t) else {
         return Ok(None);
     };
-    let lhs = share_common(sym(g), lhs)?;
+    let lhs = slean_sym::sym_m::share_common(sym(g), lhs)?;
     let Some(root) = crate::goal_types::get_root_enode_q(g, &lhs)?.get().cloned() else {
         report_issue(
             g,
@@ -504,7 +503,7 @@ fn prove_false_go(g: &mut GoalM<'_>, e: &Expr) -> Res<Expr> {
         }
         if modified {
             let r = args.into_iter().fold(app_fn(&ctor).clone(), Expr::app);
-            return share_common(sym(g), r);
+            return slean_sym::sym_m::share_common(sym(g), r);
         }
         return Ok(root.self_().clone());
     }

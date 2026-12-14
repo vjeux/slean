@@ -2377,7 +2377,7 @@ pub fn with_save_info_context<T>(m: &mut DocM<'_>, x: impl FnOnce(&mut DocM<'_>)
     }
     let mut all = trees_saved;
     for t in trees {
-        all = lean_calls::lean::data::persistent_array::push(all, t);
+        all = slean_data::data::persistent_array::push(all, t);
     }
     ds::term(m).modify_info_state(|s| s.with_trees(all));
     r
@@ -3459,8 +3459,7 @@ pub fn lean(
         ds::set_env(m, cmd_state.env().clone());
         let sc = cmd_state.scopes().clone();
         ds::modify_state(m, |st| st.with_scopes(sc));
-        for t in lean_calls::lean::data::persistent_array::to_array(cmd_state.info_state().trees())
-            .iter()
+        for t in slean_data::data::persistent_array::to_array(cmd_state.info_state().trees()).iter()
         {
             ds::push_info_tree(m, t.clone());
         }

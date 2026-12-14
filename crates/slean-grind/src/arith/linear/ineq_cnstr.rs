@@ -84,9 +84,7 @@ pub fn ineq_cnstr_assert(m: &mut LinearM<'_>, c: IneqCnstr) -> Res<()> {
         let push = |arr: &lean_obj::Obj| {
             let a = PersistentArray::<PersistentArray<IneqCnstr>>::cast_ref(arr).clone();
             match x2.to_small().and_then(|i| a.get(i).cloned()) {
-                Some(cs) => {
-                    lean_calls::lean::data::persistent_array::set(a, &x2, cs.push(c2.clone()))
-                }
+                Some(cs) => slean_data::data::persistent_array::set(a, &x2, cs.push(c2.clone())),
                 None => a,
             }
         };

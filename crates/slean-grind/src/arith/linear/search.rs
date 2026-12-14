@@ -804,7 +804,7 @@ fn assign_elim_vars(m: &mut LinearSearchM<'_>) -> Res<()> {
         let xi = x.clone();
         modify_struct_with(m.inner_mut(), move |s: Struct| {
             let asg = PersistentArray::<Rat>::cast_ref(s.assignment()).clone();
-            let asg = lean_calls::lean::data::persistent_array::set(asg, &xi, zero());
+            let asg = slean_data::data::persistent_array::set(asg, &xi, zero());
             s.with_assignment(asg.into_obj())
         });
         let Some(v) = poly_eval_q(m.inner_mut(), c.p())?.get().cloned() else {
@@ -815,7 +815,7 @@ fn assign_elim_vars(m: &mut LinearSearchM<'_>) -> Res<()> {
         let xi = x.clone();
         modify_struct_with(m.inner_mut(), move |s: Struct| {
             let asg = PersistentArray::<Rat>::cast_ref(s.assignment()).clone();
-            let asg = lean_calls::lean::data::persistent_array::set(asg, &xi, v);
+            let asg = slean_data::data::persistent_array::set(asg, &xi, v);
             s.with_assignment(asg.into_obj())
         });
     }

@@ -665,7 +665,7 @@ pub fn term_with_save_info_context(
             st.assignment(),
         );
         let ctx = term_command_context_info_save(m);
-        all = lean_calls::lean::data::persistent_array::push(
+        all = slean_data::data::persistent_array::push(
             all,
             InfoTree::context(PartialContextInfo::command_ctx(ctx), tree),
         );

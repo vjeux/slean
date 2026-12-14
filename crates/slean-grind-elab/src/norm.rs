@@ -130,11 +130,11 @@ fn norm(
                 NormMode::Check => {
                     let r1 = slean_grind::simp::norm_legacy(g, target.clone())?;
                     let r2 = slean_grind::simp::norm_sym(g, target)?;
-                    let e1 = lean_calls::lean::meta::sym::sym_m::share_common(
+                    let e1 = slean_sym::sym_m::share_common(
                         g.inner_mut().inner_mut(),
                         r1.expr().clone(),
                     )?;
-                    let e2 = lean_calls::lean::meta::sym::sym_m::share_common(
+                    let e2 = slean_sym::sym_m::share_common(
                         g.inner_mut().inner_mut(),
                         r2.expr().clone(),
                     )?;

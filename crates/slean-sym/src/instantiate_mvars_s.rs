@@ -4,7 +4,6 @@
 //! Safe code over lean-types handles, calling compiled Lean through lean-calls; its C entries are
 //! generated (`ports.txt`, `gen/exports.rs`).
 
-use lean_calls::lean::meta::sym::sym_m::share_common;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::monad::{MetaM, SymM};
@@ -30,7 +29,7 @@ pub fn instantiate_mvars_s(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
         return Ok(e);
     }
     let e = instantiate_mvars(s.inner_mut(), e);
-    share_common(s, e)
+    crate::sym_m::share_common(s, e)
 }
 
 /// `instantiateMVarsIfMVarAppS e`: only when the head of `e` is a metavariable.

@@ -493,7 +493,7 @@ pub fn instantiate_lctx_mvars(
         slean_data::lean_globals::lean::local_context::INST_INHABITED_LOCAL_CONTEXT_DEFAULT
             .get()
             .clone();
-    let decls = lean_calls::lean::data::persistent_array::to_array(lctx.decls());
+    let decls = slean_data::data::persistent_array::to_array(lctx.decls());
     for d in decls.iter().filter_map(|d| d.get().cloned()) {
         match d.view() {
             LocalDeclView::Cdecl {

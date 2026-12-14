@@ -491,7 +491,7 @@ pub fn checkpoint_def_eq(
         if x(m)? {
             if process_postponed(m, may_postpone, false)? {
                 let new = get_postponed(m);
-                let all = lean_calls::lean::data::persistent_array::append(postponed, &new);
+                let all = slean_data::data::persistent_array::append(postponed, &new);
                 set_postponed(m, all);
                 return Ok(true);
             }

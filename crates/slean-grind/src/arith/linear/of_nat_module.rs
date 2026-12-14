@@ -9,7 +9,6 @@
 use super::linear_m::{get_prime, get_struct, modify_with, run};
 use crate::handles::{Res, meta, report_issue, sym, throw_error};
 use crate::meta_calls::is_def_eq_d;
-use lean_calls::lean::meta::sym::sym_m::share_common;
 use lean_containers::PersistentHashMapExt;
 use lean_obj::{LArray, Nat, Value};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
@@ -143,7 +142,7 @@ fn mk_of_nat_module_var(m: &mut OfNatModuleM<'_>, e: Expr) -> Res<(Expr, Expr)> 
         return Ok((r.fst().clone(), r.snd().clone()));
     }
     let s = get_nat_struct(m)?;
-    let to_qe = share_common(
+    let to_qe = slean_sym::sym_m::share_common(
         sym(m.inner_mut()),
         Expr::app(s.to_q_fn().clone(), e.clone()),
     )?;

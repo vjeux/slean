@@ -75,7 +75,7 @@ fn process_commands_with_info_trees(
         .iter()
         .cloned()
         .collect();
-    let trees = lean_calls::lean::data::persistent_array::to_list(s.info_state().trees())
+    let trees = slean_data::data::persistent_array::to_list(s.info_state().trees())
         .iter()
         .cloned()
         .collect();

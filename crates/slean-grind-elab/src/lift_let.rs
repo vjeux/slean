@@ -26,9 +26,7 @@ pub fn eval_sym_lift_lets(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
         let goal = get_main_goal(t)?;
         let target = meta(t).get_mvar_decl(goal.mvar_id())?.r#type().clone();
         let e = target.clone();
-        let target_new = lift_sym_m(t, move |s| {
-            lean_calls::lean::meta::sym::lift_let::lift_lets(s, e)
-        })?;
+        let target_new = lift_sym_m(t, move |s| slean_sym::lift_let::lift_lets(s, e))?;
         if target.ptr_eq(&target_new) {
             return throw_error(t, m!("`lift_lets` made no progress"));
         }

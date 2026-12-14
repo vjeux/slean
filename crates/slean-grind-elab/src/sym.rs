@@ -52,7 +52,7 @@ pub fn eval_intro_core(t: &mut GrindTacticM<'_>, internalize: bool, ids: &[Synta
     let goal = get_main_goal(t)?;
     let goal = if ids.is_empty() {
         let r = lift_sym_m(t, move |s| {
-            lean_calls::lean::meta::sym::grind::intro_n(s, goal, Nat::small(1), hyg)
+            slean_sym::grind::entry_goal_intro_n(s, goal, Nat::small(1), hyg)
         })?;
         intro_goal(t, r, "`intro` failed, no binders to introduce")?
     } else {
@@ -73,13 +73,13 @@ pub fn eval_intro_core(t: &mut GrindTacticM<'_>, internalize: bool, ids: &[Synta
         }
         let names = lean_obj::LArray::from_vec(names);
         let r = lift_sym_m(t, move |s| {
-            lean_calls::lean::meta::sym::grind::intros(s, goal, names, hyg)
+            slean_sym::grind::entry_goal_intros(s, goal, names, hyg)
         })?;
         intro_goal(t, r, "`intro` failed")?
     };
     let goal = if internalize {
         lift_grind_m(t, move |g| {
-            lean_calls::lean::meta::sym::grind::internalize_all(g, goal)
+            slean_sym::grind::entry_goal_internalize_all(g, goal)
         })?
     } else {
         goal
@@ -100,14 +100,14 @@ pub fn eval_intros_core(t: &mut GrindTacticM<'_>, internalize: bool) -> Res<()> 
     let hyg = hygienic(t);
     let goal = get_main_goal(t)?;
     let r = lift_sym_m(t, move |s| {
-        lean_calls::lean::meta::sym::grind::intros(s, goal, lean_obj::LArray::new(), hyg)
+        slean_sym::grind::entry_goal_intros(s, goal, lean_obj::LArray::new(), hyg)
     })?;
     match r.view() {
         IntrosResultView::Goal { goal, .. } => {
             let goal = goal.clone();
             let goal = if internalize {
                 lift_grind_m(t, move |g| {
-                    lean_calls::lean::meta::sym::grind::internalize_all(g, goal)
+                    slean_sym::grind::entry_goal_internalize_all(g, goal)
                 })?
             } else {
                 goal
@@ -158,7 +158,7 @@ pub fn eval_sym_internalize(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<()> {
         lean_calls::init::meta::defs::to_nat(&arg(&opt, 0))
     };
     let goal = lift_grind_m(t, move |g| {
-        lean_calls::lean::meta::sym::grind::internalize(g, goal, num)
+        slean_sym::grind::entry_goal_internalize(g, goal, num)
     })?;
     replace_main_goal(t, List::cons(goal, List::nil()))
 }
@@ -173,7 +173,7 @@ pub fn eval_sym_internalize_all(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<
     ensure_sym(t)?;
     let goal = get_main_goal(t)?;
     let goal = lift_grind_m(t, move |g| {
-        lean_calls::lean::meta::sym::grind::internalize_all(g, goal)
+        slean_sym::grind::entry_goal_internalize_all(g, goal)
     })?;
     replace_main_goal(t, List::cons(goal, List::nil()))
 }
@@ -206,7 +206,7 @@ pub fn eval_sym_by_contra(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
     let r = slean_tactic::meta::tactic::intro::exports::intro1(meta(t), mvar_id)?;
     let goal = goal.with_mvar_id(r.snd().clone());
     let goal = lift_grind_m(t, move |g| {
-        lean_calls::lean::meta::sym::grind::internalize_all(g, goal)
+        slean_sym::grind::entry_goal_internalize_all(g, goal)
     })?;
     replace_main_goal(t, List::cons(goal, List::nil()))
 }
@@ -225,7 +225,7 @@ pub fn mk_default_discharger(g: &mut GrindM<'_>, goal: Goal) -> Res<Obj> {
     let cfg = default_discharger_config(ctx.config().clone());
     let ctx = ctx.with_config(cfg);
     let mut g2 = g.map_inner(|gl| gl.rebind(&ctx));
-    lean_calls::lean::meta::sym::grind::goal_mk_sym_simp_discharger(&mut g2, goal)
+    slean_sym::grind::entry_goal_mk_sym_simp_discharger(&mut g2, goal)
 }
 
 name! {
@@ -397,7 +397,7 @@ pub fn eval_sym_apply(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
             get_or_create_backward_rule_from_term(t, term.clone())?
         };
         let r = lift_sym_m(t, move |s| {
-            lean_calls::lean::meta::sym::grind::apply(s, goal, rule)
+            slean_sym::grind::entry_goal_apply(s, goal, rule)
         })?;
         match r.view() {
             ApplyResultView::Goals { subgoals } => replace_main_goal(t, subgoals.clone()),
@@ -768,7 +768,7 @@ pub fn eval_sym_simp(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
         });
         let mv = mvar_id.clone();
         let gr = lift_grind_m(t, move |g| {
-            lean_calls::lean::meta::sym::simp::goal::to_simp_goal_result(
+            slean_sym::simp::goal::entry_result_to_simp_goal_result(
                 g.inner_mut().inner_mut(),
                 simp_result,
                 mv,

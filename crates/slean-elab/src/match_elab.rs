@@ -1689,7 +1689,7 @@ fn lctx_decls(
     lctx: &lean_types::lean::local_context::LocalContext,
 ) -> Vec<lean_types::lean::local_context::LocalDecl> {
     use lean_types::lean::local_context::LocalContextApi;
-    let decls = lean_calls::lean::data::persistent_array::to_array(lctx.decls());
+    let decls = slean_data::data::persistent_array::to_array(lctx.decls());
     decls.iter().filter_map(|d| d.get().cloned()).collect()
 }
 

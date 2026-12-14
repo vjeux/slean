@@ -9,7 +9,6 @@
 
 use crate::goal_types::push_new_fact_core;
 use crate::handles::{Res, core, grind, instantiate_mvars, meta, sym, trace, trace_goal};
-use lean_calls::lean::meta::sym::sym_m::share_common;
 use lean_obj::Nat;
 use lean_types::List;
 use lean_types::lean::expr::Expr;
@@ -86,8 +85,8 @@ pub fn preprocess_impl(g: &mut GoalM<'_>, e: Expr) -> Res<SimpResult> {
     let r2 = crate::util::replace_pre_match_cond(meta(g), e2)?;
     let r = slean_simp::types::exports::result_mk_eq_trans(meta(g), r, r2.clone())?;
     let e2 = r2.expr().clone();
-    let e2 = lean_calls::lean::meta::sym::canon::sym_canon(sym(g), e2)?;
-    let e2 = share_common(sym(g), e2)?;
+    let e2 = slean_sym::canon::sym_canon(sym(g), e2)?;
+    let e2 = slean_sym::sym_m::share_common(sym(g), e2)?;
     {
         let (a, b) = (e.clone(), e2.clone());
         trace_goal(g, CLS_SIMP.get(), |_| {
@@ -138,8 +137,8 @@ pub fn preprocess_light(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
     let e = crate::util::erase_irrelevant_mdata(core(g), e)?;
     let e = crate::util::fold_projs(meta(g), e)?;
     let e = slean_sym::util::entry_normalize_levels(core(g), e)?;
-    let e = lean_calls::lean::meta::sym::canon::sym_canon(sym(g), e)?;
-    share_common(sym(g), e)
+    let e = slean_sym::canon::sym_canon(sym(g), e)?;
+    slean_sym::sym_m::share_common(sym(g), e)
 }
 
 /// `normLegacy e` (`NormSym.lean`): the legacy `simp`-based normalization step, then the

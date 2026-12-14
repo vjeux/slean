@@ -10,8 +10,6 @@ use super::linear_m::{get_prime, modify_struct_with, modify_with, run};
 use super::var::mk_var;
 use crate::handles::{Res, config, meta, report_issue, sym, throw_error};
 use crate::meta_calls::is_def_eq_d;
-use lean_calls::lean::meta::sym::canon::sym_canon;
-use lean_calls::lean::meta::sym::sym_m::share_common;
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt, PersistentHashSetExt, TreeSetExt};
 use lean_obj::monad::MonadHandle;
 use lean_obj::{LArray, Nat, Value};
@@ -132,8 +130,8 @@ fn raw_nat_lit(n: usize) -> Expr {
 
 /// `preprocess e` (private): `shareCommon (← canon e)`.
 pub fn preprocess(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
-    let e = sym_canon(sym(g), e)?;
-    share_common(sym(g), e)
+    let e = slean_sym::canon::sym_canon(sym(g), e)?;
+    slean_sym::sym_m::share_common(sym(g), e)
 }
 
 /// `internalizeFn fn` (private).
@@ -150,8 +148,8 @@ pub fn preprocess_const(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
 
 /// `internalizeConst c` (private).
 pub fn internalize_const(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
-    let e = sym_canon(sym(g), e)?;
-    let e = share_common(sym(g), e)?;
+    let e = slean_sym::canon::sym_canon(sym(g), e)?;
+    let e = slean_sym::sym_m::share_common(sym(g), e)?;
     crate::internalize::internalize_impl(g, e.clone(), Nat::small(0), LOption::none())?;
     Ok(e)
 }
@@ -184,7 +182,7 @@ pub fn add_zero_lt_one(m: &mut LinearM<'_>, one: Nat) -> Res<()> {
     modify_struct_with(m, move |s: Struct| {
         let arr = PersistentArray::<PersistentArray<IneqCnstr>>::cast_ref(s.lowers()).clone();
         let arr = match one.to_small().and_then(|i| arr.get(i).cloned()) {
-            Some(cs) => lean_calls::lean::data::persistent_array::set(
+            Some(cs) => slean_data::data::persistent_array::set(
                 arr,
                 &one,
                 cs.push(IneqCnstr::mk(p, true, IneqCnstrProof::one_gt_zero())),
@@ -202,7 +200,7 @@ pub fn add_zero_ne_one(m: &mut LinearM<'_>, one: Nat) -> Res<()> {
     modify_struct_with(m, move |s: Struct| {
         let arr = PersistentArray::<PersistentArray<DiseqCnstr>>::cast_ref(s.diseqs()).clone();
         let arr = match one.to_small().and_then(|i| arr.get(i).cloned()) {
-            Some(cs) => lean_calls::lean::data::persistent_array::set(
+            Some(cs) => slean_data::data::persistent_array::set(
                 arr,
                 &one,
                 cs.push(DiseqCnstr::mk(p, DiseqCnstrProof::one_ne_zero())),
@@ -1253,8 +1251,8 @@ pub fn get_nat_struct_id_q_go_q(g: &mut GoalM<'_>, ty: Expr) -> Res<LOption<Nat>
     let ul = || vec![u.clone()];
     let uuu = || vec![u.clone(), u.clone(), u.clone()];
     let q0 = apps(c(Q.get(), ul()), [ty.clone(), nat_module_inst.clone()]);
-    let q0 = sym_canon(sym(g), q0)?;
-    let q = share_common(sym(g), q0)?;
+    let q0 = slean_sym::canon::sym_canon(sym(g), q0)?;
+    let q = slean_sym::sym_m::share_common(sym(g), q0)?;
     let Some(struct_id) = get_struct_id_q(g, q.clone())?.get().cloned() else {
         return throw_error(
             g,

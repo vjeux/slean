@@ -6,8 +6,6 @@
 
 use crate::fast::Changed;
 use lean_calls::lean::data::name_map::basic::find_q as name_map_find_q;
-use lean_calls::lean::data::persistent_array::to_array as pa_to_array;
-use lean_calls::lean::message::message_data_kind;
 use lean_containers::PersistentHashMapExt;
 use lean_obj::graph::Walk;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
@@ -773,12 +771,12 @@ impl<'a> Report<'a> {
     }
 
     fn messages(&mut self, log: &MessageLog) {
-        for msg in pa_to_array(log.unreported()).iter() {
+        for msg in slean_data::data::persistent_array::to_array(log.unreported()).iter() {
             if self.exited {
                 return;
             }
             let is_silent = msg.is_silent();
-            let kind = message_data_kind(msg.data());
+            let kind = slean_data::vocab::message::kind(msg.data());
             let mut msg = match name_map_find_q::<Boxed<u8>>(self.severity_overrides, &kind).get() {
                 Some(severity) => msg
                     .clone()

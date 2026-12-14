@@ -110,10 +110,7 @@ pub fn propagate_nat_bin_op(
         return Ok(());
     };
     let k = op(&k1, &k2);
-    let r = lean_calls::lean::meta::sym::sym_m::share_common(
-        sym(g),
-        slean_data::vocab::expr::mk_nat_lit(k),
-    )?;
+    let r = slean_sym::sym_m::share_common(sym(g), slean_data::vocab::expr::mk_nat_lit(k))?;
     crate::internalize::internalize_impl(g, r.clone(), Nat::small(0), LOption::none())?;
     let ha = crate::proof::mk_eq_proof(g, a.clone(), a_root.clone())?;
     let hb = crate::proof::mk_eq_proof(g, b.clone(), b_root.clone())?;

@@ -141,7 +141,7 @@ fn parr_modify<T: Value>(
     f: impl FnOnce(T) -> T,
 ) -> PersistentArray<T> {
     match i.to_small().and_then(|i| a.get(i).cloned().map(|x| (i, x))) {
-        Some((_, x)) => lean_calls::lean::data::persistent_array::set(a.clone(), i, f(x)),
+        Some((_, x)) => slean_data::data::persistent_array::set(a.clone(), i, f(x)),
         None => a.clone(),
     }
 }

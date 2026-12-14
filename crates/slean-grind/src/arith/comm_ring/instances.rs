@@ -109,11 +109,11 @@ use lean_types::monad::GoalM;
 
 /// `canonExpr e`: `shareCommon (← canon e)`.
 fn canon_expr(g: &mut GoalM<'_>, e: Obj) -> crate::handles::Res<Obj> {
-    let e = lean_calls::lean::meta::sym::canon::sym_canon(
+    let e = slean_sym::canon::sym_canon(
         crate::handles::sym(g),
         lean_types::lean::expr::Expr::from_obj(e),
     )?;
-    Ok(lean_calls::lean::meta::sym::sym_m::share_common(crate::handles::sym(g), e)?.into_obj())
+    Ok(slean_sym::sym_m::share_common(crate::handles::sym(g), e)?.into_obj())
 }
 
 /// `synthInstance? e`: `Sym.synthInstance? e`.

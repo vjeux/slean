@@ -41,8 +41,6 @@ use crate::check_result::join;
 use crate::handles::{Res, core, meta, panic_m, report_issue, sym, trace, trace_goal};
 use crate::meta_calls::mk_eq;
 use lean_calls::init::grind::ring::comm_solver as cs;
-use lean_calls::lean::meta::sym::canon::sym_canon;
-use lean_calls::lean::meta::sym::sym_m::share_common;
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt, PersistentHashSetExt, TreeSetExt};
 use lean_obj::{Int, Nat, Value};
 use lean_types::containers::ListView;
@@ -958,8 +956,8 @@ pub fn process_new_eq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
 /// `pre e` (private): `shareCommon (← canon e)`, since the terms built here may not use the
 /// instances the canonicalizer picks.
 pub fn pre(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
-    let e = sym_canon(sym(g), e)?;
-    share_common(sym(g), e)
+    let e = slean_sym::canon::sym_canon(sym(g), e)?;
+    slean_sym::sym_m::share_common(sym(g), e)
 }
 
 /// `diseqToEq a b` (private): the Rabinowitsch transformation of `a ≠ b` in a field,

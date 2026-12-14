@@ -302,7 +302,7 @@ pub fn exception_to_message_data(e: Exception) -> MessageData {
 
 /// `Lean.PersistentArray.push a v`.
 pub fn persistent_array_push<T: Value>(a: PersistentArray<T>, v: T) -> PersistentArray<T> {
-    lc::data::persistent_array::push(a, v)
+    slean_data::data::persistent_array::push(a, v)
 }
 
 /// `Lean.PersistentArray.append a b`.
@@ -310,7 +310,7 @@ pub fn persistent_array_append<T: Value>(
     a: PersistentArray<T>,
     b: &PersistentArray<T>,
 ) -> PersistentArray<T> {
-    lc::data::persistent_array::append(a, b)
+    slean_data::data::persistent_array::append(a, b)
 }
 
 /// `Lean.PersistentArray.toArray a`.

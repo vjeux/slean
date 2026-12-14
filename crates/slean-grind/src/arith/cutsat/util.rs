@@ -10,7 +10,6 @@ use crate::arith::util::{is_int_type, is_nat_type, quote_if_arith_term, shrink};
 use crate::handles::{Res, config, meta, throw_error};
 use lean_calls::init::data::int::linear as poly_ops;
 use lean_calls::init::data::rat::basic as rat;
-use lean_calls::lean::data::persistent_array::set as parray_set;
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt, TreeSetExt};
 use lean_obj::closure::Closure;
 use lean_obj::{Int, Nat, Obj, Value};
@@ -465,7 +464,7 @@ pub fn add_occ(g: &mut GoalM<'_>, x: Nat, y: Nat) -> Res<()> {
     modify(g, |s| {
         let occs = PersistentArray::<VarSet>::from_obj(s.occurs().clone());
         let ys = at(&occs, i).insert(nat_cmp, y);
-        s.with_occurs(parray_set(occs, &x, ys).into_obj())
+        s.with_occurs(slean_data::data::persistent_array::set(occs, &x, ys).into_obj())
     });
     Ok(())
 }
@@ -795,12 +794,8 @@ pub fn poly_norm_comm_ring_q(
     };
     crate::arith::comm_ring::types::ring_m_run(g, ring_id, |r| {
         let e = poly_denote_expr(r.inner_mut(), p.clone())?;
-        let e =
-            lean_calls::lean::meta::sym::canon::sym_canon(crate::handles::sym(r.inner_mut()), e)?;
-        let e = lean_calls::lean::meta::sym::sym_m::share_common(
-            crate::handles::sym(r.inner_mut()),
-            e,
-        )?;
+        let e = slean_sym::canon::sym_canon(crate::handles::sym(r.inner_mut()), e)?;
+        let e = slean_sym::sym_m::share_common(crate::handles::sym(r.inner_mut()), e)?;
         let generation = poly_get_generation_go(r.inner_mut(), &p, Nat::small(0))?;
         let Some(re) = crate::arith::comm_ring::reify::reify_q(r, e, true)?
             .get()

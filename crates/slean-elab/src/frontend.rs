@@ -683,7 +683,7 @@ pub fn run_frontend(
         |m, k| m.insert(lean_containers::name::quick_cmp, k.clone(), Obj::boxed(2)),
     );
     // reporting should be done before any early exit from the function
-    let has_errors = lean_calls::lean::language::basic::run_and_report(
+    let has_errors = crate::language::basic::run_and_report(
         snaps.clone(),
         &opts,
         json_output,

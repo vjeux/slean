@@ -72,7 +72,7 @@ pub fn sym_init(
         .options()
         .clone();
     let hygienic = slean_core::rt::options::get_bool(&opts, TACTIC_HYGIENIC.get(), true);
-    let r = lean_calls::lean::meta::sym::grind::intros(
+    let r = slean_sym::grind::entry_goal_intros(
         g.inner_mut().inner_mut(),
         goal.clone(),
         lean_obj::LArray::new(),
@@ -80,7 +80,7 @@ pub fn sym_init(
     )?;
     if let IntrosResultView::Goal { goal: goal_new, .. } = r.view() {
         let goal_new = goal_new.clone();
-        goal = lean_calls::lean::meta::sym::grind::internalize_all(g, goal_new)?;
+        goal = slean_sym::grind::entry_goal_internalize_all(g, goal_new)?;
         // `(grind| intros)`
         let q = crate::quote::Quote::new(g.inner().inner().inner().inner().ctx());
         let tac = q.node(
@@ -97,10 +97,9 @@ pub fn sym_init(
         } else {
             slean_tactic::meta::tactic::apply::exports::exfalso(meta, goal.mvar_id().clone())?
         };
-        if let Some(mvar_id) =
-            lean_calls::lean::meta::tactic::grind::util::by_contra_q(meta, mvar_id)?
-                .get()
-                .cloned()
+        if let Some(mvar_id) = slean_grind::util::mvar_id_by_contra_q(meta, mvar_id)?
+            .get()
+            .cloned()
         {
             let r = lean_calls::lean::meta::tactic::intro::intro1(meta, mvar_id)?;
             let mvar_id = r.snd().clone();

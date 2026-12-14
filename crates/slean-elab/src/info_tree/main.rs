@@ -10,7 +10,6 @@
 //! does, and `CommandElabM`. `MonadFinally.tryFinally'` becomes running the action, then the
 //! finalizer on its outcome.
 
-use lean_calls::lean::data::persistent_array as pa;
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::elab::info_tree::types::{
@@ -114,7 +113,7 @@ pub fn get_reset_info_trees<M: InfoTreeM>(m: &mut M) -> Trees {
 /// `pushInfoTree t`.
 pub fn push_info_tree<M: InfoTreeM>(m: &mut M, t: InfoTree) {
     if m.get_info_state().enabled() {
-        modify_info_trees(m, |ts| pa::push(ts, t));
+        modify_info_trees(m, |ts| slean_data::data::persistent_array::push(ts, t));
     }
 }
 
@@ -170,8 +169,12 @@ pub fn with_info_context_<M: InfoTreeM, A>(
         Ok(a) => mk_info(m, a)?,
     };
     modify_info_trees(m, |trees| match info {
-        InfoOrHole::Info(info) => pa::push(trees_saved, InfoTree::node(info, trees)),
-        InfoOrHole::Hole(mvar_id) => pa::push(trees_saved, InfoTree::hole(mvar_id)),
+        InfoOrHole::Info(info) => {
+            slean_data::data::persistent_array::push(trees_saved, InfoTree::node(info, trees))
+        }
+        InfoOrHole::Hole(mvar_id) => {
+            slean_data::data::persistent_array::push(trees_saved, InfoTree::hole(mvar_id))
+        }
     });
     r
 }
@@ -190,7 +193,9 @@ pub fn with_info_tree_context<M: InfoTreeM, A>(
     let r = x(m);
     let trees = m.get_info_state().trees().clone();
     let tree = mk_info_tree(m, trees)?;
-    modify_info_trees(m, |_| pa::push(trees_saved, tree));
+    modify_info_trees(m, |_| {
+        slean_data::data::persistent_array::push(trees_saved, tree)
+    });
     r
 }
 
@@ -217,16 +222,18 @@ pub fn with_saved_partial_info_context<M: InfoTreeM, A>(
     let trees_saved = get_reset_info_trees(m);
     let r = x(m);
     let st = m.get_info_state();
-    let mut trees: Trees = pa::empty();
-    for tree in pa::to_array(st.trees()).iter() {
+    let mut trees: Trees = ::lean_obj::retype(slean_data::data::persistent_array::empty());
+    for tree in slean_data::data::persistent_array::to_array(st.trees()).iter() {
         let tree = crate::info_tree::basic::substitute(tree.clone(), st.assignment());
         let tree = match ctx(m)? {
             None => tree,
             Some(c) => InfoTree::context(c, tree),
         };
-        trees = pa::push(trees, tree);
+        trees = slean_data::data::persistent_array::push(trees, tree);
     }
-    modify_info_trees(m, |_| pa::append(trees_saved, &trees));
+    modify_info_trees(m, |_| {
+        slean_data::data::persistent_array::append(trees_saved, &trees)
+    });
     r
 }
 
@@ -421,10 +428,10 @@ pub fn with_save_info_context_term<A>(
     let r = x(m);
     let st = m.get_info_state();
     let mut out = saved;
-    for tree in pa::to_array(st.trees()).iter() {
+    for tree in slean_data::data::persistent_array::to_array(st.trees()).iter() {
         let tree = crate::info_tree::basic::substitute(tree.clone(), st.assignment());
         let ctx = command_context_info_save_meta(m.inner());
-        out = pa::push(
+        out = slean_data::data::persistent_array::push(
             out,
             InfoTree::context(PartialContextInfo::command_ctx(ctx), tree),
         );
@@ -435,7 +442,9 @@ pub fn with_save_info_context_term<A>(
 
 /// `modifyInfoState fun s => { s with trees := s.trees ++ trees }`.
 pub(crate) fn append_info_trees<M: InfoTreeM>(m: &mut M, trees: Trees) {
-    modify_info_trees(m, move |t| pa::append(t, &trees));
+    modify_info_trees(m, move |t| {
+        slean_data::data::persistent_array::append(t, &trees)
+    });
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -748,7 +757,7 @@ pub fn info_tree_format(
                 return Ok(ftext("• <context-not-available>"));
             };
             let fmt = info_format(ctx, i.clone())?;
-            let children = pa::to_array(children);
+            let children = slean_data::data::persistent_array::to_array(children);
             if children.is_empty() {
                 return Ok(nest_d(fapp(ftext("• "), fmt)));
             }
@@ -2434,7 +2443,7 @@ pub fn with_saved_partial_info_context_append(
 ) -> lean_obj::Obj {
     use lean_types::lean::data::persistent_array::PersistentArray;
     use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi as _, InfoTree};
-    let all = lean_calls::lean::data::persistent_array::append(
+    let all = slean_data::data::persistent_array::append(
         PersistentArray::<InfoTree>::from_obj(trees_saved),
         PersistentArray::<InfoTree>::cast_ref(trees),
     );

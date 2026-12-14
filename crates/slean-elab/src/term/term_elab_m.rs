@@ -3476,7 +3476,7 @@ pub fn with_auto_bound_implicit_loop(
                         PartialContextInfo, PartialContextInfoApi as _,
                     };
                     let implicits = match m.ctx().auto_bound_implicit_context().get() {
-                        Some(c) => lean_calls::lean::data::persistent_array::to_array(
+                        Some(c) => slean_data::data::persistent_array::to_array(
                             lean_obj::Value::cast_ref(c.bound_variables()),
                         ),
                         None => LArray::new(),
@@ -3646,7 +3646,7 @@ pub fn has_info_hole_for_go(
         }
         InfoTreeView::Context { t, .. } => has_info_hole_for_go(mvar_id, t),
         InfoTreeView::Node { children, .. } => {
-            lean_calls::lean::data::persistent_array::to_array(children)
+            slean_data::data::persistent_array::to_array(children)
                 .iter()
                 .any(|c| has_info_hole_for_go(mvar_id, c))
         }
@@ -3659,7 +3659,7 @@ pub fn has_info_hole_for(m: &mut TermM<'_>, mvar_id: &MVarId) -> TermResult<bool
     use crate::info_tree::main::InfoTreeM;
     use lean_types::lean::elab::info_tree::types::InfoStateApi;
     let trees = m.get_info_state().trees().clone();
-    Ok(lean_calls::lean::data::persistent_array::to_array(&trees)
+    Ok(slean_data::data::persistent_array::to_array(&trees)
         .iter()
         .any(|t| has_info_hole_for_go(mvar_id, t)))
 }

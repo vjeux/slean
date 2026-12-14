@@ -112,7 +112,7 @@ impl ProofSnapshot {
     /// `new.newTraces old?`: the trace messages after the old snapshot's, printed and trimmed.
     pub fn new_traces(&self, old: Option<&ProofSnapshot>) -> Vec<String> {
         let traces = |p: &ProofSnapshot| -> Vec<lean_types::lean::util::trace::TraceElem> {
-            lean_calls::lean::data::persistent_array::to_list(p.core_state.trace_state().traces())
+            slean_data::data::persistent_array::to_list(p.core_state.trace_state().traces())
                 .iter()
                 .cloned()
                 .collect()
@@ -137,7 +137,7 @@ impl ProofSnapshot {
         let skip = old.map_or(0, |o| {
             slean_data::data::persistent_array::to_list(o.core_state.info_state().trees()).len()
         });
-        lean_calls::lean::data::persistent_array::to_list(info.trees())
+        slean_data::data::persistent_array::to_list(info.trees())
             .iter()
             .skip(skip)
             .map(|t| slean_elab::info_tree::basic::substitute(t.clone(), info.assignment()))
@@ -210,9 +210,9 @@ fn collect_fvars(m: &mut lean_types::monad::MetaM<'_>, e: &Expr) -> Vec<Expr> {
     collect_fvars_aux(e, &mut names);
     let lctx = m.lctx().clone();
     let mut out = vec![];
-    for d in lean_calls::lean::data::persistent_array::to_list(lctx.decls()).iter() {
+    for d in slean_data::data::persistent_array::to_list(lctx.decls()).iter() {
         let Some(d) = d.get() else { continue };
-        if lean_calls::lean::local_context::is_implementation_detail(d) {
+        if slean_data::vocab::local_context::is_implementation_detail(d) {
             continue;
         }
         let id = slean_data::vocab::local_context::fvar_id(d);

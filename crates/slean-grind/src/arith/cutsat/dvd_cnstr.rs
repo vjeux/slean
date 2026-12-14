@@ -13,7 +13,6 @@ use super::util::{
 use crate::arith::util::gcd_ext;
 use crate::handles::{Res, config, meta, report_issue, trace, with_inc_rec_depth};
 use lean_calls::init::data::int::linear as poly_ops;
-use lean_calls::lean::data::persistent_array;
 use lean_obj::{Int, Nat, Value};
 use lean_types::Option as LOption;
 use lean_types::init::data::int::linear::{Poly, PolyView};
@@ -151,7 +150,7 @@ fn set_dvd(g: &mut GoalM<'_>, x: &Nat, v: LOption<DvdCnstr>) -> Res<()> {
     let x = x.clone();
     modify(g, |s| {
         let dvds = Dvds::from_obj(s.dvds().clone());
-        s.with_dvds(persistent_array::set(dvds, &x, v).into_obj())
+        s.with_dvds(slean_data::data::persistent_array::set(dvds, &x, v).into_obj())
     });
     Ok(())
 }

@@ -415,9 +415,7 @@ pub fn add_occ(m: &mut LinearM<'_>, x: &Nat, y: &Nat) -> Res<()> {
     modify_struct_with(m, move |s| {
         let occ = PersistentArray::<TreeSet<Nat>>::cast_ref(s.occurs()).clone();
         let occ = match x.to_small().and_then(|i| occ.get(i).cloned()) {
-            Some(ys) => {
-                lean_calls::lean::data::persistent_array::set(occ, &x, ys.insert(nat_cmp, y))
-            }
+            Some(ys) => slean_data::data::persistent_array::set(occ, &x, ys.insert(nat_cmp, y)),
             None => occ,
         };
         s.with_occurs(occ.into_obj())

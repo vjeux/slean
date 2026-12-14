@@ -7,7 +7,6 @@
 use crate::handles::{Res, core, meta, panic_m, sym};
 use crate::meta_calls::infer_type;
 use crate::meta_calls::{mk_eq, mk_expected_prop_hint};
-use lean_calls::lean::meta::sym::sym_m::share_common;
 use lean_obj::Nat;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView};
@@ -120,7 +119,7 @@ pub fn propagate_ctor_idx_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
         )?;
         return Ok(());
     }
-    let e2 = share_common(
+    let e2 = slean_sym::sym_m::share_common(
         sym(g),
         slean_data::vocab::expr::mk_nat_lit(con_info.cidx().clone()),
     )?;

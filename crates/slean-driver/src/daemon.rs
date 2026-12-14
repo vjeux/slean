@@ -1127,7 +1127,7 @@ impl Engine for LeanEngine {
             ),
             snap.clone().into_obj(),
         );
-        let has_errors = match lean_calls::lean::language::basic::run_and_report(
+        let has_errors = match slean_elab::language::basic::run_and_report(
             snaps,
             &opts,
             sopts.json_output(),

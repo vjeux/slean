@@ -619,10 +619,7 @@ pub(crate) fn with_info_tree_context<R>(
         let i = s
             .info_state()
             .clone()
-            .with_trees(lean_calls::lean::data::persistent_array::push(
-                trees_saved,
-                tree,
-            ));
+            .with_trees(slean_data::data::persistent_array::push(trees_saved, tree));
         s.with_info_state(i)
     });
     r

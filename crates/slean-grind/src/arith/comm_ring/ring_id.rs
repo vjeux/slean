@@ -6,7 +6,6 @@
 //! generated (`ports.txt`, `gen/exports.rs`).
 
 use crate::handles::sym;
-use lean_calls::lean::meta::sym::arith::classify::classify_q;
 use lean_obj::Nat;
 use lean_types::Option as LOption;
 use lean_types::lean::exception::Exception;
@@ -23,7 +22,7 @@ fn id_of(
     ty: Expr,
     pick: impl FnOnce(ClassifyResultView<'_>) -> Option<&Nat>,
 ) -> Res {
-    let r = classify_q(sym(g), ty)?;
+    let r = slean_sym::arith::classify::entry_classify_q(sym(g), ty)?;
     Ok(LOption::from_option(pick(r.view()).cloned()))
 }
 

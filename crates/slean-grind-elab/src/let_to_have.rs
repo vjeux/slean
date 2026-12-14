@@ -27,9 +27,7 @@ pub fn eval_sym_let_to_have(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> 
         let goal = get_main_goal(t)?;
         let target = meta(t).get_mvar_decl(goal.mvar_id())?.r#type().clone();
         let e = target.clone();
-        let target_new = lift_sym_m(t, move |s| {
-            lean_calls::lean::meta::sym::let_to_have::let_to_have(s, e)
-        })?;
+        let target_new = lift_sym_m(t, move |s| slean_sym::let_to_have::let_to_have(s, e))?;
         if target.ptr_eq(&target_new) {
             return throw_error(t, m!("`let_to_have` made no progress"));
         }
