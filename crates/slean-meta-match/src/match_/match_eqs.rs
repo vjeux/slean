@@ -298,6 +298,14 @@ fn prove_cond_eq_thm_go_rest(
     )
 }
 
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `proveCondEqThm matchDeclName type heqPos heqNum`: v4.37's compiled original (its port is
+        /// held there; it closes overlap hypotheses between distinct float literals).
+        fn prove_cond_eq_thm_v437(m: &mut MetaM<'_>, match_decl_name: Name, ty: Expr, heq_pos: Nat, heq_num: Nat) -> core::result::Result<Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_Match_proveCondEqThm"(match_decl_name, ty, heq_pos, heq_num, m..4);
+    }
+}
+
 /// `proveCondEqThm matchDeclName type heqPos heqNum`: a proof of the conditional equation
 /// theorem `type` of an alternative of `matchDeclName`.
 pub fn prove_cond_eq_thm(
@@ -307,6 +315,11 @@ pub fn prove_cond_eq_thm(
     heq_pos: &Nat,
     heq_num: usize,
 ) -> R<Expr> {
+    // Held on v4.37: the Rust `genMatchCongrEqns` and `getEquationsFor` bodies reach the compiled
+    // original.
+    slean_version::if_else_ge_4_37!({
+        prove_cond_eq_thm_v437(m, match_decl_name.clone(), ty.clone(), heq_pos.clone(), nat(heq_num))
+    } else {{
     let lctx = lean_calls::lean::local_context::mk_empty(Obj::boxed(0));
     m.with_local_context(lctx, LArray::new(), |m| {
         let ty = instantiate_mvars(m, ty.clone());
@@ -340,6 +353,7 @@ pub fn prove_cond_eq_thm(
         )?;
         Ok(instantiate_mvars(m, mvar0))
     })
+    }})
 }
 
 /// `withNewAlts numDiscrEqs discrs patterns alts k`: `k` with alternatives whose types have

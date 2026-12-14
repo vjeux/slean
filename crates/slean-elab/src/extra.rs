@@ -806,6 +806,7 @@ pub fn elab_bin_rel_no_prop(
 
 /// A `MacroM` action from a Rust function of its context and state, run before the callee returns
 /// (a scoped closure, spec 003 FR13: valid while the guard lives).
+#[allow(dead_code)] // the v4.36 toTree.go (v4.37 forwards it)
 fn macro_action(
     f: impl Fn(&lean_types::init::prelude::Context, lean_types::init::prelude::State) -> Obj + 'static,
 ) -> (Obj, crate::scoped::ScopeGuard) {
@@ -822,6 +823,9 @@ slean_version::if_ge_4_37! {
     lean_obj::import! {
         /// `Op.toTree s` (private): v4.37's compiled original (its port is held there).
         fn to_tree_v437(m: &mut lean_types::monad::TermM<'_>, s0: Syntax) -> core::result::Result<Tree, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Extra_0__Lean_Elab_Term_Op_toTree"(s0, m..6);
+        /// `Op.toTree.go s` (private): v4.37's compiled original (its port is held there; it
+        /// reports deprecated syntax in the operands it expands).
+        fn to_tree_go_v437(m: &mut lean_types::monad::TermM<'_>, s: Syntax) -> core::result::Result<Tree, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Extra_0__Lean_Elab_Term_Op_toTree_go"(s, m..6);
     }
 }
 
@@ -843,6 +847,11 @@ pub fn to_tree(m: &mut TermM<'_>, s: Syntax) -> Result<Tree> {
 /// `toTree.go s`.
 /// `toTree.go s` (in `toTree`'s `where`).
 pub fn to_tree_go(m: &mut TermM<'_>, s: Syntax) -> Result<Tree> {
+    // Held on v4.37 (it reports deprecated syntax there): the Rust `processBinOp`/`processUnOp`
+    // recursion reaches the compiled original (tests/elab/deprecated_syntax_macro_expansion).
+    slean_version::if_else_ge_4_37!({
+        to_tree_go_v437(m, s)
+    } else {{
     use crate::port_util::{arg, is_of_kind};
     let term = |k: &str| name_of(&["Lean", "Parser", "Term", k]);
     if is_of_kind(&s, &term("binop")) {
@@ -963,6 +972,7 @@ pub fn to_tree_go(m: &mut TermM<'_>, s: Syntax) -> Result<Tree> {
             )
         })
     })
+    }})
 }
 
 /// `toTree.processBinOp ref kind f lhs rhs` (the `leftact%`/`rightact%` operand on the acted side
