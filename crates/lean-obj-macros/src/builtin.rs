@@ -1009,7 +1009,7 @@ mod tests {
     fn alias_parsers_register_the_aliased_global() {
         let item = quote!(
             pub fn tactic_nested_tactic() -> Parser {
-                todo!()
+                Parser::default()
             }
         );
         let args = |value: bool| {

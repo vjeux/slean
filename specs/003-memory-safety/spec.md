@@ -17,7 +17,7 @@ slean works directly on Lean's reference-counted objects. Rust keeps that memory
 ## Requirements
 
 - **FR1 — Tier 3 forbids unsafe.** Every tier-3 crate MUST have `#![forbid(unsafe_code)]`.
-- **FR2 — Tier 1 is audited.** Every `unsafe` block in tier 1 MUST carry a `// SAFETY:` comment stating the invariant it relies on. A crate's count of `unsafe` blocks MUST NOT grow without review.
+- **FR2 — Tier 1 is audited.** Every `unsafe` block in tier 1 MUST carry a `// SAFETY:` comment stating the invariant it relies on. A crate's count of `unsafe` blocks MUST NOT grow without review. SAFETY.md's list of tier-1 crates MUST name exactly the crates that have a tier-1 budget, so that the documented claim matches the code.
 - **FR3 — Glue is macro invocations only.** Tier-2 files MUST contain only invocations of tier-1 macros (`export!`, `import!`, `global!`, `trampoline!`) and MUST be generated, never hand-written.
 - **FR4 — Ownership in the types.** No tier-3 signature may carry a raw object pointer. Constructors MUST take their fields by value, so that one owned reference moves into the object.
 - **FR5 — Checked reads.** Reading an object's fields MUST check its shape (scalar or object, kind, tag, field counts) against the layout first. A value of the wrong type MUST read as wrong data or panic, never as memory corruption.
@@ -39,7 +39,7 @@ slean works directly on Lean's reference-counted objects. Rust keeps that memory
 | Req | Verification | Level |
 |---|---|---|
 | FR1 | `cargo xtask unsafe-report --check` (its FORBID list: each crate root, binaries included, says `#![forbid(unsafe_code)]`; every crate is on exactly one of its lists); xtask tests `every_crate_is_on_one_list`, `crate_roots_include_binaries` | CI |
-| FR2 | `cargo xtask unsafe-report --check` (TIER1_BUDGETS: budgets and SAFETY comments in audited crates; PENDING_BUDGETS: budgets that only go down for crates not audited yet and for porting crates migrating) | CI |
+| FR2 | `cargo xtask unsafe-report --check` (TIER1_BUDGETS: budgets and SAFETY comments in audited crates; PENDING_BUDGETS: budgets that only go down for crates not audited yet and for porting crates migrating; SAFETY.md's tier-1 crate list against TIER1_BUDGETS), `safety_md_lists_exactly_the_tier1_crates` (xtask) | CI |
 | FR3 | `cargo xtask unsafe-report --check` (GLUE: lean-obj macro invocations only); `glue_files_hold_macro_invocations_only` | CI, unit |
 | FR4 | `constructors_take_exactly_their_arguments_references` | unit |
 | FR5 | `a_wrong_shape_panics`; `out_of_range_fields_panic`; `out_of_range_scalars_panic`; `ctor_fields_and_scalars_are_checked` | unit |

@@ -53,6 +53,34 @@ By crate (blocks): Lake 362, core 420, meta 316, parser 274, grind 227, sym 40, 
 
 Every export needs one unsafe frame, where C hands Rust raw pointers. That frame lives in the tier-1 macro that the tier-2 glue invokes, never in a port.
 
+### Tier-1 crates
+
+These are the only crates that may hold `unsafe` code. Every other crate says `#![forbid(unsafe_code)]` at its root, except the two generated glue crates (`lean-glue`, `lean-calls`), whose files only invoke tier-1 macros. Each crate's budget (its count of `unsafe` blocks) and the review that set it live in `TIER1_BUDGETS` (xtask/src/unsafe_report.rs). `cargo xtask unsafe-report --check` runs in CI and enforces three things: every block has a `SAFETY:` comment, no crate goes over its budget, and this list names exactly the crates of `TIER1_BUDGETS`.
+
+<!-- tier1-crates:begin -->
+| Crate | Its `unsafe` |
+|---|---|
+| `lean-obj` | the object core: object handles, checked access, closures, thunks, external values |
+| `slean-rt-core` | the runtime: object layouts, the allocator, tasks, IO, the lean.h mirrors, the libuv port, and each Lean version's C ABI |
+| `slean-olean-abi` | the .olean reader, writer, compactor and import maps (region mapping, object layouts) |
+| `slean-ir` | the IR interpreter's and the JIT's object handling and native calls (JIT/AOT execution) |
+| `slean-term` | the kernel term store's arena: bulk, chunked and mapped expression tables |
+| `slean-record` | the raw recording readers: entry, diff and syntax fingerprints, and the command hooks |
+| `slean-leanobj` | the runtime `export!`'s generated glue: compiled originals called by address, local ELF symbols, module initializers, static Lean objects |
+| `slean-cadical` | CaDiCaL's C++ API and libc's memory streams (bv_decide in process) |
+| `slean-image` | import images: mapping, relocation, and the fork of the background save |
+| `slean-kernel` | the NbE kernel's arenas: the huge-page allocator, zeroed atomic tables and unchecked index reads |
+| `slean-frontend` | `Lean.Dynlib` (dlopen, dlsym, dlclose, module initializers) and the call of Lean's C++ shell `lean_main` |
+| `slean-olean` | region archives' system calls (mappings, `copy_file_range`, `FICLONE`) and image files' mapping |
+| `slean-coverage` | sanitizer-coverage callbacks: development-only instrumentation, not linked into slean |
+| `slean-cli` | mimalloc as Rust's global allocator |
+| `slean-db` | the database file's mapping and `MADV_DONTNEED` advice, and its `#[repr(C)]` record sections read and written in place |
+| `slean-export` | the export loader's bulk expression-store writes and reads |
+| `slean-kernel-lean` | the pthread stack-bounds read of the kernel's stack check |
+| `slean-build` | `lean_initialize_runtime_module`, once per `slean build` process |
+| `slean-test-stubs` | no `unsafe` block: `#[unsafe(no_mangle)]` stand-ins for the Init functions the runtime calls, in unit-test binaries only |
+<!-- tier1-crates:end -->
+
 ## 3. The safe core API
 
 - **Ownership in the types:**

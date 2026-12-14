@@ -504,8 +504,73 @@ fn undocumented(text: &str) -> Vec<usize> {
 }
 
 /// `--check`: every tier-1 crate within its budget, every block documented.
+/// The crates SAFETY.md's tier-1 list names (the first backticked word of each row between its
+/// `tier1-crates` markers), or `None` when the markers are missing.
+fn tier1_doc_crates(doc: &str) -> Option<Vec<String>> {
+    let begin = doc.find("<!-- tier1-crates:begin -->")?;
+    let end = begin + doc[begin..].find("<!-- tier1-crates:end -->")?;
+    Some(
+        doc[begin..end]
+            .lines()
+            .filter_map(|l| l.trim().strip_prefix("| `"))
+            .filter_map(|l| l.split('`').next())
+            .map(str::to_string)
+            .collect(),
+    )
+}
+
+/// What SAFETY.md's tier-1 list gets wrong about `budgets` (spec 003 FR2): a crate missing from
+/// it, or one it names that is not tier 1.
+fn tier1_doc_errors(doc: &str, budgets: &[(&str, usize)]) -> Vec<String> {
+    let Some(listed) = tier1_doc_crates(doc) else {
+        return vec!["SAFETY.md: no tier-1 crate list (its tier1-crates markers)".to_string()];
+    };
+    let mut errors = Vec::new();
+    for &(c, _) in budgets {
+        if !listed.iter().any(|l| l == c) {
+            errors.push(format!(
+                "SAFETY.md: tier-1 crate {c} (TIER1_BUDGETS) is missing from its tier-1 crate list"
+            ));
+        }
+    }
+    for l in &listed {
+        if !budgets.iter().any(|&(c, _)| c == l) {
+            errors.push(format!(
+                "SAFETY.md: its tier-1 crate list names {l}, which has no tier-1 budget (xtask/src/unsafe_report.rs)"
+            ));
+        }
+    }
+    errors
+}
+
+#[cfg(test)]
+mod tier1_doc_tests {
+    use super::*;
+
+    /// spec 003 FR2: SAFETY.md's tier-1 crate list names exactly the crates with a tier-1 budget,
+    /// so that the documented safety claim matches the code: a crate missing from either side is
+    /// an error, and the repository's own SAFETY.md passes.
+    #[test]
+    fn safety_md_lists_exactly_the_tier1_crates() {
+        let doc = "x\n<!-- tier1-crates:begin -->\n| Crate | What |\n|---|---|\n| `a` | one |\n| `b` | two |\n<!-- tier1-crates:end -->\n";
+        assert!(tier1_doc_errors(doc, &[("a", 1), ("b", 2)]).is_empty());
+        let e = tier1_doc_errors(doc, &[("a", 1)]);
+        assert!(e.len() == 1 && e[0].contains("names b"), "{e:?}");
+        let e = tier1_doc_errors(doc, &[("a", 1), ("b", 2), ("c", 3)]);
+        assert!(e.len() == 1 && e[0].contains("tier-1 crate c"), "{e:?}");
+        assert_eq!(tier1_doc_errors("no list", &[]).len(), 1);
+        let ours =
+            std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../SAFETY.md")).unwrap();
+        assert_eq!(tier1_doc_errors(&ours, TIER1_BUDGETS), Vec::<String>::new());
+    }
+}
+
 fn check_tier1() -> Result<(), String> {
     let mut errors = Vec::new();
+    // SAFETY.md's list of tier-1 crates names exactly TIER1_BUDGETS' crates (the safety claim
+    // matches the code)
+    let doc = std::fs::read_to_string("SAFETY.md").map_err(|e| format!("SAFETY.md: {e}"))?;
+    errors.extend(tier1_doc_errors(&doc, TIER1_BUDGETS));
     for &(c, budget) in TIER1_BUDGETS {
         let mut files = Vec::new();
         rust_files(&Path::new("crates").join(c).join("src"), &mut files);

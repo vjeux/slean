@@ -221,6 +221,14 @@ impl ZeroAtomic for std::sync::atomic::AtomicU32 {
 fn zeroed_atomics<A: ZeroAtomic>(n: usize) -> Vec<A> {
     let zeros: Vec<A::Int> = vec![A::Int::default(); n];
     let mut zeros = std::mem::ManuallyDrop::new(zeros);
+    // The size and alignment the conversion below relies on, checked at compile time for every
+    // `ZeroAtomic` it is instantiated with.
+    const {
+        assert!(
+            std::mem::size_of::<A>() == std::mem::size_of::<A::Int>()
+                && std::mem::align_of::<A>() == std::mem::align_of::<A::Int>()
+        )
+    };
     // SAFETY: tier 1 (SAFETY.md): `AtomicU64` and `AtomicU32` (the only `ZeroAtomic`s)
     // have the size, alignment and bit validity of `u64` and `u32`, and the vector's
     // buffer, length and capacity move to the new vector unchanged.
