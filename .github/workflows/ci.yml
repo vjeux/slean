@@ -23,8 +23,8 @@ jobs:
         with:
           components: rustfmt
       - uses: Swatinem/rust-cache@v2
-      # The reference Lean v4.36.0 (oracle for the tests, and the runtime for slean-ir until
-      # slean-rt is complete). elan-init only sets a default toolchain and downloads it on first
+      # The reference Lean v4.36.0: the oracle the tests compare with, and the stock library they
+      # read (`LEAN_SYSROOT`). elan-init only sets a default toolchain and downloads it on first
       # use, so the toolchain is installed explicitly, and checked, before the cache is saved.
       - uses: actions/cache@v6
         with:
