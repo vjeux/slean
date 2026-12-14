@@ -138,27 +138,73 @@ pub fn daemon_key(
         .collect())
 }
 
-/// The directory of the daemons' sockets, locks and logs: `SLEAN_DAEMON_DIR`, else
-/// `$XDG_RUNTIME_DIR/slean-daemon`, else `/tmp/slean-daemon-<uid>`; created with mode 0700.
+/// spec 030 FR25: the directory of the daemons' sockets, locks and logs, which only this user can
+/// reach ([`private_dir`]): [`daemon_dir_in`] of the process's environment.
 pub fn daemon_dir() -> std::io::Result<PathBuf> {
-    let dir = if let Some(d) = std::env::var_os("SLEAN_DAEMON_DIR") {
-        PathBuf::from(d)
-    } else if let Some(d) = std::env::var_os("XDG_RUNTIME_DIR").filter(|d| !d.is_empty()) {
-        PathBuf::from(d).join("slean-daemon")
-    } else {
-        PathBuf::from(format!(
-            "/tmp/slean-daemon-{}",
-            nix::unistd::getuid().as_raw()
+    let dir = daemon_dir_in(&|k| std::env::var_os(k))?;
+    private_dir(&dir)?;
+    Ok(dir)
+}
+
+/// spec 030 FR25: where the daemons' sockets are, the environment read through `var`:
+/// `SLEAN_DAEMON_DIR`, else `$XDG_RUNTIME_DIR/slean`, else `$XDG_CACHE_HOME/slean/run`, else
+/// `$HOME/.cache/slean/run` (never a predictable directory under `/tmp`, which another user could
+/// create first); empty values count as unset.
+pub fn daemon_dir_in(var: &dyn Fn(&str) -> Option<OsString>) -> std::io::Result<PathBuf> {
+    let get = |k: &str| var(k).filter(|v| !v.is_empty()).map(PathBuf::from);
+    if let Some(d) = get("SLEAN_DAEMON_DIR") {
+        return Ok(d);
+    }
+    if let Some(d) = get("XDG_RUNTIME_DIR") {
+        return Ok(d.join("slean"));
+    }
+    get("XDG_CACHE_HOME")
+        .or_else(|| get("HOME").map(|h| h.join(".cache")))
+        .map(|c| c.join("slean").join("run"))
+        .ok_or_else(|| {
+            std::io::Error::new(
+                std::io::ErrorKind::NotFound,
+                "no XDG_RUNTIME_DIR, XDG_CACHE_HOME or HOME for the daemons' sockets",
+            )
+        })
+}
+
+/// spec 030 FR25: `dir` as a directory only this user can reach: created with mode 0700 (its
+/// missing parents too) when it does not exist; refused when it is not a directory (a symbolic
+/// link included) or another user owns it; its group and other permissions removed when it has
+/// any.
+pub fn private_dir(dir: &Path) -> std::io::Result<()> {
+    use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
+    let refuse = |why: &str| {
+        Err(std::io::Error::new(
+            std::io::ErrorKind::PermissionDenied,
+            format!(
+                "{}: {why}; not used for the daemons' sockets",
+                dir.display()
+            ),
         ))
     };
-    if !dir.is_dir() {
-        use std::os::unix::fs::DirBuilderExt;
-        std::fs::DirBuilder::new()
-            .recursive(true)
-            .mode(0o700)
-            .create(&dir)?;
+    let meta = match std::fs::symlink_metadata(dir) {
+        Ok(m) => m,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            std::fs::DirBuilder::new()
+                .recursive(true)
+                .mode(0o700)
+                .create(dir)?;
+            std::fs::symlink_metadata(dir)?
+        }
+        Err(e) => return Err(e),
+    };
+    if !meta.is_dir() {
+        return refuse("not a directory");
     }
-    Ok(dir)
+    if meta.uid() != nix::unistd::getuid().as_raw() {
+        return refuse("owned by another user");
+    }
+    if meta.mode() & 0o077 != 0 {
+        std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))?;
+    }
+    Ok(())
 }
 
 /// The socket of the daemon with key `key` (its lock and log sit beside it).
@@ -280,6 +326,73 @@ mod tests {
             strict(("AGENT_TOOL_CALL_ID", "2"))
         );
         assert_eq!(strict(("PWD", "/1")), strict(("PWD", "/2")));
+    }
+
+    /// spec 030 FR25: the daemons' directory is `SLEAN_DAEMON_DIR`, else under `XDG_RUNTIME_DIR`,
+    /// else under the user's cache directory, never under `/tmp`; empty values count as unset.
+    #[test]
+    fn daemon_dirs_are_the_users_own() {
+        let dir = |vars: &[(&str, &str)]| {
+            let vars: Vec<(String, String)> = vars
+                .iter()
+                .map(|(k, v)| (k.to_string(), v.to_string()))
+                .collect();
+            daemon_dir_in(&move |k| {
+                vars.iter()
+                    .find(|(n, _)| n == k)
+                    .map(|(_, v)| OsString::from(v))
+            })
+        };
+        let all = [
+            ("SLEAN_DAEMON_DIR", "/d"),
+            ("XDG_RUNTIME_DIR", "/run/user/7"),
+            ("XDG_CACHE_HOME", "/c"),
+            ("HOME", "/h"),
+        ];
+        assert_eq!(dir(&all).unwrap(), PathBuf::from("/d"));
+        assert_eq!(dir(&all[1..]).unwrap(), PathBuf::from("/run/user/7/slean"));
+        assert_eq!(dir(&all[2..]).unwrap(), PathBuf::from("/c/slean/run"));
+        assert_eq!(
+            dir(&all[3..]).unwrap(),
+            PathBuf::from("/h/.cache/slean/run")
+        );
+        assert_eq!(
+            dir(&[
+                ("SLEAN_DAEMON_DIR", ""),
+                ("XDG_RUNTIME_DIR", ""),
+                ("HOME", "/h")
+            ])
+            .unwrap(),
+            PathBuf::from("/h/.cache/slean/run")
+        );
+        assert!(dir(&[]).is_err());
+    }
+
+    /// spec 030 FR25: a missing daemons' directory is created with mode 0700, an existing one of
+    /// this user loses its group and other permissions, and a file or a symbolic link in its place is
+    /// refused.
+    #[test]
+    fn daemon_dirs_are_private() {
+        use std::os::unix::fs::PermissionsExt;
+        let root =
+            std::env::temp_dir().join(format!("slean-daemon-private-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let mode = |p: &Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
+        let fresh = root.join("a/b/run");
+        private_dir(&fresh).unwrap();
+        assert_eq!(mode(&fresh), 0o700);
+        let open = root.join("open");
+        std::fs::create_dir_all(&open).unwrap();
+        std::fs::set_permissions(&open, std::fs::Permissions::from_mode(0o777)).unwrap();
+        private_dir(&open).unwrap();
+        assert_eq!(mode(&open), 0o700);
+        let file = root.join("file");
+        std::fs::write(&file, "x").unwrap();
+        assert!(private_dir(&file).is_err());
+        let link = root.join("link");
+        std::os::unix::fs::symlink(&open, &link).unwrap();
+        assert!(private_dir(&link).is_err());
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     /// spec 030 FR14: a relative search path entry is resolved against the working directory
