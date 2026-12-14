@@ -66,13 +66,20 @@ fn meta_of<'b, 'a>(g: &'b mut GrindM<'a>) -> &'b mut MetaM<'a> {
     g.inner_mut().inner_mut().inner_mut()
 }
 
-/// `getAnchor e`: `e`'s anchor, cached in the grind state.
-#[allow(unreachable_code)]
+/// `getAnchor e`: `e`'s anchor, cached in the grind state. From v4.37, `0` when anchors are
+/// disabled (`Context.anchors`).
 pub fn get_anchor(g: &mut GrindM<'_>, e: Expr) -> Res<u64> {
-    // spec 036 FR4: v4.37 changed this function (port-drift); its compiled original runs there.
     slean_version::if_ge_4_37! {
-        return crate::v437::get_anchor(g, e);
+        use lean_types::lean::meta::tactic::grind::types::ContextApi as _;
+        if !g.inner().ctx().anchors() {
+            return Ok(0);
+        }
     }
+    get_anchor_core(g, e)
+}
+
+/// `getAnchorCore e` (v4.37's name; v4.36's `getAnchor` body).
+fn get_anchor_core(g: &mut GrindM<'_>, e: Expr) -> Res<u64> {
     let key = ExprPtr::mk(e.clone());
     let cached = g
         .inner_mut()
@@ -93,10 +100,36 @@ pub fn get_anchor(g: &mut GrindM<'_>, e: Expr) -> Res<u64> {
             }
         }
         ExprView::Fvar { fvar_id } => {
-            let decl = meta_of(g).get_fvar_decl(fvar_id)?;
-            hash_name(&slean_data::vocab::local_context::user_name(&decl))
+            slean_version::if_else_ge_4_37!({
+                {
+                    // v4.37: the anchor `registerFVarAnchor` assigned, else the hash of the
+                    // user name without macro scopes (a variable a `grind` tactic introduced).
+                    let found = g.inner_mut().with_state(|s| {
+                        PersistentHashMap::<lean_types::lean::expr::FVarId, Boxed<u64>>::cast_ref(
+                            s.fvar_anchors(),
+                        )
+                        .find(fvar_id)
+                        .map(|b| b.get())
+                    });
+                    match found {
+                        Some(a) => a,
+                        None => {
+                            let decl = meta_of(g).get_fvar_decl(fvar_id)?;
+                            lean_calls::init::prelude::erase_macro_scopes(
+                                &slean_data::vocab::local_context::user_name(&decl),
+                            )
+                            .key_hash()
+                        }
+                    }
+                }
+            } else {
+                {
+                    let decl = meta_of(g).get_fvar_decl(fvar_id)?;
+                    hash_name(&slean_data::vocab::local_context::user_name(&decl))
+                }
+            })
         }
-        ExprView::Mdata { expr, .. } => get_anchor(g, expr.clone())?,
+        ExprView::Mdata { expr, .. } => get_anchor_core(g, expr.clone())?,
         // `.letE n v t b _`: the binder pattern names the type `v` and the value `t`.
         ExprView::LetE {
             decl_name,
@@ -105,9 +138,9 @@ pub fn get_anchor(g: &mut GrindM<'_>, e: Expr) -> Res<u64> {
             body,
             ..
         } => {
-            let at = get_anchor(g, value.clone())?;
-            let av = get_anchor(g, r#type.clone())?;
-            let ab = get_anchor(g, body.clone())?;
+            let at = get_anchor_core(g, value.clone())?;
+            let av = get_anchor_core(g, r#type.clone())?;
+            let ab = get_anchor_core(g, body.clone())?;
             mix(hash_name(decl_name), mix(at, mix(av, ab)))
         }
         ExprView::Lam {
@@ -122,12 +155,12 @@ pub fn get_anchor(g: &mut GrindM<'_>, e: Expr) -> Res<u64> {
             body,
             ..
         } => {
-            let ad = get_anchor(g, binder_type.clone())?;
-            let ab = get_anchor(g, body.clone())?;
+            let ad = get_anchor_core(g, binder_type.clone())?;
+            let ab = get_anchor_core(g, body.clone())?;
             mix(hash_name(binder_name), mix(ad, ab))
         }
         ExprView::Proj { idx, r#struct, .. } => {
-            let s = get_anchor(g, r#struct.clone())?;
+            let s = get_anchor_core(g, r#struct.clone())?;
             mix(nat_hash(idx), s)
         }
         ExprView::Bvar { de_bruijn_index } => nat_hash(de_bruijn_index),
@@ -143,7 +176,7 @@ pub fn get_anchor(g: &mut GrindM<'_>, e: Expr) -> Res<u64> {
             let f = f.clone();
             if crate::mark_nested_subsingletons::is_marked_subsingleton_const(&f) && args.len() == 2
             {
-                get_anchor(g, args[0].clone())?
+                get_anchor_core(g, args[0].clone())?
             } else {
                 let pinfos = if f.loose_bvar_range() > 0 {
                     Vec::new()
@@ -158,12 +191,12 @@ pub fn get_anchor(g: &mut GrindM<'_>, e: Expr) -> Res<u64> {
                     .cloned()
                     .collect()
                 };
-                let mut r = get_anchor(g, f)?;
+                let mut r = get_anchor_core(g, f)?;
                 for (i, arg) in args.into_iter().enumerate() {
                     match pinfos.get(i) {
                         Some(info)
                             if slean_meta::basic_state::exports::param_info_is_implicit(info) => {}
-                        _ => r = mix(r, get_anchor(g, arg)?),
+                        _ => r = mix(r, get_anchor_core(g, arg)?),
                     }
                 }
                 r

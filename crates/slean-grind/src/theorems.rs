@@ -105,12 +105,7 @@ fn modify_field(s: Theorems<Obj>, i: usize, f: impl FnOnce(Obj) -> Obj) -> Theor
 }
 
 /// `Theorems.insert s thm`: `thm` under its first symbol, with that symbol dropped from it.
-#[allow(unreachable_code)]
 pub fn insert(inst: TheoremLike<Obj>, s: Theorems<Obj>, thm: Obj) -> Theorems<Obj> {
-    // spec 036 FR4: v4.37 changed this function (port-drift); its compiled original runs there.
-    slean_version::if_ge_4_37! {
-        return crate::v437::theorems_insert(inst, s, thm);
-    }
     let syms =
         List::<HeadIndex>::from_obj(Closure::cast_ref(inst.get_symbols()).apply1(thm.clone()));
     let (decl_name, rest) = match syms.view() {
@@ -120,7 +115,13 @@ pub fn insert(inst: TheoremLike<Obj>, s: Theorems<Obj>, thm: Obj) -> Theorems<Ob
         },
         ListView::Nil => return unreachable_insert(),
     };
+    // v4.37: `omap` keeps the theorem with all its symbols; only `smap`'s copy drops the first.
+    let full = thm.clone();
     let thm = Closure::cast_ref(inst.set_symbols()).apply2(thm, rest.into_obj());
+    let omap_thm = slean_version::if_else_ge_4_37!({ full } else { {
+        let _ = full;
+        thm.clone()
+    } });
     let origin = Origin::from_obj(Closure::cast_ref(inst.get_origin()).apply1(thm.clone()));
     let s = modify_field(s, SMAP, |m| {
         push_at(SMap::from_obj(m), decl_name, thm.clone()).into_obj()
@@ -130,7 +131,7 @@ pub fn insert(inst: TheoremLike<Obj>, s: Theorems<Obj>, thm: Obj) -> Theorems<Ob
     });
     let s = modify_field(s, ERASED, |m| OSet::from_obj(m).erase(&origin).into_obj());
     modify_field(s, OMAP, |m| {
-        push_at(OMap::from_obj(m), origin, thm).into_obj()
+        push_at(OMap::from_obj(m), origin, omap_thm).into_obj()
     })
 }
 

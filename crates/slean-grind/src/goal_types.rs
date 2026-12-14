@@ -829,13 +829,13 @@ fn _c(g: &mut GoalM<'_>) {
 }
 
 /// `pushEqHEq lhs rhs proof`: an equality, or a heterogeneous one when the types differ.
-#[allow(unreachable_code)]
 pub fn push_eq_heq(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr) -> Res<()> {
-    // spec 036 FR4: v4.37 changed this function (port-drift); its compiled original runs there.
-    slean_version::if_ge_4_37! {
-        return crate::v437::push_eq_heq(g, lhs, rhs, proof);
-    }
-    let heq = !has_same_type(meta(g), lhs.clone(), rhs.clone())?;
+    // v4.37: `hasSameTypeI` (solvers only receive equalities whose types pass it).
+    let heq = slean_version::if_else_ge_4_37!({
+        !crate::solvers_v437::has_same_type_i(g, &lhs, &rhs)?
+    } else {
+        !has_same_type(meta(g), lhs.clone(), rhs.clone())?
+    });
     push_eq_core(g, lhs, rhs, proof, heq)
 }
 

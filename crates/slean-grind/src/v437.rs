@@ -10,27 +10,19 @@ use lean_obj::{Nat, Obj};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::tactic::grind::order::types::Weight;
-use lean_types::lean::meta::tactic::grind::theorems::{TheoremLike, Theorems};
 use lean_types::lean::meta::tactic::simp::types::Result as SimpResult;
-use lean_types::monad::{GoalM, GrindM, OrderM};
+use lean_types::monad::{GoalM, OrderM};
 
 type R<T> = core::result::Result<T, Exception>;
 
 lean_obj::import! {
-    fn get_anchor_c(m: &mut GrindM<'_>, e0: Expr) -> R<u64> = "l_Lean_Meta_Grind_getAnchor"(e0, m..9);
     fn order_add_edge_c(m: &mut OrderM<'_>, u0: Nat, v1: Nat, k2: Weight, h3: Expr) -> R<Obj> = "l_Lean_Meta_Grind_Order_addEdge"(u0, v1, k2, h3, m..11);
     fn linear_propagate_ineq_c(m: &mut GoalM<'_>, e0: Expr, eq_true1: bool) -> R<Obj> = "l_Lean_Meta_Grind_Arith_Linear_propagateIneq"(e0, eq_true1, m..10);
-    fn push_eq_heq_c(m: &mut GoalM<'_>, lhs0: Expr, rhs1: Expr, proof2: Expr) -> R<Obj> = "l_Lean_Meta_Grind_pushEqHEq"(lhs0, rhs1, proof2, m..10);
     fn solvers_mk_action_core_c() -> core::result::Result<Obj, lean_types::init::system::io_error::Error> = "l_Lean_Meta_Grind_Solvers_mkActionCore";
     fn preprocess_hypothesis_c(m: &mut GoalM<'_>, e0: Expr) -> R<SimpResult> = "l_Lean_Meta_Grind_preprocessHypothesis"(e0, m..10);
-    fn theorems_insert_c(inst1: TheoremLike<Obj>, s2: Theorems<Obj>, thm3: Obj) -> Theorems<Obj> = "l_Lean_Meta_Grind_Theorems_insert"(_, inst1, s2, thm3);
     fn is_morally_iff_c(e0: &Expr) -> bool = "l_Lean_Meta_Grind_isMorallyIff";
 }
 
-/// `getAnchor e`.
-pub fn get_anchor(g: &mut GrindM<'_>, e: Expr) -> Res<u64> {
-    get_anchor_c(g, e)
-}
 
 
 
@@ -44,10 +36,6 @@ pub fn linear_propagate_ineq(g: &mut GoalM<'_>, e: Expr, eq_true: bool) -> Res<(
     linear_propagate_ineq_c(g, e, eq_true).map(drop)
 }
 
-/// `pushEqHEq lhs rhs proof`.
-pub fn push_eq_heq(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr) -> Res<()> {
-    push_eq_heq_c(g, lhs, rhs, proof).map(drop)
-}
 
 
 
@@ -66,10 +54,6 @@ pub fn preprocess_hypothesis(g: &mut GoalM<'_>, e: Expr) -> Res<SimpResult> {
     preprocess_hypothesis_c(g, e)
 }
 
-/// `Theorems.insert s thm` with the `TheoremLike` instance `inst`.
-pub fn theorems_insert(inst: TheoremLike<Obj>, s: Theorems<Obj>, thm: Obj) -> Theorems<Obj> {
-    theorems_insert_c(inst, s, thm)
-}
 
 /// `isMorallyIff e`.
 pub fn is_morally_iff(e: &Expr) -> bool {
@@ -78,7 +62,6 @@ pub fn is_morally_iff(e: &Expr) -> bool {
 
 lean_obj::import! {
     fn order_mk_node_c(m: &mut OrderM<'_>, e0: Expr) -> R<Nat> = "l___private_Lean_Meta_Tactic_Grind_Order_Internalize_0__Lean_Meta_Grind_Order_mkNode"(e0, m..11);
-    fn is_cast_like_decl_name_c(decl_name0: &lean_types::init::prelude::Name) -> bool = "l_Lean_Meta_Grind_isCastLikeDeclName";
     fn mk_grind_attr_c(attr_name0: lean_types::init::prelude::Name, min_indexable1: bool, show_info2: bool, ext3: Obj, ref4: lean_types::init::prelude::Name) -> core::result::Result<Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_mkGrindAttr";
 }
 
@@ -88,10 +71,6 @@ pub fn order_mk_node(m: &mut OrderM<'_>, e: Expr) -> Res<Nat> {
 }
 
 
-/// `isCastLikeDeclName declName`.
-pub fn is_cast_like_decl_name(decl_name: &lean_types::init::prelude::Name) -> bool {
-    is_cast_like_decl_name_c(decl_name)
-}
 
 /// `mkGrindAttr attrName minIndexable showInfo ext ref` (private).
 pub fn mk_grind_attr(
