@@ -839,3 +839,48 @@ fn hash_maps_and_sets_iterate_as_leans_do() {
     }
     assert_eq!(h, 2932294326218974263);
 }
+
+/// spec 002 FR29: `Array.append`, `Array.eraseIdxIfInBounds` and `Array.repr` (its fill group
+/// wrapping at the default width) give Lean v4.36.0's results.
+#[test]
+fn arrays_match_lean() {
+    use slean_init::core_data::init::data::array::basic::{
+        array_append, array_erase_idx_if_in_bounds, array_repr,
+    };
+    let arr =
+        |xs: &[u64]| LArray::from_vec(xs.iter().map(|&x| Nat::from_u64(x).into_obj()).collect());
+    let show_arr = |a: &LArray<lean_obj::Obj>| -> Vec<u64> { a.iter().map(nat_of).collect() };
+    assert_eq!(show_arr(&array_append(arr(&[1, 2]), &arr(&[3]))), [1, 2, 3]);
+    assert_eq!(
+        show_arr(&array_erase_idx_if_in_bounds(
+            arr(&[1, 2, 3]),
+            Nat::small(1)
+        )),
+        [1, 3]
+    );
+    assert_eq!(
+        show_arr(&array_erase_idx_if_in_bounds(
+            arr(&[1, 2, 3]),
+            Nat::small(5)
+        )),
+        [1, 2, 3]
+    );
+    let repr_nat = lean_types::init::data::repr::Repr::<lean_obj::Obj>::mk(
+        Closure::from_fn(2, |a| {
+            Format::text(s(&nat_of(&a[0]).to_string())).into_obj()
+        })
+        .into_obj(),
+    );
+    assert_eq!(render(array_repr(repr_nat.clone(), arr(&[]))), "#[]");
+    assert_eq!(
+        render(array_repr(repr_nat.clone(), arr(&[1, 2, 3]))),
+        "#[1, 2, 3]"
+    );
+    let long: Vec<u64> = (0..60).collect();
+    assert_eq!(
+        render(array_repr(repr_nat, arr(&long))),
+        "#[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, \
+         25, 26, 27, 28, 29, 30, 31,\n  32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, \
+         47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59]"
+    );
+}

@@ -2,6 +2,7 @@
 
 pub mod random;
 //! `Init.Data.*`.
+pub mod array;
 pub mod byte_array;
 pub mod format;
 pub mod hashable;
