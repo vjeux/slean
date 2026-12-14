@@ -5,7 +5,7 @@
 //! marshaling and `EST.Out` result (the C path stays for everything else). The slot signature
 //! erases views to [`Obj`] (`&Obj` when borrowed) and keeps scalars and monad handles, so
 //! importer and exporter agree on it from the C signature alone; a registration whose type
-//! differs from the importer's is ignored (`SLEAN_SLOTS_LOG=1` lists it), and that import keeps
+//! differs from the importer's is ignored (`SLEAN_LOG=slots` lists it), and that import keeps
 //! the C path.
 
 use crate::obj::{Obj, Value};
@@ -63,9 +63,10 @@ const REGISTRY_CAPACITY: usize = 1 << 14;
 
 static REGISTRY: Mutex<Option<Registry>> = Mutex::new(None);
 
-fn log() -> bool {
-    static LOG: OnceLock<bool> = OnceLock::new();
-    *LOG.get_or_init(|| std::env::var_os("SLEAN_SLOTS_LOG").is_some_and(|v| v == "1"))
+/// Where `SLEAN_LOG=slots` sends each lookup's outcome (spec 007 FR4), if anywhere.
+fn log() -> Option<&'static slean_config::LogTarget> {
+    static LOG: OnceLock<Option<slean_config::LogTarget>> = OnceLock::new();
+    LOG.get_or_init(|| slean_config::log("slots")).as_ref()
 }
 
 /// Registers `f` as `symbol`'s Rust entry (generated exports, at startup, before any import of
@@ -81,20 +82,20 @@ pub fn register<F: Any + Send + Sync + Copy>(symbol: &'static str, f: F) {
 fn lookup<F: Any + Copy>(symbol: &'static str) -> Option<F> {
     let g = REGISTRY.lock().unwrap_or_else(|e| e.into_inner());
     let Some(entry) = g.as_ref().and_then(|r| r.get(symbol)) else {
-        if log() {
-            eprintln!("slean: slot {symbol}: no Rust entry");
+        if let Some(t) = log() {
+            t.write(&format!("slean: slot {symbol}: no Rust entry\n"));
         }
         return None;
     };
     let f = entry.downcast_ref::<F>().copied();
-    if log() {
-        match f {
-            Some(_) => eprintln!("slean: slot {symbol}: the Rust entry"),
-            None => eprintln!(
-                "slean: slot {symbol}: the export's signature is not the import's ({}); the import keeps the C entry",
+    if let Some(t) = log() {
+        t.write(&match f {
+            Some(_) => format!("slean: slot {symbol}: the Rust entry\n"),
+            None => format!(
+                "slean: slot {symbol}: the export's signature is not the import's ({}); the import keeps the C entry\n",
                 std::any::type_name::<F>()
             ),
-        }
+        });
     }
     f
 }

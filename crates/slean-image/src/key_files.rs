@@ -236,8 +236,8 @@ pub fn check(image: &Path, files: &[KeyFile], key: &[u8; 32]) -> Result<(), Stri
     }
     let t = std::time::Instant::now();
     let sums = digests(&moved.iter().map(|&i| &files[i]).collect::<Vec<_>>());
-    if !moved.is_empty() && std::env::var_os("SLEAN_IMAGE_STATS").is_some() {
-        eprintln!(
+    if !moved.is_empty() && slean_config::log("image-stats").is_some() {
+        stats!(
             "slean-image: hashed {} of {} files whose change time moved in {:?}",
             moved.len(),
             files.len(),

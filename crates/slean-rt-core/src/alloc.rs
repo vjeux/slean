@@ -175,7 +175,7 @@ const fn empty_page() -> *mut Page {
 /// only memory that stays unused this long goes back, as mimalloc's purge delay does. 5 s: with 1 s,
 /// a process running heavy jobs 1 to 2 s apart purged between them and faulted their pages back,
 /// 4 KiB at a time where they had been huge pages (perf-snapshot: 4.6 times the page faults, 1.94 M
-/// against 0.42 M, and 1.9 s more system time). `SLEAN_PURGE_DELAY_MS` overrides it
+/// against 0.42 M, and 1.9 s more system time). `SLEAN_TUNE=purge-delay-ms=<ms>` overrides it
 /// ([`purge_delay_ms`]).
 pub const PURGE_DELAY_MS: u32 = 5000;
 
@@ -188,16 +188,11 @@ pub const FRAGMENT_DELAYS: u32 = 6;
 /// The pages of a 2 MiB range, the transparent huge page a segment's memory is made of.
 const RANGE_PAGES: usize = (2 << 20) / PAGE_SIZE;
 
-/// The purge delay in effect: `SLEAN_PURGE_DELAY_MS` (milliseconds), else [`PURGE_DELAY_MS`];
+/// The purge delay in effect: `SLEAN_TUNE=purge-delay-ms` (milliseconds), else [`PURGE_DELAY_MS`];
 /// read once.
 pub fn purge_delay_ms() -> u32 {
     static DELAY: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
-    *DELAY.get_or_init(|| {
-        std::env::var("SLEAN_PURGE_DELAY_MS")
-            .ok()
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(PURGE_DELAY_MS)
-    })
+    *DELAY.get_or_init(|| slean_config::tune::<u32>("purge-delay-ms").unwrap_or(PURGE_DELAY_MS))
 }
 
 /// Milliseconds of a monotonic clock since the first call (wrapping), for the purge delay.

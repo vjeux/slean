@@ -359,8 +359,8 @@ pub struct Ctx {
     /// `<dir>/<hash of the item id>/` (`SLEAN_COVERAGE_DIR`), and slean results are neither read
     /// from nor written to the cache.
     pub coverage: Option<PathBuf>,
-    /// A log variable given a file of its own per item on the slean side (`--images` checks
-    /// each item's image log): the variable and the directory of the files.
+    /// A `SLEAN_LOG` area given a file of its own per item on the slean side (`--images` checks
+    /// each item's image log): the area and the directory of the files.
     pub item_logs: Option<(String, PathBuf)>,
     /// `--keep-outputs`: each compiled module's output files are copied under
     /// `<dir>/<module>/<side>/` (spec 040 FR22).
@@ -487,12 +487,14 @@ impl Ctx {
         Ok(h)
     }
 
-    /// The per-item log file of [`Ctx::item_logs`] for an item.
-    pub fn item_log_of(&self, id: &str) -> Option<(String, PathBuf)> {
-        self.item_logs.as_ref().map(|(var, dir)| {
+    /// The variable and value that give an item [`Ctx::item_logs`]'s area in a file of its own
+    /// (`SLEAN_LOG=<area>=<dir>/<item>.log`, spec 007 FR4).
+    pub fn item_log_of(&self, id: &str) -> Option<(String, String)> {
+        self.item_logs.as_ref().map(|(area, dir)| {
+            let file = dir.join(format!("{}.log", crate::coverage::item_key(id)));
             (
-                var.clone(),
-                dir.join(format!("{}.log", crate::coverage::item_key(id))),
+                "SLEAN_LOG".to_string(),
+                format!("{area}={}", file.display()),
             )
         })
     }
@@ -2903,7 +2905,7 @@ mod tests {
         std::fs::write(cache.join("k1"), [0u8; 10]).unwrap();
         std::fs::write(cache.join("k2.seen"), b"").unwrap();
         let on = vec![(
-            "SLEAN_IMAGE_DIR".to_string(),
+            "SLEAN_INTERNAL_IMAGE_DIR".to_string(),
             cache.to_string_lossy().to_string(),
         )];
         let state = crate::slean::image_cache_state(&on).unwrap();

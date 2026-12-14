@@ -295,9 +295,9 @@ fn import_cache_hits_only_identical_keys() {
     unsafe {
         let dir = temp_dir("cache");
         // SAFETY: the only test of this binary that reads these variables.
-        std::env::set_var("SLEAN_IMAGE_DIR", &dir);
+        std::env::set_var("SLEAN_INTERNAL_IMAGE_DIR", &dir);
         // spec 011 FR15: saved by this process, so that the image is there once the save returns
-        std::env::set_var("SLEAN_IMAGE_SYNC", "1");
+        std::env::set_var("SLEAN_DEBUG", "image-sync");
         let region = read_prelude();
         let regions = mk_array(vec![region]);
         let imports = mk_array(vec![mk_name("Init.Prelude")]);
@@ -353,13 +353,13 @@ fn import_cache_hits_only_identical_keys() {
         std::env::set_var("SLEAN_IMAGES", "always");
         // even into an image directory that does not exist yet
         let fresh = dir.join("fresh").join("images");
-        std::env::set_var("SLEAN_IMAGE_DIR", &fresh);
+        std::env::set_var("SLEAN_INTERNAL_IMAGE_DIR", &fresh);
         slean_image::forget_imports();
         let saved = io_value(slean_import_image_save(
             imports, opts, 4, 3, names, regions, env,
         ));
         assert_eq!(saved, lean_box(1), "saved into a new directory");
-        std::env::set_var("SLEAN_IMAGE_DIR", &dir);
+        std::env::set_var("SLEAN_INTERNAL_IMAGE_DIR", &dir);
         // each save stands for a fresh process (spec 011 FR9 saves only a first import)
         slean_image::forget_imports();
         let saved = io_value(slean_import_image_save(
@@ -372,7 +372,7 @@ fn import_cache_hits_only_identical_keys() {
         // spec 011 FR13: an environment that cannot be an image (here an external object) leaves
         // its key unsaveable, and the next save of that key does not compact it again
         let log = dir.join("unsaveable.log");
-        std::env::set_var("SLEAN_IMAGE_LOG", &log);
+        std::env::set_var("SLEAN_LOG", format!("image={}", log.display()));
         unsafe extern "C-unwind" fn fin(_: *mut c_void) {}
         unsafe extern "C-unwind" fn each(_: *mut c_void, _: b_lean_obj_arg) {}
         let cls = lean_register_external_class(Some(fin), Some(each));
@@ -400,7 +400,7 @@ fn import_cache_hits_only_identical_keys() {
                 .is_some_and(|x| x == "unsaveable")
         }));
         lean_dec(bad);
-        std::env::remove_var("SLEAN_IMAGE_LOG");
+        std::env::remove_var("SLEAN_LOG");
 
         std::env::set_var("SLEAN_IMAGES", "0");
         let off = io_value(slean_import_image_load(imports, opts, 0, 3, names, regions));
@@ -531,7 +531,7 @@ fn import_cache_hits_only_identical_keys() {
 
         // a damaged image is rejected, and the log line says why
         let log = dir.join("events.log");
-        std::env::set_var("SLEAN_IMAGE_LOG", &log);
+        std::env::set_var("SLEAN_LOG", format!("image={}", log.display()));
         for e in std::fs::read_dir(&dir).unwrap() {
             let p = e.unwrap().path();
             if p.extension().is_some_and(|x| x == "img") {
@@ -552,10 +552,10 @@ fn import_cache_hits_only_identical_keys() {
                 .is_some_and(|why| !why.is_empty()),
             "the reject line names its reason: {reject}"
         );
-        std::env::remove_var("SLEAN_IMAGE_LOG");
+        std::env::remove_var("SLEAN_LOG");
 
         std::env::remove_var("SLEAN_IMAGES");
-        std::env::remove_var("SLEAN_IMAGE_DIR");
+        std::env::remove_var("SLEAN_INTERNAL_IMAGE_DIR");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

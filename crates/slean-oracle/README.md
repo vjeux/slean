@@ -134,7 +134,7 @@ core programs, the runtime track's `#hb` probe, and test files for ported code i
   `aot` (a `SLEAN_LOG` area) gives the variant a fresh log and fails when it logged no success, so a native
   path that silently stayed off cannot pass.
 - `--images`: import images off, saved to a fresh directory, then loaded from it
-  (each item's slean processes log to a `SLEAN_IMAGE_LOG` of their own: an item that saved an
+  (each item's slean processes log to a `SLEAN_LOG=image` file of their own: an item that saved an
   image must hit it when run again), each compared with the reference and with
   images off.
 - `port-progress --rate-since <unix>`: the share of Lean's implementation ported, and per agent

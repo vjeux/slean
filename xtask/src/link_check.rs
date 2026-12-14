@@ -554,20 +554,28 @@ fn discover_run(
     owner_of: &dyn Fn(&str) -> String,
 ) -> Result<(), String> {
     // Without --stubs: the toolchain's own binary (Lean's implementation linked), each original
-    // it looks up logged (SLEAN_LOG_ORIGINALS): a run that works end to end shows every
+    // it looks up logged (SLEAN_LOG=originals): a run that works end to end shows every
     // original it reaches. With --stubs: the all-Rust binary, log-mode stubs in their place.
     let (bin, log_var) = if stubs {
         (
             build_stubbed_all(root, tmp, link, undefined, index)?,
-            "SLEAN_STUB_LOG",
+            Some("SLEAN_STUB_LOG"),
         )
     } else {
-        (
-            root.join("target/slean-toolchain/bin/lean"),
-            "SLEAN_LOG_ORIGINALS",
-        )
+        (root.join("target/slean-toolchain/bin/lean"), None)
     };
     discover_tests(&bin, log_var, tmp, undefined, index, sample, owner_of)
+}
+
+/// `SLEAN_LOG` for one discovery run (spec 007 FR4): the probe log, and with `originals` the
+/// compiled originals looked up, both into `log`.
+fn log_areas(originals: bool, log: &Path) -> String {
+    let p = log.display();
+    if originals {
+        format!("originals={p},probe={p}")
+    } else {
+        format!("probe={p}")
+    }
 }
 
 /// The all-Rust binary with log-mode stubs for the unresolved symbols and every original.
@@ -606,7 +614,7 @@ fn stub_symbols(
 /// reaches to its own file (`log_var`), and ranks them by the tests reaching them, per owner.
 fn discover_tests(
     bin: &Path,
-    log_var: &str,
+    log_var: Option<&str>,
     tmp: &Path,
     undefined: &BTreeSet<String>,
     index: &BTreeMap<String, (String, char)>,
@@ -658,12 +666,12 @@ fn discover_tests(
                         ])
                         .arg(f)
                         .current_dir(tests.join("elab"))
-                        .env(log_var, logs.join(format!("{f}.log")))
+                        .envs(log_var.map(|v| (v, logs.join(format!("{f}.log")))))
                         // spec 015 FR17: the natives slean-ir's lookups miss (the hidden stubs,
-                        // spec 040 FR43), in the same log.
+                        // spec 040 FR43), in the same log; without stubs, the originals looked up.
                         .env(
                             "SLEAN_LOG",
-                            format!("probe={}", logs.join(format!("{f}.log")).display()),
+                            log_areas(log_var.is_none(), &logs.join(format!("{f}.log"))),
                         )
                         .stdout(std::process::Stdio::null())
                         .stderr(std::process::Stdio::null())
@@ -1305,7 +1313,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let _ = Command::new(std::env::current_exe().map_err(|e| e.to_string())?)
         .current_dir(&root)
         .env("SLEAN_ORACLE_DIR", &work)
-        .env("SLEAN_IMAGE_DIR", work.join("images"))
+        .env("SLEAN_INTERNAL_IMAGE_DIR", work.join("images"))
         .args(["oracle", "lean-tests", "--slean"])
         .arg(&bin)
         .args(["-j", &jobs, "--no-latest", "--json"])

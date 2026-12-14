@@ -370,7 +370,7 @@ pub fn image_cache_state(env: &[(String, String)]) -> Option<(PathBuf, usize, u6
     if env.iter().any(|(k, v)| k == "SLEAN_IMAGES" && v == "0") {
         return None;
     }
-    let dir = PathBuf::from(&env.iter().find(|(k, _)| k == "SLEAN_IMAGE_DIR")?.1);
+    let dir = PathBuf::from(&env.iter().find(|(k, _)| k == "SLEAN_INTERNAL_IMAGE_DIR")?.1);
     let (mut images, mut bytes, mut seen) = (0, 0, 0);
     if let Ok(rd) = std::fs::read_dir(&dir) {
         for e in rd.flatten() {
@@ -410,7 +410,7 @@ pub struct ImageOutcome {
     pub problem: Option<String>,
 }
 
-/// Reads one item's SLEAN_IMAGE_LOG of the saving pass and of the loading pass (lines
+/// Reads one item's image log (SLEAN_LOG=image) of the saving pass and of the loading pass (lines
 /// `save|hit|miss|reject <key> …`).
 pub fn image_outcome(save_log: &str, hit_log: &str) -> ImageOutcome {
     let key_of = |l: &str, ev: &str| -> Option<String> {

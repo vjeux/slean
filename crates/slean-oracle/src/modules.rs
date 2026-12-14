@@ -166,7 +166,7 @@ pub fn compile_spec(
     }
     if let (Some(sl), true) = (&ctx.slean, slean_side) {
         spec = sl.apply(spec);
-        // A per-item log (`--images`' SLEAN_IMAGE_LOG, for one): the item's id is its module.
+        // A per-item log (`--images`' SLEAN_LOG=image, for one): the item's id is its module.
         if let Some((var, file)) = ctx.item_log_of(&t.module) {
             spec = spec.env(var, file);
         }

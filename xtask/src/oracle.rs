@@ -264,15 +264,15 @@ fn prune_images(
 const MIN_PRUNE_AGE: std::time::Duration = std::time::Duration::from_secs(600);
 
 /// The environment of `--images`' saving or loading pass (spec 040 FR17) over image directory
-/// `dir`: images always, and saved in the process (`SLEAN_IMAGE_SYNC=1`), so that a saving
+/// `dir`: images always, and saved in the process (`SLEAN_DEBUG=image-sync`), so that a saving
 /// process's image is on disk when it exits (runtime, Dec 13: images are otherwise written by a
 /// background child about 1.5 s after the importing process exits, and the loading pass could
 /// miss them).
 fn image_pass_env(pass: &str, dir: &str, nonce: &str) -> Vec<(String, String)> {
     [
         ("SLEAN_IMAGES", "always".to_string()),
-        ("SLEAN_IMAGE_SYNC", "1".to_string()),
-        ("SLEAN_IMAGE_DIR", dir.to_string()),
+        ("SLEAN_DEBUG", "image-sync".to_string()),
+        ("SLEAN_INTERNAL_IMAGE_DIR", dir.to_string()),
         ("SLEAN_IMAGE_PASS", format!("{pass}-{nonce}")),
     ]
     .into_iter()
@@ -661,9 +661,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 // spec 040 FR17: images on (slean's default) with the oracle's own cache, unless
                 // the run sets its own (`--images` passes, `--slean-env`).
                 let mut all = [env.clone(), extra].concat();
-                if !all.iter().any(|(k, _)| k == "SLEAN_IMAGE_DIR") {
+                if !all.iter().any(|(k, _)| k == "SLEAN_INTERNAL_IMAGE_DIR") {
                     all.push((
-                        "SLEAN_IMAGE_DIR".to_string(),
+                        "SLEAN_INTERNAL_IMAGE_DIR".to_string(),
                         work.join("images").to_string_lossy().to_string(),
                     ));
                 }
@@ -1099,18 +1099,18 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         for d in [&save_logs, &hit_logs] {
             std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
         }
-        let log_var = "SLEAN_IMAGE_LOG".to_string();
+        let log_area = "image".to_string();
         let passes = vec![
             ("off".to_string(), vec![var("SLEAN_IMAGES", "0")], None),
             (
                 "save".to_string(),
                 image_pass_env("save", &dir_s, &nonce),
-                Some((log_var.clone(), save_logs.clone())),
+                Some((log_area.clone(), save_logs.clone())),
             ),
             (
                 "hit".to_string(),
                 image_pass_env("hit", &dir_s, &nonce),
-                Some((log_var.clone(), hit_logs.clone())),
+                Some((log_area.clone(), hit_logs.clone())),
             ),
         ];
         let (total, reports) = run_passes(
@@ -1140,7 +1140,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             }
         }
         println!(
-            "\n{images} file(s) in the image directory; saving pass: {saves} image(s) saved; loading pass: {hits} hit(s), {evicted} miss(es) on an image evicted at the cache's size cap (SLEAN_IMAGE_LOG, one file per item)"
+            "\n{images} file(s) in the image directory; saving pass: {saves} image(s) saved; loading pass: {hits} hit(s), {evicted} miss(es) on an image evicted at the cache's size cap (SLEAN_LOG=image, one file per item)"
         );
         for u in unhit.iter().take(a.details.max(10)) {
             println!("images: no hit after a save: {u}");
@@ -1365,7 +1365,7 @@ mod tests {
     }
 
     /// spec 040 FR17: both `--images` passes always use images and save in the process
-    /// (`SLEAN_IMAGE_SYNC=1`: a background save could land after its process exits and the
+    /// (`SLEAN_DEBUG=image-sync`: a background save could land after its process exits and the
     /// loading pass miss it), each with a pass name of its own.
     #[test]
     fn image_passes_save_in_the_process() {
@@ -1374,9 +1374,9 @@ mod tests {
         let save = image_pass_env("save", "/tmp/img", "7");
         let hit = image_pass_env("hit", "/tmp/img", "7");
         for e in [&save, &hit] {
-            assert!(has(e, "SLEAN_IMAGE_SYNC", "1"));
+            assert!(has(e, "SLEAN_DEBUG", "image-sync"));
             assert!(has(e, "SLEAN_IMAGES", "always"));
-            assert!(has(e, "SLEAN_IMAGE_DIR", "/tmp/img"));
+            assert!(has(e, "SLEAN_INTERNAL_IMAGE_DIR", "/tmp/img"));
         }
         assert!(has(&save, "SLEAN_IMAGE_PASS", "save-7") && has(&hit, "SLEAN_IMAGE_PASS", "hit-7"));
     }

@@ -16,10 +16,10 @@ fn resident() -> usize {
     pages * 4096
 }
 
-/// A purge delay short enough for a test (`SLEAN_PURGE_DELAY_MS`, read at the first purge).
+/// A purge delay short enough for a test (`SLEAN_TUNE=purge-delay-ms`, read at the first purge).
 fn short_purge_delay() {
     // SAFETY: set before any thread of this binary reads the environment for it.
-    unsafe { std::env::set_var("SLEAN_PURGE_DELAY_MS", "200") };
+    unsafe { std::env::set_var("SLEAN_TUNE", "purge-delay-ms=200") };
 }
 
 fn after_the_purge_delay() {

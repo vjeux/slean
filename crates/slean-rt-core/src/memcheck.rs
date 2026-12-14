@@ -5,15 +5,15 @@
 //! - Every block the allocator frees (Lean objects, and Rust's own heap blocks, since slean-rt is
 //!   Rust's global allocator) is poisoned: filled with [`POISON_BYTE`], with a header no live object
 //!   has ([`POISON_RC`], tag 255, which Lean reserves). It then stays in a quarantine, unused, until
-//!   `SLEAN_MEMCHECK_QUARANTINE` MiB (default 256) of newer frees push it out. Only then is it
-//!   checked (a write after free changed its bytes) and given back to the allocator.
+//!   `SLEAN_TUNE=memcheck-quarantine-mib` MiB (default 256) of newer frees push it out. Only then
+//!   is it checked (a write after free changed its bytes) and given back to the allocator.
 //! - Reference count operations on a poisoned object abort with a report. They are checked in
 //!   slean-rt (`lean::lean_inc_ref_n`, `lean::lean_dec_ref`), in compiled C through `lean.h`, and in
 //!   the IR interpreter's own copies (slean-ir's `memcheck` feature) by [`slean_memcheck_bad`].
 //!   Lean's count 0 means persistent (never freed), so a freed object is told by its poison, not
 //!   its count.
 //! - Freeing a poisoned block (a double free) aborts with a report.
-//! - `SLEAN_MEMCHECK_SITES=1` also records where each block was allocated and freed (12 return
+//! - `SLEAN_DEBUG=memcheck-sites` also records where each block was allocated and freed (12 return
 //!   addresses, named with `addr2line` when a report prints them). It costs a stack walk per
 //!   allocation.
 //!
@@ -112,7 +112,7 @@ fn shard(p: usize) -> usize {
     (p >> 4) % SHARDS
 }
 
-/// Allocation sites of the live blocks, by address (`SLEAN_MEMCHECK_SITES=1`), in shards.
+/// Allocation sites of the live blocks, by address (`SLEAN_DEBUG=memcheck-sites`), in shards.
 static SITES: OnceLock<Vec<Mutex<HashMap<usize, Site>>>> = OnceLock::new();
 
 fn sites(p: usize) -> &'static Mutex<HashMap<usize, Site>> {
@@ -127,12 +127,8 @@ struct Config {
 fn config() -> &'static Config {
     static CONFIG: OnceLock<Config> = OnceLock::new();
     CONFIG.get_or_init(|| Config {
-        budget: std::env::var("SLEAN_MEMCHECK_QUARANTINE")
-            .ok()
-            .and_then(|v| v.parse::<usize>().ok())
-            .unwrap_or(256)
-            << 20,
-        sites: std::env::var_os("SLEAN_MEMCHECK_SITES").is_some_and(|v| v == "1"),
+        budget: slean_config::tune::<usize>("memcheck-quarantine-mib").unwrap_or(256) << 20,
+        sites: slean_config::debug("memcheck-sites"),
     })
 }
 
@@ -162,7 +158,7 @@ fn guarded<R>(f: impl FnOnce() -> R) -> Option<R> {
     Some(r)
 }
 
-/// Records the allocation of the block `p` (`SLEAN_MEMCHECK_SITES=1`).
+/// Records the allocation of the block `p` (`SLEAN_DEBUG=memcheck-sites`).
 pub fn on_alloc(p: *mut u8) {
     // The configuration is read as memory checking code: reading the environment allocates, and
     // in a binary whose Rust allocations come from the runtime (slean's) that allocation came back
@@ -330,8 +326,9 @@ fn describe_entry(out: &mut String, e: &Entry) {
             out.push_str("  freed at:\n");
             describe_site(out, s);
         }
-        None => out
-            .push_str("  (SLEAN_MEMCHECK_SITES=1 records where blocks are allocated and freed)\n"),
+        None => out.push_str(
+            "  (SLEAN_DEBUG=memcheck-sites records where blocks are allocated and freed)\n",
+        ),
     }
     if let Some(s) = &e.allocated_at {
         out.push_str("  allocated at:\n");
@@ -442,12 +439,12 @@ fn abort_with(mut out: String) -> ! {
 mod tests {
     use crate::lean::*;
 
-    /// Runs this test binary's test `name` in a child process with `SLEAN_MEMCHECK_CHILD` set and
-    /// `env`, and returns its stderr after checking that it aborted.
+    /// Runs this test binary's test `name` in a child process with `SLEAN_INTERNAL_MEMCHECK_CHILD`
+    /// set and `env`, and returns its stderr after checking that it aborted.
     fn child(name: &str, env: &[(&str, &str)]) -> String {
         let out = std::process::Command::new(std::env::current_exe().unwrap())
             .args(["--exact", name, "--nocapture", "--test-threads=1"])
-            .env("SLEAN_MEMCHECK_CHILD", "1")
+            .env("SLEAN_INTERNAL_MEMCHECK_CHILD", "1")
             .envs(env.iter().copied())
             .output()
             .unwrap();
@@ -460,7 +457,7 @@ mod tests {
     }
 
     fn in_child() -> bool {
-        std::env::var_os("SLEAN_MEMCHECK_CHILD").is_some()
+        std::env::var_os("SLEAN_INTERNAL_MEMCHECK_CHILD").is_some()
     }
 
     /// A constructor with one boxed field, count 1.
@@ -488,7 +485,7 @@ mod tests {
         }
         let err = child(
             "memcheck::tests::inc_of_a_freed_object_aborts_with_a_report",
-            &[("SLEAN_MEMCHECK_SITES", "1")],
+            &[("SLEAN_DEBUG", "memcheck-sites")],
         );
         assert!(
             err.contains("slean memcheck: inc of a freed object"),
@@ -538,7 +535,7 @@ mod tests {
         }
         let err = child(
             "memcheck::tests::write_after_free_is_reported_when_the_block_leaves_the_quarantine",
-            &[("SLEAN_MEMCHECK_QUARANTINE", "1")],
+            &[("SLEAN_TUNE", "memcheck-quarantine-mib=1")],
         );
         assert!(err.contains("slean memcheck: write after free"), "{err}");
         assert!(err.contains("byte 8 changed"), "{err}");

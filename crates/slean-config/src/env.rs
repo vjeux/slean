@@ -10,14 +10,15 @@
 //!   timeouts: [`TUNE_KEYS`]).
 //! - `SLEAN_DEBUG=<flag>[,…]` ([`debug`]): developers' checks and traces ([`DEBUG_FLAGS`]).
 //!
-//! What slean passes to its own processes is named `SLEAN_INTERNAL_*` ([`INTERNAL_VARS`]).
+//! The lists are read at each call, as the variables they replace were (tests set them in their
+//! own process); a caller on a hot path keeps the answer. What slean passes to its own processes is
+//! named `SLEAN_INTERNAL_*` ([`INTERNAL_VARS`]).
 //! `cargo xtask env-check` refuses a `SLEAN_*` name in the source that is none of these (and not
 //! yet migrated: [`LEGACY_VARS`], which only shrinks), and an area, feature, key or flag that is
 //! not listed.
 
 use std::ffi::OsString;
 use std::path::PathBuf;
-use std::sync::OnceLock;
 
 /// A documented name: what it is called and what it does.
 #[derive(Debug, Clone, Copy)]
@@ -100,6 +101,18 @@ pub const INTERNAL_VARS: &[Entry] = &[
         "SLEAN_INTERNAL_LLVM_NATIVES_CHILD",
         "Marks the child process of slean-compiler-ir's LLVM natives test.",
     ),
+    e(
+        "SLEAN_INTERNAL_IMAGE_DIR",
+        "The directory of import images, for the oracle and tests (else the cache's `images`).",
+    ),
+    e(
+        "SLEAN_INTERNAL_EPOCH_ROLE",
+        "Marks the child processes of slean-image's build-epoch test.",
+    ),
+    e(
+        "SLEAN_INTERNAL_MEMCHECK_CHILD",
+        "Marks the child processes of slean-rt-core's memory-check tests.",
+    ),
 ];
 
 /// spec 007 FR4: the areas of `SLEAN_LOG`.
@@ -115,6 +128,26 @@ pub const LOG_AREAS: &[Entry] = &[
     e(
         "probe",
         "The all-Rust binary's gaps: a native of Lean's own modules this process lacks (`native-miss`, once per symbol; spec 015 FR17).",
+    ),
+    e(
+        "image",
+        "Each import-image lookup and save: hit, miss, reject (with its reason), marker, save, save-failed.",
+    ),
+    e(
+        "image-stats",
+        "What each import image saved or loaded holds and costs (sizes and times).",
+    ),
+    e(
+        "image-key",
+        "Every part of each import key computed, to find what differs between two keys.",
+    ),
+    e(
+        "slots",
+        "Each generated import slot's outcome: the Rust entry, none, or a signature that differs.",
+    ),
+    e(
+        "originals",
+        "Each compiled original (`slean_lean_<symbol>`) looked up at run time (link-check --discover).",
     ),
 ];
 
@@ -144,13 +177,39 @@ pub const TUNE_KEYS: &[Entry] = &[
         "jit-rc-inline-max",
         "The largest JIT batch (IR instructions) that counts references inline rather than through helpers (default 64; 0: always helpers).",
     ),
+    e(
+        "image-max-bytes",
+        "The size the import-image directory is kept under (default 20 GiB).",
+    ),
+    e(
+        "image-threads",
+        "The threads that authenticate and validate an import image (default: the cores, up to 8).",
+    ),
+    e(
+        "memcheck-quarantine-mib",
+        "The MiB of newer frees before a freed block leaves memcheck's quarantine (default 256).",
+    ),
+    e(
+        "purge-delay-ms",
+        "How long free memory stays unused before the allocator gives it back (default 5000).",
+    ),
 ];
 
 /// spec 007 FR6: the flags of `SLEAN_DEBUG`.
-pub const DEBUG_FLAGS: &[Entry] = &[e(
-    "cranelift-verify",
-    "Runs Cranelift's IR verifier on every function compiled (always on in debug builds).",
-)];
+pub const DEBUG_FLAGS: &[Entry] = &[
+    e(
+        "cranelift-verify",
+        "Runs Cranelift's IR verifier on every function compiled (always on in debug builds).",
+    ),
+    e(
+        "image-sync",
+        "Saves import images in the importing process rather than a forked child.",
+    ),
+    e(
+        "memcheck-sites",
+        "Memcheck also records where each block was allocated and freed.",
+    ),
+];
 
 /// spec 007 FR8: the variables read before the consolidation, not yet moved under the lists
 /// above. `cargo xtask env-check` allows them, and only them; each migration removes some, and
@@ -182,8 +241,6 @@ pub const LEGACY_VARS: &[&str] = &[
     "SLEAN_DEBUG_PANIC",
     "SLEAN_DEBUG_UNFOLD",
     "SLEAN_DECODE_THREADS",
-    "SLEAN_DIV_CASE",
-    "SLEAN_EPOCH_ROLE",
     "SLEAN_EXACT_INDEX",
     "SLEAN_EXACT_INDEX_LOG",
     "SLEAN_EXACT_INDEX_MAX_BYTES",
@@ -193,23 +250,12 @@ pub const LEGACY_VARS: &[&str] = &[
     "SLEAN_FAST_KERNEL_LOG_ALL",
     "SLEAN_FILL_THREADS",
     "SLEAN_HYDRATED_CACHE",
-    "SLEAN_IMAGE_DIR",
-    "SLEAN_IMAGE_KEY_LOG",
-    "SLEAN_IMAGE_LOG",
-    "SLEAN_IMAGE_MAX_BYTES",
-    "SLEAN_IMAGE_STATS",
-    "SLEAN_IMAGE_SYNC",
-    "SLEAN_IMAGE_THREADS",
     "SLEAN_IMPORT_RESCAN_CHECK",
     "SLEAN_LAKE_NATIVE",
     "SLEAN_LAKE_NATIVE_LOG",
     "SLEAN_LAZY_IMPORT",
     "SLEAN_LEANCHECKER_STATS",
     "SLEAN_LINK_ARGS",
-    "SLEAN_LOG_ORIGINALS",
-    "SLEAN_MEMCHECK_CHILD",
-    "SLEAN_MEMCHECK_QUARANTINE",
-    "SLEAN_MEMCHECK_SITES",
     "SLEAN_NATIVE_IMPORTS",
     "SLEAN_NATIVE_SLEAN",
     "SLEAN_NBE_SESSION",
@@ -225,7 +271,6 @@ pub const LEGACY_VARS: &[&str] = &[
     "SLEAN_PROOF_CACHE_MAX_GB",
     "SLEAN_PROOF_CACHE_MIN_MS",
     "SLEAN_PROOF_CACHE_PRECHECK",
-    "SLEAN_PURGE_DELAY_MS",
     "SLEAN_READ_TIMES",
     "SLEAN_RECORD_FRAMELESS_DEBUG",
     "SLEAN_RECORD_LOG",
@@ -246,7 +291,6 @@ pub const LEGACY_VARS: &[&str] = &[
     "SLEAN_SAT_PORTFOLIO",
     "SLEAN_SERVER_FAST",
     "SLEAN_SERVER_FAST_LOG",
-    "SLEAN_SLOTS_LOG",
     "SLEAN_SNAPSHOT_CAPACITY",
     "SLEAN_SNAPSHOT_MAX_STUCK",
     "SLEAN_SPEC_FREEZE",
@@ -268,9 +312,9 @@ fn listed(list: &[Entry], name: &str) -> bool {
     list.iter().any(|x| x.name == name)
 }
 
-/// A comma-separated list variable, read once: its items, trimmed, empty ones left out.
-fn items(var: &'static str, cell: &'static OnceLock<Vec<String>>) -> &'static [String] {
-    cell.get_or_init(|| parse_items(std::env::var_os(var)))
+/// A comma-separated list variable, read now: its items, trimmed, empty ones left out.
+fn items(var: &str) -> Vec<String> {
+    parse_items(std::env::var_os(var))
 }
 
 fn parse_items(v: Option<OsString>) -> Vec<String> {
@@ -338,22 +382,20 @@ fn log_target(items: &[String], area: &str) -> Option<LogTarget> {
 /// spec 007 FR4: where `SLEAN_LOG` sends the diagnostics of `area` (one of [`LOG_AREAS`]), if
 /// anywhere.
 pub fn log(area: &str) -> Option<LogTarget> {
-    static S: OnceLock<Vec<String>> = OnceLock::new();
     debug_assert!(
         listed(LOG_AREAS, area),
         "SLEAN_LOG area `{area}` is not listed"
     );
-    log_target(items("SLEAN_LOG", &S), area)
+    log_target(&items("SLEAN_LOG"), area)
 }
 
 /// spec 007 FR5: whether `SLEAN_OFF` turns `feature` (one of [`OFF_FEATURES`]) off.
 pub fn off(feature: &str) -> bool {
-    static S: OnceLock<Vec<String>> = OnceLock::new();
     debug_assert!(
         listed(OFF_FEATURES, feature),
         "SLEAN_OFF feature `{feature}` is not listed"
     );
-    items("SLEAN_OFF", &S).iter().any(|f| f == feature)
+    items("SLEAN_OFF").iter().any(|f| f == feature)
 }
 
 /// Whether a value of `SLEAN_OFF` names `feature` ([`off`] on a given value, for tests).
@@ -376,22 +418,20 @@ fn tune_value<'a>(items: &'a [String], key: &str) -> Option<&'a str> {
 /// spec 007 FR6: `SLEAN_TUNE`'s value of `key` (one of [`TUNE_KEYS`]), parsed; `None` when unset
 /// or unparsable (the caller's default then applies).
 pub fn tune<T: std::str::FromStr>(key: &str) -> Option<T> {
-    static S: OnceLock<Vec<String>> = OnceLock::new();
     debug_assert!(
         listed(TUNE_KEYS, key),
         "SLEAN_TUNE key `{key}` is not listed"
     );
-    tune_value(items("SLEAN_TUNE", &S), key)?.parse().ok()
+    tune_value(&items("SLEAN_TUNE"), key)?.parse().ok()
 }
 
 /// spec 007 FR6: whether `SLEAN_DEBUG` sets `flag` (one of [`DEBUG_FLAGS`]).
 pub fn debug(flag: &str) -> bool {
-    static S: OnceLock<Vec<String>> = OnceLock::new();
     debug_assert!(
         listed(DEBUG_FLAGS, flag),
         "SLEAN_DEBUG flag `{flag}` is not listed"
     );
-    items("SLEAN_DEBUG", &S).iter().any(|f| f == flag)
+    items("SLEAN_DEBUG").iter().any(|f| f == flag)
 }
 
 #[cfg(test)]

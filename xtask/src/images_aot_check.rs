@@ -121,10 +121,12 @@ fn check(toolchain: &Path, dir: &Path) -> Result<(), String> {
             .env("PATH", &path)
             .env("LEAN_PATH", &lean_path)
             .env_remove("SLEAN_OFF")
-            .env("SLEAN_LOG", format!("aot={}", aot_log.display()))
+            .env(
+                "SLEAN_LOG",
+                format!("aot={},image={}", aot_log.display(), image_log.display()),
+            )
             .env("SLEAN_IMAGES", "always")
-            .env("SLEAN_IMAGE_DIR", dir.join("images"))
-            .env("SLEAN_IMAGE_LOG", &image_log)
+            .env("SLEAN_INTERNAL_IMAGE_DIR", dir.join("images"))
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped())
             .spawn()

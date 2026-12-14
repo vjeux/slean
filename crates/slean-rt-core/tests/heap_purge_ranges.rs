@@ -27,7 +27,7 @@ const RANGE: usize = 2 << 20;
 #[test]
 fn whole_free_ranges_go_back_after_one_purge_delay() {
     // SAFETY: set before any thread of this binary reads the environment for it.
-    unsafe { std::env::set_var("SLEAN_PURGE_DELAY_MS", "200") };
+    unsafe { std::env::set_var("SLEAN_TUNE", "purge-delay-ms=200") };
     std::thread::spawn(|| {
         const N: usize = 2 * 1024 * 1024;
         let mut blocks: Vec<usize> = Vec::with_capacity(N);

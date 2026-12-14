@@ -14,16 +14,17 @@
 //! of the running binary and its loaded libraries (sorted, and for a save the ones its import's
 //! lookup saw: see [`key_libs`]). Not the files' change times, which a hard link moves: a save
 //! records them with the files' digests, and a load whose file's change time moved hashes it again
-//! ([`key_files`], spec 011 FR18). Images live in `$SLEAN_IMAGE_DIR`, else
-//! `$XDG_CACHE_HOME/slean/images`, else `~/.cache/slean/images`; `SLEAN_IMAGES=0` disables them, `SLEAN_IMAGES=load` reads but never writes them,
-//! `SLEAN_IMAGE_STATS` prints what each saved image holds and costs, and `SLEAN_IMAGE_LOG=<file>`
-//! appends one line per lookup and save (hit, miss, reject with its reason, marker, save,
-//! save-failed);
-//! `SLEAN_IMAGE_KEY_LOG=<file>` appends every part of each key computed, to find what differs
-//! between two keys.
+//! ([`key_files`], spec 011 FR18). Images live in slean-config's cache `images`
+//! (`$XDG_CACHE_HOME/slean/images`, else `~/.cache/slean/images`; `SLEAN_INTERNAL_IMAGE_DIR` for
+//! tests); `SLEAN_IMAGES=0` disables them, `SLEAN_IMAGES=load` reads but never writes them.
+//! `SLEAN_LOG=image-stats` says what each image saved or loaded holds and costs,
+//! `SLEAN_LOG=image=<file>` appends one line per lookup and save (hit, miss, reject with its
+//! reason, marker, save, save-failed), and `SLEAN_LOG=image-key=<file>` every part of each key
+//! computed, to find what differs between two keys (spec 007 FR4).
 //! An image is written the second time its key misses (the first miss leaves a marker), so
-//! one-off imports cost nothing (`SLEAN_IMAGES=always` writes it on the first miss); the directory is kept under `$SLEAN_IMAGE_MAX_BYTES` (default
-//! 20 GiB) by evicting the least recently used images.
+//! one-off imports cost nothing (`SLEAN_IMAGES=always` writes it on the first miss); the directory
+//! is kept under `SLEAN_TUNE=image-max-bytes` (default 20 GiB) by evicting the least recently used
+//! images.
 //! A miss, a stale or torn file, or an object graph that cannot be compacted (external objects)
 //! falls back to Lean's own import.
 //! An image is data, never code (spec 003 FR14, spec 011 FR11, [`verify`]): its graph is validated
@@ -45,6 +46,16 @@ use std::ffi::CStr;
 use std::hash::Hasher;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+
+/// Writes one line to the `image-stats` log (`SLEAN_LOG=image-stats[=<file>]`, spec 007 FR4): what
+/// each image saved or loaded holds and costs.
+macro_rules! stats {
+    ($($arg:tt)*) => {
+        if let Some(t) = slean_config::log("image-stats") {
+            t.write(&format!("{}\n", format_args!($($arg)*)));
+        }
+    };
+}
 
 pub mod key_files;
 pub mod verify;
@@ -221,7 +232,7 @@ pub fn image_dir() -> Option<PathBuf> {
     if std::env::var_os("SLEAN_IMAGES").is_some_and(|v| v == "0") {
         return None;
     }
-    if let Some(d) = std::env::var_os("SLEAN_IMAGE_DIR") {
+    if let Some(d) = std::env::var_os("SLEAN_INTERNAL_IMAGE_DIR") {
         return Some(PathBuf::from(d));
     }
     slean_config::cache_dir("images")
@@ -338,7 +349,7 @@ pub unsafe fn import_fingerprint(
                 mapped: None,
             });
         }
-        if let Some(log) = std::env::var_os("SLEAN_IMAGE_KEY_LOG") {
+        if let Some(log) = slean_config::log("image-key") {
             log_key_parts(&log, &key, &libs, imports, opts, module_names, regions);
         }
         Ok((key, files))
@@ -383,13 +394,13 @@ fn region_identity(
     }
 }
 
-/// Appends the parts of an import key to `log` (`SLEAN_IMAGE_KEY_LOG`), one line each, to find
+/// Writes the parts of an import key to `log` (`SLEAN_LOG=image-key`), one line each, to find
 /// what differs between two keys.
 ///
 /// # Safety
 /// As [`import_fingerprint`].
 unsafe fn log_key_parts(
-    log: &std::ffi::OsStr,
+    log: &slean_config::LogTarget,
     key: &str,
     libs: &[String],
     imports: b_lean_obj_arg,
@@ -433,13 +444,7 @@ unsafe fn log_key_parts(
                 region_identity(d, path.as_bytes(), id, content)
             });
         }
-        if let Ok(mut f) = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(log)
-        {
-            let _ = f.write_all(out.as_bytes());
-        }
+        log.write(&out);
     }
 }
 
@@ -911,8 +916,8 @@ pub fn image_base(
         })
         .find(|&(_, base)| base != 0 && !overlaps(base, window, deps))
         .ok_or("no address window free of the dependency regions for the image")?;
-    if std::env::var_os("SLEAN_IMAGE_STATS").is_some() {
-        eprintln!(
+    if slean_config::log("image-stats").is_some() {
+        stats!(
             "slean-image: compacting at candidate {n} ({base:#x}){}",
             if n > 0 {
                 ": the earlier ones overlap a dependency region"
@@ -1003,8 +1008,8 @@ pub unsafe fn save_image(
         verify::append_code_names(&mut bytes, &code_names(&code)?);
         let key = verify::create_key().ok_or("no image key")?;
         verify::seal(&mut bytes, &key);
-        if std::env::var_os("SLEAN_IMAGE_STATS").is_some() {
-            eprintln!("slean-image: relocation table in {:?}", t.elapsed());
+        if slean_config::log("image-stats").is_some() {
+            stats!("slean-image: relocation table in {:?}", t.elapsed());
         }
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
@@ -1114,7 +1119,7 @@ pub unsafe fn load_image_why(
         };
         let code = resolve_code(&names)?;
         let mac_time = t_mac.elapsed();
-        let stats = std::env::var_os("SLEAN_IMAGE_STATS").is_some();
+        let stats = slean_config::log("image-stats").is_some();
         let moved: Vec<RegionView> = deps
             .iter()
             .filter(|d| d.begin != d.base_addr)
@@ -1149,7 +1154,7 @@ pub unsafe fn load_image_why(
         }
         let moved = moved.len();
         if stats {
-            eprintln!(
+            stats!(
                 "slean-image: loaded {} bytes in {:?} ({}; {moved} of {ndeps} dependency regions not at their base address)",
                 l.size,
                 t.elapsed(),
@@ -1187,7 +1192,7 @@ pub unsafe fn load_image_why(
             return Err(why);
         }
         if stats {
-            eprintln!(
+            stats!(
                 "slean-image: authenticated in {mac_time:?} ({} closure functions), closures checked in {:?}",
                 code.len(),
                 t_valid.elapsed()
@@ -1252,47 +1257,39 @@ pub fn import_image_path(fingerprint: &str) -> Option<PathBuf> {
     Some(image_dir()?.join(format!("{fingerprint}.img")))
 }
 
-/// Appends `<event> <fingerprint> <pid>` to `$SLEAN_IMAGE_LOG`, if set (one `write` in append mode,
-/// so concurrent processes do not interleave lines).
+/// Writes `<event> <fingerprint> <pid>` to the `image` log (`SLEAN_LOG=image[=<file>]`), if on (one
+/// `write` in append mode, so concurrent processes do not interleave lines).
 fn log_event(event: &str, fp: &str) {
-    let Some(log) = std::env::var_os("SLEAN_IMAGE_LOG") else {
+    let Some(log) = slean_config::log("image") else {
         return;
     };
-    if let Ok(mut f) = std::fs::File::options().append(true).create(true).open(log) {
-        let _ = f.write_all(format!("{event} {fp} {}\n", std::process::id()).as_bytes());
-    }
+    log.write(&format!("{event} {fp} {}\n", std::process::id()));
 }
 
 /// [`log_event`] in the name of process `pid` (the importing process, for a save its child writes).
 fn log_event_pid(event: &str, fp: &str, pid: u32) {
-    let Some(log) = std::env::var_os("SLEAN_IMAGE_LOG") else {
+    let Some(log) = slean_config::log("image") else {
         return;
     };
-    if let Ok(mut f) = std::fs::File::options().append(true).create(true).open(log) {
-        let _ = f.write_all(format!("{event} {fp} {pid}\n").as_bytes());
-    }
+    log.write(&format!("{event} {fp} {pid}\n"));
 }
 
 /// [`log_event_pid`] with a reason after the pid (`save-failed <fingerprint> <pid> <why>`).
 fn log_event_pid_why(event: &str, fp: &str, pid: u32, why: &str) {
-    let Some(log) = std::env::var_os("SLEAN_IMAGE_LOG") else {
+    let Some(log) = slean_config::log("image") else {
         return;
     };
     let why = why.replace('\n', " ");
-    if let Ok(mut f) = std::fs::File::options().append(true).create(true).open(log) {
-        let _ = f.write_all(format!("{event} {fp} {pid} {why}\n").as_bytes());
-    }
+    log.write(&format!("{event} {fp} {pid} {why}\n"));
 }
 
 /// [`log_event`] with a reason after the pid (`reject <fingerprint> <pid> <why>`).
 fn log_event_why(event: &str, fp: &str, why: &str) {
-    let Some(log) = std::env::var_os("SLEAN_IMAGE_LOG") else {
+    let Some(log) = slean_config::log("image") else {
         return;
     };
     let why = why.replace('\n', " ");
-    if let Ok(mut f) = std::fs::File::options().append(true).create(true).open(log) {
-        let _ = f.write_all(format!("{event} {fp} {} {why}\n", std::process::id()).as_bytes());
-    }
+    log.write(&format!("{event} {fp} {} {why}\n", std::process::id()));
 }
 
 /// Marks `path` as just used (its modification time orders eviction).
@@ -1363,10 +1360,7 @@ pub fn evict(dir: &Path, max_bytes: u64, keep: &Path) {
 }
 
 fn max_bytes() -> u64 {
-    std::env::var("SLEAN_IMAGE_MAX_BYTES")
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(20 << 30)
+    slean_config::tune::<u64>("image-max-bytes").unwrap_or(20 << 30)
 }
 
 /// `slean_import_image_load (imports : @& Array Import) (opts : @& Options) (trustLevel : UInt32)
@@ -1612,10 +1606,10 @@ pub unsafe extern "C" fn slean_import_image_save(
             // first-sighting marker and evicts; an environment that cannot be an image leaves
             // `unsaveable`
             let save = || -> Option<()> {
-                if std::env::var_os("SLEAN_IMAGE_STATS").is_some() {
+                if slean_config::log("image-stats").is_some() {
                     let t = std::time::Instant::now();
                     let c = census(env, &dep_regions(regions));
-                    eprintln!("slean-image census ({:?}): {c:?}", t.elapsed());
+                    stats!("slean-image census ({:?}): {c:?}", t.elapsed());
                 }
                 // spec 011 FR18: the covered files' change times and digests, before the image (a record
                 // without its image is never read)
@@ -1623,8 +1617,8 @@ pub unsafe extern "C" fn slean_import_image_save(
                 let recorded = verify::create_key()
                     .ok_or_else(|| "no image key".to_string())
                     .and_then(|key| key_files::record(&path, &files, &key));
-                if std::env::var_os("SLEAN_IMAGE_STATS").is_some() {
-                    eprintln!(
+                if slean_config::log("image-stats").is_some() {
+                    stats!(
                         "slean-image: recorded {} files in {:?} ({:?} unknown)",
                         files.len(),
                         t.elapsed(),
@@ -1644,15 +1638,15 @@ pub unsafe extern "C" fn slean_import_image_save(
                         let _ = std::fs::write(&unsaveable, e.as_bytes());
                         let _ = std::fs::remove_file(&seen);
                     }
-                    if std::env::var_os("SLEAN_IMAGE_STATS").is_some() {
-                        eprintln!("slean-image: not saved: {e}");
+                    if slean_config::log("image-stats").is_some() {
+                        stats!("slean-image: not saved: {e}");
                     }
                     return None;
                 }
                 log_event_pid("save", &fp, importer);
-                if std::env::var_os("SLEAN_IMAGE_STATS").is_some() {
+                if slean_config::log("image-stats").is_some() {
                     let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
-                    eprintln!("slean-image: saved {size} bytes in {:?}", t.elapsed());
+                    stats!("slean-image: saved {size} bytes in {:?}", t.elapsed());
                 }
                 let _ = std::fs::remove_file(&seen);
                 evict(path.parent()?, max_bytes(), &path);
@@ -1670,8 +1664,8 @@ pub unsafe extern "C" fn slean_import_image_save(
     }
 }
 
-/// spec 011 FR15: runs `save` in a child process, on Linux and unless `SLEAN_IMAGE_SYNC=1`, when
-/// every other thread of this process is known to hold nothing: whether it did (the caller then
+/// spec 011 FR15: runs `save` in a child process, on Linux and unless `SLEAN_DEBUG=image-sync`,
+/// when every other thread of this process is known to hold nothing: whether it did (the caller then
 /// forgets its `lock`, which the child releases once it has saved). The child forks the
 /// one that saves and exits at once, reaped here, so the saving process outlives no wait and leaves
 /// no zombie; it works on a copy-on-write snapshot of this process, whose import goes on as soon
@@ -1679,8 +1673,7 @@ pub unsafe extern "C" fn slean_import_image_save(
 /// `import Lean`. The child that saves dies after 10 minutes, should it wait for a lock a thread
 /// of this process held at the fork.
 fn in_background(save: &impl Fn() -> Option<()>, lock: &SaveLock) -> bool {
-    if std::env::var_os("SLEAN_IMAGE_SYNC").is_some_and(|v| v == "1") || !cfg!(target_os = "linux")
-    {
+    if slean_config::debug("image-sync") || !cfg!(target_os = "linux") {
         return false;
     }
     // Only when every other thread of the process is known to hold nothing: the task manager's idle
@@ -1881,11 +1874,11 @@ mod epoch_tests {
         let run = |exe: &Path, role: &str| {
             std::process::Command::new(exe)
                 .args(["--exact", this, "--nocapture", "--test-threads=1"])
-                .env("SLEAN_EPOCH_ROLE", role)
+                .env("SLEAN_INTERNAL_EPOCH_ROLE", role)
                 .output()
                 .unwrap()
         };
-        match std::env::var("SLEAN_EPOCH_ROLE").as_deref() {
+        match std::env::var("SLEAN_INTERNAL_EPOCH_ROLE").as_deref() {
             Ok("child") => println!("\nEPOCH:{}", build_epoch().unwrap_or_default()),
             Ok("lake") => {
                 let child = run(&me, "child");

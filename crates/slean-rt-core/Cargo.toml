@@ -11,6 +11,7 @@ slean-hash = { path = "../slean-hash" }
 libc = { workspace = true }
 slean-rt-macros = { path = "../slean-rt-macros" }
 slean-version = { path = "../slean-version" }
+slean-config = { path = "../slean-config" }
 
 [features]
 # Define and export the runtime's C ABI (`#[no_mangle]` functions). Without it, slean-rt-core is the

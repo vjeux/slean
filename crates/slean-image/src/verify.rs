@@ -6,7 +6,7 @@
 //! - **Integrity** ([`seal`], [`unseal`], [`open_sealed`]): the file ends with a keyed BLAKE3 MAC
 //!   of everything before it (in 4 MiB parts), under a per-user key ([`load_key`]: slean-config's secret, made owner-only on the first save). A
 //!   corrupted or truncated file, one written by someone without the key (a shared
-//!   `SLEAN_IMAGE_DIR`), or any byte changed after the save is refused.
+//!   `SLEAN_INTERNAL_IMAGE_DIR`), or any byte changed after the save is refused.
 //! - **Code** ([`append_code_names`], [`open_sealed`], [`check_closures`]): a closure's code
 //!   pointer is never trusted from the file. The image lists its closures' functions by name; each
 //!   name must be an exported Lean function (`l_…`), and is resolved through this process's own
@@ -43,11 +43,9 @@ pub fn create_key() -> Option<[u8; 32]> {
     slean_config::secret_key(slean_config::IMAGE_KEY).ok()
 }
 
-/// The threads [`mac`] and [`validate`] use: `SLEAN_IMAGE_THREADS`, else up to 8.
+/// The threads [`mac`] and [`validate`] use: `SLEAN_TUNE=image-threads=<n>`, else up to 8.
 fn threads() -> usize {
-    std::env::var("SLEAN_IMAGE_THREADS")
-        .ok()
-        .and_then(|v| v.parse().ok())
+    slean_config::tune::<usize>("image-threads")
         .unwrap_or_else(|| {
             std::thread::available_parallelism()
                 .map_or(1, |n| n.get())

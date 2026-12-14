@@ -9,7 +9,6 @@
 
 use slean_rt::lean::*;
 use std::ffi::{CString, c_char, c_void};
-use std::io::Write;
 use std::sync::OnceLock;
 use std::sync::atomic::Ordering;
 
@@ -17,26 +16,13 @@ unsafe extern "C" {
     fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
 }
 
-/// With `SLEAN_LOG_ORIGINALS=<file>`, appends each symbol looked up at run time (a compiled
-/// original, `slean_lean_<symbol>`) to the file, one per line: the originals a run reaches, for
+/// With `SLEAN_LOG=originals=<file>`, appends each symbol looked up at run time (a compiled
+/// original, `slean_lean_<symbol>`) to the file, one per line (spec 007 FR4): the originals a run reaches, for
 /// `cargo xtask link-check --discover` (spec 040 FR27). Each lookup site resolves once.
 fn log_original(name: &[u8]) {
-    static LOG: OnceLock<Option<std::sync::Mutex<std::fs::File>>> = OnceLock::new();
-    let log = LOG.get_or_init(|| {
-        let path = std::env::var_os("SLEAN_LOG_ORIGINALS")?;
-        let f = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(path)
-            .ok()?;
-        Some(std::sync::Mutex::new(f))
-    });
-    if let Some(f) = log
-        && let Ok(mut f) = f.lock()
-    {
-        let mut line = name.to_vec();
-        line.push(b'\n');
-        let _ = f.write_all(&line);
+    static LOG: OnceLock<Option<slean_config::LogTarget>> = OnceLock::new();
+    if let Some(t) = LOG.get_or_init(|| slean_config::log("originals")) {
+        t.write(&format!("{}\n", String::from_utf8_lossy(name)));
     }
 }
 
@@ -49,7 +35,7 @@ fn original_name(symbol: &str) -> Vec<u8> {
 }
 
 /// The address of the executable's symbol `name` (spec 002 FR22): its GNU hash table's, else
-/// `dlsym`'s; null when neither has it. The lookup is logged for `SLEAN_LOG_ORIGINALS`.
+/// `dlsym`'s; null when neither has it. The lookup is logged for `SLEAN_LOG=originals`.
 fn find_symbol(name: &[u8]) -> *mut c_void {
     log_original(name);
     if let Some(a) = lean_obj::dynsym::lookup(name) {

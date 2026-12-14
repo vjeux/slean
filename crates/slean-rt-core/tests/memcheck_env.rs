@@ -8,8 +8,8 @@ use std::time::{Duration, Instant};
 #[global_allocator]
 static GLOBAL: slean_rt_core::alloc::RustAlloc = slean_rt_core::alloc::RustAlloc;
 
-/// spec 010 FR9: with `SLEAN_MEMCHECK_QUARANTINE` and `SLEAN_MEMCHECK_SITES` set, a process
-/// allocates and finishes (it hung at its first allocation: the configuration's read of the
+/// spec 010 FR9: with `SLEAN_TUNE=memcheck-quarantine-mib` and `SLEAN_DEBUG=memcheck-sites` set, a
+/// process allocates and finishes (it hung at its first allocation: the configuration's read of the
 /// environment allocated, re-entering the checks inside the configuration's initialization).
 #[test]
 fn checks_configured_from_the_environment() {
@@ -21,8 +21,8 @@ fn checks_configured_from_the_environment() {
     let mut child = std::process::Command::new(std::env::current_exe().unwrap())
         .args(["checks_configured_from_the_environment", "--exact"])
         .env("SLEAN_MEMCHECK_ENV_CHILD", "1")
-        .env("SLEAN_MEMCHECK_QUARANTINE", "1")
-        .env("SLEAN_MEMCHECK_SITES", "1")
+        .env("SLEAN_TUNE", "memcheck-quarantine-mib=1")
+        .env("SLEAN_DEBUG", "memcheck-sites")
         .stdout(std::process::Stdio::null())
         .spawn()
         .unwrap();

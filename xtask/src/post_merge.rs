@@ -796,7 +796,7 @@ pub fn perf_measure_of(report: &str) -> PerfMeasure {
     out
 }
 
-/// Whether an image log (`SLEAN_IMAGE_LOG`: `<event> <key> <pid>` lines) records a hit.
+/// Whether an image log (`SLEAN_LOG=image`: `<event> <key> <pid>` lines) records a hit.
 pub fn image_hit(log: &str) -> bool {
     log.lines().any(|l| l.split(' ').next() == Some("hit"))
 }
@@ -804,7 +804,7 @@ pub fn image_hit(log: &str) -> bool {
 /// spec 011 / spec 004 FR6 (runtime, Dec 12): `import Mathlib` twice with a fresh image
 /// directory (`SLEAN_IMAGES=always`: the first run saves) must hit the image on the second run;
 /// a regression that silently falls back to an unsaveable import (or rejects the image) fails.
-/// It runs twice: with the save in the process (`SLEAN_IMAGE_SYNC=1`), and as users get it, the
+/// It runs twice: with the save in the process (`SLEAN_DEBUG=image-sync`), and as users get it, the
 /// save in a background child (runtime's image-bg), the second run waiting until the image has landed
 /// (an `.img` and no `.saving` lock, at most 30 s; runtime, Dec 13).
 fn image_check(root: &Path, work: &Path) -> Result<String, String> {
@@ -888,11 +888,11 @@ fn image_check_in(
         cmd.arg("check.lean")
             .current_dir(dir)
             .env("LEAN_PATH", lean_path)
-            .env("SLEAN_IMAGE_DIR", &images)
+            .env("SLEAN_INTERNAL_IMAGE_DIR", &images)
             .env("SLEAN_IMAGES", "always")
-            .env("SLEAN_IMAGE_LOG", &log);
+            .env("SLEAN_LOG", format!("image={}", log.display()));
         if sync {
-            cmd.env("SLEAN_IMAGE_SYNC", "1");
+            cmd.env("SLEAN_DEBUG", "image-sync");
         }
         let out = cmd
             .output()

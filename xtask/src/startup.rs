@@ -15,10 +15,10 @@ pub const USAGE: &str = "  startup [--slean BIN] [--write | --write-import]
 ";
 
 /// spec 004 FR2: the environment of the empty-file runs: a warm-up run saves the import image in
-/// its own process (`SLEAN_IMAGE_SYNC=1`), so the image is there when the measured runs start;
+/// its own process (`SLEAN_DEBUG=image-sync`), so the image is there when the measured runs start;
 /// a background save (spec 011 FR15) could still be writing it on a loaded box, and the measured
 /// run would import without one (olean/db, Dec 13: a false +43%, `miss, marker, miss, busy`).
-pub const STARTUP_ENV: &[(&str, &str)] = &[("SLEAN_IMAGE_SYNC", "1")];
+pub const STARTUP_ENV: &[(&str, &str)] = &[("SLEAN_DEBUG", "image-sync")];
 
 /// The allowed growth over main's count, in percent.
 pub const ALLOWED_PERCENT: f64 = 5.0;
@@ -359,7 +359,7 @@ mod tests {
     /// measured run never imports without one because a background save is still running.
     #[test]
     fn startup_runs_save_images_in_process() {
-        assert!(STARTUP_ENV.contains(&("SLEAN_IMAGE_SYNC", "1")));
+        assert!(STARTUP_ENV.contains(&("SLEAN_DEBUG", "image-sync")));
     }
 
     /// spec 004 FR2: the landing gate fails when `lean` on an empty file retires more than 5%
