@@ -3,42 +3,133 @@
 //! ignored) and `Expr.equal` (compared), with a cache of pairs of shared subterms.
 
 use crate::abi::add_heartbeats;
-use crate::fx::FxHashSet;
 use crate::level::level_eq;
 use crate::obj::*;
 use lean_obj::{LString, Value};
 use std::cell::RefCell;
 
-thread_local! {
-    /// The emptied pair caches of finished comparisons, reused by the next ones (a stack, as
-    /// replace.rs pools its caches): a fresh set per comparison that compares shared subterms
-    /// grew from empty and was freed (about 2% of big_omega's instructions in hashbrown's insert
-    /// and rehash). The caching decisions are unchanged; only the set's memory is reused.
-    static EQ_CACHES: RefCell<Vec<FxHashSet<(usize, usize)>>> = const { RefCell::new(Vec::new()) };
+/// C++ `expr_eq_fn`'s `cache`: the pairs of shared subterms a comparison has met (a pair met again
+/// is equal or being compared, so it is not compared again). Open addressing with linear probing
+/// over a power-of-two table, emptied by starting a new generation (each slot records the
+/// generation that filled it): a pooled table keeps its capacity at no cost, so a comparison of
+/// large terms does not regrow its set from empty (grind_cases_next spent 32% of its cycles in
+/// hashbrown's insert and rehash for these pairs). The caching decisions are unchanged.
+struct PairCache {
+    slots: Vec<PairSlot>,
+    /// `64 - log2(slots.len())`: a pair's hash keeps its top bits.
+    shift: u32,
+    generation: u32,
+    len: usize,
 }
 
-/// A cache above this capacity is freed instead of pooled (replace.rs's bound: `clear` costs the
-/// capacity).
-const POOLED_CACHE_CAPACITY: usize = 448;
+#[derive(Clone, Copy, Default)]
+struct PairSlot {
+    a: usize,
+    b: usize,
+    generation: u32,
+}
+
+impl PairCache {
+    const MIN_SLOTS: usize = 64;
+
+    fn new() -> Self {
+        PairCache {
+            slots: vec![PairSlot::default(); Self::MIN_SLOTS],
+            shift: 64 - Self::MIN_SLOTS.trailing_zeros(),
+            generation: 1,
+            len: 0,
+        }
+    }
+
+    #[inline]
+    fn index(&self, a: usize, b: usize) -> usize {
+        // Objects are at least 8-byte aligned; Fibonacci hashing of the mixed addresses.
+        let h = ((a as u64) >> 3) ^ ((b as u64) >> 3).rotate_left(29);
+        (h.wrapping_mul(0x9E37_79B9_7F4A_7C15) >> self.shift) as usize
+    }
+
+    /// Inserts `(a, b)`: whether it was not there yet (hashbrown's `insert`).
+    #[inline]
+    fn insert(&mut self, a: usize, b: usize) -> bool {
+        // At most three quarters full.
+        if 4 * (self.len + 1) > 3 * self.slots.len() {
+            self.grow();
+        }
+        let mask = self.slots.len() - 1;
+        let mut i = self.index(a, b);
+        loop {
+            let s = &mut self.slots[i];
+            if s.generation != self.generation {
+                *s = PairSlot {
+                    a,
+                    b,
+                    generation: self.generation,
+                };
+                self.len += 1;
+                return true;
+            }
+            if s.a == a && s.b == b {
+                return false;
+            }
+            i = (i + 1) & mask;
+        }
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn grow(&mut self) {
+        let n = self.slots.len() * 2;
+        let old = std::mem::replace(&mut self.slots, vec![PairSlot::default(); n]);
+        let live = self.generation;
+        self.shift = 64 - n.trailing_zeros();
+        self.generation = 1;
+        self.len = 0;
+        for s in old {
+            if s.generation == live {
+                self.insert(s.a, s.b);
+            }
+        }
+    }
+
+    /// Empties the table, keeping its capacity.
+    fn clear(&mut self) {
+        self.len = 0;
+        self.generation = self.generation.wrapping_add(1);
+        if self.generation == 0 {
+            // Every 2^32 - 1 generations: no slot may claim the restarted ones.
+            self.slots.fill(PairSlot::default());
+            self.generation = 1;
+        }
+    }
+}
+
+thread_local! {
+    /// The emptied pair caches of finished comparisons, reused by the next ones (a stack, as
+    /// replace.rs pools its caches).
+    static EQ_CACHES: RefCell<Vec<PairCache>> = const { RefCell::new(Vec::new()) };
+}
+
+/// A cache above this many slots (24 bytes each) is freed instead of pooled.
+const POOLED_CACHE_SLOTS: usize = 1 << 16;
 
 /// A pooled pair cache, else a new one. Out of line, as [`return_cache`]: most comparisons never
 /// make a cache, and inlined pool code slowed their common path (big_omega +0.4%).
 #[cold]
 #[inline(never)]
-fn take_cache() -> FxHashSet<(usize, usize)> {
+fn take_cache() -> PairCache {
     EQ_CACHES
         .try_with(|p| p.borrow_mut().pop())
         .ok()
         .flatten()
-        .unwrap_or_default()
+        .unwrap_or_else(PairCache::new)
 }
 
 /// A finished comparison's cache back to the pool, emptied (freed when above
-/// [`POOLED_CACHE_CAPACITY`]).
+/// [`POOLED_CACHE_SLOTS`]).
 #[cold]
 #[inline(never)]
-fn return_cache(mut cache: FxHashSet<(usize, usize)>) {
-    if cache.capacity() <= POOLED_CACHE_CAPACITY {
+fn return_cache(mut cache: PairCache) {
+    if cache.slots.len() <= POOLED_CACHE_SLOTS {
         cache.clear();
         // During thread teardown the pool may be gone: the set is then just freed.
         let _ = EQ_CACHES.try_with(|p| p.borrow_mut().push(cache));
@@ -116,7 +207,7 @@ fn bad_app() -> ! {
 
 /// C++ `expr_eq_fn<CompareBinderInfo>`.
 struct ExprEq<const COMPARE_BINDER_INFO: bool> {
-    cache: Option<FxHashSet<(usize, usize)>>,
+    cache: Option<PairCache>,
     counter: u64,
 }
 
@@ -133,7 +224,7 @@ impl<const COMPARE_BINDER_INFO: bool> ExprEq<COMPARE_BINDER_INFO> {
             return false;
         }
         let cache = self.cache.get_or_insert_with(take_cache);
-        !cache.insert((a.obj().addr(), b.obj().addr()))
+        !cache.insert(a.obj().addr(), b.obj().addr())
     }
 
     /// A child comparison: the pointer test inline, the rest out of line ([`Self::apply_node`]), so
@@ -259,4 +350,39 @@ pub fn expr_eqv(a: &Expr, b: &Expr) -> bool {
 /// `Expr.equal`: also compares binder names and infos.
 pub fn expr_equal(a: &Expr, b: &Expr) -> bool {
     ExprEq::<true>::new().apply(a, b, true)
+}
+
+#[cfg(test)]
+mod pair_cache_tests {
+    use super::PairCache;
+
+    /// spec 027 FR1: equality answers as Lean's only if the pair cache answers as the C++
+    /// `unordered_set` of pairs does (a pair reported as met before is not compared): a pair is
+    /// new once until the cache is cleared, across growth and the generation counter's wrap-around.
+    #[test]
+    fn pair_cache_answers_as_a_set() {
+        let mut c = PairCache::new();
+        let pairs: Vec<(usize, usize)> =
+            (0..10_000usize).map(|i| (i * 8, (i * 7919) * 16)).collect();
+        for &(a, b) in &pairs {
+            assert!(c.insert(a, b));
+        }
+        for &(a, b) in &pairs {
+            assert!(!c.insert(a, b));
+        }
+        assert!(c.insert(8, 8));
+        let slots = c.slots.len();
+        c.clear();
+        assert_eq!(c.slots.len(), slots);
+        for &(a, b) in pairs.iter().take(100) {
+            assert!(c.insert(a, b));
+            assert!(!c.insert(a, b));
+        }
+        c.generation = u32::MAX;
+        c.clear();
+        assert_eq!(c.generation, 1);
+        for &(a, b) in pairs.iter().take(100) {
+            assert!(c.insert(a, b));
+        }
+    }
 }
