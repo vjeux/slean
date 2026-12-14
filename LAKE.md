@@ -28,7 +28,7 @@ and the incremental engine ([INCREMENTAL.md](INCREMENTAL.md)). The contract is
 ## Native paths (spec 031)
 
 slean's `lake` runs these natively and hands everything else to Lake's own implementation
-(`SLEAN_LAKE_NATIVE_LOG` names each run `native:` or `delegated (reason):`):
+(`SLEAN_LOG=lake-native` names each run `native:` or `delegated (reason):`):
 - The CLI front (`Lake.CLI.Main`): leading options before and after the command, then every
   option among the arguments for the commands that process them all, `-x=arg`, `"-x arg"`,
   `--long=arg`.
