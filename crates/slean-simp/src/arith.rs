@@ -72,10 +72,6 @@ slean_core::static_name! {
     N_NL_MULL = "Nat.Internal.Linear.Expr.mulL";
     N_NL_MULR = "Nat.Internal.Linear.Expr.mulR";
     N_NL_CNSTR_MK = "Nat.Internal.Linear.ExprCnstr.mk";
-    N_NL_EQ_FALSE_OF_IS_UNSAT = "Nat.Internal.Linear.ExprCnstr.eq_false_of_isUnsat";
-    N_NL_EQ_TRUE_OF_IS_VALID = "Nat.Internal.Linear.ExprCnstr.eq_true_of_isValid";
-    N_NL_CNSTR_EQ_OF_TO_NORM_POLY_EQ = "Nat.Internal.Linear.ExprCnstr.eq_of_toNormPoly_eq";
-    N_NL_EXPR_EQ_OF_TO_NORM_POLY_EQ = "Nat.Internal.Linear.Expr.eq_of_toNormPoly_eq";
     N_NAT_NOT_LE_EQ = "Nat.not_le_eq";
     N_NAT_NOT_GE_EQ = "Nat.not_ge_eq";
     N_NAT_NOT_LT_EQ = "Nat.not_lt_eq";
@@ -90,26 +86,62 @@ slean_core::static_name! {
     N_IL_MULR = "Int.Internal.Linear.Expr.mulR";
     N_IP_NUM = "Int.Internal.Linear.Poly.num";
     N_IP_ADD = "Int.Internal.Linear.Poly.add";
-    N_IL_EQ_EQ_FALSE = "Int.Internal.Linear.eq_eq_false";
-    N_IL_EQ_EQ_TRUE = "Int.Internal.Linear.eq_eq_true";
-    N_IL_NORM_EQ_VAR = "Int.Internal.Linear.norm_eq_var";
-    N_IL_NORM_EQ_VAR_CONST = "Int.Internal.Linear.norm_eq_var_const";
-    N_IL_NORM_EQ = "Int.Internal.Linear.norm_eq";
-    N_IL_NORM_EQ_COEFF = "Int.Internal.Linear.norm_eq_coeff";
-    N_IL_EQ_EQ_FALSE_OF_DIV_COEFF = "Int.Internal.Linear.eq_eq_false_of_divCoeff";
-    N_IL_LE_EQ_FALSE = "Int.Internal.Linear.le_eq_false";
-    N_IL_LE_EQ_TRUE = "Int.Internal.Linear.le_eq_true";
-    N_IL_NORM_LE = "Int.Internal.Linear.norm_le";
-    N_IL_NORM_LE_COEFF_TIGHT = "Int.Internal.Linear.norm_le_coeff_tight";
-    N_IL_NORM_LE_COEFF = "Int.Internal.Linear.norm_le_coeff";
-    N_IL_NORM_DVD = "Int.Internal.Linear.norm_dvd";
-    N_IL_NORM_DVD_GCD = "Int.Internal.Linear.norm_dvd_gcd";
-    N_IL_DVD_EQ_FALSE = "Int.Internal.Linear.dvd_eq_false";
-    N_IL_EXPR_EQ_OF_NORM_EQ = "Int.Internal.Linear.Expr.eq_of_norm_eq";
     N_INT_NOT_LE_EQ = "Int.not_le_eq";
     N_INT_NOT_GE_EQ = "Int.not_ge_eq";
     N_INT_NOT_LT_EQ = "Int.not_lt_eq";
     N_INT_NOT_GT_EQ = "Int.not_gt_eq";
+}
+
+// The certificate lemmas: v4.37's simprocs prove with their kernel-reduction variants (`_k`,
+// Lean/Meta/Tactic/Simp/Arith/{Nat,Int}/Simp.lean), which keep the kernel from unfolding `Nat.ble`
+// on large literals (tests/elab/grind_kernel_expensive_atoms).
+slean_version::if_lt_4_37! {
+    slean_core::static_name! {
+        N_NL_EQ_FALSE_OF_IS_UNSAT = "Nat.Internal.Linear.ExprCnstr.eq_false_of_isUnsat";
+        N_NL_EQ_TRUE_OF_IS_VALID = "Nat.Internal.Linear.ExprCnstr.eq_true_of_isValid";
+        N_NL_CNSTR_EQ_OF_TO_NORM_POLY_EQ = "Nat.Internal.Linear.ExprCnstr.eq_of_toNormPoly_eq";
+        N_NL_EXPR_EQ_OF_TO_NORM_POLY_EQ = "Nat.Internal.Linear.Expr.eq_of_toNormPoly_eq";
+        N_IL_EQ_EQ_FALSE = "Int.Internal.Linear.eq_eq_false";
+        N_IL_EQ_EQ_TRUE = "Int.Internal.Linear.eq_eq_true";
+        N_IL_NORM_EQ_VAR = "Int.Internal.Linear.norm_eq_var";
+        N_IL_NORM_EQ_VAR_CONST = "Int.Internal.Linear.norm_eq_var_const";
+        N_IL_NORM_EQ = "Int.Internal.Linear.norm_eq";
+        N_IL_NORM_EQ_COEFF = "Int.Internal.Linear.norm_eq_coeff";
+        N_IL_EQ_EQ_FALSE_OF_DIV_COEFF = "Int.Internal.Linear.eq_eq_false_of_divCoeff";
+        N_IL_LE_EQ_FALSE = "Int.Internal.Linear.le_eq_false";
+        N_IL_LE_EQ_TRUE = "Int.Internal.Linear.le_eq_true";
+        N_IL_NORM_LE = "Int.Internal.Linear.norm_le";
+        N_IL_NORM_LE_COEFF_TIGHT = "Int.Internal.Linear.norm_le_coeff_tight";
+        N_IL_NORM_LE_COEFF = "Int.Internal.Linear.norm_le_coeff";
+        N_IL_NORM_DVD = "Int.Internal.Linear.norm_dvd";
+        N_IL_NORM_DVD_GCD = "Int.Internal.Linear.norm_dvd_gcd";
+        N_IL_DVD_EQ_FALSE = "Int.Internal.Linear.dvd_eq_false";
+        N_IL_EXPR_EQ_OF_NORM_EQ = "Int.Internal.Linear.Expr.eq_of_norm_eq";
+    }
+}
+slean_version::if_ge_4_37! {
+    slean_core::static_name! {
+        N_NL_EQ_FALSE_OF_IS_UNSAT = "Nat.Internal.Linear.ExprCnstr.eq_false_of_isUnsat_k";
+        N_NL_EQ_TRUE_OF_IS_VALID = "Nat.Internal.Linear.ExprCnstr.eq_true_of_isValid_k";
+        N_NL_CNSTR_EQ_OF_TO_NORM_POLY_EQ = "Nat.Internal.Linear.ExprCnstr.eq_of_toNormPoly_eq_k";
+        N_NL_EXPR_EQ_OF_TO_NORM_POLY_EQ = "Nat.Internal.Linear.Expr.eq_of_toNormPoly_eq_k";
+        N_IL_EQ_EQ_FALSE = "Int.Internal.Linear.eq_eq_false_k";
+        N_IL_EQ_EQ_TRUE = "Int.Internal.Linear.eq_eq_true_k";
+        N_IL_NORM_EQ_VAR = "Int.Internal.Linear.norm_eq_var_k";
+        N_IL_NORM_EQ_VAR_CONST = "Int.Internal.Linear.norm_eq_var_const_k";
+        N_IL_NORM_EQ = "Int.Internal.Linear.norm_eq_k";
+        N_IL_NORM_EQ_COEFF = "Int.Internal.Linear.norm_eq_coeff_k";
+        N_IL_EQ_EQ_FALSE_OF_DIV_COEFF = "Int.Internal.Linear.eq_eq_false_of_divCoeff_k";
+        N_IL_LE_EQ_FALSE = "Int.Internal.Linear.le_eq_false_k";
+        N_IL_LE_EQ_TRUE = "Int.Internal.Linear.le_eq_true_k";
+        N_IL_NORM_LE = "Int.Internal.Linear.norm_le_k";
+        N_IL_NORM_LE_COEFF_TIGHT = "Int.Internal.Linear.norm_le_coeff_tight_k";
+        N_IL_NORM_LE_COEFF = "Int.Internal.Linear.norm_le_coeff_k";
+        N_IL_NORM_DVD = "Int.Internal.Linear.norm_dvd_k";
+        N_IL_NORM_DVD_GCD = "Int.Internal.Linear.norm_dvd_gcd_k";
+        N_IL_DVD_EQ_FALSE = "Int.Internal.Linear.dvd_eq_false_k";
+        N_IL_EXPR_EQ_OF_NORM_EQ = "Int.Internal.Linear.Expr.eq_of_norm_eq_k";
+    }
 }
 
 fn konst(n: &Name) -> Expr {
@@ -525,6 +557,11 @@ pub mod nat {
             return Ok(mk(false, l, r));
         }
         if let Some(a) = app_args_m(m, e, N_LE.get(), 4) {
+            // v4.37: `let_expr Nat ← α | failure` first.
+            if slean_version::if_else_ge_4_37!({ app_args_m(m, &a[0], N_NAT.get(), 0).is_none() } else { false })
+            {
+                return Ok(None);
+            }
             if !lc::meta::nat_inst_testers::def_eq_is_inst_le_nat(m, a[1].clone())? {
                 return Ok(None);
             }
@@ -533,6 +570,11 @@ pub mod nat {
             return Ok(mk(false, l, r));
         }
         if let Some(a) = app_args_m(m, e, N_LT.get(), 4) {
+            // v4.37: `let_expr Nat ← α | failure` first.
+            if slean_version::if_else_ge_4_37!({ app_args_m(m, &a[0], N_NAT.get(), 0).is_none() } else { false })
+            {
+                return Ok(None);
+            }
             if !lc::meta::nat_inst_testers::def_eq_is_inst_lt_nat(m, a[1].clone())? {
                 return Ok(None);
             }
@@ -541,6 +583,11 @@ pub mod nat {
             return Ok(mk(false, l, r));
         }
         if let Some(a) = app_args_m(m, e, N_GE.get(), 4) {
+            // v4.37: `let_expr Nat ← α | failure` first.
+            if slean_version::if_else_ge_4_37!({ app_args_m(m, &a[0], N_NAT.get(), 0).is_none() } else { false })
+            {
+                return Ok(None);
+            }
             if !lc::meta::nat_inst_testers::def_eq_is_inst_le_nat(m, a[1].clone())? {
                 return Ok(None);
             }
@@ -549,6 +596,11 @@ pub mod nat {
             return Ok(mk(false, l, r));
         }
         if let Some(a) = app_args_m(m, e, N_GT.get(), 4) {
+            // v4.37: `let_expr Nat ← α | failure` first.
+            if slean_version::if_else_ge_4_37!({ app_args_m(m, &a[0], N_NAT.get(), 0).is_none() } else { false })
+            {
+                return Ok(None);
+            }
             if !lc::meta::nat_inst_testers::def_eq_is_inst_lt_nat(m, a[1].clone())? {
                 return Ok(None);
             }
@@ -948,6 +1000,13 @@ pub mod int {
         }
         if let Some(a) = app_args_m(m, e, N_NEG.get(), 3) {
             if t::def_eq_is_inst_neg_int(m, a[1].clone())? {
+                // v4.37 reifies a negative numeral `-n` as `.num (-n)`, as `Poly.toExpr` writes it,
+                // so the normal-form comparisons see an unchanged term as unchanged.
+                if slean_version::if_else_ge_4_37!({ true } else { false }) {
+                    if let Some(n) = slean_meta::lit_values::get_int_value_q(m, e)? {
+                        return Ok(IExpr::num(n));
+                    }
+                }
                 return Ok(IExpr::neg(to_linear_expr_m(m, st, &a[2])?));
             }
             return as_var(m, st, e);
@@ -1035,6 +1094,11 @@ pub mod int {
             return Ok(Some((a, b)));
         }
         if let Some(x) = app_args_m(m, e, N_LE.get(), 4) {
+            // v4.37: `let_expr Int ← α | failure` first.
+            if slean_version::if_else_ge_4_37!({ app_args_m(m, &x[0], N_INT.get(), 0).is_none() } else { false })
+            {
+                return Ok(None);
+            }
             if !t::def_eq_is_inst_le_int(m, x[1].clone())? {
                 return Ok(None);
             }
@@ -1043,6 +1107,11 @@ pub mod int {
             return Ok(Some((a, b)));
         }
         if let Some(x) = app_args_m(m, e, N_LT.get(), 4) {
+            // v4.37: `let_expr Int ← α | failure` first.
+            if slean_version::if_else_ge_4_37!({ app_args_m(m, &x[0], N_INT.get(), 0).is_none() } else { false })
+            {
+                return Ok(None);
+            }
             if !t::def_eq_is_inst_lt_int(m, x[1].clone())? {
                 return Ok(None);
             }
@@ -1051,6 +1120,11 @@ pub mod int {
             return Ok(Some((a, b)));
         }
         if let Some(x) = app_args_m(m, e, N_GE.get(), 4) {
+            // v4.37: `let_expr Int ← α | failure` first.
+            if slean_version::if_else_ge_4_37!({ app_args_m(m, &x[0], N_INT.get(), 0).is_none() } else { false })
+            {
+                return Ok(None);
+            }
             if !t::def_eq_is_inst_le_int(m, x[1].clone())? {
                 return Ok(None);
             }
@@ -1059,6 +1133,11 @@ pub mod int {
             return Ok(Some((a, b)));
         }
         if let Some(x) = app_args_m(m, e, N_GT.get(), 4) {
+            // v4.37: `let_expr Int ← α | failure` first.
+            if slean_version::if_else_ge_4_37!({ app_args_m(m, &x[0], N_INT.get(), 0).is_none() } else { false })
+            {
+                return Ok(None);
+            }
             if !t::def_eq_is_inst_lt_int(m, x[1].clone())? {
                 return Ok(None);
             }
@@ -1074,6 +1153,11 @@ pub mod int {
         let Some(x) = app_args_m(m, e, N_DVD.get(), 4) else {
             return Ok(None);
         };
+        // v4.37: `let_expr Int ← α | failure` first.
+        if slean_version::if_else_ge_4_37!({ app_args_m(m, &x[0], N_INT.get(), 0).is_none() } else { false })
+        {
+            return Ok(None);
+        }
         if !lc::meta::int_inst_testers::def_eq_is_inst_dvd_int(m, x[1].clone())? {
             return Ok(None);
         }
@@ -1335,7 +1419,10 @@ pub mod int {
             );
             return Ok(mk(r, h, &e));
         }
-        if expr_beq(&poly_to_expr(&p), &a) && is_num(&b, 0) {
+        // The equation already of the form `p = 0`: checked first up to v4.36, after the `x = y` and
+        // `x = k` cases (which also apply to it) in v4.37.
+        let already_normal = |p: &IPoly| expr_beq(&poly_to_expr(p), &a) && is_num(&b, 0);
+        if slean_version::if_else_ge_4_37!({ false } else { already_normal(&p) }) {
             return Ok(None);
         }
         // `.add 1 x (.add (-1) y (.num 0))` and `.add 1 x (.num k)`.
@@ -1388,6 +1475,9 @@ pub mod int {
                     _ => {}
                 }
             }
+        }
+        if slean_version::if_else_ge_4_37!({ already_normal(&p) } else { false }) {
+            return Ok(None);
         }
         let k = gcd_coeffs_prime(&p);
         if k == Nat::small(1) {

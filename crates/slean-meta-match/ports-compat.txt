@@ -20,7 +20,6 @@
 >=4.37 _private.Lean.Meta.Match.SimpH.0.Lean.Meta.Match.SimpH.processNextEq = pending
 >=4.37 _private.Lean.Meta.Match.SimpH.0.Lean.Meta.Match.SimpH.substRHS = pending
 >=4.37 _private.Lean.Meta.Match.SimpH.0.Lean.Meta.Match.SimpH.trySubstVarsAndContradiction = pending
->=4.37 _private.Lean.Meta.Match.SolveOverlap.0.Lean.Meta.Match.injectionAny = pending
 # ---- end of port-drift 4.37 ----
 # ---- elaborator core: v4.37 holds port-drift does not see (spec 036 FR2) ----
 # v4.37's `registerReservedNamePredicate` takes an `isCandidate` filter first: these initFns (held in port-drift's block) pass one, and their `_lam_0` is now that filter (`String → Bool`), so the v4.36 predicate ports are held too and the compiled originals register Lean's own predicates.
@@ -29,3 +28,5 @@
 # ---- elaborator core: redone for v4.37 (spec 036 FR2) ----
 # withCleanLCtxFor keeps the local instances with `eraseAll (!s.contains ·)` instead of a filter on `s.contains`: the same.
 >=4.37 Lean.Meta.Match.withCleanLCtxFor = match_::match_::exports::with_clean_lctx_for
+# injectionAny closes the goal on distinct float literals (`MVarId.closeIfDistinctFloatLits`, v4.37's compiled function).
+>=4.37 _private.Lean.Meta.Match.SolveOverlap.0.Lean.Meta.Match.injectionAny = match_::solve_overlap::exports::injection_any_e
