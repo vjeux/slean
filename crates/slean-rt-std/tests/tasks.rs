@@ -291,3 +291,34 @@ fn dedicated_task_memory() {
          {malloc_grown} bytes"
     );
 }
+
+/// The idle hook's calls (by `idle_hooks_run_when_workers_go_idle`).
+static IDLE_CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+fn count_idle() {
+    IDLE_CALLS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+}
+
+/// spec 010 FR24: a function registered with `on_worker_idle` (twice here: a registered function is
+/// not added again) runs on each `collect_all` and on a task manager worker that goes idle.
+#[test]
+fn idle_hooks_run_when_workers_go_idle() {
+    use std::sync::atomic::Ordering::SeqCst;
+    task_manager();
+    slean_rt::task::on_worker_idle(count_idle);
+    slean_rt::task::on_worker_idle(count_idle);
+    let before = IDLE_CALLS.load(SeqCst);
+    slean_rt::task::collect_all();
+    assert!(IDLE_CALLS.load(SeqCst) > before);
+    // a worker that ran a task goes idle and runs the hook
+    let before = IDLE_CALLS.load(SeqCst);
+    run_task(seven, 0);
+    let start = Instant::now();
+    while IDLE_CALLS.load(SeqCst) == before {
+        assert!(
+            start.elapsed() < Duration::from_secs(20),
+            "no worker ran the idle hook"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}

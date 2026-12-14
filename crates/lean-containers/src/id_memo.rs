@@ -77,6 +77,7 @@ pub fn id_memoized_read<V: 'static, R>(
     read: impl Fn(&V) -> R,
 ) -> R {
     let slot = (key.addr() >> 4).wrapping_mul(0x9E37_79B9_7F4A_7C15) % ID_MEMO_SLOTS;
+    let memo_key = memo;
     let hit = memo
         .try_with(|memo| {
             let mut memo = memo.try_borrow_mut().ok()?;
@@ -122,6 +123,7 @@ pub fn id_memoized_read<V: 'static, R>(
                 way.generation += 1;
             }
             None => {
+                note_filled(memo_key);
                 let mut entries = Vec::with_capacity(ID_MEMO_SLOTS);
                 entries.resize_with(ID_MEMO_SLOTS, || None);
                 memo.ways[w] = Some(IdMemoWay {
@@ -140,4 +142,75 @@ pub fn id_memoized_read<V: 'static, R>(
         drop((released, old));
     });
     r
+}
+
+thread_local! {
+    /// The memos this thread has filled since it last released them, by address, with how to
+    /// release each (spec 010 FR24).
+    static FILLED: RefCell<Vec<(usize, Box<dyn Fn()>)>> = const { RefCell::new(Vec::new()) };
+    /// Whether this thread registered [`release_thread_memos`] to run when it ends its Lean code.
+    static AT_THREAD_END: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Records that this thread filled `memo` (its first way), so that [`release_thread_memos`]
+/// releases it. The release runs when a task manager worker goes idle (registered once per process)
+/// and when a thread ends its Lean code (registered once per thread).
+fn note_filled<V: 'static>(memo: &'static LocalKey<RefCell<IdMemo<V>>>) {
+    static IDLE: std::sync::Once = std::sync::Once::new();
+    IDLE.call_once(|| slean_rt::task::on_worker_idle(release_thread_memos));
+    let addr = std::ptr::from_ref(memo) as usize;
+    let _ = FILLED.try_with(|f| {
+        let Ok(mut f) = f.try_borrow_mut() else {
+            return;
+        };
+        if f.iter().any(|(a, _)| *a == addr) {
+            return;
+        }
+        if !AT_THREAD_END.replace(true) {
+            slean_rt::init::register_thread_finalizer(release_at_thread_end, std::ptr::null_mut());
+        }
+        f.push((addr, Box::new(move || release_memo(memo))));
+    });
+}
+
+extern "C" fn release_at_thread_end(_: *mut core::ffi::c_void) {
+    release_thread_memos();
+}
+
+/// Releases what `memo` holds on this thread: its ways' maps and entries (forgotten instead if
+/// regions were unmapped since they were filled, spec 003 FR17).
+fn release_memo<V: 'static>(memo: &'static LocalKey<RefCell<IdMemo<V>>>) {
+    let ways = memo
+        .try_with(|m| {
+            m.try_borrow_mut()
+                .ok()
+                .map(|mut m| std::mem::take(&mut m.ways))
+        })
+        .ok()
+        .flatten();
+    let now = crate::regions::generation();
+    for way in ways.into_iter().flatten().flatten() {
+        if way.regions == now {
+            drop(way);
+        } else {
+            std::mem::forget(way);
+        }
+    }
+}
+
+/// spec 010 FR24: releases every memo this thread filled. A memo keeps up to two map versions and
+/// their entries alive: in a long-lived process an idle thread kept the environments it last looked
+/// constants up in (the language server's file workers held the version an edit had replaced).
+/// Run by the runtime when a task manager worker goes idle and when a thread ends its Lean code.
+pub fn release_thread_memos() {
+    let filled = FILLED
+        .try_with(|f| {
+            f.try_borrow_mut()
+                .map(|mut f| std::mem::take(&mut *f))
+                .unwrap_or_default()
+        })
+        .unwrap_or_default();
+    for (_, release) in &filled {
+        release();
+    }
 }

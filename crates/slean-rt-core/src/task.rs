@@ -127,6 +127,7 @@ static COLLECT_EPOCH: core::sync::atomic::AtomicUsize = core::sync::atomic::Atom
 /// once per call here rather than in each worker's collection, which would make every worker walk
 /// every arena under its lock.
 pub fn collect_all() {
+    run_idle_hooks();
     crate::alloc::collect();
     COLLECT_EPOCH.fetch_add(1, Ordering::AcqRel);
     if let Some(m) = tm() {
@@ -325,6 +326,7 @@ impl TaskManager {
                 if epoch != collect_epoch {
                     collect_epoch = epoch;
                     lock.unlock();
+                    run_idle_hooks();
                     let pending = crate::alloc::collect();
                     lock.lock();
                     collect_in = pending.then_some(purge_after);
@@ -338,6 +340,7 @@ impl TaskManager {
                     if let Some(after) = collect_in {
                         if lock.wait_timeout(&self.queue_cv, after) && self.st().queues_size == 0 {
                             lock.unlock();
+                            run_idle_hooks();
                             let pending = crate::alloc::collect();
                             lock.lock();
                             collect_in = pending.then_some(purge_after);
@@ -1239,5 +1242,29 @@ pub unsafe extern "C-unwind" fn lean_io_wait_any(task_list: b_lean_obj_arg) -> l
         let v = lean_task_get(t);
         lean_inc(v);
         v
+    }
+}
+
+/// spec 010 FR24: functions that release what the calling thread keeps for itself (per-thread
+/// memos of lookups in environments, the last realization context): run on a task manager worker
+/// as it goes idle, before it collects its heap, and by `collect_all`. A long-lived process (the
+/// language server's file worker) otherwise kept, in every idle worker, the environment of the
+/// document version that worker last elaborated, after an edit replaced it.
+static IDLE_HOOKS: std::sync::Mutex<Vec<fn()>> = std::sync::Mutex::new(Vec::new());
+
+/// Registers `f` to run on each task manager worker as it goes idle (see [`IDLE_HOOKS`]); a
+/// function registered twice runs once.
+pub fn on_worker_idle(f: fn()) {
+    let mut hooks = IDLE_HOOKS.lock().unwrap_or_else(|e| e.into_inner());
+    if !hooks.iter().any(|g| std::ptr::fn_addr_eq(*g, f)) {
+        hooks.push(f);
+    }
+}
+
+/// Runs the idle hooks on the calling thread.
+pub fn run_idle_hooks() {
+    let hooks: Vec<fn()> = IDLE_HOOKS.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    for f in hooks {
+        f();
     }
 }

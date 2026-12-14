@@ -1,6 +1,6 @@
 //! Tests of the identity memo (`lean_containers::id_memo`) on slean-rt alone.
 
-use lean_containers::id_memo::{IdMemo, id_memoized, id_memoized_read};
+use lean_containers::id_memo::{IdMemo, id_memoized, id_memoized_read, release_thread_memos};
 use lean_obj::Obj;
 use std::cell::RefCell;
 
@@ -73,4 +73,23 @@ fn a_new_map_version_never_hits_an_older_versions_entries() {
     // `a` is gone: it misses, and replaces `c` (now the least recent).
     assert_eq!(run(&a, &k2, 6), Some(6));
     assert_eq!(run(&b, &k1, 0), Some(3));
+}
+
+thread_local! {
+    static RELEASED: RefCell<IdMemo<Obj>> = const { RefCell::new(IdMemo::new()) };
+}
+
+/// spec 010 FR24: `release_thread_memos` (run when a task manager worker goes idle and when a
+/// thread ends its Lean code) lets go of what this thread's memos hold: the map version, the key
+/// and the value. A later lookup fills the memo again, and a release lets go again.
+#[test]
+fn released_memos_hold_nothing() {
+    let heap = |n: usize| Obj::new_ctor(0, [Obj::boxed(n)], 0).finish();
+    let (map, key, value) = (heap(1), heap(2), heap(3));
+    for _ in 0..2 {
+        drop(id_memoized(&RELEASED, &map, &key, || value.clone()));
+        assert!(!map.is_exclusive() && !key.is_exclusive() && !value.is_exclusive());
+        release_thread_memos();
+        assert!(map.is_exclusive() && key.is_exclusive() && value.is_exclusive());
+    }
 }

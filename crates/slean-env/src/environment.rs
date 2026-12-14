@@ -3921,6 +3921,21 @@ thread_local! {
         const { std::cell::RefCell::new(RealizePartsEntry(lean_containers::regions::Kept::empty())) };
 }
 
+/// spec 010 FR24: releases this thread's realization entry (the last realization context it used,
+/// which keeps that context's realized constants alive), as a task manager worker goes idle.
+fn release_thread_realize_parts() {
+    let old = REALIZE_PARTS
+        .try_with(|c| {
+            c.try_borrow_mut()
+                .ok()
+                .map(|mut c| std::mem::take(&mut c.0))
+        })
+        .ok()
+        .flatten();
+    // a `Kept`: released, or forgotten if regions were unmapped since
+    drop(old);
+}
+
 /// Kept past its call: replaced after regions were unmapped, it is forgotten (spec 003 FR17).
 struct RealizePartsEntry(lean_containers::regions::Kept<(Obj, Obj)>);
 
@@ -3959,6 +3974,8 @@ fn realize_parts_of(r: &lean_types::init::system::st::Ref<Obj, Obj>) -> Option<(
     } else {
         return None;
     };
+    static IDLE: std::sync::Once = std::sync::Once::new();
+    IDLE.call_once(|| slean_rt::task::on_worker_idle(release_thread_realize_parts));
     let old = REALIZE_PARTS.with(|c| {
         let mut c = c.try_borrow_mut().ok()?;
         Some(c.0.replace((r.as_obj().clone(), carrier)))
