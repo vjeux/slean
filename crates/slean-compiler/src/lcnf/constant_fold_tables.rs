@@ -94,9 +94,11 @@ slean_version::if_ge_4_36! {
     }
 }
 slean_version::if_lt_4_36! {
-    /// No-op `Folder` (`fun _ => return none`) for v4.36-only folders on <= v4.35 (spec 036 FR4).
+    /// No-op `Folder` (`fun _ => return none`) for v4.36-only folders on <= v4.35 (spec 036 FR4):
+    /// `Folder.first #[]`, a Lean closure, so that an environment holding the folder table can be
+    /// compacted (`--incr-header-save`), which a Rust closure (Rust state) prevents.
     fn noop_folder() -> Closure {
-        Closure::from_monadic_fn::<lean_types::monad::LcnfFolderFamily>(1, |_, _| Ok(Obj::boxed(0)))
+        p_first(LArray::<Obj>::from_vec(Vec::new()).into_obj())
     }
     fn p_mk_unary_usize(_: Obj, _: Obj) -> Closure { noop_folder() }
     fn p_mk_unary_to_usize(_: Obj, _: Obj, _: Obj, _: Obj) -> Closure { noop_folder() }

@@ -1277,7 +1277,7 @@ pub fn rpae_add_imported_lam(s: Obj, _as: &Obj, _ctx: &Obj) -> Obj {
     lean_obj::closure::est_out(Ok(s))
 }
 
-slean_version::if_ge_4_35! {
+slean_version::if_ge_4_34! {
     lean_obj::import! {
         pap fn rpae_add_entry_lam_pap() -> lean_obj::closure::Closure =
             "l_Lean_registerParametricAttributeExt___redArg___lam__0" / 2;
@@ -1293,9 +1293,11 @@ slean_version::if_ge_4_35! {
             "l_Lean_registerParametricAttributeExt___redArg___lam__5___boxed" / 4;
     }
 }
-slean_version::if_lt_4_35! {
-    // spec 036 FR4: `registerParametricAttributeExt` was introduced in v4.35; build its closures
-    // directly in safe Rust on <= v4.34.
+slean_version::if_lt_4_34! {
+    // spec 036 FR4: `registerParametricAttributeExt` (and so the v4.36 ports of its lambdas) is
+    // absent from v4.33; build its closures directly in safe Rust there (an environment holding
+    // them cannot be compacted: they hold Rust state). From v4.34 on, they are partial
+    // applications of the exported lambdas, as Lean's.
     fn rpae_add_entry_lam_pap() -> lean_obj::closure::Closure {
         lean_obj::closure::Closure::from_fn(2, |args| {
             rpae_add_entry_lam(args[0].clone(), args[1].clone())
@@ -1439,7 +1441,7 @@ pub fn rpafe_erase_lam(
     throw_cannot_be_erased(m, &name)
 }
 
-slean_version::if_ge_4_35! {
+slean_version::if_ge_4_34! {
     lean_obj::import! {
         pap fn rpafe_add_lam_pap(after_set: Obj, get_param: Obj, ext: Obj, core: Obj) -> lean_obj::closure::Closure =
             "l_Lean_registerParametricAttributeForExt___redArg___lam__1___boxed" / 10;
@@ -1447,9 +1449,11 @@ slean_version::if_ge_4_35! {
             "l_Lean_registerParametricAttributeForExt___redArg___lam__2___boxed" / 5;
     }
 }
-slean_version::if_lt_4_35! {
-    // spec 036 FR4: `registerParametricAttributeForExt` was introduced in v4.35; build its `CoreM`
-    // closures directly in safe Rust on <= v4.34.
+slean_version::if_lt_4_34! {
+    // spec 036 FR4: `registerParametricAttributeForExt` (and so the v4.36 ports of its lambdas) is
+    // absent from v4.33; build its `CoreM` closures directly in safe Rust there. These closures
+    // hold Rust state, so an environment holding them cannot be compacted (`--incr-header-save`).
+    // From v4.34 on, the closures are partial applications of the exported lambdas, as Lean's.
     fn rpafe_add_lam_pap(
         after_set: Obj,
         get_param: Obj,
