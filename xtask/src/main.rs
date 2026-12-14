@@ -5,9 +5,7 @@ mod batch_check;
 mod bench_summary;
 mod builtin_attrs;
 mod byname;
-mod c_closed;
 mod c_scan;
-mod callgrind;
 mod calls_usage;
 mod cdn;
 mod ci_watch;
@@ -33,7 +31,6 @@ mod grammar_gen_init;
 mod grammar_gen_pp;
 mod images_aot_check;
 mod import_drift;
-mod interfaces;
 mod ir;
 mod kbench;
 mod kimina;
@@ -51,7 +48,6 @@ mod lint_exceptions;
 mod lsp_replay;
 mod merge_lines;
 mod merge_queue;
-mod mojibake;
 mod nightly;
 mod oracle;
 mod originals;
@@ -64,7 +60,6 @@ mod perf_tests;
 mod port_context;
 mod port_drift;
 mod port_reach;
-mod port_skeleton;
 mod porting;
 mod ports_check;
 mod post_merge;
@@ -142,7 +137,6 @@ fn usage() -> String {
         closure_audit::USAGE,
         push_stats::USAGE,
         merge_lines::USAGE,
-        mojibake::USAGE,
         link_check::USAGE,
         originals::USAGE,
         perf_ports::USAGE,
@@ -175,18 +169,15 @@ fn usage() -> String {
         repl_diff::USAGE,
         repl_bench::USAGE,
         downstream::USAGE,
-        interfaces::USAGE,
         abi_gen::USAGE,
         kbench::USAGE,
         kbench::BUILD_USAGE,
-        callgrind::USAGE,
         core_selftest::USAGE,
         core_selftest::ABI_USAGE,
         core_selftest::TACTIC_USAGE,
         core_selftest::ELAB_DECL_USAGE,
         layout_fields::USAGE,
         downstream_summary::USAGE,
-        port_skeleton::USAGE,
         ir::USAGE,
         elab_prof::USAGE,
         tactic_prof::USAGE,
@@ -219,7 +210,6 @@ fn main() {
         Some("export-diff") => export_diff::run_cmd(args),
         Some("port-sigs") => lean_patches::port_sigs(args),
         Some("decl-sigs") => lean_patches::decl_sigs(args),
-        Some("c-closed") => c_closed::run(&args.collect::<Vec<_>>()),
         Some("stdlib") => stdlib::run(args),
         Some("slean") => stdlib::build_slean(args),
         Some("cpp-usage") => stdlib::cpp_usage(args),
@@ -241,7 +231,6 @@ fn main() {
         Some("closure-audit") => closure_audit::run(args),
         Some("push-stats") => push_stats::run(args),
         Some("merge-lines") => merge_lines::run(args),
-        Some("mojibake") => mojibake::run(args),
         Some("push-reserve") => push::reserve_cmd(args),
         Some("submit") => lander::submit(args),
         Some("lander") => lander::lander(args),
@@ -279,7 +268,6 @@ fn main() {
         Some("repl") => repl_diff::run_cmd(args),
         Some("lint-exceptions") => lint_exceptions::run(args),
         Some("downstream-api") => downstream::run(args),
-        Some("interfaces") => interfaces::run(args),
         Some("abi-gen") => abi_gen::run(args),
         Some("unsafe-report") => unsafe_report::run(&args.collect::<Vec<_>>()),
         Some("core-selftest") => core_selftest::run(args),
@@ -288,14 +276,12 @@ fn main() {
         Some("elab-decl-selftest") => core_selftest::run_elab_decl(args),
         Some("layout-fields") => layout_fields::run(args),
         Some("downstream-summary") => downstream_summary::run(args),
-        Some("port-skeleton") => port_skeleton::run(args),
         Some("port-reach") => port_reach::run(&args.collect::<Vec<_>>()),
         Some("record-added") => record_added::run(&args.collect::<Vec<_>>()),
         Some("elab-prof") => elab_prof::run(args),
         Some("tactic-prof") => tactic_prof::run(args),
         Some("kbench") => kbench::run(args),
         Some("kbench-build") => kbench::build(args),
-        Some("callgrind-top") => callgrind::run(args),
         Some("ir-tests") => ir::run(args),
         Some("ir-heartbeats") => ir::heartbeats(args),
         Some("rt-tests") => rt::run(args),
