@@ -170,9 +170,9 @@ fn fill_from(
         }
     });
     let packages = slean_cdn::install::packages(ws)?;
-    // spec 038 FR2: a native build (slean-build's rule, `slean_files::from_env`) gets the object as
-    // a package's `.store.slean`, nothing hydrated; otherwise its files are hydrated.
-    let mode = if super::slean_files::from_env() {
+    // spec 038 FR2: a native build (slean-build's rule, `slean_files::from_env_for`) gets the object
+    // as a package's `.store.slean`, nothing hydrated; otherwise its files are hydrated.
+    let mode = if super::slean_files::from_env_for(&toolchain.sysroot) {
         slean_cdn::install::Mode::Store
     } else {
         slean_cdn::install::Mode::Hydrate

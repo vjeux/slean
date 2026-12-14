@@ -15,25 +15,31 @@ use std::sync::OnceLock;
 /// Whether this process builds natively.
 pub fn enabled() -> bool {
     static E: OnceLock<bool> = OnceLock::new();
-    *E.get_or_init(slean_files::from_env)
+    // With a slean toolchain only: Lean's own `lean` cannot write `.slean` files.
+    *E.get_or_init(|| toolchain_root().is_some_and(|r| slean_files::from_env_for(&r)))
 }
 
 fn path(f: &FilePath) -> PathBuf {
     PathBuf::from(f.to_string().as_str())
 }
 
-/// The toolchain's library directory (where its core store, a delta's base, is): `LEAN_SYSROOT`'s,
-/// else that of the toolchain this binary is in.
+/// The toolchain's root: `LEAN_SYSROOT`, else the toolchain this binary is in.
+fn toolchain_root() -> Option<PathBuf> {
+    match std::env::var_os("LEAN_SYSROOT") {
+        Some(r) => Some(PathBuf::from(r)),
+        None => Some(
+            std::env::current_exe()
+                .ok()?
+                .parent()?
+                .parent()?
+                .to_path_buf(),
+        ),
+    }
+}
+
+/// The toolchain's library directory (where its core store, a delta's base, is).
 fn toolchain_lib_dir() -> Option<PathBuf> {
-    let root = match std::env::var_os("LEAN_SYSROOT") {
-        Some(r) => PathBuf::from(r),
-        None => std::env::current_exe()
-            .ok()?
-            .parent()?
-            .parent()?
-            .to_path_buf(),
-    };
-    Some(root.join("lib").join("lean"))
+    Some(toolchain_root()?.join("lib").join("lean"))
 }
 
 /// The search path's directories, as the workspace's layout gives them: the library directory

@@ -1197,6 +1197,8 @@ impl Plan {
             pkgs.dedup();
             pkgs.len()
         };
+        // spec 038 FR2: native unless `.olean` files are asked for, with a slean toolchain.
+        let native_slean = super::slean_files::from_env_for(&toolchain.sysroot);
         let mut plan = Plan {
             ws,
             toolchain,
@@ -1213,7 +1215,7 @@ impl Plan {
             exes: Vec::new(),
             cos: Vec::new(),
             co_of: Vec::new(),
-            native_slean: super::slean_files::from_env(),
+            native_slean,
         };
         plan.check_supported()?;
         plan.check_acyclic()?;

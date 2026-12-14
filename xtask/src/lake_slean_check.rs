@@ -14,15 +14,18 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
 pub const USAGE: &str = "  lake-slean-check [--slean BIN]
       Checks spec 038 FR2 on a generated workspace (module-system modules with public, meta and
       `import all` imports, a non-module file, `#eval`s of imported definitions, a path
-      dependency): slean's `lake build` with SLEAN_NATIVE_SLEAN=1 must write each module as its
-      own `.slean` and no `.olean`, report what the same build with `.olean` files reports (exit
-      code, messages, built and replayed modules), write the same traces (each module's depHash and
+      dependency): slean's `lake build` (native mode, the default) must write each module as its
+      own `.slean` and no `.olean`, report what the same build with `.olean` files (SLEAN_OLEAN=1)
+      reports (exit code, messages, built and replayed modules), write the same traces (each module's depHash and
       part hashes; its content id beside them), replay everything when nothing changed, and
       rebuild after an edit what the `.olean` build rebuilds (a proof-only edit stops at the public
-      part); with SLEAN_OLEAN=1 as well, `.olean` files; and Lake's own build (a workspace that
+      part); with SLEAN_OLEAN=1 as well, and with `lake build --olean`, `.olean` files; and Lake's own build (a workspace that
       goes to it) must write `.slean` files too, report and trace as with `.olean` files, and find
       them built (a no-op, `--no-build`), and a module's artifact archive (`:ltar`) must hold its
-      `.slean` and restore it. BIN is a slean toolchain's lake (default
+      `.slean` and restore it; traces in Lake's old format (the dependency hash, a number) must be
+      accepted with `--no-build`, and a postponed module's IR (`compiler.postponeCompile`) must be
+      `leanir`'s files beside its `.slean`, from which an importer's `leanir` reads it. BIN is a
+      slean toolchain's lake (default
       target/slean-toolchain/bin/lake).
 ";
 
@@ -36,8 +39,11 @@ fn run_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &str)]) -> Result
     let o = Command::new(exe)
         .args(args)
         .current_dir(dir)
-        // No CDN (spec 037 FR4: on by default): these checks build everything themselves.
+        // No CDN (spec 037 FR4: on by default): these checks build everything themselves; and no
+        // proof-term cache (spec 038 DEC-3), whose hits and misses would make builds compared here
+        // differ (spec 040 FR54's parity defaults).
         .env("SLEAN_CDN", "0")
+        .env("SLEAN_PROOF_CACHE", "0")
         .env_remove("SLEAN_NATIVE_SLEAN")
         .env_remove("SLEAN_OLEAN")
         .env_remove("SLEAN_DAEMON")
@@ -188,11 +194,9 @@ pub fn run(args: &Args) -> Result<(), String> {
     let _ = std::fs::remove_dir_all(&scratch);
     let native_ws = fixture(&scratch.join("native"))?;
     let olean_ws = fixture(&scratch.join("olean"))?;
-    let native_env = [
-        ("SLEAN_NATIVE_SLEAN", "1"),
-        ("LEAN_SYSROOT", sysroot.as_str()),
-    ];
-    let olean_env = [("LEAN_SYSROOT", sysroot.as_str())];
+    // Native mode is the default (spec 038 FR2, DEC-1); the `.olean` build asks for its files.
+    let native_env = [("LEAN_SYSROOT", sysroot.as_str())];
+    let olean_env = [("SLEAN_OLEAN", "1"), ("LEAN_SYSROOT", sysroot.as_str())];
     // The manifests first, the dependency's too (a workspace missing one goes to Lake's own build,
     // which writes `.olean` files).
     let update = |ws: &Path| -> Result<(), String> {
@@ -295,11 +299,26 @@ pub fn run(args: &Args) -> Result<(), String> {
     let (mut cs, mut co) = (Vec::new(), Vec::new());
     files_with(&compat_ws.join(".lake"), "slean", &mut cs);
     files_with(&compat_ws.join(".lake"), "olean", &mut co);
+    // ... and so does `lake build --olean`.
+    let flag_ws = fixture(&scratch.join("flag"))?;
+    update(&flag_ws)?;
+    let f1 = run_in(&flag_ws, &lake, &["build", "--olean"], &native_env)?;
+    let (mut fs, mut fo) = (Vec::new(), Vec::new());
+    files_with(&flag_ws.join(".lake"), "slean", &mut fs);
+    files_with(&flag_ws.join(".lake"), "olean", &mut fo);
     step(
         6,
-        "SLEAN_OLEAN=1: .olean files",
-        c1.code == 0 && cs.is_empty() && co.len() == 4,
-        format!("{}{}\n.slean: {cs:?}\n.olean: {co:?}", c1.out, c1.err),
+        "SLEAN_OLEAN=1, --olean: .olean files",
+        c1.code == 0
+            && cs.is_empty()
+            && co.len() == 4
+            && f1.code == 0
+            && fs.is_empty()
+            && fo.len() == 4,
+        format!(
+            "SLEAN_OLEAN=1:\n{}{}\n.slean: {cs:?}\n.olean: {co:?}\n--olean:\n{}{}\n.slean: {fs:?}\n.olean: {fo:?}",
+            c1.out, c1.err, f1.out, f1.err
+        ),
     );
     // 7. Lake's own build (a workspace whose path dependency has no manifest goes to it), natively.
     let lake_ws = fixture(&scratch.join("lake-native"))?;
@@ -358,6 +377,75 @@ pub fn run(args: &Args) -> Result<(), String> {
             own.is_file(),
             l6.out,
             l6.err
+        ),
+    );
+    // 10. A trace in Lake's old format (the dependency hash alone, a number) is accepted with
+    // `--no-build`: the module's part hashes come from its `.slean` (Lake's tests/lake/tests/trace;
+    // decoding them inside a build job had deadlocked).
+    let traces = {
+        let mut v = Vec::new();
+        files_with(&native_ws.join(".lake/build/lib/lean"), "trace", &mut v);
+        v
+    };
+    let numeric = traces.iter().all(|t| {
+        let Ok(text) = std::fs::read_to_string(t) else {
+            return false;
+        };
+        let hash = text
+            .split("\"depHash\":")
+            .nth(1)
+            .and_then(|r| r.trim_start().strip_prefix('"'))
+            .and_then(|r| r.split('"').next())
+            .and_then(|h| u64::from_str_radix(h, 16).ok());
+        hash.is_some_and(|h| std::fs::write(t, format!("{h}\n")).is_ok())
+    });
+    let t1 = run_in(&native_ws, &lake, &["build", "--no-build"], &native_env)?;
+    step(
+        10,
+        "traces in Lake's old format: --no-build",
+        !traces.is_empty() && numeric && t1.code == 0,
+        format!(
+            "{} traces rewritten: {numeric}\n{}{}",
+            traces.len(),
+            t1.out,
+            t1.err
+        ),
+    );
+    // 11. Postponed code generation (`compiler.postponeCompile`): a module's IR is `leanir`'s files
+    // beside its `.slean`, from which an importer's `leanir` reads it (Lake's
+    // tests/lake/tests/moduleCodegen).
+    let pc_ws = scratch.join("postponed");
+    let write = |rel: &str, text: &str| -> Result<(), String> {
+        let f = pc_ws.join(rel);
+        std::fs::create_dir_all(f.parent().unwrap_or(&pc_ws)).map_err(|e| e.to_string())?;
+        std::fs::write(&f, text).map_err(|e| format!("{}: {e}", f.display()))
+    };
+    write(
+        "lakefile.toml",
+        "name = \"pc\"\n\n[leanOptions]\nexperimental.module = true\ncompiler.postponeCompile = true\n\n[[lean_lib]]\nname = \"Pc\"\n",
+    )?;
+    write(
+        "Pc/A.lean",
+        "module\n\npublic def twice (n : Nat) : Nat := n + n\n",
+    )?;
+    write(
+        "Pc/B.lean",
+        "module\n\nimport Pc.A\n\npublic def viaImport (n : Nat) : Nat := twice n\n",
+    )?;
+    let pu = run_in(&pc_ws, &lake, &["update"], &olean_env)?;
+    let p1 = run_in(&pc_ws, &lake, &["build", "Pc.B:c"], &native_env)?;
+    let lib = pc_ws.join(".lake/build/lib/lean/Pc");
+    let laid_out = lib.join("A.slean").is_file()
+        && !lib.join("A.olean").exists()
+        && lib.join("A.ir.sig").is_file()
+        && lib.join("A.ir").is_file();
+    step(
+        11,
+        "postponed codegen: IR files beside the .slean",
+        pu.code == 0 && p1.code == 0 && laid_out,
+        format!(
+            "update:\n{}{}\nbuild (A.slean, A.ir.sig, A.ir and no A.olean: {laid_out}):\n{}{}",
+            pu.out, pu.err, p1.out, p1.err
         ),
     );
     if failures.is_empty() {

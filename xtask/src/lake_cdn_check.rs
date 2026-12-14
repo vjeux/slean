@@ -15,14 +15,14 @@ pub const USAGE: &str = "  lake-cdn-check [--slean BIN] [--reference LAKE]
       Checks spec 037 FR4 and FR5 in generated workspaces: a git dependency of two modules,
       published to a local mirror (`cdn build`'s object and Lake files, `cdn publish --mirror`),
       and a workspace requiring it, and a second git dependency no object holds, at those
-      revisions, cloned unbuilt (`lake update`). With SLEAN_CDN naming the mirror, slean's
+      revisions, cloned unbuilt (`lake update`). With SLEAN_CDN naming the mirror and SLEAN_OLEAN=1, slean's
       `lake build` must install the published dependency's modules (SLEAN_CDN_LOG) and build only
       the other dependency's and the workspace's own, and Lean's `lake build -v` must then replay
       the published one; a second build must fetch nothing (FR4: no network once built). With
       SLEAN_CDN=0 (fetching is on by default), with SLEAN_CDN naming a missing mirror, and with
       `lake build --no-cdn` and the mirror named (nothing fetched), slean's
       build must be Lean's, exit code, stdout and stderr (the workspace's directory as `<ws>`,
-      durations and job numbers aside, lines in any order) (FR5). With SLEAN_NATIVE_SLEAN=1 as well
+      durations and job numbers aside, lines in any order) (FR5). In native mode, the default
       (spec 038 FR2), the object must be installed as the dependency's `.store.slean`, nothing
       hydrated, only the other dependency and the workspace built, and a second build must fetch
       and build nothing. BIN is a slean toolchain's lake (default
@@ -40,6 +40,9 @@ fn run_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &str)]) -> Result
         .args(args)
         .current_dir(dir)
         .env_remove("SLEAN_CDN")
+        // No proof-term cache (spec 038 DEC-3), whose hits and misses would make the builds compared
+        // here differ (spec 040 FR54's parity defaults).
+        .env("SLEAN_PROOF_CACHE", "0")
         .env_remove("SLEAN_CDN_LOG")
         .env_remove("SLEAN_DAEMON")
         .env_remove("SLEAN_LAKE_NATIVE")
@@ -243,10 +246,12 @@ pub fn run(args: &Args) -> Result<(), String> {
     let ws = copy("cdn")?;
     let log = scratch.join("cdn.log");
     let log_s = log.display().to_string();
+    // `.olean` files (SLEAN_OLEAN=1): the install hydrates them, which Lean's Lake then replays.
     let env = [
         ("SLEAN_CDN", channel.as_str()),
         ("SLEAN_CDN_LOG", log_s.as_str()),
         ("XDG_CACHE_HOME", cache_s.as_str()),
+        ("SLEAN_OLEAN", "1"),
     ];
     let first = run_in(&ws, &lake, &["build"], &env)?;
     let installed = std::fs::read_to_string(&log).unwrap_or_default();
@@ -397,7 +402,6 @@ pub fn run(args: &Args) -> Result<(), String> {
         ("SLEAN_CDN", channel.as_str()),
         ("SLEAN_CDN_LOG", native_log_s.as_str()),
         ("XDG_CACHE_HOME", cache_s.as_str()),
-        ("SLEAN_NATIVE_SLEAN", "1"),
         ("LEAN_SYSROOT", sysroot_s.as_str()),
     ];
     let n1 = run_in(&native_ws, &lake, &["build"], &native_env)?;

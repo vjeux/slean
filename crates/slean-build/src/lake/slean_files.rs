@@ -10,10 +10,16 @@ pub use slean_db::native::Held;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-/// Whether a build keeps modules as `.slean` files: `SLEAN_NATIVE_SLEAN` (its value, if set) is
-/// `1`, and `.olean` files are not asked for (`SLEAN_OLEAN=1`, `--olean`).
+/// Whether a build keeps modules as `.slean` files (spec 038 FR2, DEC-1: the default): unless
+/// `.olean` files are asked for (`SLEAN_OLEAN=1`, `--olean`) or `SLEAN_NATIVE_SLEAN` (its value, if
+/// set) is `0`, `off` or `false`.
 pub fn wanted(value: Option<&str>, olean_only: bool) -> bool {
-    value == Some("1") && !olean_only
+    let off = value.is_some_and(|v| {
+        ["0", "off", "false"]
+            .iter()
+            .any(|o| v.trim().eq_ignore_ascii_case(o))
+    });
+    !off && !olean_only
 }
 
 /// [`wanted`] for this process's environment.
@@ -22,6 +28,35 @@ pub fn from_env() -> bool {
         std::env::var("SLEAN_NATIVE_SLEAN").ok().as_deref(),
         slean_db::native::olean_only(),
     )
+}
+
+/// Whether the toolchain at `sysroot` writes `.slean` files: a slean toolchain, which `cargo xtask
+/// slean` and releases mark with `slean-build.json`, or one whose `lean` is this slean's own (the
+/// file beside this binary: the oracle's composed toolchains). Lean's own `lean` would be asked for
+/// an output it cannot write, as with `LEAN_SYSROOT` naming Lean's toolchain.
+pub fn writes_slean(sysroot: &Path) -> bool {
+    if sysroot.join("slean-build.json").is_file() {
+        return true;
+    }
+    let own = std::env::current_exe()
+        .ok()
+        .and_then(|e| Some(e.parent()?.join("lean")));
+    own.is_some_and(|own| same_file(&own, &sysroot.join("bin").join("lean")))
+}
+
+/// Whether two paths name the same file (its device and inode, links followed).
+fn same_file(a: &Path, b: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    match (std::fs::metadata(a), std::fs::metadata(b)) {
+        (Ok(a), Ok(b)) => a.dev() == b.dev() && a.ino() == b.ino(),
+        _ => false,
+    }
+}
+
+/// Whether a build with the toolchain at `sysroot` keeps modules as `.slean` files: [`from_env`],
+/// with a toolchain that [`writes_slean`].
+pub fn from_env_for(sysroot: &Path) -> bool {
+    from_env() && writes_slean(sysroot)
 }
 
 /// A content id in lowercase hexadecimal.
@@ -50,7 +85,9 @@ pub fn module_id(held: &Held, name: &str, dirs: &[PathBuf]) -> Result<[u8; 16], 
 
 /// The hashes of the parts (by suffix: `.olean`, `.olean.server`, `.olean.private`, `.ir.sig`,
 /// `.ir`) of the module `name` held at `held` with content id `id`: from its trace file unless
-/// `rehash` or the trace does not record them for `id`, else hashed from the parts' bytes.
+/// `rehash` or the trace does not record them for `id`; else from the store's table of them
+/// (Lake's hashes of the parts' bytes, recorded when the store was written: what a rehash
+/// computes); else, for a store written before the table, hashed from the decoded parts.
 pub fn part_hashes(
     held: &Held,
     name: &str,
@@ -62,9 +99,23 @@ pub fn part_hashes(
     if !rehash && let Some(p) = recorded_part_hashes(trace_file, id) {
         return Ok(p);
     }
+    if let Some(t) = slean_db::native::part_hashes(held, name) {
+        return Ok(t
+            .into_iter()
+            .map(|(s, h)| (s.to_string(), Hash(h)))
+            .collect());
+    }
+    // Decoding runs on a thread of its own: the build's jobs run on rayon's threads, and a
+    // decoder waiting on its own pool from one of them may run another build job meanwhile,
+    // one that waits for this one (a deadlock: Lake's tests/lake/tests/trace, a numeric trace).
     let search = || dirs.to_vec();
-    Ok(slean_db::native::module_files(held, name, &search)
-        .map_err(|e| format!("{}: {e}", held.path().display()))?
+    let files = std::thread::scope(|s| {
+        s.spawn(|| slean_db::native::module_files(held, name, &search))
+            .join()
+            .map_err(|_| "decoding panicked".to_string())
+    })?
+    .map_err(|e| format!("{}: {e}", held.path().display()))?;
+    Ok(files
         .iter()
         .map(|(s, b)| (s.to_string(), Hash::of_bytes(b)))
         .collect())
@@ -102,14 +153,32 @@ pub fn recorded_part_hashes(trace_file: &Path, id: &[u8; 16]) -> Option<HashMap<
 mod tests {
     use super::*;
 
-    /// spec 038 FR2: native mode is `SLEAN_NATIVE_SLEAN=1` (opt-in for now), never with
-    /// `SLEAN_OLEAN=1`.
+    /// spec 038 FR2: native mode is the default (DEC-1), `SLEAN_NATIVE_SLEAN=0`, `off` or `false` turns
+    /// it off, and `SLEAN_OLEAN=1` always does.
+    /// spec 038 FR2: native mode needs a slean toolchain (`slean-build.json`, or this slean's own
+    /// `lean`): with Lean's, as `LEAN_SYSROOT` may name it, modules are `.olean` files.
     #[test]
-    fn native_mode_is_opt_in_and_yields_to_olean() {
+    fn native_mode_needs_a_slean_toolchain() {
+        let d = std::env::temp_dir().join(format!("slean-native-tc-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("bin")).unwrap();
+        std::fs::write(d.join("bin").join("lean"), "").unwrap();
+        assert!(!writes_slean(&d));
+        std::fs::write(d.join("slean-build.json"), "{}").unwrap();
+        assert!(writes_slean(&d));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn native_mode_is_the_default_and_yields_to_olean() {
+        assert!(wanted(None, false));
+        assert!(wanted(Some(""), false));
         assert!(wanted(Some("1"), false));
+        for off in ["0", "off", "false", " OFF "] {
+            assert!(!wanted(Some(off), false), "{off}");
+        }
+        assert!(!wanted(None, true));
         assert!(!wanted(Some("1"), true));
-        assert!(!wanted(None, false));
-        assert!(!wanted(Some("0"), false));
     }
 
     /// spec 038 FR2: a natively held module's part hashes come from its trace's outputs descriptor

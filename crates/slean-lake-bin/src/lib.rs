@@ -116,11 +116,32 @@ pub fn main() -> ! {
         .map(|a| a.into_string().ok())
         .collect();
     let mut relayed = None;
+    // spec 038 FR2: `lake --olean` is `SLEAN_OLEAN=1 lake`: `.olean` files, for Lean's own tools and
+    // stock Lean interop, in this run and the `lean` runs it starts (run again with the variable).
+    if let Some(utf8) = &utf8
+        && utf8.iter().any(|a| a == "--olean")
+        && std::env::var_os("SLEAN_OLEAN").is_none_or(|v| v != "1")
+    {
+        use std::os::unix::process::CommandExt;
+        let rest: Vec<&String> = utf8.iter().filter(|a| *a != "--olean").collect();
+        let arg0 = std::env::args_os().next().unwrap_or_default();
+        let exe = std::env::current_exe().unwrap_or_else(|_| arg0.clone().into());
+        // The same program under the same name (a multi-call binary dispatches on it).
+        let status = std::process::Command::new(exe)
+            .arg0(&arg0)
+            .args(rest)
+            .env("SLEAN_OLEAN", "1")
+            .status();
+        std::process::exit(status.ok().and_then(|s| s.code()).unwrap_or(1));
+    }
     // spec 037 FR4: `--no-cdn`, slean's own option, fetches nothing; Lean's Lake never sees it.
     let mut no_cdn = false;
     if let Some(mut utf8) = utf8 {
+        // `--olean` with `SLEAN_OLEAN=1` already set: nothing more to do.
+        let given = utf8.len();
+        utf8.retain(|a| a != "--olean");
         no_cdn = slean_build::lake::cdn::take_no_cdn(&mut utf8);
-        if no_cdn {
+        if utf8.len() != given {
             relayed = Some(utf8.clone());
         }
         // `lake build` through the warm daemon, when `SLEAN_DAEMON` asks (spec 030 FR19); not with
@@ -130,7 +151,7 @@ pub fn main() -> ! {
         }
         match slean_build::lake::native::try_lake(&utf8) {
             slean_build::lake::native::Lake::Ran(code) => std::process::exit(code),
-            // Without arguments of its own, Lean's Lake gets these (`--no-cdn` taken out).
+            // Without arguments of its own, Lean's Lake gets these (`--no-cdn`, `--olean` taken out).
             slean_build::lake::native::Lake::Delegate(args) => relayed = args.or(relayed),
         }
     }

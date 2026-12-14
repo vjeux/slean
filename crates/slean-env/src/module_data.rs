@@ -844,13 +844,19 @@ impl Core<'_> {
     /// `loadIR i`.
     fn load_ir(&self, i: &Import) -> Result<Parts, IoError> {
         match self.find_arts(i.module()) {
-            Some(a) => match crate::native_slean::setup_slean(art(&a, 0, 0).as_ref()) {
-                Some(p) => match import_artifacts_ir_parts(&a).len() {
-                    0 => Ok(LArray::new()),
-                    n => crate::native_slean::read_setup(&p, i.module(), true, n),
-                },
-                None => read_module_data_parts(&import_artifacts_ir_parts(&a)),
-            },
+            Some(a) => {
+                let ir = import_artifacts_ir_parts(&a);
+                if ir.is_empty() {
+                    return Ok(LArray::new());
+                }
+                // spec 038 FR1, FR2: the IR in the `.slean` its list names; a module whose IR a step of
+                // its own wrote (`compiler.postponeCompile`: `leanir`'s `.ir.sig` and `.ir`) lists those
+                // files, whatever holds its data (Lake's tests/lake/tests/moduleCodegen).
+                match crate::native_slean::setup_slean(ir.get(0)) {
+                    Some(p) => crate::native_slean::read_setup(&p, i.module(), true, ir.len()),
+                    None => read_module_data_parts(&ir),
+                }
+            }
             None => read_ir_parts_of_mod(i.module().clone()),
         }
     }

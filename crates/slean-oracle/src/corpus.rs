@@ -1295,6 +1295,9 @@ const OLEAN_ITEMS: &[&str] = &[
     "tests/lake/tests/cacheTransfer",
     "tests/lake/tests/ltarStable",
     "tests/pkg/user_attr_app",
+    // Importers' IR lists name `P.ir` and `Dep.ir` files, which a native build keeps in `.slean`
+    // files (its postponed modules' IR, `leanir`'s files, has `xtask lake-slean-check` step 11).
+    "tests/lake/tests/moduleCodegen",
 ];
 
 fn script_key(

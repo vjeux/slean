@@ -79,7 +79,9 @@ fn slean_with(
     runner: Option<std::sync::Arc<dyn LeanRunner>>,
 ) -> (usize, usize, Vec<String>) {
     let ws = Workspace::load(dir, &tc.lake).unwrap();
-    let plan = Plan::new(ws, tc.clone(), &[]).unwrap();
+    let mut plan = Plan::new(ws, tc.clone(), &[]).unwrap();
+    // Lake's own `.olean` files, which stock Lake reads (spec 038 FR2: native mode is the default).
+    plan.native_slean = false;
     let r = plan.build(&BuildOptions {
         jobs: 4,
         rehash: false,

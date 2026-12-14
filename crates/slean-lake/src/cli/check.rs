@@ -192,6 +192,11 @@ fn sandbox_args(sa: &Obj, env: &[(String, String)], project_dir: &str) -> Vec<St
             "--setenv",
             "SLEAN_PROOF_CACHE",
             "0",
+            // spec 038 FR2: the sandbox builds `.olean` files, which the audit's tools read (Lake's
+            // tests/lake/tests/challenge-numeric-namespace).
+            "--setenv",
+            "SLEAN_OLEAN",
+            "1",
             "--setenv",
             "HOME",
             "/tmp/home",
