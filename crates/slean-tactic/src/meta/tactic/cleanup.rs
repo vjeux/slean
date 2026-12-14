@@ -10,6 +10,7 @@ use lean_types::lean::expr::{Expr, ExprView, FVarId, MVarId};
 use lean_types::lean::local_context::{LocalDecl, LocalDeclView};
 use lean_types::lean::metavar_context::{LocalInstanceApi, MetavarKind};
 use lean_types::monad::MetaM;
+use slean_leanobj::fx::FxHashSet;
 use slean_meta::basic::MetaOps;
 use slean_meta::imports::MetaResult;
 use std::collections::HashSet;
@@ -42,17 +43,26 @@ fn decl_parts(d: &LocalDecl) -> (FVarId, Expr, Option<Expr>) {
     }
 }
 
-/// The free variables of `e` (`e.collectFVars`).
+/// The free variables of `e` (`e.collectFVars`, Lean/Util/CollectFVars.lean): a subterm without
+/// free variables is skipped, and every other subterm is visited once (`visitedExpr`), so a term
+/// that shares its subterms costs its size as a graph, not as a tree. Each variable is reported
+/// once per distinct `fvar` node met; the caller's `addUsedFVar` ignores the repeats.
 fn collect_fvars(e: &Expr, out: &mut Vec<FVarId>) {
+    let mut visited = FxHashSet::default();
+    collect_fvars_in(e, &mut visited, out);
+}
+
+fn collect_fvars_in(e: &Expr, visited: &mut FxHashSet<usize>, out: &mut Vec<FVarId>) {
+    use lean_types::Value as _;
     use lean_types::expr_data::ExprDataApi;
-    if !e.has_fvar() {
+    if !e.has_fvar() || !visited.insert(e.as_obj().addr()) {
         return;
     }
     match e.view() {
         ExprView::Fvar { fvar_id } => out.push(fvar_id.clone()),
         ExprView::App { r#fn, arg } => {
-            collect_fvars(r#fn, out);
-            collect_fvars(arg, out);
+            collect_fvars_in(r#fn, visited, out);
+            collect_fvars_in(arg, visited, out);
         }
         ExprView::Lam {
             binder_type, body, ..
@@ -60,8 +70,8 @@ fn collect_fvars(e: &Expr, out: &mut Vec<FVarId>) {
         | ExprView::ForallE {
             binder_type, body, ..
         } => {
-            collect_fvars(binder_type, out);
-            collect_fvars(body, out);
+            collect_fvars_in(binder_type, visited, out);
+            collect_fvars_in(body, visited, out);
         }
         ExprView::LetE {
             r#type,
@@ -69,12 +79,12 @@ fn collect_fvars(e: &Expr, out: &mut Vec<FVarId>) {
             body,
             ..
         } => {
-            collect_fvars(r#type, out);
-            collect_fvars(value, out);
-            collect_fvars(body, out);
+            collect_fvars_in(r#type, visited, out);
+            collect_fvars_in(value, visited, out);
+            collect_fvars_in(body, visited, out);
         }
-        ExprView::Mdata { expr, .. } => collect_fvars(expr, out),
-        ExprView::Proj { r#struct, .. } => collect_fvars(r#struct, out),
+        ExprView::Mdata { expr, .. } => collect_fvars_in(expr, visited, out),
+        ExprView::Proj { r#struct, .. } => collect_fvars_in(r#struct, visited, out),
         _ => {}
     }
 }

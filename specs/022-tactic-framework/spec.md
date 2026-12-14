@@ -33,6 +33,7 @@ A tactic proof elaborated by slean behaves exactly as under Lean v4.36.0: the sa
 - **FR12 — Registration.** Built-in tactic elaborators, macros, doc strings and declaration ranges MUST be registered in Lean's order with Lean's keys and declaration names, so that `getEntries` order and the `elaborator` names that `[no_fallback]`, incrementality and error messages see are Lean's.
 - **FR13 — Profiler categories.** A ported tactic function MUST run under the `profileitM` categories its original runs under (`librarySearch` for `exact?`/`apply?`'s search), so that `-Dprofiler=true` reports Lean's categories (their times aside), each with the time Lean attributes to it rather than to the enclosing `tactic execution`.
 - **FR14 — Catch scope.** A ported tactic function MUST catch the exceptions its original catches, over the same calls: a `try … catch` that covers a recursive call in Lean covers it in the port (`Meta.injections` rolls back a hypothesis whose descent fails, `recursion depth exceeded` included, and goes on with the next one).
+- **FR15 — Shared subterms.** A ported tactic function's walk over an expression MUST skip what its original skips and visit a shared subterm no more often than its original does: where the original keeps a visited set (`collectFVars`'s `visitedExpr`, Lean/Util/CollectFVars.lean) or a cache, the port keeps one too, so a term costs its size as a graph and not as a tree. A port that walked as a tree instead took 196 s and 33 GB on a Mathlib `congr(…)` term that Lean elaborates in 2.4 s (`MVarId.cleanup`'s used variables, Lean/Meta/Tactic/Cleanup.lean).
 
 ## Verification plan
 
@@ -51,6 +52,7 @@ A tactic proof elaborated by slean behaves exactly as under Lean v4.36.0: the sa
 | FR12 | TODO: a test comparing the registration order of ported modules with Lean's | unit |
 | FR13 | `oracle slean-tests` (tests/lean/tactic/library_search_profiler.lean: `exact?` under `-Dprofiler=true` reports the `librarySearch` category) | integration |
 | FR14 | `oracle slean-tests` (tests/lean/tactic/injections_depth.lean: `injections` past a hypothesis that exceeds the maximum depth, closed by `tryAssumption`) | integration |
+| FR15 | `oracle slean-tests` (tests/lean/tactic/cleanup_shared_dag.lean: `MVarId.cleanup` on a goal whose type has 2^64 subterms as a tree and 65 as a graph) | integration |
 
 ## Decision log
 
