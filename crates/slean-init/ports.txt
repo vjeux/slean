@@ -630,6 +630,7 @@ Std.HashMap.keys = core_data::lean_std::data::hash_map::basic::hash_map_keys
 Std.HashMap.toArray = core_data::lean_std::data::hash_map::basic::hash_map_to_array
 Std.HashMap.filter = core_data::lean_std::data::hash_map::basic::hash_map_filter
 Std.HashMap.ofList = core_data::lean_std::data::hash_map::basic::hash_map_of_list
+Std.HashMap.forM = core_data::lean_std::data::hash_map::basic::hash_map_for_m
 Array.groupByKey = core_data::lean_std::data::hash_map::basic::array_group_by_key
 
 # Std.Data.HashSet.Basic (Std/Data/HashSet/Basic.lean)
