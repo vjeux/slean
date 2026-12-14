@@ -94,7 +94,14 @@ impl Simp {
                             m.inner_mut(),
                             decl.to_signature().name(),
                         )? {
-                            base_veto = true;
+                            // v4.33 and v4.34: `instDecidableEqBool` is exempt (a `Decidable` hack,
+                            // `InlineCandidate.lean`; later versions make it `[macro_inline]`).
+                            base_veto = slean_version::if_else_ge_4_35!({ true } else {
+                                !decl
+                                    .to_signature()
+                                    .name()
+                                    .key_eq(&cls(&["instDecidableEqBool"]))
+                            });
                         } else if let lean_types::init::prelude::NameView::Str { str, .. } =
                             decl.to_signature().name().view()
                             && str.as_str() == "_override"
