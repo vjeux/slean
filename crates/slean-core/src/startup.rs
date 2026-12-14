@@ -90,14 +90,28 @@ pub fn default_export(env: LeanEnvironment, s: &Obj) -> Obj {
         .into_iter()
         .filter(|p| lean_calls::lean::environment::contains(env.clone(), pair_name(p), false))
         .collect();
-    let exporting = lean_calls::lean::environment::set_exporting(env, true);
-    let exported: Vec<Obj> = all
-        .iter()
-        .filter(|p| lean_calls::lean::environment::contains(exporting.clone(), pair_name(p), false))
-        .cloned()
-        .collect();
-    let exported = LArray::from_iter(exported);
-    OLeanEntries::<LArray<Obj>>::mk(exported.clone(), exported, LArray::from_iter(all)).into_obj()
+    slean_version::if_else_ge_4_36!({
+        {
+            let exporting = lean_calls::lean::environment::set_exporting(env, true);
+            let exported: Vec<Obj> = all
+                .iter()
+                .filter(|p| {
+                    lean_calls::lean::environment::contains(exporting.clone(), pair_name(p), false)
+                })
+                .cloned()
+                .collect();
+            let exported = LArray::from_iter(exported);
+            OLeanEntries::<LArray<Obj>>::mk(exported.clone(), exported, LArray::from_iter(all))
+                .into_obj()
+        }
+    } else {
+        {
+            // spec 036 FR4: before v4.36 the default exports every entry at every level
+            // (`.uniform all`), private declarations' included.
+            let all = LArray::from_iter(all);
+            OLeanEntries::<LArray<Obj>>::mk(all.clone(), all.clone(), all).into_obj()
+        }
+    })
 }
 
 lean_obj::import! {
