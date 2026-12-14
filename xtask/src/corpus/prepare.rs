@@ -40,6 +40,41 @@ pub fn remove(p: &Path) -> Result<(), String> {
     slean_oracle::fetch::remove_tree(p)
 }
 
+/// FR21: reads every regular file under `dir` once and returns the bytes read, so that a fresh
+/// copy's files (new inodes, whose page cache starts cold even when their blocks are shared with
+/// the original) are in the page cache before a timed build: each side's toolchain copy is warmed
+/// this way, untimed, so neither side's timing includes reading its toolchain off disk.
+pub fn warm_page_cache(dir: &Path) -> Result<u64, String> {
+    use std::io::Read;
+    let mut total = 0u64;
+    let mut buf = vec![0u8; 1 << 20];
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(d) = stack.pop() {
+        let entries = std::fs::read_dir(&d).map_err(|e| format!("{}: {e}", d.display()))?;
+        for entry in entries {
+            let entry = entry.map_err(|e| format!("{}: {e}", d.display()))?;
+            let ty = entry.file_type().map_err(|e| e.to_string())?;
+            let path = entry.path();
+            if ty.is_dir() {
+                stack.push(path);
+            } else if ty.is_file() {
+                let mut f =
+                    std::fs::File::open(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+                loop {
+                    let n = f
+                        .read(&mut buf)
+                        .map_err(|e| format!("{}: {e}", path.display()))?;
+                    if n == 0 {
+                        break;
+                    }
+                    total += n as u64;
+                }
+            }
+        }
+    }
+    Ok(total)
+}
+
 /// The checkout of `pkg` at its commit under `<cache>/src` (fetched alone, without history;
 /// submodules too), made once.
 pub fn fetch(pkg: &Package, cache: &Path, logs: &Path) -> Result<PathBuf, String> {
@@ -516,6 +551,7 @@ pub fn build_side(
     remove(&tc)?;
     std::fs::create_dir_all(b.cache.join("toolchain")).map_err(|e| e.to_string())?;
     cow_copy(b.toolchain, &tc)?;
+    warm_page_cache(&tc)?;
     let cache_home = cache_home_for(b.cache, &run, b.side, b.persistent_cache);
     if !b.persistent_cache {
         remove(&cache_home)?;
@@ -830,5 +866,23 @@ mod reference_toolchain_tests {
             super::reference_toolchain(&r("garbage")),
             crate::corpus::manifest::TOOLCHAIN
         );
+    }
+}
+
+#[cfg(test)]
+mod page_cache_tests {
+    /// spec 041 FR21: warming a toolchain copy reads every regular file under it once (nested
+    /// directories included, symbolic links not followed).
+    #[test]
+    fn warming_reads_every_file_once() {
+        let dir = std::env::temp_dir().join(format!("corpus-warm-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("lib/lean/Lean")).unwrap();
+        std::fs::write(dir.join("bin-lean"), vec![1u8; 3 << 20]).unwrap();
+        std::fs::write(dir.join("lib/lean/Lean/Elab.olean"), vec![2u8; 1000]).unwrap();
+        std::fs::write(dir.join("lib/lean/Init.olean"), b"").unwrap();
+        std::os::unix::fs::symlink(dir.join("bin-lean"), dir.join("lib/link")).unwrap();
+        assert_eq!(super::warm_page_cache(&dir).unwrap(), (3 << 20) + 1000);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
