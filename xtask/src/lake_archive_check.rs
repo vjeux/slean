@@ -9,7 +9,7 @@ use std::process::Command;
 pub const USAGE: &str = "  lake-archive-check [--toolchain DIR]
       spec 031 FR18: builds a workspace whose path dependency's library precompiles its modules
       (one importing another), imported by a root library that precompiles its modules too, with
-      slean's lake (Lake's own build, SLEAN_LAKE_NATIVE=0): from sources (the dependency's shared
+      slean's lake (Lake's own build, SLEAN_OFF=lake-native): from sources (the dependency's shared
       library and the root's `Root.A` library are plugins of the root module's lean run); with the
       dependency's build directory as an unpacked downloaded archive leaves it (its native binaries
       removed as slean-lake removes them, the marker written: no library of it is loaded, nor
@@ -69,10 +69,10 @@ fn build(lake: &Path, root: &Path, k: u32, native: bool) -> Result<(String, Stri
         .current_dir(root)
         .env("SLEAN_CDN", "0");
     if native {
-        cmd.env_remove("SLEAN_LAKE_NATIVE");
+        cmd.env_remove("SLEAN_OFF");
     } else {
         // Lake's own build (slean-lake), where archives are unpacked.
-        cmd.env("SLEAN_LAKE_NATIVE", "0");
+        cmd.env("SLEAN_OFF", "lake-native");
     }
     let o = cmd
         .output()

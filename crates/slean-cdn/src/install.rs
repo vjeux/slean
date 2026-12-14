@@ -221,15 +221,23 @@ pub enum Mode {
     Store,
 }
 
-/// spec 038 FR2: the mode a fetch installs in unless its caller says otherwise: [`Mode::Store`]
-/// when Lake builds natively (`SLEAN_NATIVE_SLEAN=1`, and not `SLEAN_OLEAN=1`; slean-build's
-/// `native_slean_from_env` has the same rule), else [`Mode::Hydrate`].
+/// spec 038 FR2: the mode a fetch installs in unless its caller says otherwise: [`Mode::Store`], as a
+/// package's `.store.slean`, when Lake builds natively (the default), else [`Mode::Hydrate`]
+/// (`SLEAN_OFF=native-slean` or `SLEAN_OLEAN=1`: slean-build's native rule, without its check that
+/// the toolchain writes `.slean` files).
 pub fn mode_from_env() -> Mode {
-    let on = |k: &str| std::env::var_os(k).is_some_and(|v| v == "1");
-    if on("SLEAN_NATIVE_SLEAN") && !on("SLEAN_OLEAN") {
-        Mode::Store
-    } else {
+    mode_in(
+        std::env::var_os("SLEAN_OFF").as_deref(),
+        std::env::var_os("SLEAN_OLEAN").as_deref(),
+    )
+}
+
+/// [`mode_from_env`] with `SLEAN_OFF`'s and `SLEAN_OLEAN`'s values.
+fn mode_in(off: Option<&std::ffi::OsStr>, olean: Option<&std::ffi::OsStr>) -> Mode {
+    if slean_config::env::off_in(off, "native-slean") || olean.is_some_and(|v| v == "1") {
         Mode::Hydrate
+    } else {
+        Mode::Store
     }
 }
 
@@ -431,6 +439,25 @@ pub fn install(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 038 FR2: a fetch installs a package's store unless `SLEAN_OFF` names native-slean or
+    /// `SLEAN_OLEAN=1` (perf-daemon: slean-build's rule; the old opt-in variable is gone).
+    #[test]
+    fn install_mode_follows_native_slean() {
+        use std::ffi::OsStr;
+        assert_eq!(mode_in(None, None), Mode::Store);
+        assert_eq!(mode_in(Some(OsStr::new("aot")), None), Mode::Store);
+        assert_eq!(
+            mode_in(Some(OsStr::new("native-slean")), None),
+            Mode::Hydrate
+        );
+        assert_eq!(
+            mode_in(Some(OsStr::new("aot,native-slean")), None),
+            Mode::Hydrate
+        );
+        assert_eq!(mode_in(None, Some(OsStr::new("1"))), Mode::Hydrate);
+        assert_eq!(mode_in(None, Some(OsStr::new("0"))), Mode::Store);
+    }
 
     /// spec 038 FR2: with [`Mode::Store`], an object becomes the store of every dependency it pins,
     /// `lib/lean/.store.slean`, its Lake files go where Lake wrote them, and nothing is hydrated; a

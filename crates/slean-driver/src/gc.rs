@@ -63,13 +63,21 @@ pub fn main(args: &[String]) -> i32 {
             eprintln!("slean gc: {}: {e}", p.display());
         }
     }
-    slean_image::gc();
+    // Only the caches that exist: a cache's own lookup may create its directory.
+    let has = |c: &str| root.join(c).is_dir();
+    if has("images") {
+        slean_image::gc();
+    }
     slean_db::native::collect_garbage(
         slean_db::native::retention_days(),
         slean_db::native::max_bytes(),
     );
-    slean_elab::proof_cache::gc();
-    slean_meta::exact_index::gc();
+    if has("proofs") {
+        slean_elab::proof_cache::gc();
+    }
+    if has("exact-index") {
+        slean_meta::exact_index::gc();
+    }
     slean_cdn::gc_cache(&root.join("cdn"), Path::new(""));
     slean_config::evict_lru(
         &root.join("plugin-shims"),

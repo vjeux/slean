@@ -46,7 +46,6 @@ fn run_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &str)]) -> Result
         .env_remove("SLEAN_LOG")
         .env_remove("SLEAN_DAEMON")
         .env_remove("SLEAN_OFF")
-        .env_remove("SLEAN_NATIVE_SLEAN")
         .env_remove("SLEAN_OLEAN")
         .envs(env.iter().copied())
         .output()

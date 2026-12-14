@@ -29,7 +29,7 @@ pub const USAGE: &str = "  lake-slean-check [--slean BIN]
       (Lake's tests/lake/tests/rebuild); a module named with an escaped component (`Num.«3d»`)
       must be built and replayed; SIGTERM to a building `lake` must stop its `lean` (exit 143,
       the child gone, no temporary file left); a failing rebuild must leave no `.slean` of the
-      module, natively and through Lake's own build (SLEAN_LAKE_NATIVE=0); and a failed module's
+      module, natively and through Lake's own build (SLEAN_OFF=lake-native); and a failed module's
       report and its dependents' module-system warnings must be Lake's own build's. BIN is a
       slean toolchain's lake (default
       target/slean-toolchain/bin/lake).
@@ -50,7 +50,6 @@ fn run_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &str)]) -> Result
         // differ (spec 040 FR54's parity defaults).
         .env("SLEAN_CDN", "0")
         .env("SLEAN_PROOF_CACHE", "0")
-        .env_remove("SLEAN_NATIVE_SLEAN")
         .env_remove("SLEAN_OLEAN")
         .env_remove("SLEAN_DAEMON")
         .env_remove("SLEAN_OFF")
@@ -288,18 +287,14 @@ pub fn run(args: &Args) -> Result<(), String> {
             n3.out, n3.err, o3.out, o3.err
         ),
     );
-    // 6. SLEAN_OLEAN=1 overrides SLEAN_NATIVE_SLEAN=1.
+    // 6. SLEAN_OLEAN=1 overrides the native default.
     let compat_ws = fixture(&scratch.join("compat"))?;
     update(&compat_ws)?;
     let c1 = run_in(
         &compat_ws,
         &lake,
         &["build"],
-        &[
-            ("SLEAN_NATIVE_SLEAN", "1"),
-            ("SLEAN_OLEAN", "1"),
-            ("LEAN_SYSROOT", sysroot.as_str()),
-        ],
+        &[("SLEAN_OLEAN", "1"), ("LEAN_SYSROOT", sysroot.as_str())],
     )?;
     let (mut cs, mut co) = (Vec::new(), Vec::new());
     files_with(&compat_ws.join(".lake"), "slean", &mut cs);
@@ -552,7 +547,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         ("native", native_env.to_vec()),
         (
             "Lake's own build",
-            vec![native_env[0], ("SLEAN_LAKE_NATIVE", "0")],
+            vec![native_env[0], ("SLEAN_OFF", "lake-native")],
         ),
     ]
     .into_iter()
@@ -636,7 +631,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         &fw_root,
         &lake,
         &["build"],
-        &[native_env[0], ("SLEAN_LAKE_NATIVE", "0")],
+        &[native_env[0], ("SLEAN_OFF", "lake-native")],
     )?;
     clean();
     let native = run_in(&fw_root, &lake, &["build"], &native_env)?;
@@ -709,10 +704,9 @@ fn stop_check(ws: &Path, lake: &Path, env: &[(&str, &str)]) -> Result<(bool, Str
         .current_dir(ws)
         .env("SLEAN_CDN", "0")
         .env("SLEAN_PROOF_CACHE", "0")
-        .env_remove("SLEAN_NATIVE_SLEAN")
         .env_remove("SLEAN_OLEAN")
         .env_remove("SLEAN_DAEMON")
-        .env_remove("SLEAN_LAKE_NATIVE")
+        .env_remove("SLEAN_OFF")
         .envs(env.iter().copied())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())

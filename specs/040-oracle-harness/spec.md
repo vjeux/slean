@@ -125,7 +125,7 @@ Every compatibility claim about slean goes through the oracle (`cargo xtask orac
 | FR49 | `runs_prune_only_the_directories_of_finished_runs`; `oracle slean-tests` (two at once) | unit, corpus |
 | FR50 | `both_sides_see_the_same_number_of_variables`; `oracle lean-tests` (tests/lake/) | unit, corpus |
 | FR51 | `leanchecker_runs_agree_on_exit_and_output`; `oracle lean-core --olean-leanchecker` | unit, corpus |
-| FR52 | `native_slean_files_count_as_their_parts`; `oracle lean-tests --slean-env SLEAN_NATIVE_SLEAN=1` (tests/lake, tests/pkg) | unit, corpus |
+| FR52 | `native_slean_files_count_as_their_parts`; `oracle lean-tests` (tests/lake, tests/pkg: native .slean files, the default) | unit, corpus |
 | FR53 | `a_linked_lake_keeps_its_name`; `both_sides_see_the_same_number_of_variables`; `oracle lean-tests` (tests/lake, tests/pkg) | unit, corpus |
 | FR54 | `parity_runs_keep_the_proof_cache_off` | unit |
 | FR55 | `a_reference_without_its_library_is_another_reference` | unit |
