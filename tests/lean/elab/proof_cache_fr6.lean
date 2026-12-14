@@ -3,9 +3,10 @@ spec 038 FR6: the proof-term cache (`SLEAN_PROOF_CACHE`) changes nothing a build
 to its `.olean` and `.ilean`. A child `lean` elaborates the same file with the cache off, then
 storing into a fresh cache, then served from it, then from damaged entries (a byte of their
 checksummed part flipped), then from swapped entries (each key holding another theorem's
-well-formed entry, which the kernel rejects); every run prints what the run without a cache prints
-and writes the same `.olean` and `.ilean` bytes (a cached body's references are recorded with its
-entry). Lean itself ignores the variable, so the reference prints `true` throughout.
+well-formed entry: refused, as an entry's checksum covers its key, since the kernel would accept
+some, such as one proof of `True` for another); every run prints what the run without a cache
+prints and writes the same `.olean` and `.ilean` bytes (a cached body's references are recorded
+with its entry). Lean itself ignores the variable, so the reference prints `true` throughout.
 
 The child covers a tactic proof, a term proof, a proof that realizes an equation lemma, a proof
 naming an earlier theorem, a section variable and a universe, `decide`, `omega` (an auxiliary
@@ -20,7 +21,9 @@ is realized as a compiled definition: never cached), and `simp [← lemma]` (an 
 its statement names (its auxiliary theorem holds the definition's value's very objects, which a
 module writes once: an entry names them by where they lie, and a hit takes them from there). A
 further file pins a lemma deprecated after the proof naming it was stored: that proof is elaborated
-again, so the deprecation warning shows. Three last files are modules, the last one's theorems
+again, so the deprecation warning shows. Another edits a definition after the proof unfolding it
+was stored: the kernel rejects the cached proof, and the theorem is elaborated again. Three last
+files are modules, the last one's theorems
 proved by `simp` with a lemma another module tagged: their elaboration records module uses
 (`extraModUses`, in the `.olean.private`), which a cached proof replays.
 -/
@@ -80,6 +83,15 @@ def depChild (deprecated : Bool) : String := "\n".intercalate [
   (if deprecated then "@[deprecated \"use trivial\" (since := \"2026-12-13\")] " else "") ++
     "theorem old_lemma : True := trivial",
   "theorem uses_old : True := old_lemma"
+] ++ "\n"
+
+/-- A theorem proved by unfolding `f` and `h`: once `h` is edited, its cached proof's equation
+lemmas no longer fit and the kernel rejects it, so the theorem is elaborated again (another
+disjunct holds). -/
+def editChild (k : Nat) : String := "\n".intercalate [
+  s!"def h (n : Nat) : Nat := n + {k}",
+  "def f (n : Nat) : Nat := h n",
+  "theorem w : f 1 = 2 ∨ f 1 = 3 := by simp [f, h]"
 ] ++ "\n"
 
 /-- Three modules: `ProofCacheFr6A` states a lemma, `ProofCacheFr6C` makes it `@[simp]`, and
@@ -178,6 +190,17 @@ def entries : IO (Array System.FilePath) := do
   let same (a b : ByteArray) : Bool := a.data == b.data
   IO.println s!"deprecated-lemma run writes the same .olean: {same depCached.2.1 depPlain.2.1}"
   IO.println s!"deprecated-lemma run writes the same .ilean: {same depCached.2.2 depPlain.2.2}"
+  -- A definition edited after the proof unfolding it was stored.
+  let editFile : System.FilePath := "proof_cache_fr6_edit.lean"
+  IO.FS.writeFile editFile (editChild 1)
+  let _ ← run (some cacheDir.toString) editFile
+  IO.FS.writeFile editFile (editChild 2)
+  let editPlain ← run (some "0") editFile
+  IO.println editPlain.1
+  let editCached ← run (some cacheDir.toString) editFile
+  IO.println s!"edited-definition run prints the same: {editCached.1 == editPlain.1}"
+  IO.println s!"edited-definition run writes the same .olean: {same editCached.2.1 editPlain.2.1}"
+  IO.println s!"edited-definition run writes the same .ilean: {same editCached.2.2 editPlain.2.2}"
   -- Module uses: the cached run writes the same three `.olean` parts.
   IO.FS.writeFile "ProofCacheFr6A.lean" modA
   IO.FS.writeFile "ProofCacheFr6C.lean" modC

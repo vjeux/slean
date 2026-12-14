@@ -4,8 +4,10 @@ spec 038 FR6, DEC-3: the proof-term cache is on by default in batch elaboration,
 it off; `SLEAN_PROOF_CACHE=<dir>` moves it; an unwritable directory turns it off without failing;
 `SLEAN_PROOF_CACHE_LOG=<absolute path>` appends each theorem's outcome to that file (a cached run
 logs a hit for each of the four theorems); `SLEAN_PROOF_CACHE_MAX_GB` bounds the directory; a body
-elaborated in less than `SLEAN_PROOF_CACHE_MIN_MS` is not stored (the other runs set it to 0).
-Every run prints what the run with the cache off prints. A slean-only selftest (`lean --run`):
+elaborated in less than `SLEAN_PROOF_CACHE_MIN_MS` is not stored (the other runs set it to 0); a
+key follows the statement's structure, not how its objects are shared, so an edit elsewhere that
+only changes the sharing keeps a theorem served. Every run prints what the run with the cache off
+prints. A slean-only selftest (`lean --run`):
 child `lean` processes elaborate a small file under each setting, each with its own cache home.
 -/
 
@@ -29,6 +31,14 @@ def child2 : String := "\n".intercalate [
   "@[deprecated \"use trivial\" (since := \"2026-12-14\")] theorem oldLemma : True := trivial",
   "set_option linter.deprecated false in",
   "theorem usesOld : True := oldLemma"
+] ++ "\n"
+
+/-- A theorem after a definition whose body is edited between two runs: with `2` in that body, the
+elaboration shares the numeral's objects into the theorem's statement; with `1`, it does not. The
+statement is the same, so the run after the edit is served. -/
+def child3 (k : Nat) : String := "\n".intercalate [
+  s!"def k3 (n : Nat) : Nat := n + {k}",
+  "theorem sharedTwo : (2 : Nat) = 2 ∧ True := ⟨rfl, trivial⟩"
 ] ++ "\n"
 
 /-- What a child `lean` prints (and its exit code) for `file`, with `args` before the file and
@@ -141,6 +151,20 @@ def main : IO Unit := do
   let logged (event decl : String) := lines2.any (·.startsWith s!"proof-cache {event} {decl} ")
   check "autoUniv was not served" (logged "hit" "autoUniv")
   check "usesOld was stored" (logged "skip-deprecated" "usesOld" && !logged "stored" "usesOld")
+  -- An edit elsewhere that changes how the statement's objects are shared (`child3`).
+  let file3 := tmp / "child3.lean"
+  let log3 := tmp / "child3.log"
+  let env3 := #[("XDG_CACHE_HOME", some (home "child3").toString), ("SLEAN_PROOF_CACHE", none),
+    ("SLEAN_PROOF_CACHE_LOG", some log3.toString), ("SLEAN_PROOF_CACHE_MIN_MS", some "0")]
+  IO.FS.writeFile file3 (child3 1)
+  let _ ← run file3 #[] env3
+  IO.FS.writeFile file3 (child3 2)
+  let off3 ← run file3 #[] (env "off3" (some "0"))
+  let served3 ← run file3 #[] env3
+  check "child3 prints differently" (served3 == off3)
+  let lines3 := (← IO.FS.readFile log3).splitOn "\n"
+  check "sharedTwo was not served after the edit"
+    (lines3.any (·.startsWith "proof-cache hit sharedTwo "))
   -- `--no-proof-cache`.
   let flag ← run file #["--no-proof-cache"] (env "flag" none)
   check "--no-proof-cache prints differently" (flag == off)
