@@ -1425,7 +1425,41 @@ pub fn imports(env: &LeanEnvironment) -> LArray<Import> {
 }
 /// `Environment.allImportedModuleNames env`.
 pub fn all_imported_module_names(env: &LeanEnvironment) -> LArray<Name> {
-    lean_types::compat::env_header_module_names(header_ref(env))
+    slean_version::if_else_ge_4_36!({
+        lean_types::compat::env_header_module_names(header_ref(env))
+    } else {
+        {
+            module_names_memo(header_ref(env))
+        }
+    })
+}
+
+/// `header.moduleNames` on <= v4.35, where it is not a field but `header.modules.map (·.module)`:
+/// remembered for the last header seen on this thread (held, so its address stays its own). The
+/// v4.36 ports call it where v4.36 reads a field: the IR interpreter's lookup of the module that
+/// declares a function, `getModuleFor?`, `MapDeclarationExtension.insert`. With Mathlib's ~9,000
+/// modules, building the array each time was 40% of grh-compact's SplitPrimeReciprocity on v4.35
+/// (spec 036 FR4). A [`Kept`](lean_containers::regions::Kept): the names may lie in the imports'
+/// regions, which `freeRegions` unmaps (spec 003 FR17).
+#[allow(dead_code)]
+fn module_names_memo(header: &EnvironmentHeader) -> LArray<Name> {
+    thread_local! {
+        static MEMO: std::cell::RefCell<lean_containers::regions::Kept<(lean_obj::Obj, LArray<Name>)>> =
+            const { std::cell::RefCell::new(lean_containers::regions::Kept::empty()) };
+    }
+    MEMO.with(|m| {
+        let mut kept = m.borrow_mut();
+        if let Some((h, names)) = kept.get()
+            && h.ptr_eq(header.as_obj())
+        {
+            return names.clone();
+        }
+        let names = lean_types::compat::env_header_module_names(header);
+        let old = kept.replace((header.as_obj().clone(), names.clone()));
+        drop(kept);
+        drop(old);
+        names
+    })
 }
 /// `Environment.toKernelEnv env` (`lean_elab_environment_to_kernel_env`): `checked.get`.
 pub fn to_kernel_env(env: LeanEnvironment) -> KernelEnvironment {
