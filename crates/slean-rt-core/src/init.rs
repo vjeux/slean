@@ -15,6 +15,12 @@ pub unsafe extern "C-unwind" fn lean_initialize_runtime_module() {
     if INITIALIZED.swap(true, Ordering::SeqCst) {
         return;
     }
+    // v4.37 (thread.cpp `initialize_thread`, #16365): `LEAN_STACK_SIZE_KB` applies to the threads
+    // the runtime starts while it initializes too (the event loop thread), not only from `main` on
+    // (spec 036 FR3).
+    if slean_version::LEAN_MINOR >= 37 {
+        set_thread_stack_size_from_env();
+    }
     // spec 004 FR23: the release toolchain's ports have no switches; say so rather than ignore
     // a switch silently.
     #[cfg(slean_release)]
