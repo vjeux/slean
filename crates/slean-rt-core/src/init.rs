@@ -161,6 +161,49 @@ pub fn thread_stack_size() -> usize {
     THREAD_STACK_SIZE.load(Ordering::Relaxed)
 }
 
+/// The smallest stack [`spawn_lean_thread`] falls back to.
+const MIN_FALLBACK_STACK_SIZE: usize = 8 * 1024 * 1024;
+
+/// spec 010 FR21: spawns a thread that runs Lean code, with [`thread_stack_size`] (stock's 1 GiB
+/// unless `LEAN_STACK_SIZE_KB` says otherwise). When the system refuses a stack that large, as it
+/// does under an address-space limit (`RLIMIT_AS`, where every reservation counts in full, used or
+/// not), the thread gets half of it, halving down to 8 MiB, instead of the spawn failing: stock
+/// panics with "failed to create thread" there, and a farm of REPLs under `ulimit -v` died on its
+/// first parallel elaboration. A thread that gets less stack overflows sooner (Lean's stack
+/// overflow report), as with a smaller `LEAN_STACK_SIZE_KB`.
+pub fn spawn_lean_thread<T, F>(
+    name: Option<&str>,
+    f: F,
+) -> std::io::Result<std::thread::JoinHandle<T>>
+where
+    F: FnOnce() -> T + Send + 'static,
+    T: Send + 'static,
+{
+    // a refused spawn drops the closure it was given: the function waits here for the one that
+    // succeeds
+    let slot = std::sync::Arc::new(std::sync::Mutex::new(Some(f)));
+    let mut size = thread_stack_size();
+    loop {
+        let s = slot.clone();
+        let mut builder = std::thread::Builder::new().stack_size(size);
+        if let Some(name) = name {
+            builder = builder.name(name.to_owned());
+        }
+        let spawned = builder.spawn(move || {
+            // a refused spawn never runs its closure, so the one that runs finds the function
+            let f = s.lock().unwrap_or_else(|e| e.into_inner()).take();
+            f.expect("the function of the thread")()
+        });
+        match spawned {
+            Ok(h) => return Ok(h),
+            Err(_) if size > MIN_FALLBACK_STACK_SIZE => {
+                size = (size / 2).max(MIN_FALLBACK_STACK_SIZE)
+            }
+            Err(e) => return Err(e),
+        }
+    }
+}
+
 fn set_thread_stack_size(sz: usize) {
     THREAD_STACK_SIZE.store(sz + STACK_BUFFER_SPACE, Ordering::Relaxed);
 }
@@ -205,15 +248,13 @@ pub unsafe extern "C-unwind" fn lean_run_main(
         return unsafe { main_fn(argc, argv) };
     }
     let args = SendPtr((main_fn, argv));
-    let h = std::thread::Builder::new()
-        .stack_size(thread_stack_size())
-        .spawn(move || {
-            let a = args;
-            let _guard = crate::stack_overflow::StackGuard::new();
-            // SAFETY: as above, on the main thread's stand-in.
-            SendPtr(unsafe { (a.0.0)(argc, a.0.1) })
-        })
-        .expect("failed to create thread");
+    let h = spawn_lean_thread(None, move || {
+        let a = args;
+        let _guard = crate::stack_overflow::StackGuard::new();
+        // SAFETY: as above, on the main thread's stand-in.
+        SendPtr(unsafe { (a.0.0)(argc, a.0.1) })
+    })
+    .expect("failed to create thread");
     match h.join() {
         Ok(r) => r.0,
         Err(e) => std::panic::resume_unwind(e),

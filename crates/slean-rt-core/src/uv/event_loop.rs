@@ -55,11 +55,11 @@ fn global() -> &'static EventLoop {
         (*(*ev_ptr).lp.get()).async_init((*ev_ptr).waker.get(), None);
         let ev = Box::from_raw(ev_ptr);
         let p = &*ev as *const EventLoop as usize;
-        std::thread::Builder::new()
-            .name("lean-uv-loop".into())
-            .stack_size(crate::init::thread_stack_size())
-            .spawn(move || run(&*(p as *const EventLoop)))
-            .expect("failed to start the event loop thread");
+        crate::init::spawn_lean_thread(
+            Some("lean-uv-loop"),
+            move || run(&*(p as *const EventLoop)),
+        )
+        .expect("failed to start the event loop thread");
         ev
     })
 }

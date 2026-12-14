@@ -377,13 +377,11 @@ pub unsafe extern "C-unwind" fn lean_main(argc: c_int, argv: *mut *mut c_char) -
             run()
         } else {
             crate::init::set_waiting_main_thread(true);
-            let h = std::thread::Builder::new()
-                .stack_size(crate::init::thread_stack_size())
-                .spawn(move || {
-                    let _guard = crate::stack_overflow::StackGuard::new();
-                    run()
-                })
-                .expect("failed to create thread");
+            let h = crate::init::spawn_lean_thread(None, move || {
+                let _guard = crate::stack_overflow::StackGuard::new();
+                run()
+            })
+            .expect("failed to create thread");
             match h.join() {
                 Ok(rc) => rc,
                 Err(e) => std::panic::resume_unwind(e),

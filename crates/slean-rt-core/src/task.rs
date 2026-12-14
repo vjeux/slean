@@ -294,9 +294,7 @@ impl TaskManager {
         if self.shutting_down.load(Ordering::Relaxed) {
             return;
         }
-        let h = std::thread::Builder::new()
-            .stack_size(crate::init::thread_stack_size())
-            .spawn(move || self.worker_main())
+        let h = crate::init::spawn_lean_thread(None, move || self.worker_main())
             .expect("failed to create thread");
         // SAFETY: T1: called with the lock held.
         unsafe { self.st() }.std_workers.push(h);
@@ -376,21 +374,19 @@ impl TaskManager {
         unsafe {
             self.st().num_dedicated_workers += 1;
             let tp = TaskPtr(t);
-            std::thread::Builder::new()
-                .stack_size(crate::init::thread_stack_size())
-                .spawn(move || {
-                    let tp = tp;
-                    let _guard = crate::stack_overflow::StackGuard::new();
-                    let mut lock = Lock::new(&self.mutex);
-                    self.run_task(&mut lock, tp.0);
-                    // The thread's end (`thread_main` in thread.cpp), before shutdown may go on.
-                    lock.unlock();
-                    crate::init::lean_finalize_thread();
-                    lock.lock();
-                    self.st().num_dedicated_workers -= 1;
-                    self.dedicated_finished_cv.notify_all();
-                })
-                .expect("failed to create thread");
+            crate::init::spawn_lean_thread(None, move || {
+                let tp = tp;
+                let _guard = crate::stack_overflow::StackGuard::new();
+                let mut lock = Lock::new(&self.mutex);
+                self.run_task(&mut lock, tp.0);
+                // The thread's end (`thread_main` in thread.cpp), before shutdown may go on.
+                lock.unlock();
+                crate::init::lean_finalize_thread();
+                lock.lock();
+                self.st().num_dedicated_workers -= 1;
+                self.dedicated_finished_cv.notify_all();
+            })
+            .expect("failed to create thread");
         }
     }
 
