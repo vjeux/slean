@@ -811,15 +811,16 @@ slean_version::if_ge_4_37! {
 pub fn uncurry_nd(m: &mut MetaM<'_>, vn: &[Vec<Name>], es: &[Expr]) -> R<Expr> {
     // v4.37 packs the arguments in a balanced tree of `PSum`s (Lean/Meta/ArgsPacker.lean): every
     // ArgsPacker port is held there, and Rust callers reach the compiled original.
-    slean_version::if_ge_4_37! {{
+    slean_version::if_else_ge_4_37!({{
         use lean_types::lean::meta::args_packer::basic::{ArgsPacker, ArgsPackerApi as _};
         let var_namess: LArray<LArray<Name>> =
             LArray::from_vec(vn.iter().map(|ns| LArray::from_vec(ns.clone())).collect());
         let ap = ArgsPacker::mk(var_namess);
-        return uncurry_nd_v437(m, &ap, &LArray::from_vec(es.to_vec()));
-    }}
-    let un = zip_unary_uncurry(m, vn, es)?;
-    mutual::uncurry_nd(m, &un)
+        uncurry_nd_v437(m, &ap, &LArray::from_vec(es.to_vec()))
+    }} else {{
+        let un = zip_unary_uncurry(m, vn, es)?;
+        mutual::uncurry_nd(m, &un)
+    }})
 }
 
 /// `ArgsPacker.curryProj argsPacker e i`.

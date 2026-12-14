@@ -1572,9 +1572,9 @@ pub fn whnf_core_unfolding_annotations(m: &mut MetaM<'_>, e: Expr) -> MetaResult
 /// `reduceRecMatcher? e`.
 pub fn reduce_rec_matcher_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
     // Held on v4.37 (its `reduceRec` changed there): Rust callers reach the compiled original.
-    slean_version::if_ge_4_37! {{
-        return reduce_rec_matcher_q_v437(m, e).map(|r| r.get().cloned());
-    }}
+    slean_version::if_else_ge_4_37!({
+        reduce_rec_matcher_q_v437(m, e).map(|r| r.get().cloned())
+    } else {{
     let e = crate::infer_type::consume_mdata(e);
     if expr_tag(&e) != expr_tag::APP {
         return Ok(None);
@@ -1622,6 +1622,7 @@ pub fn reduce_rec_matcher_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Ex
         }
         HeadConst::Missing | HeadConst::Axiom | HeadConst::Other => Ok(None),
     }
+    }})
 }
 
 // ---------------------------------------------------------------------------------------------
