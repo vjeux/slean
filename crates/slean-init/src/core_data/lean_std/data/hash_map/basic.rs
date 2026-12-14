@@ -10,7 +10,10 @@
 
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
-use lean_types::init::prelude::{BEq, BEqApi, Hashable, HashableApi, Inhabited};
+use lean_types::init::prelude::{
+    ApplicativeApi, BEq, BEqApi, BindApi, Hashable, HashableApi, Inhabited, Monad, MonadApi,
+    PureApi,
+};
 use lean_types::lean_std::data::d_hash_map::internal::assoc_list::basic::{
     AssocList, AssocListApi, AssocListView,
 };
@@ -443,4 +446,44 @@ pub fn array_group_by_key(
         });
     }
     HashMap::from_obj(m.into_obj())
+}
+
+/// `forM`'s step `i`: `f k v` for the `i`th entry (a pair of `entries`), bound to the rest.
+fn for_m_from(inst: Obj, f: Obj, entries: Obj, i: usize) -> Obj {
+    let m = Monad::<Obj>::cast_ref(&inst);
+    let es = LArray::<Obj>::cast_ref(&entries);
+    if i >= es.len() {
+        let pure = m.to_applicative().to_pure().pure();
+        return Closure::cast_ref(pure).apply2(Obj::boxed(0), Obj::boxed(0));
+    }
+    let p = Prod::<Obj, Obj>::cast_ref(&es.as_slice()[i]);
+    let x = Closure::cast_ref(&f).apply2(p.fst().clone(), p.snd().clone());
+    let bind = m.to_bind().bind().clone();
+    let caps = vec![
+        inst.clone(),
+        f,
+        entries.clone(),
+        Nat::small(i + 1).into_obj(),
+    ];
+    let next = Closure::from_fn_with(caps, 1, |c, _| {
+        let i = Nat::cast_ref(&c[3]).to_small().unwrap_or(usize::MAX);
+        for_m_from(c[0].clone(), c[1].clone(), c[2].clone(), i)
+    });
+    Closure::cast_ref(&bind).apply4(Obj::boxed(0), Obj::boxed(0), x, next.into_obj())
+}
+
+/// `Std.HashMap.forM f m`: `f k v` for each entry in `fold`'s order, through the instance's
+/// `bind`.
+pub fn hash_map_for_m(
+    _beq: &BEq<Obj>,
+    _hash: &Hashable<Obj>,
+    inst: Monad<Obj>,
+    f: Obj,
+    m: HashMap<Obj, Obj>,
+) -> Obj {
+    let entries: Vec<Obj> = fold_entries(raw_ref(&m))
+        .into_iter()
+        .map(|(k, v)| Prod::new(k, v).into_obj())
+        .collect();
+    for_m_from(inst.into_obj(), f, LArray::from_vec(entries).into_obj(), 0)
 }

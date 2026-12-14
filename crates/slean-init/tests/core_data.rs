@@ -1221,3 +1221,37 @@ fn monadic_array_loops_bind_in_leans_order() {
         .collect();
     assert_eq!((got, log), (vec![7, 16], vec![107, 208]));
 }
+
+/// spec 002 FR29: `Std.HashMap.forM` runs `f k v` for each entry in `toList`'s order, through
+/// the instance's `bind`.
+#[test]
+fn hash_map_for_m_visits_in_fold_order() {
+    let beq = nat_beq();
+    let hash = lean_types::init::prelude::Hashable::<lean_obj::Obj>::from_obj(
+        inst_hashable_nat().into_obj(),
+    );
+    let pairs = List::from_vec(
+        (0..40u64)
+            .map(|i| {
+                Prod::new(
+                    Nat::from_u64((i * 7) % 23).into_obj(),
+                    Nat::from_u64(i).into_obj(),
+                )
+            })
+            .collect::<Vec<_>>(),
+    );
+    let m = hm::hash_map_of_list(beq.clone(), hash.clone(), pairs);
+    let want: Vec<u64> = hm::hash_map_to_list(&beq, &hash, m.clone())
+        .iter()
+        .map(|p| nat_of(p.fst()) * 1000 + nat_of(p.snd()))
+        .collect();
+    let f = Closure::from_fn(2, |a| {
+        tell(
+            nat_of(&a[0]) * 1000 + nat_of(&a[1]),
+            lean_obj::Obj::boxed(0),
+        )
+    });
+    let (_, log) = run(hm::hash_map_for_m(&beq, &hash, writer(), f.into_obj(), m));
+    assert_eq!(log, want);
+    assert_eq!(log.len(), 23);
+}
