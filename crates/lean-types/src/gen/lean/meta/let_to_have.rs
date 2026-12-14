@@ -30,202 +30,23 @@ impl ContextApi for Context {
     }
 }
 
-/// The fields of [`Result`] (`_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.Result`), borrowed.
-pub struct ResultView<'a> {
-    /// `expr`
-    pub expr: &'a crate::lean::expr::Expr,
-    /// `type?`
-    pub type_q: &'a crate::Option<crate::lean::expr::Expr>,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::Result {
-    type View<'a> = ResultView<'a>;
-    fn view(o: &lean_obj::Obj) -> ResultView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("Result: not a Result: {o:?}"));
-        ResultView {
-            expr: <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(0)),
-            type_q: <crate::Option<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(
-                c.field(1),
-            ),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 0))
+lean_structure! {
+    "_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.Result" Result ResultView ResultApi []
+    tag 0 shape(2, 0)
+    mk "_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.Result.mk" [0 [expr, type_q] 0 []]
+    {
+        "expr" expr: obj(crate::lean::expr::Expr, 0) with with_expr;
+        "type?" type_q: obj(crate::Option<crate::lean::expr::Expr>, 1) with with_type_q;
     }
 }
 
-/// `_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.Result`
-pub type Result = lean_obj::Lean<kinds::Result>;
-
-/// Constructor, fields and updates of [`Result`].
-pub trait ResultApi: Sized {
-    /// `_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.Result.mk`
-    fn mk(expr: crate::lean::expr::Expr, type_q: crate::Option<crate::lean::expr::Expr>) -> Self;
-    /// `expr`
-    fn expr(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with expr := v }`
-    fn with_expr(self, v: crate::lean::expr::Expr) -> Self;
-    /// `type?`
-    fn type_q(&self) -> &crate::Option<crate::lean::expr::Expr>;
-    /// `{ self with type? := v }`
-    fn with_type_q(self, v: crate::Option<crate::lean::expr::Expr>) -> Self;
-}
-
-impl ResultApi for Result {
-    fn mk(expr: crate::lean::expr::Expr, type_q: crate::Option<crate::lean::expr::Expr>) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(expr),
-                    lean_obj::Value::into_obj(type_q),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn expr(&self) -> &crate::lean::expr::Expr {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("Result: not a Result: {:?}", self.obj()));
-        <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_expr(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn type_q(&self) -> &crate::Option<crate::lean::expr::Expr> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("Result: not a Result: {:?}", self.obj()));
-        <crate::Option<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_type_q(self, v: crate::Option<crate::lean::expr::Expr>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-}
-
-/// The fields of [`State`] (`_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.State`), borrowed.
-pub struct StateView<'a> {
-    /// `count`
-    pub count: &'a lean_obj::Nat,
-    /// `results`
-    pub results: &'a crate::lean_std::data::hash_map::basic::HashMap<
-        crate::lean::expr::ExprStructEq,
-        crate::lean::meta::let_to_have::Result,
-    >,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::State {
-    type View<'a> = StateView<'a>;
-    fn view(o: &lean_obj::Obj) -> StateView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("State: not a State: {o:?}"));
-        StateView {
-            count: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(0)),
-            results: <crate::lean_std::data::hash_map::basic::HashMap<
-                crate::lean::expr::ExprStructEq,
-                crate::lean::meta::let_to_have::Result,
-            > as lean_obj::Value>::cast_ref(c.field(1)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 0))
-    }
-}
-
-/// `_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.State`
-pub type State = lean_obj::Lean<kinds::State>;
-
-/// Constructor, fields and updates of [`State`].
-pub trait StateApi: Sized {
-    /// `_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.State.mk`
-    fn mk(
-        count: lean_obj::Nat,
-        results: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::lean::expr::ExprStructEq,
-            crate::lean::meta::let_to_have::Result,
-        >,
-    ) -> Self;
-    /// `count`
-    fn count(&self) -> &lean_obj::Nat;
-    /// `results`
-    fn results(
-        &self,
-    ) -> &crate::lean_std::data::hash_map::basic::HashMap<
-        crate::lean::expr::ExprStructEq,
-        crate::lean::meta::let_to_have::Result,
-    >;
-}
-
-impl StateApi for State {
-    fn mk(
-        count: lean_obj::Nat,
-        results: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::lean::expr::ExprStructEq,
-            crate::lean::meta::let_to_have::Result,
-        >,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(count),
-                    lean_obj::Value::into_obj(results),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn count(&self) -> &lean_obj::Nat {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn results(
-        &self,
-    ) -> &crate::lean_std::data::hash_map::basic::HashMap<
-        crate::lean::expr::ExprStructEq,
-        crate::lean::meta::let_to_have::Result,
-    > {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
-        <crate::lean_std::data::hash_map::basic::HashMap<
-            crate::lean::expr::ExprStructEq,
-            crate::lean::meta::let_to_have::Result,
-        > as lean_obj::Value>::cast_ref(c.field(1))
+lean_structure! {
+    "_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.State" State StateView StateApi []
+    tag 0 shape(2, 0)
+    mk "_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.State.mk" [0 [count, results] 0 []]
+    {
+        "count" count: obj(lean_obj::Nat, 0);
+        "results" results: obj(crate::lean_std::data::hash_map::basic::HashMap<crate::lean::expr::ExprStructEq, crate::lean::meta::let_to_have::Result>, 1);
     }
 }
 

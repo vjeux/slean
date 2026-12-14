@@ -63,307 +63,34 @@ impl<T1: lean_obj::Value> MonadAlwaysExceptApi<T1> for MonadAlwaysExcept<T1> {
     }
 }
 
-/// The fields of [`MonadTrace`] (`Lean.MonadTrace`), borrowed.
-pub struct MonadTraceView<'a, T0> {
-    /// `modifyTraceState`
-    pub modify_trace_state: &'a lean_obj::Obj,
-    /// `getTraceState`
-    pub get_trace_state: &'a T0,
-    /// `getInheritedTraceOptions`
-    pub get_inherited_trace_options: &'a T0,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a (T0,)>,
-}
-
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::MonadTrace<T0> {
-    type View<'a> = MonadTraceView<'a, T0>;
-    fn view(o: &lean_obj::Obj) -> MonadTraceView<'_, T0> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("MonadTrace: not a MonadTrace: {o:?}"));
-        MonadTraceView {
-            modify_trace_state: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)),
-            get_trace_state: <T0 as lean_obj::Value>::cast_ref(c.field(1)),
-            get_inherited_trace_options: <T0 as lean_obj::Value>::cast_ref(c.field(2)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(3, 0))
-    }
-}
-
-/// `Lean.MonadTrace`
-pub type MonadTrace<T0> = lean_obj::Lean<kinds::MonadTrace<T0>>;
-
-/// Constructor, fields and updates of [`MonadTrace`].
-pub trait MonadTraceApi<T0>: Sized {
-    /// `Lean.MonadTrace.mk`
-    fn mk(
-        modify_trace_state: lean_obj::Obj,
-        get_trace_state: T0,
-        get_inherited_trace_options: T0,
-    ) -> Self;
-    /// `modifyTraceState`
-    fn modify_trace_state(&self) -> &lean_obj::Obj;
-    /// `getTraceState`
-    fn get_trace_state(&self) -> &T0;
-    /// `getInheritedTraceOptions`
-    fn get_inherited_trace_options(&self) -> &T0;
-}
-
-impl<T0: lean_obj::Value> MonadTraceApi<T0> for MonadTrace<T0> {
-    fn mk(
-        modify_trace_state: lean_obj::Obj,
-        get_trace_state: T0,
-        get_inherited_trace_options: T0,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(modify_trace_state),
-                    lean_obj::Value::into_obj(get_trace_state),
-                    lean_obj::Value::into_obj(get_inherited_trace_options),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn modify_trace_state(&self) -> &lean_obj::Obj {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("MonadTrace: not a MonadTrace: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn get_trace_state(&self) -> &T0 {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("MonadTrace: not a MonadTrace: {:?}", self.obj()));
-        <T0 as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn get_inherited_trace_options(&self) -> &T0 {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("MonadTrace: not a MonadTrace: {:?}", self.obj()));
-        <T0 as lean_obj::Value>::cast_ref(c.field(2))
-    }
-}
-
-/// The fields of [`TraceElem`] (`Lean.TraceElem`), borrowed.
-pub struct TraceElemView<'a> {
-    /// `ref`
-    pub r#ref: &'a crate::init::prelude::Syntax,
-    /// `msg`
-    pub msg: &'a crate::lean::message::MessageData,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::TraceElem {
-    type View<'a> = TraceElemView<'a>;
-    fn view(o: &lean_obj::Obj) -> TraceElemView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("TraceElem: not a TraceElem: {o:?}"));
-        TraceElemView {
-            r#ref: <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(0)),
-            msg: <crate::lean::message::MessageData as lean_obj::Value>::cast_ref(c.field(1)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 0))
-    }
-}
-
-/// `Lean.TraceElem`
-pub type TraceElem = lean_obj::Lean<kinds::TraceElem>;
-
-/// Constructor, fields and updates of [`TraceElem`].
-pub trait TraceElemApi: Sized {
-    /// `Lean.TraceElem.mk`
-    fn mk(r#ref: crate::init::prelude::Syntax, msg: crate::lean::message::MessageData) -> Self;
-    /// `ref`
-    fn r#ref(&self) -> &crate::init::prelude::Syntax;
-    /// `{ self with ref := v }`
-    fn with_ref(self, v: crate::init::prelude::Syntax) -> Self;
-    /// `msg`
-    fn msg(&self) -> &crate::lean::message::MessageData;
-    /// `{ self with msg := v }`
-    fn with_msg(self, v: crate::lean::message::MessageData) -> Self;
-}
-
-impl TraceElemApi for TraceElem {
-    fn mk(r#ref: crate::init::prelude::Syntax, msg: crate::lean::message::MessageData) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(r#ref),
-                    lean_obj::Value::into_obj(msg),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn r#ref(&self) -> &crate::init::prelude::Syntax {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("TraceElem: not a TraceElem: {:?}", self.obj()));
-        <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_ref(self, v: crate::init::prelude::Syntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn msg(&self) -> &crate::lean::message::MessageData {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("TraceElem: not a TraceElem: {:?}", self.obj()));
-        <crate::lean::message::MessageData as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_msg(self, v: crate::lean::message::MessageData) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-}
-
-/// The fields of [`TraceState`] (`Lean.TraceState`), borrowed.
-pub struct TraceStateView<'a> {
-    /// `tid`
-    pub tid: u64,
-    /// `traces`
-    pub traces: &'a crate::lean::data::persistent_array::PersistentArray<
-        crate::lean::util::trace::TraceElem,
-    >,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::TraceState {
-    type View<'a> = TraceStateView<'a>;
-    fn view(o: &lean_obj::Obj) -> TraceStateView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(1, 8))
-            .unwrap_or_else(|| panic!("TraceState: not a TraceState: {o:?}"));
-        TraceStateView {
-            tid: c.u64(0),
-            traces: <crate::lean::data::persistent_array::PersistentArray<
-                crate::lean::util::trace::TraceElem,
-            > as lean_obj::Value>::cast_ref(c.field(0)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(1, 8))
-    }
-}
-
-/// `Lean.TraceState`
-pub type TraceState = lean_obj::Lean<kinds::TraceState>;
-
-/// Constructor, fields and updates of [`TraceState`].
-pub trait TraceStateApi: Sized {
-    /// `Lean.TraceState.mk`
-    fn mk(
-        tid: u64,
-        traces: crate::lean::data::persistent_array::PersistentArray<
-            crate::lean::util::trace::TraceElem,
-        >,
-    ) -> Self;
-    /// `tid`
-    fn tid(&self) -> u64;
-    /// `{ self with tid := v }`
-    fn with_tid(self, v: u64) -> Self;
-    /// `traces`
-    fn traces(
-        &self,
-    ) -> &crate::lean::data::persistent_array::PersistentArray<crate::lean::util::trace::TraceElem>;
-    /// `{ self with traces := v }`
-    fn with_traces(
-        self,
-        v: crate::lean::data::persistent_array::PersistentArray<
-            crate::lean::util::trace::TraceElem,
-        >,
-    ) -> Self;
-}
-
-impl TraceStateApi for TraceState {
-    fn mk(
-        tid: u64,
-        traces: crate::lean::data::persistent_array::PersistentArray<
-            crate::lean::util::trace::TraceElem,
-        >,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(0, [lean_obj::Value::into_obj(traces)], 8)
-                .u64(0, tid)
-                .finish(),
-        )
-    }
-    fn tid(&self) -> u64 {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(1, 8))
-            .unwrap_or_else(|| panic!("TraceState: not a TraceState: {:?}", self.obj()));
-        c.u64(0)
-    }
-    fn with_tid(self, v: u64) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u64(0, v);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn traces(
-        &self,
-    ) -> &crate::lean::data::persistent_array::PersistentArray<crate::lean::util::trace::TraceElem>
+lean_structure! {
+    "Lean.MonadTrace" MonadTrace MonadTraceView MonadTraceApi [T0]
+    tag 0 shape(3, 0)
+    mk "Lean.MonadTrace.mk" [0 [modify_trace_state, get_trace_state, get_inherited_trace_options] 0 []]
     {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(1, 8))
-            .unwrap_or_else(|| panic!("TraceState: not a TraceState: {:?}", self.obj()));
-        <crate::lean::data::persistent_array::PersistentArray<crate::lean::util::trace::TraceElem> as lean_obj::Value>::cast_ref(c.field(0))
+        "modifyTraceState" modify_trace_state: obj(lean_obj::Obj, 0);
+        "getTraceState" get_trace_state: obj(T0, 1);
+        "getInheritedTraceOptions" get_inherited_trace_options: obj(T0, 2);
     }
-    fn with_traces(
-        self,
-        v: crate::lean::data::persistent_array::PersistentArray<
-            crate::lean::util::trace::TraceElem,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
+}
+
+lean_structure! {
+    "Lean.TraceElem" TraceElem TraceElemView TraceElemApi []
+    tag 0 shape(2, 0)
+    mk "Lean.TraceElem.mk" [0 [r#ref, msg] 0 []]
+    {
+        "ref" r#ref: obj(crate::init::prelude::Syntax, 0) with with_ref;
+        "msg" msg: obj(crate::lean::message::MessageData, 1) with with_msg;
+    }
+}
+
+lean_structure! {
+    "Lean.TraceState" TraceState TraceStateView TraceStateApi []
+    tag 0 shape(1, 8)
+    mk "Lean.TraceState.mk" [0 [traces] 8 [(tid, u64, 0)]]
+    {
+        "tid" tid: scalar(u64, u64, 0) with with_tid;
+        "traces" traces: obj(crate::lean::data::persistent_array::PersistentArray<crate::lean::util::trace::TraceElem>, 0) with with_traces;
     }
 }
 

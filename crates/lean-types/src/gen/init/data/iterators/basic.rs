@@ -63,91 +63,16 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value> IterMApi<T0,
     }
 }
 
-/// The constructors of [`IterStep`] (`Std.IterStep`), fields borrowed.
-pub enum IterStepView<'a, T0, T1> {
-    /// `Std.IterStep.yield`
-    Yield { it: &'a T0, out: &'a T1 },
-    /// `Std.IterStep.skip`
-    Skip { it: &'a T0 },
-    /// `Std.IterStep.done`
-    Done,
-    #[doc(hidden)]
-    _Phantom(
-        core::convert::Infallible,
-        core::marker::PhantomData<&'a (T0, T1)>,
-    ),
-}
-
-impl<T0: lean_obj::Value, T1: lean_obj::Value> lean_obj::Kind for kinds::IterStep<T0, T1> {
-    type View<'a> = IterStepView<'a, T0, T1>;
-    #[allow(unreachable_code)]
-    fn view(o: &lean_obj::Obj) -> IterStepView<'_, T0, T1> {
-        if let Some(i) = o.unbox() {
-            return match i {
-                2 => IterStepView::Done,
-                _ => panic!("IterStep: invalid boxed constructor {i}"),
-            };
-        }
-        let c = o
-            .ctor()
-            .unwrap_or_else(|| panic!("IterStep: not a constructor: {o:?}"));
-        match c.tag() {
-            0 if c.has_shape(2, 0) => IterStepView::Yield {
-                it: <T0 as lean_obj::Value>::cast_ref(c.field(0)),
-                out: <T1 as lean_obj::Value>::cast_ref(c.field(1)),
-            },
-            1 if c.has_shape(1, 0) => IterStepView::Skip {
-                it: <T0 as lean_obj::Value>::cast_ref(c.field(0)),
-            },
-            t => panic!("IterStep: constructor {t} with {} fields", c.num_objs()),
-        }
+lean_inductive! {
+    "Std.IterStep" IterStep IterStepView IterStepApi [T0, T1]
+    boxed {
+        "Std.IterStep.done" Done done 2;
     }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        match o.unbox() {
-            Some(i) => [2usize].contains(&i),
-            None => o.ctor().is_some_and(|c| match c.tag() {
-                0 => c.has_shape(2, 0),
-                1 => c.has_shape(1, 0),
-                _ => false,
-            }),
-        }
+    units {
     }
-}
-
-/// `Std.IterStep`
-pub type IterStep<T0, T1> = lean_obj::Lean<kinds::IterStep<T0, T1>>;
-
-/// Constructors of [`IterStep`].
-pub trait IterStepApi<T0, T1>: Sized {
-    /// `Std.IterStep.yield`
-    fn r#yield(it: T0, out: T1) -> Self;
-    /// `Std.IterStep.skip`
-    fn skip(it: T0) -> Self;
-    /// `Std.IterStep.done`
-    fn done() -> Self;
-}
-
-impl<T0: lean_obj::Value, T1: lean_obj::Value> IterStepApi<T0, T1> for IterStep<T0, T1> {
-    fn r#yield(it: T0, out: T1) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(it),
-                    lean_obj::Value::into_obj(out),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn skip(it: T0) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(1, [lean_obj::Value::into_obj(it)], 0).finish(),
-        )
-    }
-    fn done() -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Obj::boxed(2))
+    objs {
+        "Std.IterStep.yield" Yield r#yield 0 shape(2, 0) { "it" it: obj(T0, 0); "out" out: obj(T1, 1); } [0 [it, out] 0 []];
+        "Std.IterStep.skip" Skip skip 1 shape(1, 0) { "it" it: obj(T0, 0); } [1 [it] 0 []];
     }
 }
 

@@ -30,86 +30,13 @@ impl<T0: lean_obj::Value> CNFApi<T0> for CNF<T0> {
     }
 }
 
-/// The fields of [`Clause`] (`Std.Sat.CNF.Clause`), borrowed.
-pub struct ClauseView<'a, T0> {
-    /// `atoms`
-    pub atoms: &'a lean_obj::LArray<T0>,
-    /// `polarities`
-    pub polarities: &'a crate::ByteArray,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a (T0,)>,
-}
-
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::Clause<T0> {
-    type View<'a> = ClauseView<'a, T0>;
-    fn view(o: &lean_obj::Obj) -> ClauseView<'_, T0> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("Clause: not a Clause: {o:?}"));
-        ClauseView {
-            atoms: <lean_obj::LArray<T0> as lean_obj::Value>::cast_ref(c.field(0)),
-            polarities: <crate::ByteArray as lean_obj::Value>::cast_ref(c.field(1)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 0))
-    }
-}
-
-/// `Std.Sat.CNF.Clause`
-pub type Clause<T0> = lean_obj::Lean<kinds::Clause<T0>>;
-
-/// Constructor, fields and updates of [`Clause`].
-pub trait ClauseApi<T0>: Sized {
-    /// `Std.Sat.CNF.Clause.mk`
-    fn mk(atoms: lean_obj::LArray<T0>, polarities: crate::ByteArray) -> Self;
-    /// `atoms`
-    fn atoms(&self) -> &lean_obj::LArray<T0>;
-    /// `{ self with atoms := v }`
-    fn with_atoms(self, v: lean_obj::LArray<T0>) -> Self;
-    /// `polarities`
-    fn polarities(&self) -> &crate::ByteArray;
-}
-
-impl<T0: lean_obj::Value> ClauseApi<T0> for Clause<T0> {
-    fn mk(atoms: lean_obj::LArray<T0>, polarities: crate::ByteArray) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(atoms),
-                    lean_obj::Value::into_obj(polarities),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn atoms(&self) -> &lean_obj::LArray<T0> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("Clause: not a Clause: {:?}", self.obj()));
-        <lean_obj::LArray<T0> as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_atoms(self, v: lean_obj::LArray<T0>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn polarities(&self) -> &crate::ByteArray {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("Clause: not a Clause: {:?}", self.obj()));
-        <crate::ByteArray as lean_obj::Value>::cast_ref(c.field(1))
+lean_structure! {
+    "Std.Sat.CNF.Clause" Clause ClauseView ClauseApi [T0]
+    tag 0 shape(2, 0)
+    mk "Std.Sat.CNF.Clause.mk" [0 [atoms, polarities] 0 []]
+    {
+        "atoms" atoms: obj(lean_obj::LArray<T0>, 0) with with_atoms;
+        "polarities" polarities: obj(crate::ByteArray, 1);
     }
 }
 

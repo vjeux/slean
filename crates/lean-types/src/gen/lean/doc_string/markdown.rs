@@ -59,115 +59,14 @@ impl<T0: lean_obj::Value> MarkdownInlineApi<T0> for MarkdownInline<T0> {
     }
 }
 
-/// The fields of [`InlineCtx`] (`Lean.Doc.MarkdownM.InlineCtx`), borrowed.
-pub struct InlineCtxView<'a> {
-    /// `inEmph`
-    pub in_emph: bool,
-    /// `inBold`
-    pub in_bold: bool,
-    /// `inLink`
-    pub in_link: bool,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::InlineCtx {
-    type View<'a> = InlineCtxView<'a>;
-    fn view(o: &lean_obj::Obj) -> InlineCtxView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(0, 3))
-            .unwrap_or_else(|| panic!("InlineCtx: not a InlineCtx: {o:?}"));
-        InlineCtxView {
-            in_emph: c.u8(0) != 0,
-            in_bold: c.u8(1) != 0,
-            in_link: c.u8(2) != 0,
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(0, 3))
-    }
-}
-
-/// `Lean.Doc.MarkdownM.InlineCtx`
-pub type InlineCtx = lean_obj::Lean<kinds::InlineCtx>;
-
-/// Constructor, fields and updates of [`InlineCtx`].
-pub trait InlineCtxApi: Sized {
-    /// `Lean.Doc.MarkdownM.InlineCtx.mk`
-    fn mk(in_emph: bool, in_bold: bool, in_link: bool) -> Self;
-    /// `inEmph`
-    fn in_emph(&self) -> bool;
-    /// `{ self with inEmph := v }`
-    fn with_in_emph(self, v: bool) -> Self;
-    /// `inBold`
-    fn in_bold(&self) -> bool;
-    /// `{ self with inBold := v }`
-    fn with_in_bold(self, v: bool) -> Self;
-    /// `inLink`
-    fn in_link(&self) -> bool;
-    /// `{ self with inLink := v }`
-    fn with_in_link(self, v: bool) -> Self;
-}
-
-impl InlineCtxApi for InlineCtx {
-    fn mk(in_emph: bool, in_bold: bool, in_link: bool) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(0, [], 3)
-                .u8(0, in_emph as u8)
-                .u8(1, in_bold as u8)
-                .u8(2, in_link as u8)
-                .finish(),
-        )
-    }
-    fn in_emph(&self) -> bool {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(0, 3))
-            .unwrap_or_else(|| panic!("InlineCtx: not a InlineCtx: {:?}", self.obj()));
-        c.u8(0) != 0
-    }
-    fn with_in_emph(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn in_bold(&self) -> bool {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(0, 3))
-            .unwrap_or_else(|| panic!("InlineCtx: not a InlineCtx: {:?}", self.obj()));
-        c.u8(1) != 0
-    }
-    fn with_in_bold(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(1, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn in_link(&self) -> bool {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(0, 3))
-            .unwrap_or_else(|| panic!("InlineCtx: not a InlineCtx: {:?}", self.obj()));
-        c.u8(2) != 0
-    }
-    fn with_in_link(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(2, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
+lean_structure! {
+    "Lean.Doc.MarkdownM.InlineCtx" InlineCtx InlineCtxView InlineCtxApi []
+    tag 0 shape(0, 3)
+    mk "Lean.Doc.MarkdownM.InlineCtx.mk" [0 [] 3 [(in_emph bool, u8, 0)(in_bold bool, u8, 1)(in_link bool, u8, 2)]]
+    {
+        "inEmph" in_emph: bool(u8, 0) with with_in_emph;
+        "inBold" in_bold: bool(u8, 1) with with_in_bold;
+        "inLink" in_link: bool(u8, 2) with with_in_link;
     }
 }
 
@@ -202,96 +101,13 @@ impl StateApi for State {
     }
 }
 
-/// The fields of [`MdRendererState`] (`Lean.Doc.MdRendererState`), borrowed.
-pub struct MdRendererStateView<'a> {
-    /// `imported`
-    pub imported: &'a lean_obj::Obj,
-    /// `current`
-    pub current: &'a lean_obj::Obj,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::MdRendererState {
-    type View<'a> = MdRendererStateView<'a>;
-    fn view(o: &lean_obj::Obj) -> MdRendererStateView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("MdRendererState: not a MdRendererState: {o:?}"));
-        MdRendererStateView {
-            imported: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)),
-            current: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 0))
-    }
-}
-
-/// `Lean.Doc.MdRendererState`
-pub type MdRendererState = lean_obj::Lean<kinds::MdRendererState>;
-
-/// Constructor, fields and updates of [`MdRendererState`].
-pub trait MdRendererStateApi: Sized {
-    /// `Lean.Doc.MdRendererState.mk`
-    fn mk(imported: lean_obj::Obj, current: lean_obj::Obj) -> Self;
-    /// `imported`
-    fn imported(&self) -> &lean_obj::Obj;
-    /// `{ self with imported := v }`
-    fn with_imported(self, v: lean_obj::Obj) -> Self;
-    /// `current`
-    fn current(&self) -> &lean_obj::Obj;
-    /// `{ self with current := v }`
-    fn with_current(self, v: lean_obj::Obj) -> Self;
-}
-
-impl MdRendererStateApi for MdRendererState {
-    fn mk(imported: lean_obj::Obj, current: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(imported),
-                    lean_obj::Value::into_obj(current),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn imported(&self) -> &lean_obj::Obj {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("MdRendererState: not a MdRendererState: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_imported(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn current(&self) -> &lean_obj::Obj {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("MdRendererState: not a MdRendererState: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_current(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
+lean_structure! {
+    "Lean.Doc.MdRendererState" MdRendererState MdRendererStateView MdRendererStateApi []
+    tag 0 shape(2, 0)
+    mk "Lean.Doc.MdRendererState.mk" [0 [imported, current] 0 []]
+    {
+        "imported" imported: obj(lean_obj::Obj, 0) with with_imported;
+        "current" current: obj(lean_obj::Obj, 1) with with_current;
     }
 }
 

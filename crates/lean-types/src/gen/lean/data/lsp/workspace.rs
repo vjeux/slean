@@ -65,325 +65,42 @@ impl DidChangeWatchedFilesRegistrationOptionsApi for DidChangeWatchedFilesRegist
     }
 }
 
-/// `Lean.Lsp.FileChangeType` (an enumeration, passed unboxed as `u8`).
-#[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum FileChangeType {
-    /// `Lean.Lsp.FileChangeType.Created`
-    Created = 0,
-    /// `Lean.Lsp.FileChangeType.Changed`
-    Changed = 1,
-    /// `Lean.Lsp.FileChangeType.Deleted`
-    Deleted = 2,
-}
-
-impl FileChangeType {
-    pub fn from_repr(v: u8) -> FileChangeType {
-        match v {
-            0 => FileChangeType::Created,
-            1 => FileChangeType::Changed,
-            2 => FileChangeType::Deleted,
-            _ => panic!("FileChangeType: invalid constructor index {v}"),
-        }
+lean_enum! {
+    "Lean.Lsp.FileChangeType" FileChangeType u8
+    {
+        "Lean.Lsp.FileChangeType.Created" Created = 0;
+        "Lean.Lsp.FileChangeType.Changed" Changed = 1;
+        "Lean.Lsp.FileChangeType.Deleted" Deleted = 2;
     }
 }
 
-impl crate::BoxedScalar for FileChangeType {
-    const BIG: bool = false;
-    fn to_bits(self) -> u64 {
-        self as u64
-    }
-    fn from_bits(b: u64) -> Self {
-        FileChangeType::from_repr(b as u8)
-    }
-}
-
-/// The fields of [`FileEvent`] (`Lean.Lsp.FileEvent`), borrowed.
-pub struct FileEventView<'a> {
-    /// `uri`
-    pub uri: &'a lean_obj::LString,
-    /// `type`
-    pub r#type: crate::lean::data::lsp::workspace::FileChangeType,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::FileEvent {
-    type View<'a> = FileEventView<'a>;
-    fn view(o: &lean_obj::Obj) -> FileEventView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(1, 1))
-            .unwrap_or_else(|| panic!("FileEvent: not a FileEvent: {o:?}"));
-        FileEventView {
-            uri: <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(0)),
-            r#type: crate::lean::data::lsp::workspace::FileChangeType::from_repr(c.u8(0)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(1, 1))
+lean_structure! {
+    "Lean.Lsp.FileEvent" FileEvent FileEventView FileEventApi []
+    tag 0 shape(1, 1)
+    mk "Lean.Lsp.FileEvent.mk" [0 [uri] 1 [(r#type as u8, u8, 0)]]
+    {
+        "uri" uri: obj(lean_obj::LString, 0) with with_uri;
+        "type" r#type: enm(crate::lean::data::lsp::workspace::FileChangeType, u8, u8, 0) with with_type;
     }
 }
 
-/// `Lean.Lsp.FileEvent`
-pub type FileEvent = lean_obj::Lean<kinds::FileEvent>;
-
-/// Constructor, fields and updates of [`FileEvent`].
-pub trait FileEventApi: Sized {
-    /// `Lean.Lsp.FileEvent.mk`
-    fn mk(
-        uri: lean_obj::LString,
-        r#type: crate::lean::data::lsp::workspace::FileChangeType,
-    ) -> Self;
-    /// `uri`
-    fn uri(&self) -> &lean_obj::LString;
-    /// `{ self with uri := v }`
-    fn with_uri(self, v: lean_obj::LString) -> Self;
-    /// `type`
-    fn r#type(&self) -> crate::lean::data::lsp::workspace::FileChangeType;
-    /// `{ self with type := v }`
-    fn with_type(self, v: crate::lean::data::lsp::workspace::FileChangeType) -> Self;
-}
-
-impl FileEventApi for FileEvent {
-    fn mk(
-        uri: lean_obj::LString,
-        r#type: crate::lean::data::lsp::workspace::FileChangeType,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(0, [lean_obj::Value::into_obj(uri)], 1)
-                .u8(0, r#type as u8)
-                .finish(),
-        )
-    }
-    fn uri(&self) -> &lean_obj::LString {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(1, 1))
-            .unwrap_or_else(|| panic!("FileEvent: not a FileEvent: {:?}", self.obj()));
-        <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_uri(self, v: lean_obj::LString) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn r#type(&self) -> crate::lean::data::lsp::workspace::FileChangeType {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(1, 1))
-            .unwrap_or_else(|| panic!("FileEvent: not a FileEvent: {:?}", self.obj()));
-        crate::lean::data::lsp::workspace::FileChangeType::from_repr(c.u8(0))
-    }
-    fn with_type(self, v: crate::lean::data::lsp::workspace::FileChangeType) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
+lean_structure! {
+    "Lean.Lsp.FileSystemWatcher" FileSystemWatcher FileSystemWatcherView FileSystemWatcherApi []
+    tag 0 shape(2, 0)
+    mk "Lean.Lsp.FileSystemWatcher.mk" [0 [glob_pattern, kind_q] 0 []]
+    {
+        "globPattern" glob_pattern: obj(lean_obj::LString, 0) with with_glob_pattern;
+        "kind?" kind_q: obj(crate::Option<lean_obj::Nat>, 1) with with_kind_q;
     }
 }
 
-/// The fields of [`FileSystemWatcher`] (`Lean.Lsp.FileSystemWatcher`), borrowed.
-pub struct FileSystemWatcherView<'a> {
-    /// `globPattern`
-    pub glob_pattern: &'a lean_obj::LString,
-    /// `kind?`
-    pub kind_q: &'a crate::Option<lean_obj::Nat>,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::FileSystemWatcher {
-    type View<'a> = FileSystemWatcherView<'a>;
-    fn view(o: &lean_obj::Obj) -> FileSystemWatcherView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("FileSystemWatcher: not a FileSystemWatcher: {o:?}"));
-        FileSystemWatcherView {
-            glob_pattern: <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(0)),
-            kind_q: <crate::Option<lean_obj::Nat> as lean_obj::Value>::cast_ref(c.field(1)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 0))
-    }
-}
-
-/// `Lean.Lsp.FileSystemWatcher`
-pub type FileSystemWatcher = lean_obj::Lean<kinds::FileSystemWatcher>;
-
-/// Constructor, fields and updates of [`FileSystemWatcher`].
-pub trait FileSystemWatcherApi: Sized {
-    /// `Lean.Lsp.FileSystemWatcher.mk`
-    fn mk(glob_pattern: lean_obj::LString, kind_q: crate::Option<lean_obj::Nat>) -> Self;
-    /// `globPattern`
-    fn glob_pattern(&self) -> &lean_obj::LString;
-    /// `{ self with globPattern := v }`
-    fn with_glob_pattern(self, v: lean_obj::LString) -> Self;
-    /// `kind?`
-    fn kind_q(&self) -> &crate::Option<lean_obj::Nat>;
-    /// `{ self with kind? := v }`
-    fn with_kind_q(self, v: crate::Option<lean_obj::Nat>) -> Self;
-}
-
-impl FileSystemWatcherApi for FileSystemWatcher {
-    fn mk(glob_pattern: lean_obj::LString, kind_q: crate::Option<lean_obj::Nat>) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(glob_pattern),
-                    lean_obj::Value::into_obj(kind_q),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn glob_pattern(&self) -> &lean_obj::LString {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| {
-                panic!(
-                    "FileSystemWatcher: not a FileSystemWatcher: {:?}",
-                    self.obj()
-                )
-            });
-        <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_glob_pattern(self, v: lean_obj::LString) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn kind_q(&self) -> &crate::Option<lean_obj::Nat> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| {
-                panic!(
-                    "FileSystemWatcher: not a FileSystemWatcher: {:?}",
-                    self.obj()
-                )
-            });
-        <crate::Option<lean_obj::Nat> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_kind_q(self, v: crate::Option<lean_obj::Nat>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-}
-
-/// The fields of [`WorkspaceFolder`] (`Lean.Lsp.WorkspaceFolder`), borrowed.
-pub struct WorkspaceFolderView<'a> {
-    /// `uri`
-    pub uri: &'a lean_obj::LString,
-    /// `name`
-    pub name: &'a lean_obj::LString,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::WorkspaceFolder {
-    type View<'a> = WorkspaceFolderView<'a>;
-    fn view(o: &lean_obj::Obj) -> WorkspaceFolderView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("WorkspaceFolder: not a WorkspaceFolder: {o:?}"));
-        WorkspaceFolderView {
-            uri: <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(0)),
-            name: <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(1)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 0))
-    }
-}
-
-/// `Lean.Lsp.WorkspaceFolder`
-pub type WorkspaceFolder = lean_obj::Lean<kinds::WorkspaceFolder>;
-
-/// Constructor, fields and updates of [`WorkspaceFolder`].
-pub trait WorkspaceFolderApi: Sized {
-    /// `Lean.Lsp.WorkspaceFolder.mk`
-    fn mk(uri: lean_obj::LString, name: lean_obj::LString) -> Self;
-    /// `uri`
-    fn uri(&self) -> &lean_obj::LString;
-    /// `{ self with uri := v }`
-    fn with_uri(self, v: lean_obj::LString) -> Self;
-    /// `name`
-    fn name(&self) -> &lean_obj::LString;
-    /// `{ self with name := v }`
-    fn with_name(self, v: lean_obj::LString) -> Self;
-}
-
-impl WorkspaceFolderApi for WorkspaceFolder {
-    fn mk(uri: lean_obj::LString, name: lean_obj::LString) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(uri),
-                    lean_obj::Value::into_obj(name),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn uri(&self) -> &lean_obj::LString {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("WorkspaceFolder: not a WorkspaceFolder: {:?}", self.obj()));
-        <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_uri(self, v: lean_obj::LString) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn name(&self) -> &lean_obj::LString {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("WorkspaceFolder: not a WorkspaceFolder: {:?}", self.obj()));
-        <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_name(self, v: lean_obj::LString) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
+lean_structure! {
+    "Lean.Lsp.WorkspaceFolder" WorkspaceFolder WorkspaceFolderView WorkspaceFolderApi []
+    tag 0 shape(2, 0)
+    mk "Lean.Lsp.WorkspaceFolder.mk" [0 [uri, name] 0 []]
+    {
+        "uri" uri: obj(lean_obj::LString, 0) with with_uri;
+        "name" name: obj(lean_obj::LString, 1) with with_name;
     }
 }
 

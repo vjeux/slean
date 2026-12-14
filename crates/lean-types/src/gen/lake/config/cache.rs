@@ -30,131 +30,14 @@ impl CacheApi for Cache {
     }
 }
 
-/// The fields of [`CacheOutput`] (`Lake.CacheOutput`), borrowed.
-pub struct CacheOutputView<'a> {
-    /// `data`
-    pub data: &'a crate::lean::data::json::basic::Json,
-    /// `service?`
-    pub service_q: &'a crate::Option<crate::lake::config::cache::CacheServiceName>,
-    /// `scope?`
-    pub scope_q: &'a crate::Option<crate::lake::config::cache::CacheServiceScope>,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::CacheOutput {
-    type View<'a> = CacheOutputView<'a>;
-    fn view(o: &lean_obj::Obj) -> CacheOutputView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("CacheOutput: not a CacheOutput: {o:?}"));
-        CacheOutputView { data: <crate::lean::data::json::basic::Json as lean_obj::Value>::cast_ref(c.field(0)), service_q: <crate::Option<crate::lake::config::cache::CacheServiceName> as lean_obj::Value>::cast_ref(c.field(1)), scope_q: <crate::Option<crate::lake::config::cache::CacheServiceScope> as lean_obj::Value>::cast_ref(c.field(2)), _p: core::marker::PhantomData }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(3, 0))
-    }
-}
-
-/// `Lake.CacheOutput`
-pub type CacheOutput = lean_obj::Lean<kinds::CacheOutput>;
-
-/// Constructor, fields and updates of [`CacheOutput`].
-pub trait CacheOutputApi: Sized {
-    /// `_private.Lake.Config.Cache.0.Lake.CacheOutput.mk`
-    fn mk(
-        data: crate::lean::data::json::basic::Json,
-        service_q: crate::Option<crate::lake::config::cache::CacheServiceName>,
-        scope_q: crate::Option<crate::lake::config::cache::CacheServiceScope>,
-    ) -> Self;
-    /// `data`
-    fn data(&self) -> &crate::lean::data::json::basic::Json;
-    /// `{ self with data := v }`
-    fn with_data(self, v: crate::lean::data::json::basic::Json) -> Self;
-    /// `service?`
-    fn service_q(&self) -> &crate::Option<crate::lake::config::cache::CacheServiceName>;
-    /// `{ self with service? := v }`
-    fn with_service_q(self, v: crate::Option<crate::lake::config::cache::CacheServiceName>)
-    -> Self;
-    /// `scope?`
-    fn scope_q(&self) -> &crate::Option<crate::lake::config::cache::CacheServiceScope>;
-    /// `{ self with scope? := v }`
-    fn with_scope_q(self, v: crate::Option<crate::lake::config::cache::CacheServiceScope>) -> Self;
-}
-
-impl CacheOutputApi for CacheOutput {
-    fn mk(
-        data: crate::lean::data::json::basic::Json,
-        service_q: crate::Option<crate::lake::config::cache::CacheServiceName>,
-        scope_q: crate::Option<crate::lake::config::cache::CacheServiceScope>,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(data),
-                    lean_obj::Value::into_obj(service_q),
-                    lean_obj::Value::into_obj(scope_q),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn data(&self) -> &crate::lean::data::json::basic::Json {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("CacheOutput: not a CacheOutput: {:?}", self.obj()));
-        <crate::lean::data::json::basic::Json as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_data(self, v: crate::lean::data::json::basic::Json) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn service_q(&self) -> &crate::Option<crate::lake::config::cache::CacheServiceName> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("CacheOutput: not a CacheOutput: {:?}", self.obj()));
-        <crate::Option<crate::lake::config::cache::CacheServiceName> as lean_obj::Value>::cast_ref(
-            c.field(1),
-        )
-    }
-    fn with_service_q(
-        self,
-        v: crate::Option<crate::lake::config::cache::CacheServiceName>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn scope_q(&self) -> &crate::Option<crate::lake::config::cache::CacheServiceScope> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("CacheOutput: not a CacheOutput: {:?}", self.obj()));
-        <crate::Option<crate::lake::config::cache::CacheServiceScope> as lean_obj::Value>::cast_ref(
-            c.field(2),
-        )
-    }
-    fn with_scope_q(self, v: crate::Option<crate::lake::config::cache::CacheServiceScope>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
+lean_structure! {
+    "Lake.CacheOutput" CacheOutput CacheOutputView CacheOutputApi []
+    tag 0 shape(3, 0)
+    mk "_private.Lake.Config.Cache.0.Lake.CacheOutput.mk" [0 [data, service_q, scope_q] 0 []]
+    {
+        "data" data: obj(crate::lean::data::json::basic::Json, 0) with with_data;
+        "service?" service_q: obj(crate::Option<crate::lake::config::cache::CacheServiceName>, 1) with with_service_q;
+        "scope?" scope_q: obj(crate::Option<crate::lake::config::cache::CacheServiceScope>, 2) with with_scope_q;
     }
 }
 
@@ -216,74 +99,15 @@ impl CacheServiceScopeApi for CacheServiceScope {
     }
 }
 
-/// The constructors of [`CacheServiceScopeImpl`] (`_private.Lake.Config.Cache.0.Lake.CacheServiceScopeImpl`), fields borrowed.
-pub enum CacheServiceScopeImplView<'a> {
-    /// `_private.Lake.Config.Cache.0.Lake.CacheServiceScopeImpl.str`
-    Str { s: &'a lean_obj::LString },
-    /// `_private.Lake.Config.Cache.0.Lake.CacheServiceScopeImpl.repo`
-    Repo { s: &'a lean_obj::LString },
-    #[doc(hidden)]
-    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
-}
-
-impl lean_obj::Kind for kinds::CacheServiceScopeImpl {
-    type View<'a> = CacheServiceScopeImplView<'a>;
-    #[allow(unreachable_code)]
-    fn view(o: &lean_obj::Obj) -> CacheServiceScopeImplView<'_> {
-        if let Some(i) = o.unbox() {
-            return match i {
-                _ => panic!("CacheServiceScopeImpl: invalid boxed constructor {i}"),
-            };
-        }
-        let c = o
-            .ctor()
-            .unwrap_or_else(|| panic!("CacheServiceScopeImpl: not a constructor: {o:?}"));
-        match c.tag() {
-            0 if c.has_shape(1, 0) => CacheServiceScopeImplView::Str {
-                s: <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(0)),
-            },
-            1 if c.has_shape(1, 0) => CacheServiceScopeImplView::Repo {
-                s: <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(0)),
-            },
-            t => panic!(
-                "CacheServiceScopeImpl: constructor {t} with {} fields",
-                c.num_objs()
-            ),
-        }
+lean_inductive! {
+    "_private.Lake.Config.Cache.0.Lake.CacheServiceScopeImpl" CacheServiceScopeImpl CacheServiceScopeImplView CacheServiceScopeImplApi []
+    boxed {
     }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        match o.unbox() {
-            Some(i) => [].contains(&i),
-            None => o.ctor().is_some_and(|c| match c.tag() {
-                0 => c.has_shape(1, 0),
-                1 => c.has_shape(1, 0),
-                _ => false,
-            }),
-        }
+    units {
     }
-}
-
-/// `_private.Lake.Config.Cache.0.Lake.CacheServiceScopeImpl`
-pub type CacheServiceScopeImpl = lean_obj::Lean<kinds::CacheServiceScopeImpl>;
-
-/// Constructors of [`CacheServiceScopeImpl`].
-pub trait CacheServiceScopeImplApi: Sized {
-    /// `_private.Lake.Config.Cache.0.Lake.CacheServiceScopeImpl.str`
-    fn str(s: lean_obj::LString) -> Self;
-    /// `_private.Lake.Config.Cache.0.Lake.CacheServiceScopeImpl.repo`
-    fn repo(s: lean_obj::LString) -> Self;
-}
-
-impl CacheServiceScopeImplApi for CacheServiceScopeImpl {
-    fn str(s: lean_obj::LString) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(0, [lean_obj::Value::into_obj(s)], 0).finish(),
-        )
-    }
-    fn repo(s: lean_obj::LString) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(1, [lean_obj::Value::into_obj(s)], 0).finish(),
-        )
+    objs {
+        "_private.Lake.Config.Cache.0.Lake.CacheServiceScopeImpl.str" Str str 0 shape(1, 0) { "s" s: obj(lean_obj::LString, 0); } [0 [s] 0 []];
+        "_private.Lake.Config.Cache.0.Lake.CacheServiceScopeImpl.repo" Repo repo 1 shape(1, 0) { "s" s: obj(lean_obj::LString, 0); } [1 [s] 0 []];
     }
 }
 

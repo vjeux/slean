@@ -59,146 +59,16 @@ impl<T0: lean_obj::Value> AppendApi<T0> for Append<T0> {
     }
 }
 
-/// The fields of [`Applicative`] (`Applicative`), borrowed.
-pub struct ApplicativeView<'a, T0> {
-    /// `toFunctor`
-    pub to_functor: &'a crate::init::prelude::Functor<T0>,
-    /// `toPure`
-    pub to_pure: &'a crate::init::prelude::Pure<T0>,
-    /// `toSeq`
-    pub to_seq: &'a crate::init::prelude::Seq<T0>,
-    /// `toSeqLeft`
-    pub to_seq_left: &'a crate::init::prelude::SeqLeft<T0>,
-    /// `toSeqRight`
-    pub to_seq_right: &'a crate::init::prelude::SeqRight<T0>,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a (T0,)>,
-}
-
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::Applicative<T0> {
-    type View<'a> = ApplicativeView<'a, T0>;
-    fn view(o: &lean_obj::Obj) -> ApplicativeView<'_, T0> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(5, 0))
-            .unwrap_or_else(|| panic!("Applicative: not a Applicative: {o:?}"));
-        ApplicativeView {
-            to_functor: <crate::init::prelude::Functor<T0> as lean_obj::Value>::cast_ref(
-                c.field(0),
-            ),
-            to_pure: <crate::init::prelude::Pure<T0> as lean_obj::Value>::cast_ref(c.field(1)),
-            to_seq: <crate::init::prelude::Seq<T0> as lean_obj::Value>::cast_ref(c.field(2)),
-            to_seq_left: <crate::init::prelude::SeqLeft<T0> as lean_obj::Value>::cast_ref(
-                c.field(3),
-            ),
-            to_seq_right: <crate::init::prelude::SeqRight<T0> as lean_obj::Value>::cast_ref(
-                c.field(4),
-            ),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(5, 0))
-    }
-}
-
-/// `Applicative`
-pub type Applicative<T0> = lean_obj::Lean<kinds::Applicative<T0>>;
-
-/// Constructor, fields and updates of [`Applicative`].
-pub trait ApplicativeApi<T0>: Sized {
-    /// `Applicative.mk`
-    fn mk(
-        to_functor: crate::init::prelude::Functor<T0>,
-        to_pure: crate::init::prelude::Pure<T0>,
-        to_seq: crate::init::prelude::Seq<T0>,
-        to_seq_left: crate::init::prelude::SeqLeft<T0>,
-        to_seq_right: crate::init::prelude::SeqRight<T0>,
-    ) -> Self;
-    /// `toFunctor`
-    fn to_functor(&self) -> &crate::init::prelude::Functor<T0>;
-    /// `toPure`
-    fn to_pure(&self) -> &crate::init::prelude::Pure<T0>;
-    /// `{ self with toPure := v }`
-    fn with_to_pure(self, v: crate::init::prelude::Pure<T0>) -> Self;
-    /// `toSeq`
-    fn to_seq(&self) -> &crate::init::prelude::Seq<T0>;
-    /// `toSeqLeft`
-    fn to_seq_left(&self) -> &crate::init::prelude::SeqLeft<T0>;
-    /// `toSeqRight`
-    fn to_seq_right(&self) -> &crate::init::prelude::SeqRight<T0>;
-}
-
-impl<T0: lean_obj::Value> ApplicativeApi<T0> for Applicative<T0> {
-    fn mk(
-        to_functor: crate::init::prelude::Functor<T0>,
-        to_pure: crate::init::prelude::Pure<T0>,
-        to_seq: crate::init::prelude::Seq<T0>,
-        to_seq_left: crate::init::prelude::SeqLeft<T0>,
-        to_seq_right: crate::init::prelude::SeqRight<T0>,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(to_functor),
-                    lean_obj::Value::into_obj(to_pure),
-                    lean_obj::Value::into_obj(to_seq),
-                    lean_obj::Value::into_obj(to_seq_left),
-                    lean_obj::Value::into_obj(to_seq_right),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn to_functor(&self) -> &crate::init::prelude::Functor<T0> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(5, 0))
-            .unwrap_or_else(|| panic!("Applicative: not a Applicative: {:?}", self.obj()));
-        <crate::init::prelude::Functor<T0> as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn to_pure(&self) -> &crate::init::prelude::Pure<T0> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(5, 0))
-            .unwrap_or_else(|| panic!("Applicative: not a Applicative: {:?}", self.obj()));
-        <crate::init::prelude::Pure<T0> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_to_pure(self, v: crate::init::prelude::Pure<T0>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn to_seq(&self) -> &crate::init::prelude::Seq<T0> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(5, 0))
-            .unwrap_or_else(|| panic!("Applicative: not a Applicative: {:?}", self.obj()));
-        <crate::init::prelude::Seq<T0> as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn to_seq_left(&self) -> &crate::init::prelude::SeqLeft<T0> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(5, 0))
-            .unwrap_or_else(|| panic!("Applicative: not a Applicative: {:?}", self.obj()));
-        <crate::init::prelude::SeqLeft<T0> as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn to_seq_right(&self) -> &crate::init::prelude::SeqRight<T0> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(5, 0))
-            .unwrap_or_else(|| panic!("Applicative: not a Applicative: {:?}", self.obj()));
-        <crate::init::prelude::SeqRight<T0> as lean_obj::Value>::cast_ref(c.field(4))
+lean_structure! {
+    "Applicative" Applicative ApplicativeView ApplicativeApi [T0]
+    tag 0 shape(5, 0)
+    mk "Applicative.mk" [0 [to_functor, to_pure, to_seq, to_seq_left, to_seq_right] 0 []]
+    {
+        "toFunctor" to_functor: obj(crate::init::prelude::Functor<T0>, 0);
+        "toPure" to_pure: obj(crate::init::prelude::Pure<T0>, 1) with with_to_pure;
+        "toSeq" to_seq: obj(crate::init::prelude::Seq<T0>, 2);
+        "toSeqLeft" to_seq_left: obj(crate::init::prelude::SeqLeft<T0>, 3);
+        "toSeqRight" to_seq_right: obj(crate::init::prelude::SeqRight<T0>, 4);
     }
 }
 
@@ -289,195 +159,38 @@ impl BitVecApi for BitVec {
     }
 }
 
-/// `Bool` (an enumeration, passed unboxed as `u8`).
-#[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Inhabited)]
-#[lean(default = crate::init::prelude::Bool::False)]
-#[lean(name = "Bool", rust = crate::init::prelude::Bool, enumeration)]
-pub enum Bool {
-    /// `Bool.false`
-    #[lean(ctor = "false", full = "Bool.false")]
-    False = 0,
-    /// `Bool.true`
-    #[lean(ctor = "true", full = "Bool.true")]
-    True = 1,
-}
-
-impl Bool {
-    pub fn from_repr(v: u8) -> Bool {
-        match v {
-            0 => Bool::False,
-            1 => Bool::True,
-            _ => panic!("Bool: invalid constructor index {v}"),
-        }
+lean_enum! {
+    "Bool" Bool u8
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = crate::init::prelude::Bool::False)]
+    #[lean(name = "Bool", rust = crate::init::prelude::Bool, enumeration)]
+    {
+        "Bool.false" False = 0 #[lean(ctor = "false", full = "Bool.false")];
+        "Bool.true" True = 1 #[lean(ctor = "true", full = "Bool.true")];
     }
 }
 
-impl crate::BoxedScalar for Bool {
-    const BIG: bool = false;
-    fn to_bits(self) -> u64 {
-        self as u64
+lean_inductive! {
+    "EStateM.Result" Result ResultView ResultApi [T0, T1, T2]
+    boxed {
     }
-    fn from_bits(b: u64) -> Self {
-        Bool::from_repr(b as u8)
+    units {
     }
-}
-
-/// The constructors of [`Result`] (`EStateM.Result`), fields borrowed.
-pub enum ResultView<'a, T0, T1, T2> {
-    /// `EStateM.Result.ok`
-    Ok { a0: &'a T2, a1: &'a T1 },
-    /// `EStateM.Result.error`
-    Error { a0: &'a T0, a1: &'a T1 },
-    #[doc(hidden)]
-    _Phantom(
-        core::convert::Infallible,
-        core::marker::PhantomData<&'a (T0, T1, T2)>,
-    ),
-}
-
-impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value> lean_obj::Kind
-    for kinds::Result<T0, T1, T2>
-{
-    type View<'a> = ResultView<'a, T0, T1, T2>;
-    #[allow(unreachable_code)]
-    fn view(o: &lean_obj::Obj) -> ResultView<'_, T0, T1, T2> {
-        if let Some(i) = o.unbox() {
-            return match i {
-                _ => panic!("Result: invalid boxed constructor {i}"),
-            };
-        }
-        let c = o
-            .ctor()
-            .unwrap_or_else(|| panic!("Result: not a constructor: {o:?}"));
-        match c.tag() {
-            0 if c.has_shape(2, 0) => ResultView::Ok {
-                a0: <T2 as lean_obj::Value>::cast_ref(c.field(0)),
-                a1: <T1 as lean_obj::Value>::cast_ref(c.field(1)),
-            },
-            1 if c.has_shape(2, 0) => ResultView::Error {
-                a0: <T0 as lean_obj::Value>::cast_ref(c.field(0)),
-                a1: <T1 as lean_obj::Value>::cast_ref(c.field(1)),
-            },
-            t => panic!("Result: constructor {t} with {} fields", c.num_objs()),
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        match o.unbox() {
-            Some(i) => [].contains(&i),
-            None => o.ctor().is_some_and(|c| match c.tag() {
-                0 => c.has_shape(2, 0),
-                1 => c.has_shape(2, 0),
-                _ => false,
-            }),
-        }
+    objs {
+        "EStateM.Result.ok" Ok ok 0 shape(2, 0) { "a._@._internal._hyg.0" a0: obj(T2, 0); "a._@._internal._hyg.0" a1: obj(T1, 1); } [0 [a0, a1] 0 []];
+        "EStateM.Result.error" Error error 1 shape(2, 0) { "a._@._internal._hyg.0" a0: obj(T0, 0); "a._@._internal._hyg.0" a1: obj(T1, 1); } [1 [a0, a1] 0 []];
     }
 }
 
-/// `EStateM.Result`
-pub type Result<T0, T1, T2> = lean_obj::Lean<kinds::Result<T0, T1, T2>>;
-
-/// Constructors of [`Result`].
-pub trait ResultApi<T0, T1, T2>: Sized {
-    /// `EStateM.Result.ok`
-    fn ok(a0: T2, a1: T1) -> Self;
-    /// `EStateM.Result.error`
-    fn error(a0: T0, a1: T1) -> Self;
-}
-
-impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value> ResultApi<T0, T1, T2>
-    for Result<T0, T1, T2>
-{
-    fn ok(a0: T2, a1: T1) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [lean_obj::Value::into_obj(a0), lean_obj::Value::into_obj(a1)],
-                0,
-            )
-            .finish(),
-        )
+lean_inductive! {
+    "Except" Except ExceptView ExceptApi [T0, T1]
+    boxed {
     }
-    fn error(a0: T0, a1: T1) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                1,
-                [lean_obj::Value::into_obj(a0), lean_obj::Value::into_obj(a1)],
-                0,
-            )
-            .finish(),
-        )
+    units {
     }
-}
-
-/// The constructors of [`Except`] (`Except`), fields borrowed.
-pub enum ExceptView<'a, T0, T1> {
-    /// `Except.error`
-    Error { a0: &'a T0 },
-    /// `Except.ok`
-    Ok { a0: &'a T1 },
-    #[doc(hidden)]
-    _Phantom(
-        core::convert::Infallible,
-        core::marker::PhantomData<&'a (T0, T1)>,
-    ),
-}
-
-impl<T0: lean_obj::Value, T1: lean_obj::Value> lean_obj::Kind for kinds::Except<T0, T1> {
-    type View<'a> = ExceptView<'a, T0, T1>;
-    #[allow(unreachable_code)]
-    fn view(o: &lean_obj::Obj) -> ExceptView<'_, T0, T1> {
-        if let Some(i) = o.unbox() {
-            return match i {
-                _ => panic!("Except: invalid boxed constructor {i}"),
-            };
-        }
-        let c = o
-            .ctor()
-            .unwrap_or_else(|| panic!("Except: not a constructor: {o:?}"));
-        match c.tag() {
-            0 if c.has_shape(1, 0) => ExceptView::Error {
-                a0: <T0 as lean_obj::Value>::cast_ref(c.field(0)),
-            },
-            1 if c.has_shape(1, 0) => ExceptView::Ok {
-                a0: <T1 as lean_obj::Value>::cast_ref(c.field(0)),
-            },
-            t => panic!("Except: constructor {t} with {} fields", c.num_objs()),
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        match o.unbox() {
-            Some(i) => [].contains(&i),
-            None => o.ctor().is_some_and(|c| match c.tag() {
-                0 => c.has_shape(1, 0),
-                1 => c.has_shape(1, 0),
-                _ => false,
-            }),
-        }
-    }
-}
-
-/// `Except`
-pub type Except<T0, T1> = lean_obj::Lean<kinds::Except<T0, T1>>;
-
-/// Constructors of [`Except`].
-pub trait ExceptApi<T0, T1>: Sized {
-    /// `Except.error`
-    fn error(a0: T0) -> Self;
-    /// `Except.ok`
-    fn ok(a0: T1) -> Self;
-}
-
-impl<T0: lean_obj::Value, T1: lean_obj::Value> ExceptApi<T0, T1> for Except<T0, T1> {
-    fn error(a0: T0) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(0, [lean_obj::Value::into_obj(a0)], 0).finish(),
-        )
-    }
-    fn ok(a0: T1) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(1, [lean_obj::Value::into_obj(a0)], 0).finish(),
-        )
+    objs {
+        "Except.error" Error error 0 shape(1, 0) { "a._@._internal._hyg.0" a0: obj(T0, 0); } [0 [a0] 0 []];
+        "Except.ok" Ok ok 1 shape(1, 0) { "a._@._internal._hyg.0" a0: obj(T1, 0); } [1 [a0] 0 []];
     }
 }
 
@@ -510,86 +223,13 @@ impl FinApi for Fin {
     }
 }
 
-/// The fields of [`Functor`] (`Functor`), borrowed.
-pub struct FunctorView<'a, T0> {
-    /// `map`
-    pub map: &'a lean_obj::Obj,
-    /// `mapConst`
-    pub map_const: &'a lean_obj::Obj,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a (T0,)>,
-}
-
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::Functor<T0> {
-    type View<'a> = FunctorView<'a, T0>;
-    fn view(o: &lean_obj::Obj) -> FunctorView<'_, T0> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("Functor: not a Functor: {o:?}"));
-        FunctorView {
-            map: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)),
-            map_const: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 0))
-    }
-}
-
-/// `Functor`
-pub type Functor<T0> = lean_obj::Lean<kinds::Functor<T0>>;
-
-/// Constructor, fields and updates of [`Functor`].
-pub trait FunctorApi<T0>: Sized {
-    /// `Functor.mk`
-    fn mk(map: lean_obj::Obj, map_const: lean_obj::Obj) -> Self;
-    /// `map`
-    fn map(&self) -> &lean_obj::Obj;
-    /// `{ self with map := v }`
-    fn with_map(self, v: lean_obj::Obj) -> Self;
-    /// `mapConst`
-    fn map_const(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value> FunctorApi<T0> for Functor<T0> {
-    fn mk(map: lean_obj::Obj, map_const: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(map),
-                    lean_obj::Value::into_obj(map_const),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn map(&self) -> &lean_obj::Obj {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("Functor: not a Functor: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_map(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn map_const(&self) -> &lean_obj::Obj {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("Functor: not a Functor: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
+lean_structure! {
+    "Functor" Functor FunctorView FunctorApi [T0]
+    tag 0 shape(2, 0)
+    mk "Functor.mk" [0 [map, map_const] 0 []]
+    {
+        "map" map: obj(lean_obj::Obj, 0) with with_map;
+        "mapConst" map_const: obj(lean_obj::Obj, 1);
     }
 }
 
@@ -756,902 +396,87 @@ impl<T0: lean_obj::Value> LTApi<T0> for LT<T0> {
     }
 }
 
-/// The fields of [`Context`] (`Lean.Macro.Context`), borrowed.
-pub struct ContextView<'a> {
-    /// `methods`
-    pub methods: &'a lean_obj::Obj,
-    /// `quotContext`
-    pub quot_context: &'a crate::init::prelude::Name,
-    /// `currMacroScope`
-    pub curr_macro_scope: &'a lean_obj::Nat,
-    /// `currRecDepth`
-    pub curr_rec_depth: &'a lean_obj::Nat,
-    /// `maxRecDepth`
-    pub max_rec_depth: &'a lean_obj::Nat,
-    /// `ref`
-    pub r#ref: &'a crate::init::prelude::Syntax,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::Context {
-    type View<'a> = ContextView<'a>;
-    fn view(o: &lean_obj::Obj) -> ContextView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(6, 0))
-            .unwrap_or_else(|| panic!("Context: not a Context: {o:?}"));
-        ContextView {
-            methods: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)),
-            quot_context: <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(1)),
-            curr_macro_scope: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(2)),
-            curr_rec_depth: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(3)),
-            max_rec_depth: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(4)),
-            r#ref: <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(5)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(6, 0))
+lean_structure! {
+    "Lean.Macro.Context" Context ContextView ContextApi []
+    tag 0 shape(6, 0)
+    mk "Lean.Macro.Context.mk" [0 [methods, quot_context, curr_macro_scope, curr_rec_depth, max_rec_depth, r#ref] 0 []]
+    {
+        "methods" methods: obj(lean_obj::Obj, 0) with with_methods;
+        "quotContext" quot_context: obj(crate::init::prelude::Name, 1);
+        "currMacroScope" curr_macro_scope: obj(lean_obj::Nat, 2) with with_curr_macro_scope;
+        "currRecDepth" curr_rec_depth: obj(lean_obj::Nat, 3) with with_curr_rec_depth;
+        "maxRecDepth" max_rec_depth: obj(lean_obj::Nat, 4) with with_max_rec_depth;
+        "ref" r#ref: obj(crate::init::prelude::Syntax, 5) with with_ref;
     }
 }
 
-/// `Lean.Macro.Context`
-pub type Context = lean_obj::Lean<kinds::Context>;
-
-/// Constructor, fields and updates of [`Context`].
-pub trait ContextApi: Sized {
-    /// `Lean.Macro.Context.mk`
-    fn mk(
-        methods: lean_obj::Obj,
-        quot_context: crate::init::prelude::Name,
-        curr_macro_scope: lean_obj::Nat,
-        curr_rec_depth: lean_obj::Nat,
-        max_rec_depth: lean_obj::Nat,
-        r#ref: crate::init::prelude::Syntax,
-    ) -> Self;
-    /// `methods`
-    fn methods(&self) -> &lean_obj::Obj;
-    /// `{ self with methods := v }`
-    fn with_methods(self, v: lean_obj::Obj) -> Self;
-    /// `quotContext`
-    fn quot_context(&self) -> &crate::init::prelude::Name;
-    /// `currMacroScope`
-    fn curr_macro_scope(&self) -> &lean_obj::Nat;
-    /// `{ self with currMacroScope := v }`
-    fn with_curr_macro_scope(self, v: lean_obj::Nat) -> Self;
-    /// `currRecDepth`
-    fn curr_rec_depth(&self) -> &lean_obj::Nat;
-    /// `{ self with currRecDepth := v }`
-    fn with_curr_rec_depth(self, v: lean_obj::Nat) -> Self;
-    /// `maxRecDepth`
-    fn max_rec_depth(&self) -> &lean_obj::Nat;
-    /// `{ self with maxRecDepth := v }`
-    fn with_max_rec_depth(self, v: lean_obj::Nat) -> Self;
-    /// `ref`
-    fn r#ref(&self) -> &crate::init::prelude::Syntax;
-    /// `{ self with ref := v }`
-    fn with_ref(self, v: crate::init::prelude::Syntax) -> Self;
-}
-
-impl ContextApi for Context {
-    fn mk(
-        methods: lean_obj::Obj,
-        quot_context: crate::init::prelude::Name,
-        curr_macro_scope: lean_obj::Nat,
-        curr_rec_depth: lean_obj::Nat,
-        max_rec_depth: lean_obj::Nat,
-        r#ref: crate::init::prelude::Syntax,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(methods),
-                    lean_obj::Value::into_obj(quot_context),
-                    lean_obj::Value::into_obj(curr_macro_scope),
-                    lean_obj::Value::into_obj(curr_rec_depth),
-                    lean_obj::Value::into_obj(max_rec_depth),
-                    lean_obj::Value::into_obj(r#ref),
-                ],
-                0,
-            )
-            .finish(),
-        )
+lean_inductive! {
+    "Lean.Macro.Exception" Exception ExceptionView ExceptionApi []
+    boxed {
+        "Lean.Macro.Exception.unsupportedSyntax" UnsupportedSyntax unsupported_syntax 1;
     }
-    fn methods(&self) -> &lean_obj::Obj {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(6, 0))
-            .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
+    units {
     }
-    fn with_methods(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn quot_context(&self) -> &crate::init::prelude::Name {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(6, 0))
-            .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
-        <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn curr_macro_scope(&self) -> &lean_obj::Nat {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(6, 0))
-            .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_curr_macro_scope(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn curr_rec_depth(&self) -> &lean_obj::Nat {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(6, 0))
-            .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_curr_rec_depth(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn max_rec_depth(&self) -> &lean_obj::Nat {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(6, 0))
-            .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(4))
-    }
-    fn with_max_rec_depth(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn r#ref(&self) -> &crate::init::prelude::Syntax {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(6, 0))
-            .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
-        <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(5))
-    }
-    fn with_ref(self, v: crate::init::prelude::Syntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(5, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
+    objs {
+        "Lean.Macro.Exception.error" Error error 0 shape(2, 0) { "a._@._internal._hyg.0" a0: obj(crate::init::prelude::Syntax, 0); "a._@._internal._hyg.0" a1: obj(lean_obj::LString, 1); } [0 [a0, a1] 0 []];
     }
 }
 
-/// The constructors of [`Exception`] (`Lean.Macro.Exception`), fields borrowed.
-pub enum ExceptionView<'a> {
-    /// `Lean.Macro.Exception.error`
-    Error {
-        a0: &'a crate::init::prelude::Syntax,
-        a1: &'a lean_obj::LString,
-    },
-    /// `Lean.Macro.Exception.unsupportedSyntax`
-    UnsupportedSyntax,
-    #[doc(hidden)]
-    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
-}
-
-impl lean_obj::Kind for kinds::Exception {
-    type View<'a> = ExceptionView<'a>;
-    #[allow(unreachable_code)]
-    fn view(o: &lean_obj::Obj) -> ExceptionView<'_> {
-        if let Some(i) = o.unbox() {
-            return match i {
-                1 => ExceptionView::UnsupportedSyntax,
-                _ => panic!("Exception: invalid boxed constructor {i}"),
-            };
-        }
-        let c = o
-            .ctor()
-            .unwrap_or_else(|| panic!("Exception: not a constructor: {o:?}"));
-        match c.tag() {
-            0 if c.has_shape(2, 0) => ExceptionView::Error {
-                a0: <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(0)),
-                a1: <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(1)),
-            },
-            t => panic!("Exception: constructor {t} with {} fields", c.num_objs()),
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        match o.unbox() {
-            Some(i) => [1usize].contains(&i),
-            None => o.ctor().is_some_and(|c| match c.tag() {
-                0 => c.has_shape(2, 0),
-                _ => false,
-            }),
-        }
+lean_structure! {
+    "Lean.Macro.Methods" Methods MethodsView MethodsApi []
+    tag 0 shape(5, 0)
+    mk "Lean.Macro.Methods.mk" [0 [expand_macro_q, get_curr_namespace, has_decl, resolve_namespace, resolve_global_name] 0 []]
+    {
+        "expandMacro?" expand_macro_q: obj(lean_obj::Obj, 0) with with_expand_macro_q;
+        "getCurrNamespace" get_curr_namespace: obj(lean_obj::Obj, 1) with with_get_curr_namespace;
+        "hasDecl" has_decl: obj(lean_obj::Obj, 2) with with_has_decl;
+        "resolveNamespace" resolve_namespace: obj(lean_obj::Obj, 3) with with_resolve_namespace;
+        "resolveGlobalName" resolve_global_name: obj(lean_obj::Obj, 4) with with_resolve_global_name;
     }
 }
 
-/// `Lean.Macro.Exception`
-pub type Exception = lean_obj::Lean<kinds::Exception>;
-
-/// Constructors of [`Exception`].
-pub trait ExceptionApi: Sized {
-    /// `Lean.Macro.Exception.error`
-    fn error(a0: crate::init::prelude::Syntax, a1: lean_obj::LString) -> Self;
-    /// `Lean.Macro.Exception.unsupportedSyntax`
-    fn unsupported_syntax() -> Self;
-}
-
-impl ExceptionApi for Exception {
-    fn error(a0: crate::init::prelude::Syntax, a1: lean_obj::LString) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [lean_obj::Value::into_obj(a0), lean_obj::Value::into_obj(a1)],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn unsupported_syntax() -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Obj::boxed(1))
+lean_structure! {
+    "Lean.Macro.State" State StateView StateApi []
+    tag 0 shape(3, 0)
+    mk "_private.Init.Prelude.0.Lean.Macro.State.mk" [0 [macro_scope, trace_msgs, expanded_macro_decls] 0 []]
+    {
+        "macroScope" macro_scope: obj(lean_obj::Nat, 0) with with_macro_scope;
+        "traceMsgs" trace_msgs: obj(crate::List<crate::Prod<crate::init::prelude::Name, lean_obj::LString>>, 1) with with_trace_msgs;
+        "expandedMacroDecls" expanded_macro_decls: obj(crate::List<crate::init::prelude::Name>, 2) with with_expanded_macro_decls;
     }
 }
 
-/// The fields of [`Methods`] (`Lean.Macro.Methods`), borrowed.
-pub struct MethodsView<'a> {
-    /// `expandMacro?`
-    pub expand_macro_q: &'a lean_obj::Obj,
-    /// `getCurrNamespace`
-    pub get_curr_namespace: &'a lean_obj::Obj,
-    /// `hasDecl`
-    pub has_decl: &'a lean_obj::Obj,
-    /// `resolveNamespace`
-    pub resolve_namespace: &'a lean_obj::Obj,
-    /// `resolveGlobalName`
-    pub resolve_global_name: &'a lean_obj::Obj,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::Methods {
-    type View<'a> = MethodsView<'a>;
-    fn view(o: &lean_obj::Obj) -> MethodsView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(5, 0))
-            .unwrap_or_else(|| panic!("Methods: not a Methods: {o:?}"));
-        MethodsView {
-            expand_macro_q: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)),
-            get_curr_namespace: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1)),
-            has_decl: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(2)),
-            resolve_namespace: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(3)),
-            resolve_global_name: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(4)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(5, 0))
+lean_structure! {
+    "Lean.MacroScopesView" MacroScopesView MacroScopesViewView MacroScopesViewApi []
+    tag 0 shape(4, 0)
+    mk "Lean.MacroScopesView.mk" [0 [name, imported, ctx, scopes] 0 []]
+    {
+        "name" name: obj(crate::init::prelude::Name, 0) with with_name;
+        "imported" imported: obj(crate::init::prelude::Name, 1);
+        "ctx" ctx: obj(crate::init::prelude::Name, 2) with with_ctx;
+        "scopes" scopes: obj(crate::List<lean_obj::Nat>, 3) with with_scopes;
     }
 }
 
-/// `Lean.Macro.Methods`
-pub type Methods = lean_obj::Lean<kinds::Methods>;
-
-/// Constructor, fields and updates of [`Methods`].
-pub trait MethodsApi: Sized {
-    /// `Lean.Macro.Methods.mk`
-    fn mk(
-        expand_macro_q: lean_obj::Obj,
-        get_curr_namespace: lean_obj::Obj,
-        has_decl: lean_obj::Obj,
-        resolve_namespace: lean_obj::Obj,
-        resolve_global_name: lean_obj::Obj,
-    ) -> Self;
-    /// `expandMacro?`
-    fn expand_macro_q(&self) -> &lean_obj::Obj;
-    /// `{ self with expandMacro? := v }`
-    fn with_expand_macro_q(self, v: lean_obj::Obj) -> Self;
-    /// `getCurrNamespace`
-    fn get_curr_namespace(&self) -> &lean_obj::Obj;
-    /// `{ self with getCurrNamespace := v }`
-    fn with_get_curr_namespace(self, v: lean_obj::Obj) -> Self;
-    /// `hasDecl`
-    fn has_decl(&self) -> &lean_obj::Obj;
-    /// `{ self with hasDecl := v }`
-    fn with_has_decl(self, v: lean_obj::Obj) -> Self;
-    /// `resolveNamespace`
-    fn resolve_namespace(&self) -> &lean_obj::Obj;
-    /// `{ self with resolveNamespace := v }`
-    fn with_resolve_namespace(self, v: lean_obj::Obj) -> Self;
-    /// `resolveGlobalName`
-    fn resolve_global_name(&self) -> &lean_obj::Obj;
-    /// `{ self with resolveGlobalName := v }`
-    fn with_resolve_global_name(self, v: lean_obj::Obj) -> Self;
-}
-
-impl MethodsApi for Methods {
-    fn mk(
-        expand_macro_q: lean_obj::Obj,
-        get_curr_namespace: lean_obj::Obj,
-        has_decl: lean_obj::Obj,
-        resolve_namespace: lean_obj::Obj,
-        resolve_global_name: lean_obj::Obj,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(expand_macro_q),
-                    lean_obj::Value::into_obj(get_curr_namespace),
-                    lean_obj::Value::into_obj(has_decl),
-                    lean_obj::Value::into_obj(resolve_namespace),
-                    lean_obj::Value::into_obj(resolve_global_name),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn expand_macro_q(&self) -> &lean_obj::Obj {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(5, 0))
-            .unwrap_or_else(|| panic!("Methods: not a Methods: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_expand_macro_q(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn get_curr_namespace(&self) -> &lean_obj::Obj {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(5, 0))
-            .unwrap_or_else(|| panic!("Methods: not a Methods: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_get_curr_namespace(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn has_decl(&self) -> &lean_obj::Obj {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(5, 0))
-            .unwrap_or_else(|| panic!("Methods: not a Methods: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_has_decl(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn resolve_namespace(&self) -> &lean_obj::Obj {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(5, 0))
-            .unwrap_or_else(|| panic!("Methods: not a Methods: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_resolve_namespace(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn resolve_global_name(&self) -> &lean_obj::Obj {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(5, 0))
-            .unwrap_or_else(|| panic!("Methods: not a Methods: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(4))
-    }
-    fn with_resolve_global_name(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
+lean_structure! {
+    "Lean.MonadQuotation" MonadQuotation MonadQuotationView MonadQuotationApi [T0]
+    tag 0 shape(4, 0)
+    mk "Lean.MonadQuotation.mk" [0 [to_monad_ref, get_curr_macro_scope, get_context, with_fresh_macro_scope] 0 []]
+    {
+        "toMonadRef" to_monad_ref: obj(crate::init::prelude::MonadRef<T0>, 0);
+        "getCurrMacroScope" get_curr_macro_scope: obj(T0, 1);
+        "getContext" get_context: obj(T0, 2);
+        "withFreshMacroScope" with_fresh_macro_scope: obj(lean_obj::Obj, 3);
     }
 }
 
-/// The fields of [`State`] (`Lean.Macro.State`), borrowed.
-pub struct StateView<'a> {
-    /// `macroScope`
-    pub macro_scope: &'a lean_obj::Nat,
-    /// `traceMsgs`
-    pub trace_msgs: &'a crate::List<crate::Prod<crate::init::prelude::Name, lean_obj::LString>>,
-    /// `expandedMacroDecls`
-    pub expanded_macro_decls: &'a crate::List<crate::init::prelude::Name>,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::State {
-    type View<'a> = StateView<'a>;
-    fn view(o: &lean_obj::Obj) -> StateView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("State: not a State: {o:?}"));
-        StateView { macro_scope: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(0)), trace_msgs: <crate::List<crate::Prod<crate::init::prelude::Name, lean_obj::LString>> as lean_obj::Value>::cast_ref(c.field(1)), expanded_macro_decls: <crate::List<crate::init::prelude::Name> as lean_obj::Value>::cast_ref(c.field(2)), _p: core::marker::PhantomData }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(3, 0))
-    }
-}
-
-/// `Lean.Macro.State`
-pub type State = lean_obj::Lean<kinds::State>;
-
-/// Constructor, fields and updates of [`State`].
-pub trait StateApi: Sized {
-    /// `_private.Init.Prelude.0.Lean.Macro.State.mk`
-    fn mk(
-        macro_scope: lean_obj::Nat,
-        trace_msgs: crate::List<crate::Prod<crate::init::prelude::Name, lean_obj::LString>>,
-        expanded_macro_decls: crate::List<crate::init::prelude::Name>,
-    ) -> Self;
-    /// `macroScope`
-    fn macro_scope(&self) -> &lean_obj::Nat;
-    /// `{ self with macroScope := v }`
-    fn with_macro_scope(self, v: lean_obj::Nat) -> Self;
-    /// `traceMsgs`
-    fn trace_msgs(
-        &self,
-    ) -> &crate::List<crate::Prod<crate::init::prelude::Name, lean_obj::LString>>;
-    /// `{ self with traceMsgs := v }`
-    fn with_trace_msgs(
-        self,
-        v: crate::List<crate::Prod<crate::init::prelude::Name, lean_obj::LString>>,
-    ) -> Self;
-    /// `expandedMacroDecls`
-    fn expanded_macro_decls(&self) -> &crate::List<crate::init::prelude::Name>;
-    /// `{ self with expandedMacroDecls := v }`
-    fn with_expanded_macro_decls(self, v: crate::List<crate::init::prelude::Name>) -> Self;
-}
-
-impl StateApi for State {
-    fn mk(
-        macro_scope: lean_obj::Nat,
-        trace_msgs: crate::List<crate::Prod<crate::init::prelude::Name, lean_obj::LString>>,
-        expanded_macro_decls: crate::List<crate::init::prelude::Name>,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(macro_scope),
-                    lean_obj::Value::into_obj(trace_msgs),
-                    lean_obj::Value::into_obj(expanded_macro_decls),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn macro_scope(&self) -> &lean_obj::Nat {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_macro_scope(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn trace_msgs(
-        &self,
-    ) -> &crate::List<crate::Prod<crate::init::prelude::Name, lean_obj::LString>> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
-        <crate::List<crate::Prod<crate::init::prelude::Name, lean_obj::LString>> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_trace_msgs(
-        self,
-        v: crate::List<crate::Prod<crate::init::prelude::Name, lean_obj::LString>>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn expanded_macro_decls(&self) -> &crate::List<crate::init::prelude::Name> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
-        <crate::List<crate::init::prelude::Name> as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_expanded_macro_decls(self, v: crate::List<crate::init::prelude::Name>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-}
-
-/// The fields of [`MacroScopesView`] (`Lean.MacroScopesView`), borrowed.
-pub struct MacroScopesViewView<'a> {
-    /// `name`
-    pub name: &'a crate::init::prelude::Name,
-    /// `imported`
-    pub imported: &'a crate::init::prelude::Name,
-    /// `ctx`
-    pub ctx: &'a crate::init::prelude::Name,
-    /// `scopes`
-    pub scopes: &'a crate::List<lean_obj::Nat>,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::MacroScopesView {
-    type View<'a> = MacroScopesViewView<'a>;
-    fn view(o: &lean_obj::Obj) -> MacroScopesViewView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
-            .unwrap_or_else(|| panic!("MacroScopesView: not a MacroScopesView: {o:?}"));
-        MacroScopesViewView {
-            name: <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0)),
-            imported: <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(1)),
-            ctx: <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(2)),
-            scopes: <crate::List<lean_obj::Nat> as lean_obj::Value>::cast_ref(c.field(3)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(4, 0))
-    }
-}
-
-/// `Lean.MacroScopesView`
-pub type MacroScopesView = lean_obj::Lean<kinds::MacroScopesView>;
-
-/// Constructor, fields and updates of [`MacroScopesView`].
-pub trait MacroScopesViewApi: Sized {
-    /// `Lean.MacroScopesView.mk`
-    fn mk(
-        name: crate::init::prelude::Name,
-        imported: crate::init::prelude::Name,
-        ctx: crate::init::prelude::Name,
-        scopes: crate::List<lean_obj::Nat>,
-    ) -> Self;
-    /// `name`
-    fn name(&self) -> &crate::init::prelude::Name;
-    /// `{ self with name := v }`
-    fn with_name(self, v: crate::init::prelude::Name) -> Self;
-    /// `imported`
-    fn imported(&self) -> &crate::init::prelude::Name;
-    /// `ctx`
-    fn ctx(&self) -> &crate::init::prelude::Name;
-    /// `{ self with ctx := v }`
-    fn with_ctx(self, v: crate::init::prelude::Name) -> Self;
-    /// `scopes`
-    fn scopes(&self) -> &crate::List<lean_obj::Nat>;
-    /// `{ self with scopes := v }`
-    fn with_scopes(self, v: crate::List<lean_obj::Nat>) -> Self;
-}
-
-impl MacroScopesViewApi for MacroScopesView {
-    fn mk(
-        name: crate::init::prelude::Name,
-        imported: crate::init::prelude::Name,
-        ctx: crate::init::prelude::Name,
-        scopes: crate::List<lean_obj::Nat>,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(name),
-                    lean_obj::Value::into_obj(imported),
-                    lean_obj::Value::into_obj(ctx),
-                    lean_obj::Value::into_obj(scopes),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn name(&self) -> &crate::init::prelude::Name {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
-            .unwrap_or_else(|| panic!("MacroScopesView: not a MacroScopesView: {:?}", self.obj()));
-        <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_name(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn imported(&self) -> &crate::init::prelude::Name {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
-            .unwrap_or_else(|| panic!("MacroScopesView: not a MacroScopesView: {:?}", self.obj()));
-        <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn ctx(&self) -> &crate::init::prelude::Name {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
-            .unwrap_or_else(|| panic!("MacroScopesView: not a MacroScopesView: {:?}", self.obj()));
-        <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_ctx(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn scopes(&self) -> &crate::List<lean_obj::Nat> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
-            .unwrap_or_else(|| panic!("MacroScopesView: not a MacroScopesView: {:?}", self.obj()));
-        <crate::List<lean_obj::Nat> as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_scopes(self, v: crate::List<lean_obj::Nat>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-}
-
-/// The fields of [`MonadQuotation`] (`Lean.MonadQuotation`), borrowed.
-pub struct MonadQuotationView<'a, T0> {
-    /// `toMonadRef`
-    pub to_monad_ref: &'a crate::init::prelude::MonadRef<T0>,
-    /// `getCurrMacroScope`
-    pub get_curr_macro_scope: &'a T0,
-    /// `getContext`
-    pub get_context: &'a T0,
-    /// `withFreshMacroScope`
-    pub with_fresh_macro_scope: &'a lean_obj::Obj,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a (T0,)>,
-}
-
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::MonadQuotation<T0> {
-    type View<'a> = MonadQuotationView<'a, T0>;
-    fn view(o: &lean_obj::Obj) -> MonadQuotationView<'_, T0> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
-            .unwrap_or_else(|| panic!("MonadQuotation: not a MonadQuotation: {o:?}"));
-        MonadQuotationView {
-            to_monad_ref: <crate::init::prelude::MonadRef<T0> as lean_obj::Value>::cast_ref(
-                c.field(0),
-            ),
-            get_curr_macro_scope: <T0 as lean_obj::Value>::cast_ref(c.field(1)),
-            get_context: <T0 as lean_obj::Value>::cast_ref(c.field(2)),
-            with_fresh_macro_scope: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(3)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(4, 0))
-    }
-}
-
-/// `Lean.MonadQuotation`
-pub type MonadQuotation<T0> = lean_obj::Lean<kinds::MonadQuotation<T0>>;
-
-/// Constructor, fields and updates of [`MonadQuotation`].
-pub trait MonadQuotationApi<T0>: Sized {
-    /// `Lean.MonadQuotation.mk`
-    fn mk(
-        to_monad_ref: crate::init::prelude::MonadRef<T0>,
-        get_curr_macro_scope: T0,
-        get_context: T0,
-        with_fresh_macro_scope: lean_obj::Obj,
-    ) -> Self;
-    /// `toMonadRef`
-    fn to_monad_ref(&self) -> &crate::init::prelude::MonadRef<T0>;
-    /// `getCurrMacroScope`
-    fn get_curr_macro_scope(&self) -> &T0;
-    /// `getContext`
-    fn get_context(&self) -> &T0;
-    /// `withFreshMacroScope`
-    fn with_fresh_macro_scope(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value> MonadQuotationApi<T0> for MonadQuotation<T0> {
-    fn mk(
-        to_monad_ref: crate::init::prelude::MonadRef<T0>,
-        get_curr_macro_scope: T0,
-        get_context: T0,
-        with_fresh_macro_scope: lean_obj::Obj,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(to_monad_ref),
-                    lean_obj::Value::into_obj(get_curr_macro_scope),
-                    lean_obj::Value::into_obj(get_context),
-                    lean_obj::Value::into_obj(with_fresh_macro_scope),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn to_monad_ref(&self) -> &crate::init::prelude::MonadRef<T0> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
-            .unwrap_or_else(|| panic!("MonadQuotation: not a MonadQuotation: {:?}", self.obj()));
-        <crate::init::prelude::MonadRef<T0> as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn get_curr_macro_scope(&self) -> &T0 {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
-            .unwrap_or_else(|| panic!("MonadQuotation: not a MonadQuotation: {:?}", self.obj()));
-        <T0 as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn get_context(&self) -> &T0 {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
-            .unwrap_or_else(|| panic!("MonadQuotation: not a MonadQuotation: {:?}", self.obj()));
-        <T0 as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_fresh_macro_scope(&self) -> &lean_obj::Obj {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
-            .unwrap_or_else(|| panic!("MonadQuotation: not a MonadQuotation: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(3))
-    }
-}
-
-/// The fields of [`MonadRef`] (`Lean.MonadRef`), borrowed.
-pub struct MonadRefView<'a, T0> {
-    /// `getRef`
-    pub get_ref: &'a T0,
-    /// `withRef`
-    pub with_ref: &'a lean_obj::Obj,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a (T0,)>,
-}
-
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::MonadRef<T0> {
-    type View<'a> = MonadRefView<'a, T0>;
-    fn view(o: &lean_obj::Obj) -> MonadRefView<'_, T0> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("MonadRef: not a MonadRef: {o:?}"));
-        MonadRefView {
-            get_ref: <T0 as lean_obj::Value>::cast_ref(c.field(0)),
-            with_ref: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 0))
-    }
-}
-
-/// `Lean.MonadRef`
-pub type MonadRef<T0> = lean_obj::Lean<kinds::MonadRef<T0>>;
-
-/// Constructor, fields and updates of [`MonadRef`].
-pub trait MonadRefApi<T0>: Sized {
-    /// `Lean.MonadRef.mk`
-    fn mk(get_ref: T0, with_ref: lean_obj::Obj) -> Self;
-    /// `getRef`
-    fn get_ref(&self) -> &T0;
-    /// `withRef`
-    fn with_ref(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value> MonadRefApi<T0> for MonadRef<T0> {
-    fn mk(get_ref: T0, with_ref: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(get_ref),
-                    lean_obj::Value::into_obj(with_ref),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn get_ref(&self) -> &T0 {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("MonadRef: not a MonadRef: {:?}", self.obj()));
-        <T0 as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_ref(&self) -> &lean_obj::Obj {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("MonadRef: not a MonadRef: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
+lean_structure! {
+    "Lean.MonadRef" MonadRef MonadRefView MonadRefApi [T0]
+    tag 0 shape(2, 0)
+    mk "Lean.MonadRef.mk" [0 [get_ref, with_ref] 0 []]
+    {
+        "getRef" get_ref: obj(T0, 0);
+        "withRef" with_ref: obj(lean_obj::Obj, 1);
     }
 }
 
@@ -1745,794 +570,65 @@ impl NameApi for Name {
     }
 }
 
-/// The constructors of [`ParserDescr`] (`Lean.ParserDescr`), fields borrowed.
-pub enum ParserDescrView<'a> {
-    /// `Lean.ParserDescr.const`
-    Const {
-        name: &'a crate::init::prelude::Name,
-    },
-    /// `Lean.ParserDescr.unary`
-    Unary {
-        name: &'a crate::init::prelude::Name,
-        p: &'a crate::init::prelude::ParserDescr,
-    },
-    /// `Lean.ParserDescr.binary`
-    Binary {
-        name: &'a crate::init::prelude::Name,
-        p1: &'a crate::init::prelude::ParserDescr,
-        p2: &'a crate::init::prelude::ParserDescr,
-    },
-    /// `Lean.ParserDescr.node`
-    Node {
-        kind: &'a crate::init::prelude::Name,
-        prec: &'a lean_obj::Nat,
-        p: &'a crate::init::prelude::ParserDescr,
-    },
-    /// `Lean.ParserDescr.trailingNode`
-    TrailingNode {
-        kind: &'a crate::init::prelude::Name,
-        prec: &'a lean_obj::Nat,
-        lhs_prec: &'a lean_obj::Nat,
-        p: &'a crate::init::prelude::ParserDescr,
-    },
-    /// `Lean.ParserDescr.symbol`
-    Symbol { val: &'a lean_obj::LString },
-    /// `Lean.ParserDescr.nonReservedSymbol`
-    NonReservedSymbol {
-        val: &'a lean_obj::LString,
-        include_ident: bool,
-    },
-    /// `Lean.ParserDescr.cat`
-    Cat {
-        cat_name: &'a crate::init::prelude::Name,
-        rbp: &'a lean_obj::Nat,
-    },
-    /// `Lean.ParserDescr.parser`
-    Parser {
-        decl_name: &'a crate::init::prelude::Name,
-    },
-    /// `Lean.ParserDescr.nodeWithAntiquot`
-    NodeWithAntiquot {
-        name: &'a lean_obj::LString,
-        kind: &'a crate::init::prelude::Name,
-        p: &'a crate::init::prelude::ParserDescr,
-    },
-    /// `Lean.ParserDescr.sepBy`
-    SepBy {
-        p: &'a crate::init::prelude::ParserDescr,
-        sep: &'a lean_obj::LString,
-        psep: &'a crate::init::prelude::ParserDescr,
-        allow_trailing_sep: bool,
-    },
-    /// `Lean.ParserDescr.sepBy1`
-    SepBy1 {
-        p: &'a crate::init::prelude::ParserDescr,
-        sep: &'a lean_obj::LString,
-        psep: &'a crate::init::prelude::ParserDescr,
-        allow_trailing_sep: bool,
-    },
-    /// `Lean.ParserDescr.unicodeSymbol`
-    UnicodeSymbol {
-        val: &'a lean_obj::LString,
-        ascii_val: &'a lean_obj::LString,
-        preserve_for_pp: bool,
-    },
-    #[doc(hidden)]
-    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
-}
-
-impl lean_obj::Kind for kinds::ParserDescr {
-    type View<'a> = ParserDescrView<'a>;
-    #[allow(unreachable_code)]
-    fn view(o: &lean_obj::Obj) -> ParserDescrView<'_> {
-        if let Some(i) = o.unbox() {
-            return match i {
-                _ => panic!("ParserDescr: invalid boxed constructor {i}"),
-            };
-        }
-        let c = o
-            .ctor()
-            .unwrap_or_else(|| panic!("ParserDescr: not a constructor: {o:?}"));
-        match c.tag() {
-            0 if c.has_shape(1, 0) => ParserDescrView::Const {
-                name: <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0)),
-            },
-            1 if c.has_shape(2, 0) => ParserDescrView::Unary {
-                name: <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0)),
-                p: <crate::init::prelude::ParserDescr as lean_obj::Value>::cast_ref(c.field(1)),
-            },
-            2 if c.has_shape(3, 0) => ParserDescrView::Binary {
-                name: <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0)),
-                p1: <crate::init::prelude::ParserDescr as lean_obj::Value>::cast_ref(c.field(1)),
-                p2: <crate::init::prelude::ParserDescr as lean_obj::Value>::cast_ref(c.field(2)),
-            },
-            3 if c.has_shape(3, 0) => ParserDescrView::Node {
-                kind: <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0)),
-                prec: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1)),
-                p: <crate::init::prelude::ParserDescr as lean_obj::Value>::cast_ref(c.field(2)),
-            },
-            4 if c.has_shape(4, 0) => ParserDescrView::TrailingNode {
-                kind: <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0)),
-                prec: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1)),
-                lhs_prec: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(2)),
-                p: <crate::init::prelude::ParserDescr as lean_obj::Value>::cast_ref(c.field(3)),
-            },
-            5 if c.has_shape(1, 0) => ParserDescrView::Symbol {
-                val: <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(0)),
-            },
-            6 if c.has_shape(1, 1) => ParserDescrView::NonReservedSymbol {
-                val: <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(0)),
-                include_ident: c.u8(0) != 0,
-            },
-            7 if c.has_shape(2, 0) => ParserDescrView::Cat {
-                cat_name: <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0)),
-                rbp: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1)),
-            },
-            8 if c.has_shape(1, 0) => ParserDescrView::Parser {
-                decl_name: <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0)),
-            },
-            9 if c.has_shape(3, 0) => ParserDescrView::NodeWithAntiquot {
-                name: <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(0)),
-                kind: <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(1)),
-                p: <crate::init::prelude::ParserDescr as lean_obj::Value>::cast_ref(c.field(2)),
-            },
-            10 if c.has_shape(3, 1) => ParserDescrView::SepBy {
-                p: <crate::init::prelude::ParserDescr as lean_obj::Value>::cast_ref(c.field(0)),
-                sep: <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(1)),
-                psep: <crate::init::prelude::ParserDescr as lean_obj::Value>::cast_ref(c.field(2)),
-                allow_trailing_sep: c.u8(0) != 0,
-            },
-            11 if c.has_shape(3, 1) => ParserDescrView::SepBy1 {
-                p: <crate::init::prelude::ParserDescr as lean_obj::Value>::cast_ref(c.field(0)),
-                sep: <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(1)),
-                psep: <crate::init::prelude::ParserDescr as lean_obj::Value>::cast_ref(c.field(2)),
-                allow_trailing_sep: c.u8(0) != 0,
-            },
-            12 if c.has_shape(2, 1) => ParserDescrView::UnicodeSymbol {
-                val: <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(0)),
-                ascii_val: <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(1)),
-                preserve_for_pp: c.u8(0) != 0,
-            },
-            t => panic!("ParserDescr: constructor {t} with {} fields", c.num_objs()),
-        }
+lean_inductive! {
+    "Lean.ParserDescr" ParserDescr ParserDescrView ParserDescrApi []
+    boxed {
     }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        match o.unbox() {
-            Some(i) => [].contains(&i),
-            None => o.ctor().is_some_and(|c| match c.tag() {
-                0 => c.has_shape(1, 0),
-                1 => c.has_shape(2, 0),
-                2 => c.has_shape(3, 0),
-                3 => c.has_shape(3, 0),
-                4 => c.has_shape(4, 0),
-                5 => c.has_shape(1, 0),
-                6 => c.has_shape(1, 1),
-                7 => c.has_shape(2, 0),
-                8 => c.has_shape(1, 0),
-                9 => c.has_shape(3, 0),
-                10 => c.has_shape(3, 1),
-                11 => c.has_shape(3, 1),
-                12 => c.has_shape(2, 1),
-                _ => false,
-            }),
-        }
+    units {
+    }
+    objs {
+        "Lean.ParserDescr.const" Const r#const 0 shape(1, 0) { "name" name: obj(crate::init::prelude::Name, 0); } [0 [name] 0 []];
+        "Lean.ParserDescr.unary" Unary unary 1 shape(2, 0) { "name" name: obj(crate::init::prelude::Name, 0); "p" p: obj(crate::init::prelude::ParserDescr, 1); } [1 [name, p] 0 []];
+        "Lean.ParserDescr.binary" Binary binary 2 shape(3, 0) { "name" name: obj(crate::init::prelude::Name, 0); "p₁" p1: obj(crate::init::prelude::ParserDescr, 1); "p₂" p2: obj(crate::init::prelude::ParserDescr, 2); } [2 [name, p1, p2] 0 []];
+        "Lean.ParserDescr.node" Node node 3 shape(3, 0) { "kind" kind: obj(crate::init::prelude::Name, 0); "prec" prec: obj(lean_obj::Nat, 1); "p" p: obj(crate::init::prelude::ParserDescr, 2); } [3 [kind, prec, p] 0 []];
+        "Lean.ParserDescr.trailingNode" TrailingNode trailing_node 4 shape(4, 0) { "kind" kind: obj(crate::init::prelude::Name, 0); "prec" prec: obj(lean_obj::Nat, 1); "lhsPrec" lhs_prec: obj(lean_obj::Nat, 2); "p" p: obj(crate::init::prelude::ParserDescr, 3); } [4 [kind, prec, lhs_prec, p] 0 []];
+        "Lean.ParserDescr.symbol" Symbol symbol 5 shape(1, 0) { "val" val: obj(lean_obj::LString, 0); } [5 [val] 0 []];
+        "Lean.ParserDescr.nonReservedSymbol" NonReservedSymbol non_reserved_symbol 6 shape(1, 1) { "val" val: obj(lean_obj::LString, 0); "includeIdent" include_ident: bool(u8, 0); } [6 [val] 1 [(include_ident bool, u8, 0)]];
+        "Lean.ParserDescr.cat" Cat cat 7 shape(2, 0) { "catName" cat_name: obj(crate::init::prelude::Name, 0); "rbp" rbp: obj(lean_obj::Nat, 1); } [7 [cat_name, rbp] 0 []];
+        "Lean.ParserDescr.parser" Parser parser 8 shape(1, 0) { "declName" decl_name: obj(crate::init::prelude::Name, 0); } [8 [decl_name] 0 []];
+        "Lean.ParserDescr.nodeWithAntiquot" NodeWithAntiquot node_with_antiquot 9 shape(3, 0) { "name" name: obj(lean_obj::LString, 0); "kind" kind: obj(crate::init::prelude::Name, 1); "p" p: obj(crate::init::prelude::ParserDescr, 2); } [9 [name, kind, p] 0 []];
+        "Lean.ParserDescr.sepBy" SepBy sep_by 10 shape(3, 1) { "p" p: obj(crate::init::prelude::ParserDescr, 0); "sep" sep: obj(lean_obj::LString, 1); "psep" psep: obj(crate::init::prelude::ParserDescr, 2); "allowTrailingSep" allow_trailing_sep: bool(u8, 0); } [10 [p, sep, psep] 1 [(allow_trailing_sep bool, u8, 0)]];
+        "Lean.ParserDescr.sepBy1" SepBy1 sep_by1 11 shape(3, 1) { "p" p: obj(crate::init::prelude::ParserDescr, 0); "sep" sep: obj(lean_obj::LString, 1); "psep" psep: obj(crate::init::prelude::ParserDescr, 2); "allowTrailingSep" allow_trailing_sep: bool(u8, 0); } [11 [p, sep, psep] 1 [(allow_trailing_sep bool, u8, 0)]];
+        "Lean.ParserDescr.unicodeSymbol" UnicodeSymbol unicode_symbol 12 shape(2, 1) { "val" val: obj(lean_obj::LString, 0); "asciiVal" ascii_val: obj(lean_obj::LString, 1); "preserveForPP" preserve_for_pp: bool(u8, 0); } [12 [val, ascii_val] 1 [(preserve_for_pp bool, u8, 0)]];
     }
 }
 
-/// `Lean.ParserDescr`
-pub type ParserDescr = lean_obj::Lean<kinds::ParserDescr>;
-
-/// Constructors of [`ParserDescr`].
-pub trait ParserDescrApi: Sized {
-    /// `Lean.ParserDescr.const`
-    fn r#const(name: crate::init::prelude::Name) -> Self;
-    /// `Lean.ParserDescr.unary`
-    fn unary(name: crate::init::prelude::Name, p: crate::init::prelude::ParserDescr) -> Self;
-    /// `Lean.ParserDescr.binary`
-    fn binary(
-        name: crate::init::prelude::Name,
-        p1: crate::init::prelude::ParserDescr,
-        p2: crate::init::prelude::ParserDescr,
-    ) -> Self;
-    /// `Lean.ParserDescr.node`
-    fn node(
-        kind: crate::init::prelude::Name,
-        prec: lean_obj::Nat,
-        p: crate::init::prelude::ParserDescr,
-    ) -> Self;
-    /// `Lean.ParserDescr.trailingNode`
-    fn trailing_node(
-        kind: crate::init::prelude::Name,
-        prec: lean_obj::Nat,
-        lhs_prec: lean_obj::Nat,
-        p: crate::init::prelude::ParserDescr,
-    ) -> Self;
-    /// `Lean.ParserDescr.symbol`
-    fn symbol(val: lean_obj::LString) -> Self;
-    /// `Lean.ParserDescr.nonReservedSymbol`
-    fn non_reserved_symbol(val: lean_obj::LString, include_ident: bool) -> Self;
-    /// `Lean.ParserDescr.cat`
-    fn cat(cat_name: crate::init::prelude::Name, rbp: lean_obj::Nat) -> Self;
-    /// `Lean.ParserDescr.parser`
-    fn parser(decl_name: crate::init::prelude::Name) -> Self;
-    /// `Lean.ParserDescr.nodeWithAntiquot`
-    fn node_with_antiquot(
-        name: lean_obj::LString,
-        kind: crate::init::prelude::Name,
-        p: crate::init::prelude::ParserDescr,
-    ) -> Self;
-    /// `Lean.ParserDescr.sepBy`
-    fn sep_by(
-        p: crate::init::prelude::ParserDescr,
-        sep: lean_obj::LString,
-        psep: crate::init::prelude::ParserDescr,
-        allow_trailing_sep: bool,
-    ) -> Self;
-    /// `Lean.ParserDescr.sepBy1`
-    fn sep_by1(
-        p: crate::init::prelude::ParserDescr,
-        sep: lean_obj::LString,
-        psep: crate::init::prelude::ParserDescr,
-        allow_trailing_sep: bool,
-    ) -> Self;
-    /// `Lean.ParserDescr.unicodeSymbol`
-    fn unicode_symbol(
-        val: lean_obj::LString,
-        ascii_val: lean_obj::LString,
-        preserve_for_pp: bool,
-    ) -> Self;
-}
-
-impl ParserDescrApi for ParserDescr {
-    fn r#const(name: crate::init::prelude::Name) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(0, [lean_obj::Value::into_obj(name)], 0).finish(),
-        )
+lean_inductive! {
+    "Lean.SourceInfo" SourceInfo SourceInfoView SourceInfoApi []
+    boxed {
+        "Lean.SourceInfo.none" None none 2;
     }
-    fn unary(name: crate::init::prelude::Name, p: crate::init::prelude::ParserDescr) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                1,
-                [
-                    lean_obj::Value::into_obj(name),
-                    lean_obj::Value::into_obj(p),
-                ],
-                0,
-            )
-            .finish(),
-        )
+    units {
     }
-    fn binary(
-        name: crate::init::prelude::Name,
-        p1: crate::init::prelude::ParserDescr,
-        p2: crate::init::prelude::ParserDescr,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                2,
-                [
-                    lean_obj::Value::into_obj(name),
-                    lean_obj::Value::into_obj(p1),
-                    lean_obj::Value::into_obj(p2),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn node(
-        kind: crate::init::prelude::Name,
-        prec: lean_obj::Nat,
-        p: crate::init::prelude::ParserDescr,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                3,
-                [
-                    lean_obj::Value::into_obj(kind),
-                    lean_obj::Value::into_obj(prec),
-                    lean_obj::Value::into_obj(p),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn trailing_node(
-        kind: crate::init::prelude::Name,
-        prec: lean_obj::Nat,
-        lhs_prec: lean_obj::Nat,
-        p: crate::init::prelude::ParserDescr,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                4,
-                [
-                    lean_obj::Value::into_obj(kind),
-                    lean_obj::Value::into_obj(prec),
-                    lean_obj::Value::into_obj(lhs_prec),
-                    lean_obj::Value::into_obj(p),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn symbol(val: lean_obj::LString) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(5, [lean_obj::Value::into_obj(val)], 0).finish(),
-        )
-    }
-    fn non_reserved_symbol(val: lean_obj::LString, include_ident: bool) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(6, [lean_obj::Value::into_obj(val)], 1)
-                .u8(0, include_ident as u8)
-                .finish(),
-        )
-    }
-    fn cat(cat_name: crate::init::prelude::Name, rbp: lean_obj::Nat) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                7,
-                [
-                    lean_obj::Value::into_obj(cat_name),
-                    lean_obj::Value::into_obj(rbp),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn parser(decl_name: crate::init::prelude::Name) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(8, [lean_obj::Value::into_obj(decl_name)], 0).finish(),
-        )
-    }
-    fn node_with_antiquot(
-        name: lean_obj::LString,
-        kind: crate::init::prelude::Name,
-        p: crate::init::prelude::ParserDescr,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                9,
-                [
-                    lean_obj::Value::into_obj(name),
-                    lean_obj::Value::into_obj(kind),
-                    lean_obj::Value::into_obj(p),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn sep_by(
-        p: crate::init::prelude::ParserDescr,
-        sep: lean_obj::LString,
-        psep: crate::init::prelude::ParserDescr,
-        allow_trailing_sep: bool,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                10,
-                [
-                    lean_obj::Value::into_obj(p),
-                    lean_obj::Value::into_obj(sep),
-                    lean_obj::Value::into_obj(psep),
-                ],
-                1,
-            )
-            .u8(0, allow_trailing_sep as u8)
-            .finish(),
-        )
-    }
-    fn sep_by1(
-        p: crate::init::prelude::ParserDescr,
-        sep: lean_obj::LString,
-        psep: crate::init::prelude::ParserDescr,
-        allow_trailing_sep: bool,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                11,
-                [
-                    lean_obj::Value::into_obj(p),
-                    lean_obj::Value::into_obj(sep),
-                    lean_obj::Value::into_obj(psep),
-                ],
-                1,
-            )
-            .u8(0, allow_trailing_sep as u8)
-            .finish(),
-        )
-    }
-    fn unicode_symbol(
-        val: lean_obj::LString,
-        ascii_val: lean_obj::LString,
-        preserve_for_pp: bool,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                12,
-                [
-                    lean_obj::Value::into_obj(val),
-                    lean_obj::Value::into_obj(ascii_val),
-                ],
-                1,
-            )
-            .u8(0, preserve_for_pp as u8)
-            .finish(),
-        )
+    objs {
+        "Lean.SourceInfo.original" Original original 0 shape(4, 0) { "leading" leading: obj(crate::init::prelude::SubstringRaw, 0); "pos" pos: obj(crate::init::prelude::PosRaw, 1); "trailing" trailing: obj(crate::init::prelude::SubstringRaw, 2); "endPos" end_pos: obj(crate::init::prelude::PosRaw, 3); } [0 [leading, pos, trailing, end_pos] 0 []];
+        "Lean.SourceInfo.synthetic" Synthetic synthetic 1 shape(2, 1) { "pos" pos: obj(crate::init::prelude::PosRaw, 0); "endPos" end_pos: obj(crate::init::prelude::PosRaw, 1); "canonical" canonical: bool(u8, 0); } [1 [pos, end_pos] 1 [(canonical bool, u8, 0)]];
     }
 }
 
-/// The constructors of [`SourceInfo`] (`Lean.SourceInfo`), fields borrowed.
-pub enum SourceInfoView<'a> {
-    /// `Lean.SourceInfo.original`
-    Original {
-        leading: &'a crate::init::prelude::SubstringRaw,
-        pos: &'a crate::init::prelude::PosRaw,
-        trailing: &'a crate::init::prelude::SubstringRaw,
-        end_pos: &'a crate::init::prelude::PosRaw,
-    },
-    /// `Lean.SourceInfo.synthetic`
-    Synthetic {
-        pos: &'a crate::init::prelude::PosRaw,
-        end_pos: &'a crate::init::prelude::PosRaw,
-        canonical: bool,
-    },
-    /// `Lean.SourceInfo.none`
-    None,
-    #[doc(hidden)]
-    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
-}
-
-impl lean_obj::Kind for kinds::SourceInfo {
-    type View<'a> = SourceInfoView<'a>;
-    #[allow(unreachable_code)]
-    fn view(o: &lean_obj::Obj) -> SourceInfoView<'_> {
-        if let Some(i) = o.unbox() {
-            return match i {
-                2 => SourceInfoView::None,
-                _ => panic!("SourceInfo: invalid boxed constructor {i}"),
-            };
-        }
-        let c = o
-            .ctor()
-            .unwrap_or_else(|| panic!("SourceInfo: not a constructor: {o:?}"));
-        match c.tag() {
-            0 if c.has_shape(4, 0) => SourceInfoView::Original {
-                leading: <crate::init::prelude::SubstringRaw as lean_obj::Value>::cast_ref(
-                    c.field(0),
-                ),
-                pos: <crate::init::prelude::PosRaw as lean_obj::Value>::cast_ref(c.field(1)),
-                trailing: <crate::init::prelude::SubstringRaw as lean_obj::Value>::cast_ref(
-                    c.field(2),
-                ),
-                end_pos: <crate::init::prelude::PosRaw as lean_obj::Value>::cast_ref(c.field(3)),
-            },
-            1 if c.has_shape(2, 1) => SourceInfoView::Synthetic {
-                pos: <crate::init::prelude::PosRaw as lean_obj::Value>::cast_ref(c.field(0)),
-                end_pos: <crate::init::prelude::PosRaw as lean_obj::Value>::cast_ref(c.field(1)),
-                canonical: c.u8(0) != 0,
-            },
-            t => panic!("SourceInfo: constructor {t} with {} fields", c.num_objs()),
-        }
+lean_inductive! {
+    "Lean.Syntax" Syntax SyntaxView SyntaxApi []
+    boxed {
+        "Lean.Syntax.missing" Missing missing 0;
     }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        match o.unbox() {
-            Some(i) => [2usize].contains(&i),
-            None => o.ctor().is_some_and(|c| match c.tag() {
-                0 => c.has_shape(4, 0),
-                1 => c.has_shape(2, 1),
-                _ => false,
-            }),
-        }
+    units {
+    }
+    objs {
+        "Lean.Syntax.node" Node node 1 shape(3, 0) { "info" info: obj(crate::init::prelude::SourceInfo, 0); "kind" kind: obj(crate::init::prelude::Name, 1); "args" args: obj(lean_obj::LArray<crate::init::prelude::Syntax>, 2); } [1 [info, kind, args] 0 []];
+        "Lean.Syntax.atom" Atom atom 2 shape(2, 0) { "info" info: obj(crate::init::prelude::SourceInfo, 0); "val" val: obj(lean_obj::LString, 1); } [2 [info, val] 0 []];
+        "Lean.Syntax.ident" Ident ident 3 shape(4, 0) { "info" info: obj(crate::init::prelude::SourceInfo, 0); "rawVal" raw_val: obj(crate::init::prelude::SubstringRaw, 1); "val" val: obj(crate::init::prelude::Name, 2); "preresolved" preresolved: obj(crate::List<crate::init::prelude::Preresolved>, 3); } [3 [info, raw_val, val, preresolved] 0 []];
     }
 }
 
-/// `Lean.SourceInfo`
-pub type SourceInfo = lean_obj::Lean<kinds::SourceInfo>;
-
-/// Constructors of [`SourceInfo`].
-pub trait SourceInfoApi: Sized {
-    /// `Lean.SourceInfo.original`
-    fn original(
-        leading: crate::init::prelude::SubstringRaw,
-        pos: crate::init::prelude::PosRaw,
-        trailing: crate::init::prelude::SubstringRaw,
-        end_pos: crate::init::prelude::PosRaw,
-    ) -> Self;
-    /// `Lean.SourceInfo.synthetic`
-    fn synthetic(
-        pos: crate::init::prelude::PosRaw,
-        end_pos: crate::init::prelude::PosRaw,
-        canonical: bool,
-    ) -> Self;
-    /// `Lean.SourceInfo.none`
-    fn none() -> Self;
-}
-
-impl SourceInfoApi for SourceInfo {
-    fn original(
-        leading: crate::init::prelude::SubstringRaw,
-        pos: crate::init::prelude::PosRaw,
-        trailing: crate::init::prelude::SubstringRaw,
-        end_pos: crate::init::prelude::PosRaw,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(leading),
-                    lean_obj::Value::into_obj(pos),
-                    lean_obj::Value::into_obj(trailing),
-                    lean_obj::Value::into_obj(end_pos),
-                ],
-                0,
-            )
-            .finish(),
-        )
+lean_inductive! {
+    "Lean.Syntax.Preresolved" Preresolved PreresolvedView PreresolvedApi []
+    boxed {
     }
-    fn synthetic(
-        pos: crate::init::prelude::PosRaw,
-        end_pos: crate::init::prelude::PosRaw,
-        canonical: bool,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                1,
-                [
-                    lean_obj::Value::into_obj(pos),
-                    lean_obj::Value::into_obj(end_pos),
-                ],
-                1,
-            )
-            .u8(0, canonical as u8)
-            .finish(),
-        )
+    units {
     }
-    fn none() -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Obj::boxed(2))
-    }
-}
-
-/// The constructors of [`Syntax`] (`Lean.Syntax`), fields borrowed.
-pub enum SyntaxView<'a> {
-    /// `Lean.Syntax.missing`
-    Missing,
-    /// `Lean.Syntax.node`
-    Node {
-        info: &'a crate::init::prelude::SourceInfo,
-        kind: &'a crate::init::prelude::Name,
-        args: &'a lean_obj::LArray<crate::init::prelude::Syntax>,
-    },
-    /// `Lean.Syntax.atom`
-    Atom {
-        info: &'a crate::init::prelude::SourceInfo,
-        val: &'a lean_obj::LString,
-    },
-    /// `Lean.Syntax.ident`
-    Ident {
-        info: &'a crate::init::prelude::SourceInfo,
-        raw_val: &'a crate::init::prelude::SubstringRaw,
-        val: &'a crate::init::prelude::Name,
-        preresolved: &'a crate::List<crate::init::prelude::Preresolved>,
-    },
-    #[doc(hidden)]
-    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
-}
-
-impl lean_obj::Kind for kinds::Syntax {
-    type View<'a> = SyntaxView<'a>;
-    #[allow(unreachable_code)]
-    fn view(o: &lean_obj::Obj) -> SyntaxView<'_> {
-        if let Some(i) = o.unbox() {
-            return match i {
-                0 => SyntaxView::Missing,
-                _ => panic!("Syntax: invalid boxed constructor {i}"),
-            };
-        }
-        let c = o
-            .ctor()
-            .unwrap_or_else(|| panic!("Syntax: not a constructor: {o:?}"));
-        match c.tag() {
-            1 if c.has_shape(3, 0) => SyntaxView::Node {
-                info: <crate::init::prelude::SourceInfo as lean_obj::Value>::cast_ref(c.field(0)),
-                kind: <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(1)),
-                args: <lean_obj::LArray<crate::init::prelude::Syntax> as lean_obj::Value>::cast_ref(
-                    c.field(2),
-                ),
-            },
-            2 if c.has_shape(2, 0) => SyntaxView::Atom {
-                info: <crate::init::prelude::SourceInfo as lean_obj::Value>::cast_ref(c.field(0)),
-                val: <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(1)),
-            },
-            3 if c.has_shape(4, 0) => SyntaxView::Ident {
-                info: <crate::init::prelude::SourceInfo as lean_obj::Value>::cast_ref(c.field(0)),
-                raw_val: <crate::init::prelude::SubstringRaw as lean_obj::Value>::cast_ref(
-                    c.field(1),
-                ),
-                val: <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(2)),
-                preresolved:
-                    <crate::List<crate::init::prelude::Preresolved> as lean_obj::Value>::cast_ref(
-                        c.field(3),
-                    ),
-            },
-            t => panic!("Syntax: constructor {t} with {} fields", c.num_objs()),
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        match o.unbox() {
-            Some(i) => [0usize].contains(&i),
-            None => o.ctor().is_some_and(|c| match c.tag() {
-                1 => c.has_shape(3, 0),
-                2 => c.has_shape(2, 0),
-                3 => c.has_shape(4, 0),
-                _ => false,
-            }),
-        }
-    }
-}
-
-/// `Lean.Syntax`
-pub type Syntax = lean_obj::Lean<kinds::Syntax>;
-
-/// Constructors of [`Syntax`].
-pub trait SyntaxApi: Sized {
-    /// `Lean.Syntax.missing`
-    fn missing() -> Self;
-    /// `Lean.Syntax.node`
-    fn node(
-        info: crate::init::prelude::SourceInfo,
-        kind: crate::init::prelude::Name,
-        args: lean_obj::LArray<crate::init::prelude::Syntax>,
-    ) -> Self;
-    /// `Lean.Syntax.atom`
-    fn atom(info: crate::init::prelude::SourceInfo, val: lean_obj::LString) -> Self;
-    /// `Lean.Syntax.ident`
-    fn ident(
-        info: crate::init::prelude::SourceInfo,
-        raw_val: crate::init::prelude::SubstringRaw,
-        val: crate::init::prelude::Name,
-        preresolved: crate::List<crate::init::prelude::Preresolved>,
-    ) -> Self;
-}
-
-impl SyntaxApi for Syntax {
-    fn missing() -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Obj::boxed(0))
-    }
-    fn node(
-        info: crate::init::prelude::SourceInfo,
-        kind: crate::init::prelude::Name,
-        args: lean_obj::LArray<crate::init::prelude::Syntax>,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                1,
-                [
-                    lean_obj::Value::into_obj(info),
-                    lean_obj::Value::into_obj(kind),
-                    lean_obj::Value::into_obj(args),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn atom(info: crate::init::prelude::SourceInfo, val: lean_obj::LString) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                2,
-                [
-                    lean_obj::Value::into_obj(info),
-                    lean_obj::Value::into_obj(val),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn ident(
-        info: crate::init::prelude::SourceInfo,
-        raw_val: crate::init::prelude::SubstringRaw,
-        val: crate::init::prelude::Name,
-        preresolved: crate::List<crate::init::prelude::Preresolved>,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                3,
-                [
-                    lean_obj::Value::into_obj(info),
-                    lean_obj::Value::into_obj(raw_val),
-                    lean_obj::Value::into_obj(val),
-                    lean_obj::Value::into_obj(preresolved),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-}
-
-/// The constructors of [`Preresolved`] (`Lean.Syntax.Preresolved`), fields borrowed.
-pub enum PreresolvedView<'a> {
-    /// `Lean.Syntax.Preresolved.namespace`
-    Namespace { ns: &'a crate::init::prelude::Name },
-    /// `Lean.Syntax.Preresolved.decl`
-    Decl {
-        n: &'a crate::init::prelude::Name,
-        fields: &'a crate::List<lean_obj::LString>,
-    },
-    #[doc(hidden)]
-    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
-}
-
-impl lean_obj::Kind for kinds::Preresolved {
-    type View<'a> = PreresolvedView<'a>;
-    #[allow(unreachable_code)]
-    fn view(o: &lean_obj::Obj) -> PreresolvedView<'_> {
-        if let Some(i) = o.unbox() {
-            return match i {
-                _ => panic!("Preresolved: invalid boxed constructor {i}"),
-            };
-        }
-        let c = o
-            .ctor()
-            .unwrap_or_else(|| panic!("Preresolved: not a constructor: {o:?}"));
-        match c.tag() {
-            0 if c.has_shape(1, 0) => PreresolvedView::Namespace {
-                ns: <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0)),
-            },
-            1 if c.has_shape(2, 0) => PreresolvedView::Decl {
-                n: <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0)),
-                fields: <crate::List<lean_obj::LString> as lean_obj::Value>::cast_ref(c.field(1)),
-            },
-            t => panic!("Preresolved: constructor {t} with {} fields", c.num_objs()),
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        match o.unbox() {
-            Some(i) => [].contains(&i),
-            None => o.ctor().is_some_and(|c| match c.tag() {
-                0 => c.has_shape(1, 0),
-                1 => c.has_shape(2, 0),
-                _ => false,
-            }),
-        }
-    }
-}
-
-/// `Lean.Syntax.Preresolved`
-pub type Preresolved = lean_obj::Lean<kinds::Preresolved>;
-
-/// Constructors of [`Preresolved`].
-pub trait PreresolvedApi: Sized {
-    /// `Lean.Syntax.Preresolved.namespace`
-    fn namespace(ns: crate::init::prelude::Name) -> Self;
-    /// `Lean.Syntax.Preresolved.decl`
-    fn decl(n: crate::init::prelude::Name, fields: crate::List<lean_obj::LString>) -> Self;
-}
-
-impl PreresolvedApi for Preresolved {
-    fn namespace(ns: crate::init::prelude::Name) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(0, [lean_obj::Value::into_obj(ns)], 0).finish(),
-        )
-    }
-    fn decl(n: crate::init::prelude::Name, fields: crate::List<lean_obj::LString>) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                1,
-                [
-                    lean_obj::Value::into_obj(n),
-                    lean_obj::Value::into_obj(fields),
-                ],
-                0,
-            )
-            .finish(),
-        )
+    objs {
+        "Lean.Syntax.Preresolved.namespace" Namespace namespace 0 shape(1, 0) { "ns" ns: obj(crate::init::prelude::Name, 0); } [0 [ns] 0 []];
+        "Lean.Syntax.Preresolved.decl" Decl decl 1 shape(2, 0) { "n" n: obj(crate::init::prelude::Name, 0); "fields" fields: obj(crate::List<lean_obj::LString>, 1); } [1 [n, fields] 0 []];
     }
 }
 
@@ -2623,230 +719,33 @@ impl TSyntaxApi for TSyntax {
     }
 }
 
-/// The fields of [`Monad`] (`Monad`), borrowed.
-pub struct MonadView<'a, T0> {
-    /// `toApplicative`
-    pub to_applicative: &'a crate::init::prelude::Applicative<T0>,
-    /// `toBind`
-    pub to_bind: &'a crate::init::prelude::Bind<T0>,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a (T0,)>,
-}
-
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::Monad<T0> {
-    type View<'a> = MonadView<'a, T0>;
-    fn view(o: &lean_obj::Obj) -> MonadView<'_, T0> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("Monad: not a Monad: {o:?}"));
-        MonadView {
-            to_applicative: <crate::init::prelude::Applicative<T0> as lean_obj::Value>::cast_ref(
-                c.field(0),
-            ),
-            to_bind: <crate::init::prelude::Bind<T0> as lean_obj::Value>::cast_ref(c.field(1)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 0))
+lean_structure! {
+    "Monad" Monad MonadView MonadApi [T0]
+    tag 0 shape(2, 0)
+    mk "Monad.mk" [0 [to_applicative, to_bind] 0 []]
+    {
+        "toApplicative" to_applicative: obj(crate::init::prelude::Applicative<T0>, 0);
+        "toBind" to_bind: obj(crate::init::prelude::Bind<T0>, 1);
     }
 }
 
-/// `Monad`
-pub type Monad<T0> = lean_obj::Lean<kinds::Monad<T0>>;
-
-/// Constructor, fields and updates of [`Monad`].
-pub trait MonadApi<T0>: Sized {
-    /// `Monad.mk`
-    fn mk(
-        to_applicative: crate::init::prelude::Applicative<T0>,
-        to_bind: crate::init::prelude::Bind<T0>,
-    ) -> Self;
-    /// `toApplicative`
-    fn to_applicative(&self) -> &crate::init::prelude::Applicative<T0>;
-    /// `toBind`
-    fn to_bind(&self) -> &crate::init::prelude::Bind<T0>;
-}
-
-impl<T0: lean_obj::Value> MonadApi<T0> for Monad<T0> {
-    fn mk(
-        to_applicative: crate::init::prelude::Applicative<T0>,
-        to_bind: crate::init::prelude::Bind<T0>,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(to_applicative),
-                    lean_obj::Value::into_obj(to_bind),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn to_applicative(&self) -> &crate::init::prelude::Applicative<T0> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("Monad: not a Monad: {:?}", self.obj()));
-        <crate::init::prelude::Applicative<T0> as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn to_bind(&self) -> &crate::init::prelude::Bind<T0> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("Monad: not a Monad: {:?}", self.obj()));
-        <crate::init::prelude::Bind<T0> as lean_obj::Value>::cast_ref(c.field(1))
+lean_structure! {
+    "MonadExcept" MonadExcept MonadExceptView MonadExceptApi [T1]
+    tag 0 shape(2, 0)
+    mk "MonadExcept.mk" [0 [throw, try_catch] 0 []]
+    {
+        "throw" throw: obj(lean_obj::Obj, 0);
+        "tryCatch" try_catch: obj(lean_obj::Obj, 1);
     }
 }
 
-/// The fields of [`MonadExcept`] (`MonadExcept`), borrowed.
-pub struct MonadExceptView<'a, T1> {
-    /// `throw`
-    pub throw: &'a lean_obj::Obj,
-    /// `tryCatch`
-    pub try_catch: &'a lean_obj::Obj,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a (T1,)>,
-}
-
-impl<T1: lean_obj::Value> lean_obj::Kind for kinds::MonadExcept<T1> {
-    type View<'a> = MonadExceptView<'a, T1>;
-    fn view(o: &lean_obj::Obj) -> MonadExceptView<'_, T1> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("MonadExcept: not a MonadExcept: {o:?}"));
-        MonadExceptView {
-            throw: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)),
-            try_catch: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 0))
-    }
-}
-
-/// `MonadExcept`
-pub type MonadExcept<T1> = lean_obj::Lean<kinds::MonadExcept<T1>>;
-
-/// Constructor, fields and updates of [`MonadExcept`].
-pub trait MonadExceptApi<T1>: Sized {
-    /// `MonadExcept.mk`
-    fn mk(throw: lean_obj::Obj, try_catch: lean_obj::Obj) -> Self;
-    /// `throw`
-    fn throw(&self) -> &lean_obj::Obj;
-    /// `tryCatch`
-    fn try_catch(&self) -> &lean_obj::Obj;
-}
-
-impl<T1: lean_obj::Value> MonadExceptApi<T1> for MonadExcept<T1> {
-    fn mk(throw: lean_obj::Obj, try_catch: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(throw),
-                    lean_obj::Value::into_obj(try_catch),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn throw(&self) -> &lean_obj::Obj {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("MonadExcept: not a MonadExcept: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn try_catch(&self) -> &lean_obj::Obj {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("MonadExcept: not a MonadExcept: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-}
-
-/// The fields of [`MonadExceptOf`] (`MonadExceptOf`), borrowed.
-pub struct MonadExceptOfView<'a, T1> {
-    /// `throw`
-    pub throw: &'a lean_obj::Obj,
-    /// `tryCatch`
-    pub try_catch: &'a lean_obj::Obj,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a (T1,)>,
-}
-
-impl<T1: lean_obj::Value> lean_obj::Kind for kinds::MonadExceptOf<T1> {
-    type View<'a> = MonadExceptOfView<'a, T1>;
-    fn view(o: &lean_obj::Obj) -> MonadExceptOfView<'_, T1> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("MonadExceptOf: not a MonadExceptOf: {o:?}"));
-        MonadExceptOfView {
-            throw: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)),
-            try_catch: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 0))
-    }
-}
-
-/// `MonadExceptOf`
-pub type MonadExceptOf<T1> = lean_obj::Lean<kinds::MonadExceptOf<T1>>;
-
-/// Constructor, fields and updates of [`MonadExceptOf`].
-pub trait MonadExceptOfApi<T1>: Sized {
-    /// `MonadExceptOf.mk`
-    fn mk(throw: lean_obj::Obj, try_catch: lean_obj::Obj) -> Self;
-    /// `throw`
-    fn throw(&self) -> &lean_obj::Obj;
-    /// `tryCatch`
-    fn try_catch(&self) -> &lean_obj::Obj;
-}
-
-impl<T1: lean_obj::Value> MonadExceptOfApi<T1> for MonadExceptOf<T1> {
-    fn mk(throw: lean_obj::Obj, try_catch: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(throw),
-                    lean_obj::Value::into_obj(try_catch),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn throw(&self) -> &lean_obj::Obj {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("MonadExceptOf: not a MonadExceptOf: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn try_catch(&self) -> &lean_obj::Obj {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("MonadExceptOf: not a MonadExceptOf: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
+lean_structure! {
+    "MonadExceptOf" MonadExceptOf MonadExceptOfView MonadExceptOfApi [T1]
+    tag 0 shape(2, 0)
+    mk "MonadExceptOf.mk" [0 [throw, try_catch] 0 []]
+    {
+        "throw" throw: obj(lean_obj::Obj, 0);
+        "tryCatch" try_catch: obj(lean_obj::Obj, 1);
     }
 }
 
@@ -2995,177 +894,25 @@ impl<T1: lean_obj::Value> MonadReaderOfApi<T1> for MonadReaderOf<T1> {
     }
 }
 
-/// The fields of [`MonadState`] (`MonadState`), borrowed.
-pub struct MonadStateView<'a, T1> {
-    /// `get`
-    pub get: &'a T1,
-    /// `set`
-    pub set: &'a lean_obj::Obj,
-    /// `modifyGet`
-    pub modify_get: &'a lean_obj::Obj,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a (T1,)>,
-}
-
-impl<T1: lean_obj::Value> lean_obj::Kind for kinds::MonadState<T1> {
-    type View<'a> = MonadStateView<'a, T1>;
-    fn view(o: &lean_obj::Obj) -> MonadStateView<'_, T1> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("MonadState: not a MonadState: {o:?}"));
-        MonadStateView {
-            get: <T1 as lean_obj::Value>::cast_ref(c.field(0)),
-            set: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1)),
-            modify_get: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(2)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(3, 0))
+lean_structure! {
+    "MonadState" MonadState MonadStateView MonadStateApi [T1]
+    tag 0 shape(3, 0)
+    mk "MonadState.mk" [0 [get, set, modify_get] 0 []]
+    {
+        "get" get: obj(T1, 0);
+        "set" set: obj(lean_obj::Obj, 1);
+        "modifyGet" modify_get: obj(lean_obj::Obj, 2);
     }
 }
 
-/// `MonadState`
-pub type MonadState<T1> = lean_obj::Lean<kinds::MonadState<T1>>;
-
-/// Constructor, fields and updates of [`MonadState`].
-pub trait MonadStateApi<T1>: Sized {
-    /// `MonadState.mk`
-    fn mk(get: T1, set: lean_obj::Obj, modify_get: lean_obj::Obj) -> Self;
-    /// `get`
-    fn get(&self) -> &T1;
-    /// `set`
-    fn set(&self) -> &lean_obj::Obj;
-    /// `modifyGet`
-    fn modify_get(&self) -> &lean_obj::Obj;
-}
-
-impl<T1: lean_obj::Value> MonadStateApi<T1> for MonadState<T1> {
-    fn mk(get: T1, set: lean_obj::Obj, modify_get: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(get),
-                    lean_obj::Value::into_obj(set),
-                    lean_obj::Value::into_obj(modify_get),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn get(&self) -> &T1 {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("MonadState: not a MonadState: {:?}", self.obj()));
-        <T1 as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn set(&self) -> &lean_obj::Obj {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("MonadState: not a MonadState: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn modify_get(&self) -> &lean_obj::Obj {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("MonadState: not a MonadState: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(2))
-    }
-}
-
-/// The fields of [`MonadStateOf`] (`MonadStateOf`), borrowed.
-pub struct MonadStateOfView<'a, T1> {
-    /// `get`
-    pub get: &'a T1,
-    /// `set`
-    pub set: &'a lean_obj::Obj,
-    /// `modifyGet`
-    pub modify_get: &'a lean_obj::Obj,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a (T1,)>,
-}
-
-impl<T1: lean_obj::Value> lean_obj::Kind for kinds::MonadStateOf<T1> {
-    type View<'a> = MonadStateOfView<'a, T1>;
-    fn view(o: &lean_obj::Obj) -> MonadStateOfView<'_, T1> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("MonadStateOf: not a MonadStateOf: {o:?}"));
-        MonadStateOfView {
-            get: <T1 as lean_obj::Value>::cast_ref(c.field(0)),
-            set: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1)),
-            modify_get: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(2)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(3, 0))
-    }
-}
-
-/// `MonadStateOf`
-pub type MonadStateOf<T1> = lean_obj::Lean<kinds::MonadStateOf<T1>>;
-
-/// Constructor, fields and updates of [`MonadStateOf`].
-pub trait MonadStateOfApi<T1>: Sized {
-    /// `MonadStateOf.mk`
-    fn mk(get: T1, set: lean_obj::Obj, modify_get: lean_obj::Obj) -> Self;
-    /// `get`
-    fn get(&self) -> &T1;
-    /// `set`
-    fn set(&self) -> &lean_obj::Obj;
-    /// `modifyGet`
-    fn modify_get(&self) -> &lean_obj::Obj;
-}
-
-impl<T1: lean_obj::Value> MonadStateOfApi<T1> for MonadStateOf<T1> {
-    fn mk(get: T1, set: lean_obj::Obj, modify_get: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(get),
-                    lean_obj::Value::into_obj(set),
-                    lean_obj::Value::into_obj(modify_get),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn get(&self) -> &T1 {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("MonadStateOf: not a MonadStateOf: {:?}", self.obj()));
-        <T1 as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn set(&self) -> &lean_obj::Obj {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("MonadStateOf: not a MonadStateOf: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn modify_get(&self) -> &lean_obj::Obj {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("MonadStateOf: not a MonadStateOf: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(2))
+lean_structure! {
+    "MonadStateOf" MonadStateOf MonadStateOfView MonadStateOfApi [T1]
+    tag 0 shape(3, 0)
+    mk "MonadStateOf.mk" [0 [get, set, modify_get] 0 []]
+    {
+        "get" get: obj(T1, 0);
+        "set" set: obj(lean_obj::Obj, 1);
+        "modifyGet" modify_get: obj(lean_obj::Obj, 2);
     }
 }
 
@@ -3314,53 +1061,14 @@ impl<T0: lean_obj::Value> PLiftApi<T0> for PLift<T0> {
     }
 }
 
-/// The constructors of [`PUnit`] (`PUnit`), fields borrowed.
-pub enum PUnitView<'a> {
-    /// `PUnit.unit`
-    Unit,
-    #[doc(hidden)]
-    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
-}
-
-impl lean_obj::Kind for kinds::PUnit {
-    type View<'a> = PUnitView<'a>;
-    #[allow(unreachable_code)]
-    fn view(o: &lean_obj::Obj) -> PUnitView<'_> {
-        if let Some(i) = o.unbox() {
-            return match i {
-                0 => PUnitView::Unit,
-                _ => panic!("PUnit: invalid boxed constructor {i}"),
-            };
-        }
-        let c = o
-            .ctor()
-            .unwrap_or_else(|| panic!("PUnit: not a constructor: {o:?}"));
-        match c.tag() {
-            t => panic!("PUnit: constructor {t} with {} fields", c.num_objs()),
-        }
+lean_inductive! {
+    "PUnit" PUnit PUnitView PUnitApi []
+    boxed {
+        "PUnit.unit" Unit unit 0;
     }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        match o.unbox() {
-            Some(i) => [0usize].contains(&i),
-            None => o.ctor().is_some_and(|c| match c.tag() {
-                _ => false,
-            }),
-        }
+    units {
     }
-}
-
-/// `PUnit`
-pub type PUnit = lean_obj::Lean<kinds::PUnit>;
-
-/// Constructors of [`PUnit`].
-pub trait PUnitApi: Sized {
-    /// `PUnit.unit`
-    fn unit() -> Self;
-}
-
-impl PUnitApi for PUnit {
-    fn unit() -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Obj::boxed(0))
+    objs {
     }
 }
 
@@ -3509,118 +1217,14 @@ impl PosRawApi for PosRaw {
     }
 }
 
-/// The fields of [`SubstringRaw`] (`Substring.Raw`), borrowed.
-pub struct SubstringRawView<'a> {
-    /// `str`
-    pub str: &'a lean_obj::LString,
-    /// `startPos`
-    pub start_pos: &'a crate::init::prelude::PosRaw,
-    /// `stopPos`
-    pub stop_pos: &'a crate::init::prelude::PosRaw,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::SubstringRaw {
-    type View<'a> = SubstringRawView<'a>;
-    fn view(o: &lean_obj::Obj) -> SubstringRawView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("SubstringRaw: not a SubstringRaw: {o:?}"));
-        SubstringRawView {
-            str: <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(0)),
-            start_pos: <crate::init::prelude::PosRaw as lean_obj::Value>::cast_ref(c.field(1)),
-            stop_pos: <crate::init::prelude::PosRaw as lean_obj::Value>::cast_ref(c.field(2)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(3, 0))
-    }
-}
-
-/// `Substring.Raw`
-pub type SubstringRaw = lean_obj::Lean<kinds::SubstringRaw>;
-
-/// Constructor, fields and updates of [`SubstringRaw`].
-pub trait SubstringRawApi: Sized {
-    /// `Substring.Raw.mk`
-    fn mk(
-        str: lean_obj::LString,
-        start_pos: crate::init::prelude::PosRaw,
-        stop_pos: crate::init::prelude::PosRaw,
-    ) -> Self;
-    /// `str`
-    fn str(&self) -> &lean_obj::LString;
-    /// `startPos`
-    fn start_pos(&self) -> &crate::init::prelude::PosRaw;
-    /// `{ self with startPos := v }`
-    fn with_start_pos(self, v: crate::init::prelude::PosRaw) -> Self;
-    /// `stopPos`
-    fn stop_pos(&self) -> &crate::init::prelude::PosRaw;
-    /// `{ self with stopPos := v }`
-    fn with_stop_pos(self, v: crate::init::prelude::PosRaw) -> Self;
-}
-
-impl SubstringRawApi for SubstringRaw {
-    fn mk(
-        str: lean_obj::LString,
-        start_pos: crate::init::prelude::PosRaw,
-        stop_pos: crate::init::prelude::PosRaw,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(str),
-                    lean_obj::Value::into_obj(start_pos),
-                    lean_obj::Value::into_obj(stop_pos),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn str(&self) -> &lean_obj::LString {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("SubstringRaw: not a SubstringRaw: {:?}", self.obj()));
-        <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn start_pos(&self) -> &crate::init::prelude::PosRaw {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("SubstringRaw: not a SubstringRaw: {:?}", self.obj()));
-        <crate::init::prelude::PosRaw as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_start_pos(self, v: crate::init::prelude::PosRaw) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn stop_pos(&self) -> &crate::init::prelude::PosRaw {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("SubstringRaw: not a SubstringRaw: {:?}", self.obj()));
-        <crate::init::prelude::PosRaw as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_stop_pos(self, v: crate::init::prelude::PosRaw) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
+lean_structure! {
+    "Substring.Raw" SubstringRaw SubstringRawView SubstringRawApi []
+    tag 0 shape(3, 0)
+    mk "Substring.Raw.mk" [0 [str, start_pos, stop_pos] 0 []]
+    {
+        "str" str: obj(lean_obj::LString, 0);
+        "startPos" start_pos: obj(crate::init::prelude::PosRaw, 1) with with_start_pos;
+        "stopPos" stop_pos: obj(crate::init::prelude::PosRaw, 2) with with_stop_pos;
     }
 }
 

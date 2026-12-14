@@ -59,156 +59,24 @@ impl ContentLengthApi for ContentLength {
     }
 }
 
-/// The constructors of [`Expect`] (`Std.Http.Header.Expect`), fields borrowed.
-pub enum ExpectView<'a> {
-    /// `Std.Http.Header.Expect.mk`
-    Mk,
-    #[doc(hidden)]
-    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
-}
-
-impl lean_obj::Kind for kinds::Expect {
-    type View<'a> = ExpectView<'a>;
-    #[allow(unreachable_code)]
-    fn view(o: &lean_obj::Obj) -> ExpectView<'_> {
-        if let Some(i) = o.unbox() {
-            return match i {
-                0 => ExpectView::Mk,
-                _ => panic!("Expect: invalid boxed constructor {i}"),
-            };
-        }
-        let c = o
-            .ctor()
-            .unwrap_or_else(|| panic!("Expect: not a constructor: {o:?}"));
-        match c.tag() {
-            t => panic!("Expect: constructor {t} with {} fields", c.num_objs()),
-        }
+lean_inductive! {
+    "Std.Http.Header.Expect" Expect ExpectView ExpectApi []
+    boxed {
+        "Std.Http.Header.Expect.mk" Mk mk_ 0;
     }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        match o.unbox() {
-            Some(i) => [0usize].contains(&i),
-            None => o.ctor().is_some_and(|c| match c.tag() {
-                _ => false,
-            }),
-        }
+    units {
+    }
+    objs {
     }
 }
 
-/// `Std.Http.Header.Expect`
-pub type Expect = lean_obj::Lean<kinds::Expect>;
-
-/// Constructors of [`Expect`].
-pub trait ExpectApi: Sized {
-    /// `Std.Http.Header.Expect.mk`
-    fn mk_() -> Self;
-}
-
-impl ExpectApi for Expect {
-    fn mk_() -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Obj::boxed(0))
-    }
-}
-
-/// The fields of [`Host`] (`Std.Http.Header.Host`), borrowed.
-pub struct HostView<'a> {
-    /// `host`
-    pub host: &'a crate::lean_std::http::data::uri::basic::Host,
-    /// `port`
-    pub port: &'a crate::lean_std::http::data::uri::basic::Port,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::Host {
-    type View<'a> = HostView<'a>;
-    fn view(o: &lean_obj::Obj) -> HostView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("Host: not a Host: {o:?}"));
-        HostView {
-            host: <crate::lean_std::http::data::uri::basic::Host as lean_obj::Value>::cast_ref(
-                c.field(0),
-            ),
-            port: <crate::lean_std::http::data::uri::basic::Port as lean_obj::Value>::cast_ref(
-                c.field(1),
-            ),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 0))
-    }
-}
-
-/// `Std.Http.Header.Host`
-pub type Host = lean_obj::Lean<kinds::Host>;
-
-/// Constructor, fields and updates of [`Host`].
-pub trait HostApi: Sized {
-    /// `Std.Http.Header.Host.mk`
-    fn mk(
-        host: crate::lean_std::http::data::uri::basic::Host,
-        port: crate::lean_std::http::data::uri::basic::Port,
-    ) -> Self;
-    /// `host`
-    fn host(&self) -> &crate::lean_std::http::data::uri::basic::Host;
-    /// `{ self with host := v }`
-    fn with_host(self, v: crate::lean_std::http::data::uri::basic::Host) -> Self;
-    /// `port`
-    fn port(&self) -> &crate::lean_std::http::data::uri::basic::Port;
-    /// `{ self with port := v }`
-    fn with_port(self, v: crate::lean_std::http::data::uri::basic::Port) -> Self;
-}
-
-impl HostApi for Host {
-    fn mk(
-        host: crate::lean_std::http::data::uri::basic::Host,
-        port: crate::lean_std::http::data::uri::basic::Port,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(host),
-                    lean_obj::Value::into_obj(port),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn host(&self) -> &crate::lean_std::http::data::uri::basic::Host {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("Host: not a Host: {:?}", self.obj()));
-        <crate::lean_std::http::data::uri::basic::Host as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_host(self, v: crate::lean_std::http::data::uri::basic::Host) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn port(&self) -> &crate::lean_std::http::data::uri::basic::Port {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("Host: not a Host: {:?}", self.obj()));
-        <crate::lean_std::http::data::uri::basic::Port as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_port(self, v: crate::lean_std::http::data::uri::basic::Port) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
+lean_structure! {
+    "Std.Http.Header.Host" Host HostView HostApi []
+    tag 0 shape(2, 0)
+    mk "Std.Http.Header.Host.mk" [0 [host, port] 0 []]
+    {
+        "host" host: obj(crate::lean_std::http::data::uri::basic::Host, 0) with with_host;
+        "port" port: obj(crate::lean_std::http::data::uri::basic::Port, 1) with with_port;
     }
 }
 

@@ -47,209 +47,23 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value> CacheExtensionApi<T0, T1>
     }
 }
 
-/// The fields of [`Context`] (`Lean.Compiler.LCNF.CompilerM.Context`), borrowed.
-pub struct ContextView<'a> {
-    /// `phase`
-    pub phase: crate::lean::compiler::lcnf::compiler_m::Phase,
-    /// `config`
-    pub config: &'a crate::lean::compiler::lcnf::config_options::ConfigOptions,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::Context {
-    type View<'a> = ContextView<'a>;
-    fn view(o: &lean_obj::Obj) -> ContextView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(1, 1))
-            .unwrap_or_else(|| panic!("Context: not a Context: {o:?}"));
-        ContextView { phase: crate::lean::compiler::lcnf::compiler_m::Phase::from_repr(c.u8(0)), config: <crate::lean::compiler::lcnf::config_options::ConfigOptions as lean_obj::Value>::cast_ref(c.field(0)), _p: core::marker::PhantomData }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(1, 1))
+lean_structure! {
+    "Lean.Compiler.LCNF.CompilerM.Context" Context ContextView ContextApi []
+    tag 0 shape(1, 1)
+    mk "Lean.Compiler.LCNF.CompilerM.Context.mk" [0 [config] 1 [(phase as u8, u8, 0)]]
+    {
+        "phase" phase: enm(crate::lean::compiler::lcnf::compiler_m::Phase, u8, u8, 0) with with_phase;
+        "config" config: obj(crate::lean::compiler::lcnf::config_options::ConfigOptions, 0) with with_config;
     }
 }
 
-/// `Lean.Compiler.LCNF.CompilerM.Context`
-pub type Context = lean_obj::Lean<kinds::Context>;
-
-/// Constructor, fields and updates of [`Context`].
-pub trait ContextApi: Sized {
-    /// `Lean.Compiler.LCNF.CompilerM.Context.mk`
-    fn mk(
-        phase: crate::lean::compiler::lcnf::compiler_m::Phase,
-        config: crate::lean::compiler::lcnf::config_options::ConfigOptions,
-    ) -> Self;
-    /// `phase`
-    fn phase(&self) -> crate::lean::compiler::lcnf::compiler_m::Phase;
-    /// `{ self with phase := v }`
-    fn with_phase(self, v: crate::lean::compiler::lcnf::compiler_m::Phase) -> Self;
-    /// `config`
-    fn config(&self) -> &crate::lean::compiler::lcnf::config_options::ConfigOptions;
-    /// `{ self with config := v }`
-    fn with_config(self, v: crate::lean::compiler::lcnf::config_options::ConfigOptions) -> Self;
-}
-
-impl ContextApi for Context {
-    fn mk(
-        phase: crate::lean::compiler::lcnf::compiler_m::Phase,
-        config: crate::lean::compiler::lcnf::config_options::ConfigOptions,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(0, [lean_obj::Value::into_obj(config)], 1)
-                .u8(0, phase as u8)
-                .finish(),
-        )
-    }
-    fn phase(&self) -> crate::lean::compiler::lcnf::compiler_m::Phase {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(1, 1))
-            .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
-        crate::lean::compiler::lcnf::compiler_m::Phase::from_repr(c.u8(0))
-    }
-    fn with_phase(self, v: crate::lean::compiler::lcnf::compiler_m::Phase) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn config(&self) -> &crate::lean::compiler::lcnf::config_options::ConfigOptions {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(1, 1))
-            .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
-        <crate::lean::compiler::lcnf::config_options::ConfigOptions as lean_obj::Value>::cast_ref(
-            c.field(0),
-        )
-    }
-    fn with_config(self, v: crate::lean::compiler::lcnf::config_options::ConfigOptions) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-}
-
-/// The fields of [`State`] (`Lean.Compiler.LCNF.CompilerM.State`), borrowed.
-pub struct StateView<'a> {
-    /// `lctx`
-    pub lctx: &'a crate::lean::compiler::lcnf::l_ctx::LCtx,
-    /// `nextIdx`
-    pub next_idx: &'a lean_obj::Nat,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::State {
-    type View<'a> = StateView<'a>;
-    fn view(o: &lean_obj::Obj) -> StateView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("State: not a State: {o:?}"));
-        StateView {
-            lctx: <crate::lean::compiler::lcnf::l_ctx::LCtx as lean_obj::Value>::cast_ref(
-                c.field(0),
-            ),
-            next_idx: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 0))
-    }
-}
-
-/// `Lean.Compiler.LCNF.CompilerM.State`
-pub type State = lean_obj::Lean<kinds::State>;
-
-/// Constructor, fields and updates of [`State`].
-pub trait StateApi: Sized {
-    /// `Lean.Compiler.LCNF.CompilerM.State.mk`
-    fn mk(lctx: crate::lean::compiler::lcnf::l_ctx::LCtx, next_idx: lean_obj::Nat) -> Self;
-    /// `lctx`
-    fn lctx(&self) -> &crate::lean::compiler::lcnf::l_ctx::LCtx;
-    /// `{ self with lctx := v }`
-    fn with_lctx(self, v: crate::lean::compiler::lcnf::l_ctx::LCtx) -> Self;
-    /// `{ self with lctx := f self.lctx }`, in place: the field is taken out of the object
-    /// (copied first only when shared), so `f` gets it exclusive when nothing else holds it.
-    fn update_lctx(
-        self,
-        f: impl FnOnce(
-            crate::lean::compiler::lcnf::l_ctx::LCtx,
-        ) -> crate::lean::compiler::lcnf::l_ctx::LCtx,
-    ) -> Self;
-    /// `nextIdx`
-    fn next_idx(&self) -> &lean_obj::Nat;
-    /// `{ self with nextIdx := v }`
-    fn with_next_idx(self, v: lean_obj::Nat) -> Self;
-}
-
-impl StateApi for State {
-    fn mk(lctx: crate::lean::compiler::lcnf::l_ctx::LCtx, next_idx: lean_obj::Nat) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(lctx),
-                    lean_obj::Value::into_obj(next_idx),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn lctx(&self) -> &crate::lean::compiler::lcnf::l_ctx::LCtx {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
-        <crate::lean::compiler::lcnf::l_ctx::LCtx as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_lctx(self, v: crate::lean::compiler::lcnf::l_ctx::LCtx) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn update_lctx(
-        self,
-        f: impl FnOnce(
-            crate::lean::compiler::lcnf::l_ctx::LCtx,
-        ) -> crate::lean::compiler::lcnf::l_ctx::LCtx,
-    ) -> Self {
-        let mut o = self.into_obj();
-        let v = o.make_mut().expect("a constructor").take(0);
-        let v = lean_obj::Value::into_obj(f(lean_obj::Value::from_obj(v)));
-        o.make_mut().expect("a constructor").set(0, v);
-        lean_obj::Lean::from_obj(o)
-    }
-    fn next_idx(&self) -> &lean_obj::Nat {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_next_idx(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
+lean_structure! {
+    "Lean.Compiler.LCNF.CompilerM.State" State StateView StateApi []
+    tag 0 shape(2, 0)
+    mk "Lean.Compiler.LCNF.CompilerM.State.mk" [0 [lctx, next_idx] 0 []]
+    {
+        "lctx" lctx: obj(crate::lean::compiler::lcnf::l_ctx::LCtx, 0) with with_lctx update update_lctx 0;
+        "nextIdx" next_idx: obj(lean_obj::Nat, 1) with with_next_idx;
     }
 }
 
@@ -311,109 +125,27 @@ impl<T0: lean_obj::Value> MonadFVarSubstStateApi<T0> for MonadFVarSubstState<T0>
     }
 }
 
-/// The constructors of [`NormFVarResult`] (`Lean.Compiler.LCNF.NormFVarResult`), fields borrowed.
-pub enum NormFVarResultView<'a> {
-    /// `Lean.Compiler.LCNF.NormFVarResult.fvar`
-    Fvar {
-        fvar_id: &'a crate::lean::expr::FVarId,
-    },
-    /// `Lean.Compiler.LCNF.NormFVarResult.erased`
-    Erased,
-    #[doc(hidden)]
-    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
-}
-
-impl lean_obj::Kind for kinds::NormFVarResult {
-    type View<'a> = NormFVarResultView<'a>;
-    #[allow(unreachable_code)]
-    fn view(o: &lean_obj::Obj) -> NormFVarResultView<'_> {
-        if let Some(i) = o.unbox() {
-            return match i {
-                1 => NormFVarResultView::Erased,
-                _ => panic!("NormFVarResult: invalid boxed constructor {i}"),
-            };
-        }
-        let c = o
-            .ctor()
-            .unwrap_or_else(|| panic!("NormFVarResult: not a constructor: {o:?}"));
-        match c.tag() {
-            0 if c.has_shape(1, 0) => NormFVarResultView::Fvar {
-                fvar_id: <crate::lean::expr::FVarId as lean_obj::Value>::cast_ref(c.field(0)),
-            },
-            t => panic!(
-                "NormFVarResult: constructor {t} with {} fields",
-                c.num_objs()
-            ),
-        }
+lean_inductive! {
+    "Lean.Compiler.LCNF.NormFVarResult" NormFVarResult NormFVarResultView NormFVarResultApi []
+    boxed {
+        "Lean.Compiler.LCNF.NormFVarResult.erased" Erased erased 1;
     }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        match o.unbox() {
-            Some(i) => [1usize].contains(&i),
-            None => o.ctor().is_some_and(|c| match c.tag() {
-                0 => c.has_shape(1, 0),
-                _ => false,
-            }),
-        }
+    units {
+    }
+    objs {
+        "Lean.Compiler.LCNF.NormFVarResult.fvar" Fvar fvar 0 shape(1, 0) { "fvarId" fvar_id: obj(crate::lean::expr::FVarId, 0); } [0 [fvar_id] 0 []];
     }
 }
 
-/// `Lean.Compiler.LCNF.NormFVarResult`
-pub type NormFVarResult = lean_obj::Lean<kinds::NormFVarResult>;
-
-/// Constructors of [`NormFVarResult`].
-pub trait NormFVarResultApi: Sized {
-    /// `Lean.Compiler.LCNF.NormFVarResult.fvar`
-    fn fvar(fvar_id: crate::lean::expr::FVarId) -> Self;
-    /// `Lean.Compiler.LCNF.NormFVarResult.erased`
-    fn erased() -> Self;
-}
-
-impl NormFVarResultApi for NormFVarResult {
-    fn fvar(fvar_id: crate::lean::expr::FVarId) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(0, [lean_obj::Value::into_obj(fvar_id)], 0).finish(),
-        )
-    }
-    fn erased() -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Obj::boxed(1))
-    }
-}
-
-/// `Lean.Compiler.LCNF.Phase` (an enumeration, passed unboxed as `u8`).
-#[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Inhabited)]
-#[lean(default = crate::lean::compiler::lcnf::compiler_m::Phase::Base)]
-#[lean(name = "Lean.Compiler.LCNF.Phase", rust = crate::lean::compiler::lcnf::compiler_m::Phase, enumeration)]
-pub enum Phase {
-    /// `Lean.Compiler.LCNF.Phase.base`
-    #[lean(ctor = "base", full = "Lean.Compiler.LCNF.Phase.base")]
-    Base = 0,
-    /// `Lean.Compiler.LCNF.Phase.mono`
-    #[lean(ctor = "mono", full = "Lean.Compiler.LCNF.Phase.mono")]
-    Mono = 1,
-    /// `Lean.Compiler.LCNF.Phase.impure`
-    #[lean(ctor = "impure", full = "Lean.Compiler.LCNF.Phase.impure")]
-    Impure = 2,
-}
-
-impl Phase {
-    pub fn from_repr(v: u8) -> Phase {
-        match v {
-            0 => Phase::Base,
-            1 => Phase::Mono,
-            2 => Phase::Impure,
-            _ => panic!("Phase: invalid constructor index {v}"),
-        }
-    }
-}
-
-impl crate::BoxedScalar for Phase {
-    const BIG: bool = false;
-    fn to_bits(self) -> u64 {
-        self as u64
-    }
-    fn from_bits(b: u64) -> Self {
-        Phase::from_repr(b as u8)
+lean_enum! {
+    "Lean.Compiler.LCNF.Phase" Phase u8
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = crate::lean::compiler::lcnf::compiler_m::Phase::Base)]
+    #[lean(name = "Lean.Compiler.LCNF.Phase", rust = crate::lean::compiler::lcnf::compiler_m::Phase, enumeration)]
+    {
+        "Lean.Compiler.LCNF.Phase.base" Base = 0 #[lean(ctor = "base", full = "Lean.Compiler.LCNF.Phase.base")];
+        "Lean.Compiler.LCNF.Phase.mono" Mono = 1 #[lean(ctor = "mono", full = "Lean.Compiler.LCNF.Phase.mono")];
+        "Lean.Compiler.LCNF.Phase.impure" Impure = 2 #[lean(ctor = "impure", full = "Lean.Compiler.LCNF.Phase.impure")];
     }
 }
 

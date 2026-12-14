@@ -30,242 +30,25 @@ impl BitsetApi for Bitset {
     }
 }
 
-/// The fields of [`Needs`] (`_private.Lake.CLI.Shake.0.Lake.Shake.Needs`), borrowed.
-pub struct NeedsView<'a> {
-    /// `pub`
-    pub r#pub: &'a crate::lake::cli::shake::Bitset,
-    /// `priv`
-    pub r#priv: &'a crate::lake::cli::shake::Bitset,
-    /// `metaPub`
-    pub meta_pub: &'a crate::lake::cli::shake::Bitset,
-    /// `metaPriv`
-    pub meta_priv: &'a crate::lake::cli::shake::Bitset,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::Needs {
-    type View<'a> = NeedsView<'a>;
-    fn view(o: &lean_obj::Obj) -> NeedsView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
-            .unwrap_or_else(|| panic!("Needs: not a Needs: {o:?}"));
-        NeedsView {
-            r#pub: <crate::lake::cli::shake::Bitset as lean_obj::Value>::cast_ref(c.field(0)),
-            r#priv: <crate::lake::cli::shake::Bitset as lean_obj::Value>::cast_ref(c.field(1)),
-            meta_pub: <crate::lake::cli::shake::Bitset as lean_obj::Value>::cast_ref(c.field(2)),
-            meta_priv: <crate::lake::cli::shake::Bitset as lean_obj::Value>::cast_ref(c.field(3)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(4, 0))
+lean_structure! {
+    "_private.Lake.CLI.Shake.0.Lake.Shake.Needs" Needs NeedsView NeedsApi []
+    tag 0 shape(4, 0)
+    mk "_private.Lake.CLI.Shake.0.Lake.Shake.Needs.mk" [0 [r#pub, r#priv, meta_pub, meta_priv] 0 []]
+    {
+        "pub" r#pub: obj(crate::lake::cli::shake::Bitset, 0) with with_pub;
+        "priv" r#priv: obj(crate::lake::cli::shake::Bitset, 1) with with_priv;
+        "metaPub" meta_pub: obj(crate::lake::cli::shake::Bitset, 2) with with_meta_pub;
+        "metaPriv" meta_priv: obj(crate::lake::cli::shake::Bitset, 3) with with_meta_priv;
     }
 }
 
-/// `_private.Lake.CLI.Shake.0.Lake.Shake.Needs`
-pub type Needs = lean_obj::Lean<kinds::Needs>;
-
-/// Constructor, fields and updates of [`Needs`].
-pub trait NeedsApi: Sized {
-    /// `_private.Lake.CLI.Shake.0.Lake.Shake.Needs.mk`
-    fn mk(
-        r#pub: crate::lake::cli::shake::Bitset,
-        r#priv: crate::lake::cli::shake::Bitset,
-        meta_pub: crate::lake::cli::shake::Bitset,
-        meta_priv: crate::lake::cli::shake::Bitset,
-    ) -> Self;
-    /// `pub`
-    fn r#pub(&self) -> &crate::lake::cli::shake::Bitset;
-    /// `{ self with pub := v }`
-    fn with_pub(self, v: crate::lake::cli::shake::Bitset) -> Self;
-    /// `priv`
-    fn r#priv(&self) -> &crate::lake::cli::shake::Bitset;
-    /// `{ self with priv := v }`
-    fn with_priv(self, v: crate::lake::cli::shake::Bitset) -> Self;
-    /// `metaPub`
-    fn meta_pub(&self) -> &crate::lake::cli::shake::Bitset;
-    /// `{ self with metaPub := v }`
-    fn with_meta_pub(self, v: crate::lake::cli::shake::Bitset) -> Self;
-    /// `metaPriv`
-    fn meta_priv(&self) -> &crate::lake::cli::shake::Bitset;
-    /// `{ self with metaPriv := v }`
-    fn with_meta_priv(self, v: crate::lake::cli::shake::Bitset) -> Self;
-}
-
-impl NeedsApi for Needs {
-    fn mk(
-        r#pub: crate::lake::cli::shake::Bitset,
-        r#priv: crate::lake::cli::shake::Bitset,
-        meta_pub: crate::lake::cli::shake::Bitset,
-        meta_priv: crate::lake::cli::shake::Bitset,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(r#pub),
-                    lean_obj::Value::into_obj(r#priv),
-                    lean_obj::Value::into_obj(meta_pub),
-                    lean_obj::Value::into_obj(meta_priv),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn r#pub(&self) -> &crate::lake::cli::shake::Bitset {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
-            .unwrap_or_else(|| panic!("Needs: not a Needs: {:?}", self.obj()));
-        <crate::lake::cli::shake::Bitset as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_pub(self, v: crate::lake::cli::shake::Bitset) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn r#priv(&self) -> &crate::lake::cli::shake::Bitset {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
-            .unwrap_or_else(|| panic!("Needs: not a Needs: {:?}", self.obj()));
-        <crate::lake::cli::shake::Bitset as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_priv(self, v: crate::lake::cli::shake::Bitset) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn meta_pub(&self) -> &crate::lake::cli::shake::Bitset {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
-            .unwrap_or_else(|| panic!("Needs: not a Needs: {:?}", self.obj()));
-        <crate::lake::cli::shake::Bitset as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_meta_pub(self, v: crate::lake::cli::shake::Bitset) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn meta_priv(&self) -> &crate::lake::cli::shake::Bitset {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
-            .unwrap_or_else(|| panic!("Needs: not a Needs: {:?}", self.obj()));
-        <crate::lake::cli::shake::Bitset as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_meta_priv(self, v: crate::lake::cli::shake::Bitset) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-}
-
-/// The fields of [`NeedsKind`] (`_private.Lake.CLI.Shake.0.Lake.Shake.NeedsKind`), borrowed.
-pub struct NeedsKindView<'a> {
-    /// `isExported`
-    pub is_exported: bool,
-    /// `isMeta`
-    pub is_meta: bool,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::NeedsKind {
-    type View<'a> = NeedsKindView<'a>;
-    fn view(o: &lean_obj::Obj) -> NeedsKindView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(0, 2))
-            .unwrap_or_else(|| panic!("NeedsKind: not a NeedsKind: {o:?}"));
-        NeedsKindView {
-            is_exported: c.u8(0) != 0,
-            is_meta: c.u8(1) != 0,
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(0, 2))
-    }
-}
-
-/// `_private.Lake.CLI.Shake.0.Lake.Shake.NeedsKind`
-pub type NeedsKind = lean_obj::Lean<kinds::NeedsKind>;
-
-/// Constructor, fields and updates of [`NeedsKind`].
-pub trait NeedsKindApi: Sized {
-    /// `_private.Lake.CLI.Shake.0.Lake.Shake.NeedsKind.mk`
-    fn mk(is_exported: bool, is_meta: bool) -> Self;
-    /// `isExported`
-    fn is_exported(&self) -> bool;
-    /// `{ self with isExported := v }`
-    fn with_is_exported(self, v: bool) -> Self;
-    /// `isMeta`
-    fn is_meta(&self) -> bool;
-    /// `{ self with isMeta := v }`
-    fn with_is_meta(self, v: bool) -> Self;
-}
-
-impl NeedsKindApi for NeedsKind {
-    fn mk(is_exported: bool, is_meta: bool) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(0, [], 2)
-                .u8(0, is_exported as u8)
-                .u8(1, is_meta as u8)
-                .finish(),
-        )
-    }
-    fn is_exported(&self) -> bool {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(0, 2))
-            .unwrap_or_else(|| panic!("NeedsKind: not a NeedsKind: {:?}", self.obj()));
-        c.u8(0) != 0
-    }
-    fn with_is_exported(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn is_meta(&self) -> bool {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(0, 2))
-            .unwrap_or_else(|| panic!("NeedsKind: not a NeedsKind: {:?}", self.obj()));
-        c.u8(1) != 0
-    }
-    fn with_is_meta(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(1, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
+lean_structure! {
+    "_private.Lake.CLI.Shake.0.Lake.Shake.NeedsKind" NeedsKind NeedsKindView NeedsKindApi []
+    tag 0 shape(0, 2)
+    mk "_private.Lake.CLI.Shake.0.Lake.Shake.NeedsKind.mk" [0 [] 2 [(is_exported bool, u8, 0)(is_meta bool, u8, 1)]]
+    {
+        "isExported" is_exported: bool(u8, 0) with with_is_exported;
+        "isMeta" is_meta: bool(u8, 1) with with_is_meta;
     }
 }
 

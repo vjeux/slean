@@ -61,104 +61,13 @@ impl CacheApi for Cache {
     }
 }
 
-/// The fields of [`Key`] (`Std.Tactic.BVDecide.BVExpr.Cache.Key`), borrowed.
-pub struct KeyView<'a> {
-    /// `w`
-    pub w: &'a lean_obj::Nat,
-    /// `expr`
-    pub expr: &'a crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVExpr,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::Key {
-    type View<'a> = KeyView<'a>;
-    fn view(o: &lean_obj::Obj) -> KeyView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("Key: not a Key: {o:?}"));
-        KeyView { w: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(0)), expr: <crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVExpr as lean_obj::Value>::cast_ref(c.field(1)), _p: core::marker::PhantomData }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 0))
-    }
-}
-
-/// `Std.Tactic.BVDecide.BVExpr.Cache.Key`
-pub type Key = lean_obj::Lean<kinds::Key>;
-
-/// Constructor, fields and updates of [`Key`].
-pub trait KeyApi: Sized {
-    /// `Std.Tactic.BVDecide.BVExpr.Cache.Key.mk`
-    fn mk(
-        w: lean_obj::Nat,
-        expr: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVExpr,
-    ) -> Self;
-    /// `w`
-    fn w(&self) -> &lean_obj::Nat;
-    /// `{ self with w := v }`
-    fn with_w(self, v: lean_obj::Nat) -> Self;
-    /// `expr`
-    fn expr(&self) -> &crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVExpr;
-    /// `{ self with expr := v }`
-    fn with_expr(
-        self,
-        v: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVExpr,
-    ) -> Self;
-}
-
-impl KeyApi for Key {
-    fn mk(
-        w: lean_obj::Nat,
-        expr: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVExpr,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(w),
-                    lean_obj::Value::into_obj(expr),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn w(&self) -> &lean_obj::Nat {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("Key: not a Key: {:?}", self.obj()));
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_w(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn expr(&self) -> &crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVExpr {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("Key: not a Key: {:?}", self.obj()));
-        <crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVExpr as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_expr(
-        self,
-        v: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVExpr,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
+lean_structure! {
+    "Std.Tactic.BVDecide.BVExpr.Cache.Key" Key KeyView KeyApi []
+    tag 0 shape(2, 0)
+    mk "Std.Tactic.BVDecide.BVExpr.Cache.Key.mk" [0 [w, expr] 0 []]
+    {
+        "w" w: obj(lean_obj::Nat, 0) with with_w;
+        "expr" expr: obj(crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVExpr, 1) with with_expr;
     }
 }
 

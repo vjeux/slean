@@ -30,208 +30,26 @@ impl<T0: lean_obj::Value> MonadCancellableApi<T0> for MonadCancellable<T0> {
     }
 }
 
-/// The constructors of [`RequestCancellation`] (`Lean.Server.RequestCancellation`), fields borrowed.
-pub enum RequestCancellationView<'a> {
-    /// `Lean.Server.RequestCancellation.mk`
-    Mk,
-    #[doc(hidden)]
-    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
-}
-
-impl lean_obj::Kind for kinds::RequestCancellation {
-    type View<'a> = RequestCancellationView<'a>;
-    #[allow(unreachable_code)]
-    fn view(o: &lean_obj::Obj) -> RequestCancellationView<'_> {
-        if let Some(i) = o.unbox() {
-            return match i {
-                0 => RequestCancellationView::Mk,
-                _ => panic!("RequestCancellation: invalid boxed constructor {i}"),
-            };
-        }
-        let c = o
-            .ctor()
-            .unwrap_or_else(|| panic!("RequestCancellation: not a constructor: {o:?}"));
-        match c.tag() {
-            t => panic!(
-                "RequestCancellation: constructor {t} with {} fields",
-                c.num_objs()
-            ),
-        }
+lean_inductive! {
+    "Lean.Server.RequestCancellation" RequestCancellation RequestCancellationView RequestCancellationApi []
+    boxed {
+        "Lean.Server.RequestCancellation.mk" Mk mk_ 0;
     }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        match o.unbox() {
-            Some(i) => [0usize].contains(&i),
-            None => o.ctor().is_some_and(|c| match c.tag() {
-                _ => false,
-            }),
-        }
+    units {
+    }
+    objs {
     }
 }
 
-/// `Lean.Server.RequestCancellation`
-pub type RequestCancellation = lean_obj::Lean<kinds::RequestCancellation>;
-
-/// Constructors of [`RequestCancellation`].
-pub trait RequestCancellationApi: Sized {
-    /// `Lean.Server.RequestCancellation.mk`
-    fn mk_() -> Self;
-}
-
-impl RequestCancellationApi for RequestCancellation {
-    fn mk_() -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Obj::boxed(0))
-    }
-}
-
-/// The fields of [`RequestCancellationToken`] (`Lean.Server.RequestCancellationToken`), borrowed.
-pub struct RequestCancellationTokenView<'a> {
-    /// `cancelledByCancelRequest`
-    pub cancelled_by_cancel_request: &'a crate::init::system::cancel_token::CancelToken,
-    /// `cancelledByEdit`
-    pub cancelled_by_edit: &'a crate::init::system::cancel_token::CancelToken,
-    /// `requestCancellationPromise`
-    pub request_cancellation_promise: &'a crate::init::system::promise::Promise<lean_obj::Obj>,
-    /// `editCancellationPromise`
-    pub edit_cancellation_promise: &'a crate::init::system::promise::Promise<lean_obj::Obj>,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::RequestCancellationToken {
-    type View<'a> = RequestCancellationTokenView<'a>;
-    fn view(o: &lean_obj::Obj) -> RequestCancellationTokenView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
-            .unwrap_or_else(|| {
-                panic!("RequestCancellationToken: not a RequestCancellationToken: {o:?}")
-            });
-        RequestCancellationTokenView {
-            cancelled_by_cancel_request:
-                <crate::init::system::cancel_token::CancelToken as lean_obj::Value>::cast_ref(
-                    c.field(0),
-                ),
-            cancelled_by_edit:
-                <crate::init::system::cancel_token::CancelToken as lean_obj::Value>::cast_ref(
-                    c.field(1),
-                ),
-            request_cancellation_promise:
-                <crate::init::system::promise::Promise<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                    c.field(2),
-                ),
-            edit_cancellation_promise:
-                <crate::init::system::promise::Promise<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                    c.field(3),
-                ),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(4, 0))
-    }
-}
-
-/// `Lean.Server.RequestCancellationToken`
-pub type RequestCancellationToken = lean_obj::Lean<kinds::RequestCancellationToken>;
-
-/// Constructor, fields and updates of [`RequestCancellationToken`].
-pub trait RequestCancellationTokenApi: Sized {
-    /// `Lean.Server.RequestCancellationToken.mk`
-    fn mk(
-        cancelled_by_cancel_request: crate::init::system::cancel_token::CancelToken,
-        cancelled_by_edit: crate::init::system::cancel_token::CancelToken,
-        request_cancellation_promise: crate::init::system::promise::Promise<lean_obj::Obj>,
-        edit_cancellation_promise: crate::init::system::promise::Promise<lean_obj::Obj>,
-    ) -> Self;
-    /// `cancelledByCancelRequest`
-    fn cancelled_by_cancel_request(&self) -> &crate::init::system::cancel_token::CancelToken;
-    /// `cancelledByEdit`
-    fn cancelled_by_edit(&self) -> &crate::init::system::cancel_token::CancelToken;
-    /// `requestCancellationPromise`
-    fn request_cancellation_promise(&self)
-    -> &crate::init::system::promise::Promise<lean_obj::Obj>;
-    /// `editCancellationPromise`
-    fn edit_cancellation_promise(&self) -> &crate::init::system::promise::Promise<lean_obj::Obj>;
-}
-
-impl RequestCancellationTokenApi for RequestCancellationToken {
-    fn mk(
-        cancelled_by_cancel_request: crate::init::system::cancel_token::CancelToken,
-        cancelled_by_edit: crate::init::system::cancel_token::CancelToken,
-        request_cancellation_promise: crate::init::system::promise::Promise<lean_obj::Obj>,
-        edit_cancellation_promise: crate::init::system::promise::Promise<lean_obj::Obj>,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(cancelled_by_cancel_request),
-                    lean_obj::Value::into_obj(cancelled_by_edit),
-                    lean_obj::Value::into_obj(request_cancellation_promise),
-                    lean_obj::Value::into_obj(edit_cancellation_promise),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn cancelled_by_cancel_request(&self) -> &crate::init::system::cancel_token::CancelToken {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
-            .unwrap_or_else(|| {
-                panic!(
-                    "RequestCancellationToken: not a RequestCancellationToken: {:?}",
-                    self.obj()
-                )
-            });
-        <crate::init::system::cancel_token::CancelToken as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn cancelled_by_edit(&self) -> &crate::init::system::cancel_token::CancelToken {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
-            .unwrap_or_else(|| {
-                panic!(
-                    "RequestCancellationToken: not a RequestCancellationToken: {:?}",
-                    self.obj()
-                )
-            });
-        <crate::init::system::cancel_token::CancelToken as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn request_cancellation_promise(
-        &self,
-    ) -> &crate::init::system::promise::Promise<lean_obj::Obj> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
-            .unwrap_or_else(|| {
-                panic!(
-                    "RequestCancellationToken: not a RequestCancellationToken: {:?}",
-                    self.obj()
-                )
-            });
-        <crate::init::system::promise::Promise<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-            c.field(2),
-        )
-    }
-    fn edit_cancellation_promise(&self) -> &crate::init::system::promise::Promise<lean_obj::Obj> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
-            .unwrap_or_else(|| {
-                panic!(
-                    "RequestCancellationToken: not a RequestCancellationToken: {:?}",
-                    self.obj()
-                )
-            });
-        <crate::init::system::promise::Promise<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-            c.field(3),
-        )
+lean_structure! {
+    "Lean.Server.RequestCancellationToken" RequestCancellationToken RequestCancellationTokenView RequestCancellationTokenApi []
+    tag 0 shape(4, 0)
+    mk "Lean.Server.RequestCancellationToken.mk" [0 [cancelled_by_cancel_request, cancelled_by_edit, request_cancellation_promise, edit_cancellation_promise] 0 []]
+    {
+        "cancelledByCancelRequest" cancelled_by_cancel_request: obj(crate::init::system::cancel_token::CancelToken, 0);
+        "cancelledByEdit" cancelled_by_edit: obj(crate::init::system::cancel_token::CancelToken, 1);
+        "requestCancellationPromise" request_cancellation_promise: obj(crate::init::system::promise::Promise<lean_obj::Obj>, 2);
+        "editCancellationPromise" edit_cancellation_promise: obj(crate::init::system::promise::Promise<lean_obj::Obj>, 3);
     }
 }
 

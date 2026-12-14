@@ -59,98 +59,13 @@ impl AnalysisStateApi for AnalysisState {
     }
 }
 
-/// The fields of [`ExtendContext`] (`Lean.Compiler.LCNF.JoinPointContextExtender.ExtendContext`), borrowed.
-pub struct ExtendContextView<'a> {
-    /// `currentJp?`
-    pub current_jp_q: &'a crate::Option<crate::lean::expr::FVarId>,
-    /// `candidates`
-    pub candidates: &'a crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::FVarId>,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::ExtendContext {
-    type View<'a> = ExtendContextView<'a>;
-    fn view(o: &lean_obj::Obj) -> ExtendContextView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("ExtendContext: not a ExtendContext: {o:?}"));
-        ExtendContextView { current_jp_q: <crate::Option<crate::lean::expr::FVarId> as lean_obj::Value>::cast_ref(c.field(0)), candidates: <crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::FVarId> as lean_obj::Value>::cast_ref(c.field(1)), _p: core::marker::PhantomData }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 0))
-    }
-}
-
-/// `Lean.Compiler.LCNF.JoinPointContextExtender.ExtendContext`
-pub type ExtendContext = lean_obj::Lean<kinds::ExtendContext>;
-
-/// Constructor, fields and updates of [`ExtendContext`].
-pub trait ExtendContextApi: Sized {
-    /// `Lean.Compiler.LCNF.JoinPointContextExtender.ExtendContext.mk`
-    fn mk(
-        current_jp_q: crate::Option<crate::lean::expr::FVarId>,
-        candidates: crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::FVarId>,
-    ) -> Self;
-    /// `currentJp?`
-    fn current_jp_q(&self) -> &crate::Option<crate::lean::expr::FVarId>;
-    /// `candidates`
-    fn candidates(
-        &self,
-    ) -> &crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::FVarId>;
-    /// `{ self with candidates := v }`
-    fn with_candidates(
-        self,
-        v: crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::FVarId>,
-    ) -> Self;
-}
-
-impl ExtendContextApi for ExtendContext {
-    fn mk(
-        current_jp_q: crate::Option<crate::lean::expr::FVarId>,
-        candidates: crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::FVarId>,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(current_jp_q),
-                    lean_obj::Value::into_obj(candidates),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn current_jp_q(&self) -> &crate::Option<crate::lean::expr::FVarId> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("ExtendContext: not a ExtendContext: {:?}", self.obj()));
-        <crate::Option<crate::lean::expr::FVarId> as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn candidates(
-        &self,
-    ) -> &crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::FVarId> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("ExtendContext: not a ExtendContext: {:?}", self.obj()));
-        <crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::FVarId> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_candidates(
-        self,
-        v: crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::FVarId>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
+lean_structure! {
+    "Lean.Compiler.LCNF.JoinPointContextExtender.ExtendContext" ExtendContext ExtendContextView ExtendContextApi []
+    tag 0 shape(2, 0)
+    mk "Lean.Compiler.LCNF.JoinPointContextExtender.ExtendContext.mk" [0 [current_jp_q, candidates] 0 []]
+    {
+        "currentJp?" current_jp_q: obj(crate::Option<crate::lean::expr::FVarId>, 0);
+        "candidates" candidates: obj(crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::FVarId>, 1) with with_candidates;
     }
 }
 
@@ -235,234 +150,24 @@ impl ExtendStateApi for ExtendState {
     }
 }
 
-/// The fields of [`CandidateInfo`] (`Lean.Compiler.LCNF.JoinPointFinder.CandidateInfo`), borrowed.
-pub struct CandidateInfoView<'a> {
-    /// `arity`
-    pub arity: &'a lean_obj::Nat,
-    /// `associated`
-    pub associated: &'a crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::FVarId>,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::CandidateInfo {
-    type View<'a> = CandidateInfoView<'a>;
-    fn view(o: &lean_obj::Obj) -> CandidateInfoView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("CandidateInfo: not a CandidateInfo: {o:?}"));
-        CandidateInfoView { arity: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(0)), associated: <crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::FVarId> as lean_obj::Value>::cast_ref(c.field(1)), _p: core::marker::PhantomData }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 0))
+lean_structure! {
+    "Lean.Compiler.LCNF.JoinPointFinder.CandidateInfo" CandidateInfo CandidateInfoView CandidateInfoApi []
+    tag 0 shape(2, 0)
+    mk "Lean.Compiler.LCNF.JoinPointFinder.CandidateInfo.mk" [0 [arity, associated] 0 []]
+    {
+        "arity" arity: obj(lean_obj::Nat, 0) with with_arity;
+        "associated" associated: obj(crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::FVarId>, 1) with with_associated;
     }
 }
 
-/// `Lean.Compiler.LCNF.JoinPointFinder.CandidateInfo`
-pub type CandidateInfo = lean_obj::Lean<kinds::CandidateInfo>;
-
-/// Constructor, fields and updates of [`CandidateInfo`].
-pub trait CandidateInfoApi: Sized {
-    /// `Lean.Compiler.LCNF.JoinPointFinder.CandidateInfo.mk`
-    fn mk(
-        arity: lean_obj::Nat,
-        associated: crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::FVarId>,
-    ) -> Self;
-    /// `arity`
-    fn arity(&self) -> &lean_obj::Nat;
-    /// `{ self with arity := v }`
-    fn with_arity(self, v: lean_obj::Nat) -> Self;
-    /// `associated`
-    fn associated(
-        &self,
-    ) -> &crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::FVarId>;
-    /// `{ self with associated := v }`
-    fn with_associated(
-        self,
-        v: crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::FVarId>,
-    ) -> Self;
-}
-
-impl CandidateInfoApi for CandidateInfo {
-    fn mk(
-        arity: lean_obj::Nat,
-        associated: crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::FVarId>,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(arity),
-                    lean_obj::Value::into_obj(associated),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn arity(&self) -> &lean_obj::Nat {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("CandidateInfo: not a CandidateInfo: {:?}", self.obj()));
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_arity(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn associated(
-        &self,
-    ) -> &crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::FVarId> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("CandidateInfo: not a CandidateInfo: {:?}", self.obj()));
-        <crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::FVarId> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_associated(
-        self,
-        v: crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::FVarId>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-}
-
-/// The fields of [`FindCtx`] (`Lean.Compiler.LCNF.JoinPointFinder.FindCtx`), borrowed.
-pub struct FindCtxView<'a> {
-    /// `definitionDepth`
-    pub definition_depth: &'a lean_obj::Nat,
-    /// `scope`
-    pub scope: &'a lean_obj::Obj,
-    /// `currentFunction`
-    pub current_function: &'a crate::Option<crate::lean::expr::FVarId>,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::FindCtx {
-    type View<'a> = FindCtxView<'a>;
-    fn view(o: &lean_obj::Obj) -> FindCtxView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("FindCtx: not a FindCtx: {o:?}"));
-        FindCtxView {
-            definition_depth: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(0)),
-            scope: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1)),
-            current_function:
-                <crate::Option<crate::lean::expr::FVarId> as lean_obj::Value>::cast_ref(c.field(2)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(3, 0))
-    }
-}
-
-/// `Lean.Compiler.LCNF.JoinPointFinder.FindCtx`
-pub type FindCtx = lean_obj::Lean<kinds::FindCtx>;
-
-/// Constructor, fields and updates of [`FindCtx`].
-pub trait FindCtxApi: Sized {
-    /// `Lean.Compiler.LCNF.JoinPointFinder.FindCtx.mk`
-    fn mk(
-        definition_depth: lean_obj::Nat,
-        scope: lean_obj::Obj,
-        current_function: crate::Option<crate::lean::expr::FVarId>,
-    ) -> Self;
-    /// `definitionDepth`
-    fn definition_depth(&self) -> &lean_obj::Nat;
-    /// `{ self with definitionDepth := v }`
-    fn with_definition_depth(self, v: lean_obj::Nat) -> Self;
-    /// `scope`
-    fn scope(&self) -> &lean_obj::Obj;
-    /// `{ self with scope := v }`
-    fn with_scope(self, v: lean_obj::Obj) -> Self;
-    /// `currentFunction`
-    fn current_function(&self) -> &crate::Option<crate::lean::expr::FVarId>;
-    /// `{ self with currentFunction := v }`
-    fn with_current_function(self, v: crate::Option<crate::lean::expr::FVarId>) -> Self;
-}
-
-impl FindCtxApi for FindCtx {
-    fn mk(
-        definition_depth: lean_obj::Nat,
-        scope: lean_obj::Obj,
-        current_function: crate::Option<crate::lean::expr::FVarId>,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(definition_depth),
-                    lean_obj::Value::into_obj(scope),
-                    lean_obj::Value::into_obj(current_function),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn definition_depth(&self) -> &lean_obj::Nat {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("FindCtx: not a FindCtx: {:?}", self.obj()));
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_definition_depth(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn scope(&self) -> &lean_obj::Obj {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("FindCtx: not a FindCtx: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_scope(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn current_function(&self) -> &crate::Option<crate::lean::expr::FVarId> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("FindCtx: not a FindCtx: {:?}", self.obj()));
-        <crate::Option<crate::lean::expr::FVarId> as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_current_function(self, v: crate::Option<crate::lean::expr::FVarId>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
+lean_structure! {
+    "Lean.Compiler.LCNF.JoinPointFinder.FindCtx" FindCtx FindCtxView FindCtxApi []
+    tag 0 shape(3, 0)
+    mk "Lean.Compiler.LCNF.JoinPointFinder.FindCtx.mk" [0 [definition_depth, scope, current_function] 0 []]
+    {
+        "definitionDepth" definition_depth: obj(lean_obj::Nat, 0) with with_definition_depth;
+        "scope" scope: obj(lean_obj::Obj, 1) with with_scope;
+        "currentFunction" current_function: obj(crate::Option<crate::lean::expr::FVarId>, 2) with with_current_function;
     }
 }
 

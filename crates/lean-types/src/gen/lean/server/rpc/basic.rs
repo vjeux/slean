@@ -4,524 +4,56 @@
 /// `Lean.Lsp.RpcRef`, represented by its field `p`.
 pub type RpcRef = usize;
 
-/// `Lean.Lsp.RpcWireFormat` (an enumeration, passed unboxed as `u8`).
-#[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::ToJson, lean_derive::FromJson)]
-#[lean(name = "Lean.Lsp.RpcWireFormat", rust = crate::lean::server::rpc::basic::RpcWireFormat, enumeration)]
-pub enum RpcWireFormat {
-    /// `Lean.Lsp.RpcWireFormat.v0`
-    #[lean(ctor = "v0", full = "Lean.Lsp.RpcWireFormat.v0")]
-    V0 = 0,
-    /// `Lean.Lsp.RpcWireFormat.v1`
-    #[lean(ctor = "v1", full = "Lean.Lsp.RpcWireFormat.v1")]
-    V1 = 1,
-}
-
-impl RpcWireFormat {
-    pub fn from_repr(v: u8) -> RpcWireFormat {
-        match v {
-            0 => RpcWireFormat::V0,
-            1 => RpcWireFormat::V1,
-            _ => panic!("RpcWireFormat: invalid constructor index {v}"),
-        }
+lean_enum! {
+    "Lean.Lsp.RpcWireFormat" RpcWireFormat u8
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.RpcWireFormat", rust = crate::lean::server::rpc::basic::RpcWireFormat, enumeration)]
+    {
+        "Lean.Lsp.RpcWireFormat.v0" V0 = 0 #[lean(ctor = "v0", full = "Lean.Lsp.RpcWireFormat.v0")];
+        "Lean.Lsp.RpcWireFormat.v1" V1 = 1 #[lean(ctor = "v1", full = "Lean.Lsp.RpcWireFormat.v1")];
     }
 }
 
-impl crate::BoxedScalar for RpcWireFormat {
-    const BIG: bool = false;
-    fn to_bits(self) -> u64 {
-        self as u64
-    }
-    fn from_bits(b: u64) -> Self {
-        RpcWireFormat::from_repr(b as u8)
-    }
-}
-
-/// The fields of [`ReferencedObject`] (`Lean.Server.ReferencedObject`), borrowed.
-pub struct ReferencedObjectView<'a> {
-    /// `obj`
-    pub obj_: &'a lean_obj::Obj,
-    /// `id`
-    pub id: usize,
-    /// `rc`
-    pub rc: &'a lean_obj::Nat,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::ReferencedObject {
-    type View<'a> = ReferencedObjectView<'a>;
-    fn view(o: &lean_obj::Obj) -> ReferencedObjectView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 8))
-            .unwrap_or_else(|| panic!("ReferencedObject: not a ReferencedObject: {o:?}"));
-        ReferencedObjectView {
-            obj_: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)),
-            id: c.usize(0),
-            rc: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 8))
+lean_structure! {
+    "Lean.Server.ReferencedObject" ReferencedObject ReferencedObjectView ReferencedObjectApi []
+    tag 0 shape(2, 8)
+    mk "Lean.Server.ReferencedObject.mk" [0 [obj_, rc] 8 [(id usize, 0)]]
+    {
+        "obj" obj_: obj(lean_obj::Obj, 0);
+        "id" id: usize(0, 0) with with_id;
+        "rc" rc: obj(lean_obj::Nat, 1) with with_rc;
     }
 }
 
-/// `Lean.Server.ReferencedObject`
-pub type ReferencedObject = lean_obj::Lean<kinds::ReferencedObject>;
-
-/// Constructor, fields and updates of [`ReferencedObject`].
-pub trait ReferencedObjectApi: Sized {
-    /// `Lean.Server.ReferencedObject.mk`
-    fn mk(obj_: lean_obj::Obj, id: usize, rc: lean_obj::Nat) -> Self;
-    /// `obj`
-    fn obj_(&self) -> &lean_obj::Obj;
-    /// `id`
-    fn id(&self) -> usize;
-    /// `{ self with id := v }`
-    fn with_id(self, v: usize) -> Self;
-    /// `rc`
-    fn rc(&self) -> &lean_obj::Nat;
-    /// `{ self with rc := v }`
-    fn with_rc(self, v: lean_obj::Nat) -> Self;
-}
-
-impl ReferencedObjectApi for ReferencedObject {
-    fn mk(obj_: lean_obj::Obj, id: usize, rc: lean_obj::Nat) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(obj_),
-                    lean_obj::Value::into_obj(rc),
-                ],
-                8,
-            )
-            .usize(0, id)
-            .finish(),
-        )
-    }
-    fn obj_(&self) -> &lean_obj::Obj {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 8))
-            .unwrap_or_else(|| {
-                panic!("ReferencedObject: not a ReferencedObject: {:?}", self.obj())
-            });
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn id(&self) -> usize {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 8))
-            .unwrap_or_else(|| {
-                panic!("ReferencedObject: not a ReferencedObject: {:?}", self.obj())
-            });
-        c.usize(0)
-    }
-    fn with_id(self, v: usize) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u64(0, v as u64);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn rc(&self) -> &lean_obj::Nat {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 8))
-            .unwrap_or_else(|| {
-                panic!("ReferencedObject: not a ReferencedObject: {:?}", self.obj())
-            });
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_rc(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
+lean_structure! {
+    "Lean.Server.RpcEncodable" RpcEncodable RpcEncodableView RpcEncodableApi [T0]
+    tag 0 shape(2, 0)
+    mk "Lean.Server.RpcEncodable.mk" [0 [rpc_encode, rpc_decode] 0 []]
+    {
+        "rpcEncode" rpc_encode: obj(lean_obj::Obj, 0);
+        "rpcDecode" rpc_decode: obj(lean_obj::Obj, 1);
     }
 }
 
-/// The fields of [`RpcEncodable`] (`Lean.Server.RpcEncodable`), borrowed.
-pub struct RpcEncodableView<'a, T0> {
-    /// `rpcEncode`
-    pub rpc_encode: &'a lean_obj::Obj,
-    /// `rpcDecode`
-    pub rpc_decode: &'a lean_obj::Obj,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a (T0,)>,
-}
-
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::RpcEncodable<T0> {
-    type View<'a> = RpcEncodableView<'a, T0>;
-    fn view(o: &lean_obj::Obj) -> RpcEncodableView<'_, T0> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("RpcEncodable: not a RpcEncodable: {o:?}"));
-        RpcEncodableView {
-            rpc_encode: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)),
-            rpc_decode: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 0))
+lean_structure! {
+    "Lean.Server.RpcObjectStore" RpcObjectStore RpcObjectStoreView RpcObjectStoreApi []
+    tag 0 shape(2, 9)
+    mk "Lean.Server.RpcObjectStore.mk" [0 [alive_refs, refs_by_id] 9 [(next_ref usize, 0)(wire_format as u8, u8, 8)]]
+    {
+        "aliveRefs" alive_refs: obj(crate::lean::data::persistent_hash_map::PersistentHashMap<crate::Boxed<usize>, crate::lean::server::rpc::basic::ReferencedObject>, 0) with with_alive_refs;
+        "refsById" refs_by_id: obj(crate::lean::data::persistent_hash_map::PersistentHashMap<crate::Boxed<usize>, crate::Boxed<usize>>, 1) with with_refs_by_id;
+        "nextRef" next_ref: usize(0, 0) with with_next_ref;
+        "wireFormat" wire_format: enm(crate::lean::server::rpc::basic::RpcWireFormat, u8, u8, 8);
     }
 }
 
-/// `Lean.Server.RpcEncodable`
-pub type RpcEncodable<T0> = lean_obj::Lean<kinds::RpcEncodable<T0>>;
-
-/// Constructor, fields and updates of [`RpcEncodable`].
-pub trait RpcEncodableApi<T0>: Sized {
-    /// `Lean.Server.RpcEncodable.mk`
-    fn mk(rpc_encode: lean_obj::Obj, rpc_decode: lean_obj::Obj) -> Self;
-    /// `rpcEncode`
-    fn rpc_encode(&self) -> &lean_obj::Obj;
-    /// `rpcDecode`
-    fn rpc_decode(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value> RpcEncodableApi<T0> for RpcEncodable<T0> {
-    fn mk(rpc_encode: lean_obj::Obj, rpc_decode: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(rpc_encode),
-                    lean_obj::Value::into_obj(rpc_decode),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn rpc_encode(&self) -> &lean_obj::Obj {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("RpcEncodable: not a RpcEncodable: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn rpc_decode(&self) -> &lean_obj::Obj {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("RpcEncodable: not a RpcEncodable: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-}
-
-/// The fields of [`RpcObjectStore`] (`Lean.Server.RpcObjectStore`), borrowed.
-pub struct RpcObjectStoreView<'a> {
-    /// `aliveRefs`
-    pub alive_refs: &'a crate::lean::data::persistent_hash_map::PersistentHashMap<
-        crate::Boxed<usize>,
-        crate::lean::server::rpc::basic::ReferencedObject,
-    >,
-    /// `refsById`
-    pub refs_by_id: &'a crate::lean::data::persistent_hash_map::PersistentHashMap<
-        crate::Boxed<usize>,
-        crate::Boxed<usize>,
-    >,
-    /// `nextRef`
-    pub next_ref: usize,
-    /// `wireFormat`
-    pub wire_format: crate::lean::server::rpc::basic::RpcWireFormat,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::RpcObjectStore {
-    type View<'a> = RpcObjectStoreView<'a>;
-    fn view(o: &lean_obj::Obj) -> RpcObjectStoreView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 9))
-            .unwrap_or_else(|| panic!("RpcObjectStore: not a RpcObjectStore: {o:?}"));
-        RpcObjectStoreView {
-            alive_refs: <crate::lean::data::persistent_hash_map::PersistentHashMap<
-                crate::Boxed<usize>,
-                crate::lean::server::rpc::basic::ReferencedObject,
-            > as lean_obj::Value>::cast_ref(c.field(0)),
-            refs_by_id: <crate::lean::data::persistent_hash_map::PersistentHashMap<
-                crate::Boxed<usize>,
-                crate::Boxed<usize>,
-            > as lean_obj::Value>::cast_ref(c.field(1)),
-            next_ref: c.usize(0),
-            wire_format: crate::lean::server::rpc::basic::RpcWireFormat::from_repr(c.u8(8)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 9))
-    }
-}
-
-/// `Lean.Server.RpcObjectStore`
-pub type RpcObjectStore = lean_obj::Lean<kinds::RpcObjectStore>;
-
-/// Constructor, fields and updates of [`RpcObjectStore`].
-pub trait RpcObjectStoreApi: Sized {
-    /// `Lean.Server.RpcObjectStore.mk`
-    fn mk(
-        alive_refs: crate::lean::data::persistent_hash_map::PersistentHashMap<
-            crate::Boxed<usize>,
-            crate::lean::server::rpc::basic::ReferencedObject,
-        >,
-        refs_by_id: crate::lean::data::persistent_hash_map::PersistentHashMap<
-            crate::Boxed<usize>,
-            crate::Boxed<usize>,
-        >,
-        next_ref: usize,
-        wire_format: crate::lean::server::rpc::basic::RpcWireFormat,
-    ) -> Self;
-    /// `aliveRefs`
-    fn alive_refs(
-        &self,
-    ) -> &crate::lean::data::persistent_hash_map::PersistentHashMap<
-        crate::Boxed<usize>,
-        crate::lean::server::rpc::basic::ReferencedObject,
-    >;
-    /// `{ self with aliveRefs := v }`
-    fn with_alive_refs(
-        self,
-        v: crate::lean::data::persistent_hash_map::PersistentHashMap<
-            crate::Boxed<usize>,
-            crate::lean::server::rpc::basic::ReferencedObject,
-        >,
-    ) -> Self;
-    /// `refsById`
-    fn refs_by_id(
-        &self,
-    ) -> &crate::lean::data::persistent_hash_map::PersistentHashMap<
-        crate::Boxed<usize>,
-        crate::Boxed<usize>,
-    >;
-    /// `{ self with refsById := v }`
-    fn with_refs_by_id(
-        self,
-        v: crate::lean::data::persistent_hash_map::PersistentHashMap<
-            crate::Boxed<usize>,
-            crate::Boxed<usize>,
-        >,
-    ) -> Self;
-    /// `nextRef`
-    fn next_ref(&self) -> usize;
-    /// `{ self with nextRef := v }`
-    fn with_next_ref(self, v: usize) -> Self;
-    /// `wireFormat`
-    fn wire_format(&self) -> crate::lean::server::rpc::basic::RpcWireFormat;
-}
-
-impl RpcObjectStoreApi for RpcObjectStore {
-    fn mk(
-        alive_refs: crate::lean::data::persistent_hash_map::PersistentHashMap<
-            crate::Boxed<usize>,
-            crate::lean::server::rpc::basic::ReferencedObject,
-        >,
-        refs_by_id: crate::lean::data::persistent_hash_map::PersistentHashMap<
-            crate::Boxed<usize>,
-            crate::Boxed<usize>,
-        >,
-        next_ref: usize,
-        wire_format: crate::lean::server::rpc::basic::RpcWireFormat,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(alive_refs),
-                    lean_obj::Value::into_obj(refs_by_id),
-                ],
-                9,
-            )
-            .usize(0, next_ref)
-            .u8(8, wire_format as u8)
-            .finish(),
-        )
-    }
-    fn alive_refs(
-        &self,
-    ) -> &crate::lean::data::persistent_hash_map::PersistentHashMap<
-        crate::Boxed<usize>,
-        crate::lean::server::rpc::basic::ReferencedObject,
-    > {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 9))
-            .unwrap_or_else(|| panic!("RpcObjectStore: not a RpcObjectStore: {:?}", self.obj()));
-        <crate::lean::data::persistent_hash_map::PersistentHashMap<
-            crate::Boxed<usize>,
-            crate::lean::server::rpc::basic::ReferencedObject,
-        > as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_alive_refs(
-        self,
-        v: crate::lean::data::persistent_hash_map::PersistentHashMap<
-            crate::Boxed<usize>,
-            crate::lean::server::rpc::basic::ReferencedObject,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn refs_by_id(
-        &self,
-    ) -> &crate::lean::data::persistent_hash_map::PersistentHashMap<
-        crate::Boxed<usize>,
-        crate::Boxed<usize>,
-    > {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 9))
-            .unwrap_or_else(|| panic!("RpcObjectStore: not a RpcObjectStore: {:?}", self.obj()));
-        <crate::lean::data::persistent_hash_map::PersistentHashMap<
-            crate::Boxed<usize>,
-            crate::Boxed<usize>,
-        > as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_refs_by_id(
-        self,
-        v: crate::lean::data::persistent_hash_map::PersistentHashMap<
-            crate::Boxed<usize>,
-            crate::Boxed<usize>,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn next_ref(&self) -> usize {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 9))
-            .unwrap_or_else(|| panic!("RpcObjectStore: not a RpcObjectStore: {:?}", self.obj()));
-        c.usize(0)
-    }
-    fn with_next_ref(self, v: usize) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u64(0, v as u64);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn wire_format(&self) -> crate::lean::server::rpc::basic::RpcWireFormat {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 9))
-            .unwrap_or_else(|| panic!("RpcObjectStore: not a RpcObjectStore: {:?}", self.obj()));
-        crate::lean::server::rpc::basic::RpcWireFormat::from_repr(c.u8(8))
-    }
-}
-
-/// The fields of [`WithRpcRef`] (`Lean.Server.WithRpcRef`), borrowed.
-pub struct WithRpcRefView<'a, T0> {
-    /// `val`
-    pub val: &'a T0,
-    /// `id`
-    pub id: usize,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a (T0,)>,
-}
-
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::WithRpcRef<T0> {
-    type View<'a> = WithRpcRefView<'a, T0>;
-    fn view(o: &lean_obj::Obj) -> WithRpcRefView<'_, T0> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(1, 8))
-            .unwrap_or_else(|| panic!("WithRpcRef: not a WithRpcRef: {o:?}"));
-        WithRpcRefView {
-            val: <T0 as lean_obj::Value>::cast_ref(c.field(0)),
-            id: c.usize(0),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(1, 8))
-    }
-}
-
-/// `Lean.Server.WithRpcRef`
-pub type WithRpcRef<T0> = lean_obj::Lean<kinds::WithRpcRef<T0>>;
-
-/// Constructor, fields and updates of [`WithRpcRef`].
-pub trait WithRpcRefApi<T0>: Sized {
-    /// `_private.Lean.Server.Rpc.Basic.0.Lean.Server.WithRpcRef.mk'`
-    fn mk(val: T0, id: usize) -> Self;
-    /// `val`
-    fn val(&self) -> &T0;
-    /// `{ self with val := v }`
-    fn with_val(self, v: T0) -> Self;
-    /// `id`
-    fn id(&self) -> usize;
-    /// `{ self with id := v }`
-    fn with_id(self, v: usize) -> Self;
-}
-
-impl<T0: lean_obj::Value> WithRpcRefApi<T0> for WithRpcRef<T0> {
-    fn mk(val: T0, id: usize) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(0, [lean_obj::Value::into_obj(val)], 8)
-                .usize(0, id)
-                .finish(),
-        )
-    }
-    fn val(&self) -> &T0 {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(1, 8))
-            .unwrap_or_else(|| panic!("WithRpcRef: not a WithRpcRef: {:?}", self.obj()));
-        <T0 as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_val(self, v: T0) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn id(&self) -> usize {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(1, 8))
-            .unwrap_or_else(|| panic!("WithRpcRef: not a WithRpcRef: {:?}", self.obj()));
-        c.usize(0)
-    }
-    fn with_id(self, v: usize) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u64(0, v as u64);
-        }
-        lean_obj::Lean::from_obj(o)
+lean_structure! {
+    "Lean.Server.WithRpcRef" WithRpcRef WithRpcRefView WithRpcRefApi [T0]
+    tag 0 shape(1, 8)
+    mk "_private.Lean.Server.Rpc.Basic.0.Lean.Server.WithRpcRef.mk'" [0 [val] 8 [(id usize, 0)]]
+    {
+        "val" val: obj(T0, 0) with with_val;
+        "id" id: usize(0, 0) with with_id;
     }
 }
 

@@ -32,118 +32,17 @@ impl ExternAttrDataApi for ExternAttrData {
     }
 }
 
-/// The constructors of [`ExternEntry`] (`Lean.ExternEntry`), fields borrowed.
-pub enum ExternEntryView<'a> {
-    /// `Lean.ExternEntry.adhoc`
-    Adhoc {
-        backend: &'a crate::init::prelude::Name,
-    },
-    /// `Lean.ExternEntry.inline`
-    Inline {
-        backend: &'a crate::init::prelude::Name,
-        pattern: &'a lean_obj::LString,
-    },
-    /// `Lean.ExternEntry.standard`
-    Standard {
-        backend: &'a crate::init::prelude::Name,
-        r#fn: &'a lean_obj::LString,
-    },
-    /// `Lean.ExternEntry.opaque`
-    Opaque,
-    #[doc(hidden)]
-    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
-}
-
-impl lean_obj::Kind for kinds::ExternEntry {
-    type View<'a> = ExternEntryView<'a>;
-    #[allow(unreachable_code)]
-    fn view(o: &lean_obj::Obj) -> ExternEntryView<'_> {
-        if let Some(i) = o.unbox() {
-            return match i {
-                3 => ExternEntryView::Opaque,
-                _ => panic!("ExternEntry: invalid boxed constructor {i}"),
-            };
-        }
-        let c = o
-            .ctor()
-            .unwrap_or_else(|| panic!("ExternEntry: not a constructor: {o:?}"));
-        match c.tag() {
-            0 if c.has_shape(1, 0) => ExternEntryView::Adhoc {
-                backend: <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0)),
-            },
-            1 if c.has_shape(2, 0) => ExternEntryView::Inline {
-                backend: <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0)),
-                pattern: <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(1)),
-            },
-            2 if c.has_shape(2, 0) => ExternEntryView::Standard {
-                backend: <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0)),
-                r#fn: <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(1)),
-            },
-            t => panic!("ExternEntry: constructor {t} with {} fields", c.num_objs()),
-        }
+lean_inductive! {
+    "Lean.ExternEntry" ExternEntry ExternEntryView ExternEntryApi []
+    boxed {
+        "Lean.ExternEntry.opaque" Opaque opaque 3;
     }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        match o.unbox() {
-            Some(i) => [3usize].contains(&i),
-            None => o.ctor().is_some_and(|c| match c.tag() {
-                0 => c.has_shape(1, 0),
-                1 => c.has_shape(2, 0),
-                2 => c.has_shape(2, 0),
-                _ => false,
-            }),
-        }
+    units {
     }
-}
-
-/// `Lean.ExternEntry`
-pub type ExternEntry = lean_obj::Lean<kinds::ExternEntry>;
-
-/// Constructors of [`ExternEntry`].
-pub trait ExternEntryApi: Sized {
-    /// `Lean.ExternEntry.adhoc`
-    fn adhoc(backend: crate::init::prelude::Name) -> Self;
-    /// `Lean.ExternEntry.inline`
-    fn inline(backend: crate::init::prelude::Name, pattern: lean_obj::LString) -> Self;
-    /// `Lean.ExternEntry.standard`
-    fn standard(backend: crate::init::prelude::Name, r#fn: lean_obj::LString) -> Self;
-    /// `Lean.ExternEntry.opaque`
-    fn opaque() -> Self;
-}
-
-impl ExternEntryApi for ExternEntry {
-    fn adhoc(backend: crate::init::prelude::Name) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(0, [lean_obj::Value::into_obj(backend)], 0).finish(),
-        )
-    }
-    fn inline(backend: crate::init::prelude::Name, pattern: lean_obj::LString) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                1,
-                [
-                    lean_obj::Value::into_obj(backend),
-                    lean_obj::Value::into_obj(pattern),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn standard(backend: crate::init::prelude::Name, r#fn: lean_obj::LString) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                2,
-                [
-                    lean_obj::Value::into_obj(backend),
-                    lean_obj::Value::into_obj(r#fn),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn opaque() -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Obj::boxed(3))
+    objs {
+        "Lean.ExternEntry.adhoc" Adhoc adhoc 0 shape(1, 0) { "backend" backend: obj(crate::init::prelude::Name, 0); } [0 [backend] 0 []];
+        "Lean.ExternEntry.inline" Inline inline 1 shape(2, 0) { "backend" backend: obj(crate::init::prelude::Name, 0); "pattern" pattern: obj(lean_obj::LString, 1); } [1 [backend, pattern] 0 []];
+        "Lean.ExternEntry.standard" Standard standard 2 shape(2, 0) { "backend" backend: obj(crate::init::prelude::Name, 0); "fn" r#fn: obj(lean_obj::LString, 1); } [2 [backend, r#fn] 0 []];
     }
 }
 

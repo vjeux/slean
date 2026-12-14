@@ -30,104 +30,13 @@ impl EqnTypesApi for EqnTypes {
     }
 }
 
-/// The fields of [`EqnTypesKey`] (`_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.EqnTypesKey`), borrowed.
-pub struct EqnTypesKeyView<'a> {
-    /// `declName`
-    pub decl_name: &'a crate::init::prelude::Name,
-    /// `declNames`
-    pub decl_names: &'a lean_obj::LArray<crate::init::prelude::Name>,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::EqnTypesKey {
-    type View<'a> = EqnTypesKeyView<'a>;
-    fn view(o: &lean_obj::Obj) -> EqnTypesKeyView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("EqnTypesKey: not a EqnTypesKey: {o:?}"));
-        EqnTypesKeyView {
-            decl_name: <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0)),
-            decl_names: <lean_obj::LArray<crate::init::prelude::Name> as lean_obj::Value>::cast_ref(
-                c.field(1),
-            ),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 0))
-    }
-}
-
-/// `_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.EqnTypesKey`
-pub type EqnTypesKey = lean_obj::Lean<kinds::EqnTypesKey>;
-
-/// Constructor, fields and updates of [`EqnTypesKey`].
-pub trait EqnTypesKeyApi: Sized {
-    /// `_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.EqnTypesKey.mk`
-    fn mk(
-        decl_name: crate::init::prelude::Name,
-        decl_names: lean_obj::LArray<crate::init::prelude::Name>,
-    ) -> Self;
-    /// `declName`
-    fn decl_name(&self) -> &crate::init::prelude::Name;
-    /// `{ self with declName := v }`
-    fn with_decl_name(self, v: crate::init::prelude::Name) -> Self;
-    /// `declNames`
-    fn decl_names(&self) -> &lean_obj::LArray<crate::init::prelude::Name>;
-    /// `{ self with declNames := v }`
-    fn with_decl_names(self, v: lean_obj::LArray<crate::init::prelude::Name>) -> Self;
-}
-
-impl EqnTypesKeyApi for EqnTypesKey {
-    fn mk(
-        decl_name: crate::init::prelude::Name,
-        decl_names: lean_obj::LArray<crate::init::prelude::Name>,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(decl_name),
-                    lean_obj::Value::into_obj(decl_names),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn decl_name(&self) -> &crate::init::prelude::Name {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("EqnTypesKey: not a EqnTypesKey: {:?}", self.obj()));
-        <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_decl_name(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn decl_names(&self) -> &lean_obj::LArray<crate::init::prelude::Name> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("EqnTypesKey: not a EqnTypesKey: {:?}", self.obj()));
-        <lean_obj::LArray<crate::init::prelude::Name> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_decl_names(self, v: lean_obj::LArray<crate::init::prelude::Name>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
+lean_structure! {
+    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.EqnTypesKey" EqnTypesKey EqnTypesKeyView EqnTypesKeyApi []
+    tag 0 shape(2, 0)
+    mk "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.EqnTypesKey.mk" [0 [decl_name, decl_names] 0 []]
+    {
+        "declName" decl_name: obj(crate::init::prelude::Name, 0) with with_decl_name;
+        "declNames" decl_names: obj(lean_obj::LArray<crate::init::prelude::Name>, 1) with with_decl_names;
     }
 }
 
