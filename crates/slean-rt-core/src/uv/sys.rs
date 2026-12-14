@@ -476,10 +476,10 @@ pub fn cpu_info() -> Result<Vec<CpuInfo>, c_int> {
                     if models[k].is_empty() {
                         models[k] = p.iter().copied().take(63).collect();
                     }
-                    if cpu < maxcpu {
-                        if let Some(c) = cpus[cpu].as_mut() {
-                            c.model = k;
-                        }
+                    if cpu < maxcpu
+                        && let Some(c) = cpus[cpu].as_mut()
+                    {
+                        c.model = k;
                     }
                 }
                 cur = None;
@@ -532,7 +532,7 @@ fn sysinfo() -> Option<libc::sysinfo> {
 pub fn get_free_memory() -> u64 {
     match read_proc_meminfo("MemAvailable:") {
         0 => sysinfo()
-            .map(|i| i.freeram as u64 * i.mem_unit as u64)
+            .map(|i| i.freeram * i.mem_unit as u64)
             .unwrap_or(0),
         r => r,
     }
@@ -542,7 +542,7 @@ pub fn get_free_memory() -> u64 {
 pub fn get_total_memory() -> u64 {
     match read_proc_meminfo("MemTotal:") {
         0 => sysinfo()
-            .map(|i| i.totalram as u64 * i.mem_unit as u64)
+            .map(|i| i.totalram * i.mem_unit as u64)
             .unwrap_or(0),
         r => r,
     }

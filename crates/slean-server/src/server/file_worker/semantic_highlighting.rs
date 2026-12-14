@@ -428,14 +428,11 @@ pub fn handle_semantic_tokens_range(
     request_m_map_task_costly(ServerTask::from_obj(t.into_obj()), k.into_obj(), rc)
 }
 
-#[allow(dead_code)]
-fn _unused(_: SemanticTokenType) {}
-
 // ---------------------------------------------------------------------------------------------
 // Collecting tokens.
 
 use lean_containers::tree_map::TreeMapExt;
-use lean_types::init::prelude::{Name, Syntax, SyntaxView};
+use lean_types::init::prelude::{Syntax, SyntaxView};
 
 fn semantic_token(stx: Syntax, ty: SemanticTokenType) -> LeanSemanticToken {
     LeanSemanticToken::mk(stx, ty, Nat::small(5))
@@ -618,9 +615,6 @@ fn collect_info_based_semantic_tokens_lam_0(
     lean_types::Option::none()
 }
 
-#[allow(dead_code)]
-fn _unused_sh(_: Name) {}
-
 // The module's constants and instances, built here (spec 002 FR16).
 
 fn names(xs: &[&[&str]]) -> LArray<lean_types::init::prelude::Name> {
@@ -671,7 +665,6 @@ pub fn keyword_semantic_token_map() -> lean_types::lean_std::data::tree_map::bas
 
 pub mod verso {
     //! The semantic tokens of Verso docstrings.
-    #![allow(unused_imports)]
     use crate::server::file_worker::request_handling::handlers::*;
 
     // ---------------------------------------------------------------------------------------------
@@ -738,7 +731,7 @@ pub mod verso {
     slean_version::if_ge_4_36! {
     /// `collectVersoTokens.goArg arg`.
     pub(crate) fn verso_go_arg(st: &mut VersoTokens, arg: &Syntax) {
-        use dv::{ArgViewApi, ArgViewView};
+        use dv::ArgViewView;
         let Some(v) = slean_parser::safe::view::entries::arg_view_of(TSyntax::from_obj(
             arg.clone().into_obj(),
         ))
@@ -775,7 +768,7 @@ pub mod verso {
 
     /// `collectVersoTokens.goTarget tgt`.
     pub(crate) fn verso_go_target(st: &mut VersoTokens, tgt: &dv::LinkTargetView) {
-        use dv::{LinkTargetViewApi, LinkTargetViewView};
+        use dv::LinkTargetViewView;
         match tgt.view() {
             LinkTargetViewView::Ref {
                 opener,

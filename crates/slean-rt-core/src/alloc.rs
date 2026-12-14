@@ -345,7 +345,7 @@ unsafe fn segment_of(p: *mut u8) -> *mut Segment {
 unsafe fn page_of(seg: *mut Segment, p: *mut u8) -> *mut Page {
     // SAFETY: I1: `p` lies in segment `seg` (the caller's contract), so its page index is below
     // `PAGES_PER_SEG`.
-    unsafe { (&raw mut (*seg).pages[(p as usize - seg as usize) >> PAGE_SHIFT]) as *mut Page }
+    unsafe { &raw mut (*seg).pages[(p as usize - seg as usize) >> PAGE_SHIFT] }
 }
 
 unsafe fn os_alloc_segment() -> *mut Segment {
@@ -421,7 +421,7 @@ unsafe fn new_segment(heap: *mut Heap) -> *mut Segment {
         (*seg).heap = heap;
         let mut free = null_mut();
         for i in (0..PAGES_PER_SEG).rev() {
-            let pg = (&raw mut (*seg).pages[i]) as *mut Page;
+            let pg = &raw mut (*seg).pages[i];
             (*pg).start = if i == 0 {
                 (seg as *mut u8).add(SEG_HEADER)
             } else {
@@ -1086,7 +1086,7 @@ unsafe fn sweep_heap(heap: *mut Heap, purge: Purge) -> bool {
         let mut seg = segs;
         while !seg.is_null() {
             for i in 0..PAGES_PER_SEG {
-                let pg = (&raw mut (*seg).pages[i]) as *mut Page;
+                let pg = &raw mut (*seg).pages[i];
                 if !(*pg).assigned {
                     continue;
                 }
@@ -1145,7 +1145,7 @@ unsafe fn sweep_heap(heap: *mut Heap, purge: Purge) -> bool {
                 // whole and faults back whole (range 0, which holds the segment's header, never is)
                 for r in 1..PAGES_PER_SEG / RANGE_PAGES {
                     let range = r * RANGE_PAGES..(r + 1) * RANGE_PAGES;
-                    let page = |i: usize| (&raw const (*seg).pages[i]) as *const Page;
+                    let page = |i: usize| &raw const (*seg).pages[i];
                     if range.clone().any(|i| (*page(i)).assigned)
                         || range.clone().all(|i| (*page(i)).purged)
                     {
@@ -1172,7 +1172,7 @@ unsafe fn sweep_heap(heap: *mut Heap, purge: Purge) -> bool {
                 for i in 0..=PAGES_PER_SEG {
                     let mut take = false;
                     if i < PAGES_PER_SEG {
-                        let pg = (&raw mut (*seg).pages[i]) as *mut Page;
+                        let pg = &raw mut (*seg).pages[i];
                         if !(*pg).assigned && !(*pg).purged {
                             take = old_by((*pg).free_since, FRAGMENT_DELAYS);
                             pending |= !take;
@@ -1552,7 +1552,7 @@ mod stress {
         let mut s = 0x9e3779b97f4a7c15u64;
         let mut live: Vec<(usize, usize, u8)> = Vec::new();
         for round in 0..200_000 {
-            if live.len() < 5000 || rng(&mut s) % 3 != 0 {
+            if live.len() < 5000 || !rng(&mut s).is_multiple_of(3) {
                 let sz = 8
                     + (rng(&mut s) as usize % (if round % 7 == 0 { MEDIUM_MAX } else { 512 })) / 8
                         * 8;
@@ -1604,10 +1604,7 @@ mod stress {
     fn cross_thread_frees() {
         let (tx, rx) = std::sync::mpsc::sync_channel::<Vec<(usize, usize)>>(16);
         let consumers: Vec<_> = (0..3)
-            .map(|_| {
-                let rx = std::sync::Arc::new(std::sync::Mutex::new(()));
-                rx
-            })
+            .map(|_| std::sync::Arc::new(std::sync::Mutex::new(())))
             .collect();
         drop(consumers);
         let consumer = std::thread::spawn(move || {

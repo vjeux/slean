@@ -450,7 +450,7 @@ unsafe fn child_fail(parts: &[&[u8]]) -> ! {
     // SAFETY: in the forked child: flushes the inherited `stdout` stream, writes the message's
     // byte slices to fd 2, then `_exit`s without running the parent's exit handlers.
     unsafe {
-        libc::fflush(*(&raw const crate::io::stdout));
+        libc::fflush(crate::io::stdout);
         for p in parts {
             libc::write(2, p.as_ptr() as *const libc::c_void, p.len());
         }
@@ -577,10 +577,10 @@ unsafe fn spawn(
             redirect(modes[0], &pipes[0], 0);
             redirect(modes[1], &pipes[1], 1);
             redirect(modes[2], &pipes[2], 2);
-            if let Some(dir) = &cwd_c {
-                if libc::chdir(dir.as_ptr()) < 0 {
-                    fail(&[b"could not change directory to ", dir.as_bytes(), b"\n"]);
-                }
+            if let Some(dir) = &cwd_c
+                && libc::chdir(dir.as_ptr()) < 0
+            {
+                fail(&[b"could not change directory to ", dir.as_bytes(), b"\n"]);
             }
             if do_setsid && libc::setsid() < 0 {
                 fail(&[b"setsid failed\n"]);
@@ -679,7 +679,7 @@ pub unsafe extern "C-unwind" fn lean_io_process_spawn(args: lean_obj_arg) -> lea
             return r;
         }
         if modes[0] == INHERIT {
-            libc::fflush(*(&raw const crate::io::stdout));
+            libc::fflush(crate::io::stdout);
         }
         let r = spawn(
             lean_ctor_get(args, 1),
@@ -702,7 +702,9 @@ pub unsafe extern "C-unwind" fn lean_io_process_spawn(args: lean_obj_arg) -> lea
 mod tests {
     use super::*;
 
-    /// A child of this process running `sh -c script`; its pid.
+    /// A child of this process running `sh -c script`; its pid. The runtime under test reaps it
+    /// (`std`'s handle, dropped here, never would).
+    #[allow(clippy::zombie_processes)]
     fn sh(script: &str) -> libc::pid_t {
         let c = std::process::Command::new("sh")
             .args(["-c", script])

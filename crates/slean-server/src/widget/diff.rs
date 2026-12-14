@@ -288,42 +288,42 @@ pub fn expr_diff_core_pi_diff(
         body: b1,
         binder_info: i1,
     } = after.expr().view()
+        && n0 == n1
+        && i0 == i1
     {
-        if n0 == n1 && i0 == i1 {
-            // Assume that these are the same binders.
-            let dd = expr_diff_core(
-                m,
-                SubExpr::mk(
-                    d0.clone(),
-                    slean_data::vocab::sub_expr::push_binding_domain(before.pos()),
-                ),
-                SubExpr::mk(
-                    d1.clone(),
-                    slean_data::vocab::sub_expr::push_binding_domain(after.pos()),
-                ),
-            )?;
-            if expr_diff_is_empty(&dd) {
-                // The types have changed, so we can no longer meaningfully compare the targets.
-                let (b0, b1) = (b0.clone(), b1.clone());
-                let (bp, ap) = (
-                    slean_data::vocab::sub_expr::push_binding_body(before.pos()),
-                    slean_data::vocab::sub_expr::push_binding_body(after.pos()),
-                );
-                return m.with_local_decl(n0.clone(), i0, d0.clone(), |m, x| {
-                    expr_diff_core(
-                        m,
-                        SubExpr::mk(slean_leanobj::instantiate::instantiate1(&b0, &x), bp),
-                        SubExpr::mk(slean_leanobj::instantiate::instantiate1(&b1, &x), ap),
-                    )
-                });
-            } else {
-                let w = expr_diff_with_change_pos(
-                    slean_data::vocab::sub_expr::push_binding_body(before.pos()),
-                    slean_data::vocab::sub_expr::push_binding_body(after.pos()),
-                    ExprDiffTag::Change,
-                );
-                return Ok(expr_diff_append(dd, &w));
-            }
+        // Assume that these are the same binders.
+        let dd = expr_diff_core(
+            m,
+            SubExpr::mk(
+                d0.clone(),
+                slean_data::vocab::sub_expr::push_binding_domain(before.pos()),
+            ),
+            SubExpr::mk(
+                d1.clone(),
+                slean_data::vocab::sub_expr::push_binding_domain(after.pos()),
+            ),
+        )?;
+        if expr_diff_is_empty(&dd) {
+            // The types have changed, so we can no longer meaningfully compare the targets.
+            let (b0, b1) = (b0.clone(), b1.clone());
+            let (bp, ap) = (
+                slean_data::vocab::sub_expr::push_binding_body(before.pos()),
+                slean_data::vocab::sub_expr::push_binding_body(after.pos()),
+            );
+            return m.with_local_decl(n0.clone(), i0, d0.clone(), |m, x| {
+                expr_diff_core(
+                    m,
+                    SubExpr::mk(slean_leanobj::instantiate::instantiate1(&b0, &x), bp),
+                    SubExpr::mk(slean_leanobj::instantiate::instantiate1(&b1, &x), ap),
+                )
+            });
+        } else {
+            let w = expr_diff_with_change_pos(
+                slean_data::vocab::sub_expr::push_binding_body(before.pos()),
+                slean_data::vocab::sub_expr::push_binding_body(after.pos()),
+                ExprDiffTag::Change,
+            );
+            return Ok(expr_diff_append(dd, &w));
         }
     }
     // In this case, the after expression does not match the before expression; a special case

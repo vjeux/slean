@@ -501,7 +501,7 @@ fn import_cache_hits_only_identical_keys() {
         let pair2 = io_value(lean_compacted_region_read(cname, cdeps));
         let cregion2 = lean_ctor_get(pair2, 1);
         lean_inc(cregion2);
-        let cregions2 = mk_array(vec![cregion2]);
+        let _cregions2 = mk_array(vec![cregion2]);
         let miss = io_value(slean_import_image_load(
             imports,
             opts,
@@ -1081,7 +1081,7 @@ fn an_image_never_overlaps_its_dependency_regions() {
         let orig = sample_graph(lean_array_get_core(regions, 0));
         let dir = temp_dir("overlap");
         let path = dir.join("o.img");
-        let first = slean_image::image_base("fp-o", &[], 1 << 30);
+        let first = slean_image::image_base("fp-o", &[], 1 << 30).unwrap();
         // a region where the first address is (mapped nowhere: no object of the graph is in it)
         let taken = slean_olean_abi::RegionView {
             begin: first + (1 << 16),

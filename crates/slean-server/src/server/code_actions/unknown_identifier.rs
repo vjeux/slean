@@ -544,10 +544,10 @@ pub fn wait_unknown_identifier_ranges(
     .get()
     .clone();
     let mut ranges = msg_log.unreported().foldl(Vec::new(), |mut v, msg| {
-        if let Some(r) = unknown_identifier_range(&text, msg) {
-            if slean_data::vocab::syntax::range_overlaps(&r, requested_range, true, true) {
-                v.push(r);
-            }
+        if let Some(r) = unknown_identifier_range(&text, msg)
+            && slean_data::vocab::syntax::range_overlaps(&r, requested_range, true, true)
+        {
+            v.push(r);
         }
         v
     });

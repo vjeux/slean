@@ -193,17 +193,25 @@ pub fn pickle_command(p: &CommandSnapshot, path: &str) -> Result<(), IoError> {
 }
 
 /// The fields of a tuple `(a, b, c, …)` (nested `Prod`s), `n` of them.
-fn tuple(o: Obj, n: usize) -> Vec<Obj> {
+/// A malformed pickle (not of this kind, or damaged) is an error, never a panic.
+fn tuple(o: Obj, n: usize) -> Result<Vec<Obj>, IoError> {
     let mut out = vec![];
     let mut cur = o;
     for _ in 1..n {
-        let c = cur.ctor().expect("a Prod");
+        let c = cur.ctor().ok_or_else(|| not_a_pickle("a tuple"))?;
         out.push(c.field(0).clone());
         let next = c.field(1).clone();
         cur = next;
     }
     out.push(cur);
-    out
+    Ok(out)
+}
+
+/// The error of a pickle file whose contents are not what this kind of pickle holds (`what`).
+fn not_a_pickle(what: &str) -> IoError {
+    lean_calls::init::system::io_error::user_error(LString::new(&format!(
+        "not a pickle of this kind: expected {what}"
+    )))
 }
 
 /// `CommandSnapshot.unpickle path`: the imports imported, the constants replayed, the state's
@@ -211,11 +219,13 @@ fn tuple(o: Obj, n: usize) -> Vec<Obj> {
 pub fn unpickle_command(path: &str) -> Result<CommandSnapshot, IoError> {
     let r = read_pickle(path)?;
     // The compacted region is never freed, as the reference REPL ignores it.
-    let parts = tuple(r.fst().clone().into_obj(), 4);
+    let parts = tuple(r.fst().clone().into_obj(), 4)?;
     let imports = LArray::<lean_types::lean::setup::Import>::from_obj(parts[0].clone());
     let env = import_modules(imports)?;
     let env = replay_to_elab_env(env, &parts[1]);
-    let compact = parts[2].ctor().expect("CompactableCommandSnapshot");
+    let compact = parts[2]
+        .ctor()
+        .ok_or_else(|| not_a_pickle("a command snapshot"))?;
     let state = slean_elab::command::mk_state(
         env,
         slean_data::lean_globals::lean::message::EMPTY.get().clone(),
@@ -437,13 +447,15 @@ pub fn unpickle_proof(
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     use lean_types::lean::meta::basic::ContextApi as _;
     let r = read_pickle(path)?;
-    let parts = tuple(r.fst().clone().into_obj(), 11);
+    let parts = tuple(r.fst().clone().into_obj(), 11)?;
     let env = match cmd {
         None => import_modules(LArray::from_obj(parts[0].clone()))?,
         Some(c) => c.cmd_state.env().clone(),
     };
     let env = replay_to_elab_env(env, &parts[1]);
-    let core = parts[2].ctor().expect("CompactableCoreState");
+    let core = parts[2]
+        .ctor()
+        .ok_or_else(|| not_a_pickle("a core state"))?;
     let core_context = lean_types::lean::core_m::Context::from_obj(parts[3].clone());
     let mut env = env;
     for ns in simple_opens(core_context.to_cold().open_decls()) {
@@ -454,7 +466,9 @@ pub fn unpickle_proof(
         Nat::from_obj(core.field(0).clone()),
         lean_types::init::meta_types::NameGenerator::from_obj(core.field(1).clone()),
     );
-    let meta = parts[5].ctor().expect("CompactableMetaContext");
+    let meta = parts[5]
+        .ctor()
+        .ok_or_else(|| not_a_pickle("a meta context"))?;
     let meta_context = slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
         .get()
         .clone()

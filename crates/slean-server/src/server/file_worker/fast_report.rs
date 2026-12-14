@@ -500,7 +500,7 @@ fn log(doc: &EditableDocumentCore, what: &str) {
     if std::env::var_os("SLEAN_SERVER_FAST_LOG").is_some() {
         eprintln!(
             "slean server fast: version {}: {what}",
-            doc.meta().version().to_string()
+            doc.meta().version()
         );
     }
 }
@@ -700,7 +700,7 @@ impl Reporting {
         if &full != fast {
             turn_off(format!(
                 "the fast report of version {} differed from its full run ({} diagnostics, {} in the full run)",
-                doc.meta().version().to_string(),
+                doc.meta().version(),
                 fast.len(),
                 full.len()
             ));

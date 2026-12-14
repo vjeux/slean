@@ -1072,14 +1072,13 @@ pub fn id_completion_core(
             }
         }
     }
-    if !dangling_dot {
-        if let NameView::Str { pre, str: s } = id.view() {
-            if matches!(pre.view(), NameView::Anonymous) {
-                let keywords = slean_parser::safe::entries2::get_token_table(env.clone());
-                for keyword in trie_find_prefix(&keywords, s).iter() {
-                    tri!(add_keyword_completion_item(m, keyword.clone()));
-                }
-            }
+    if !dangling_dot
+        && let NameView::Str { pre, str: s } = id.view()
+        && matches!(pre.view(), NameView::Anonymous)
+    {
+        let keywords = slean_parser::safe::entries2::get_token_table(env.clone());
+        for keyword in trie_find_prefix(&keywords, s).iter() {
+            tri!(add_keyword_completion_item(m, keyword.clone()));
         }
     }
     complete_namespaces(m, ctx, &id, dangling_dot)

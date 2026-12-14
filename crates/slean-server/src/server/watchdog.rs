@@ -3801,7 +3801,6 @@ pub fn request_queue_map_inst_for_in_red_arg(inst_monad: Obj) -> Obj {
 
 pub mod hashed {
     //! Call hierarchies, module hierarchy imports and renaming in Lean's hash map order.
-    #![allow(unused_imports)]
     use crate::server::file_worker::request_handling::handlers::*;
     use crate::server::references::combine::*;
 
@@ -3979,7 +3978,7 @@ pub mod hashed {
                         ),
                     },
                 )
-                .map(|u| slean_data::data::lsp::ref_location_range(u))
+                .map(slean_data::data::lsp::ref_location_range)
                 .collect();
             if outgoing.is_empty() {
                 continue;

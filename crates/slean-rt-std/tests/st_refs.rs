@@ -4,7 +4,7 @@
 use slean_rt::lean::*;
 use slean_rt_full as _;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicPtr, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 // Lean's `Init` is not linked into the tests, and the runtime's panic path needs this symbol.
 #[unsafe(no_mangle)]
@@ -82,76 +82,4 @@ fn multi_threaded_references_exclude_and_stay_alive() {
     // SAFETY: every thread has finished.
     let v = unsafe { lean_st_ref_get(r.0) };
     assert_eq!(count_of(v), increments, "no increment lost");
-}
-
-/// Timing of the waiting strategies of a contended reference slot (`cargo test -p slean-rt-std
-/// --release --test st_refs -- --ignored --nocapture`): swapping the null slot in a loop, as the
-/// runtime did, against reading it with a pause and yielding after a while (`mt_take`), with
-/// eight threads each taking and putting back one slot 200,000 times.
-#[test]
-#[ignore]
-fn contended_slot_timing() {
-    /// The process's user and system CPU time so far, in clock ticks (`/proc/self/stat`).
-    fn cpu_ticks() -> u64 {
-        let stat = std::fs::read_to_string("/proc/self/stat").unwrap_or_default();
-        let after = stat.rsplit_once(')').map_or("", |(_, s)| s);
-        let f: Vec<&str> = after.split_whitespace().collect();
-        // fields 14 and 15 of the line (utime, stime), counted after the command name
-        f.get(11).and_then(|s| s.parse::<u64>().ok()).unwrap_or(0)
-            + f.get(12).and_then(|s| s.parse::<u64>().ok()).unwrap_or(0)
-    }
-    fn run(name: &str, work: u64, take: fn(&AtomicPtr<u8>) -> *mut u8) {
-        let slot = Arc::new(AtomicPtr::new(Box::into_raw(Box::new(0u8))));
-        let (t, cpu) = (std::time::Instant::now(), cpu_ticks());
-        let hs: Vec<_> = (0..8)
-            .map(|_| {
-                let slot = slot.clone();
-                std::thread::spawn(move || {
-                    for _ in 0..200_000 / (1 + work / 100) {
-                        let v = take(&slot);
-                        // the holder's work before putting the value back (`ST.Ref.modify`)
-                        let mut x = v as u64;
-                        for _ in 0..work {
-                            x = std::hint::black_box(x.wrapping_mul(6364136223846793005) + 1);
-                        }
-                        std::hint::black_box(x);
-                        slot.store(v, Ordering::SeqCst);
-                    }
-                })
-            })
-            .collect();
-        for h in hs {
-            h.join().unwrap();
-        }
-        eprintln!(
-            "{name}, {work} steps held: wall {:?}, CPU {} ticks",
-            t.elapsed(),
-            cpu_ticks() - cpu
-        );
-    }
-    let swap_loop: fn(&AtomicPtr<u8>) -> *mut u8 = |s| loop {
-        let v = s.swap(std::ptr::null_mut(), Ordering::SeqCst);
-        if !v.is_null() {
-            return v;
-        }
-    };
-    let read_pause_yield: fn(&AtomicPtr<u8>) -> *mut u8 = |s| loop {
-        let v = s.swap(std::ptr::null_mut(), Ordering::SeqCst);
-        if !v.is_null() {
-            return v;
-        }
-        let mut spins = 0;
-        while s.load(Ordering::Relaxed).is_null() {
-            if spins < 128 {
-                std::hint::spin_loop();
-                spins += 1;
-            } else {
-                std::thread::yield_now();
-            }
-        }
-    };
-    for work in [0, 2_000] {
-        run("swap loop", work, swap_loop);
-        run("read, pause, yield", work, read_pause_yield);
-    }
 }

@@ -255,13 +255,15 @@ pub fn key_libs(inputs: &str, stage: Stage) -> Vec<String> {
     > = std::sync::OnceLock::new();
     let seen = SEEN.get_or_init(Default::default);
     if stage == Stage::Save
-        && let Some(libs) = seen.lock().unwrap().get(inputs)
+        && let Some(libs) = seen.lock().unwrap_or_else(|e| e.into_inner()).get(inputs)
     {
         return libs.clone();
     }
     let libs = sorted_lib_ids(loaded_libs().into_iter().map(|l| l.id));
     if stage == Stage::Load {
-        seen.lock().unwrap().insert(inputs.to_owned(), libs.clone());
+        seen.lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(inputs.to_owned(), libs.clone());
     }
     libs
 }
@@ -622,13 +624,15 @@ fn library_exports(path: &str) -> Option<std::sync::Arc<std::collections::HashMa
         std::sync::Mutex<std::collections::HashMap<String, Option<Exports>>>,
     > = std::sync::OnceLock::new();
     let libs = LIBS.get_or_init(Default::default);
-    if let Some(e) = libs.lock().unwrap().get(path) {
+    if let Some(e) = libs.lock().unwrap_or_else(|e| e.into_inner()).get(path) {
         return e.clone();
     }
     let e = verify::exported_functions(Path::new(path))
         .ok()
         .map(|(syms, _)| std::sync::Arc::new(syms.into_iter().collect()));
-    libs.lock().unwrap().insert(path.to_owned(), e.clone());
+    libs.lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(path.to_owned(), e.clone());
     e
 }
 
@@ -915,8 +919,12 @@ unsafe fn fix_dep_refs(buffer: *mut u8, size: usize, moved: &[RegionView]) -> bo
 /// candidate is the one every image had before: a 262 MB `import Mathlib` image at a hash-chosen
 /// address overlapped one of its 8,700 dependency regions for about 1 binary in 50, and could never
 /// be saved (its pointers into the region read as pointers into the image).
-pub fn image_base(fingerprint: &str, deps: &[(usize, usize)], window: usize) -> usize {
-    let (n, base) = (0u64..)
+pub fn image_base(
+    fingerprint: &str,
+    deps: &[(usize, usize)],
+    window: usize,
+) -> Result<usize, String> {
+    let (n, base) = (0u64..1 << 16)
         .map(|n| {
             let mut h = std::hash::DefaultHasher::new();
             h.write(fingerprint.as_bytes());
@@ -926,7 +934,7 @@ pub fn image_base(fingerprint: &str, deps: &[(usize, usize)], window: usize) -> 
             (n, base_address(h.finish()) as usize)
         })
         .find(|&(_, base)| base != 0 && !overlaps(base, window, deps))
-        .expect("a free window among the candidates");
+        .ok_or("no address window free of the dependency regions for the image")?;
     if std::env::var_os("SLEAN_IMAGE_STATS").is_some() {
         eprintln!(
             "slean-image: compacting at candidate {n} ({base:#x}){}",
@@ -937,7 +945,7 @@ pub fn image_base(fingerprint: &str, deps: &[(usize, usize)], window: usize) -> 
             }
         );
     }
-    base
+    Ok(base)
 }
 
 /// Whether `[base, base + len)` overlaps one of the regions `deps` (base address, size).
@@ -973,7 +981,7 @@ pub unsafe fn save_image(
         // should the image be larger and overlap one, a window twice its size
         let mut window = 1usize << 30;
         let bytes = loop {
-            let base = image_base(fingerprint, &deps_at_base, window);
+            let base = image_base(fingerprint, &deps_at_base, window)?;
             let mut compactor = Compactor::new(base as u64);
             compactor.allow_closures = true;
             let mut st = SaveState {

@@ -144,7 +144,6 @@ pub fn determine_candidate_kind(
 
 pub mod search {
     //! `determineSignatureHelp` and `findSignatureHelp?`.
-    #![allow(unused_imports)]
     use crate::server::file_worker::request_handling::handlers::*;
 
     /// `determineSignatureHelp tree appStx`: the signature of the application whose `TermInfo` has
@@ -262,7 +261,7 @@ pub mod search {
         let accept = crate::support::closure_fn(1, |args| {
             let stx = Syntax::from_obj(support::arg1(args));
             let has_args = match stx.view() {
-                lean_types::init::prelude::SyntaxView::Node { args, .. } => args.len() > 0,
+                lean_types::init::prelude::SyntaxView::Node { args, .. } => !args.is_empty(),
                 _ => false,
             };
             support::of_bool(!has_args)
@@ -278,7 +277,7 @@ pub mod search {
             let stx = stack[i].clone();
             let parent = stack.get(i + 1).cloned().unwrap_or_else(Syntax::missing);
             let r =
-                determine_candidate_kind(text.clone(), &ctx_q, &requested_pos, stx.clone(), parent);
+                determine_candidate_kind(text.clone(), ctx_q, &requested_pos, stx.clone(), parent);
             if let Some(kind) = r.fst().get() {
                 candidates.push((kind.get(), stx));
             }

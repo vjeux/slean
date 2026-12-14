@@ -103,7 +103,9 @@ fn decode(b: &[u8]) -> Option<Vec<Entry>> {
     }
     Some(
         b[16..]
-            .chunks_exact(ENTRY)
+            .as_chunks::<ENTRY>()
+            .0
+            .iter()
             .map(|c| Entry {
                 ctime: (
                     i64::from_le_bytes(c[..8].try_into().unwrap()),

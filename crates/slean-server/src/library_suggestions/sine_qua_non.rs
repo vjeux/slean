@@ -102,7 +102,7 @@ pub fn triggers_of(
     let consts: Vec<Name> = consts.iter().cloned().collect();
     pairs_array(triggers_of_with(
         &|n| Nat::from_obj(f.apply1(n.clone().into_obj())),
-        &deny_list,
+        deny_list,
         &consts,
         max_tolerance,
     ))
@@ -170,7 +170,7 @@ pub fn prepare_triggers(c: &mut CoreM<'_>, max_tolerance: f64) -> R<TriggerMap> 
             // `buckets.alter trigger fun entries? => some ((entries?.getD #[]).push (i, name, tolerance))`.
             let k = trigger.clone().into_obj();
             let idx = match raw::get_entry(&quick_obj, &buckets, &k) {
-                Some((_, v)) => v.unbox().expect("a bucket index") as usize,
+                Some((_, v)) => v.unbox().expect("a bucket index"),
                 None => {
                     entries.push(Vec::new());
                     let idx = entries.len() - 1;
@@ -183,7 +183,7 @@ pub fn prepare_triggers(c: &mut CoreM<'_>, max_tolerance: f64) -> R<TriggerMap> 
     }
     let mut map: Obj = raw::empty();
     let buckets_in_order: Vec<(Obj, usize)> = raw::foldl(&buckets, Vec::new(), |mut v, k, x| {
-        v.push((k.clone(), x.unbox().expect("a bucket index") as usize));
+        v.push((k.clone(), x.unbox().expect("a bucket index")));
         v
     });
     for (trigger, idx) in buckets_in_order {

@@ -932,7 +932,7 @@ pub fn go_to_location_lam_2(x: Obj, rc: &Obj) -> Obj {
     use lean_types::lean::server::rpc::basic::WithRpcRefApi as _;
     let x = GetGoToLocationParams::from_obj(x);
     let body = go_to_location_body(
-        Obj::boxed(x.kind().clone() as usize),
+        Obj::boxed(x.kind() as usize),
         x.info().val().clone().into_obj(),
     );
     let rc = lean_types::lean::server::requests::RequestContext::from_obj(rc.clone());

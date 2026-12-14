@@ -5,7 +5,7 @@ use crate::server::watchdog::cmp_str;
 use lean_containers::tree_map::TreeMapExt;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
-use lean_types::init::prelude::{Name, Syntax};
+use lean_types::init::prelude::Name;
 use lean_types::lean::data::lsp::basic_aux::{Position, Range};
 use lean_types::lean::data::lsp::internal::{
     DeclInfo, ImportInfo, Location as RefLocation, RefIdent, RefInfo as LspRefInfo,
@@ -247,9 +247,6 @@ pub fn lsp_module_refs_find_range_q(
     });
     LOption::from_option(found)
 }
-
-#[allow(dead_code)]
-fn _unused_references(_: Syntax, _: Nat, _: Obj) {}
 
 // ---------------------------------------------------------------------------------------------
 // Collecting definitions and usages.
@@ -1106,7 +1103,6 @@ pub fn inst_empty_collection_direct_imports()
 
 pub mod combine {
     //! Identifier merging and reference deduplication in Lean's hash map order.
-    #![allow(unused_imports)]
     use crate::server::file_worker::request_handling::handlers::*;
 
     // ---------------------------------------------------------------------------------------------
@@ -1529,7 +1525,4 @@ pub mod combine {
         };
         LArray::from_vec(lean_qsort(deduped, lt))
     }
-
-    #[allow(dead_code)]
-    pub(crate) fn _lsp_range_type(_: &LspRange) {}
 }

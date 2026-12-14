@@ -414,6 +414,8 @@ impl Big {
         let (q, r) = divrem_mag(&self.mag, &o.mag);
         (Big::new(self.neg != o.neg, q), Big::new(self.neg, r))
     }
+    /// The order of two integers (`mpz_cmp`).
+    #[allow(clippy::should_implement_trait)]
     pub fn cmp(&self, o: &Big) -> Ord {
         match (self.neg, o.neg) {
             (false, true) => Ord::Greater,
@@ -1004,33 +1006,6 @@ mod tests {
         }
     }
 
-    /// Timing of the decimal conversions on Lean #17071's 310,000-digit number (`--ignored`).
-    #[test]
-    #[ignore]
-    fn decimal_timing() {
-        let s: String = (0..310_000)
-            .map(|i| (b'0' + ((i * 7 + 3) % 10) as u8) as char)
-            .collect();
-        let s = format!("1{s}");
-        let t = std::time::Instant::now();
-        let v = parse_decimal(s.as_bytes());
-        let parse = t.elapsed();
-        let t = std::time::Instant::now();
-        let p = mag_to_decimal(&v.mag);
-        let print = t.elapsed();
-        assert_eq!(p, s);
-        let t = std::time::Instant::now();
-        let v2 = parse_decimal_simple(s.as_bytes());
-        let parse_q = t.elapsed();
-        let t = std::time::Instant::now();
-        let mut q = String::new();
-        mag_to_decimal_simple(&v2, &mut q, 0);
-        let print_q = t.elapsed();
-        eprintln!(
-            "310k digits: parse {parse:?} (quadratic {parse_q:?}), print {print:?} (quadratic {print_q:?})"
-        );
-    }
-
     /// spec 010 FR2 (Lean #17071): the subquadratic decimal conversions give the strings and values
     /// of the quadratic ones, at every size and across their split points.
     #[test]
@@ -1187,30 +1162,6 @@ mod tests {
             assert_eq!(gcd_mag(&a, &b), gcd_binary(&a, &b));
             assert_eq!(gcd_mag(&b, &a), gcd_binary(&a, &b));
         }
-    }
-
-    /// Timing of the Mersenne-product gcd of lean4's tests/elab/lean_nat_gcd.lean, against the
-    /// Euclid loop it replaced (`cargo test -p slean-rt-core --release --lib -- --ignored
-    /// --nocapture mersenne`).
-    #[test]
-    #[ignore]
-    fn mersenne_gcd_timing() {
-        let m = |p: usize| sub_mag(&shl_mag(&[1], p), &[1]);
-        let a = mul_mag(&m(216091), &m(859433));
-        let b = mul_mag(&m(756839), &m(859433));
-        let t = std::time::Instant::now();
-        let g = gcd_mag(&a, &b);
-        let lehmer = t.elapsed();
-        assert_eq!(g, m(859433));
-        let t = std::time::Instant::now();
-        let (mut x, mut y) = (b.clone(), a.clone());
-        while !y.is_empty() {
-            let r = divrem_mag(&x, &y).1;
-            x = core::mem::replace(&mut y, r);
-        }
-        let euclid = t.elapsed();
-        assert_eq!(x, m(859433));
-        eprintln!("lehmer {lehmer:?}, euclid {euclid:?}");
     }
 
     /// Heap bignums report Lean's heap `mpz_object` size, so `lean_sharecommon_eq` unifies two

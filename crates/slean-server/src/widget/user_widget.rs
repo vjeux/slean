@@ -676,10 +676,7 @@ pub(crate) fn add_local_fn(wi: WidgetInstance) -> Closure {
             TreeMap::<Hash, List<PanelWidgetsExtEntry>>::from_obj(args.pop().expect("the state"));
         let wi = WidgetInstance::from_obj(c[0].clone());
         let h = Boxed::new(wi.javascript_hash());
-        let old = s
-            .get(cmp_hash, &h)
-            .map(|l| l.clone())
-            .unwrap_or_else(List::nil);
+        let old = s.get(cmp_hash, &h).cloned().unwrap_or_else(List::nil);
         s.insert(
             cmp_hash,
             h,

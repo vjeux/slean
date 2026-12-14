@@ -238,7 +238,6 @@ pub fn advance_tagged_text_highlight_state(
 
 pub mod popups {
     //! `makePopup`, `lazyTraceChildrenToInteractive` and `highlightMatches`.
-    #![allow(unused_imports)]
     use crate::server::file_worker::request_handling::handlers::*;
 
     /// `makePopup i`: the hover popup of a subexpression's elaboration info (type, explicit form,
@@ -312,10 +311,8 @@ pub mod popups {
         tt: CodeWithInfos,
     ) -> CodeWithInfos {
         use lean_types::lean::widget::tagged_text::TaggedTextView;
-        if explicit {
-            if let TaggedTextView::Tag { a1, .. } = tt.view() {
-                return a1.clone();
-            }
+        if explicit && let TaggedTextView::Tag { a1, .. } = tt.view() {
+            return a1.clone();
         }
         tt
     }
@@ -326,12 +323,11 @@ pub mod popups {
         e: Expr,
         explicit: bool,
     ) -> Result<CodeWithInfos, Exception> {
-        if explicit {
-            if let lean_types::lean::expr::ExprView::Mvar { mvar_id } = e.view() {
-                if let Some(e2) = meta_get_expr_mvar_assignment_q(m, mvar_id) {
-                    return pp_expr_for_popup_aux(m, e2, false);
-                }
-            }
+        if explicit
+            && let lean_types::lean::expr::ExprView::Mvar { mvar_id } = e.view()
+            && let Some(e2) = meta_get_expr_mvar_assignment_q(m, mvar_id)
+        {
+            return pp_expr_for_popup_aux(m, e2, false);
         }
         pp_expr_for_popup_aux(m, e, explicit)
     }
@@ -352,7 +348,7 @@ pub mod popups {
                             PP_EXPLICIT.get(),
                             PP_MVARS_ANONYMOUS.get(),
                         ],
-                        |m| slean_pp::delab_builtins::entries21::delab_app(m),
+                        slean_pp::delab_builtins::entries21::delab_app,
                     )
                 } else {
                     with_options_at_curr_pos(m, &[PP_PROOFS.get(), PP_SORRY_SOURCE.get()], |m| {
@@ -443,7 +439,7 @@ pub mod popups {
     };
     pub(crate) use lean_types::lean::widget::interactive_diagnostic::{
         LazyTraceChildren, LazyTraceChildrenApi, MsgEmbed as WMsgEmbed,
-        MsgEmbedApi as WMsgEmbedApi, MsgEmbedView as WMsgEmbedView, StrictOrLazy as WStrictOrLazy,
+        MsgEmbedView as WMsgEmbedView, StrictOrLazy as WStrictOrLazy,
         StrictOrLazyApi as WStrictOrLazyApi, StrictOrLazyView as WStrictOrLazyView,
     };
     pub(crate) use lean_types::lean::widget::tagged_text::{

@@ -270,7 +270,7 @@ fn packet_from_json(j: &Json) -> R<(bool, Json)> {
     };
     let fields = Rt::parse_ctor_fields(j, tag.as_str(), 1, None)?;
     let v = fields
-        .get(0)
+        .first()
         .cloned()
         .unwrap_or_else(|| Json::from_obj(Obj::boxed(0)));
     Ok((strict, v))

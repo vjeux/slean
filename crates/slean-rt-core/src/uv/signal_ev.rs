@@ -110,7 +110,7 @@ unsafe fn unlock_and_unblock(saved: &libc::sigset_t) {
 /// at a time.
 #[allow(static_mut_refs)]
 unsafe fn table() -> &'static mut Table {
-    unsafe { &mut *(&raw mut TABLE) }
+    unsafe { &mut TABLE }
 }
 
 /// The first watcher of `signum` (non-one-shot watchers sort first).
@@ -196,7 +196,7 @@ static mut LOOP_SIGNALS: Option<Box<LoopSignals>> = None;
 #[allow(static_mut_refs)]
 unsafe fn loop_once_init(lp: &mut Loop) -> Result<c_int, c_int> {
     unsafe {
-        let slot = &mut *(&raw mut LOOP_SIGNALS);
+        let slot = &mut LOOP_SIGNALS;
         if let Some(s) = slot {
             return Ok(s.wr);
         }
@@ -366,10 +366,10 @@ unsafe fn signal_event(w: *mut IoWatcher, _events: u32) {
             while i < end {
                 let handle = usize::from_ne_bytes(buf[i..i + 8].try_into().unwrap()) as *mut Signal;
                 let signum = usize::from_ne_bytes(buf[i + 8..i + 16].try_into().unwrap()) as c_int;
-                if signum == (*handle).signum {
-                    if let Some(cb) = (*handle).cb {
-                        cb(handle, signum);
-                    }
+                if signum == (*handle).signum
+                    && let Some(cb) = (*handle).cb
+                {
+                    cb(handle, signum);
                 }
                 (*handle).dispatched += 1;
                 if (*handle).oneshot {

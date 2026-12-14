@@ -86,8 +86,8 @@ pub fn visit(range: &Range, stx: &Syntax, prev: Option<&PosRaw>) -> Option<bool>
 
 /// `findTactic?.merge r₁ r₂`.
 pub fn merge(r1: Option<&FindTacticResult>, r2: &FindTacticResult) -> FindTacticResult {
-    if let Some(r1) = r1 {
-        if let (
+    if let Some(r1) = r1
+        && let (
             FindTacticResultView::TacticSeq {
                 preferred: true, ..
             },
@@ -95,9 +95,8 @@ pub fn merge(r1: Option<&FindTacticResult>, r2: &FindTacticResult) -> FindTactic
                 preferred: false, ..
             },
         ) = (r1.view(), r2.view())
-        {
-            return r1.clone();
-        }
+    {
+        return r1.clone();
     }
     r2.clone()
 }
@@ -119,13 +118,13 @@ pub fn go(
         let stx = arg(&s0, arg_idx);
         let n = num_args(&stx);
         let main_res = get_pos(&arg(&stx, 0), false).map(|pos| {
-            let mut i = (n + 1) / 2;
+            let mut i = n.div_ceil(2);
             for j in 0..n {
-                if let Some(pos2) = get_pos(&arg(&stx, 2 * j), false) {
-                    if byte_idx(range.stop()) < byte_idx(&pos2) {
-                        i = j;
-                        break;
-                    }
+                if let Some(pos2) = get_pos(&arg(&stx, 2 * j), false)
+                    && byte_idx(range.stop()) < byte_idx(&pos2)
+                {
+                    i = j;
+                    break;
                 }
             }
             FindTacticResult::tactic_seq(
@@ -163,14 +162,13 @@ pub fn go(
         let mut prev: Option<PosRaw> = prev.cloned();
         for i in 0..num_args(stx) {
             let si = arg(stx, i);
-            if visit(range, &si, prev.as_ref()).is_some() {
-                if let Some(child) = go(preferred, range, &push(stack, stx, i), &si, prev.as_ref())?
-                {
-                    if child_res.is_some() {
-                        return None;
-                    }
-                    child_res = Some(child);
+            if visit(range, &si, prev.as_ref()).is_some()
+                && let Some(child) = go(preferred, range, &push(stack, stx, i), &si, prev.as_ref())?
+            {
+                if child_res.is_some() {
+                    return None;
                 }
+                child_res = Some(child);
             }
             prev = get_tail_pos(&si, true).or(prev);
         }
@@ -212,14 +210,12 @@ pub fn find_info_tree_q(
                 let stx = slean_elab::info_tree::basic::info_stx(i);
                 if let Some(range) =
                     slean_data::vocab::syntax::get_range_q(&stx, canonical_only).get()
+                    && kind(&stx) == *kind_name
+                    && byte_idx(range.start()) == byte_idx(tgt_range.start())
+                    && byte_idx(range.stop()) == byte_idx(tgt_range.stop())
+                    && f(c, i)
                 {
-                    if kind(&stx) == *kind_name
-                        && byte_idx(range.start()) == byte_idx(tgt_range.start())
-                        && byte_idx(range.stop()) == byte_idx(tgt_range.stop())
-                        && f(c, i)
-                    {
-                        return Some((c.clone(), t.clone()));
-                    }
+                    return Some((c.clone(), t.clone()));
                 }
             }
             let child_ctx = slean_elab::info_tree::basic::update_context_q(

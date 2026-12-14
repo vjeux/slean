@@ -796,7 +796,7 @@ pub unsafe fn lean_nat_div(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> lean_obj_r
     unsafe {
         if lean_is_scalar(a1) && lean_is_scalar(a2) {
             let (n1, n2) = (lean_unbox(a1), lean_unbox(a2));
-            if n2 == 0 { lean_box(0) } else { lean_box(n1 / n2) }
+            lean_box(n1.checked_div(n2).unwrap_or(0))
         } else {
             lean_nat_big_div(a1, a2)
         }
@@ -912,7 +912,7 @@ pub unsafe fn lean_nat_shiftr(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> lean_ob
 /// The runtime's allocator is set up (a big integer allocates).
 #[inline(always)]
 pub unsafe fn lean_int64_to_int(n: i64) -> lean_obj_res {
-    if LEAN_MIN_SMALL_INT <= n && n <= LEAN_MAX_SMALL_INT {
+    if (LEAN_MIN_SMALL_INT..=LEAN_MAX_SMALL_INT).contains(&n) {
         lean_box(n as i32 as u32 as usize)
     } else {
         unsafe { lean_big_int64_to_int(n) }

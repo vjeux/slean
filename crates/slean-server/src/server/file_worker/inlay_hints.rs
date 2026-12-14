@@ -222,7 +222,6 @@ pub fn apply_edit_to_hint_q(
 
 pub mod hints {
     //! `handleInlayHints` and `handleInlayHintsDidChange`.
-    #![allow(unused_imports)]
     use crate::server::file_worker::request_handling::handlers::*;
 
     /// `handleInlayHints p s`: the inlay hints in `p.range`, reusing the hints of the snapshots

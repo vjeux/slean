@@ -464,10 +464,7 @@ pub unsafe fn io_eprintln(s: lean_obj_arg) {
     unsafe {
         let n = lean_string_size(s) - 1;
         let mut line = Vec::with_capacity(n + 1);
-        line.extend_from_slice(std::slice::from_raw_parts(
-            lean_string_cstr(s) as *const u8,
-            n,
-        ));
+        line.extend_from_slice(std::slice::from_raw_parts(lean_string_cstr(s), n));
         line.push(b'\n');
         lean_dec(s);
         let out = get_stream(2);
@@ -1111,7 +1108,7 @@ unsafe fn metadata_core(st: &libc::stat) -> lean_obj_res {
         lean_ctor_set(m, 0, timespec_to_obj(st.st_atime, st.st_atime_nsec));
         lean_ctor_set(m, 1, timespec_to_obj(st.st_mtime, st.st_mtime_nsec));
         lean_ctor_set_uint64(m, 16, st.st_size as u64);
-        lean_ctor_set_uint64(m, 24, st.st_nlink as u64);
+        lean_ctor_set_uint64(m, 24, st.st_nlink);
         let fmt = st.st_mode & libc::S_IFMT;
         let ty = match fmt {
             libc::S_IFDIR => 0,
@@ -1293,7 +1290,7 @@ pub unsafe extern "C-unwind" fn lean_io_hard_link(
 fn uv_os_tmpdir() -> Vec<u8> {
     let mut dir = ["TMPDIR", "TMP", "TEMP", "TEMPDIR"]
         .iter()
-        .find_map(|v| std::env::var_os(v))
+        .find_map(std::env::var_os)
         .map(|v| v.into_encoded_bytes())
         .unwrap_or_else(|| b"/tmp".to_vec());
     if dir.len() > 1 && dir.last() == Some(&b'/') {
@@ -1588,40 +1585,6 @@ pub unsafe extern "C-unwind" fn lean_byteslice_beq(a: b_lean_obj_arg, b: b_lean_
     }
 }
 
-#[cfg(test)]
-mod app_path_tests {
-    /// spec 004 FR26: a multi-call binary started through `bin/lake` reports `bin/lake` as its
-    /// path (Lake exports it as `LAKE` and runs it again), and its own path as itself.
-    #[test]
-    fn app_path_is_the_tools_own() {
-        use std::path::PathBuf;
-        let exe = PathBuf::from("/toolchain/bin/lean");
-        let lake: &std::ffi::OsStr = "lake".as_ref();
-        let lean: &std::ffi::OsStr = "lean".as_ref();
-        assert_eq!(
-            super::app_path_as(exe.clone(), Some(lake)),
-            PathBuf::from("/toolchain/bin/lake")
-        );
-        assert_eq!(super::app_path_as(exe.clone(), Some(lean)), exe);
-        assert_eq!(super::app_path_as(exe.clone(), None), exe);
-    }
-
-    /// spec 004 FR26: the multi-call binary runs the tool its program name names (a path or a
-    /// bare name), and none (`lean` itself) for any other name.
-    #[test]
-    fn program_names_choose_the_tool() {
-        let tools = ["lake", "leanexport", "leanchecker", "leanir"];
-        let name = |p: &str| super::tool_named(std::ffi::OsStr::new(p), &tools);
-        assert_eq!(name("/toolchain/bin/lake"), Some("lake"));
-        assert_eq!(name("leanchecker"), Some("leanchecker"));
-        assert_eq!(name("./leanexport"), Some("leanexport"));
-        assert_eq!(name("bin/leanir"), Some("leanir"));
-        assert_eq!(name("/toolchain/bin/lean"), None);
-        assert_eq!(name("slean"), None);
-        assert_eq!(name("/toolchain/bin/lake-wrapper"), None);
-    }
-}
-
 /// `IO.Runtime.deepCopy`'s copy of `o` (`lean_runtime_deep_copy`, Lean v4.37's io.cpp): a fresh
 /// single-threaded graph equal to `o`'s, sharing inside it preserved, an array's capacity its size.
 /// A closure keeps its code, an evaluated thunk or a finished task (or a resolved promise's) is
@@ -1795,5 +1758,39 @@ slean_version::if_ge_4_37! {
     pub unsafe extern "C-unwind" fn lean_runtime_deep_copy(o: b_lean_obj_arg) -> lean_obj_res {
         // SAFETY: `o` is a live borrowed object per the C ABI contract.
         unsafe { deep_copy(o) }
+    }
+}
+
+#[cfg(test)]
+mod app_path_tests {
+    /// spec 004 FR26: a multi-call binary started through `bin/lake` reports `bin/lake` as its
+    /// path (Lake exports it as `LAKE` and runs it again), and its own path as itself.
+    #[test]
+    fn app_path_is_the_tools_own() {
+        use std::path::PathBuf;
+        let exe = PathBuf::from("/toolchain/bin/lean");
+        let lake: &std::ffi::OsStr = "lake".as_ref();
+        let lean: &std::ffi::OsStr = "lean".as_ref();
+        assert_eq!(
+            super::app_path_as(exe.clone(), Some(lake)),
+            PathBuf::from("/toolchain/bin/lake")
+        );
+        assert_eq!(super::app_path_as(exe.clone(), Some(lean)), exe);
+        assert_eq!(super::app_path_as(exe.clone(), None), exe);
+    }
+
+    /// spec 004 FR26: the multi-call binary runs the tool its program name names (a path or a
+    /// bare name), and none (`lean` itself) for any other name.
+    #[test]
+    fn program_names_choose_the_tool() {
+        let tools = ["lake", "leanexport", "leanchecker", "leanir"];
+        let name = |p: &str| super::tool_named(std::ffi::OsStr::new(p), &tools);
+        assert_eq!(name("/toolchain/bin/lake"), Some("lake"));
+        assert_eq!(name("leanchecker"), Some("leanchecker"));
+        assert_eq!(name("./leanexport"), Some("leanexport"));
+        assert_eq!(name("bin/leanir"), Some("leanir"));
+        assert_eq!(name("/toolchain/bin/lean"), None);
+        assert_eq!(name("slean"), None);
+        assert_eq!(name("/toolchain/bin/lake-wrapper"), None);
     }
 }

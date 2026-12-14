@@ -348,7 +348,7 @@ pub unsafe extern "C-unwind" fn lean_copy_string_nonlinear(
 // ---------------------------------------------------------------------------------------------
 // Comparison and hashing
 
-/// `String.Slice`: (str, startInclusive, endExclusive).
+// `String.Slice`: (str, startInclusive, endExclusive).
 // ---------------------------------------------------------------------------------------------
 // Characters and positions
 

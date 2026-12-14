@@ -298,7 +298,7 @@ pub fn relevant_constants_of_each_unsafe(
     let mut kinds = Kinds::default();
     let mut out: Vec<LArray<Name>> = Vec::with_capacity(es.len());
     for e in es.iter() {
-        if out.len() % 64 == 0
+        if out.len().is_multiple_of(64)
             && let Some(tk) = cancel_tk_q.get()
             && lean_calls::init::system::cancel_token::is_set(tk)
         {

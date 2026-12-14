@@ -2208,7 +2208,7 @@ impl M {
 pub fn ensure_has_default_prime(alts: LArray<Alt>) -> LArray<Alt> {
     if alts
         .iter()
-        .any(|a| slean_compiler_ir::compiler::ir::basic::alt_is_default(a))
+        .any(slean_compiler_ir::compiler::ir::basic::alt_is_default)
     {
         return alts;
     }

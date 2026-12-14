@@ -171,13 +171,14 @@ fn pton6(src: &[u8]) -> Result<[u8; 16], c_int> {
             val = 0;
             continue;
         }
-        if ch == b'.' && tp + 4 <= endp {
-            if let Ok(v4) = pton4(&src[curtok..]) {
-                tmp[tp..tp + 4].copy_from_slice(&v4);
-                tp += 4;
-                seen_xdigits = 0;
-                break;
-            }
+        if ch == b'.'
+            && tp + 4 <= endp
+            && let Ok(v4) = pton4(&src[curtok..])
+        {
+            tmp[tp..tp + 4].copy_from_slice(&v4);
+            tp += 4;
+            seen_xdigits = 0;
+            break;
         }
         return Err(UV_EINVAL);
     }

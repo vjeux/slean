@@ -142,7 +142,7 @@ pub fn handle_rpc_call(p: RpcCallParams, rc: &RequestContext) -> Result<Obj, Req
             RequestContext::from_obj(a.next().unwrap()),
         );
         let p = p.get();
-        let r = (|| match find_user(snapshot_env(&snap), p.method()) {
+        let r = match find_user(snapshot_env(&snap), p.method()) {
             Some(proc_name) => {
                 let options = match snap.cmd_state().scopes().iter().next() {
                     Some(scope) => scope.opts().clone(),
@@ -186,7 +186,7 @@ pub fn handle_rpc_call(p: RpcCallParams, rc: &RequestContext) -> Result<Obj, Req
                 }
             }
             None => Err(nf.get().clone()),
-        })();
+        };
         est_out(r.map_err(Value::into_obj))
     });
     request_m_bind_wait_find_snap(

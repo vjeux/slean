@@ -70,10 +70,10 @@ pub fn get_completion_kind_for_decl(
     const_info: &ConstantInfo,
 ) -> Result<CompletionItemKind, Exception> {
     let env = m.env();
-    let name = slean_data::vocab::declaration::ci_name(&const_info);
-    if slean_data::vocab::declaration::is_ctor(&const_info) {
+    let name = slean_data::vocab::declaration::ci_name(const_info);
+    if slean_data::vocab::declaration::is_ctor(const_info) {
         Ok(CompletionItemKind::Constructor)
-    } else if slean_data::vocab::declaration::is_inductive(&const_info) {
+    } else if slean_data::vocab::declaration::is_inductive(const_info) {
         if slean_env::class::is_class(env, &name) {
             Ok(CompletionItemKind::Class)
         } else if is_enum_type(m, &name)? {
@@ -93,7 +93,7 @@ pub fn get_completion_kind_for_decl(
             .clone()
             .with_max_heartbeats(Nat::small(0));
         let core_ctx = core_ctx.with_to_cold(cold);
-        let ty = slean_data::vocab::declaration::ci_type(&const_info);
+        let ty = slean_data::vocab::declaration::ci_type(const_info);
         let is_function = {
             let mut m2 = m.map_inner(|core| core.rebind(&core_ctx));
             let t = m2.whnf(ty)?;

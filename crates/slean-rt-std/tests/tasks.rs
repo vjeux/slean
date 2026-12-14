@@ -264,27 +264,30 @@ fn rss() -> usize {
         * 4096
 }
 
-/// Memory after many finished dedicated tasks (`cargo test -p slean-rt-std --release --test tasks
-/// -- --ignored --nocapture`): the runtime's own part of a dedicated task leaves nothing behind.
+/// spec 010 FR13: finished dedicated tasks leave nothing behind. Each runs on a thread of its own,
+/// whose heap is abandoned for a later thread to adopt and whose finalizers run as it ends. A leak
+/// per dedicated thread (the runtime's ~2.4 KB per trivial task, or slean-ir's ~36 KB interpreter
+/// cache per working thread before `lean_finalize_thread` dropped them) shows as steady growth.
+/// After a warm-up, 2,000 more tasks must not grow resident memory by 4 MiB, or the C library's
+/// heap by 2 MiB.
 #[test]
-#[ignore]
 fn dedicated_task_memory() {
     task_manager();
-    for _ in 0..50 {
+    for _ in 0..200 {
         run_task(seven, 9);
     }
-    std::thread::sleep(Duration::from_millis(200));
-    let (before, rss0) = (malloc_in_use(), rss());
-    for round in 1..=4 {
-        for _ in 0..5000 {
-            run_task(seven, 9);
-        }
-        std::thread::sleep(Duration::from_millis(200));
-        let (after, rss1) = (malloc_in_use(), rss());
-        eprintln!(
-            "after {} dedicated tasks: malloc in use {before} -> {after} bytes, resident {rss0} -> {rss1} bytes ({} per task)",
-            round * 5000,
-            (rss1 as isize - rss0 as isize) / (round as isize * 5000)
-        );
+    std::thread::sleep(Duration::from_millis(100));
+    let (malloc0, rss0) = (malloc_in_use(), rss());
+    for _ in 0..2000 {
+        run_task(seven, 9);
     }
+    std::thread::sleep(Duration::from_millis(100));
+    let (malloc1, rss1) = (malloc_in_use(), rss());
+    let grown = rss1.saturating_sub(rss0);
+    let malloc_grown = malloc1.saturating_sub(malloc0);
+    assert!(
+        grown < 4 << 20 && malloc_grown < 2 << 20,
+        "2,000 dedicated tasks grew resident memory by {grown} bytes and the C library's heap by \
+         {malloc_grown} bytes"
+    );
 }

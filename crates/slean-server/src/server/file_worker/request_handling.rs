@@ -435,7 +435,6 @@ pub fn handle_wait_for_diagnostics(
 
 pub mod handlers {
     //! Completion, hover, definition, goal, signature help, highlight and symbol requests.
-    #![allow(dead_code, unused_imports)]
     use crate::server::file_worker::signature_help::search::find_signature_help_q;
 
     pub(crate) use crate::server::requests;
@@ -444,7 +443,7 @@ pub mod handlers {
     };
     pub(crate) use crate::support;
     pub(crate) use lean_calls::lean::data::lsp::utf16;
-    pub(crate) use lean_obj::closure::{Closure, decode_est_out, est_out};
+    pub(crate) use lean_obj::closure::{Closure, est_out};
     pub(crate) use lean_obj::{LArray, LString, Nat, Obj, Shared, Value};
     pub(crate) use lean_types::init::prelude::{
         Except, ExceptApi, ExceptView, Name, PosRaw, PosRawApi, Syntax, SyntaxApi,
@@ -490,7 +489,7 @@ pub mod handlers {
         HoverParams, HoverParamsApi, ResolvableCompletionItemData, ResolvableCompletionItemDataApi,
         ResolvableCompletionList, ResolvableCompletionListApi,
     };
-    pub(crate) use lean_types::lean::util::pp_ext::{FormatWithInfos, FormatWithInfosApi};
+    pub(crate) use lean_types::lean::util::pp_ext::FormatWithInfosApi;
 
     /// `findDocString? env declName includeBuiltin` (other arguments at their defaults).
     pub(crate) fn find_doc_string_q(
@@ -645,8 +644,8 @@ pub mod handlers {
         PlainTermGoal, PlainTermGoalApi, PlainTermGoalParams, PlainTermGoalParamsApi,
     };
     pub(crate) use lean_types::lean::data::lsp::language_features::{
-        SignatureHelp, SignatureHelpApi, SignatureHelpContext, SignatureHelpParams,
-        SignatureHelpParamsApi, SignatureInformation, SignatureInformationApi,
+        SignatureHelp, SignatureHelpContext, SignatureHelpParams, SignatureHelpParamsApi,
+        SignatureInformation,
     };
     pub(crate) use lean_types::lean::elab::info_tree::types::{
         CommandContextInfoApi, ContextInfoApi,
@@ -684,35 +683,24 @@ pub mod handlers {
         ci.with_to_command_context_info(cci)
     }
     pub(crate) use lean_types::lean::data::lsp::internal::LocationApi;
-    pub(crate) use lean_types::lean::data::lsp::internal::{
-        RefIdent, RefInfo as LspRefInfo, RefInfoApi,
-    };
+    pub(crate) use lean_types::lean::data::lsp::internal::{RefIdent, RefInfoApi};
     pub(crate) use lean_types::lean::data::lsp::language_features::{
         DocumentHighlight, DocumentHighlightApi, DocumentHighlightKind, DocumentHighlightParams,
         DocumentHighlightParamsApi,
     };
-    pub(crate) use lean_types::lean::data::lsp::language_features::{
-        InlayHint, InlayHintParams, InlayHintParamsApi,
-    };
-    pub(crate) use lean_types::lean::data::lsp::text_sync::{
-        DidChangeTextDocumentParams, DidChangeTextDocumentParamsApi,
-    };
+    pub(crate) use lean_types::lean::data::lsp::language_features::{InlayHint, InlayHintParams};
+    pub(crate) use lean_types::lean::data::lsp::text_sync::DidChangeTextDocumentParams;
     pub(crate) use lean_types::lean::elab::info_tree::inlay_hints::{
-        InlayHint as InlayHint0, InlayHintApi as InlayHint0Api, InlayHintInfo, InlayHintInfoApi,
-        InlayHintTextEditApi,
+        InlayHint as InlayHint0, InlayHintInfo,
     };
-    pub(crate) use lean_types::lean::server::file_worker::inlay_hints::{
-        InlayHintState, InlayHintStateApi,
-    };
-    pub(crate) use lean_types::lean::server::file_worker::widget_requests::{
-        InfoPopup, InfoPopupApi,
-    };
-    pub(crate) use lean_types::lean::server::requests::{LspResponse, LspResponseApi};
+    pub(crate) use lean_types::lean::server::file_worker::inlay_hints::InlayHintState;
+    pub(crate) use lean_types::lean::server::file_worker::widget_requests::InfoPopup;
+    pub(crate) use lean_types::lean::server::requests::LspResponse;
     pub(crate) type CodeWithInfos =
         TaggedText<lean_types::lean::widget::interactive_code::SubexprInfo>;
     pub(crate) use lean_calls::lean::widget::interactive_code;
     pub(crate) use lean_types::init::prelude::TSyntax;
-    pub(crate) use lean_types::lean::widget::tagged_text::{TaggedText, TaggedTextApi};
+    pub(crate) use lean_types::lean::widget::tagged_text::TaggedText;
     pub(crate) use slean_meta::basic::MetaM;
 
     /// `ppExprTagged`'s default delaborator, `Delaborator.delab`.
@@ -960,7 +948,7 @@ pub mod handlers {
         let accept = crate::support::closure_fn(1, |args| {
             let stx = Syntax::from_obj(support::arg1(args));
             let has_args = match stx.view() {
-                SyntaxView::Node { args, .. } => args.len() > 0,
+                SyntaxView::Node { args, .. } => !args.is_empty(),
                 _ => false,
             };
             support::of_bool(!has_args)
@@ -1580,17 +1568,17 @@ pub mod handlers {
             if lean_calls::init::prelude::matches_null(arg1.clone(), &Nat::small(1)) {
                 let i = lean_calls::init::prelude::get_arg(stx, &Nat::small(0));
                 let e = lean_calls::init::prelude::get_arg(&arg1, &Nat::small(0));
-                if let Some(range) = slean_data::vocab::syntax::get_range_q(&i, false).get() {
-                    if range_contains(range, pos, false) {
-                        let r = match do_range {
-                            Some(r) => r,
-                            None => crate::server::utils::syntax_range_to_lsp_range(
-                                text.clone(),
-                                range.clone(),
-                            ),
-                        };
-                        return Some(DocumentHighlight::mk(r, kind_text()));
-                    }
+                if let Some(range) = slean_data::vocab::syntax::get_range_q(&i, false).get()
+                    && range_contains(range, pos, false)
+                {
+                    let r = match do_range {
+                        Some(r) => r,
+                        None => crate::server::utils::syntax_range_to_lsp_range(
+                            text.clone(),
+                            range.clone(),
+                        ),
+                    };
+                    return Some(DocumentHighlight::mk(r, kind_text()));
                 }
                 return highlight_return_q(text, pos, do_range, &e);
             }
@@ -1997,10 +1985,10 @@ pub mod handlers {
         }
         let a11 = arg(&arg(stx, 1), 1);
         // `` `(declId|$id$[.{$ls,*}]?) ``
-        if is_of_kind(a11.clone(), DS_DECL_ID.get()) {
-            if let Some(id) = decl_id_like(&a11) {
-                return (id_to_string(&id), id);
-            }
+        if is_of_kind(a11.clone(), DS_DECL_ID.get())
+            && let Some(id) = decl_id_like(&a11)
+        {
+            return (id_to_string(&id), id);
         }
         let stx10 = arg(&arg(stx, 1), 0);
         let name = lean_calls::init::meta::defs::is_id_or_atom_q(stx10.clone())

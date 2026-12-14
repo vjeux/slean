@@ -248,7 +248,7 @@ pub fn capture(
     // A term-mode `sorry` at the position (`:= sorry`, or `exact f sorry` inside a tactic
     // block), else the tactic goals there (spec 032 FR2): a candidate replaces the `sorry` as a
     // term in the first case and as a tactic in the second.
-    let (ci, lctx, target) = match term_sorry_at(&core, &text, &pos, deadline, cancelled)? {
+    let (ci, lctx, target) = match term_sorry_at(core, &text, &pos, deadline, cancelled)? {
         Some(found) => found,
         None => {
             let task = ServerTask::<Obj>::from_obj(find_goals_at_q(doc.clone(), pos.clone()));

@@ -273,8 +273,10 @@ fn code_table(file: &std::fs::File, len: u64) -> Result<(usize, Vec<String>), St
         .ok_or("truncated closure code table")?;
     let lens = at(lens_at, 4 * count as usize)?;
     let lens: Vec<usize> = lens
-        .chunks_exact(4)
-        .map(|c| u32::from_le_bytes(c.try_into().unwrap()) as usize)
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|c| u32::from_le_bytes(*c) as usize)
         .collect();
     let total: u64 = lens.iter().map(|&l| l as u64).sum();
     let names_at = lens_at
@@ -410,8 +412,10 @@ pub fn split_code_names(bytes: &[u8]) -> Result<(&[u8], Vec<String>), String> {
         .and_then(|l| (n - 12).checked_sub(l))
         .ok_or("truncated closure code table")?;
     let lens: Vec<usize> = bytes[lens_start..n - 12]
-        .chunks_exact(4)
-        .map(|c| u32::from_le_bytes(c.try_into().unwrap()) as usize)
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|c| u32::from_le_bytes(*c) as usize)
         .collect();
     let total = lens
         .iter()
@@ -480,7 +484,7 @@ pub fn exported_functions(exe: &std::path::Path) -> Result<(Vec<(u64, String)>, 
     let syms = read_at(sym_off, sym_size)?;
     let names = read_at(u64_at(strs, 24), u64_at(strs, 32) as usize)?;
     let mut out = Vec::new();
-    for e in syms.chunks_exact(24) {
+    for e in syms.as_chunks::<24>().0 {
         let (name, info, shndx, value) = (u32_at(e, 0) as usize, e[4], u16_at(e, 6), u64_at(e, 8));
         if info & 0xf != 2 || shndx == 0 || value == 0 {
             continue;
@@ -594,8 +598,8 @@ impl DepIndex {
             .unwrap_or(0);
         let mut count = vec![0u32; granules + 1];
         for r in ranges.iter().filter(|r| r.0 < r.1) {
-            for g in (r.0 >> Self::SHIFT)..=((r.1 - 1) >> Self::SHIFT) {
-                count[g] += 1;
+            for c in &mut count[(r.0 >> Self::SHIFT)..=((r.1 - 1) >> Self::SHIFT)] {
+                *c += 1;
             }
         }
         let mut first = vec![0u32; granules + 1];
@@ -661,13 +665,13 @@ impl Pointers {
         let a = v as usize;
         if a.wrapping_sub(self.addr) < self.end - self.addr {
             let off = a - self.addr;
-            return if a % 8 == 0 && off >= 8 && off < cur && self.is_start(off) {
+            return if a.is_multiple_of(8) && off >= 8 && off < cur && self.is_start(off) {
                 Ok(Some(off))
             } else {
                 Err(())
             };
         }
-        if a % 8 == 0 && a != 0 && self.deps.contains(a) {
+        if a.is_multiple_of(8) && a != 0 && self.deps.contains(a) {
             Ok(None)
         } else {
             Err(())
@@ -684,7 +688,7 @@ impl Pointers {
             )
         } else if a == 0 {
             format!("null pointer in the object at {cur:#x}")
-        } else if a % 8 != 0 {
+        } else if !a.is_multiple_of(8) {
             format!("misaligned pointer {a:#x} in the object at {cur:#x}")
         } else {
             format!(
@@ -698,8 +702,8 @@ impl Pointers {
     #[inline]
     fn check_words(&self, data: &[u8], from: usize, n: usize, cur: usize) -> Result<(), String> {
         let bytes = &data[from..from + 8 * n];
-        for c in bytes.chunks_exact(8) {
-            let v = u64::from_le_bytes(c.try_into().unwrap());
+        for c in bytes.as_chunks::<8>().0 {
+            let v = u64::from_le_bytes(*c);
             if self.check_fast(v, cur).is_err() {
                 return Err(self.why(v, cur));
             }
@@ -757,10 +761,9 @@ impl CodeSet {
 /// their code words, as `u64`s): each is a closure's code word, pointing at one of `code` (sorted).
 pub fn check_closures(data: &[u8], offsets: &[u8], code: &[u64]) -> Result<(), String> {
     let set = CodeSet::new(code);
-    for c in offsets.chunks_exact(8) {
-        let off = usize::try_from(u64::from_le_bytes(c.try_into().unwrap()))
-            .map_err(|_| "closure offset overflow")?;
-        if off < 16 || off % 8 != 0 || off + 8 > data.len() {
+    for c in offsets.as_chunks::<8>().0 {
+        let off = usize::try_from(u64::from_le_bytes(*c)).map_err(|_| "closure offset overflow")?;
+        if off < 16 || !off.is_multiple_of(8) || off + 8 > data.len() {
             return Err(format!(
                 "closure table entry {off:#x} outside the data section"
             ));
@@ -794,7 +797,7 @@ pub fn validate(
     root: Option<u64>,
 ) -> Result<(), String> {
     let len = data.len();
-    if len < 8 || len % 8 != 0 || addr % 8 != 0 {
+    if len < 8 || !len.is_multiple_of(8) || !addr.is_multiple_of(8) {
         return Err("misaligned or empty data section".into());
     }
     if len / 8 > u32::MAX as usize {
@@ -859,13 +862,10 @@ pub fn validate(
                 .chunks(per)
                 .map(|c| s.spawn(move || check_all(c)))
                 .collect();
-            handles
-                .into_iter()
-                .map(|h| {
-                    h.join()
-                        .unwrap_or_else(|_| Err("validation panicked".into()))
-                })
-                .collect::<Result<(), String>>()
+            handles.into_iter().try_for_each(|h| {
+                h.join()
+                    .unwrap_or_else(|_| Err("validation panicked".into()))
+            })
         })?;
     }
     // the root: any object of the image, or a dependency's

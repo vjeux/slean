@@ -93,7 +93,7 @@ unsafe fn copy_ctor_shell(a: *mut lean_object) -> *mut lean_object {
         let (off, scalar_sz) = ctor_scalars(a);
         let r = lean_alloc_ctor(
             lean_ptr_tag(a) as u32,
-            lean_ctor_num_objs(a) as u32,
+            lean_ctor_num_objs(a),
             scalar_sz as u32,
         );
         if scalar_sz > 0 {
@@ -493,12 +493,12 @@ impl ShareCommonQuick {
                 inc_st(r);
                 return Some(r);
             }
-            if self.check_set {
-                if let Some(r) = self.set.get(&Shared(a)) {
-                    let r = r.0;
-                    inc_st(r);
-                    return Some(r);
-                }
+            if self.check_set
+                && let Some(r) = self.set.get(&Shared(a))
+            {
+                let r = r.0;
+                inc_st(r);
+                return Some(r);
             }
             None
         }
@@ -572,7 +572,7 @@ impl ShareCommonQuick {
                 return r;
             }
             let new_a = copy_ctor_shell(a);
-            for i in 0..lean_ctor_num_objs(a) as u32 {
+            for i in 0..lean_ctor_num_objs(a) {
                 let c = self.visit(lean_ctor_get(a, i));
                 lean_ctor_set(new_a, i, c);
             }

@@ -4,7 +4,6 @@
 use crate::server::server_task::{io_as_task, wait};
 use crate::support;
 use lean_calls::init::system::io as io_calls;
-use lean_calls::init::system::uri as uri_calls;
 use lean_obj::closure::est_out;
 use lean_obj::{LArray, LString, Obj, Shared, Value};
 use lean_types::init::prelude::{Except, ExceptView};

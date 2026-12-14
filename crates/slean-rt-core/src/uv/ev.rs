@@ -441,7 +441,7 @@ impl Loop {
             }
             self.timer_stop(t);
             (*t).cb = Some(cb);
-            (*t).timeout = self.time.checked_add(timeout).unwrap_or(u64::MAX);
+            (*t).timeout = self.time.saturating_add(timeout);
             (*t).repeat = repeat;
             (*t).start_id = self.timer_counter;
             self.timer_counter += 1;
@@ -466,12 +466,12 @@ impl Loop {
     /// `t` is a live timer handle.
     unsafe fn timer_again(&mut self, t: *mut Timer) {
         unsafe {
-            if let Some(cb) = (*t).cb {
-                if (*t).repeat != 0 {
-                    self.timer_stop(t);
-                    let r = (*t).repeat;
-                    self.timer_start(t, cb, r, r);
-                }
+            if let Some(cb) = (*t).cb
+                && (*t).repeat != 0
+            {
+                self.timer_stop(t);
+                let r = (*t).repeat;
+                self.timer_start(t, cb, r, r);
             }
         }
     }

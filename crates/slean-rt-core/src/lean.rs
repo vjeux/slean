@@ -231,7 +231,7 @@ pub unsafe fn lean_internal_add_rc(o: *mut lean_object, add: i32) {
 
 #[inline(always)]
 pub fn lean_align(v: usize, a: usize) -> usize {
-    (v / a) * a + a * ((v % a != 0) as usize)
+    (v / a) * a + a * (!v.is_multiple_of(a) as usize)
 }
 
 #[inline(always)]
