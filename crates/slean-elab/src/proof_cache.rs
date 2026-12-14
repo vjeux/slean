@@ -1,7 +1,8 @@
 //! spec 038 FR6 (DEC-3): a machine-local, content-addressed cache of theorem proof terms, on by
 //! default in batch elaboration (`dir`: `SLEAN_PROOF_CACHE=<dir>` moves it, `SLEAN_PROOF_CACHE=0`
 //! or `--no-proof-cache` turns it off; `SLEAN_PROOF_CACHE_MAX_GB` bounds it, least recently used
-//! entries first; `SLEAN_PROOF_CACHE_LOG=1` writes one line per theorem to standard error,
+//! entries first; a body elaborated in under `SLEAN_PROOF_CACHE_MIN_MS` is not stored;
+//! `SLEAN_PROOF_CACHE_LOG=1` writes one line per theorem to standard error,
 //! `SLEAN_PROOF_CACHE_LOG=<absolute path>` appends it to that file).
 //!
 //! A theorem's body is keyed by its instantiated type closed over the telescope it is elaborated
@@ -1225,6 +1226,27 @@ pub struct Probe {
     body_key: Option<StxKey>,
 }
 
+thread_local! {
+    /// The last kernel pre-check's scratch-environment and check times (microseconds), for the
+    /// log's `hit-cost` line.
+    static PRE_SPLIT: std::cell::Cell<(u128, u128)> = const { std::cell::Cell::new((0, 0)) };
+}
+
+/// The shortest elaboration (in microseconds) an entry is stored for: `SLEAN_PROOF_CACHE_MIN_MS`
+/// milliseconds (a decimal; default 5; 0 stores every body). A hit costs a lookup and the kernel's
+/// check of the term (median 1.5 to 3 ms on cedar and TauCeti): a body elaborated faster than
+/// that was cheaper to elaborate again.
+fn min_elab_us() -> u128 {
+    static MIN: OnceLock<u128> = OnceLock::new();
+    *MIN.get_or_init(|| {
+        std::env::var("SLEAN_PROOF_CACHE_MIN_MS")
+            .ok()
+            .and_then(|v| v.trim().parse::<f64>().ok())
+            .filter(|ms| ms.is_finite() && *ms >= 0.0)
+            .map_or(5_000, |ms| (ms * 1000.0) as u128)
+    })
+}
+
 /// What `store` compares against: the messages and lifted `let rec`s before the elaboration.
 pub struct Marks {
     messages: usize,
@@ -1358,6 +1380,7 @@ impl Probe {
             log("miss", &self.decl, start.elapsed().as_micros());
             return None;
         };
+        let t_lookup = start.elapsed().as_micros();
         let body = &entry.body;
         if body.loose_bvar_range() as usize > self.fvars.len() {
             log("reject-shape", &self.decl, start.elapsed().as_micros());
@@ -1378,11 +1401,14 @@ impl Probe {
         })
         .iter()
         .count();
-        // The reserved names the elaboration realized (equation lemmas): realized as it did.
+        // The reserved names the elaboration realized (equation lemmas): realized as it did. Only
+        // the current branch is asked first (`contains`' default): asking about realizations
+        // (`skipRealize := false`) waits for every earlier branch's, which serialized the hits of
+        // a file; `realizeConst` makes its own existence check, waiting at most for that one.
         for a in &entry.aux {
             if let Aux::Realize(n) = a {
                 let core = m.inner_mut().inner_mut();
-                if !slean_env::environment::contains(core.env(), n.clone(), false) {
+                if !slean_env::environment::contains(core.env(), n.clone(), true) {
                     if log_enabled() {
                         log(
                             &format!("realize({})", name_string(n)),
@@ -1421,14 +1447,10 @@ impl Probe {
                 return None;
             }
         }
-        if precheck() {
-            if let Err(why) = self.kernel_precheck(m, &val, &entry.aux) {
-                log(&why, &self.decl, start.elapsed().as_micros());
-                return None;
-            }
-        }
-        // Every constant the proof names must be there, or be one of the entry's auxiliary
-        // theorems (else: elaborate), checked before anything is added.
+        // Every constant the proof names must be on this branch (a reserved name brought into
+        // scope as name resolution does, through its action), or be one of the entry's auxiliary
+        // theorems (else: elaborate); checked before the kernel's check, which then finds them
+        // without waiting, and before anything is added.
         {
             let own: std::collections::HashSet<String> = entry
                 .aux
@@ -1438,7 +1460,7 @@ impl Probe {
                     _ => None,
                 })
                 .collect();
-            let missing = missing_constants(&val, &m.inner_mut().inner_mut().env(), &own);
+            let missing = missing_constants(m.inner_mut().inner_mut(), &val, &own);
             if !missing.is_empty() {
                 log(
                     &format!("miss-aux({})", missing.join(",")),
@@ -1448,6 +1470,14 @@ impl Probe {
                 return None;
             }
         }
+        let t_before_pre = start.elapsed().as_micros();
+        if precheck() {
+            if let Err(why) = self.kernel_precheck(m, &val, &entry.aux) {
+                log(&why, &self.decl, start.elapsed().as_micros());
+                return None;
+            }
+        }
+        let t_after_pre = start.elapsed().as_micros();
         // The auxiliary theorems, added (and kernel-checked) as `mkAuxTheorem` adds them, with
         // what their elaboration recorded about them (`mkAuxLemma`'s tags and cache entry).
         for a in &entry.aux {
@@ -1519,6 +1549,21 @@ impl Probe {
             return None;
         }
         log("hit", &self.decl, start.elapsed().as_micros());
+        if log_enabled() {
+            // Where the hit's time went (microseconds): the entry's lookup, the replays and checks
+            // before the kernel's, the kernel's scratch environment and check, what was added after.
+            let (scratch, kernel) = PRE_SPLIT.with(|c| c.take());
+            let total = start.elapsed().as_micros();
+            log(
+                &format!(
+                    "hit-cost(lookup={t_lookup},replays={},scratch={scratch},kernel={kernel},adds={})",
+                    t_before_pre - t_lookup,
+                    total.saturating_sub(t_after_pre),
+                ),
+                &self.decl,
+                total,
+            );
+        }
         Some((val, children))
     }
 
@@ -1548,18 +1593,43 @@ impl Probe {
             m.inner_mut().instantiate_mvars(closed_val)
         };
         let aux_name = Name::str(self.decl.clone(), LString::new("_sleanProofCache"));
+        // The universe parameters it declares: the header's, then any other the type or the proof
+        // names. A section variable's auto-bound universe (`variable {cmp : α → α → Ordering}`:
+        // `u_1`) is not among the header's names; the theorem gets it when added
+        // (`sortDeclLevelParams` over the parameters its type and value use).
+        let lparams = {
+            use lean_types::init::prelude::InhabitedApi as _;
+            use lean_types::lean::util::collect_level_params::StateApi as _;
+            let empty =
+                slean_data::lean_globals::lean::util::collect_level_params::INST_INHABITED_STATE
+                    .get()
+                    .default()
+                    .clone();
+            let used = slean_data::util::collect_level_params::collect_level_params(
+                slean_data::util::collect_level_params::collect_level_params(
+                    empty,
+                    self.closed_ty.clone(),
+                ),
+                closed_val.clone(),
+            );
+            let mut all: Vec<Name> = self.lparams.iter().cloned().collect();
+            for p in used.params().iter() {
+                if !all.contains(p) {
+                    all.push(p.clone());
+                }
+            }
+            List::from_vec(all)
+        };
         let decl = Declaration::thm_decl(TheoremVal::mk(
-            ConstantVal::mk(
-                aux_name.clone(),
-                self.lparams.clone(),
-                self.closed_ty.clone(),
-            ),
+            ConstantVal::mk(aux_name.clone(), lparams, self.closed_ty.clone()),
             closed_val.clone(),
             List::from_vec(vec![aux_name]),
         ));
         let core = m.inner_mut().inner_mut();
         let env = core.env();
+        let t0 = Instant::now();
         let kenv = scratch_kernel_env(&env, &[&self.closed_ty, &closed_val], aux)?;
+        let t_scratch = t0.elapsed().as_micros();
         let opts = core.options();
         let max_hb = slean_data::data::options::get_nat(
             opts,
@@ -1577,7 +1647,10 @@ impl Probe {
         .map_or(usize::MAX, |n| n as usize);
         let tk = core.ctx().to_cold().cancel_tk_q().clone();
         let add_decl = lean_calls::lean::environment::environment_add_decl_core_; // lean-calls: the kernel's entry (`lean_add_decl`), which SLEAN_KERNEL routes
+        let t1 = Instant::now();
         let r = add_decl(kenv, max_hb, max_rec, &decl, &tk);
+        let t_kernel = t1.elapsed().as_micros();
+        PRE_SPLIT.with(|c| c.set((t_scratch, t_kernel)));
         match r.view() {
             ExceptView::Ok { .. } => Ok(()),
             ExceptView::Error { a0 } => Err(format!("reject-kernel({})", exception_summary(a0))),
@@ -1598,6 +1671,11 @@ impl Probe {
     pub fn store(&self, m: &mut TermM<'_>, val: &Expr, marks: Marks, realized: &[Name]) {
         use lean_types::expr_data::ExprDataApi as _;
         let us = marks.start.elapsed().as_micros();
+        // A body elaborated faster than a hit would serve it is not worth an entry.
+        if us < min_elab_us() {
+            log("skip-cheap", &self.decl, us);
+            return;
+        }
         if message_count(m) != marks.messages {
             log("skip-messages", &self.decl, us);
             return;
@@ -1614,6 +1692,21 @@ impl Probe {
         if body.has_fvar() {
             log("skip-fvar", &self.decl, us);
             return;
+        }
+        // A proof naming a deprecated constant: a hit would be refused (`hit`'s deprecation
+        // check), so its entry would be elaborated and written again by every build.
+        {
+            use slean_core::rt::CoreOps as _;
+            let env = m.inner_mut().inner_mut().env();
+            let mut names = Vec::new();
+            let mut seen = std::collections::HashSet::new();
+            constants_of(val, &mut names, &mut seen);
+            if names.iter().any(|n| {
+                lean_calls::lean::linter::deprecated::is_deprecated(env.clone(), n.clone()) // lean-calls: `Linter.isDeprecated`'s port (slean-linter) depends on slean-elab
+            }) {
+                log("skip-deprecated", &self.decl, us);
+                return;
+            }
         }
         let env_after = {
             use slean_core::rt::CoreOps as _;
@@ -1762,27 +1855,40 @@ fn changed_extensions(
     out
 }
 
-/// The constants `e` names that `env` does not hold (realized reserved names count as held), but
-/// for those in `own`; at most five.
+/// The constants `e` names that the current branch does not hold, but for those in `own`; at
+/// most five. A reserved name not on the branch is brought into scope by its action first
+/// (`realizeConst`'s own check: it waits at most for that one realization).
 fn missing_constants(
+    core: &mut lean_types::monad::CoreM<'_>,
     e: &Expr,
-    env: &lean_types::lean::environment::LeanEnvironment,
     own: &std::collections::HashSet<String>,
 ) -> Vec<String> {
+    use slean_core::rt::CoreOps as _;
     let mut names = Vec::new();
     let mut seen = std::collections::HashSet::new();
     constants_of(e, &mut names, &mut seen);
-    names
-        .into_iter()
-        .filter(|n| {
-            !slean_env::environment::contains(env.clone(), n.clone(), true)
-                && !(slean_env::resolve_name::is_reserved_name(env.clone(), n.clone())
-                    && slean_env::environment::contains(env.clone(), n.clone(), false))
-        })
-        .map(|n| name_string(&n))
-        .filter(|n| !own.contains(n))
-        .take(5)
-        .collect()
+    let mut missing = Vec::new();
+    for n in names {
+        if slean_env::environment::contains(core.env(), n.clone(), true) {
+            continue;
+        }
+        let s = name_string(&n);
+        if own.contains(&s) {
+            continue;
+        }
+        if slean_env::resolve_name::is_reserved_name(core.env(), n.clone())
+            && slean_meta::reserved_name_action::execute_reserved_name_action(core, n.clone())
+                .is_ok()
+            && slean_env::environment::contains(core.env(), n.clone(), true)
+        {
+            continue;
+        }
+        missing.push(s);
+        if missing.len() == 5 {
+            break;
+        }
+    }
+    missing
 }
 
 /// A kernel exception's kind, and the constant of an unknown-constant error (for the log).

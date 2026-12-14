@@ -3,9 +3,10 @@ spec 038 FR6, DEC-3: the proof-term cache is on by default in batch elaboration,
 `$XDG_CACHE_HOME/slean/proofs`; `SLEAN_PROOF_CACHE=0` (`off`, `false`) and `--no-proof-cache` turn
 it off; `SLEAN_PROOF_CACHE=<dir>` moves it; an unwritable directory turns it off without failing;
 `SLEAN_PROOF_CACHE_LOG=<absolute path>` appends each theorem's outcome to that file (a cached run
-logs a hit for each of the four theorems); `SLEAN_PROOF_CACHE_MAX_GB` bounds the directory. Every
-run prints what the run with the cache off prints. A slean-only selftest (`lean --run`): child
-`lean` processes elaborate a small file under each setting, each with its own cache home.
+logs a hit for each of the four theorems); `SLEAN_PROOF_CACHE_MAX_GB` bounds the directory; a body
+elaborated in less than `SLEAN_PROOF_CACHE_MIN_MS` is not stored (the other runs set it to 0).
+Every run prints what the run with the cache off prints. A slean-only selftest (`lean --run`):
+child `lean` processes elaborate a small file under each setting, each with its own cache home.
 -/
 
 def child : String := "\n".intercalate [
@@ -13,6 +14,21 @@ def child : String := "\n".intercalate [
   "theorem a2 (p q : Prop) (hp : p) (hq : q) : p ∧ q := ⟨hp, hq⟩",
   "theorem a3 (xs : List Nat) : (xs ++ []).length = xs.length := by simp",
   "theorem a4 (n : Nat) (h : n > 0) : n ≠ 0 := by omega"
+] ++ "\n"
+
+/-- Two theorems the cache must get right: one under a section variable whose universe is
+auto-bound (`u_1`: not among the header's universe names; the theorem gets it when added), which
+a cached run serves, and one naming a deprecated lemma without a warning (`linter.deprecated`
+off), which is not stored: its hit would be refused, and every build would elaborate and write it
+again. -/
+def child2 : String := "\n".intercalate [
+  "section",
+  "variable {cmp : α → α → Ordering}",
+  "theorem autoUniv (x y : α) (h : cmp x y = .lt) : cmp x y ≠ .gt := by simp [h]",
+  "end",
+  "@[deprecated \"use trivial\" (since := \"2026-12-14\")] theorem oldLemma : True := trivial",
+  "set_option linter.deprecated false in",
+  "theorem usesOld : True := oldLemma"
 ] ++ "\n"
 
 /-- What a child `lean` prints (and its exit code) for `file`, with `args` before the file and
@@ -65,7 +81,7 @@ def main : IO Unit := do
   let proofs (n : String) : System.FilePath := home n / "slean" / "proofs"
   let env (h : String) (v : Option String) : Array (String × Option String) :=
     #[("XDG_CACHE_HOME", some (home h).toString), ("SLEAN_PROOF_CACHE", v),
-      ("SLEAN_PROOF_CACHE_LOG", none)]
+      ("SLEAN_PROOF_CACHE_LOG", none), ("SLEAN_PROOF_CACHE_MIN_MS", some "0")]
   -- Off: the reference output; nothing written.
   let off ← run file #[] (env "off" (some "0"))
   check "SLEAN_PROOF_CACHE=0 wrote entries" ((← entries (proofs "off")) == 0)
@@ -83,7 +99,8 @@ def main : IO Unit := do
   -- the run prints unchanged.
   let logFile := tmp / "proof-cache.log"
   let logged ← run file #[] #[("XDG_CACHE_HOME", some (home "default").toString),
-    ("SLEAN_PROOF_CACHE", none), ("SLEAN_PROOF_CACHE_LOG", some logFile.toString)]
+    ("SLEAN_PROOF_CACHE", none), ("SLEAN_PROOF_CACHE_LOG", some logFile.toString),
+    ("SLEAN_PROOF_CACHE_MIN_MS", some "0")]
   check "the logged cached run prints differently" (logged == off)
   let hits := ((← IO.FS.readFile logFile).splitOn "proof-cache hit ").length - 1
   check s!"the log file records {hits} hits, not 4" (hits == 4)
@@ -94,11 +111,36 @@ def main : IO Unit := do
   let bound := full / 2
   let bounded ← run file #[] #[("XDG_CACHE_HOME", some (home "bounded").toString),
     ("SLEAN_PROOF_CACHE", none), ("SLEAN_PROOF_CACHE_LOG", none),
-    ("SLEAN_PROOF_CACHE_MAX_GB", some (gibString bound))]
+    ("SLEAN_PROOF_CACHE_MIN_MS", some "0"), ("SLEAN_PROOF_CACHE_MAX_GB", some (gibString bound))]
   check "the bounded run prints differently" (bounded == off)
   let kept ← entryBytes (proofs "bounded")
   check s!"the bounded directory holds {kept} bytes, over its bound {bound} of {full}"
     (kept ≤ bound + bound / 10 && kept < full)
+  -- `SLEAN_PROOF_CACHE_MIN_MS`: a body elaborated in less than that is not stored (logged
+  -- `skip-cheap`). The other runs set it to 0: these four theorems elaborate in a few
+  -- milliseconds, under the default.
+  let cheapLog := tmp / "cheap.log"
+  let cheap ← run file #[] #[("XDG_CACHE_HOME", some (home "cheap").toString),
+    ("SLEAN_PROOF_CACHE", none), ("SLEAN_PROOF_CACHE_LOG", some cheapLog.toString),
+    ("SLEAN_PROOF_CACHE_MIN_MS", some "100000")]
+  check "the run with a high threshold prints differently" (cheap == off)
+  check "a high threshold wrote entries" ((← entries (proofs "cheap")) == 0)
+  let skips := ((← IO.FS.readFile cheapLog).splitOn "proof-cache skip-cheap ").length - 1
+  check s!"the log file records {skips} cheap skips, not 4" (skips == 4)
+  -- A section variable's auto-bound universe, and a proof naming a deprecated lemma (`child2`).
+  let file2 := tmp / "child2.lean"
+  IO.FS.writeFile file2 child2
+  let log2 := tmp / "child2.log"
+  let env2 := #[("XDG_CACHE_HOME", some (home "child2").toString), ("SLEAN_PROOF_CACHE", none),
+    ("SLEAN_PROOF_CACHE_LOG", some log2.toString), ("SLEAN_PROOF_CACHE_MIN_MS", some "0")]
+  let off2 ← run file2 #[] (env "off2" (some "0"))
+  let stored2 ← run file2 #[] env2
+  let served2 ← run file2 #[] env2
+  check "child2 prints differently" (stored2 == off2 && served2 == off2)
+  let lines2 := (← IO.FS.readFile log2).splitOn "\n"
+  let logged (event decl : String) := lines2.any (·.startsWith s!"proof-cache {event} {decl} ")
+  check "autoUniv was not served" (logged "hit" "autoUniv")
+  check "usesOld was stored" (logged "skip-deprecated" "usesOld" && !logged "stored" "usesOld")
   -- `--no-proof-cache`.
   let flag ← run file #["--no-proof-cache"] (env "flag" none)
   check "--no-proof-cache prints differently" (flag == off)
