@@ -470,8 +470,13 @@ pub unsafe fn lean_to_external(o: *mut lean_object) -> *mut lean_external_object
 pub unsafe fn lean_is_exclusive(o: *mut lean_object) -> bool {
     unsafe { lean_internal_get_rc(o) == 1 }
 }
+/// `isExclusiveUnsafe`: from v4.37 a scalar (a small `Nat`, a constructor without fields, `()`) is
+/// exclusive (lean.h, #15677), where v4.36 read the reference count of what is no object.
 #[inline(always)]
 pub unsafe fn lean_is_exclusive_obj(o: *mut lean_object) -> u8 {
+    if slean_version::LEAN_MINOR >= 37 && lean_is_scalar(o) {
+        return 1;
+    }
     unsafe { lean_is_exclusive(o) as u8 }
 }
 #[inline(always)]
