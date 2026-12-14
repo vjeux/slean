@@ -235,17 +235,16 @@ fn write_raw(p: Placer<'_>, id: u64, raw: RawExpr) {
     unsafe { p.store.bulk_write_expr(id as u32, raw) };
 }
 
-/// [`place`] of an application (the lines [`fast::app_line`] reads).
+/// [`place`] of an application (the lines [`fast::app_line`] reads): false, writing nothing,
+/// if an id is out of the fast path's range (the chunk then falls back).
 #[inline(always)]
-fn place_app(p: Placer<'_>, id: u64, f: u64, a: u64, chunk: &mut Chunk) {
+fn place_app(p: Placer<'_>, id: u64, f: u64, a: u64) -> bool {
     let small = |v: u64| u32::try_from(v).ok().filter(|&x| x < slean_term::LOCAL_BIT);
     let (Some(fx), Some(ax)) = (small(f), small(a)) else {
-        chunk.fallback = true;
-        return;
+        return false;
     };
     if id >= p.id_bound {
-        chunk.fallback = true;
-        return;
+        return false;
     }
     write_raw(
         p,
@@ -259,9 +258,7 @@ fn place_app(p: Placer<'_>, id: u64, f: u64, a: u64, chunk: &mut Chunk) {
             d: 0,
         },
     );
-    chunk.n_exprs += 1;
-    chunk.expr_min = chunk.expr_min.min(id);
-    chunk.expr_end = chunk.expr_end.max(id + 1);
+    true
 }
 
 /// Writes an expression record at its export id, with export ids for names and levels
@@ -417,14 +414,32 @@ fn parse_chunk(
     let end_rel = (end - read_start) as usize;
     chunk.recs.reserve((end - start) as usize / 48);
     while pos < end_rel && (read_start + pos as u64) < size {
-        // Applications first (nine lines in ten), straight into the store.
-        if let Some(p) = placer
-            && let Some((id, f, a, nl)) = fast::app_line(&rb.bytes()[pos..])
-        {
-            chunk.lines += 1;
-            place_app(p, id, f, a, &mut chunk);
-            pos += nl + 1;
-            continue;
+        // Applications first (nine lines in ten), straight into the store: a run of them at a
+        // time, the chunk's counts kept in locals until the run ends.
+        if let Some(p) = placer {
+            let bytes = rb.bytes();
+            let limit = end_rel.min(size.saturating_sub(read_start) as usize);
+            let (mut lines, mut n, mut lo, mut hi) = (0u64, 0u64, u64::MAX, 0u64);
+            while pos < limit
+                && let Some((id, f, a, nl)) = fast::app_line(&bytes[pos..])
+            {
+                lines += 1;
+                if place_app(p, id, f, a) {
+                    n += 1;
+                    lo = lo.min(id);
+                    hi = hi.max(id + 1);
+                } else {
+                    chunk.fallback = true;
+                }
+                pos += nl + 1;
+            }
+            if lines > 0 {
+                chunk.lines += lines;
+                chunk.n_exprs += n;
+                chunk.expr_min = chunk.expr_min.min(lo);
+                chunk.expr_end = chunk.expr_end.max(hi);
+                continue;
+            }
         }
         // The common records parse straight from the buffer, finding their newline as
         // they end; any other line is found with a scan and parsed in full.

@@ -164,6 +164,11 @@ pub fn fast_line(line: &[u8], ar: &mut Arenas) -> Option<FastRec> {
 /// and the record in between.
 #[inline(always)]
 pub fn app_line(buf: &[u8]) -> Option<(u64, u64, u64, usize)> {
+    // With a fixed window of bytes in hand, positions are checked against a constant and the
+    // ids are read a word at a time.
+    if let Some(w) = buf.first_chunk::<APP_WIN>() {
+        return app_window(w);
+    }
     let mut c = C {
         s: buf,
         i: 0,
@@ -499,5 +504,155 @@ mod tests {
                 None => assert!(!fast, "the fast path should accept {line}"),
             }
         }
+    }
+}
+
+/// Bytes [`app_line`] reads at once when the buffer has them: a line of three ids of up to 16
+/// digits each, with its newline, fits.
+const APP_WIN: usize = 96;
+
+/// Powers of ten up to an eight-digit word.
+const POW10: [u64; 9] = [
+    1,
+    10,
+    100,
+    1_000,
+    10_000,
+    100_000,
+    1_000_000,
+    10_000_000,
+    100_000_000,
+];
+
+/// [`app_line`] on a window of [`APP_WIN`] bytes.
+#[inline(always)]
+fn app_window(w: &[u8; APP_WIN]) -> Option<(u64, u64, u64, usize)> {
+    if w[..14] != *b"{\"app\":{\"arg\":" {
+        return None;
+    }
+    let mut i = 14;
+    let a = window_num(w, &mut i)?;
+    if w[i..i + 6] != *b",\"fn\":" {
+        return None;
+    }
+    i += 6;
+    let f = window_num(w, &mut i)?;
+    if w[i..i + 7] != *b"},\"ie\":" {
+        return None;
+    }
+    i += 7;
+    let id = window_num(w, &mut i)?;
+    if w[i] != b'}' || w[i + 1] != b'\n' {
+        return None;
+    }
+    Some((id, f, a, i + 1))
+}
+
+/// The eight bytes of `w` from `i`, the first in the low byte.
+#[inline(always)]
+fn word(w: &[u8; APP_WIN], i: usize) -> u64 {
+    u64::from_le_bytes(w[i..i + 8].try_into().expect("8 bytes"))
+}
+
+/// How many bytes of `x` (bytes minus `'0'`, the first in the low byte) are digits before the
+/// first that is not, at most 8 (a carry out of a non-digit byte only reaches later bytes).
+#[inline(always)]
+fn digit_count(x: u64) -> usize {
+    let t = (x.wrapping_add(0x7676_7676_7676_7676) | x) & 0x8080_8080_8080_8080;
+    (t.trailing_zeros() / 8) as usize
+}
+
+/// The number written by the digits in the high bytes of `v` (the first digit lowest), up to
+/// eight, combined pairwise with three multiplications.
+#[inline(always)]
+fn fold_digits(mut v: u64) -> u64 {
+    v = (v.wrapping_mul(10).wrapping_add(v >> 8)) & 0x00ff_00ff_00ff_00ff;
+    v = (v.wrapping_mul(100).wrapping_add(v >> 16)) & 0x0000_ffff_0000_ffff;
+    (v.wrapping_mul(10000).wrapping_add(v >> 32)) & 0x0000_0000_ffff_ffff
+}
+
+/// A JSON number of 1 to 16 digits without a leading zero at `w[*i..]` (`None` for anything
+/// else, longer numbers included: [`fast_record`] reads those), a word at a time.
+#[inline(always)]
+fn window_num(w: &[u8; APP_WIN], i: &mut usize) -> Option<u64> {
+    const ZEROS: u64 = 0x3030_3030_3030_3030;
+    let x = word(w, *i) ^ ZEROS;
+    let n = digit_count(x);
+    if n < 8 {
+        if n == 0 || (n > 1 && x & 0xff == 0) {
+            return None;
+        }
+        *i += n;
+        return Some(fold_digits(x << (8 * (8 - n))));
+    }
+    if x & 0xff == 0 {
+        return None;
+    }
+    let y = word(w, *i + 8) ^ ZEROS;
+    let m = digit_count(y);
+    if m == 8 && w[*i + 16].is_ascii_digit() {
+        return None;
+    }
+    *i += 8 + m;
+    let hi = fold_digits(x);
+    Some(if m == 0 {
+        hi
+    } else {
+        hi * POW10[m] + fold_digits(y << (8 * (8 - m)))
+    })
+}
+
+#[cfg(test)]
+mod window_tests {
+    use super::*;
+
+    fn padded(line: &str) -> Vec<u8> {
+        let mut b = line.as_bytes().to_vec();
+        b.push(b'\n');
+        b.resize(b.len() + APP_WIN, b' ');
+        b
+    }
+
+    /// spec 014 FR11: an application line read in a window of bytes gives the ids the reader
+    /// gives without one (ids of 1 to 16 digits, each digit count on each side of a word), and
+    /// gives nothing for a leading zero or an id past 16 digits, which the general fast path
+    /// then reads.
+    #[test]
+    fn app_lines_read_in_a_window_agree() {
+        let ids = [
+            0u64,
+            7,
+            10,
+            9_999_999,
+            12_345_678,
+            99_999_999,
+            100_000_000,
+            123_456_789_012,
+            9_999_999_999_999_999,
+        ];
+        for &a in &ids {
+            for &f in &ids {
+                for &e in &ids {
+                    let line = format!("{{\"app\":{{\"arg\":{a},\"fn\":{f}}},\"ie\":{e}}}");
+                    let want = Some((e, f, a, line.len()));
+                    assert_eq!(app_line(&padded(&line)), want, "{line}");
+                    let mut short = line.clone().into_bytes();
+                    short.push(b'\n');
+                    assert_eq!(app_line(&short), want, "{line} (no window)");
+                }
+            }
+        }
+        for bad in [
+            "{\"app\":{\"arg\":01,\"fn\":2},\"ie\":3}",
+            "{\"app\":{\"arg\":1,\"fn\":012345678},\"ie\":3}",
+            "{\"app\":{\"arg\":1,\"fn\":2},\"ie\":3 }",
+            "{\"app\":{\"arg\":1,\"fn\":2},\"ie\":}",
+        ] {
+            assert_eq!(app_line(&padded(bad)), None, "{bad}");
+        }
+        let long = "{\"app\":{\"arg\":1,\"fn\":2},\"ie\":12345678901234567}";
+        assert_eq!(app_line(&padded(long)), None);
+        let mut ar = Arenas::default();
+        assert!(fast_record(&padded(long), &mut ar).is_some());
     }
 }
