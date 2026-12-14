@@ -32,7 +32,12 @@ name! {
 }
 
 /// `isInterpreted e`: `True`, `False` or a literal value.
+#[allow(unreachable_code)]
 pub fn is_interpreted(m: &mut MetaM<'_>, e: Expr) -> Res<bool> {
+    // spec 036 FR4: v4.37 changed this function (port-drift); its compiled original runs there.
+    slean_version::if_ge_4_37! {
+        return crate::v437::is_interpreted(m, e);
+    }
     if expr_is_true(&e) || expr_is_false(&e) {
         return Ok(true);
     }

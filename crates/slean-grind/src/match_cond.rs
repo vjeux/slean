@@ -515,7 +515,12 @@ fn prove_false_go(g: &mut GoalM<'_>, e: &Expr) -> Res<Expr> {
 
 /// `tryToProveFalse e`: closes the goal when the true condition `e` cannot hold (each of its
 /// equations is matched by the E-graph).
+#[allow(unreachable_code)]
 pub fn try_to_prove_false(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
+    // spec 036 FR4: v4.37 changed this function (port-drift); its compiled original runs there.
+    slean_version::if_ge_4_37! {
+        return crate::v437::try_to_prove_false(g, e);
+    }
     let e2 = e.clone();
     trace_goal(g, CLS_FALSE.get(), |_| Ok(m!(e2.clone())))?;
     let Some(body) = match_cond_body(g, &e) else {

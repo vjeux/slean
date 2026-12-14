@@ -457,7 +457,12 @@ fn add_eq_go(
 /// `addEqStep lhs rhs proof isHEq` (private): the classes of `lhs` and `rhs` merged (the smaller
 /// into the larger, interpreted values and constructors kept as roots), with the conflicts it
 /// reveals (`True = False`, distinct values, constructors).
+#[allow(unreachable_code)]
 pub fn add_eq_step(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr, is_heq: bool) -> Res<()> {
+    // spec 036 FR4: v4.37 changed this function (port-drift); its compiled original runs there.
+    slean_version::if_ge_4_37! {
+        return crate::v437::add_eq_step(g, lhs, rhs, proof, is_heq);
+    }
     let lhs_node = get_enode(g, &lhs)?;
     let rhs_node = get_enode(g, &rhs)?;
     if lhs_node.root().ptr_eq(rhs_node.root()) {
@@ -588,7 +593,12 @@ fn pop_new_fact(g: &mut GoalM<'_>) -> Option<lean_types::lean::meta::tactic::gri
 
 /// `processToDoImpl` (`lean_grind_process_to_do`): the queue drained until empty or
 /// inconsistent.
+#[allow(unreachable_code)]
 pub fn process_to_do(g: &mut GoalM<'_>) -> Res<()> {
+    // spec 036 FR4: v4.37 changed this function (port-drift); its compiled original runs there.
+    slean_version::if_ge_4_37! {
+        return crate::v437::process_to_do(g);
+    }
     loop {
         if is_inconsistent(g)? {
             reset_to_process(g);
@@ -922,7 +932,12 @@ pub fn add_congr_table_port(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `isMorallyIff e` (Internalize.lean): an equality of propositions.
+#[allow(unreachable_code)]
 pub fn is_morally_iff(e: &Expr) -> bool {
+    // spec 036 FR4: v4.37 changed this function (port-drift); its compiled original runs there.
+    slean_version::if_ge_4_37! {
+        return crate::v437::is_morally_iff(e);
+    }
     let (h, a) = spine(e);
     match app_of(&h, &a, EQ.get(), 3) {
         Some([alpha, _, _]) => matches!(alpha.view(), ExprView::Sort { u } if *u == Level::zero()),

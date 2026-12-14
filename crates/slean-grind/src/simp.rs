@@ -249,7 +249,12 @@ fn empty_sym_simp_state() -> lean_types::lean::meta::sym::simp::simp_m::State {
 /// `{}` of `Sym.DSimp.State`.
 fn empty_sym_d_simp_state() -> lean_types::lean::meta::sym::d_simp::d_simp_m::State {
     use lean_types::lean::meta::sym::d_simp::d_simp_m::{State, StateApi};
-    State::mk(lean_obj::Nat::small(0), empty_sym_cache())
+    // v4.37 added `transientCache` (spec 036 FR4).
+    slean_version::if_else_ge_4_37!({
+        State::mk(lean_obj::Nat::small(0), empty_sym_cache(), empty_sym_cache())
+    } else {
+        State::mk(lean_obj::Nat::small(0), empty_sym_cache())
+    })
 }
 
 /// `symNorm e methods dmethods s ds` (`SymM`): `Sym.simp` (default configuration) then
@@ -389,6 +394,7 @@ pub fn sym_d_simp_core(m: &mut GrindM<'_>, e: Expr) -> Res<Expr> {
     })
 }
 
+slean_version::if_lt_4_37! {
 /// `normSym e` (`NormSym.lean`): `e` through [`sym_norm`] with the normalizer's `Sym` theorem set
 /// (derived from the legacy one on demand) and methods, from empty simplifier states.
 pub fn norm_sym(m: &mut GrindM<'_>, e: Expr) -> Res<SimpResult> {
@@ -405,5 +411,6 @@ pub fn norm_sym(m: &mut GrindM<'_>, e: Expr) -> Res<SimpResult> {
         empty_sym_d_simp_state(),
     )?;
     Ok(r)
+}
 }
 }

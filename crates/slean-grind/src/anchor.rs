@@ -67,7 +67,12 @@ fn meta_of<'b, 'a>(g: &'b mut GrindM<'a>) -> &'b mut MetaM<'a> {
 }
 
 /// `getAnchor e`: `e`'s anchor, cached in the grind state.
+#[allow(unreachable_code)]
 pub fn get_anchor(g: &mut GrindM<'_>, e: Expr) -> Res<u64> {
+    // spec 036 FR4: v4.37 changed this function (port-drift); its compiled original runs there.
+    slean_version::if_ge_4_37! {
+        return crate::v437::get_anchor(g, e);
+    }
     let key = ExprPtr::mk(e.clone());
     let cached = g
         .inner_mut()

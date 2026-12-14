@@ -168,11 +168,16 @@ fn mark_go(
 }
 
 /// `SolverExtension.markTerm ext e`.
+#[allow(unreachable_code)]
 pub fn solver_extension_mark_term(
     g: &mut GoalM<'_>,
     ext: &SolverExtension<lean_obj::Obj>,
     e: Expr,
 ) -> Res<()> {
+    // spec 036 FR4: v4.37 changed this function (port-drift); its compiled original runs there.
+    slean_version::if_ge_4_37! {
+        return crate::v437::solver_extension_mark_term(g, ext.clone(), e);
+    }
     let root = get_root_enode(g, &e)?;
     let id = ext.id().clone();
     let new_terms = mark_go(g, &root, &id, &e, root.s_terms())?;

@@ -86,17 +86,37 @@ pub fn mk_params(
     let norm_procs = crate::simp_util::get_simprocs(m)?;
     let sym_prios = crate::e_match_theorem::get_global_symbol_priorities(m.inner_mut())?;
     let empty = || PersistentArray::<Obj>::empty().into_obj();
-    Ok(Params::mk(
-        config.clone(),
-        extensions,
-        empty(),
-        empty(),
-        empty(),
-        sym_prios,
-        norm,
-        norm_procs,
-        lean_types::Option::none(),
-    ))
+    // v4.37 added `identity := `grind` and `interactive := false` (spec 036 FR4).
+    Ok(slean_version::if_else_ge_4_37!({
+        Params::mk(
+            config.clone(),
+            {
+                use lean_types::init::prelude::{Name, NameApi as _};
+                Name::str(Name::anonymous(), lean_obj::LString::new("grind"))
+            },
+            extensions,
+            empty(),
+            empty(),
+            empty(),
+            sym_prios,
+            norm,
+            norm_procs,
+            lean_types::Option::none(),
+            false,
+        )
+    } else {
+        Params::mk(
+            config.clone(),
+            extensions,
+            empty(),
+            empty(),
+            empty(),
+            sym_prios,
+            norm,
+            norm_procs,
+            lean_types::Option::none(),
+        )
+    }))
 }
 
 /// `mkDefaultParams config`.

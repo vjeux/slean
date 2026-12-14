@@ -887,6 +887,7 @@ pub fn mk_grind_attr_lam_3(
 /// `mkGrindAttr attrName minIndexable showInfo ext ref` (private): the builtin attribute
 /// `attrName` (`?`, `!` or `!?` appended for `showInfo` and `minIndexable`), its description
 /// built as Lean's string interpolation builds it, applied after compilation.
+#[allow(unreachable_code)]
 pub fn mk_grind_attr(
     attr_name: Name,
     min_indexable: bool,
@@ -894,6 +895,10 @@ pub fn mk_grind_attr(
     ext: lean_obj::Obj,
     r#ref: Name,
 ) -> Result<(), lean_types::init::system::io_error::Error> {
+    // spec 036 FR4: v4.37 changed this function (port-drift); its compiled original runs there.
+    slean_version::if_ge_4_37! {
+        return crate::v437::mk_grind_attr(attr_name, min_indexable, show_info, ext, r#ref);
+    }
     use lean_types::lean::attributes::{
         AttributeApplicationTime, AttributeImpl, AttributeImplApi as _, AttributeImplCore,
         AttributeImplCoreApi as _,

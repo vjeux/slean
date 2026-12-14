@@ -118,7 +118,12 @@ fn get_inv_for_q(g: &mut GoalM<'_>, f: &Expr, a: &Expr) -> Res<Option<(Expr, Exp
 }
 
 /// `mkInjEq e`: for `e = f a` with `f` injective, `leftInv f (f a) = a`.
+#[allow(unreachable_code)]
 pub fn mk_inj_eq(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
+    // spec 036 FR4: v4.37 changed this function (port-drift); its compiled original runs there.
+    slean_version::if_ge_4_37! {
+        return crate::v437::mk_inj_eq(g, e);
+    }
     let ExprView::App { r#fn: f, arg: a } = e.view() else {
         return Ok(());
     };

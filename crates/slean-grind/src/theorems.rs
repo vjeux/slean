@@ -105,7 +105,12 @@ fn modify_field(s: Theorems<Obj>, i: usize, f: impl FnOnce(Obj) -> Obj) -> Theor
 }
 
 /// `Theorems.insert s thm`: `thm` under its first symbol, with that symbol dropped from it.
+#[allow(unreachable_code)]
 pub fn insert(inst: TheoremLike<Obj>, s: Theorems<Obj>, thm: Obj) -> Theorems<Obj> {
+    // spec 036 FR4: v4.37 changed this function (port-drift); its compiled original runs there.
+    slean_version::if_ge_4_37! {
+        return crate::v437::theorems_insert(inst, s, thm);
+    }
     let syms =
         List::<HeadIndex>::from_obj(Closure::cast_ref(inst.get_symbols()).apply1(thm.clone()));
     let (decl_name, rest) = match syms.view() {

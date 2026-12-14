@@ -162,6 +162,7 @@ pub fn check_unused_activations(
     Ok(())
 }
 
+slean_version::if_lt_4_37! {
 /// `withGTransparency x` in `GrindM`: `x` at reducible transparency under `Config.reducible`,
 /// else at default transparency.
 fn with_g_transparency<R>(m: &mut GrindM<'_>, x: impl FnOnce(&mut GrindM<'_>) -> Res<R>) -> Res<R> {
@@ -174,7 +175,9 @@ fn with_g_transparency<R>(m: &mut GrindM<'_>, x: impl FnOnce(&mut GrindM<'_>) ->
     let mut m2 = m.map_inner(|gctx| gctx.map_inner(|sym| sym.map_inner(|meta| meta.rebind(&ctx))));
     x(&mut m2)
 }
+}
 
+slean_version::if_lt_4_37! {
 /// `GrindM.runAtGoal`'s action: `withGTransparency do let goal ← initCore mvarId; let goal ←
 /// GoalM.run' goal (assertExtra params); k goal`.
 fn run_at_goal_body(
@@ -190,7 +193,9 @@ fn run_at_goal_body(
         k(m, goal)
     })
 }
+}
 
+slean_version::if_lt_4_37! {
 /// `GrindM.runAtGoal mvarId params k evalTactic?`.
 pub fn run_at_goal(
     m: &mut MetaM<'_>,
@@ -207,7 +212,9 @@ pub fn run_at_goal(
         })
     })
 }
+}
 
+slean_version::if_lt_4_37! {
 /// `main mvarId params`: `grind` on the goal (theorem instances marked under
 /// `grind.unusedLemmaThreshold`), its result, and the unused-activations warning on success.
 pub fn main(m: &mut MetaM<'_>, mvar_id: MVarId, params: Params) -> Res<GrindResult> {
@@ -238,6 +245,7 @@ pub fn main(m: &mut MetaM<'_>, mvar_id: MVarId, params: Params) -> Res<GrindResu
         Some(r) => Ok(r),
         None => unreachable!("profileit_meta returns its action's result"),
     }
+}
 }
 
 slean_sym::name! {
@@ -307,6 +315,7 @@ pub fn trace_ematch_diags_compact(m: &mut GrindM<'_>, diag: &Obj) -> Res<()> {
     )
 }
 
+slean_version::if_lt_4_37! {
 /// `mkResult params failure?`: the run's issues, counters, diagnostics and ring records (the
 /// diagnostics logged on success when `diagnostics` is on).
 pub fn mk_result(
@@ -367,7 +376,9 @@ pub fn mk_result(
         }
     }))
 }
+}
 
+slean_version::if_lt_4_37! {
 /// `mkGoalCore mvarId`: a new goal for the metavariable (its names exposed under
 /// `Config.clean`), every `GoalState` field its default but the theorem sets of the extensions,
 /// the clean state and the solvers' initial states; `False`, `True`, `true`, `false`, `0` and
@@ -496,6 +507,7 @@ pub fn mk_goal_core(m: &mut GrindM<'_>, mvar_id: MVarId) -> Res<Goal> {
     })?;
     Ok(goal)
 }
+}
 
 /// `liftIOCore` (`MonadLift IO CoreM`): an `IO` error as `Exception.error ref (toString err)`.
 fn lift_io<T>(
@@ -534,6 +546,7 @@ pub fn default_dsimproc_lam(_m: &mut lean_types::monad::DSimpM<'_>, _e: &Obj) ->
     Ok(DResult::rfl(false).into_obj())
 }
 
+slean_version::if_lt_4_37! {
 /// `({} : Grind.State)`: every cache and table empty, no tag (the compiled closed terms'
 /// shapes: `SMap` in its first stage, persistent arrays with a 32-slot tail).
 fn empty_grind_state() -> lean_types::lean::meta::tactic::grind::types::GrindState {
@@ -592,7 +605,9 @@ fn empty_grind_state() -> lean_types::lean::meta::tactic::grind::types::GrindSta
         )
     })
 }
+}
 
+slean_version::if_lt_4_37! {
 /// `GrindM.run x params evalTactic?`: `x` in `SymM.run` and a new issue context, `Sym.Config`'s
 /// `verbose` from `grind`'s, on a context of the parameters (the legacy `simp` methods with
 /// `discharge?`, the `Sym.simp` methods unless `backward.grind.normalizer`, `grind.debug` and
@@ -697,7 +712,9 @@ pub fn grind_m_run<R>(
         })
     })
 }
+}
 
+slean_version::if_lt_4_37! {
 /// `GrindM.run x params evalTactic?`'s C entry (`x` a compiled `GrindM` action).
 pub fn entry_grind_m_run(
     m: &mut MetaM<'_>,
@@ -710,4 +727,5 @@ pub fn entry_grind_m_run(
             .call(g, vec![])
             .map_err(Exception::from_obj)
     })
+}
 }

@@ -242,6 +242,7 @@ slean_version::if_lt_4_36! {
     }
 }
 
+slean_version::if_lt_4_37! {
 /// `Result.toMessageData result`: the failed goal, and in verbose mode the issues and the
 /// diagnostics, separated by newlines.
 pub fn result_to_message_data(m: &mut MetaM<'_>, result: &GrindResult) -> Res<MessageData> {
@@ -276,6 +277,7 @@ pub fn result_to_message_data(m: &mut MetaM<'_>, result: &GrindResult) -> Res<Me
         m!("\n"),
     ))
 }
+}
 
 // C entry signatures (owned arguments where the compiled code passes them owned).
 
@@ -284,9 +286,11 @@ pub fn entry_result_has_failed(r: &GrindResult) -> bool {
     result_has_failed(r)
 }
 
+slean_version::if_lt_4_37! {
 /// `Result.toMessageData`'s C entry signature.
 pub fn entry_result_to_message_data(m: &mut MetaM<'_>, r: GrindResult) -> Res<MessageData> {
     result_to_message_data(m, &r)
+}
 }
 
 /// `countersToMessageData`'s C entry signature.

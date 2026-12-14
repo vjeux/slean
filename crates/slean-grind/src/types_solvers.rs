@@ -79,7 +79,12 @@ fn call_bool(g: &mut GoalM<'_>, f: &Obj) -> Res<bool> {
 }
 
 /// `Solvers.internalize e parent?`: every solver's `internalize`.
+#[allow(unreachable_code)]
 pub fn solvers_internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) -> Res<()> {
+    // spec 036 FR4: v4.37 changed this function (port-drift); its compiled original runs there.
+    slean_version::if_ge_4_37! {
+        return crate::v437::solvers_internalize(g, e, parent);
+    }
     for ext in extensions().iter() {
         call(
             g,
@@ -99,7 +104,12 @@ pub fn solvers_check_invariants(g: &mut GoalM<'_>) -> Res<()> {
 }
 
 /// `Solvers.check?`: the solvers that made progress (the to-do queue processed after them).
+#[allow(unreachable_code)]
 pub fn solvers_check_q(g: &mut GoalM<'_>) -> Res<LOption<LArray<Nat>>> {
+    // spec 036 FR4: v4.37 changed this function (port-drift); its compiled original runs there.
+    slean_version::if_ge_4_37! {
+        return crate::v437::solvers_check_q(g);
+    }
     let mut result: Vec<Nat> = Vec::new();
     for ext in extensions().iter() {
         if is_inconsistent(g)? {
@@ -138,7 +148,12 @@ fn solver_terms(n: &ENode) -> SolverTerms {
 }
 
 /// `Solvers.propagateDiseqs lhs rhs`: the disequality sent to the solvers of both classes.
+#[allow(unreachable_code)]
 pub fn solvers_propagate_diseqs(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr) -> Res<()> {
+    // spec 036 FR4: v4.37 changed this function (port-drift); its compiled original runs there.
+    slean_version::if_ge_4_37! {
+        return crate::v437::solvers_propagate_diseqs(g, lhs, rhs);
+    }
     let mut l = solver_terms(&get_root_enode(g, &lhs)?);
     let mut r = solver_terms(&get_root_enode(g, &rhs)?);
     loop {
@@ -437,7 +452,12 @@ pub fn entry_mk_action_core_go(
 
 /// `Solvers.mkActionCore`: the registered solvers' actions combined by `Action.andAlso`
 /// (`Action.notApplicable` without solvers).
+#[allow(unreachable_code)]
 pub fn mk_action_core() -> Result<Obj, lean_types::init::system::io_error::Error> {
+    // spec 036 FR4: v4.37 changed this function (port-drift); its compiled original runs there.
+    slean_version::if_ge_4_37! {
+        return crate::v437::solvers_mk_action_core();
+    }
     let exts = extensions();
     match exts.get(0) {
         None => Ok(not_applicable().into_obj()),
@@ -514,6 +534,7 @@ fn solver_extensions_ref() -> LeanRef<LArray<SolverExtension<Obj>>> {
     .expect("solverExtensionsRef: an IO.Ref")
 }
 
+slean_version::if_lt_4_37! {
 /// `registerSolverExtension mkInitial`: a new solver with Lean's default handlers, appended to the
 /// table (its index is its id).
 pub fn register_solver_extension(
@@ -541,6 +562,7 @@ pub fn register_solver_extension(
     );
     r.modify(|exts| exts.push(ext.clone()));
     Ok(ext)
+}
 }
 
 /// `SolverExtension.setMethods ext internalize newEq newDiseq mbtc action check checkInv`.

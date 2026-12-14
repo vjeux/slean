@@ -31,6 +31,7 @@ fn grind_meta<'b, 'a>(m: &'b mut GrindM<'a>) -> &'b mut MetaM<'a> {
     m.inner_mut().inner_mut().inner_mut()
 }
 
+slean_version::if_lt_4_37! {
 /// `Action.splitCore c numCases isRec stopAtFirstFailure compress candidates? goal kna kp`.
 #[allow(clippy::too_many_arguments)]
 pub fn split_core(
@@ -180,7 +181,9 @@ pub fn split_core(
         None => Ok(ActionResult::closed(List::nil())),
     }
 }
+}
 
+slean_version::if_lt_4_37! {
 /// `Action.splitCore`'s C entry signature (`kna` unused).
 #[allow(clippy::too_many_arguments)]
 pub fn entry_split_core(
@@ -207,7 +210,9 @@ pub fn entry_split_core(
         &kp,
     )
 }
+}
 
+slean_version::if_lt_4_37! {
 /// `Action.splitNext stopAtFirstFailure compress goal kna kp`: the next case split selected and
 /// performed, each subgoal's new hypotheses introduced and its queued facts asserted
 /// (`splitCore … >> intros genNew >> assertAll`).
@@ -276,7 +281,9 @@ pub fn split_next(
         &after_split,
     )
 }
+}
 
+slean_version::if_lt_4_37! {
 /// `Action.splitNext`'s C entry signature.
 pub fn entry_split_next(
     m: &mut GrindM<'_>,
@@ -287,4 +294,5 @@ pub fn entry_split_next(
     kp: Obj,
 ) -> Res<ActionResult> {
     split_next(m, stop_at_first_failure, compress, goal, &kna, &kp)
+}
 }

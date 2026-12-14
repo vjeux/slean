@@ -196,6 +196,7 @@ fn lean_qsort<T>(v: &mut [T], lt: &impl Fn(&T, &T) -> bool) {
     }
 }
 
+slean_version::if_lt_4_37! {
 /// `mbtc ctx`: the model-based theory combination split candidates added (whether any were).
 pub fn mbtc_with(g: &mut GoalM<'_>, ctx: &dyn MbtcCtx) -> Res<bool> {
     if !config(g).mbtc() {
@@ -347,10 +348,13 @@ pub fn mbtc_with(g: &mut GoalM<'_>, ctx: &dyn MbtcCtx) -> Res<bool> {
     }
     Ok(true)
 }
+}
 
+slean_version::if_lt_4_37! {
 /// `mbtc ctx` with a Lean `MBTC.Context`.
 pub fn mbtc(g: &mut GoalM<'_>, ctx: MbtcContext) -> Res<bool> {
     mbtc_with(g, &LeanCtx(ctx))
+}
 }
 
 /// `mainMark` (private, `MBTC.lean`): `mkConst `__grind_main_arg`, built once.

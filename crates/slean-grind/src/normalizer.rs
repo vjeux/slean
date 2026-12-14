@@ -12,6 +12,7 @@ use lean_types::lean::meta::tactic::simp::types::ResultApi;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 
+slean_version::if_lt_4_37! {
 /// `normalizeImp e config`: `e` normalized for E-matching patterns.
 pub fn normalize_imp(m: &mut MetaM<'_>, e: Expr, config: Config) -> Res<Expr> {
     let use_legacy = slean_version::if_else_ge_4_36!({
@@ -54,4 +55,16 @@ pub fn normalize_imp(m: &mut MetaM<'_>, e: Expr, config: Config) -> Res<Expr> {
     } else {
         unreachable!()
     })
+}
+}
+
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        fn normalize_imp_c(m: &mut MetaM<'_>, e0: Expr, config1: Config) -> core::result::Result<Expr, lean_types::lean::exception::Exception> = "lean_grind_normalize"(e0, config1, m..4 owned(0, 1, 2, 3));
+    }
+
+    /// `normalizeImp e config` on v4.37: its compiled original (NormSym was reworked there, spec 036 FR4).
+    pub fn normalize_imp(m: &mut MetaM<'_>, e: Expr, config: Config) -> Res<Expr> {
+        normalize_imp_c(m, e, config)
+    }
 }

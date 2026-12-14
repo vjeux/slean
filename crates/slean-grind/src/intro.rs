@@ -37,7 +37,12 @@ fn is_already_norm_q(e: &Expr) -> Option<Expr> {
 }
 
 /// `preprocessHypothesis e`.
+#[allow(unreachable_code)]
 pub fn preprocess_hypothesis(g: &mut GoalM<'_>, e: Expr) -> Res<SimpResult> {
+    // spec 036 FR4: v4.37 changed this function (port-drift); its compiled original runs there.
+    slean_version::if_ge_4_37! {
+        return crate::v437::preprocess_hypothesis(g, e);
+    }
     if crate::cases_match::is_match_cond_candidate(&e) {
         crate::simp::preprocess_impl(g, crate::util::mark_as_pre_match_cond(e))
     } else if let Some(c) = is_already_norm_q(&e) {

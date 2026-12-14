@@ -19,7 +19,6 @@ use super::order_m::{
 };
 use crate::handles::{Res, grind, grind_ctx, meta, sym, trace};
 use crate::meta_calls::mk_eq_refl;
-use lean_calls::lean::meta::tactic::grind::arith::util::is_arith_term;
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt};
 use lean_obj::monad::MonadHandle;
 use lean_obj::{Int, Nat, Value};
@@ -88,7 +87,7 @@ fn get_bang(o: &LOption<Expr>) -> Res<Expr> {
 pub fn get_type_q(e: &Expr) -> Option<Expr> {
     let (head, args) = spine(e);
     if let Some([alpha, lhs, rhs]) = app_of(&head, &args, EQ.get(), 3) {
-        return if crate::arith::util::is_arith_term(lhs.clone()) || is_arith_term(rhs.clone()) {
+        return if crate::arith::util::is_arith_term(lhs.clone()) || crate::arith::util::is_arith_term(rhs.clone()) {
             Some(alpha.clone())
         } else {
             None
@@ -279,7 +278,12 @@ pub fn get_original_q(g: &mut GoalM<'_>, e: Expr) -> Res<LOption<Expr>> {
 }
 
 /// `mkNode e`: `e`'s node, created (with empty edge lists) on first use.
+#[allow(unreachable_code)]
 pub fn mk_node(m: &mut OrderM<'_>, e: Expr) -> Res<Nat> {
+    // spec 036 FR4: v4.37 changed this function (port-drift); its compiled original runs there.
+    slean_version::if_ge_4_37! {
+        return crate::v437::order_mk_node(m, e);
+    }
     let s = get_struct(m)?;
     if let Some(id) = node_map(&s).find(&ExprPtr::mk(e.clone())) {
         return Ok(id.clone());
@@ -669,7 +673,7 @@ pub fn mk_comm_ring_cnstr_q(
 ) -> Res<LOption<Cnstr<Expr>>> {
     use crate::arith::comm_ring::arith_insts::RingArith;
     use lean_types::init::grind::ring::comm_solver::Expr as RingExpr;
-    if !crate::arith::util::is_arith_term(lhs.clone()) && !is_arith_term(rhs.clone()) {
+    if !crate::arith::util::is_arith_term(lhs.clone()) && !crate::arith::util::is_arith_term(rhs.clone()) {
         return non_arith_cnstr(&mut RingArith(m), &s, kind, lhs, rhs);
     }
     let Some(lhs) = crate::arith::comm_ring::reify::reify_q(m, lhs, false)?
@@ -754,7 +758,7 @@ pub fn mk_non_comm_ring_cnstr_q(
 ) -> Res<LOption<Cnstr<Expr>>> {
     use crate::arith::comm_ring::arith_insts::NcRingArith;
     use lean_types::init::grind::ring::comm_solver::Expr as RingExpr;
-    if !crate::arith::util::is_arith_term(lhs.clone()) && !is_arith_term(rhs.clone()) {
+    if !crate::arith::util::is_arith_term(lhs.clone()) && !crate::arith::util::is_arith_term(rhs.clone()) {
         return non_arith_cnstr(&mut NcRingArith(m), &s, kind, lhs, rhs);
     }
     let Some(lhs) = crate::arith::comm_ring::reify::ncreify_q(m, lhs, false)?

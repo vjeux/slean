@@ -1101,7 +1101,12 @@ fn mk_rewriter(g: &mut GoalM<'_>) -> Res<Obj> {
     let goal = crate::handles::get_goal(g);
     let thms = get_thms(g)?;
     let config = slean_version::if_else_ge_4_36!({
-        EvalStepConfig::mk(Nat::from_u64(255), false)
+        // v4.37 added `maxShiftLeft := 65536` (spec 036 FR4).
+        slean_version::if_else_ge_4_37!({
+            EvalStepConfig::mk(Nat::from_u64(255), Nat::from_u64(65536), false)
+        } else {
+            EvalStepConfig::mk(Nat::from_u64(255), false)
+        })
     } else {
         EvalStepConfig::mk(Nat::from_u64(255))
     });

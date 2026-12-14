@@ -22,7 +22,12 @@ fn id_of(
     ty: Expr,
     pick: impl FnOnce(ClassifyResultView<'_>) -> Option<&Nat>,
 ) -> Res {
-    let r = slean_sym::arith::classify::entry_classify_q(sym(g), ty)?;
+    // v4.37: slean-sym's `classify?` port takes the type borrowed there.
+    let r = slean_version::if_else_ge_4_37!({
+        slean_sym::arith::classify::classify_q(sym(g), &ty)?
+    } else {
+        slean_sym::arith::classify::entry_classify_q(sym(g), ty)?
+    });
     Ok(LOption::from_option(pick(r.view()).cloned()))
 }
 

@@ -18,7 +18,12 @@ name! {
 }
 
 /// `isCastLikeDeclName declName`.
+#[allow(unreachable_code)]
 pub fn is_cast_like_decl_name(decl_name: &Name) -> bool {
+    // spec 036 FR4: v4.37 changed this function (port-drift); its compiled original runs there.
+    slean_version::if_ge_4_37! {
+        return crate::v437::is_cast_like_decl_name(decl_name);
+    }
     [
         OF_SEMIRING_TO_Q.get(),
         OF_NAT_MODULE_TO_Q.get(),

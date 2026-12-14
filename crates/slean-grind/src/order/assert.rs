@@ -570,7 +570,12 @@ pub fn update(m: &mut OrderM<'_>, u: Nat, v: Nat, k: Weight) -> Res<()> {
 }
 
 /// `addEdge u v k h`: the edge `u -(k)-> v` justified by `h`.
+#[allow(unreachable_code)]
 pub fn add_edge(m: &mut OrderM<'_>, u: Nat, v: Nat, k: Weight, h: Expr) -> Res<()> {
+    // spec 036 FR4: v4.37 changed this function (port-drift); its compiled original runs there.
+    slean_version::if_ge_4_37! {
+        return crate::v437::order_add_edge(m, u, v, k, h);
+    }
     if crate::goal_types::is_inconsistent(m.inner_mut())? {
         return Ok(());
     }

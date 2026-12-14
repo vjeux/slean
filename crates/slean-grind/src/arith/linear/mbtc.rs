@@ -23,7 +23,9 @@ impl crate::mbtc::MbtcCtx for LinearCtx {
     }
 }
 
+slean_version::if_lt_4_37! {
 /// `mbtc`: model-based theory combination over linarith's models.
 pub fn mbtc(g: &mut GoalM<'_>) -> Res<bool> {
     crate::mbtc::mbtc_with(g, &LinearCtx)
+}
 }

@@ -515,7 +515,20 @@ pub mod defaults {
     static RING_STATE: LeanLazy<RingState> = LeanLazy::new(|| {
         let m = RING_MAP_EMPTY.get().clone();
         slean_version::if_else_ge_4_36!({
-            RingState::mk(VARS_EMPTY.get().clone(), m.clone(), m)
+            // v4.37 added `natCastSet`, `natCasts` and `hasIntCast` (spec 036 FR4).
+            slean_version::if_else_ge_4_37!({
+                RingState::mk(
+                    VARS_EMPTY.get().clone(),
+                    m.clone(),
+                    m,
+                    lean_types::lean::data::persistent_hash_set::PersistentHashSet::<ExprPtr>::empty()
+                        .into_obj(),
+                    VARS_EMPTY.get().clone(),
+                    false,
+                )
+            } else {
+                RingState::mk(VARS_EMPTY.get().clone(), m.clone(), m)
+            })
         } else {
             {
                 let e = EXPR_DEFAULT.get().clone();

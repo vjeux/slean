@@ -109,6 +109,7 @@ pub fn mk_finish(max_iterations: Nat) -> Result<Obj, lean_types::init::system::i
     Ok(lam_5(intros(Nat::small(0).into_obj()).into_obj(), after_intros).into_obj())
 }
 
+slean_version::if_lt_4_37! {
 /// `Grind.solve goal`: `none` when the `finish` action closes every subgoal, else the first
 /// subgoal left (or `goal`).
 pub fn solve(m: &mut GrindM<'_>, goal: Goal) -> Res<LOption<Goal>> {
@@ -122,6 +123,7 @@ pub fn solve(m: &mut GrindM<'_>, goal: Goal) -> Res<LOption<Goal>> {
         },
         _ => Ok(LOption::some(goal)),
     }
+}
 }
 
 /// `liftIOCore` (`MonadLift IO CoreM`): an `IO` error as `Exception.error ref (toString err)`.

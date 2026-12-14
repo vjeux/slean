@@ -421,7 +421,16 @@ pub fn propagate_bv_not(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     up
 )]
 pub fn propagate_bv_clz(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    unary_bv(g, &e, CLZ.get(), 2, |n, v| bv::clz(n, v))
+    // v4.37's `BitVec.clz` is noncomputable; compiled code runs `BitVec.clzFast` (`@[csimp]`).
+    unary_bv(g, &e, CLZ.get(), 2, |n, v| {
+        slean_version::if_else_ge_4_37!({ clz_fast(n, v) } else { bv::clz(n, v) })
+    })
+}
+
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        fn clz_fast(w0: &lean_obj::Nat, x1: &lean_types::init::prelude::BitVec) -> lean_types::init::prelude::BitVec = "l_BitVec_clzFast";
+    }
 }
 
 /// `propagateBVCpop e`.

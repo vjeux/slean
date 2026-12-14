@@ -622,12 +622,17 @@ pub fn ext_parents_to_ignore(decl_name: &Name) -> bool {
 /// `addSplitCandidatesForExt arg generation parent?` (private): for each argument position of
 /// `parent` holding `arg`, an equality with the arguments of the same type recorded at that
 /// position of the same function, as an argument split.
+#[allow(unreachable_code)]
 pub fn add_split_candidates_for_ext(
     g: &mut GoalM<'_>,
     arg: Expr,
     generation: Nat,
     parent: LOption<Expr>,
 ) -> Res<()> {
+    // spec 036 FR4: v4.37 changed this function (port-drift); its compiled original runs there.
+    slean_version::if_ge_4_37! {
+        return crate::v437::add_split_candidates_for_ext(g, arg, generation, parent);
+    }
     let Some(parent) = parent.get().cloned() else {
         return Ok(());
     };
@@ -756,12 +761,17 @@ pub fn add_split_candidates_for_funext(
 
 /// `internalizeImpl e generation parent?` (private, `lean_grind_internalize`): `e` and its
 /// subterms entered in the E-graph.
+#[allow(unreachable_code)]
 pub fn internalize_impl(
     g: &mut GoalM<'_>,
     e: Expr,
     generation: Nat,
     parent: LOption<Expr>,
 ) -> Res<()> {
+    // spec 036 FR4: v4.37 changed this function (port-drift); its compiled original runs there.
+    slean_version::if_ge_4_37! {
+        return crate::v437::internalize_impl(g, e, generation, parent);
+    }
     with_inc_rec_depth(g, |g| {
         if already_internalized(g, &e)? {
             let e2 = e.clone();
