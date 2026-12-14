@@ -246,6 +246,7 @@ fn write_entry_refs(dir: &Path, files: &[(&str, &[u8])]) -> Option<()> {
         .collect();
     slean_olean::archive::write_content_addressed(dir, &regions).ok()?;
     crate::values::announce_written(&dir.join(slean_olean::archive::FILE_NAME));
+    collect_garbage_daily();
     for old in names.iter().map(String::as_str).chain([".complete"]) {
         let _ = std::fs::remove_file(dir.join(old));
     }
@@ -485,4 +486,100 @@ pub fn cache_module(id: &[u8; 16], parts: &[(String, Vec<u8>)]) -> bool {
     let refs: Vec<(&str, &[u8])> = parts.iter().map(|(s, b)| (s.as_str(), &b[..])).collect();
     let _lock = fill_lock(id);
     entry(id).is_some_and(|(_, c)| c) || write_entry_refs(&dir, &refs).is_some()
+}
+
+/// spec 038 FR7 (DEC-2: an ephemeral cache, rebuilt when evicted): how many days a region cache
+/// entry is kept unused (`SLEAN_REGION_CACHE_DAYS`, default 30; 0 keeps every entry).
+pub fn retention_days() -> u64 {
+    std::env::var("SLEAN_REGION_CACHE_DAYS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(30)
+}
+
+/// spec 038 FR7: removes the region cache's entries neither used nor written for `days` days (the
+/// access time of an entry's archive, which the kernel moves on use at most daily under
+/// `relatime`, and its modification time, both older), the fill locks unused as long, and what an
+/// interrupted collection left; returns how many entries it removed (none when `days` is 0). A
+/// process that has an entry's regions mapped keeps them; the next to ask for it fills it again.
+pub fn collect_garbage(days: u64) -> usize {
+    let Some(root) = cache_root() else {
+        return 0;
+    };
+    let Some(horizon) = std::time::SystemTime::now()
+        .checked_sub(std::time::Duration::from_secs(days.saturating_mul(86_400)))
+        .filter(|_| days > 0)
+    else {
+        return 0;
+    };
+    let old = |m: &std::fs::Metadata| {
+        m.accessed().is_ok_and(|t| t < horizon) && m.modified().is_ok_and(|t| t < horizon)
+    };
+    let Ok(dir) = std::fs::read_dir(root) else {
+        return 0;
+    };
+    let mut removed = 0;
+    for e in dir.flatten() {
+        let (name, path) = (e.file_name(), e.path());
+        let name = name.to_string_lossy();
+        if name.len() == 32 && name.bytes().all(|b| b.is_ascii_hexdigit()) && is_entry(&path) {
+            // An entry: its archive's times, or its directory's when it holds none.
+            let meta = std::fs::metadata(path.join(slean_olean::archive::FILE_NAME))
+                .or_else(|_| std::fs::metadata(&path));
+            if meta.is_ok_and(|m| old(&m)) {
+                // Out of sight at once (one rename), then removed.
+                let trash = root.join(format!(".trash-{}-{removed}", std::process::id()));
+                if std::fs::rename(&path, &trash).is_ok() {
+                    let _ = std::fs::remove_dir_all(&trash);
+                    removed += 1;
+                }
+            }
+        } else if name.starts_with(".fill-") && name.ends_with(".lock") {
+            if std::fs::metadata(&path).is_ok_and(|m| old(&m)) {
+                let _ = std::fs::remove_file(&path);
+            }
+        } else if name.starts_with(".trash-") {
+            let _ = std::fs::remove_dir_all(&path);
+        }
+    }
+    removed
+}
+
+/// Whether the directory `dir` holds only what a cache entry holds (its archive, the part files of
+/// the layout before it, their marker, a writer's temporary file): a collection never removes
+/// anything else, whatever the cache's root is set to.
+fn is_entry(dir: &Path) -> bool {
+    std::fs::read_dir(dir).is_ok_and(|d| {
+        d.flatten().all(|f| {
+            let n = f.file_name();
+            let n = n.to_string_lossy();
+            n == slean_olean::archive::FILE_NAME
+                || n == ".complete"
+                || n.starts_with("m.")
+                || n.starts_with("tmp.")
+                || n.starts_with(".slean-regions.tmp")
+        })
+    })
+}
+
+/// [`collect_garbage`] at most once a day for the whole machine (`<cache>/.gc`, written when a
+/// collection starts), on a thread of its own, once a process has written to the cache.
+fn collect_garbage_daily() {
+    static ONCE: OnceLock<()> = OnceLock::new();
+    ONCE.get_or_init(|| {
+        let days = retention_days();
+        let Some(root) = cache_root().filter(|_| days > 0) else {
+            return;
+        };
+        let stamp = root.join(".gc");
+        let due = std::fs::metadata(&stamp)
+            .and_then(|m| m.modified())
+            .map_or(true, |t| {
+                t.elapsed()
+                    .is_ok_and(|e| e > std::time::Duration::from_secs(86_400))
+            });
+        if due && std::fs::write(&stamp, b"").is_ok() {
+            std::thread::spawn(move || collect_garbage(days));
+        }
+    });
 }

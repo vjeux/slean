@@ -59,6 +59,7 @@ fn main() -> ExitCode {
         Some("to-slean") => cmd_to_slean(&args[1..]),
         Some("decode-info") => cmd_decode_info(&args[1..]),
         Some("fill-cache") => cmd_fill_cache(&args[1..]),
+        Some("gc-cache") => cmd_gc_cache(&args[1..]),
         Some("instances") => cmd_instances(&args[1..]),
         Some("simp") => cmd_simp(&args[1..]),
         _ => {
@@ -1656,6 +1657,20 @@ fn cmd_decode_info(args: &[String]) -> slean_db::Result<()> {
         dec.modules.len(),
         t.elapsed()
     );
+    Ok(())
+}
+
+/// `gc-cache [<days>]`: removes the region cache's entries unused for `<days>` days (default
+/// `SLEAN_REGION_CACHE_DAYS`, else 30; spec 038 FR7).
+fn cmd_gc_cache(args: &[String]) -> slean_db::Result<()> {
+    let days = match args.first() {
+        Some(d) => d
+            .parse()
+            .map_err(|_| slean_db::Error::Unsupported("gc-cache [<days>]".into()))?,
+        None => slean_db::native::retention_days(),
+    };
+    let removed = slean_db::native::collect_garbage(days);
+    println!("{removed} region cache entries unused for {days} days removed");
     Ok(())
 }
 
