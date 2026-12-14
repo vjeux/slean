@@ -404,6 +404,14 @@ pub fn elab_match_alt(
     })
 }
 
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `elabMatchAlts discrs alts dec` (private): v4.37's compiled original (its port is held
+        /// there: it expands the patterns' macros in `TermElabM`, reporting deprecated syntax).
+        fn elab_match_alts_v437(m: &mut lean_types::monad::DoElabM<'_>, discrs0: LArray<Discr>, alts1: LArray<MatchAltView>, dec2: DoElemCont) -> core::result::Result<Prod<Expr, Prod<LArray<AltLHS>, LArray<Expr>>>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_BuiltinDo_Match_0__Lean_Elab_Do_elabMatchAlts"(discrs0, alts1, dec2, m..7);
+    }
+}
+
 /// `elabMatchAlts discrs alts dec` (private): the motive and each alternative's left-hand side
 /// and right-hand side.
 pub fn elab_match_alts(
@@ -412,6 +420,10 @@ pub fn elab_match_alts(
     alts: LArray<MatchAltView>,
     dec: DoElemCont,
 ) -> R<Prod<Expr, Prod<LArray<AltLHS>, LArray<Expr>>>> {
+    // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
+    slean_version::if_else_ge_4_37!({
+        elab_match_alts_v437(m, discrs, alts, dec)
+    } else {{
     let expand = Closure::from_fn_local(2, move |args| {
         let ctx = lean_types::init::prelude::Context::cast_ref(&args[0]);
         let st = lean_types::init::prelude::State::from_obj(args[1].clone());
@@ -439,6 +451,7 @@ pub fn elab_match_alts(
         rhss.push(rhs.clone());
     }
     Ok(Prod::new(match_type, Prod::new(larray(lhss), larray(rhss))))
+    }})
 }
 
 /// `compileMatch discrs matchType lhss rhss` (private): the matcher, added to the environment,
@@ -1181,6 +1194,7 @@ fn expand_to_term_match_loop(
     )
 }
 
+slean_version::if_lt_4_37! {
 /// `mkDepMatchMotive discrs body`: `body` under one binder per discriminant, the first outermost,
 /// each typed by its discriminant's type (let-bound values only where used, the earlier
 /// discriminants abstracted, the closest earlier one as de Bruijn index 0).
@@ -1225,4 +1239,5 @@ fn mk_dep_match_motive(m: &mut TermM<'_>, discrs: &LArray<Discr>, body: Expr) ->
         );
     }
     Ok(match_type)
+}
 }

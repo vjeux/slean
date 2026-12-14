@@ -1769,8 +1769,17 @@ pub fn with_erased_fvars(
                     let kept: Vec<LocalInstance> = insts
                         .iter()
                         .filter(|li| {
-                            let id = slean_data::vocab::expr::fvar_id_bang(li.fvar());
-                            !ids.iter().any(|x| *x == id)
+                            // v4.37's `LocalInstances.eraseAll` keeps an instance whose `fvar` is
+                            // not a free variable, where v4.36's `fvarId!` panics.
+                            slean_version::if_else_ge_4_37!({
+                                match li.fvar().view() {
+                                    ExprView::Fvar { fvar_id } => !ids.iter().any(|x| x == fvar_id),
+                                    _ => true,
+                                }
+                            } else {{
+                                let id = slean_data::vocab::expr::fvar_id_bang(li.fvar());
+                                !ids.iter().any(|x| *x == id)
+                            }})
                         })
                         .cloned()
                         .collect();
@@ -2170,6 +2179,8 @@ pub fn get_default_instances(
     monad_bind(&monad, get_env, cont)
 }
 
+// v4.37 keeps the instance names in a `DeclKeyedMap`: `Instances.erase` is held there.
+slean_version::if_lt_4_37! {
 /// `Instances.erase d declName`: Lean's error unless `declName` is an instance, then
 /// `d.eraseCore declName`.
 pub fn instances_erase(
@@ -2196,6 +2207,7 @@ pub fn instances_erase(
         |caps, _| monad_pure(Monad::cast_ref(&caps[0]), caps[1].clone()),
     );
     monad_bind(&monad, check, cont)
+}
 }
 
 /// `Meta.forEachSorryM e fn`: Lean's `forEachExpr'` (ForEachExpr is not swapped) visiting `e`,
@@ -2660,8 +2672,8 @@ fn fold_m_trie(
     init: Obj,
     t: DTrie,
 ) -> Obj {
-    use lean_types::compat::{CompatTrieView as TrieView, discr_trie_view};
-    match discr_trie_view(&t) {
+    use lean_types::compat::{CompatTrieView as TrieView, discr_trie_force, discr_trie_view};
+    match discr_trie_view(&discr_trie_force(&t)) {
         TrieView::Chain { key, child } => {
             fold_m_trie(monad, f, keys.push(key.clone()), init, child.clone())
         }
@@ -2684,6 +2696,8 @@ fn fold_m_trie(
             let vals = fold_m_vals(monad, f, keys, vs.clone(), 0, init);
             monad_bind(monad, vals, after)
         }
+        #[allow(unreachable_patterns)]
+        _ => unreachable!("a forced trie is a chain or a node"),
     }
 }
 
@@ -2761,8 +2775,8 @@ pub fn trie_fold_values_m(monad: Monad<Obj>, f: Obj, init: Obj, t: DTrie) -> Obj
 }
 
 fn fold_values_trie(monad: &Monad<Obj>, f: &Obj, init: Obj, t: DTrie) -> Obj {
-    use lean_types::compat::{CompatTrieView as TrieView, discr_trie_view};
-    match discr_trie_view(&t) {
+    use lean_types::compat::{CompatTrieView as TrieView, discr_trie_force, discr_trie_view};
+    match discr_trie_view(&discr_trie_force(&t)) {
         TrieView::Chain { child, .. } => fold_values_trie(monad, f, init, child.clone()),
         TrieView::Node { vs, children } => {
             let after = Closure::from_fn_with(
@@ -2781,6 +2795,8 @@ fn fold_values_trie(monad: &Monad<Obj>, f: &Obj, init: Obj, t: DTrie) -> Obj {
             let vals = fold_values_vals(monad, f, vs.clone(), 0, init);
             monad_bind(monad, vals, after)
         }
+        #[allow(unreachable_patterns)]
+        _ => unreachable!("a forced trie is a chain or a node"),
     }
 }
 
@@ -2859,10 +2875,12 @@ fn trie_mk_node(vs: lean_obj::LArray<Obj>, cs: lean_obj::LArray<DChild>) -> DTri
 
 /// `Trie.isEmptyNode`.
 fn trie_is_empty_node(t: &DTrie) -> bool {
-    use lean_types::compat::{CompatTrieView as TrieView, discr_trie_view};
-    match discr_trie_view(t) {
+    use lean_types::compat::{CompatTrieView as TrieView, discr_trie_force, discr_trie_view};
+    match discr_trie_view(&discr_trie_force(t)) {
         TrieView::Chain { .. } => false,
         TrieView::Node { vs, children } => vs.is_empty() && children.is_empty(),
+        #[allow(unreachable_patterns)]
+        _ => unreachable!("a forced trie is a chain or a node"),
     }
 }
 
@@ -2874,8 +2892,8 @@ pub fn trie_map_arrays_m(monad: Monad<Obj>, t: DTrie, f: Obj) -> Obj {
 }
 
 fn map_arrays_trie(monad: &Monad<Obj>, f: &Obj, t: DTrie) -> Obj {
-    use lean_types::compat::{CompatTrieView as TrieView, discr_trie_view};
-    match discr_trie_view(&t) {
+    use lean_types::compat::{CompatTrieView as TrieView, discr_trie_force, discr_trie_view};
+    match discr_trie_view(&discr_trie_force(&t)) {
         TrieView::Chain { key, child } => {
             let vs = Closure::cast_ref(f).apply1(lean_obj::LArray::<Obj>::new().into_obj());
             let k = Closure::from_fn_with(
@@ -2939,6 +2957,8 @@ fn map_arrays_trie(monad: &Monad<Obj>, f: &Obj, t: DTrie) -> Obj {
             );
             monad_bind(monad, vs, k)
         }
+        #[allow(unreachable_patterns)]
+        _ => unreachable!("a forced trie is a chain or a node"),
     }
 }
 

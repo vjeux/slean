@@ -25,6 +25,7 @@ pub fn try_u_refl(m: &mut MetaM<'_>, mvar_id: MVarId) -> Result<bool, Exception>
     )
 }
 
+slean_version::if_lt_4_37! {
 /// `Unexpected unfold theorem type {type}`.
 fn unexpected_unfold_type<T>(
     m: &mut MetaM<'_>,
@@ -39,6 +40,14 @@ fn unexpected_unfold_type<T>(
     );
     crate::port_util::throw_error(m, msg)
 }
+}
+
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `getConstUnfoldEqnFor? declName`: v4.37's compiled original (its port is held there).
+        fn get_const_unfold_eqn_for_q_v437(m: &mut MetaM<'_>, decl_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::Option<lean_types::init::prelude::Name>, lean_types::lean::exception::Exception> = "l_Lean_Meta_getConstUnfoldEqnFor_x3f"(decl_name0, m..4);
+    }
+}
 
 /// `getConstUnfoldEqnFor? declName`: the `f.eq_unfold` theorem `f = fun xs => rhs` built (by
 /// `realizeConst`, with the definition's equation options) on the unfolding theorem
@@ -48,6 +57,11 @@ pub fn get_const_unfold_eqn_for_q(
     m: &mut MetaM<'_>,
     decl_name: lean_types::init::prelude::Name,
 ) -> Result<lean_types::Option<lean_types::init::prelude::Name>, Exception> {
+    // Held on v4.37 (its rfl proof unfolds the declaration once there, `Elab.Eqns.tryURefl`): Rust
+    // callers (the reserved-name action) reach the compiled original.
+    slean_version::if_else_ge_4_37!({
+        get_const_unfold_eqn_for_q_v437(m, decl_name)
+    } else {{
     use lean_obj::Value;
     let unfold = slean_meta::eqns::exports::get_unfold_eqn_for_q(m, decl_name.clone(), true)?;
     if unfold.get().is_none() {
@@ -101,8 +115,10 @@ pub fn get_const_unfold_eqn_for_q(
     );
     slean_meta::realize::exports::realize_const(m, decl_name, name.clone(), act.into_obj())?;
     Ok(lean_types::Option::some(name))
+    }})
 }
 
+slean_version::if_lt_4_37! {
 /// `getConstUnfoldEqnFor?`'s realization.
 fn const_unfold_act(
     m: &mut MetaM<'_>,
@@ -235,4 +251,5 @@ fn const_unfold_act(
     slean_env::add_decl::add_decl(m.inner_mut(), Declaration::thm_decl(tval), false)?;
     slean_meta::def_eq_attrib::infer_def_eq_attr(m, name)?;
     Ok(())
+}
 }

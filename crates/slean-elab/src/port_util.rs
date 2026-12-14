@@ -235,14 +235,12 @@ pub(crate) fn with_deprecation_context_from_attrs<T>(
     x: impl FnOnce(&mut TermM<'_>) -> T,
 ) -> T {
     use lean_types::lean::elab::attributes::AttributeApi;
-    use lean_types::lean::elab::term::term_elab_m::ContextApi as TermContextApi;
     let deprecated = crate::options::name_of(&["deprecated"]);
     if attrs
         .iter()
         .any(|a| lean_calls::init::prelude::name_beq(a.name(), &deprecated))
     {
-        let ctx = m.ctx().clone().with_check_deprecated(false);
-        m.with_ctx(&ctx, x)
+        crate::term::term_elab_m::without_check_deprecated(m, x)
     } else {
         x(m)
     }
@@ -296,9 +294,8 @@ pub(crate) fn with_options_t<T>(
 /// (Lean/Elab/Term/TermElabM.lean, `structure Context`).
 pub(crate) fn default_term_context() -> lean_types::lean::elab::term::term_elab_m::Context {
     use lean_containers::TreeMapExt as _;
-    use lean_types::lean::elab::term::term_elab_m::{Context as TermContext, ContextApi as _};
     use lean_types::lean_std::data::tree_map::basic::TreeMap;
-    TermContext::mk(
+    lean_types::compat::term_context_mk(
         lean_types::Option::none(),
         lean_types::List::nil(),
         true,

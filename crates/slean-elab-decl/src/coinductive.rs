@@ -754,9 +754,8 @@ pub fn mk_cases_on_coinductive(m: &mut MetaM<'_>, infos: LArray<InductiveVal>) -
 /// `Term.TermElabM.run' <| Term.applyAttributes casesOnName #[{name := `cases_eliminator},
 /// {name := `elab_as_elim}]`.
 fn apply_cases_attributes(m: &mut MetaM<'_>, cases_on_name: Name) -> R<()> {
-    use lean_types::lean::elab::attributes::{Attribute, AttributeApi};
     let attr = |n: &str| {
-        Attribute::mk(
+        lean_types::compat::attribute_mk(
             lean_types::lean::attributes::AttributeKind::Global,
             name_of(n),
             Syntax::missing(),

@@ -37,9 +37,10 @@ const MACROS: [(&str, &str, bool); 6] = [
     lean_src = "Lean/Elab/ErrorExplanation.lean:20"
 )]
 pub fn error_description_widget() -> lean_obj::Obj {
-    slean_version::if_else_ge_4_36!({
-        slean_env::gen_constants::c_l_lean_errordescriptionwidget()
-    } else {
+    // The module built here (no generated constant on <= v4.35 or v4.37; Lean/Log.lean's
+    // definition is the same in all three).
+    #[allow(dead_code)] // v4.36 reads its generated constant.
+    fn built() -> lean_obj::Obj {
         {
             static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
                 let js = lean_obj::Value::into_obj(lean_obj::LString::new(
@@ -51,6 +52,15 @@ pub fn error_description_widget() -> lean_obj::Obj {
             });
             V.get().clone()
         }
+    }
+    slean_version::if_else_ge_4_36!({
+        slean_version::if_else_ge_4_37!({
+            built()
+        } else {
+            slean_env::gen_constants::c_l_lean_errordescriptionwidget()
+        })
+    } else {
+        built()
     })
 }
 

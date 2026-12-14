@@ -1171,6 +1171,13 @@ fn to_parser_descr_closure(stx: Syntax, cat_name: Name) -> lean_obj::Obj {
     .into_obj()
 }
 
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `toParserDescr stx catName`: v4.37's compiled original (its port is held there).
+        fn to_parser_descr_v437(m: &mut TermM<'_>, stx0: Syntax, cat_name1: Name) -> core::result::Result<lean_types::Prod<Syntax, lean_types::Option<Nat>>, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_toParserDescr"(stx0, cat_name1, m..6);
+    }
+}
+
 /// `toParserDescr stx catName`: the `ParserDescr` term of the parser syntax `stx`, and the
 /// left-hand precedence when it is a trailing parser.
 pub fn to_parser_descr(
@@ -1178,6 +1185,12 @@ pub fn to_parser_descr(
     stx: &Syntax,
     cat_name: &Name,
 ) -> Result<(Syntax, Option<Nat>), Exception> {
+    // Held on v4.37 (deprecated syntax and names are reported there): Rust callers reach the
+    // compiled original.
+    slean_version::if_else_ge_4_37!({
+        to_parser_descr_v437(m, stx.clone(), cat_name.clone())
+            .map(|r| (r.fst().clone(), r.snd().get().cloned()))
+    } else {{
     use lean_types::lean::core_m::StateApi as _;
     let env = m.inner().inner().with_state(|s| s.env().clone());
     let behavior =
@@ -1191,6 +1204,7 @@ pub fn to_parser_descr(
     let mut st = None;
     let (new_stx, _) = pd_process(m, &ctx, &mut st, stx)?;
     Ok((new_stx, st))
+    }})
 }
 
 /// Port entries of the parser descriptions.
@@ -1297,9 +1311,11 @@ pub(crate) mod es_imports {
 
     type R = Result<lean_obj::Obj, lean_types::lean::exception::Exception>;
 
-    /// `liftMacroM x` at `CommandElabM` (`elabSyntax`'s specialization).
-    pub fn lift_macro_m(m: &mut lean_types::monad::CommandM<'_>, x: lean_obj::Obj) -> R {
-        crate::util::lift_macro_m(m, &x)
+    slean_version::if_lt_4_37! {
+        /// `liftMacroM x` at `CommandElabM` (`elabSyntax`'s specialization).
+        pub fn lift_macro_m(m: &mut lean_types::monad::CommandM<'_>, x: lean_obj::Obj) -> R {
+            crate::util::lift_macro_m(m, &x)
+        }
     }
 
     /// `recordExtraModUseFromDecl declName isMeta` at `CommandElabM` (`elabSyntax`'s
@@ -1319,14 +1335,16 @@ pub(crate) mod es_imports {
         crate::command::lift_core_m(m, lean_obj::Value::into_obj(act))
     }
 
-    /// `addTrace cls msg` at `CommandElabM` (`elabSyntax`'s specialization).
-    pub fn add_trace(
-        m: &mut lean_types::monad::CommandM<'_>,
-        cls: lean_types::init::prelude::Name,
-        msg: lean_types::lean::message::MessageData,
-    ) -> R {
-        super::add_trace_cmd(m, &cls, msg)?;
-        Ok(lean_obj::Obj::boxed(0))
+    slean_version::if_lt_4_37! {
+        /// `addTrace cls msg` at `CommandElabM` (`elabSyntax`'s specialization).
+        pub fn add_trace(
+            m: &mut lean_types::monad::CommandM<'_>,
+            cls: lean_types::init::prelude::Name,
+            msg: lean_types::lean::message::MessageData,
+        ) -> R {
+            super::add_trace_cmd(m, &cls, msg)?;
+            Ok(lean_obj::Obj::boxed(0))
+        }
     }
 }
 
@@ -1349,6 +1367,7 @@ fn cmd_env(m: &CommandM<'_>) -> lean_types::lean::environment::LeanEnvironment {
     m.with_state(|s| s.env().clone())
 }
 
+slean_version::if_lt_4_37! {
 /// `hasConst n` at `CommandElabM`, and under `withoutExporting`.
 fn has_const_cmd(m: &CommandM<'_>, n: &Name, without_exporting: bool) -> bool {
     use lean_types::lean::environment::{EnvironmentHeaderApi as _, LeanEnvironmentApi as _};
@@ -1358,12 +1377,14 @@ fn has_const_cmd(m: &CommandM<'_>, n: &Name, without_exporting: bool) -> bool {
     }
     slean_env::environment::contains(env, n.clone(), true)
 }
+}
 
 fn curr_namespace(m: &mut CommandM<'_>) -> Result<Name, Exception> {
     use lean_types::lean::elab::command::scope::ScopeApi as _;
     Ok(crate::command::get_scope(m)?.curr_namespace().clone())
 }
 
+slean_version::if_lt_4_37! {
 /// `trace cls fun _ => msg` at `CommandElabM`.
 pub(crate) fn cmd_trace(
     m: &mut CommandM<'_>,
@@ -1386,6 +1407,7 @@ pub(crate) fn cmd_trace(
         es_imports::add_trace(m, cls.clone(), msg())?;
     }
     Ok(())
+}
 }
 
 /// The parts of a `syntax` command its pattern binds.
@@ -1411,6 +1433,7 @@ fn opt_node(stx: &Syntax, k: &Name) -> Option<Option<Syntax>> {
     None
 }
 
+slean_version::if_lt_4_37! {
 fn match_syntax_cmd(stx: &Syntax) -> Option<SyntaxCmd> {
     if !is_of_kind(stx, &cmd_k("syntax")) {
         return None;
@@ -1441,14 +1464,29 @@ fn match_syntax_cmd(stx: &Syntax) -> Option<SyntaxCmd> {
         cat,
     })
 }
+}
 
+slean_version::if_lt_4_37! {
 /// `quote n` for a node kind (a name).
 fn quote_kind(n: &Name) -> Syntax {
     crate::quot::quote_name(n)
 }
+}
+
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `elabSyntax stx`: v4.37's compiled original (its port is held there).
+        fn elab_syntax_v437(m: &mut CommandM<'_>, stx0: Syntax) -> core::result::Result<Name, lean_types::lean::exception::Exception> = "l_Lean_Elab_Command_elabSyntax"(stx0, m..2);
+    }
+}
 
 /// `elabSyntax stx`: the parser declaration of a `syntax` command, elaborated; its node kind.
 pub fn elab_syntax(m: &mut CommandM<'_>, stx: &Syntax) -> Result<Name, Exception> {
+    // Held on v4.37 (deprecated syntax and names are reported there): Rust callers reach the
+    // compiled original.
+    slean_version::if_else_ge_4_37!({
+        elab_syntax_v437(m, stx.clone())
+    } else {{
     let Some(sc) = match_syntax_cmd(stx) else {
         return Err(crate::exception::unsupported_syntax_exception());
     };
@@ -1685,6 +1723,7 @@ pub fn elab_syntax(m: &mut CommandM<'_>, stx: &Syntax) -> Result<Name, Exception
         )?;
         Ok(kind)
     })
+    }})
 }
 
 /// Port entries of the `syntax` command.
@@ -2172,6 +2211,7 @@ mod pn_imports {
     }
 }
 
+slean_version::if_lt_4_37! {
 /// `hasConst n` at `TermElabM`, and under `withoutExporting`.
 fn has_const_term(m: &TermM<'_>, n: &Name, without_exporting: bool) -> bool {
     use lean_types::lean::core_m::StateApi as _;
@@ -2182,12 +2222,25 @@ fn has_const_term(m: &TermM<'_>, n: &Name, without_exporting: bool) -> bool {
     }
     slean_env::environment::contains(env, n.clone(), true)
 }
+}
+
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `elabParserName? stx`: v4.37's compiled original (its port is held there).
+        fn elab_parser_name_q_v437(m: &mut TermM<'_>, stx0: Syntax) -> core::result::Result<lean_types::Option<lean_types::lean::parser::extension::ParserResolution>, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_elabParserName_x3f"(stx0, m..6);
+    }
+}
 
 /// `elabParserName? stx`: the parser, category or alias `stx` names, with its term information.
 pub fn elab_parser_name_q(
     m: &mut TermM<'_>,
     stx: &Syntax,
 ) -> Result<Option<lean_types::lean::parser::extension::ParserResolution>, Exception> {
+    // Held on v4.37 (deprecated syntax and names are reported there): Rust callers reach the
+    // compiled original.
+    slean_version::if_else_ge_4_37!({
+        elab_parser_name_q_v437(m, stx.clone()).map(|r| r.get().cloned())
+    } else {{
     use lean_types::lean::core_m::StateApi as _;
     use lean_types::lean::parser::extension::{ParserResolution, ParserResolutionView as V};
     let r = pn_imports::resolve_parser_name(m.inner_mut().inner_mut(), stx.clone())?;
@@ -2249,6 +2302,7 @@ pub fn elab_parser_name_q(
             throw_at_term(m, stx, msg)
         }
     }
+    }})
 }
 
 /// `elabParserName stx`: `elabParserName?`, an error when nothing is found.

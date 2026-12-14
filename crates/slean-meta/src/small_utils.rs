@@ -406,8 +406,9 @@ pub mod exports {
     pub fn mk_has_not_bit_proof(m: &mut MetaM<'_>, e: Expr, ns: &LArray<Nat>) -> R<Expr> {
         super::mk_has_not_bit_proof(m, &e, &nats(ns))
     }
-    pub fn is_has_not_bit_q(e: Expr) -> lean_types::Option<Expr> {
-        lean_types::Option::from_option(super::is_has_not_bit_q(&e))
+    /// `e` is borrowed in v4.37's compiled signature and owned before.
+    pub fn is_has_not_bit_q(e: impl std::borrow::Borrow<Expr>) -> lean_types::Option<Expr> {
+        lean_types::Option::from_option(super::is_has_not_bit_q(e.borrow()))
     }
     pub fn refutable_has_not_bit_q(m: &mut MetaM<'_>, e: Expr) -> R<lean_types::Option<Expr>> {
         Ok(lean_types::Option::from_option(

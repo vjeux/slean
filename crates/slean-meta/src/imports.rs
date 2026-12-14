@@ -212,9 +212,56 @@ pub fn instantiate_rev_range_slice(e: &Expr, begin: usize, end: usize, subst: &[
     }
 }
 
-/// `Lean.Expr.cleanupAnnotations e`.
+/// `Lean.Expr.cleanupAnnotations e`. v4.37 changed it (its port is held there, spec 036 FR2) and
+/// its compiled code borrows `e`, so on v4.37 this calls the compiled original.
 pub fn expr_cleanup_annotations(e: Expr) -> Expr {
     slean_data::vocab::expr2::cleanup_annotations(e)
+}
+
+/// `Lean.Expr.instantiateLevelParams e ps us`, through Lean's entry point (v4.37's compiled code
+/// borrows the lists; slean-env's version-neutral call).
+pub fn instantiate_level_params_call(
+    e: &Expr,
+    ps: &lean_types::List<Name>,
+    us: &lean_types::List<lean_types::lean::level::Level>,
+) -> Expr {
+    slean_env::environment::instantiate_level_params_call(e, ps, us)
+}
+
+/// `{} : CollectFVars.State` (`instInhabitedState`'s default, which v4.37's lean-calls exposes as
+/// the instance rather than its value).
+pub fn collect_fvars_state_default() -> lean_types::lean::util::collect_f_vars::State {
+    slean_version::if_else_ge_4_37!({{
+        use lean_types::init::prelude::InhabitedApi as _;
+        slean_data::lean_globals::lean::util::collect_f_vars::INST_INHABITED_STATE
+            .get()
+            .default()
+            .clone()
+    }} else {
+        slean_data::lean_globals::lean::util::collect_f_vars::DEFAULT
+            .get()
+            .clone()
+    })
+}
+
+/// `Lean.Expr.isTrue e` (direct Rust call).
+pub fn expr_is_true(e: &Expr) -> bool {
+    slean_data::vocab::expr2::is_true(e.clone())
+}
+
+/// `Lean.privatePrefix? n` (direct Rust call).
+pub fn private_prefix_q(n: &Name) -> lean_types::Option<Name> {
+    slean_core::private_name::private_prefix_q(n)
+}
+
+/// `Lean.isHasNotBit? e` (direct Rust call).
+pub fn is_has_not_bit_q(e: &Expr) -> lean_types::Option<Expr> {
+    crate::small_utils::exports::is_has_not_bit_q(e.clone())
+}
+
+/// `Lean.Expr.isFalse e` (direct Rust call).
+pub fn expr_is_false(e: &Expr) -> bool {
+    slean_data::vocab::expr2::is_false(e.clone())
 }
 
 /// `Lean.Expr.instantiateRev e subst`.

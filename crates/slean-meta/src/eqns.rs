@@ -547,8 +547,10 @@ pub fn with_eqn_options_ported<T>(
         .to_env_extension()
         .async_mode()
         .clone();
+    let inhabited = lean_types::init::prelude::Inhabited::mk(LArray::new());
+    // v4.37's compiled `MapDeclarationExtension.find?` borrows the `Inhabited` instance.
     let values = lc::env_extension::find_q(
-        lean_types::init::prelude::Inhabited::mk(LArray::new()),
+        slean_version::if_else_ge_4_37!({ &inhabited } else { inhabited }),
         ext,
         m.env(),
         decl_name.clone(),

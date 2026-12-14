@@ -419,14 +419,13 @@ pub fn inductive_syntax_to_view(
     is_coinductive: bool,
 ) -> R<lean_types::lean::elab::mutual_inductive::InductiveView> {
     use lean_types::lean::core_m::{ColdApi, ContextApi as CoreContextApi};
-    use lean_types::lean::elab::attributes::{Attribute, AttributeApi};
     use lean_types::lean::elab::decl_modifiers::{ExpandDeclIdResultApi, ModifiersApi};
     use lean_types::lean::elab::mutual_inductive::{InductiveView, InductiveViewApi};
     let is_class = is_of_kind(&decl, PARSER_COMMAND_CLASS_INDUCTIVE.get());
     let modifiers = if is_class {
         slean_elab::decl_modifiers::modifiers_add_first_attr(
             modifiers,
-            Attribute::mk(
+            lean_types::compat::attribute_mk(
                 lean_types::lean::attributes::AttributeKind::Global,
                 CLASS_ATTR_NAME.get().clone(),
                 lean_types::init::prelude::Syntax::missing(),

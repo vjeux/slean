@@ -112,54 +112,30 @@ pub fn init_fn_trace_classes() -> Result<Obj, IoError> {
 /// (own constant, spec 002 FR16): the other fields at `Meta.Config`'s defaults.
 pub fn synth_instance_config() -> lean_types::lean::meta::basic::Config {
     use lean_types::init::meta_types::{EtaStructMode, TransparencyMode};
-    use lean_types::lean::meta::basic::{Config, ConfigApi as _, ProjReductionKind};
+    use lean_types::lean::meta::basic::{Config, ProjReductionKind};
     static C: lean_obj::LeanLazy<Config> = lean_obj::LeanLazy::new(|| {
-        slean_version::if_else_ge_4_34!({
-            Config::mk(
-                true,  // foApprox
-                true,  // ctxApprox
-                false, // quasiPatternApprox
-                false, // constApprox
-                true,  // isDefEqStuckEx
-                true,  // unificationHints
-                true,  // proofIrrelevance
-                false, // assignSyntheticOpaque
-                true,  // offsetCnstrs
-                TransparencyMode::Instances,
-                EtaStructMode::All,
-                false, // univApprox
-                true,  // iota
-                true,  // beta
-                ProjReductionKind::YesWithDelta,
-                true,  // zeta
-                true,  // zetaDelta
-                true,  // zetaUnused
-                true,  // zetaHave
-                false, // canUnfoldPredicateConfig := .default
-            )
-        } else {
-            Config::mk(
-                true,
-                true,
-                false,
-                false,
-                true,
-                true,
-                true,
-                false,
-                true,
-                TransparencyMode::Instances,
-                EtaStructMode::All,
-                false,
-                true,
-                true,
-                ProjReductionKind::YesWithDelta,
-                true,
-                true,
-                true,
-                true,
-            )
-        })
+        lean_types::compat::meta_config_mk(
+            true,  // foApprox
+            true,  // ctxApprox
+            false, // quasiPatternApprox
+            false, // constApprox
+            true,  // isDefEqStuckEx
+            true,  // unificationHints
+            true,  // proofIrrelevance
+            false, // assignSyntheticOpaque
+            true,  // offsetCnstrs
+            TransparencyMode::Instances,
+            EtaStructMode::All,
+            false, // univApprox
+            true,  // iota
+            true,  // beta
+            ProjReductionKind::YesWithDelta,
+            true,  // zeta
+            true,  // zetaDelta
+            true,  // zetaUnused
+            true,  // zetaHave
+            false, // canUnfoldPredicateConfig := .default
+        )
     });
     C.get().clone()
 }

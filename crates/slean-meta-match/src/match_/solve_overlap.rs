@@ -67,6 +67,14 @@ pub fn contradiction_quick(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<bool> {
     })
 }
 
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `mvarId.closeIfDistinctFloatLits h lhs rhs` (v4.37, Lean/Meta/Tactic/Contradiction.lean):
+        /// closes the goal when `h : lhs = rhs` equates distinct float literals.
+        fn close_if_distinct_float_lits_v437(m: &mut MetaM<'_>, mvar_id0: MVarId, h1: Expr, lhs2: Expr, rhs3: Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_MVarId_closeIfDistinctFloatLits"(mvar_id0, h1, lhs2, rhs3, m..4);
+    }
+}
+
 /// `InjectionAnyResult`.
 enum InjectionAnyResult {
     Solved,
@@ -104,6 +112,13 @@ fn injection_any(
             if is_def_eq(m, &lhs, &rhs)? {
                 continue;
             }
+            // v4.37 closes the goal on distinct `Float`/`Float32` literals.
+            slean_version::if_ge_4_37! {{
+                let h = Expr::fvar(local_decl.fvar_id().clone());
+                if close_if_distinct_float_lits_v437(m, mvar_id.clone(), h, lhs.clone(), rhs.clone())? {
+                    return Ok(InjectionAnyResult::Solved);
+                }
+            }}
             let lhs = whnf(m, &lhs)?;
             let rhs = whnf(m, &rhs)?;
             if is_raw_nat_lit(&lhs) && is_raw_nat_lit(&rhs) {

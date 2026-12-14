@@ -11,59 +11,35 @@ use lean_obj::{LString, Nat};
 use lean_types::init::meta_types::{EtaStructMode, TransparencyMode};
 use lean_types::lean::expr::MVarIdApi as _;
 use lean_types::lean::meta::basic::{
-    Config, ConfigApi as _, ConfigWithKey, ConfigWithKeyApi as _, ProjReductionKind,
+    Config, ConfigWithKey, ConfigWithKeyApi as _, ProjReductionKind,
 };
 use slean_core::rt::views::*;
 
 /// `{ : Meta.Config }` with `transparency`, `iota` and `proj` given and every other field at its
 /// declared default (Lean/Meta/Basic.lean's `structure Config`).
 fn meta_config(transparency: TransparencyMode, iota: bool, proj: ProjReductionKind) -> Config {
-    slean_version::if_else_ge_4_34!({
-        Config::mk(
-            false, // foApprox
-            false, // ctxApprox
-            false, // quasiPatternApprox
-            false, // constApprox
-            false, // isDefEqStuckEx
-            true,  // unificationHints
-            true,  // proofIrrelevance
-            false, // assignSyntheticOpaque
-            true,  // offsetCnstrs
-            transparency,
-            EtaStructMode::All,
-            true, // univApprox
-            iota,
-            true, // beta
-            proj,
-            true,  // zeta
-            true,  // zetaDelta
-            true,  // zetaUnused
-            true,  // zetaHave
-            false, // canUnfoldPredicateConfig := .default
-        )
-    } else {
-        Config::mk(
-            false,
-            false,
-            false,
-            false,
-            false,
-            true,
-            true,
-            false,
-            true,
-            transparency,
-            EtaStructMode::All,
-            true,
-            iota,
-            true,
-            proj,
-            true,
-            true,
-            true,
-            true,
-        )
-    })
+    lean_types::compat::meta_config_mk(
+        false, // foApprox
+        false, // ctxApprox
+        false, // quasiPatternApprox
+        false, // constApprox
+        false, // isDefEqStuckEx
+        true,  // unificationHints
+        true,  // proofIrrelevance
+        false, // assignSyntheticOpaque
+        true,  // offsetCnstrs
+        transparency,
+        EtaStructMode::All,
+        true, // univApprox
+        iota,
+        true, // beta
+        proj,
+        true,  // zeta
+        true,  // zetaDelta
+        true,  // zetaUnused
+        true,  // zetaHave
+        false, // canUnfoldPredicateConfig := .default
+    )
 }
 
 /// `cfg.toConfigWithKey`.

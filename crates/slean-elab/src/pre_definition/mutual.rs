@@ -95,6 +95,14 @@ pub fn add_pre_def_attributes(m: &mut TermM<'_>, pre_defs: LArray<PreDefinition>
     Ok(())
 }
 
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `Mutual.addPreDefsFromUnary docCtx preDefs preDefsNonrec unaryPreDefNonRec cacheProofs`:
+        /// v4.37's compiled original (its port is held there).
+        fn add_pre_defs_from_unary_v437(m: &mut TermM<'_>, doc_ctx0: crate::pre_definition::basic::DocCtx, pre_defs1: LArray<PreDefinition>, pre_defs_nonrec2: &LArray<PreDefinition>, unary3: PreDefinition, cache_proofs4: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Mutual_addPreDefsFromUnary"(doc_ctx0, pre_defs1, pre_defs_nonrec2, unary3, cache_proofs4, m..6);
+    }
+}
+
 /// `addPreDefsFromUnary docCtx preDefs preDefsNonrec unaryPreDefNonRec cacheProofs`: the unary
 /// (packed) non-recursive definition, then (unless it is the clique's only function itself) each
 /// function's non-recursive definition in terms of it, with `allowUnsafeReducibility` set. The
@@ -107,6 +115,12 @@ pub fn add_pre_defs_from_unary(
     unary_pre_def_non_rec: PreDefinition,
     cache_proofs: bool,
 ) -> Result<()> {
+    // Held on v4.37 (the unary definition no longer carries the docstrings there): Rust callers reach
+    // the compiled original.
+    slean_version::if_else_ge_4_37!({
+        add_pre_defs_from_unary_v437(m, doc_ctx, pre_defs, pre_defs_nonrec, unary_pre_def_non_rec, cache_proofs)
+            .map(|_| ())
+    } else {{
     use lean_types::lean::elab::decl_modifiers::ModifiersApi;
     let implemented_by = name_of(&["implemented_by"]);
     let modifiers = unary_pre_def_non_rec.modifiers().clone();
@@ -196,4 +210,5 @@ pub fn add_pre_defs_from_unary(
             }
         },
     )
+    }})
 }

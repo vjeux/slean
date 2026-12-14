@@ -124,9 +124,7 @@ pub fn meta_context() -> lean_types::lean::meta::basic::Context {
 /// `Meta.State`'s `{}`.
 pub fn meta_state() -> lean_types::lean::meta::basic::State {
     use lean_containers::persistent_array::PersistentArrayExt as _;
-    use lean_types::lean::meta::basic::{
-        Cache, CacheApi as _, Diagnostics, DiagnosticsApi as _, State, StateApi as _,
-    };
+    use lean_types::lean::meta::basic::{Diagnostics, DiagnosticsApi as _, State, StateApi as _};
     let mctx = lean_types::lean::metavar_context::MetavarContext::from_obj(
         slean_data::lean_globals::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
             .get()
@@ -135,21 +133,16 @@ pub fn meta_state() -> lean_types::lean::meta::basic::State {
     );
     State::mk(
         mctx,
-        // v4.37 adds the `unfold` cache (`UnfoldCache`: two empty generations, `newSize := 0`).
+        // v4.37's `{} : Cache` is the compiled `default`: its `inferType` is a `BudgetedCache`,
+        // its `synthInstance` a `SynthInstanceCache` (`raw` and `shared` maps), and it adds the
+        // `unfold` cache (two empty generations, `newSize := 0`), all empty. An empty map in place
+        // of the `SynthInstanceCache` structure crashed compiled `findCachedResult?`.
         slean_version::if_else_ge_4_37!({
-            {
-                use lean_types::lean::meta::basic::{UnfoldCache, UnfoldCacheApi as _};
-                Cache::mk(
-                    empty_phm(),
-                    empty_phm(),
-                    empty_phm(),
-                    empty_phm(),
-                    empty_phm(),
-                    empty_phm(),
-                    UnfoldCache::mk(empty_phm(), empty_phm(), Nat::small(0)),
-                )
-            }
-        } else {
+            lean_calls::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
+                .get()
+                .clone()
+        } else {{
+            use lean_types::lean::meta::basic::{Cache, CacheApi as _};
             Cache::mk(
                 empty_phm(),
                 empty_phm(),
@@ -158,7 +151,7 @@ pub fn meta_state() -> lean_types::lean::meta::basic::State {
                 empty_phm(),
                 empty_phm(),
             )
-        }),
+        }}),
         lean_types::lean_std::data::tree_set::basic::TreeSet::from_obj(leaf()),
         lean_types::lean::data::persistent_array::PersistentArray::empty(),
         Diagnostics::mk(

@@ -1041,9 +1041,9 @@ fn core_state(env: Environment, cache: CoreCache, ngen: NameGenerator) -> CoreSt
     });
     let recorded_deps: Obj = slean_version::if_else_ge_4_36!({
         {
-            use lean_types::lean::core_m::{RecordedDeps, RecordedDepsApi as _};
+            use lean_types::lean::core_m::RecordedDeps;
             static RECORDED_DEPS: lean_obj::LeanLazy<RecordedDeps> = lean_obj::LeanLazy::new(|| {
-                RecordedDeps::mk(
+                lean_types::compat::recorded_deps_mk(
                     LArray::new(),
                     slean_data::lean_globals::lean::data::options::EMPTY.get().clone(),
                     LArray::new(),

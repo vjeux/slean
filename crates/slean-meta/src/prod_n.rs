@@ -609,14 +609,15 @@ pub mod exports {
     pub fn mk_pprod_mk(m: &mut MetaM<'_>, e1: Expr, e2: Expr) -> R<Expr> {
         super::mk_pprod_mk(m, &e1, &e2)
     }
-    pub fn mk_pprod_fst(t: Expr, e: Expr) -> Expr {
-        super::mk_pprod_fst(&t, &e)
+    /// `t` is borrowed in v4.37's compiled signature (as in `mkPProdSnd`) and owned before.
+    pub fn mk_pprod_fst(t: impl std::borrow::Borrow<Expr>, e: Expr) -> Expr {
+        super::mk_pprod_fst(t.borrow(), &e)
     }
     pub fn mk_pprod_fst_m(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
         super::mk_pprod_fst_m(m, &e)
     }
-    pub fn mk_pprod_snd(t: Expr, e: Expr) -> Expr {
-        super::mk_pprod_snd(&t, &e)
+    pub fn mk_pprod_snd(t: impl std::borrow::Borrow<Expr>, e: Expr) -> Expr {
+        super::mk_pprod_snd(t.borrow(), &e)
     }
     pub fn mk_pprod_snd_m(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
         super::mk_pprod_snd_m(m, &e)
