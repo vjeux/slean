@@ -247,7 +247,9 @@ pub fn run(root: &Path, cmd: &str, dirs: &[String]) -> Result<()> {
     }
     ensure!(cmd == "publish", "invalid publication request");
     ensure!(
-        !fp.starts_with("830c80fb") && !fp.starts_with("d77899652b4b"),
+        !fp.starts_with("830c80fb")
+            && !fp.starts_with("d77899652b4b")
+            && !fp.starts_with("da30461089b2"),
         "this candidate was rejected in visual review"
     );
     let old = previous

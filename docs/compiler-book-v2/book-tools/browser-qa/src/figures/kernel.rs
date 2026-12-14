@@ -15,7 +15,7 @@ pub(super) fn run(q: &mut Qa, id: &str) -> R<Value> {
     let check = |v: &str| test(&q.b, id, v);
     let mut changes = vec![];
     match id{
-"6.1"=>check("labels.filter(x=>x==='nat_lit 2').length===2 && labels.includes('Nat.add') && labels.some(x=>x.includes('nine unfoldings'))")?,
+"6.1"=>check("labels.filter(x=>x==='nat_lit 2').length===2 && labels.includes('Nat.add') && labels.some(x=>x.includes('nine unfoldings')) && q('[data-reduction-step]').length===5 && q('[data-reduction-step]').every(g=>g.querySelector('line').getBoundingClientRect().left-g.querySelector('text').getBoundingClientRect().right>=5)")?,
 "6.2"=>check("q('[data-rebuilt=yes]').length===3 && labels.filter(x=>x==='a').length===1 && labels.filter(x=>x==='#0').length===2")?,
 "6.3"=>check("labels.includes('Quick identity and shape') && labels.includes('Weak-head reduction') && labels.includes('Proof irrelevance') && labels.includes('Unit-like types') && q('circle').length===24")?,
 "6.4"=>{check("q('[data-route]').filter(e=>e.dataset.first==='Exact kernel').length===2")?;key(&q.b,control(&q.b,id,"button",0)?," ")?;let b=scene(q,id,"nbe routing")?;test(&q.b,id,"q('[data-route]').every(e=>e.dataset.first==='Evaluator') && labels.some(x=>x.includes('Saturated range')) && labels.some(x=>x.includes('exact replay'))")?;changes.push(change(&a,&b,"two entry routes change")?);},
@@ -32,7 +32,7 @@ pub(super) fn run(q: &mut Qa, id: &str) -> R<Value> {
 "6.15"=>check("labels.includes('Two fixers')&&labels.includes('Builders · up to 8')&&labels.filter(t=>t==='k+2').length===5")?,
 "6.16"=>{check("Math.max(...q('[data-finish]').map(e=>+e.dataset.finish))===12")?;key(&q.b,control(&q.b,id,"button",0)?," ")?;let b=scene(q,id,"parallel checks")?;test(&q.b,id,"q('[data-finish]').map(e=>e.dataset.finish).join(',')==='4,2,5,4,6,6'&&q('[data-validation]').length===6")?;changes.push(change(&a,&b,"timing lanes")?);},
 "6.17"=>check("labels.includes('List.map')&&labels.includes('C')&&labels.filter(t=>t==='none').length===3")?,
-"6.18"=>check("labels.includes('Diagnostics / cancellation')&&labels.includes('Confirm with exact')&&labels.includes('Decline / unsupported')")?,
+"6.18"=>check("labels.includes('Diagnostics / cancellation') && labels.includes('Confirm with exact') && labels.includes('Decline / unsupported') && q('[data-decision-cell]').length===10 && q('[data-decision-cell]').every(g=>{const r=g.querySelector('rect').getBoundingClientRect(),t=g.querySelector('text').getBoundingClientRect();return Math.min(t.left-r.left,r.right-t.right)>=4 && Math.min(t.top-r.top,r.bottom-t.bottom)>=2})")?,
 "6.19"=>check("q('[data-import-unit=stock]').length===47&&q('[data-import-unit=bulk]').length===1&&q('[data-worker-slot]').length===40")?,
 "6.20"=>check("q('[data-visible]').length===25&&Array.from({length:5},(_,i)=>q('[data-visible]').filter(e=>+e.dataset.row===i).reduce((v,e)=>v+(+e.dataset.visible<<+e.dataset.column),0)).join(',')==='0,1,3,1,11'")?,
 "6.21"=>check("q('[data-stock]').map(e=>+e.dataset.stock).join(',')==='58,88.8,98.7,70.5,2010'&&q('[data-bulk]').map(e=>+e.dataset.bulk).join(',')==='2.1,3.1,3.6,3.7,17.6'&&q('[data-stock]').every((e,i)=>+e.getAttribute('cx')>+q('[data-bulk]')[i].getAttribute('cx'))")?,_=>return unregistered(id)};
