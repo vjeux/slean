@@ -15,7 +15,9 @@ use crate::tc::{R, reject};
 
 use crate::tc::{nat_bytes, nat_max_size};
 
-impl<'a, const OVERLAY: bool, const FLAT: bool> Vk<'a, OVERLAY, FLAT> {
+impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
+    Vk<'a, OVERLAY, FLAT, L>
+{
     /// `whnf_core`: projections, iota, quotients and `let` variables, no delta. The
     /// structure of a projection is brought to `whnf`: Lean's `cheap_proj` (only
     /// `whnf_core`, in definitional equality) is not used, as in nano-lean: it repeats

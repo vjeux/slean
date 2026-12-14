@@ -25,12 +25,14 @@ pub mod env;
 mod expr;
 pub mod inductive;
 mod level;
+pub mod loader;
 pub mod names;
 pub mod nbe;
 pub mod tc;
 
 pub use env::Env;
 pub use expr::expr_eqv;
+pub use loader::{EnvLoader, Loading, NoLoader};
 pub use tc::{Checker, Failure, KernelError, R};
 
 use slean_term::decl::*;

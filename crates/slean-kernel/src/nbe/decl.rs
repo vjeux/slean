@@ -29,7 +29,7 @@ fn debug_decl() -> bool {
     *S.get_or_init(|| std::env::var_os("SLEAN_DEBUG_DECL").is_some())
 }
 
-impl<const OVERLAY: bool, const FLAT: bool> Vk<'_, OVERLAY, FLAT> {
+impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, OVERLAY, FLAT, L> {
     /// Starts checking a declaration with universe parameters `ps`.
     fn begin(&mut self, ps: &[NameId]) {
         let levels: smallvec::SmallVec<[LevelId; 4]> =
@@ -179,8 +179,8 @@ impl<const OVERLAY: bool, const FLAT: bool> Vk<'_, OVERLAY, FLAT> {
 /// checks each in: the constants before the block for the types of its types, those and its
 /// inductive types for its constructors' types, the whole block for its recursors' types.
 /// A term the evaluation-based checker declines on is left to the reference port.
-impl<const OVERLAY: bool, const FLAT: bool> crate::inductive::BlockChecker
-    for Vk<'_, OVERLAY, FLAT>
+impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
+    crate::inductive::BlockChecker for Vk<'_, OVERLAY, FLAT, L>
 {
     fn check_block_term(
         &mut self,
@@ -232,17 +232,24 @@ fn handled(d: &ExportDecl) -> bool {
 }
 
 /// One kernel thread: the evaluation-based checker and the reference port.
-pub struct Worker<'a, const OVERLAY: bool = false, const FLAT: bool = false> {
-    pub(crate) vk: Vk<'a, OVERLAY, FLAT>,
+pub struct Worker<
+    'a,
+    const OVERLAY: bool = false,
+    const FLAT: bool = false,
+    L: crate::loader::EnvLoader = crate::loader::NoLoader,
+> {
+    pub(crate) vk: Vk<'a, OVERLAY, FLAT, L>,
     pub(crate) tc: Checker<'a>,
 }
 
 /// Local terms the reference port keeps before starting a new session.
 const REF_SESSION_EXPRS: usize = 1 << 22;
 
-impl<'a, const OVERLAY: bool, const FLAT: bool> Worker<'a, OVERLAY, FLAT> {
+impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
+    Worker<'a, OVERLAY, FLAT, L>
+{
     /// A worker for the declarations of `env` (built by [`crate::build_env`]).
-    pub fn new(store: &'a Frozen, env: &'a Env) -> Worker<'a, OVERLAY, FLAT> {
+    pub fn new(store: &'a Frozen, env: &'a Env) -> Worker<'a, OVERLAY, FLAT, L> {
         Worker {
             vk: Vk::new(store, env),
             tc: Checker::new(store, env),
@@ -256,11 +263,30 @@ impl<'a, const OVERLAY: bool, const FLAT: bool> Worker<'a, OVERLAY, FLAT> {
         store: &'a Frozen,
         env: &'a Env,
         buffers: super::Buffers,
-    ) -> Worker<'a, OVERLAY, FLAT> {
+    ) -> Worker<'a, OVERLAY, FLAT, L> {
         Worker {
             vk: Vk::with_buffers(store, env, buffers),
             tc: Checker::new(store, env),
         }
+    }
+
+    /// [`Worker::with_buffers`] over an environment that holds only some of the constants its
+    /// declarations name (spec 014 FR15): a constant `env` does not hold comes from
+    /// `loading`, its terms decoded into the worker's overlay the first time a check names it
+    /// in a session, with order 0 (visible to every declaration). A declaration it declines
+    /// on, and one it rejects after a lookup the loader did not answer, is left to the
+    /// caller (the reference port has no loader). The worker reads overlay terms
+    /// (`OVERLAY`).
+    pub fn with_loader(
+        store: &'a Frozen,
+        env: &'a Env,
+        buffers: super::Buffers,
+        loading: &'a crate::loader::Loading<L>,
+    ) -> Worker<'a, OVERLAY, FLAT, L> {
+        assert!(OVERLAY, "a worker with a loader reads overlay terms");
+        let mut w = Worker::with_buffers(store, env, buffers);
+        w.vk.loading = Some(loading);
+        w
     }
 
     /// The worker's large allocations, for the next worker.
@@ -287,9 +313,16 @@ impl<'a, const OVERLAY: bool, const FLAT: bool> Worker<'a, OVERLAY, FLAT> {
             .set_stack_room(bytes.saturating_sub(crate::tc::STACK_MARGIN));
     }
 
-    /// Checks declaration `k` of an export whose constants are all in the environment.
+    /// Checks declaration `k` of an export whose constants are all in the environment (or
+    /// come from the worker's loader, [`Worker::with_loader`]).
     pub fn check(&mut self, decls: &[ExportDecl], k: usize) -> R<()> {
         crate::decline_if_too_deep(&self.tc.st, &decls[k])?;
+        if L::LOADS && !handled(&decls[k]) {
+            // The reference port checks these (inductive blocks, the quotient package,
+            // unsafe and partial definitions), and it has no loader: the caller's own kernel
+            // takes them.
+            return crate::tc::decline("the reference port has no loader");
+        }
         if let ExportDecl::Inductive { types, ctors, recs } = &decls[k] {
             // The reference port checks the block; the evaluation-based checker type-checks
             // the block's own terms for it, with its session's caches.
@@ -326,15 +359,29 @@ impl<'a, const OVERLAY: bool, const FLAT: bool> Worker<'a, OVERLAY, FLAT> {
                     eprintln!("value: {}", self.tc.pp(v));
                 }
             }
-            match self.vk.check_constant(c) {
+            if L::LOADS {
+                self.vk.missed.set(false);
+            }
+            let r = self.vk.check_constant(c);
+            // With a loader, a rejection that followed a lookup the loader did not answer is no
+            // verdict (spec 014 FR15).
+            let r = match r {
+                Err(mut e) if L::LOADS && e.failure != Failure::Decline && self.vk.missed.get() => {
+                    e.failure = Failure::Decline;
+                    Err(e)
+                }
+                r => r,
+            };
+            match r {
                 // The evaluation-based checker gave up (a recursion limit): the reference
                 // port checks the declaration instead. The worker's state may be mid-way
                 // through an operation, so it starts a new session. Out of steps or cancelled
                 // ([`Worker::set_limits`]), there is no verdict: the reference port has neither
-                // bound.
+                // bound. With a loader neither: the reference port has no loader, so the
+                // caller's own kernel takes the declaration.
                 Err(e) if e.failure == Failure::Decline => {
                     self.vk.reset_session();
-                    if std::mem::take(&mut self.vk.limit_hit) {
+                    if std::mem::take(&mut self.vk.limit_hit) || L::LOADS {
                         Err(e)
                     } else {
                         crate::check_decl(&mut self.tc, decls, k)

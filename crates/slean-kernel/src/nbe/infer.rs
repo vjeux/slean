@@ -50,7 +50,7 @@ fn proj_slot(e: ExprId, sub: Sub) -> usize {
     (mix2(u64::from(e.0), u64::from(sub.0)) as usize) & (INFER_PROJ - 1)
 }
 
-impl<const OVERLAY: bool, const FLAT: bool> Vk<'_, OVERLAY, FLAT> {
+impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, OVERLAY, FLAT, L> {
     /// The type of term `e` in `env` with substitution `sub`. In check mode
     /// (`infer_only == false`) the term is also checked. The cache lookup is inlined; a
     /// miss calls [`Vk::infer_slow`].
@@ -219,6 +219,7 @@ impl<const OVERLAY: bool, const FLAT: bool> Vk<'_, OVERLAY, FLAT> {
                 Ok(self.mk_sort(l1))
             }
             ExprView::Const(c, ls) => {
+                self.ensure_const(c)?;
                 let Some(d) = self.decl(c) else {
                     return reject(format!("unknown constant '{}'", self.name_str(c)));
                 };
@@ -332,6 +333,7 @@ impl<const OVERLAY: bool, const FLAT: bool> Vk<'_, OVERLAY, FLAT> {
             ExprView::Str(_) => Ok(self.w.string),
             ExprView::MData(_, x) => self.infer(x, env, sub, infer_only),
             ExprView::Proj(s, i, x) => {
+                self.ensure_const(s)?;
                 let xt = self.infer(x, env, sub, infer_only)?;
                 let xv = self.eval(x, env, sub)?;
                 self.proj_type(s, i, xv, xt)
@@ -549,6 +551,7 @@ impl<const OVERLAY: bool, const FLAT: bool> Vk<'_, OVERLAY, FLAT> {
         if let Some(&t) = self.const_ty.get(&(c, ls)) {
             return Ok(t);
         }
+        self.ensure_const(c)?;
         let Some(d) = self.decl(c) else {
             return reject(format!("unknown constant '{}'", self.name_str(c)));
         };

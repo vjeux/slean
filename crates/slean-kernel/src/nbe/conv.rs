@@ -63,7 +63,7 @@ const PAST_PROBE: u64 = 1 << 10;
 /// (`true`: the right).
 type Past = smallvec::SmallVec<[(bool, V); PAST]>;
 
-impl<const OVERLAY: bool, const FLAT: bool> Vk<'_, OVERLAY, FLAT> {
+impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, OVERLAY, FLAT, L> {
     /// Definitional equality.
     pub(super) fn def_eq(&mut self, t: V, s: V) -> R<bool> {
         if t == s {

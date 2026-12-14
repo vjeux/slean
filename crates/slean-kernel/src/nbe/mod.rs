@@ -402,7 +402,19 @@ fn table<T: Clone, const N: usize>(x: T) -> Box<[T; N]> {
 
 /// One worker of the evaluation-based checker. With `FLAT`, its store's expressions are in
 /// one contiguous block and are read from it with no test of the table's layout.
-pub(crate) struct Vk<'a, const OVERLAY: bool = false, const FLAT: bool = false> {
+pub(crate) struct Vk<
+    'a,
+    const OVERLAY: bool = false,
+    const FLAT: bool = false,
+    L: crate::loader::EnvLoader = crate::loader::NoLoader,
+> {
+    /// Where the constants `env` does not hold come from ([`Worker::with_loader`]), and what
+    /// this session loaded (`None`: no such constant).
+    loading: Option<&'a crate::loader::Loading<L>>,
+    loaded_consts: FxHashMap<NameId, Option<&'a ConstantInfo>>,
+    /// A lookup found no constant where a loader may have had one: a rejection that follows
+    /// is no verdict.
+    missed: std::cell::Cell<bool>,
     base: &'a Frozen,
     /// `base`'s expressions, read without synchronization.
     exprs: ExprTable<'a>,
@@ -682,16 +694,18 @@ impl Buffers {
     }
 }
 
-impl<'a, const OVERLAY: bool, const FLAT: bool> Vk<'a, OVERLAY, FLAT> {
+impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
+    Vk<'a, OVERLAY, FLAT, L>
+{
     /// A worker for the declarations of `env`, whose terms are in `base`.
-    pub fn new(base: &'a Frozen, env: &'a Env) -> Vk<'a, OVERLAY, FLAT> {
+    pub fn new(base: &'a Frozen, env: &'a Env) -> Vk<'a, OVERLAY, FLAT, L> {
         Self::with_buffers(base, env, Buffers::new())
     }
 
     /// [`Vk::new`] over the buffers of an earlier worker ([`Vk::into_buffers`]): their memory is
     /// already the process's, so a worker for one declaration does not fault in megabytes of
     /// fresh pages (spec 014 FR15).
-    pub fn with_buffers(base: &'a Frozen, env: &'a Env, b: Buffers) -> Vk<'a, OVERLAY, FLAT> {
+    pub fn with_buffers(base: &'a Frozen, env: &'a Env, b: Buffers) -> Vk<'a, OVERLAY, FLAT, L> {
         let mut st = base.local();
         let names = Names::new(&mut st);
         let exprs = base.expr_table();
@@ -786,6 +800,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool> Vk<'a, OVERLAY, FLAT> {
                 sort1: V::NONE,
             },
             stack_floor: 0,
+            loading: None,
+            loaded_consts: FxHashMap::default(),
+            missed: std::cell::Cell::new(false),
             poll_left: POLL_EVERY,
             poll_interval: POLL_EVERY,
             steps: 0,
@@ -811,6 +828,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool> Vk<'a, OVERLAY, FLAT> {
             self.st.clear();
         }
         self.names = Names::new(&mut self.st);
+        if L::LOADS {
+            // Loaded constants' terms were overlay terms.
+            self.loaded_consts.clear();
+        }
         self.start_session();
     }
 
@@ -1057,8 +1078,86 @@ impl<'a, const OVERLAY: bool, const FLAT: bool> Vk<'a, OVERLAY, FLAT> {
             Some(e) if e.order == self.block_types && matches!(e.info, ConstantInfo::Induct(_)) => {
                 Some(&e.info)
             }
-            _ => None,
+            Some(_) => None,
+            None if L::LOADS => self.loaded_decl(n),
+            None => None,
         }
+    }
+
+    /// [`Vk::decl`] of a constant the environment does not hold: the one this session loaded
+    /// ([`Vk::ensure_const`]). A name never asked for is a lookup the loader did not answer.
+    fn loaded_decl(&self, n: NameId) -> Option<&'a ConstantInfo> {
+        match self.loaded_consts.get(&n) {
+            Some(c) => *c,
+            None => {
+                self.missed.set(true);
+                None
+            }
+        }
+    }
+
+    /// Loads constant `n` ([`Worker::with_loader`]) unless the environment holds it or this
+    /// session asked for it already. Compiled out without a loader.
+    #[inline(always)]
+    fn ensure_const(&mut self, n: NameId) -> R<()> {
+        if !L::LOADS || self.env.get(n).is_some() || self.loaded_consts.contains_key(&n) {
+            return Ok(());
+        }
+        self.load_const(n)
+    }
+
+    /// [`Vk::ensure_const`]'s load, with the constants the record names (an inductive's
+    /// constructors and block, a constructor's inductive, a recursor's block and its rules'
+    /// constructors), which later lookups reach from it.
+    #[cold]
+    #[inline(never)]
+    fn load_const(&mut self, n: NameId) -> R<()> {
+        let Some(loading) = self.loading else {
+            self.loaded_consts.insert(n, None);
+            return Ok(());
+        };
+        let c = match loading.load(n, &mut self.st) {
+            Ok(c) => c,
+            Err(m) => {
+                return decline(format!(
+                    "constant '{}' could not be loaded: {m}",
+                    self.name_str(n)
+                ));
+            }
+        };
+        self.loaded_consts.insert(n, c);
+        let Some(c) = c else {
+            return Ok(());
+        };
+        let mut terms: SmallVec<[ExprId; 4]> = SmallVec::new();
+        terms.push(c.cval().ty);
+        match c {
+            ConstantInfo::Defn(d) => terms.push(d.value),
+            ConstantInfo::Thm(t) => terms.push(t.value),
+            ConstantInfo::Opaque(o) => terms.push(o.value),
+            ConstantInfo::Rec(r) => terms.extend(r.rules.iter().map(|x| x.rhs)),
+            _ => {}
+        }
+        for e in terms {
+            if e != ExprId::NONE && self.st.expr(e).loose_bvar_range() == u32::MAX {
+                return decline(crate::TOO_DEEP);
+            }
+        }
+        let related: SmallVec<[NameId; 8]> = match c {
+            ConstantInfo::Induct(v) => v.ctors.iter().chain(&v.all).copied().collect(),
+            ConstantInfo::Ctor(v) => SmallVec::from_slice(&[v.induct]),
+            ConstantInfo::Rec(v) => v
+                .all
+                .iter()
+                .copied()
+                .chain(v.rules.iter().map(|x| x.ctor))
+                .collect(),
+            _ => SmallVec::new(),
+        };
+        for m in related {
+            self.ensure_const(m)?;
+        }
+        Ok(())
     }
 
     fn name_str(&self, n: NameId) -> String {

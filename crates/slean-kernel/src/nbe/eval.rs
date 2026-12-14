@@ -25,7 +25,7 @@ fn open_slot(e: ExprId, env: EnvId, sub: Sub) -> usize {
     (h as usize) & (EVAL_OPEN - 1)
 }
 
-impl<const OVERLAY: bool, const FLAT: bool> Vk<'_, OVERLAY, FLAT> {
+impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, OVERLAY, FLAT, L> {
     /// The value of the term `e` in `env`, with universe substitution `sub`. The lookups
     /// are inlined; a miss calls [`Vk::eval_slow`], so the fast paths pay no frame.
     #[inline(always)]
@@ -121,6 +121,7 @@ impl<const OVERLAY: bool, const FLAT: bool> Vk<'_, OVERLAY, FLAT> {
                 self.mk_sort(l)
             }
             ExprView::Const(c, ls) => {
+                self.ensure_const(c)?;
                 let ls = self.subst_levels(sub, ls);
                 self.mk_const(c, ls)
             }
@@ -183,6 +184,7 @@ impl<const OVERLAY: bool, const FLAT: bool> Vk<'_, OVERLAY, FLAT> {
             }
             ExprView::MData(_, x) => self.eval(x, env, sub)?,
             ExprView::Proj(s, i, x) => {
+                self.ensure_const(s)?;
                 let xv = self.eval(x, env, sub)?;
                 self.proj(s, i, xv)
             }

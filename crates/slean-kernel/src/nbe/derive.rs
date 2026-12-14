@@ -154,7 +154,7 @@ struct Slot {
     split: Option<(V, usize, usize)>,
 }
 
-impl<const OVERLAY: bool, const FLAT: bool> Vk<'_, OVERLAY, FLAT> {
+impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, OVERLAY, FLAT, L> {
     /// `v` reduced by a derived rule of its head, if one applies. Counts the unfoldings
     /// of hot definitions and derives their rules.
     pub(super) fn fire_rule(&mut self, v: V) -> R<Option<V>> {
