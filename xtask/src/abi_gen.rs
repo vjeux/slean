@@ -1038,6 +1038,33 @@ fn version_port_exists(
     ir_names.contains(lean) || rust.starts_with("gen_constants::")
 }
 
+/// spec 036 FR2: a version's ports-compat applied to its ports: `pending` drops a port (but not that
+/// version's own generated constant, [`compat_drops`], which keeps its path), any other target
+/// retargets it. The declarations a line matched go to `matched`.
+fn apply_ports_compat(
+    ports: &mut Vec<lean_abi_gen::calls::exports::Port>,
+    compat: &std::collections::HashMap<String, String>,
+    generated: &std::collections::BTreeSet<String>,
+    matched: &mut std::collections::BTreeSet<String>,
+) {
+    ports.retain(|p| {
+        if compat_drops(&p.rust, compat.get(&p.lean), generated.contains(&p.lean)) {
+            matched.insert(p.lean.clone());
+            false
+        } else {
+            true
+        }
+    });
+    for p in ports.iter_mut() {
+        if let Some(rust) = compat.get(&p.lean) {
+            matched.insert(p.lean.clone());
+            if rust != "pending" {
+                p.rust = rust.clone();
+            }
+        }
+    }
+}
+
 /// spec 036 FR2: the declarations a version's ports-compat holds (`<pred> <decl> = pending`).
 fn held_by_compat(
     compat: &std::collections::HashMap<String, String>,
@@ -1617,24 +1644,7 @@ fn write_exports(
             let mut compat_matched: BTreeSet<String> = BTreeSet::new();
             let apply_compat = |ports: &mut Vec<lean_abi_gen::calls::exports::Port>,
                                 matched: &mut BTreeSet<String>| {
-                ports.retain(|p| {
-                    if compat_drops(
-                        &p.rust,
-                        compat.get(&p.lean),
-                        version_generated.contains(&p.lean),
-                    ) {
-                        matched.insert(p.lean.clone());
-                        false
-                    } else {
-                        true
-                    }
-                });
-                for p in ports.iter_mut() {
-                    if let Some(rust) = compat.get(&p.lean) {
-                        matched.insert(p.lean.clone());
-                        p.rust = rust.clone();
-                    }
-                }
+                apply_ports_compat(ports, &compat, &version_generated, matched)
             };
             apply_compat(&mut ports, &mut compat_matched);
             let init_aliases =
@@ -5838,6 +5848,34 @@ mod tests {
                 .collect::<Vec<_>>(),
             ["Lean.Parser.Term.doReturn".to_string()]
         );
+        // The version's own generated constant survives its `pending` with its path; a held hand
+        // port goes; another target retargets.
+        let mut ports = lean_abi_gen::calls::exports::read_ports(
+            "A.c = gen_constants::c_a_c\nA.h = a::h\nA.r = a::r\nA.k = a::k\n",
+        )
+        .unwrap();
+        let compat: std::collections::HashMap<String, String> = [
+            ("A.c".to_string(), "pending".to_string()),
+            ("A.h".to_string(), "pending".to_string()),
+            ("A.r".to_string(), "a::r_v437".to_string()),
+        ]
+        .into();
+        let generated: std::collections::BTreeSet<String> = ["A.c".to_string()].into();
+        let mut matched = Default::default();
+        super::apply_ports_compat(&mut ports, &compat, &generated, &mut matched);
+        let got: Vec<(String, String)> = ports
+            .iter()
+            .map(|p| (p.lean.clone(), p.rust.clone()))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                ("A.c".to_string(), "gen_constants::c_a_c".to_string()),
+                ("A.r".to_string(), "a::r_v437".to_string()),
+                ("A.k".to_string(), "a::k".to_string()),
+            ]
+        );
+        assert_eq!(matched.len(), 3);
         // A generated `._boxed_const_N` (no IR declaration) is ported on the version.
         let ir: std::collections::BTreeSet<String> = ["A.f".to_string()].into();
         assert!(super::version_port_exists(&ir, "A.f", "a::f"));
