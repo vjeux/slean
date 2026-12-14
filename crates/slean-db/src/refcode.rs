@@ -415,6 +415,11 @@ impl SegDec {
         })
     }
 
+    /// How many references the block holds: its operations, one byte each.
+    pub fn refs(&self) -> usize {
+        self.st[0].len()
+    }
+
     fn var(&mut self, k: usize) -> Result<u64> {
         get_var(&self.st[k], &mut self.pos[k])
     }

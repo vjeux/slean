@@ -726,7 +726,7 @@ fn version_4_parts_round_trip() {
     }
 }
 
-/// spec 003 FR14 (perf-sat's fuzzing): a shipped store whose scalar array declares a length its
+/// spec 003 FR18 (perf-sat's fuzzing): a shipped store whose scalar array declares a length its
 /// body does not hold (505 TB of data for its segment) is refused, decoded segment by segment or
 /// whole, rather than aborting on the allocation.
 #[test]
@@ -742,4 +742,34 @@ fn a_store_declaring_sizes_it_does_not_hold_is_refused() {
         assert!(lazy_failed, "decoded segment by segment");
     }
     assert!(decode(&enc).is_err(), "decoded whole");
+}
+
+/// spec 003 FR18 (perf-sat's fuzzing): a store whose count of objects is more than its lengths
+/// column can hold (each object takes a byte of it at least) is refused when it is read, before
+/// the decoder sizes anything from that count (a count of 3 billion asked for tens of GB).
+#[test]
+fn a_store_counting_more_objects_than_it_holds_is_refused() {
+    let closure = open_closure(
+        &SearchPath::new(vec![lib_lean()]),
+        &[mod_name("Init.Prelude")],
+    )
+    .unwrap();
+    let enc = encode(&closure).unwrap();
+    // The module table (kept raw) starts with the count and the content id.
+    let mut table = enc.count.to_le_bytes().to_vec();
+    table.extend_from_slice(&enc.content_id_bytes());
+    let mut file = slean_db::values::to_file(enc).unwrap();
+    let at = file
+        .windows(table.len())
+        .position(|w| w == table)
+        .expect("the module table");
+    file[at..at + 4].copy_from_slice(&3_000_000_000u32.to_le_bytes());
+    let err = slean_db::values::of_file(&file)
+        .err()
+        .expect("refused")
+        .to_string();
+    assert!(
+        err.contains("more objects than its lengths column holds"),
+        "{err}"
+    );
 }

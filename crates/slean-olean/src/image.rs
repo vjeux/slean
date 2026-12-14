@@ -129,6 +129,11 @@ impl Part {
                 .filter(|&e| e <= bytes.len())
                 .ok_or_else(|| bad("data size exceeds the file"))?;
             let n = read_u32(&bytes, end).ok_or_else(|| bad("missing closure table"))?;
+            // As many entries as the file holds at most, before any room is made for them
+            // (perf-sat's fuzzing: up to 34 GB asked for).
+            if n as usize > (bytes.len() - end - 4) / 8 {
+                return Err(bad("a closure table longer than its file"));
+            }
             let mut offs = Vec::with_capacity(n as usize);
             for i in 0..n as usize {
                 offs.push(

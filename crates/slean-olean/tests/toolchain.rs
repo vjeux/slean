@@ -317,7 +317,7 @@ fn closure_decls_refer_backwards() {
     assert!(pos("Quot") < pos("Quot.lift") && pos("Quot") < pos("Quot.ind"));
 }
 
-/// spec 003 FR14 (perf-sat's fuzzing): a damaged `.olean` whose string declares a size near
+/// spec 003 FR18 (perf-sat's fuzzing): a damaged `.olean` whose string declares a size near
 /// `usize::MAX` is refused when its names and constants are decoded, never a panic on the
 /// overflow.
 #[test]
@@ -353,7 +353,7 @@ fn a_string_size_past_the_region_is_refused() {
     assert!(refused);
 }
 
-/// spec 003 FR14 (perf-sat's fuzzing): a damaged region archive whose records start near
+/// spec 003 FR18 (perf-sat's fuzzing): a damaged region archive whose records start near
 /// `u64::MAX` does not open, never a panic on the overflow.
 #[test]
 fn an_archive_whose_records_overflow_does_not_open() {
@@ -403,4 +403,33 @@ fn a_bignum_past_64_kib_reads_back() {
     let (neg, back) = img.obj(root).unwrap().mpz_limbs().unwrap();
     assert!(!neg);
     assert_eq!(back, limbs);
+}
+
+/// spec 003 FR18 (perf-sat's fuzzing): a version 4 part whose closure table claims more entries
+/// than its file holds is refused before any room is made for them (up to 34 GB asked for).
+#[test]
+fn a_closure_table_longer_than_its_file_is_refused() {
+    use slean_olean::writer::{Child, Compactor, Node, ObjGraph};
+    struct One;
+    impl ObjGraph for One {
+        type Id = u32;
+        fn node(&self, _: u32) -> slean_olean::Result<Node<'_, u32>> {
+            Ok(Node::String(b"x", 1))
+        }
+    }
+    let mut bytes = Compactor::new(0x1000_0000)
+        .write_part(&One, Child::Obj(0), "4.37.0", &"0".repeat(40), 1, 4)
+        .unwrap();
+    assert!(slean_olean::image::Part::from_vec(PathBuf::from("A.olean"), bytes.clone()).is_ok());
+    // `num_closure_offsets`, right after the data: every entry it claims missing.
+    let n = bytes.len() - 8;
+    bytes[n..n + 4].copy_from_slice(&u32::MAX.to_le_bytes());
+    let err = slean_olean::image::Part::from_vec(PathBuf::from("A.olean"), bytes)
+        .err()
+        .expect("refused")
+        .to_string();
+    assert!(
+        err.contains("a closure table longer than its file"),
+        "{err}"
+    );
 }

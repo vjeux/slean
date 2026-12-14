@@ -2418,6 +2418,13 @@ fn segment_into(
     let count = end_id - s.id;
     let mut dec = refcode::SegDec::new(&enc.refs[blk.start..blk.end], s.id as u32, count)?;
     let refs = blk.refs;
+    // Its count of references, as many as the block holds (one operation each), before the move-to-front
+    // list is sized from it.
+    if dec.refs() != refs {
+        return Err(corrupt(
+            "a block holding another count of references than it says",
+        ));
+    }
     // Its objects, the move-to-front list replayed: one slot per object and per object reference,
     // an object not moved in this segment at its id.
     let mut fen = Fenwick::with_prefix(end_id + refs + 2, s.id);
@@ -2966,7 +2973,7 @@ fn of_sections(section: impl Fn(u32) -> Result<Option<Vec<u8>>>) -> Result<Optio
         }),
         Some(_) => return Err(corrupt("a base section of the wrong size")),
     };
-    Ok(Some(Encoded {
+    let enc = Encoded {
         count,
         base,
         segment,
@@ -2977,7 +2984,15 @@ fn of_sections(section: impl Fn(u32) -> Result<Option<Vec<u8>>>) -> Result<Optio
         refs: col(sec::VALUES_REFS)?,
         proof_cache: section(sec::VALUES_PROOF_CACHE)?.unwrap_or_default(),
         part_hashes: section(sec::VALUES_PART_HASHES)?.unwrap_or_default(),
-    }))
+    };
+    // Every object takes a byte of the lengths column at least: a count past it is refused before
+    // anything is sized from it (perf-sat's fuzzing).
+    if enc.count as usize > enc.lens.len() {
+        return Err(corrupt(
+            "a store counting more objects than its lengths column holds",
+        ));
+    }
+    Ok(Some(enc))
 }
 
 impl Encoded {
