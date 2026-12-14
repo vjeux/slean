@@ -1,0 +1,11 @@
+[package]
+name="kernel-ink-witness"
+version="0.1.0"
+edition="2024"
+[workspace]
+[dependencies]
+anyhow="1"
+base64="=0.23.1"
+serde_json="=1.0.157"
+sha2="0.10"
+flate2="=1.1.10"
