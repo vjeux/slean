@@ -981,6 +981,20 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             }
             (v, _) => v,
         };
+        // spec 004 FR29: a new user's first hour (a language-server session and Lake's day-1
+        // commands, ~2 s) with the gated toolchain, in every lean-tests gate (the coordinator, Dec 14).
+        let verdict = match (verdict, &bin) {
+            (Ok(()), Some(b)) if corpus.name().starts_with("lean-tests") && patterns.is_empty() => {
+                let t = std::time::Instant::now();
+                let r = crate::ide_smoke::run_cmd(
+                    ["--slean".to_string(), b.to_string_lossy().to_string()].into_iter(),
+                )
+                .map_err(|e| format!("landing gate: ide-smoke: {e}"));
+                println!("gate ide-smoke: {} s", t.elapsed().as_secs());
+                r
+            }
+            (v, _) => v,
+        };
         // spec 004 FR16: the verdict, its counts and wall time, for `cargo xtask submit` to carry
         // to the lander's summary (target/landing-gate.txt, keyed by the toolchain's sources).
         if let Some(b) = &bin {

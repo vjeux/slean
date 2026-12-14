@@ -129,12 +129,50 @@ pub fn split_flaky(fresh: Vec<String>, rerun_passed: bool) -> (Vec<String>, Vec<
     }
 }
 
+/// spec 004 FR6, FR29: the pseudo-item a failing `xtask ide-smoke` adds to a cycle's failures, so
+/// that a new one is bisected like a test's.
+pub const IDE_SMOKE_ITEM: &str = "xtask/ide-smoke";
+
+/// spec 004 FR29: whether `xtask ide-smoke` passes with the tree's toolchain.
+fn ide_smoke_passes(root: &Path) -> Result<bool, String> {
+    let slean = root.join("target/slean-toolchain/bin/lean");
+    xtask(root, &["ide-smoke", "--slean", &slean.to_string_lossy()])
+}
+
+/// The lean-tests items of a list of failures, and whether it holds [`IDE_SMOKE_ITEM`].
+pub fn split_smoke(items: &[String]) -> (Vec<String>, bool) {
+    let smoke = items.iter().any(|i| i == IDE_SMOKE_ITEM);
+    (
+        items
+            .iter()
+            .filter(|i| *i != IDE_SMOKE_ITEM)
+            .cloned()
+            .collect(),
+        smoke,
+    )
+}
+
+/// spec 004 FR6: whether every one of `items` passes at the checked-out commit (its tests run
+/// alone, [`bisect_command`], and `xtask ide-smoke` when it is among them).
+fn items_pass(root: &Path, items: &[String]) -> Result<bool, String> {
+    let (tests, smoke) = split_smoke(items);
+    if !tests.is_empty() {
+        let c = bisect_command(&tests);
+        let args: Vec<&str> = c.iter().map(String::as_str).collect();
+        if !xtask(root, &args)? {
+            return Ok(false);
+        }
+    }
+    if smoke && !ide_smoke_passes(root)? {
+        return Ok(false);
+    }
+    Ok(true)
+}
+
 /// spec 004 FR6: whether `fresh` (new failures) all pass when run again alone at the checked-out
 /// commit, with the toolchain already built (the bisection's own judgement, [`bisect_command`]).
 fn rerun_passes(root: &Path, fresh: &[String]) -> Result<bool, String> {
-    let c = bisect_command(fresh);
-    let args: Vec<&str> = c.iter().map(String::as_str).collect();
-    xtask(root, &args)
+    items_pass(root, fresh)
 }
 
 /// spec 004 FR6: the oracle run that judges one bisection step: the new failures only, and
@@ -223,7 +261,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             &report_s,
         ],
     )?;
-    let failing = failing_items(&report);
+    let mut failing = failing_items(&report);
+    // spec 004 FR29: a new user's first hour, a pseudo-item of the failures.
+    if !ide_smoke_passes(&root)? {
+        println!("post-merge: {head}: ide-smoke FAIL");
+        failing.push(IDE_SMOKE_ITEM.to_string());
+    }
     let mut fresh = new_failures(&failing, &state.failing);
     // spec 004 FR6: a new failure that passes when run again alone at the same commit is a
     // flaky one (a timeout under load), named as such and never bisected: a bisection would
@@ -264,14 +307,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         )?;
         let commits: Vec<String> = list.lines().map(String::from).collect();
         if commits.len() > 1 {
-            let filters = bisect_command(&fresh);
             let i = first_bad(commits.len(), |i| {
                 let c = &commits[i];
                 if !build(&root, c)? {
                     return Ok(true);
                 }
-                let f: Vec<&str> = filters.iter().map(String::as_str).collect();
-                let pass = xtask(&root, &f)?;
+                let pass = items_pass(&root, &fresh)?;
                 println!(
                     "post-merge: bisect {c}: {}",
                     if pass { "good" } else { "bad" }
@@ -920,6 +961,29 @@ mod tests {
         let m = super::perf_measure_of(report);
         assert_eq!(m.len(), 1);
         assert_eq!(m["core/simp"], (70_830_000_000, 659_456));
+    }
+
+    /// spec 004 FR6, FR29: a failing `xtask ide-smoke` is a pseudo-item of the failures, split from
+    /// the lean-tests items its bisection steps rerun (positive control: a list without it).
+    #[test]
+    fn ide_smoke_failures_are_bisected_like_tests() {
+        let items = vec![
+            "tests/elab/a.lean".to_string(),
+            super::IDE_SMOKE_ITEM.to_string(),
+        ];
+        assert_eq!(
+            super::split_smoke(&items),
+            (vec!["tests/elab/a.lean".to_string()], true)
+        );
+        assert_eq!(
+            super::split_smoke(&items[..1]),
+            (vec!["tests/elab/a.lean".to_string()], false)
+        );
+        // A new ide-smoke failure is new like a test's.
+        assert_eq!(
+            super::new_failures(&items, &items[..1]),
+            [super::IDE_SMOKE_ITEM]
+        );
     }
 
     /// spec 004 FR6: with `stored` events, every theorem the cold pass stored must hit when warm,
