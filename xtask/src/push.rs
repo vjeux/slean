@@ -1278,6 +1278,10 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let run = |args: &[&str]| assert!(git(&dir, args).unwrap().0, "git {args:?}");
         run(&["init", "-q"]);
+        // The commit `settle_build_changes` makes needs this repository's own identity: a CI
+        // runner has no global one (`commit_identity`).
+        run(&["config", "user.name", "t"]);
+        run(&["config", "user.email", "t@t"]);
         std::fs::write(dir.join("Cargo.lock"), "a\n").unwrap();
         std::fs::write(dir.join("lib.rs"), "fn f() {}\n").unwrap();
         run(&["add", "."]);
