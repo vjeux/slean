@@ -1050,11 +1050,12 @@ fn held_by_compat(
 }
 
 /// spec 036 FR2: whether a version's ports-compat target drops a port: `pending` does, except for
-/// a constant generated from that version's own IR (`gen_constants::`, its `.entries.txt`), which is
+/// a constant generated from that version's own IR (`generated_here`: in its `.entries.txt`), which is
 /// that version's by construction. A held constant left without a native value runs on the IR
 /// interpreter at start-up (v4.37: 10 constants, `lean --version` 1.39 s and 674 MB).
-fn compat_drops(rust: &str, target: Option<&String>) -> bool {
-    target.is_some_and(|r| r == "pending") && !rust.starts_with("gen_constants::")
+fn compat_drops(rust: &str, target: Option<&String>, generated_here: bool) -> bool {
+    target.is_some_and(|r| r == "pending")
+        && !(generated_here && rust.starts_with("gen_constants::"))
 }
 
 fn read_ports_compat(
@@ -1601,11 +1602,27 @@ fn write_exports(
             // port-drift --write-compat writes), and again once those hashes are rewritten to the
             // target version's (which hand lines may name).
             let compat = read_ports_compat(&dir, minor)?;
+            // The declarations this version's own generated constants port (its `.entries.txt`).
+            let version_generated: std::collections::BTreeSet<String> = if constants {
+                Default::default()
+            } else {
+                std::fs::read_to_string(
+                    abi_out_dir(minor).join(format!("constants/{krate}.entries.txt")),
+                )
+                .unwrap_or_default()
+                .lines()
+                .filter_map(|l| l.split_once('=').map(|(d, _)| d.trim().to_owned()))
+                .collect()
+            };
             let mut compat_matched: BTreeSet<String> = BTreeSet::new();
             let apply_compat = |ports: &mut Vec<lean_abi_gen::calls::exports::Port>,
                                 matched: &mut BTreeSet<String>| {
                 ports.retain(|p| {
-                    if compat_drops(&p.rust, compat.get(&p.lean)) {
+                    if compat_drops(
+                        &p.rust,
+                        compat.get(&p.lean),
+                        version_generated.contains(&p.lean),
+                    ) {
                         matched.insert(p.lean.clone());
                         false
                     } else {
@@ -5788,13 +5805,28 @@ mod tests {
     fn pending_keeps_the_versions_generated_constants() {
         let pending = "pending".to_string();
         let other = "do_::term_do_return_v437".to_string();
-        assert!(super::compat_drops("do_::term_do_return", Some(&pending)));
+        assert!(super::compat_drops(
+            "do_::term_do_return",
+            Some(&pending),
+            false
+        ));
         assert!(!super::compat_drops(
             "gen_constants::lean_parser_term_do_return",
-            Some(&pending)
+            Some(&pending),
+            true
         ));
-        assert!(!super::compat_drops("do_::term_do_return", Some(&other)));
-        assert!(!super::compat_drops("do_::term_do_return", None));
+        // A `gen_constants::` entry that is not this version's own (a v4.36 one) is held.
+        assert!(super::compat_drops(
+            "gen_constants::lean_parser_term_do_return",
+            Some(&pending),
+            false
+        ));
+        assert!(!super::compat_drops(
+            "do_::term_do_return",
+            Some(&other),
+            false
+        ));
+        assert!(!super::compat_drops("do_::term_do_return", None, false));
         let compat: std::collections::HashMap<String, String> = [
             ("Lean.Parser.Term.doReturn".to_string(), pending.clone()),
             ("Lean.Parser.Term.termReturn".to_string(), other.clone()),
