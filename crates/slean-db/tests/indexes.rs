@@ -124,3 +124,36 @@ fn simp_trees_are_leans() {
         "the database has sets Lean did not print"
     );
 }
+
+/// spec 003 FR18 (perf-sat's fuzzing): a database whose module record claims imports past the
+/// imports table is refused by `Db::validate`, which read them unchecked and panicked ("range end
+/// index 524288 out of range").
+#[test]
+fn a_module_record_past_the_imports_table_is_refused() {
+    let search = SearchPath::new(vec![sysroot().join("lib").join("lean")]);
+    let (bytes, _) = build(&search, &[mod_name("Init.Prelude")]).unwrap();
+    let db = Db::from_vec(bytes.clone()).unwrap();
+    db.validate().unwrap();
+    // The module record, found by its bytes: its imports moved far past the table.
+    let r = db.modules()[0];
+    let rec: Vec<u8> = [
+        r.name,
+        r.imports_off,
+        r.imports_len,
+        r.consts_off,
+        r.consts_len,
+        r.flags,
+    ]
+    .iter()
+    .flat_map(|w| w.to_le_bytes())
+    .collect();
+    let at = bytes
+        .windows(rec.len())
+        .position(|w| w == rec)
+        .expect("the module record");
+    let mut bad = bytes;
+    bad[at + 4..at + 8].copy_from_slice(&0x4_0000u32.to_le_bytes());
+    let err = Db::from_vec(bad).and_then(|db| db.validate());
+    let err = err.err().expect("refused").to_string();
+    assert!(err.contains("past the imports table"), "{err}");
+}

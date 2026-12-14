@@ -396,12 +396,19 @@ impl Db {
             .map(|i| i as u32)
     }
 
+    /// The import entries of module `m` (two words each), or `None` when its record points past
+    /// the imports table (a malformed database, refused by [`Db::validate`]).
+    fn import_entries(&self, m: u32) -> Option<&[u32]> {
+        let r = self.modules().get(m as usize)?;
+        let s = 2 * r.imports_off as usize;
+        let e = s.checked_add(2 * r.imports_len as usize)?;
+        self.u32s(&self.imports).get(s..e)
+    }
+
     /// The imports of module `m`: (module index, flags: 1 importAll, 2 isExported, 4 isMeta).
     pub fn imports(&self, m: u32) -> Vec<(u32, u8)> {
-        let r = &self.modules()[m as usize];
-        let all = self.u32s(&self.imports);
-        let s = 2 * r.imports_off as usize;
-        all[s..s + 2 * r.imports_len as usize]
+        self.import_entries(m)
+            .unwrap_or(&[])
             .as_chunks::<2>()
             .0
             .iter()
@@ -651,9 +658,12 @@ impl Db {
             self.constant(i as u32)?;
         }
         for m in 0..nmods {
-            for (i, _) in self.imports(m) {
-                if i >= nmods {
-                    return Err(Error::Corrupt(format!("module {m} imports {i}")));
+            let entries = self.import_entries(m).ok_or_else(|| {
+                Error::Corrupt(format!("module {m}'s imports run past the imports table"))
+            })?;
+            for c in entries.as_chunks::<2>().0 {
+                if c[0] >= nmods {
+                    return Err(Error::Corrupt(format!("module {m} imports {}", c[0])));
                 }
             }
         }
