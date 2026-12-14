@@ -8,6 +8,8 @@ repository.workspace = true
 
 [dependencies]
 slean-version = { path = "../slean-version" }
+# spec 035 FR10: Lean's C compiler wrapper flags (leanc's, the one source).
+slean-leanc = { path = "../slean-leanc" }
 slean-panic = { path = "../slean-panic" }
 slean-record = { path = "../slean-record" }
 slean-term = { path = "../slean-term" }

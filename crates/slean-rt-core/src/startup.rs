@@ -159,8 +159,17 @@ unsafe fn initialize_impl(minimal: bool) {
         return;
     }
     // SAFETY: runs once (the flag above): the runtime module first, then the compiled package
-    // initializers in Lean's order, each result consumed.
+    // initializers in Lean's order, each result consumed; the library setup and an executable's
+    // shim initializer, found by their NUL-terminated names, have the types written (spec 035
+    // FR10).
     unsafe {
+        // spec 035 FR10: in a program linked against slean's libleanshared, the setup slean's
+        // `main` does (module lookups of a store-held core, the interpreter for `init!` constants),
+        // exported by the library as `slean_library_setup` (absent from every other process).
+        let setup = libc::dlsym(libc::RTLD_DEFAULT, c"slean_library_setup".as_ptr());
+        if !setup.is_null() {
+            std::mem::transmute::<*mut core::ffi::c_void, extern "C" fn()>(setup)();
+        }
         crate::init::lean_initialize_runtime_module();
         let builtin = 1;
         // The core libs are initialized explicitly because they are referenced other than via
@@ -174,6 +183,25 @@ unsafe fn initialize_impl(minimal: bool) {
             // Initializing `Lean` registers the builtin elaborators and attributes, which live in
             // leaf modules nothing imports.
             consume_io_result(initialize_Lean(builtin));
+            // spec 035 FR10: in a program linked against slean's libleanshared, the shims of the
+            // Lean functions the library's Rust ports never define, compiled from IR: the stock
+            // toolchain's bundled programs' (linked into the library, exported as
+            // `slean_bundled_shim_initialize`) and the program's own (slean-ir's `exe_link`, beside
+            // it, `slean_exe_shim_initialize`), initialized once Lean is (absent from every other
+            // process).
+            for name in [
+                c"slean_bundled_shim_initialize",
+                c"slean_exe_shim_initialize",
+            ] {
+                let shim = libc::dlsym(libc::RTLD_DEFAULT, name.as_ptr());
+                if !shim.is_null() {
+                    let init = std::mem::transmute::<
+                        *mut core::ffi::c_void,
+                        unsafe extern "C" fn(u8) -> lean_obj_res,
+                    >(shim);
+                    consume_io_result(init(builtin));
+                }
+            }
         }
         register_interpreter_prefer_native();
     }

@@ -202,7 +202,9 @@ pub fn compile_shared_lib(
     })
 }
 
-/// `Lake.compileExe binFile linkArgs linker macosxDeploymentTarget?`.
+/// `Lake.compileExe binFile linkArgs linker macosxDeploymentTarget?`, the link planned for slean's
+/// toolchain first (spec 035 FR10: a program importing Lean or Lake on slean's `libleanshared`,
+/// with its shim beside it).
 pub fn compile_exe(
     bin: FilePath,
     link_args: &LArray<LString>,
@@ -211,8 +213,18 @@ pub fn compile_exe(
     log: Obj,
 ) -> Obj {
     run(log, |log| {
-        let head = vec!["-o".to_string(), s(&bin)];
-        link(log, &bin, head, link_args, &linker, &ver)
+        create_parent_dirs(log, &bin)?;
+        let mut raw = vec!["-o".to_string(), s(&bin)];
+        raw.extend(link_args.iter().map(|a| a.as_str().to_string()));
+        let planned = slean_ir::exe_link::plan(&raw).map_err(|e| log.error(&e))?;
+        let mut args = planned[..2].to_vec();
+        args.extend(mk_args_in(
+            log,
+            &bin,
+            planned[2..].iter().map(String::as_str),
+        )?);
+        let args = spawn(&s(&linker), args, deployment_env(&ver));
+        unit(proc_in(log, &args, false, &LOption::none()))
     })
 }
 

@@ -117,6 +117,56 @@ fn ported_txt() -> &'static str {
     PORTED.get().copied().unwrap_or("")
 }
 
+/// spec 035 FR10: what a program linked against slean's `libleanshared` needs of [`main`]'s setup
+/// before Lean runs in it (slean's `lean_initialize` calls it through the binary's export
+/// `slean_library_setup`): the Lean core in place, the module lookups of a store-held core, the
+/// panic hook, and the interpreter for `init!` constants. Once per process.
+pub fn library_setup() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        slean_cdn::core::ensure_own();
+        slean_env::native_slean::install_store_hook();
+        slean_data::util::path::set_store_modules_hook(slean_db::native::store_modules);
+        slean_panic::install_hook();
+        slean_leanobj::port::set_constant_evaluator(slean_ir::interp::eval_constant_for_init);
+    });
+}
+
+/// `--slean-shim-objects DIR PREFIX LIB SEARCH FILE...` (spec 035 FR10): see [`main`].
+fn shim_objects(args: &[String]) -> Result<(), String> {
+    let [dir, prefix, lib, search, files @ ..] = args else {
+        return Err("usage: --slean-shim-objects DIR PREFIX LIB SEARCH FILE...".into());
+    };
+    let mut undefined = std::collections::BTreeSet::new();
+    for f in files {
+        undefined.extend(slean_ir::jit::shim::undefined_symbols(
+            std::path::Path::new(f),
+        )?);
+    }
+    let undefined: Vec<String> = undefined.into_iter().collect();
+    let has = slean_ir::exe_link::library_symbols(std::path::Path::new(lib))?;
+    let has = |s: &str| has.contains(s);
+    let Some(name) = slean_ir::jit::shim::shim_name(&undefined, &has, prefix) else {
+        return Ok(());
+    };
+    let what = format!("the programs {}", files.join(", "));
+    let search = vec![std::path::PathBuf::from(search)];
+    let objs = slean_ir::jit::shim::compile_objects(
+        &undefined,
+        &what,
+        &search,
+        &has,
+        &name,
+        std::path::Path::new(dir),
+    )?;
+    let init = slean_ir::name::module_init_fn_name(&name, None, slean_ir::name::IrPhases::All);
+    println!("init {init}");
+    for o in objs {
+        println!("{}", o.display());
+    }
+    Ok(())
+}
+
 /// The `slean` binary's `main` (the multi-call `lean`, spec 004 FR26): `ported` is the binary's
 /// `ported.txt`.
 pub fn main(ported: &'static str) {
@@ -129,6 +179,9 @@ pub fn main(ported: &'static str) {
     // modules held natively as `lean` does.
     slean_env::native_slean::install_store_hook();
     slean_data::util::path::set_store_modules_hook(slean_db::native::store_modules);
+    // spec 035 FR10: leanc's links planned for slean's toolchain (a program importing Lean or Lake
+    // on slean's `libleanshared`, with its shim), before `run_as_tool` starts `leanc`.
+    slean_leanc::set_link_planner(slean_ir::exe_link::plan_leanc);
     run_as_tool();
     slean_panic::install_hook();
     // `init!` steps compute some constants with the interpreter (spec 016 FR22); registered before
@@ -191,6 +244,24 @@ pub fn main(ported: &'static str) {
                 .map(|a| a.to_string_lossy().into_owned())
                 .collect();
             std::process::exit(verify_batch::main(&rest));
+        }
+        Some("--slean-shim-objects") => {
+            // spec 035 FR10 (`cargo xtask slean`'s linker wrapper): `--slean-shim-objects DIR PREFIX
+            // LIB SEARCH FILE...`, the objects in DIR of the shim of the Lean functions and module
+            // initializers the programs FILE import that the shared library LIB lacks, compiled
+            // from the IR in SEARCH: `init <symbol>` then one object path per line; nothing when
+            // nothing is lacked.
+            let rest: Vec<String> = args[2..]
+                .iter()
+                .map(|a| a.to_string_lossy().into_owned())
+                .collect();
+            std::process::exit(match shim_objects(&rest) {
+                Ok(()) => 0,
+                Err(e) => {
+                    eprintln!("slean: {e}");
+                    1
+                }
+            });
         }
         Some("--slean-ported") => {
             // One JSON line per module of Lean's implementation (not `Init`/`Std`): whether a

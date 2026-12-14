@@ -477,7 +477,28 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     // The same packages, features and environment in every invocation (so the shared crates
     // build once), but one binary at a time: their thin-LTO links take ~23 GB each, and three at
     // once thrashed a 98 GB machine (Dec 10).
-    let build = |args: &[String], bin_args: &[&str]| -> Result<(bool, String), String> {
+    // The stock toolchain the slean toolchain is assembled over (its `bin` helpers, its `lib`).
+    let base = match args.value("toolchain-base") {
+        Some(d) => PathBuf::from(d),
+        None => match official_toolchain_for(minor) {
+            Some(d) => d,
+            None => lean_build_dir(&args)?,
+        },
+    };
+    // spec 035 FR10: on Linux the binary's link also writes slean's `libleanshared.so` beside the
+    // link arguments, linked by the wrapper from the same objects; `cargo rustc` gives the binary
+    // alone that linker (one package: slean-version's features named through slean-cli). The
+    // library also defines the compiled-only Lean functions the stock toolchain's bundled programs
+    // (lean-beam, ...) call, compiled from its IR (`SLEAN_SHARED_BUNDLED`).
+    let shared_out = cfg!(target_os = "linux").then(|| out.join(crate::shared_lib::SONAME));
+    let linker_wrapper = out.join(crate::shared_lib::WRAPPER_NAME);
+    if shared_out.is_some() {
+        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+        let _ = std::fs::remove_file(&linker_wrapper);
+        std::os::unix::fs::symlink(&exe, &linker_wrapper)
+            .map_err(|e| format!("{}: {e}", linker_wrapper.display()))?;
+    }
+    let build = |args: &[String], bin_args: &[String]| -> Result<(bool, String), String> {
         let mut c = Command::new(&cargo);
         c.current_dir(&root)
             .args(args)
@@ -486,6 +507,12 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             .env("CARGO_TARGET_DIR", &target)
             .envs(sanitizer_env.iter().map(|(k, v)| (*k, v.as_str())))
             .envs(codegen_env.iter().map(|(k, v)| (*k, v.as_str())))
+            .envs(shared_out.iter().map(|p| (crate::shared_lib::OUT_ENV, p)))
+            .envs(
+                shared_out
+                    .iter()
+                    .map(|_| (crate::shared_lib::BUNDLED_ENV, base.as_path())),
+            )
             .env("SLEAN_LINK_ARGS", &link_file);
         if !traps {
             let s = c.status().map_err(|e| e.to_string())?;
@@ -500,9 +527,27 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     // The toolchain's one binary, by its cargo name and its name in the toolchain: `slean` is every
     // tool (spec 004 FR26), the others being links to it in the toolchain's `bin`.
     let binaries: &[(&str, &str)] = &[("slean", "lean")];
-    let steps: Vec<(String, Vec<String>, Vec<&str>)> = binaries
+    let steps: Vec<(String, Vec<String>, Vec<String>)> = binaries
         .iter()
-        .map(|(bin, _)| (bin.to_string(), cargo_args.clone(), vec!["--bin", *bin]))
+        .map(|(bin, _)| {
+            let mut bin_args = vec!["--bin".to_string(), bin.to_string()];
+            let mut a = cargo_args.clone();
+            if shared_out.is_some() {
+                a[0] = "rustc".to_string();
+                if let Some(i) = a
+                    .windows(2)
+                    .position(|w| w[0] == "-p" && w[1] == "slean-version")
+                {
+                    a.drain(i..i + 2);
+                }
+                bin_args.extend([
+                    "--".to_string(),
+                    "-C".to_string(),
+                    format!("linker={}", linker_wrapper.display()),
+                ]);
+            }
+            (bin.to_string(), a, bin_args)
+        })
         .collect();
     for (name, a, b) in &steps {
         let mut tries = 0;
@@ -535,14 +580,43 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     for (path, name) in &built {
         eprintln!("{name}: {}", path.display());
     }
-    let base = match args.value("toolchain-base") {
-        Some(d) => PathBuf::from(d),
-        None => match official_toolchain_for(minor) {
-            Some(d) => d,
-            None => lean_build_dir(&args)?,
-        },
-    };
+    // spec 035 FR10: a binary cargo did not relink (nothing changed) kept the library its link
+    // wrote; a library missing or older than the binary (a build before the wrapper) is written by
+    // one more link of the binary, its package's source touched so that cargo relinks it.
+    if let Some(shared) = &shared_out {
+        let mtime = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+        let stale = |exe: &Path| match (mtime(shared), mtime(exe)) {
+            (Some(s), Some(e)) => s < e,
+            _ => true,
+        };
+        if built.iter().any(|(exe, _)| stale(exe)) {
+            let main = root.join("crates/slean-cli/src/main.rs");
+            std::fs::File::options()
+                .append(true)
+                .open(&main)
+                .and_then(|f| f.set_modified(std::time::SystemTime::now()))
+                .map_err(|e| format!("{}: {e}", main.display()))?;
+            for (name, a, b) in &steps {
+                let (ok, _) = build(a, b)?;
+                if !ok {
+                    return Err(format!("cargo build of {name} ({profile}) failed"));
+                }
+            }
+        }
+    }
     let toolchain = assemble_toolchain(&built, &base, &toolchain_dir)?;
+    // spec 035 FR10: slean's libraries in place of stock Lean's (Linux; macOS keeps the stock
+    // ones until its shared library is built).
+    if let Some(shared) = &shared_out {
+        if !shared.is_file() {
+            return Err(format!(
+                "spec 035 FR10: the binary's link wrote no {}",
+                shared.display()
+            ));
+        }
+        let rt = build_rt_static(&cargo, &root)?;
+        crate::shared_lib::replace_stock_libs(&toolchain, shared, &rt)?;
+    }
     // Symbolic links to it: slean-rt's `IO.appPath` names the tool started.
     link_tools(&toolchain.join("bin"), MULTICALL_TOOLS, "lean")?;
     eprintln!(
@@ -768,6 +842,33 @@ pub(crate) fn official_toolchain() -> Option<PathBuf> {
 /// to `base`'s. `base` is the
 /// official release when elan has it (self-contained, with its own C toolchain), else the Lean
 /// build.
+/// spec 035 FR10: slean's static runtime for the toolchain's `lib/lean`, `cargo build --release -p
+/// slean-rt-static --features abi` in the tree's own target directory (as `cargo xtask rt` builds
+/// it): no codegen flags of the binary's (PGO, LTO), so that any C toolchain links it.
+fn build_rt_static(cargo: &str, root: &Path) -> Result<PathBuf, String> {
+    let st = Command::new(cargo)
+        .current_dir(root)
+        .args([
+            "build",
+            "--release",
+            "-p",
+            "slean-rt-static",
+            "--features",
+            "abi",
+        ])
+        .env("CARGO_TARGET_DIR", root.join("target"))
+        .env_remove("RUSTFLAGS")
+        .env_remove("CARGO_ENCODED_RUSTFLAGS")
+        .status()
+        .map_err(|e| format!("{cargo}: {e}"))?;
+    if !st.success() {
+        return Err("cargo build -p slean-rt-static failed".into());
+    }
+    Ok(root
+        .join("target/release")
+        .join(crate::shared_lib::RT_STATIC))
+}
+
 fn assemble_toolchain(
     built: &[(PathBuf, &str)],
     base: &Path,
@@ -826,17 +927,20 @@ fn assemble_toolchain(
 /// tree's file count, so that an unchanged mirror is kept as it is.
 const LIB_MIRROR_STAMP: &str = ".slean-lib-mirror";
 
-/// `to` as a directory mirroring `from` (a stock toolchain's `lib`): `lean` a tree of hard links
-/// to its files (copies across file systems), every other entry a link to `from`'s. Nothing in
-/// `to` reaches `from` by a link to a directory into which a file could be written. Built beside
-/// `to` and renamed into place; a `to` that is a symlink (the old layout) is replaced, never
-/// followed.
+/// `to` as a directory mirroring `from` (a stock toolchain's `lib`): each directory (`lean`,
+/// `lean-beam`, ...) a tree of hard links to its files (copies across file systems), every other
+/// entry a link to `from`'s. Nothing in `to` reaches `from` by a link to a directory into which a
+/// file could be written, and a program that checks where its files really are finds them in the
+/// toolchain (spec 035 FR10: lean-beam, on slean's `libleanshared`, refuses a component that
+/// "escapes its recorded path"). Built beside `to` and renamed into place; a `to` that is a
+/// symlink (the old layout) is replaced, never followed.
 pub(crate) fn mirror_lib(from: &Path, to: &Path) -> Result<(), String> {
     let io = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
     let lean = from.join("lean");
     let mut files = 0usize;
     count_files(&lean, &mut files).map_err(|e| io(&lean, e))?;
-    let stamp = format!("{}\n{files}\n", from.display());
+    // 2: every directory a tree of hard links (was: `lean` alone).
+    let stamp = format!("2\n{}\n{files}\n", from.display());
     let is_dir = std::fs::symlink_metadata(to).is_ok_and(|m| m.is_dir());
     if is_dir
         && std::fs::read_to_string(to.join(LIB_MIRROR_STAMP))
@@ -852,7 +956,7 @@ pub(crate) fn mirror_lib(from: &Path, to: &Path) -> Result<(), String> {
     for e in std::fs::read_dir(from).map_err(|e| io(from, e))? {
         let e = e.map_err(|e| io(from, e))?;
         let (src, dst) = (e.path(), tmp.join(e.file_name()));
-        if e.file_name() == "lean" && e.file_type().map_err(|x| io(&src, x))?.is_dir() {
+        if e.file_type().map_err(|x| io(&src, x))?.is_dir() {
             link_tree(&src, &dst).map_err(|x| io(&src, x))?;
         } else {
             std::os::unix::fs::symlink(&src, &dst).map_err(|x| io(&dst, x))?;
@@ -2638,6 +2742,9 @@ mod tests {
         super::mirror_lib(&stock, &lib).unwrap();
         let md = |p: &std::path::Path| std::fs::symlink_metadata(p).unwrap().file_type();
         assert!(md(&lib).is_dir() && md(&lib.join("lean")).is_dir());
+        // spec 035 FR10: every directory is the toolchain's own (lean-beam checks that its
+        // components are where its toolchain is).
+        assert!(md(&lib.join("glibc")).is_dir());
         assert_eq!(
             std::fs::read(lib.join("lean/Init/Prelude.olean")).unwrap(),
             b"p"

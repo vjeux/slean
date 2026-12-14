@@ -177,32 +177,122 @@ pub fn build(
     key: &crate::jit::seal::Key,
 ) -> Result<Option<(PathBuf, Name)>, String> {
     let undefined = undefined_symbols(plugin)?;
-    let lacked = |prefix: &str| -> BTreeSet<String> {
-        undefined
-            .iter()
-            .filter(|s| s.starts_with(prefix) && !has(s))
-            .cloned()
-            .collect()
+    let what = plugin.display().to_string();
+    build_for(&undefined, &what, search_path, cache, has, key, false)
+}
+
+/// The name an executable's shim gives its module initializer, which slean's `lean_initialize`
+/// runs once Lean is initialized (spec 035 FR10).
+pub const EXE_SHIM_INIT: &str = "slean_exe_shim_initialize";
+
+/// spec 035 FR10: the shim of an executable whose objects import the symbols `undefined` (`what`
+/// names it in errors), linked against slean's `libleanshared` (whose symbols `has` accepts): as
+/// [`build`]'s, but its SONAME its file name (the executable needs it by that name, beside it) and
+/// its module initializer also exported as [`EXE_SHIM_INIT`].
+pub fn build_exe_shim(
+    undefined: &[String],
+    what: &str,
+    search_path: &[PathBuf],
+    cache: &Path,
+    has: &dyn Fn(&str) -> bool,
+    key: &crate::jit::seal::Key,
+) -> Result<Option<(PathBuf, Name)>, String> {
+    build_for(undefined, what, search_path, cache, has, key, true)
+}
+
+/// [`build`] and [`build_exe_shim`]: the shim of the imports `undefined`.
+fn build_for(
+    undefined: &[String],
+    what: &str,
+    search_path: &[PathBuf],
+    cache: &Path,
+    has: &dyn Fn(&str) -> bool,
+    key: &crate::jit::seal::Key,
+    exe: bool,
+) -> Result<Option<(PathBuf, Name)>, String> {
+    let prefix = if exe {
+        "SleanExeShim"
+    } else {
+        "SleanPluginShim"
     };
-    let (wanted, inits) = (lacked("l_"), lacked("initialize_"));
-    if wanted.is_empty() && inits.is_empty() {
+    let Some(name) = shim_name(undefined, has, prefix) else {
         return Ok(None);
-    }
-    let compiler = crate::jit::aot::compiler_key();
-    let mut parts = vec![compiler.as_str()];
-    parts.extend(wanted.iter().chain(&inits).map(String::as_str));
-    let name = Name::from_dotted(&format!("SleanPluginShim_{}", shim_key(&parts)));
+    };
     let lib = cache.join(format!("{name}{}", std::env::consts::DLL_SUFFIX));
     // spec 003 FR14: a cached shim is used only when its seal holds; anything else in its place is
     // rebuilt over.
     if lib.exists() && crate::jit::seal::verify_with(key, &lib).is_ok() {
         return Ok(Some((lib, name)));
     }
-    let roots = imported_modules(&undefined, search_path);
+    let pid = std::process::id();
+    let dir = cache.join(format!("{name}.{pid}.d"));
+    // An executable's shim (spec 035 FR10): needed by its file name, and its initializer under the
+    // name slean's `lean_initialize` looks up.
+    let extra: Vec<String> = if exe {
+        let init = crate::name::module_init_fn_name(&name, None, IrPhases::All);
+        vec![
+            format!("-Wl,-soname,{name}.so"),
+            format!("-Wl,--defsym,{EXE_SHIM_INIT}={init}"),
+        ]
+    } else {
+        vec![]
+    };
+    // Linked into place, sealed under `key` (spec 003 FR14).
+    let built = compile_objects(undefined, what, search_path, has, &name, &dir)
+        .and_then(|objs| crate::jit::aot::link_shared_sealed_with(&objs, &lib, key, &extra));
+    let _ = std::fs::remove_dir_all(&dir);
+    built?;
+    Ok(Some((lib, name)))
+}
+
+/// The module name of the shim of the imports `undefined` for a process that has the symbols
+/// `has` accepts (`<prefix>_<hash of the compiler and the symbols lacked>`); `None` when nothing
+/// is lacked.
+pub fn shim_name(undefined: &[String], has: &dyn Fn(&str) -> bool, prefix: &str) -> Option<Name> {
+    let (wanted, inits) = lacked(undefined, has);
+    if wanted.is_empty() && inits.is_empty() {
+        return None;
+    }
+    let compiler = crate::jit::aot::compiler_key();
+    let mut parts = vec![compiler.as_str()];
+    parts.extend(wanted.iter().chain(&inits).map(String::as_str));
+    Some(Name::from_dotted(&format!("{prefix}_{}", shim_key(&parts))))
+}
+
+/// The functions (`l_…`) and module initializers (`initialize_…`) of `undefined` that the
+/// process lacks.
+fn lacked(
+    undefined: &[String],
+    has: &dyn Fn(&str) -> bool,
+) -> (BTreeSet<String>, BTreeSet<String>) {
+    let of = |prefix: &str| -> BTreeSet<String> {
+        undefined
+            .iter()
+            .filter(|s| s.starts_with(prefix) && !has(s))
+            .cloned()
+            .collect()
+    };
+    (of("l_"), of("initialize_"))
+}
+
+/// The object files, in `dir`, of the shim module `name` of the imports `undefined` that a process
+/// with the symbols `has` accepts lacks: each lacked function and its callees the process lacks
+/// compiled from the IR on `search_path`, and each module whose initializer it lacks compiled
+/// whole (spec 015 FR18; spec 035 FR10 links them into slean's `libleanshared` for the toolchain's
+/// bundled programs).
+pub fn compile_objects(
+    undefined: &[String],
+    what: &str,
+    search_path: &[PathBuf],
+    has: &dyn Fn(&str) -> bool,
+    name: &Name,
+    dir: &Path,
+) -> Result<Vec<PathBuf>, String> {
+    let (wanted, inits) = lacked(undefined, has);
+    let roots = imported_modules(undefined, search_path);
     if roots.is_empty() {
         return Err(format!(
-            "{}: imports {wanted:?}, but no module the search path has",
-            plugin.display()
+            "{what}: imports {wanted:?}, but no module the search path has"
         ));
     }
     let env = FileEnv::open_modules(&roots, search_path)?;
@@ -221,16 +311,9 @@ pub fn build(
         meta: HashSet::new(),
         uses_lean: false,
     }));
-    let pid = std::process::id();
-    let dir = cache.join(format!("{name}.{pid}.d"));
     let env: Arc<dyn JitEnv> = Arc::new(env);
     let jobs = std::thread::available_parallelism().map_or(1, |n| n.get().min(16));
-    // Linked into place, sealed under `key` (spec 003 FR14).
-    let built = crate::jit::aot::compile_modules(env, &mods, &dir, jobs)
-        .and_then(|(objs, _)| crate::jit::aot::link_shared_sealed(&objs, &lib, key));
-    let _ = std::fs::remove_dir_all(&dir);
-    built?;
-    Ok(Some((lib, name)))
+    crate::jit::aot::compile_modules(env, &mods, dir, jobs).map(|(objs, _)| objs)
 }
 
 /// The search path for the toolchain's IR: `$LEAN_PATH`, then the `lib/lean` of the toolchain

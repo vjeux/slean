@@ -1079,6 +1079,8 @@ pub fn decline_marker(text: &str) -> Option<String> {
 
 /// A toolchain directory for running Lean's tools in tests: the reference toolchain's files
 /// (linked), with
+/// - on slean's side, `lib` slean's toolchain's own when it carries slean's libraries (spec 035
+///   FR10: its `libleanshared` and static runtime, which slean's tools link programs against);
 /// - `bin/lean` the reference's own executable, or the slean binary (which accepts `lean`'s
 ///   command line) so that scripts and Lake run slean wherever they run `lean`; a hard link
 ///   (or a copy), not a symbolic link, because Lean finds its sysroot from the resolved path of
@@ -1096,9 +1098,23 @@ pub fn test_toolchain(
     src: Option<&Path>,
 ) -> Result<PathBuf, String> {
     let mut k = KeyBuilder::new("test-toolchain");
-    // 6: slean's side links every tool of slean's multi-call binary (spec 040 FR53). 5: slean's
+    // 7: slean's side takes slean's own `lib` when slean's toolchain has one (spec 035 FR10). 6:
+    // slean's side links every tool of slean's multi-call binary (spec 040 FR53). 5: slean's
     // linked lake is a relative link, as shipped. 4: one directory per binary.
-    k.u64(6).str(&ctx.reference.dir.to_string_lossy());
+    k.u64(7).str(&ctx.reference.dir.to_string_lossy());
+    // spec 035 FR10: slean's toolchain carries Lean's libraries of its own (its `libleanshared`,
+    // `libslean_rt_static.a`, no stock C++ library), which slean's tools link programs against:
+    // slean's side uses that `lib` (the stock one, linked, for a bare binary).
+    let slean_lib = slean
+        .and_then(|sl| sl.bin.parent().and_then(Path::parent))
+        .map(|root| root.join("lib"))
+        .filter(|lib| lib.join("lean").join("libslean_rt_static.a").is_file());
+    k.str(
+        &slean_lib
+            .as_ref()
+            .map(|l| l.to_string_lossy().to_string())
+            .unwrap_or_default(),
+    );
     match slean {
         Some(sl) => k.str("slean").hash(sl.bin_id),
         None => k.str("reference"),
@@ -1121,7 +1137,11 @@ pub fn test_toolchain(
         if name == "bin" || (name == "src" && src.is_some()) {
             continue;
         }
-        std::os::unix::fs::symlink(e.path(), dir.join(&name)).map_err(|e| e.to_string())?;
+        let from = match &slean_lib {
+            Some(lib) if name == "lib" => lib.clone(),
+            _ => e.path(),
+        };
+        std::os::unix::fs::symlink(from, dir.join(&name)).map_err(|e| e.to_string())?;
     }
     if let Some(src) = src {
         std::fs::create_dir_all(dir.join("src")).map_err(|e| e.to_string())?;

@@ -609,6 +609,20 @@ fn build(args: &Args) -> Result<(), String> {
     for b in slean_tools(&toolchain, &stock)? {
         stage_tool(&toolchain.join("bin").join(&b), &stage.join("bin").join(&b))?;
     }
+    // spec 035 FR10: slean's libraries in place of stock Lean's (Linux): the toolchain's, which
+    // `cargo xtask slean` installed, checked to be slean's own.
+    if matches!(platform, Platform::Linux | Platform::LinuxAarch64) {
+        let lib = toolchain.join("lib").join("lean");
+        let shared = lib.join(crate::shared_lib::SONAME);
+        let rt = lib.join(crate::shared_lib::RT_STATIC);
+        if !rt.is_file() || !crate::shared_lib::is_sleans(&shared)? {
+            return Err(format!(
+                "spec 035 FR10: {} has stock Lean's libraries (built before slean's own): rebuild it",
+                toolchain.display()
+            ));
+        }
+        crate::shared_lib::replace_stock_libs(&stage, &shared, &rt)?;
+    }
     for r in [util::BUILD_STAMP, "slean-profile.txt"] {
         if toolchain.join(r).is_file() {
             std::fs::copy(toolchain.join(r), stage.join(r)).map_err(|e| format!("{r}: {e}"))?;
@@ -1293,6 +1307,20 @@ name = "smoke"
 root = "Main"
 "#;
 
+/// The smoke checks' executable importing Lean (spec 035 FR10): a `lakefile.toml` with one
+/// executable.
+const SMOKE_LAKEFILE_META: &str = r#"name = "smokemeta"
+defaultTargets = ["smokemeta"]
+
+[[lean_exe]]
+name = "smokemeta"
+root = "Main"
+"#;
+
+/// Its root: Lean's environment, imported from the toolchain, read (`IO.println` at a string
+/// argument is one of the specializations Lean's own modules made, which the shim provides).
+const SMOKE_META_MAIN: &str = "import Lean\nopen Lean\n\ndef main : IO Unit := do\n  initSearchPath (← findSysroot)\n  let env ← importModules #[{module := `Init.Prelude}] {}\n  IO.println s!\"slean smoke meta exe {(env.find? ``Nat.add).isSome}\"\n";
+
 /// The smoke checks' `lakefile.lean` workspace: a library, its lakefile elaborated by Lean.
 const SMOKE_LAKEFILE_LEAN: &str =
     "import Lake\nopen Lake DSL\n\npackage smokelean\n\n@[default_target]\nlean_lib SmokeLean\n";
@@ -1349,6 +1377,15 @@ fn under_bar(label: &str, secs: f64, user: f64, mib: u64, bar: Bar) -> Result<St
 /// and the system's, `HOME` and `TMPDIR` in `work`.
 fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
     let lean = manifest_lean_version(tc);
+    // spec 035 FR10: no stock library, and slean's own under the stock names (Linux).
+    if cfg!(target_os = "linux") {
+        let bad = crate::shared_lib::check_libs(tc)?;
+        if !bad.is_empty() {
+            return Err(format!("spec 035 FR10: {}", bad.join("; ")));
+        }
+    }
+    let projm = work.join("projm");
+    std::fs::create_dir_all(&projm).map_err(|e| e.to_string())?;
     let (home, tmp, elab, proj, projl, projo, home256) = (
         work.join("home"),
         work.join("tmp"),
@@ -1388,6 +1425,11 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
         proj.join("Main.lean"),
         "import Smoke\n\ndef main : IO Unit :=\n  IO.println s!\"slean smoke exe {Smoke.answer}\"\n",
     )?;
+    // spec 035 FR10: an executable importing Lean, which links against slean's libleanshared
+    // with its shim (Lean's compiled-only functions it calls, from the toolchain's IR).
+    w(projm.join("lakefile.toml"), SMOKE_LAKEFILE_META)?;
+    w(projm.join("Main.lean"), SMOKE_META_MAIN)?;
+    let exem = projm.join(".lake/build/bin/smokemeta");
     let bin = tc.join("bin");
     let path = format!("{}:/usr/bin:/bin", bin.display());
     let exe = proj.join(".lake/build/bin/smoke");
@@ -1488,6 +1530,24 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
             vec![],
             &proj,
             vec!["slean smoke exe 42".into()],
+            vec![],
+            None,
+        ),
+        (
+            "lake build (an executable importing Lean)",
+            bin.join("lake"),
+            vec!["build"],
+            &projm,
+            vec![],
+            vec![],
+            None,
+        ),
+        (
+            "smoke executable importing Lean",
+            exem,
+            vec![],
+            &projm,
+            vec!["slean smoke meta exe true".into()],
             vec![],
             None,
         ),

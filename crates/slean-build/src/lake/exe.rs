@@ -8,60 +8,14 @@ use super::hash::{Hash, pure_hash_string_array};
 use super::trace::{BuildTrace, LogEntry};
 use std::path::{Path, PathBuf};
 
-/// The C compiler flags of the official v4.36.0 toolchain (`Lean.Compiler.FFI.getCFlags'`, from
-/// `LEANC_EXTRA_CC_FLAGS` in Lean's `src/util/ffi.cpp`); slean-frontend's `cpp::config` holds
-/// the same values for `lean_get_leanc_extra_flags`.
-#[cfg(not(target_os = "macos"))]
-pub const LEANC_EXTRA_CC_FLAGS: &str = "-fstack-clash-protection -ffp-contract=off -fdata-sections -ffunction-sections -fPIC -fvisibility=hidden";
-/// (macOS: the stock darwin_aarch64 toolchain's value, spec 035 FR7.)
-#[cfg(target_os = "macos")]
-pub const LEANC_EXTRA_CC_FLAGS: &str = "-fstack-clash-protection -ffp-contract=off -fdata-sections -ffunction-sections -fvisibility=hidden";
-
-/// `getInternalCFlags`: the flags for the C compiler bundled with the toolchain (`ROOT` is the
-/// toolchain directory).
-pub const LEANC_INTERNAL_FLAGS: &str = "--sysroot ROOT -nostdinc -isystem ROOT/include/clang";
-
-/// `getLinkerFlags' (linkStatic := true)`.
-#[cfg(not(target_os = "macos"))]
-pub const LEANC_STATIC_LINKER_FLAGS: &str = slean_version::if_else_ge_4_36!({
-    "-Wl,--start-group -lleancpp -lLean -Wl,--end-group -lStd \
-     -Wl,--start-group -lInit -lleanrt -Wl,--end-group -lcadical -Wl,-Bstatic -lc++ -lc++abi -Wl,-Bdynamic \
-     -lLake -lLeanExport -Wl,--as-needed -lgmp -luv -lssl -lcrypto -lpthread -ldl -lrt -Wl,--no-as-needed \
-     -Wl,--gc-sections -lm -ldl -pthread"
-} else {
-    slean_version::if_else_ge_4_35!({
-        "-Wl,--start-group -lleancpp -lLean -Wl,--end-group -lStd \
-         -Wl,--start-group -lInit -lleanrt -Wl,--end-group -Wl,-Bstatic -lc++ -lc++abi -Wl,-Bdynamic \
-         -lLake -lLeanExport -Wl,--as-needed -lgmp -luv -lssl -lcrypto -lpthread -ldl -lrt -Wl,--no-as-needed \
-         -Wl,--gc-sections -lm -ldl -pthread"
-    } else {
-        "-Wl,--start-group -lleancpp -lLean -Wl,--end-group -lStd \
-         -Wl,--start-group -lInit -lleanrt -Wl,--end-group -Wl,-Bstatic -lc++ -lc++abi -Wl,-Bdynamic \
-         -lLake -Wl,--as-needed -lgmp -luv -lssl -lcrypto -lpthread -ldl -lrt -Wl,--no-as-needed \
-         -Wl,--gc-sections -lm -ldl -pthread"
-    })
-});
-/// (macOS: the stock darwin_aarch64 toolchain's value, spec 035 FR7.)
-#[cfg(target_os = "macos")]
-pub const LEANC_STATIC_LINKER_FLAGS: &str = slean_version::if_else_ge_4_36!({
-    "-lleancpp -lInit -lStd -lLean -lleanrt -lcadical -lc++ -lLake -lLeanExport -lgmp -luv -lssl -lcrypto -Wl,-dead_strip"
-} else {
-    slean_version::if_else_ge_4_35!({
-        "-lleancpp -lInit -lStd -lLean -lleanrt -lc++ -lLake -lLeanExport -lgmp -luv -lssl -lcrypto -Wl,-dead_strip"
-    } else {
-        "-lleancpp -lInit -lStd -lLean -lleanrt -lc++ -lLake -lgmp -luv -lssl -lcrypto -Wl,-dead_strip"
-    })
-});
-
-/// `getInternalLinkerFlags`: the flags for the linker bundled with the toolchain.
-#[cfg(not(target_os = "macos"))]
-pub const LEANC_INTERNAL_LINKER_FLAGS: &str = "--sysroot ROOT -L ROOT/lib -L ROOT/lib/glibc -lc -lc_nonshared \
-     -Wl,--as-needed -l:ld.so -Wl,--no-as-needed -lpthread_nonshared -Wl,--as-needed -Wl,-Bstatic -lgmp \
-     -lunwind -luv -lssl -lcrypto -Wl,-Bdynamic -Wl,--no-as-needed -fuse-ld=lld";
-/// (macOS: the stock darwin_aarch64 toolchain's value, spec 035 FR7.)
-#[cfg(target_os = "macos")]
-pub const LEANC_INTERNAL_LINKER_FLAGS: &str =
-    "--sysroot ROOT -L ROOT/lib -L ROOT/lib/libc -fuse-ld=lld";
+/// The flags of Lean's C compiler wrapper (`Lean.Compiler.FFI`'s `getCFlags'`,
+/// `getInternalCFlags`, `getLinkerFlags'` and `getInternalLinkerFlags`): leanc's, which
+/// slean-frontend's `cpp::config` returns for Lean's externs too (spec 035 FR10: on Linux, slean's
+/// own runtime and libraries in place of stock Lean's).
+pub use slean_leanc::{
+    LEANC_EXTRA_CC_FLAGS, LEANC_INTERNAL_FLAGS, LEANC_INTERNAL_LINKER_FLAGS,
+    LEANC_STATIC_LINKER_FLAGS,
+};
 
 /// `flagsStringToArray`, with `ROOT` replaced by the toolchain directory as the internal flags
 /// are.

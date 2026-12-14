@@ -85,6 +85,11 @@ const CALLS: &[(&str, usize)] = &[
 /// file and API; `--check` fails on any other computed-name site.
 pub const DYNAMIC: &[(&str, &str, &str)] = &[
     (
+        "crates/slean-rt-core/src/startup.rs",
+        "dlsym",
+        "spec 035 FR10: `lean_initialize`'s shim initializers in a program on slean's libleanshared, the two literals its loop names (`slean_bundled_shim_initialize`, `slean_exe_shim_initialize`)",
+    ),
+    (
         "crates/slean-image/src/lib.rs",
         "dynsym::lookup",
         "an import image's closure code (spec 003 FR14, spec 011 FR11): the names of its authenticated code table, each an exported Lean function (`l_…`, `verify::is_code_name`), resolved to check its closures",
