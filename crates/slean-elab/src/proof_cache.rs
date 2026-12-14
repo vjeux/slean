@@ -2090,10 +2090,14 @@ impl Probe {
                 return None;
             }
         }
-        // Every constant the proof names must be on this branch (a reserved name brought into
-        // scope as name resolution does, through its action), or be one of the entry's auxiliary
-        // theorems (else: elaborate); checked before the kernel's check, which then finds them
-        // without waiting, and before anything is added.
+        // Every constant the proof and its auxiliary theorems name (their types and values), and
+        // the structure and constructors of each projection, must be on this branch (a reserved
+        // name brought into scope as name resolution does, through its action), or be one of the
+        // entry's auxiliary theorems (else: elaborate); checked before the kernel's check, which
+        // then finds them without waiting, and before anything is added. Under slean-record these
+        // reads are what the kernel's check depends on (spec 030 FR2): `Environment.contains`
+        // records a definition's body and a theorem's interface; the auxiliary theorems' terms
+        // come from the stored elaboration, so no command of this file read what they name.
         {
             let own: std::collections::HashSet<String> = entry
                 .aux
@@ -2103,7 +2107,15 @@ impl Probe {
                     _ => None,
                 })
                 .collect();
-            let missing = missing_constants(m.inner_mut().inner_mut(), &val, &own);
+            let mut terms: Vec<&Expr> = vec![&val];
+            for a in &entry.aux {
+                if let Aux::Thm { ty, val, .. } = a {
+                    terms.push(ty);
+                    terms.push(val);
+                }
+            }
+            let names = named_constants(m.inner_mut().inner_mut(), &terms);
+            let missing = missing_constants(m.inner_mut().inner_mut(), &names, &own);
             if !missing.is_empty() {
                 log(
                     &format!("miss-aux({})", missing.join(",")),
@@ -2111,6 +2123,36 @@ impl Probe {
                     start.elapsed().as_micros(),
                 );
                 return None;
+            }
+            // A theorem whose type is not a proposition (only `addDecl` makes one; elaboration
+            // refuses it) is not proof-irrelevant: the kernel may unfold it, so its proof is
+            // read too.
+            if slean_record::active() {
+                for n in &names {
+                    if own.contains(&name_string(n)) {
+                        continue;
+                    }
+                    let core = m.inner_mut().inner_mut();
+                    let ty = slean_record::unrecorded(|| {
+                        use lean_types::OptionApi as _;
+                        slean_env::environment::find_q(core.env(), n.clone(), true)
+                            .get()
+                            .filter(|ci| {
+                                matches!(
+                                    ci.view(),
+                                    lean_types::lean::declaration::ConstantInfoView::ThmInfo { .. }
+                                )
+                            })
+                            .map(slean_data::vocab::declaration::ci_type)
+                    });
+                    if let Some(ty) = ty {
+                        if !matches!(slean_meta::infer_type::is_prop(m.inner_mut(), &ty), Ok(true))
+                        {
+                            let core = m.inner_mut().inner_mut();
+                            let _ = slean_env::environment::find_q(core.env(), n.clone(), true);
+                        }
+                    }
+                }
             }
         }
         let t_before_pre = start.elapsed().as_micros();
@@ -2547,21 +2589,72 @@ fn changed_extensions(
 /// The constants `e` names that the current branch does not hold, but for those in `own`; at
 /// most five. A reserved name not on the branch is brought into scope by its action first
 /// (`realizeConst`'s own check: it waits at most for that one realization).
-fn missing_constants(
-    core: &mut lean_types::monad::CoreM<'_>,
-    e: &Expr,
-    own: &std::collections::HashSet<String>,
-) -> Vec<String> {
+/// The constants `terms` name, with the structure and constructors of each projection they hold
+/// (the kernel reads them to check `Expr.proj`).
+fn named_constants(core: &mut lean_types::monad::CoreM<'_>, terms: &[&Expr]) -> Vec<Name> {
+    use lean_types::OptionApi as _;
+    use lean_types::lean::declaration::{ConstantInfoView, InductiveValApi as _};
     use slean_core::rt::CoreOps as _;
     let mut names = Vec::new();
     let mut seen = std::collections::HashSet::new();
-    constants_of(e, &mut names, &mut seen);
+    let mut structs = Vec::new();
+    for t in terms {
+        constants_of(t, &mut names, &mut seen);
+        proj_structs_of(t, &mut structs);
+    }
+    for s in structs {
+        if seen.insert(name_string(&s)) {
+            names.push(s.clone());
+        }
+        let ctors: Vec<Name> = match slean_env::environment::find_q(core.env(), s, true).get() {
+            Some(ci) => match ci.view() {
+                ConstantInfoView::InductInfo { val } => val.ctors().iter().cloned().collect(),
+                _ => Vec::new(),
+            },
+            None => Vec::new(),
+        };
+        for c in ctors {
+            if seen.insert(name_string(&c)) {
+                names.push(c);
+            }
+        }
+    }
+    names
+}
+
+/// The structure names of the projections `e` holds (each once).
+fn proj_structs_of(e: &Expr, out: &mut Vec<Name>) {
+    let mut stack = vec![e.clone()];
+    let mut visited: FxHashMap<usize, ()> = FxHashMap::default();
+    let mut keep: Vec<Expr> = Vec::new();
+    while let Some(e) = stack.pop() {
+        if visited.insert(e.obj().addr(), ()).is_some() {
+            continue;
+        }
+        keep.push(e.clone());
+        if let ExprView::Proj { type_name, .. } = e.view() {
+            if !out.contains(type_name) {
+                out.push(type_name.clone());
+            }
+        }
+        for (_, c) in children_of(&e) {
+            stack.push(c);
+        }
+    }
+}
+
+fn missing_constants(
+    core: &mut lean_types::monad::CoreM<'_>,
+    names: &[Name],
+    own: &std::collections::HashSet<String>,
+) -> Vec<String> {
+    use slean_core::rt::CoreOps as _;
     let mut missing = Vec::new();
     for n in names {
         if slean_env::environment::contains(core.env(), n.clone(), true) {
             continue;
         }
-        let s = name_string(&n);
+        let s = name_string(n);
         if own.contains(&s) {
             continue;
         }
