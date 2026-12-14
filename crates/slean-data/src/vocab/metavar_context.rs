@@ -1006,10 +1006,15 @@ pub mod generic {
         pap fn is_lassigned_lam_0_pap(beq: Obj, hash: Obj, m: Obj, pure: Obj) -> Closure = "l_Lean_isLevelMVarAssigned___redArg___lam__0" / 5;
         pap fn is_delayed_lam_0_pap(beq: Obj, hash: Obj, m: Obj, pure: Obj) -> Closure = "l_Lean_MVarId_isDelayedAssigned___redArg___lam__0" / 5;
         pap fn is_assigned_or_delayed_lam_0_pap(beq: Obj, hash: Obj, m: Obj, pure: Obj) -> Closure = "l_Lean_MVarId_isAssignedOrDelayedAssigned___redArg___lam__0" / 5;
-        pap fn is_instance_typed_lam_0_pap(beq: Obj, hash: Obj, m: Obj, pure: Obj) -> Closure = "l_Lean_MVarId_isInstanceTyped___redArg___lam__0" / 5;
-        pap fn mark_instance_typed_lam_0_pap(beq: Obj, hash: Obj, m: Obj) -> Closure = "l_Lean_MVarId_markInstanceTyped___redArg___lam__0" / 4;
         pap fn assign_level_lam_0_pap(beq: Obj, hash: Obj, m: Obj, val: Obj) -> Closure = "l_Lean_assignLevelMVar___redArg___lam__0" / 5;
         pap fn assign_lam_0_pap(beq: Obj, hash: Obj, m: Obj, val: Obj) -> Closure = "l_Lean_MVarId_assign___redArg___lam__0" / 5;
+    }
+    // spec 036 FR4: `MVarId.{is,mark}InstanceTyped` were added in v4.35.
+    slean_version::if_ge_4_35! {
+        lean_obj::import! {
+            pap fn is_instance_typed_lam_0_pap(beq: Obj, hash: Obj, m: Obj, pure: Obj) -> Closure = "l_Lean_MVarId_isInstanceTyped___redArg___lam__0" / 5;
+            pap fn mark_instance_typed_lam_0_pap(beq: Obj, hash: Obj, m: Obj) -> Closure = "l_Lean_MVarId_markInstanceTyped___redArg___lam__0" / 4;
+        }
     }
 
     /// `getLevelMVarAssignment?._redArg._closed_0/_1`: `LMVarId`'s `BEq` and `Hashable` closures.
@@ -1089,23 +1094,25 @@ pub mod generic {
         let f = is_assigned_or_delayed_lam_0_pap(b, h, m.into_obj(), pure_of(&inst_monad));
         with_mctx(&inst_monad, &inst_mctx, f)
     }
-    /// `mvarId.isInstanceTyped`.
-    pub fn mvar_id_is_instance_typed(
-        inst_monad: Monad<Obj>,
-        inst_mctx: MonadMCtx<Obj>,
-        m: MVarId,
-    ) -> Obj {
-        let (b, h) = e_keys();
-        let f = is_instance_typed_lam_0_pap(b, h, m.into_obj(), pure_of(&inst_monad));
-        with_mctx(&inst_monad, &inst_mctx, f)
-    }
-    /// `mvarId.markInstanceTyped`.
-    pub fn mvar_id_mark_instance_typed(inst_mctx: MonadMCtx<Obj>, m: MVarId) -> Obj {
-        let (b, h) = e_keys();
-        modify_mctx(
-            &inst_mctx,
-            mark_instance_typed_lam_0_pap(b, h, m.into_obj()),
-        )
+    slean_version::if_ge_4_35! {
+        /// `mvarId.isInstanceTyped`.
+        pub fn mvar_id_is_instance_typed(
+            inst_monad: Monad<Obj>,
+            inst_mctx: MonadMCtx<Obj>,
+            m: MVarId,
+        ) -> Obj {
+            let (b, h) = e_keys();
+            let f = is_instance_typed_lam_0_pap(b, h, m.into_obj(), pure_of(&inst_monad));
+            with_mctx(&inst_monad, &inst_mctx, f)
+        }
+        /// `mvarId.markInstanceTyped`.
+        pub fn mvar_id_mark_instance_typed(inst_mctx: MonadMCtx<Obj>, m: MVarId) -> Obj {
+            let (b, h) = e_keys();
+            modify_mctx(
+                &inst_mctx,
+                mark_instance_typed_lam_0_pap(b, h, m.into_obj()),
+            )
+        }
     }
     /// `assignLevelMVar mvarId val`.
     pub fn assign_level_mvar(

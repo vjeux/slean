@@ -461,7 +461,12 @@ lean_obj::import! {
     fn full_recv_selector(b: Obj) -> Obj = "l_Std_Http_Body_Full_recvSelector";
     pap fn full_try_recv(b: Obj) -> Closure = "l_Std_Http_Body_Full_tryRecv___boxed" / 2;
     pap fn full_get_known_size(b: Obj) -> Closure = "l_Std_Http_Body_Full_getKnownSize___boxed" / 2;
-    pap fn full_reset_in_place(b: Obj) -> Closure = "l_Std_Http_Body_Full_resetInPlace___boxed" / 2;
+}
+// spec 036 FR4: `Std.Http.Body.Full.resetInPlace` was added in v4.34.
+slean_version::if_ge_4_34! {
+    lean_obj::import! {
+        pap fn full_reset_in_place(b: Obj) -> Closure = "l_Std_Http_Body_Full_resetInPlace___boxed" / 2;
+    }
 }
 
 /// `Body.Any.ofReplayableBody body` at `Body.Full` (`serve`'s specialization): the body's `Full`
@@ -471,7 +476,11 @@ fn of_replayable_body(body: Obj) -> Obj {
     let set_known_size = Closure::from_fn_with(vec![], 2, |_, _| {
         Obj::new_ctor(0, [Obj::new_ctor(1, [Obj::boxed(0)], 0).finish()], 0).finish()
     });
-    let reset = Obj::new_ctor(1, [full_reset_in_place(body.clone()).into_obj()], 0).finish();
+    let reset = slean_version::if_else_ge_4_34!({
+        Obj::new_ctor(1, [full_reset_in_place(body.clone()).into_obj()], 0).finish()
+    } else {
+        Obj::boxed(0)
+    });
     Obj::new_ctor(
         0,
         [

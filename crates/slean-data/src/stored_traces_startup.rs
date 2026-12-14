@@ -2,6 +2,8 @@
 //! (src/Lean/PostprocessTraces/StoredTraces.lean, olean/db's): `storedTracesExt`'s `initFn` and its
 //! `mkInitial` lambda, each its own exported entry (spec 002 FR26).
 
+// spec 036 FR4: `Lean.PostprocessTraces.StoredTraces` was added in v4.34.
+slean_version::if_ge_4_34! {
 use lean_obj::closure::Closure;
 use lean_obj::{LString, Nat, Obj, Shared, Value as _};
 use lean_types::OptionApi as _;
@@ -52,4 +54,5 @@ pub fn init_fn_stored_traces_ext() -> Result<Obj, IoError> {
 /// `pure {}`: an `IO` action returning its `EST.Out` cell.
 pub fn stored_traces_ext_mk_initial(empty: Obj) -> Obj {
     lean_obj::closure::est_out(Ok(empty))
+}
 }

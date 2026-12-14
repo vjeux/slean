@@ -7,6 +7,8 @@
 //! hygiene hash): there it and its lambdas stay compiled (ports-compat.txt `>=4.37 … = pending`), so
 //! this port and its imports of v4.36's lambdas exist only before v4.37.
 
+// spec 036 FR4: hygiene hash 182370376 exists only on v4.35–v4.36 (v4.33/v4.34/v4.37 have other hashes).
+slean_version::if_ge_4_35! {
 slean_version::if_lt_4_37! {
     use lean_obj::closure::Closure;
     use lean_obj::{LString, Obj, Value as _};
@@ -70,4 +72,5 @@ slean_version::if_lt_4_37! {
         slean_env::attributes::register_parametric_attribute_for_ext(r#impl, ext)
             .map(lean_obj::Value::into_obj)
     }
+}
 }

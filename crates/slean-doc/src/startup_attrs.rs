@@ -741,6 +741,9 @@ slean_version::if_lt_4_36! {
     }
 }
 
+// spec 036 FR4: these DocString attribute initFn hygiene hashes exist only on >= v4.36
+// (`slean-doc` exports 0 modules on <= v4.35).
+slean_version::if_ge_4_36! {
 lean_obj::import! {
     pap fn builtin_doc_code_suggestions_pap() -> Closure =
         "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__1_00___x40_Lean_Elab_DocString_3012667787____hygCtx___hyg_2____boxed" / 11;
@@ -853,4 +856,5 @@ attr_init_fns! {
         doc_block_md_pap / 3;
     init_fn_builtin_doc_block_md = 627192069, "builtin_doc_block_md",
         "builtin Markdown renderer for a docstring block element", builtin_doc_block_md_pap / 4;
+}
 }

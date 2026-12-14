@@ -55,8 +55,6 @@ lean_obj::import! {
         "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_first___boxed" / 8;
     pap fn p_of_nat(f: Obj) -> Closure =
         "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_ofNat___boxed" / 8;
-    pap fn p_of_nat_lt(f: Obj) -> Closure =
-        "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_ofNatLT___boxed" / 8;
     pap fn p_to_nat() -> Closure =
         "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_toNat___boxed" / 7;
     pap fn p_fold_nat_pow() -> Closure =
@@ -65,6 +63,18 @@ lean_obj::import! {
         "l_Lean_Compiler_LCNF_Simp_ConstantFold_foldTaskGet___boxed" / 7;
     pap fn p_fold_array_literal() -> Closure =
         "l_Lean_Compiler_LCNF_Simp_ConstantFold_foldArrayLiteral___boxed" / 7;
+}
+// spec 036 FR4: `Folder.ofNatLT` was added in v4.34.
+slean_version::if_ge_4_34! {
+    lean_obj::import! {
+        pap fn p_of_nat_lt(f: Obj) -> Closure =
+            "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_ofNatLT___boxed" / 8;
+    }
+}
+slean_version::if_lt_4_34! {
+    fn p_of_nat_lt(_: Obj) -> Closure {
+        noop_folder()
+    }
 }
 
 slean_version::if_ge_4_36! {

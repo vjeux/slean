@@ -153,10 +153,16 @@ lean_obj::import! {
     pap fn index_linter_lam() -> lean_obj::closure::Closure = "l_Lean_Linter_List_indexLinter___lam__0___boxed" / 4;
     pap fn list_variables_linter_lam() -> lean_obj::closure::Closure =
         "l_Lean_Linter_List_listVariablesLinter___lam__0___boxed" / 4;
-    pap fn internal_module_linter_lam() -> lean_obj::closure::Closure =
-        "l_Lean_Linter_InternalModule_internalModuleLinter___lam__0___boxed" / 4;
     pap fn unreachable_tactic_lam(inst: lean_obj::Obj) -> lean_obj::closure::Closure =
         "l_Lean_Linter_Extra_UnreachableTactic_unreachableTacticLinter___lam__0___boxed" / 5;
+}
+
+// spec 036 FR4: `Lean.Linter.InternalModule` was added in v4.34.
+slean_version::if_ge_4_34! {
+    lean_obj::import! {
+        pap fn internal_module_linter_lam() -> lean_obj::closure::Closure =
+            "l_Lean_Linter_InternalModule_internalModuleLinter___lam__0___boxed" / 4;
+    }
 }
 
 fn with_set_option_in(cmd: lean_obj::closure::Closure) -> lean_obj::closure::Closure {
@@ -195,12 +201,14 @@ pub fn list_variables_linter() -> lean_types::lean::elab::command::Linter {
         "Lean.Linter.List.listVariablesLinter",
     )
 }
-/// `InternalModule.internalModuleLinter`.
-pub fn internal_module_linter() -> lean_types::lean::elab::command::Linter {
-    linter(
-        with_set_option_in(internal_module_linter_lam()),
-        "Lean.Linter.InternalModule.internalModuleLinter",
-    )
+slean_version::if_ge_4_34! {
+    /// `InternalModule.internalModuleLinter`.
+    pub fn internal_module_linter() -> lean_types::lean::elab::command::Linter {
+        linter(
+            with_set_option_in(internal_module_linter_lam()),
+            "Lean.Linter.InternalModule.internalModuleLinter",
+        )
+    }
 }
 
 lean_obj::import! {

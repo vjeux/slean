@@ -1043,6 +1043,8 @@ lean_obj::import! {
 }
 
 // ----- `UserWidget.lean`'s `widgetModuleAttrImpl` (`[builtin_widget_module]`/`[widget_module]`) -----
+// spec 036 FR4: <= v4.34 uses hygiene hash 3570059497 with different lambda numbering (held in ports-compat.txt).
+slean_version::if_ge_4_35! {
 
 /// `src/Lean/Widget/UserWidget.lean`'s `builtin_initialize widgetModuleAttrImpl : AttributeImpl ←
 /// let mkAttr … ; let _ ← mkAttr true `builtin_widget_module; mkAttr false `widget_module`
@@ -1266,4 +1268,5 @@ pub fn widget_module_attr_erase(
 lean_obj::import! {
     pap fn widget_module_add(builtin: Obj, full_names: Obj, lean: Obj, widget: Obj, name: Obj, leaf: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Widget_UserWidget_0__Lean_Widget_initFn___lam__3_00___x40_Lean_Widget_UserWidget_1579414551____hygCtx___hyg_2____boxed" / 12;
     pap fn widget_module_erase(name: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Widget_UserWidget_0__Lean_Widget_initFn___lam__0_00___x40_Lean_Widget_UserWidget_1579414551____hygCtx___hyg_2____boxed" / 5;
+}
 }

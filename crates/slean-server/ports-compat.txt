@@ -22,6 +22,13 @@
 <=4.34 Lean.Server.FileWorker.handleSignatureHelp = hold
 <=4.34 Lean.Server.FileWorker.waitUnknownIdentifierRanges = hold
 <=4.34 Lean.Widget.getWidgets = hold
+<=4.34 _private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._@.Lean.Widget.UserWidget.3570059497._hygCtx._hyg.2 = hold
+<=4.34 _private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._lam_0._@.Lean.Widget.UserWidget.3570059497._hygCtx._hyg.2 = hold
+<=4.34 _private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._@.Lean.Widget.UserWidget.1579414551._hygCtx._hyg.2 = hold
+<=4.34 _private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._lam_0._@.Lean.Widget.UserWidget.1579414551._hygCtx._hyg.2 = hold
+<=4.34 _private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._lam_2._@.Lean.Widget.UserWidget.1579414551._hygCtx._hyg.2 = hold
+<=4.34 _private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._lam_3._@.Lean.Widget.UserWidget.1579414551._hygCtx._hyg.2 = hold
+<=4.34 _private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._lam_4._@.Lean.Widget.UserWidget.1579414551._hygCtx._hyg.2 = hold
 # v4.33 only (4.34 matches 4.35):
 <=4.33 Lean.String.charactersIn = hold
 <=4.33 _private.Lean.Server.Completion.CompletionUtils.0.Lean.String.charactersIn.goFastScalar = hold

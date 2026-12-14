@@ -499,8 +499,6 @@ mod meta_m_paps {
         pub pap fn failure(monad: lean_obj::Obj, err: lean_obj::Obj) -> lean_obj::closure::Closure =
             "l_Lean_Meta_instAlternativeMetaM___lam__0___boxed" / 8;
         pub pap fn or_else() -> lean_obj::closure::Closure = "l_Lean_Meta_orElse___boxed" / 8;
-        pub pap fn reader_t_lift() -> lean_obj::closure::Closure =
-            "l_ReaderT_instMonadLift___redArg___lam__0___boxed" / 3;
         pub pap fn state_ref_t_lift(w: lean_obj::Obj, s: lean_obj::Obj, m: lean_obj::Obj) -> lean_obj::closure::Closure =
             "l_StateRefT_x27_lift___boxed" / 6;
         #[allow(clippy::too_many_arguments)]
@@ -512,6 +510,19 @@ mod meta_m_paps {
             lctx: lean_obj::Obj,
             opts: lean_obj::Obj,
         ) -> lean_obj::closure::Closure = "l_Lean_addMessageContextFull" / 7;
+    }
+    // spec 036 FR4: `ReaderT.instMonadLift`'s lambda gained `_redArg` in v4.35 (`l_ReaderT_instMonadLift___lam__0___boxed` on <= v4.34).
+    slean_version::if_ge_4_35! {
+        lean_obj::import! {
+            pub pap fn reader_t_lift() -> lean_obj::closure::Closure =
+                "l_ReaderT_instMonadLift___redArg___lam__0___boxed" / 3;
+        }
+    }
+    slean_version::if_lt_4_35! {
+        lean_obj::import! {
+            pub pap fn reader_t_lift() -> lean_obj::closure::Closure =
+                "l_ReaderT_instMonadLift___lam__0___boxed" / 3;
+        }
     }
 }
 

@@ -83,14 +83,6 @@ pub(crate) fn rss_anon_kb(pid: u32) -> Option<u64> {
         .and_then(|v| v.trim().trim_end_matches("kB").trim().parse().ok())
 }
 
-lean_obj::import! {
-    /// `Lean.Kernel.Environment.replay newConstants env` (`Lean.Replay`, what `leanchecker` runs).
-    fn kernel_replay(
-        new_constants: lean_types::lean_std::data::hash_map::basic::HashMap<Name, lean_types::lean::declaration::ConstantInfo>,
-        env: lean_types::lean::environment::KernelEnvironment,
-    ) -> Result<lean_types::lean::environment::KernelEnvironment, lean_types::init::system::io_error::Error> = "l_Lean_Kernel_Environment_replay";
-}
-
 /// The constants `after` added to the imported environment `imported`, replayed through the
 /// kernel into it: the kernel's error, if one is not accepted.
 fn replay_file(
@@ -115,8 +107,8 @@ fn replay_file(
             )
         },
     );
-    kernel_replay(
-        new_constants,
+    slean_env::replay::kernel_replay(
+        &new_constants,
         slean_env::environment::to_kernel_env(imported.clone()),
     )
     .map(|_| ())

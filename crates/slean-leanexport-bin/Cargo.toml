@@ -16,6 +16,7 @@ slean-leanobj = { path = "../slean-leanobj" }
 slean-panic = { path = "../slean-panic" }
 slean-ir = { path = "../slean-ir" }
 slean-rt = { path = "../slean-rt" }
+slean-version = { path = "../slean-version" }
 lean-obj = { path = "../lean-obj" }
 lean-types = { path = "../lean-types" }
 slean-coverage = { path = "../slean-coverage", optional = true }

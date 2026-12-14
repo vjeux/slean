@@ -109,9 +109,14 @@ lean_obj::import! {
     pap fn erase_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_mkSymSimpAttr___lam__0___boxed" / 4;
     /// `mkSymSimpAttr._lam_1`: `addSymSimpDecl`'s default `validate` (`fun _ => pure ()`).
     pap fn validate_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_mkSymSimpAttr___lam__1___boxed" / 6;
-    /// `mkSymSimpAttr._lam_2`: the attribute's `add`.
-    pap fn add_pap(x: Obj, ext: Obj, validate: Obj) -> lean_obj::closure::Closure =
-        "l_Lean_Meta_Sym_Simp_mkSymSimpAttr___lam__2___boxed" / 9;
+}
+// spec 036 FR4: `mkSymSimpAttr._lam_2` was added in v4.34 (`slean-sym` exports 0 modules on <= v4.35).
+slean_version::if_ge_4_34! {
+    lean_obj::import! {
+        /// `mkSymSimpAttr._lam_2`: the attribute's `add`.
+        pap fn add_pap(x: Obj, ext: Obj, validate: Obj) -> lean_obj::closure::Closure =
+            "l_Lean_Meta_Sym_Simp_mkSymSimpAttr___lam__2___boxed" / 9;
+    }
 }
 
 /// `MetaM.run' x` from `CoreM`, on Meta.Context/State `{}`.
@@ -183,8 +188,13 @@ pub fn mk_sym_simp_attr(
     )
     .u8(0, 1)
     .finish();
-    let add = add_pap(Obj::boxed(1), ext, validate_pap().into_obj());
-    let attr = Obj::new_ctor(0, [core, add.into_obj(), erase_pap().into_obj()], 0).finish();
+    let _ = &ext;
+    let add = slean_version::if_else_ge_4_34!({
+        add_pap(Obj::boxed(1), ext, validate_pap().into_obj()).into_obj()
+    } else {
+        Obj::boxed(0)
+    });
+    let attr = Obj::new_ctor(0, [core, add, erase_pap().into_obj()], 0).finish();
     slean_env::attributes::register_builtin_attribute(Value::from_obj(attr))
 }
 
