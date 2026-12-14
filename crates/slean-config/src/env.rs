@@ -213,6 +213,10 @@ pub const LOG_AREAS: &[Entry] = &[
         "exact-index",
         "Each library-search index lookup (hit, miss, refused) and save (saved, skipped, removed).",
     ),
+    e(
+        "proof-cache",
+        "Each theorem's outcome in the proof-term cache: hit, miss, stored, skipped (spec 038 FR6).",
+    ),
 ];
 
 /// spec 007 FR5: the features of `SLEAN_OFF`.
@@ -264,6 +268,10 @@ pub const OFF_FEATURES: &[Entry] = &[
     e(
         "parallel-import",
         "Pure extensions' imported states computed on workers (spec 017 FR10).",
+    ),
+    e(
+        "proof-cache-precheck",
+        "The proof-term cache's check of a hit before it is used (for measurements: spec 038 FR6).",
     ),
 ];
 
@@ -389,6 +397,14 @@ pub const TUNE_KEYS: &[Entry] = &[
         "exact-index-min-build-ms",
         "The tree build time below which an index is not saved (default 2000).",
     ),
+    e(
+        "proof-cache-max-gb",
+        "The proof-term cache directory's bound in GiB, a decimal (default 8; 0: none).",
+    ),
+    e(
+        "proof-cache-min-ms",
+        "The elaboration time (ms, a decimal) below which a body is not stored (default 5; 0: every body).",
+    ),
 ];
 
 /// spec 007 FR6: the flags of `SLEAN_DEBUG`.
@@ -473,10 +489,6 @@ pub const LEGACY_VARS: &[&str] = &[
     "SLEAN_OLEAN_VALIDATED",
     "SLEAN_PAR_KERNEL",
     "SLEAN_PAR_KERNEL_LOG",
-    "SLEAN_PROOF_CACHE_LOG",
-    "SLEAN_PROOF_CACHE_MAX_GB",
-    "SLEAN_PROOF_CACHE_MIN_MS",
-    "SLEAN_PROOF_CACHE_PRECHECK",
     "SLEAN_REGION_ARCHIVES",
     "SLEAN_REGION_CACHE",
     "SLEAN_REGION_CACHE_DAYS",

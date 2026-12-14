@@ -372,7 +372,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 /// spec 004 FR6: the proof-term cache's parity at scale (spec 038 DEC-3 turns it on by default,
 /// and every other oracle run keeps it off, spec 040 FR54): Lean's Lake and pkg tests run twice
 /// with one fresh cache, cold then warm, each logging every theorem's outcome
-/// (`SLEAN_PROOF_CACHE_LOG`). Either pass failing (a build output that differs included) fails
+/// (`SLEAN_LOG=proof-cache`). Either pass failing (a build output that differs included) fails
 /// the check, and so does [`proof_cache_verdict`] on the two logs (perf-meta, Dec 14: a cached
 /// body once recorded no info trees, and `.ilean` lost its references). A failing check keeps its
 /// directory and names it.
@@ -385,7 +385,7 @@ fn proof_cache_check(root: &Path) -> Result<String, String> {
     let cache = format!("SLEAN_PROOF_CACHE={}", dir.join("cache").display());
     for pass in ["cold", "warm"] {
         let log = format!(
-            "SLEAN_PROOF_CACHE_LOG={}",
+            "SLEAN_LOG=proof-cache={}",
             dir.join(format!("{pass}.log")).display()
         );
         let mut args = vec![
@@ -424,9 +424,9 @@ fn proof_cache_check(root: &Path) -> Result<String, String> {
 }
 
 /// The proof-cache check stores every theorem, however cheap its body (perf-meta, Dec 14: a store
-/// threshold, `SLEAN_PROOF_CACHE_MIN_MS`, 5 ms by default, would leave Lean's tiny test theorems
+/// threshold, `SLEAN_TUNE=proof-cache-min-ms`, 5 ms by default, would leave Lean's tiny test theorems
 /// unstored and the warm pass with nothing to hit).
-pub const PROOF_CACHE_STORE_ALL: &str = "SLEAN_PROOF_CACHE_MIN_MS=0";
+pub const PROOF_CACHE_STORE_ALL: &str = "SLEAN_TUNE=proof-cache-min-ms=0";
 
 /// The verdict on a cold and a warm pass's proof-cache logs (`proof-cache <event> <decl> <µs>us`
 /// lines; `pend` is a body stored once the linters pass): the warm pass must hit at least once.
@@ -1070,7 +1070,10 @@ mod tests {
     /// cold pass's unstored ones, as with repeated names, is not; other lines are ignored).
     #[test]
     fn a_warm_pass_must_hit_what_the_cold_pass_stored() {
-        assert_eq!(super::PROOF_CACHE_STORE_ALL, "SLEAN_PROOF_CACHE_MIN_MS=0");
+        assert_eq!(
+            super::PROOF_CACHE_STORE_ALL,
+            "SLEAN_TUNE=proof-cache-min-ms=0"
+        );
         let cold = "proof-cache miss A 1us\nproof-cache pend A 10us\nproof-cache miss B 1us\nproof-cache pend B 12us\nproof-cache miss C 1us\nproof-cache skip-mvar-sorry C 1us\n";
         let ok = super::proof_cache_verdict(
             cold,

@@ -2,9 +2,9 @@
 spec 038 FR6, DEC-3: the proof-term cache is on by default in batch elaboration, in
 `$XDG_CACHE_HOME/slean/proofs`; `SLEAN_PROOF_CACHE=0` (`off`, `false`) and `--no-proof-cache` turn
 it off; `SLEAN_PROOF_CACHE=<dir>` moves it; an unwritable directory turns it off without failing;
-`SLEAN_PROOF_CACHE_LOG=<absolute path>` appends each theorem's outcome to that file (a cached run
-logs a hit for each of the four theorems); `SLEAN_PROOF_CACHE_MAX_GB` bounds the directory; a body
-elaborated in less than `SLEAN_PROOF_CACHE_MIN_MS` is not stored (the other runs set it to 0); a
+`SLEAN_LOG=proof-cache=<absolute path>` appends each theorem's outcome to that file (a cached run
+logs a hit for each of the four theorems); `SLEAN_TUNE=proof-cache-max-gb` bounds the directory; a body
+elaborated in less than `SLEAN_TUNE=proof-cache-min-ms` is not stored (the other runs set it to 0); a
 key follows the statement's structure, not how its objects are shared, so an edit elsewhere that
 only changes the sharing keeps a theorem served; entries stored with `internal.cmdlineSnapshots`
 off (as the daemon runs) serve a command-line run, where it is on. Every run prints what the run with the cache off
@@ -72,7 +72,7 @@ def entryBytes (d : System.FilePath) : IO Nat := do
       total := total + (← p.metadata).byteSize.toNat
   return total
 
-/-- `bytes` in gibibytes, as a decimal with twelve places (`SLEAN_PROOF_CACHE_MAX_GB`). -/
+/-- `bytes` in gibibytes, as a decimal with twelve places (`SLEAN_TUNE=proof-cache-max-gb`). -/
 def gibString (bytes : Nat) : String :=
   let q := toString (bytes * 1000000000000 / 1073741824)
   "0." ++ "".pushn '0' (12 - q.length) ++ q
@@ -92,7 +92,7 @@ def main : IO Unit := do
   let proofs (n : String) : System.FilePath := home n / "slean" / "proofs"
   let env (h : String) (v : Option String) : Array (String × Option String) :=
     #[("XDG_CACHE_HOME", some (home h).toString), ("SLEAN_PROOF_CACHE", v),
-      ("SLEAN_PROOF_CACHE_LOG", none), ("SLEAN_PROOF_CACHE_MIN_MS", some "0")]
+      ("SLEAN_LOG", none), ("SLEAN_TUNE", some "proof-cache-min-ms=0")]
   -- Off: the reference output; nothing written.
   let off ← run file #[] (env "off" (some "0"))
   check "SLEAN_PROOF_CACHE=0 wrote entries" ((← entries (proofs "off")) == 0)
@@ -106,34 +106,34 @@ def main : IO Unit := do
   check "the default run wrote no entry" ((← entries (proofs "default")) > 0)
   let second ← run file #[] (env "default" none)
   check "the cached default run prints differently" (second == off)
-  -- `SLEAN_PROOF_CACHE_LOG=<absolute path>`: one line per theorem appended to that file, what
+  -- `SLEAN_LOG=proof-cache=<file>`: one line per theorem appended to that file, what
   -- the run prints unchanged.
   let logFile := tmp / "proof-cache.log"
   let logged ← run file #[] #[("XDG_CACHE_HOME", some (home "default").toString),
-    ("SLEAN_PROOF_CACHE", none), ("SLEAN_PROOF_CACHE_LOG", some logFile.toString),
-    ("SLEAN_PROOF_CACHE_MIN_MS", some "0")]
+    ("SLEAN_PROOF_CACHE", none), ("SLEAN_LOG", some s!"proof-cache={logFile}"),
+    ("SLEAN_TUNE", some "proof-cache-min-ms=0")]
   check "the logged cached run prints differently" (logged == off)
   let hits := ((← IO.FS.readFile logFile).splitOn "proof-cache hit ").length - 1
   check s!"the log file records {hits} hits, not 4" (hits == 4)
-  -- `SLEAN_PROOF_CACHE_MAX_GB`: under a bound of half what the four entries take, the run that
+  -- `SLEAN_TUNE=proof-cache-max-gb`: under a bound of half what the four entries take, the run that
   -- stores them keeps the directory within it (it collects whenever it wrote a tenth of the
   -- bound, least recently used entries first) and prints what the run with the cache off prints.
   let full ← entryBytes (proofs "default")
   let bound := full / 2
   let bounded ← run file #[] #[("XDG_CACHE_HOME", some (home "bounded").toString),
-    ("SLEAN_PROOF_CACHE", none), ("SLEAN_PROOF_CACHE_LOG", none),
-    ("SLEAN_PROOF_CACHE_MIN_MS", some "0"), ("SLEAN_PROOF_CACHE_MAX_GB", some (gibString bound))]
+    ("SLEAN_PROOF_CACHE", none), ("SLEAN_LOG", none),
+    ("SLEAN_TUNE", some s!"proof-cache-min-ms=0,proof-cache-max-gb={gibString bound}")]
   check "the bounded run prints differently" (bounded == off)
   let kept ← entryBytes (proofs "bounded")
   check s!"the bounded directory holds {kept} bytes, over its bound {bound} of {full}"
     (kept ≤ bound + bound / 10 && kept < full)
-  -- `SLEAN_PROOF_CACHE_MIN_MS`: a body elaborated in less than that is not stored (logged
+  -- `SLEAN_TUNE=proof-cache-min-ms`: a body elaborated in less than that is not stored (logged
   -- `skip-cheap`). The other runs set it to 0: these four theorems elaborate in a few
   -- milliseconds, under the default.
   let cheapLog := tmp / "cheap.log"
   let cheap ← run file #[] #[("XDG_CACHE_HOME", some (home "cheap").toString),
-    ("SLEAN_PROOF_CACHE", none), ("SLEAN_PROOF_CACHE_LOG", some cheapLog.toString),
-    ("SLEAN_PROOF_CACHE_MIN_MS", some "100000")]
+    ("SLEAN_PROOF_CACHE", none), ("SLEAN_LOG", some s!"proof-cache={cheapLog}"),
+    ("SLEAN_TUNE", some "proof-cache-min-ms=100000")]
   check "the run with a high threshold prints differently" (cheap == off)
   check "a high threshold wrote entries" ((← entries (proofs "cheap")) == 0)
   let skips := ((← IO.FS.readFile cheapLog).splitOn "proof-cache skip-cheap ").length - 1
@@ -143,7 +143,7 @@ def main : IO Unit := do
   IO.FS.writeFile file2 child2
   let log2 := tmp / "child2.log"
   let env2 := #[("XDG_CACHE_HOME", some (home "child2").toString), ("SLEAN_PROOF_CACHE", none),
-    ("SLEAN_PROOF_CACHE_LOG", some log2.toString), ("SLEAN_PROOF_CACHE_MIN_MS", some "0")]
+    ("SLEAN_LOG", some s!"proof-cache={log2}"), ("SLEAN_TUNE", some "proof-cache-min-ms=0")]
   let off2 ← run file2 #[] (env "off2" (some "0"))
   let stored2 ← run file2 #[] env2
   let served2 ← run file2 #[] env2
@@ -156,7 +156,7 @@ def main : IO Unit := do
   let file3 := tmp / "child3.lean"
   let log3 := tmp / "child3.log"
   let env3 := #[("XDG_CACHE_HOME", some (home "child3").toString), ("SLEAN_PROOF_CACHE", none),
-    ("SLEAN_PROOF_CACHE_LOG", some log3.toString), ("SLEAN_PROOF_CACHE_MIN_MS", some "0")]
+    ("SLEAN_LOG", some s!"proof-cache={log3}"), ("SLEAN_TUNE", some "proof-cache-min-ms=0")]
   IO.FS.writeFile file3 (child3 1)
   let _ ← run file3 #[] env3
   IO.FS.writeFile file3 (child3 2)
@@ -170,7 +170,7 @@ def main : IO Unit := do
   -- key: entries stored with it off serve a run with it on.
   let log4 := tmp / "snapshots.log"
   let env4 := #[("XDG_CACHE_HOME", some (home "snapshots").toString), ("SLEAN_PROOF_CACHE", none),
-    ("SLEAN_PROOF_CACHE_LOG", some log4.toString), ("SLEAN_PROOF_CACHE_MIN_MS", some "0")]
+    ("SLEAN_LOG", some s!"proof-cache={log4}"), ("SLEAN_TUNE", some "proof-cache-min-ms=0")]
   let _ ← run file #["-Dinternal.cmdlineSnapshots=false"] env4
   let snap ← run file #[] env4
   check "the run after one without command-line snapshots prints differently" (snap == off)

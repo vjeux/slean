@@ -123,8 +123,8 @@ def runModule (cache? : Option String) (file out : String) : IO (String × Array
   let o ← IO.Process.output {
     cmd := (← IO.appPath).toString
     args := #["--root=.", "-o", out, file]
-    env := #[("SLEAN_PROOF_CACHE", cache?), ("SLEAN_PROOF_CACHE_LOG", none),
-      ("SLEAN_PROOF_CACHE_MIN_MS", some "0"), ("LEAN_PATH", some path)]
+    env := #[("SLEAN_PROOF_CACHE", cache?), ("SLEAN_LOG", none),
+      ("SLEAN_TUNE", some "proof-cache-min-ms=0"), ("LEAN_PATH", some path)]
   }
   let parts ← #[out, out ++ ".server", out ++ ".private"].mapM (IO.FS.readBinFile ⟨·⟩)
   return (s!"{o.stdout}{o.stderr}exit code {o.exitCode}", parts)
@@ -140,8 +140,8 @@ def run (cache? : Option String) (file := childFile) : IO (String × ByteArray �
   let out ← IO.Process.output {
     cmd := (← IO.appPath).toString
     args := #["-o", oleanFile.toString, "-i", ileanFile.toString, file.toString]
-    env := #[("SLEAN_PROOF_CACHE", cache?), ("SLEAN_PROOF_CACHE_LOG", none),
-      ("SLEAN_PROOF_CACHE_MIN_MS", some "0")]
+    env := #[("SLEAN_PROOF_CACHE", cache?), ("SLEAN_LOG", none),
+      ("SLEAN_TUNE", some "proof-cache-min-ms=0")]
   }
   return (s!"{out.stdout}{out.stderr}exit code {out.exitCode}", ← IO.FS.readBinFile oleanFile,
     ← IO.FS.readBinFile ileanFile)

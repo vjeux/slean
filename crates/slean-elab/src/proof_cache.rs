@@ -1,9 +1,9 @@
 //! spec 038 FR6 (DEC-3): a machine-local, content-addressed cache of theorem proof terms, on by
 //! default in batch elaboration (`dir`: `SLEAN_PROOF_CACHE=<dir>` moves it, `SLEAN_PROOF_CACHE=0`
-//! or `--no-proof-cache` turns it off; `SLEAN_PROOF_CACHE_MAX_GB` bounds it, least recently used
-//! entries first; a body elaborated in under `SLEAN_PROOF_CACHE_MIN_MS` is not stored;
-//! `SLEAN_PROOF_CACHE_LOG=1` writes one line per theorem to standard error,
-//! `SLEAN_PROOF_CACHE_LOG=<absolute path>` appends it to that file).
+//! or `--no-proof-cache` turns it off; `SLEAN_TUNE=proof-cache-max-gb` bounds it, least recently
+//! used entries first; a body elaborated in under `SLEAN_TUNE=proof-cache-min-ms` is not stored;
+//! `SLEAN_LOG=proof-cache` writes one line per theorem to standard error,
+//! `SLEAN_LOG=proof-cache=<file>` appends it to that file: spec 007).
 //!
 //! A theorem's body is keyed by its instantiated type closed over the telescope it is elaborated
 //! under (section variables, then its binders), the syntax of its whole declaration (positions
@@ -92,11 +92,11 @@ fn writable(d: &Path) -> bool {
 }
 
 /// Whether a hit is kernel-checked before it replaces the elaboration, so that a rejected
-/// entry falls back to elaborating (spec 038 FR6; on unless `SLEAN_PROOF_CACHE_PRECHECK=0`,
+/// entry falls back to elaborating (spec 038 FR6; on unless `SLEAN_OFF=proof-cache-precheck`,
 /// which leaves the declaration's own check as the only one, for measurements).
 fn precheck() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("SLEAN_PROOF_CACHE_PRECHECK").is_none_or(|v| v != "0"))
+    *ON.get_or_init(|| !slean_config::off("proof-cache-precheck"))
 }
 
 slean_core::static_name! {
@@ -105,33 +105,15 @@ slean_core::static_name! {
     CMDLINE_SNAPSHOTS = "internal.cmdlineSnapshots";
 }
 
-/// Where each theorem's outcome is logged (`SLEAN_PROOF_CACHE_LOG`).
-enum LogTo {
-    /// Standard error (`SLEAN_PROOF_CACHE_LOG=1`, or any value that is not an absolute path).
-    Stderr,
-    /// Appended to this file (`SLEAN_PROOF_CACHE_LOG=<absolute path>`): a build's outputs stay
-    /// as they are (Lake folds a module's standard error into its log and trace).
-    File(PathBuf),
+/// Where each theorem's outcome is logged (`SLEAN_LOG=proof-cache`: standard error, or
+/// `proof-cache=<file>` appended to, so that a build's outputs stay as they are; Lake folds a
+/// module's standard error into its log and trace).
+fn log_to() -> Option<&'static slean_config::LogTarget> {
+    static TO: OnceLock<Option<slean_config::LogTarget>> = OnceLock::new();
+    TO.get_or_init(|| slean_config::log("proof-cache")).as_ref()
 }
 
-fn log_to() -> Option<&'static LogTo> {
-    static TO: OnceLock<Option<LogTo>> = OnceLock::new();
-    TO.get_or_init(|| {
-        let v = std::env::var_os("SLEAN_PROOF_CACHE_LOG")?;
-        if v.is_empty() || v == "0" {
-            return None;
-        }
-        let p = PathBuf::from(v);
-        Some(if p.is_absolute() {
-            LogTo::File(p)
-        } else {
-            LogTo::Stderr
-        })
-    })
-    .as_ref()
-}
-
-/// Whether to log each theorem's outcome (`SLEAN_PROOF_CACHE_LOG`).
+/// Whether to log each theorem's outcome (`SLEAN_LOG=proof-cache`).
 fn log_enabled() -> bool {
     log_to().is_some()
 }
@@ -139,19 +121,8 @@ fn log_enabled() -> bool {
 /// One line where logging goes (each line one append: processes sharing a log file do not
 /// interleave within a line).
 fn log_line(line: &str) {
-    match log_to() {
-        Some(LogTo::Stderr) => eprintln!("{line}"),
-        Some(LogTo::File(p)) => {
-            use std::io::Write as _;
-            if let Ok(mut f) = std::fs::OpenOptions::new()
-                .create(true)
-                .append(true)
-                .open(p)
-            {
-                let _ = f.write_all(format!("{line}\n").as_bytes());
-            }
-        }
-        None => {}
+    if let Some(t) = log_to() {
+        t.write(&format!("{line}\n"));
     }
 }
 
@@ -1645,14 +1616,12 @@ fn write_entry(path: &Path, key: &Key, enc: &[u8]) -> bool {
 // -------------------------------------------------------------------------------------------------
 // The local directory's bound (spec 038 DEC-3): least recently used entries go first.
 
-/// The most bytes of entries the local directory keeps: `SLEAN_PROOF_CACHE_MAX_GB` gibibytes
+/// The most bytes of entries the local directory keeps: `SLEAN_TUNE=proof-cache-max-gb` gibibytes
 /// (a decimal; default 8; 0 sets no bound).
 fn max_bytes() -> u64 {
     static MAX: OnceLock<u64> = OnceLock::new();
     *MAX.get_or_init(|| {
-        std::env::var("SLEAN_PROOF_CACHE_MAX_GB")
-            .ok()
-            .and_then(|v| v.trim().parse::<f64>().ok())
+        slean_config::tune::<f64>("proof-cache-max-gb")
             .filter(|g| g.is_finite() && *g >= 0.0)
             .map_or(8 << 30, |g| (g * (1u64 << 30) as f64) as u64)
     })
@@ -1823,16 +1792,14 @@ thread_local! {
     static PRE_SPLIT: std::cell::Cell<(u128, u128)> = const { std::cell::Cell::new((0, 0)) };
 }
 
-/// The shortest elaboration (in microseconds) an entry is stored for: `SLEAN_PROOF_CACHE_MIN_MS`
-/// milliseconds (a decimal; default 5; 0 stores every body). A hit costs a lookup and the kernel's
+/// The shortest elaboration (in microseconds) an entry is stored for:
+/// `SLEAN_TUNE=proof-cache-min-ms` milliseconds (a decimal; default 5; 0 stores every body). A hit costs a lookup and the kernel's
 /// check of the term (median 1.5 to 3 ms on cedar and TauCeti): a body elaborated faster than
 /// that was cheaper to elaborate again.
 fn min_elab_us() -> u128 {
     static MIN: OnceLock<u128> = OnceLock::new();
     *MIN.get_or_init(|| {
-        std::env::var("SLEAN_PROOF_CACHE_MIN_MS")
-            .ok()
-            .and_then(|v| v.trim().parse::<f64>().ok())
+        slean_config::tune::<f64>("proof-cache-min-ms")
             .filter(|ms| ms.is_finite() && *ms >= 0.0)
             .map_or(5_000, |ms| (ms * 1000.0) as u128)
     })
