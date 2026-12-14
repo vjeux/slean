@@ -1209,6 +1209,7 @@ pub unsafe extern "C-unwind" fn lean_io_rename(
 
 /// The error of a failed rename of `from` to `to`, from `errno`: about "`from` and/or `to`".
 unsafe fn rename_error(from: b_lean_obj_arg, to: b_lean_obj_arg) -> lean_obj_res {
+    // SAFETY: caller guarantees `from` and `to` are valid borrowed Lean `String` objects.
     unsafe {
         let e = errno();
         let mut both = lean_string_bytes(from).to_vec();
@@ -1260,6 +1261,7 @@ slean_version::if_ge_4_37! {
         from: b_lean_obj_arg,
         to: b_lean_obj_arg,
     ) -> lean_obj_res {
+        // SAFETY: Lean's C ABI guarantees `from` and `to` are valid borrowed `String` objects.
         unsafe { rename_if_new(from, to) }
     }
 }

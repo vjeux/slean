@@ -14,7 +14,7 @@ slean_version::if_ge_4_37! {
                 g: &mut lean_types::monad::GoalM<'_>,
                 ty: lean_types::lean::expr::Expr,
             ) -> Result<bool, lean_types::lean::exception::Exception> {
-                lean_calls::lean::meta::tactic::grind::arith::cutsat::util::is_cutsat_type(g, ty)
+                lean_calls::lean::meta::tactic::grind::arith::cutsat::util::is_cutsat_type(g, ty) // lean-calls: spec 036 FR4 (v4.37 held)
             }
         }
     }

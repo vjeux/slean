@@ -161,7 +161,11 @@ pub fn mk_proof(m: &mut MetaM<'_>, decl_name: &Name, ty: &Expr) -> Res<Expr> {
                 let id = slean_data::vocab::expr::mvar_id_bang(&main);
                 let p = lean_calls::lean::meta::tactic::intro::intros(m, id)?;
                 let mvar_id = p.snd().clone();
-                if !slean_version::if_else_ge_4_37!({ lean_calls::lean::elab::pre_definition::eqns_utils::try_u_refl(m, mvar_id.clone(), LArray::new()) } else { lean_calls::lean::elab::pre_definition::eqns_utils::try_u_refl(m, mvar_id.clone()) })? {
+                if !slean_version::if_else_ge_4_37!({
+                    lean_calls::lean::elab::pre_definition::eqns_utils::try_u_refl(m, mvar_id.clone(), LArray::new()) // lean-calls: spec 036 FR4 (v4.37 arity)
+                } else {
+                    lean_calls::lean::elab::pre_definition::eqns_utils::try_u_refl(m, mvar_id.clone())
+                })? {
                     let g =
                         lean_calls::lean::elab::pre_definition::eqns_utils::delta_lhs(m, mvar_id)?;
                     go_unfold(m, decl_name, &g)?;

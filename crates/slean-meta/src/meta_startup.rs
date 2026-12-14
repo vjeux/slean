@@ -826,7 +826,7 @@ fn empty_instances() -> lean_types::lean::meta::instances::Instances {
     // there (the instance extension's initFn is held on v4.37, see ports-compat.txt).
     slean_version::if_else_ge_4_37!({{
         use lean_types::init::prelude::InhabitedApi as _;
-        lean_calls::lean::meta::instances::INST_INHABITED_INSTANCES
+        lean_calls::lean::meta::instances::INST_INHABITED_INSTANCES // lean-calls: spec 036 FR4 (v4.37 held)
             .get()
             .default()
             .clone()

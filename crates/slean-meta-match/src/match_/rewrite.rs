@@ -255,7 +255,7 @@ fn rw_matcher_core(
                 let h_type = get_mvar_type(m, h)?;
                 // v4.37's compiled `isEqnThmHypothesis` borrows its argument.
                 if slean_version::if_else_ge_4_37!({
-                    lean_calls::lean::meta::tactic::simp::rewrite::is_eqn_thm_hypothesis(&h_type)
+                    lean_calls::lean::meta::tactic::simp::rewrite::is_eqn_thm_hypothesis(&h_type) // lean-calls: spec 036 FR4 (v4.37 borrow)
                 } else {
                     lean_calls::lean::meta::tactic::simp::rewrite::is_eqn_thm_hypothesis(
                         h_type.clone(),

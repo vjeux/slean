@@ -234,7 +234,7 @@ pub fn eval_tactic(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
     // spec 036 FR4: v4.37 reworked `evalTactic`'s deprecated-syntax checks (`withDeprecatedSyntaxCheck`,
     // `throwNotAccepted`); it is held there, so Rust callers reach its compiled original.
     slean_version::if_else_ge_4_37!({
-        lean_calls::lean::elab::tactic::basic::eval_tactic(t, stx).map(drop)
+        lean_calls::lean::elab::tactic::basic::eval_tactic(t, stx).map(drop) // lean-calls: spec 036 FR4 (v4.37 held)
     } else {
         eval_tactic_impl(t, &stx)
     })

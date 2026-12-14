@@ -169,7 +169,7 @@ pub fn is_constructor_app_prime_q(
 ) -> MetaResult<Option<ConstructorVal>> {
     // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
     slean_version::if_else_ge_4_37!({
-        Ok(lc::meta::ctor_recognizer::is_constructor_app_prime_q(m, e.clone())?.get().cloned())
+        Ok(lc::meta::ctor_recognizer::is_constructor_app_prime_q(m, e.clone())?.get().cloned()) // lean-calls: spec 036 FR4 (v4.37 held)
     } else {{
     if let Some((_, k)) = crate::offset::is_offset_q(m, e)? {
         if k.is_zero() {
@@ -227,7 +227,7 @@ pub fn constructor_app_prime_q(
 ) -> MetaResult<Option<(ConstructorVal, Vec<Expr>)>> {
     // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
     slean_version::if_else_ge_4_37!({
-        Ok(lc::meta::ctor_recognizer::constructor_app_prime_q(m, e.clone())?
+        Ok(lc::meta::ctor_recognizer::constructor_app_prime_q(m, e.clone())? // lean-calls: spec 036 FR4 (v4.37 held)
             .get()
             .map(|p| (p.fst().clone(), p.snd().iter().cloned().collect())))
     } else {{

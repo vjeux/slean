@@ -539,7 +539,7 @@ pub fn infer_type_imp(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
     // Held on v4.37 (its inference cache changed, see `check_infer_type_cache`): Rust callers reach
     // the compiled original there.
     slean_version::if_else_ge_4_37!({
-        lc::meta::basic::infer_type(m, e)
+        lc::meta::basic::infer_type(m, e) // lean-calls: spec 036 FR4 (v4.37 held)
     } else {
         m.with_inc_rec_depth(|m| with_infer_type_config(m, |m| infer(m, &e)))
     })
@@ -644,7 +644,7 @@ fn is_prop_quick_app(m: &mut MetaM<'_>, e: &Expr, arity: usize) -> MetaResult<LB
 pub fn is_prop_quick(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<LBool> {
     // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
     slean_version::if_else_ge_4_37!({
-        Ok(match lc::meta::infer_type::is_prop_quick(m, e.clone())? {
+        Ok(match lc::meta::infer_type::is_prop_quick(m, e.clone())? { // lean-calls: spec 036 FR4 (v4.37 held)
             0 => LBool::False,
             1 => LBool::True,
             _ => LBool::Undef,
@@ -1016,7 +1016,7 @@ pub fn is_type_former_type(m: &mut MetaM<'_>, ty: &Expr) -> MetaResult<bool> {
 pub fn is_prop_former_type(m: &mut MetaM<'_>, ty: &Expr) -> MetaResult<bool> {
     // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
     slean_version::if_else_ge_4_37!({
-        lc::meta::infer_type::is_prop_former_type(m, ty.clone())
+        lc::meta::infer_type::is_prop_former_type(m, ty.clone()) // lean-calls: spec 036 FR4 (v4.37 held)
     } else {{
     Ok(type_former_type_level(m, ty)? == Some(Level::zero()))
     }})

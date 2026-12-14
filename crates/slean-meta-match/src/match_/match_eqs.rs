@@ -820,7 +820,7 @@ fn with_local_decls_dnd<T>(
 pub fn get_equations_for_impl(m: &mut MetaM<'_>, match_decl_name: &Name) -> R<MatchEqns> {
     // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
     slean_version::if_else_ge_4_37!({
-        lean_calls::lean::meta::r#match::match_eqs::get_equations_for_impl(m, match_decl_name.clone())
+        lean_calls::lean::meta::r#match::match_eqs::get_equations_for_impl(m, match_decl_name.clone()) // lean-calls: spec 036 FR4 (v4.37 held)
     } else {{
     use lean_types::lean::environment::{AsyncBranch, AsyncMode, AsyncModeApi};
     use lean_types::lean::meta::r#match::match_eqs_ext::{MatchEqnsExtState, MatchEqnsExtStateApi};

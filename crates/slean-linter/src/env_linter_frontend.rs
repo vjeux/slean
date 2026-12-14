@@ -199,7 +199,7 @@ fn find_declaration_ranges_q(m: &CoreM<'_>, decl: &Name) -> Option<DeclarationRa
         let inh = lean_types::init::prelude::Inhabited::from_obj(lean_obj::Obj::boxed(0));
         // `MapDeclarationExtension.find?` borrows its instance since v4.37.
         slean_version::if_else_ge_4_37!({
-            lean_calls::lean::env_extension::find_q(&inh, ext, env.clone(), target.clone(), &mode, level)
+            lean_calls::lean::env_extension::find_q(&inh, ext, env.clone(), target.clone(), &mode, level) // lean-calls: spec 036 FR4 (v4.37 borrow)
         } else {
             lean_calls::lean::env_extension::find_q(inh, ext, env.clone(), target.clone(), &mode, level)
         })

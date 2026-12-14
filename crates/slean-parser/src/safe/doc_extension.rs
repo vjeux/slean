@@ -189,7 +189,7 @@ pub mod rest {
         let inst = lean_types::init::prelude::Inhabited::<T>::from_obj(inh);
         // v4.37's compiled `MapDeclarationExtension.find?` borrows the instance.
         slean_version::if_else_ge_4_37!({
-            lean_calls::lean::env_extension::find_q(
+            lean_calls::lean::env_extension::find_q( // lean-calls: spec 036 FR4 (v4.37 borrow)
                 &inst,
                 ext,
                 env.clone(),

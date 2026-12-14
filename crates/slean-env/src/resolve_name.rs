@@ -669,7 +669,7 @@ slean_version::if_ge_4_37! {
         is_candidate: Obj,
         is_reserved: Obj,
     ) -> Result<Obj, lean_types::init::system::io_error::Error> {
-        lean_calls::lean::resolve_name::register_reserved_name_predicate(is_candidate, is_reserved)
+        lean_calls::lean::resolve_name::register_reserved_name_predicate(is_candidate, is_reserved) // lean-calls: spec 036 FR4 (v4.37 arity)
     }
 
     /// `fun _ => true : String → Bool`: an `isCandidate` filter every last component passes.
@@ -2606,7 +2606,7 @@ pub mod local_name {
             inst_lctx: lean_types::lean::local_context::MonadLCtx<Obj>,
             n: Name,
         ) -> Obj {
-            lean_calls::lean::resolve_name::resolve_local_name::<Obj>(
+            lean_calls::lean::resolve_name::resolve_local_name::<Obj>( // lean-calls: spec 036 FR4 (v4.37 held)
                 inst_monad, inst_res, inst_env, inst_opts, inst_log, inst_ctx, inst_lctx, n,
             )
         }

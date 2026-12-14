@@ -215,6 +215,7 @@ slean_version::if_lt_4_37! {
     /// `Std.Internal.UV.System.osGetGroup : UInt64 → IO (Option GroupInfo)` (<= v4.36)
     #[abi]
     pub unsafe extern "C-unwind" fn lean_uv_os_get_group(gid: u64) -> lean_obj_res {
+        // SAFETY: `get_group` queries POSIX group info by numeric gid and returns a new IO result.
         unsafe { get_group(gid as libc::gid_t) }
     }
 }
@@ -241,6 +242,7 @@ slean_version::if_ge_4_37! {
     /// `Std.Internal.UV.System.osGetGroup : Nat → IO (Option GroupInfo)` (v4.37): [`get_group_of_nat`].
     #[abi]
     pub unsafe extern "C-unwind" fn lean_uv_os_get_group(gid: b_lean_obj_arg) -> lean_obj_res {
+        // SAFETY: Lean's C ABI guarantees `gid` is a valid borrowed `Nat` object.
         unsafe { get_group_of_nat(gid) }
     }
 }
@@ -332,6 +334,7 @@ pub unsafe extern "C-unwind" fn lean_uv_os_gethostname() -> lean_obj_res {
 
 /// An invalid-argument error (`EINVAL`) with its own message.
 unsafe fn invalid_argument(msg: &str) -> lean_obj_res {
+    // SAFETY: allocates a fresh Lean `String` and `IO.Error.invalidArgument` result.
     unsafe {
         lean_io_result_mk_error(crate::io::lean_mk_io_error_invalid_argument(
             libc::EINVAL as u32,

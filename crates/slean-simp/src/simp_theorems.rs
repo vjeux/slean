@@ -1739,7 +1739,7 @@ pub mod exports {
     ) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
         // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
         slean_version::if_else_ge_4_37!({
-            lc::meta::tactic::simp::simp_theorems::mk_simp_ext(name)
+            lc::meta::tactic::simp::simp_theorems::mk_simp_ext(name) // lean-calls: spec 036 FR4 (v4.37 held)
         } else {{
         use lean_obj::Value as _;
 

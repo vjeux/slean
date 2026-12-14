@@ -863,7 +863,7 @@ pub fn simp_forall(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
             let rd = st::simp(m, domain.clone())?;
             // v4.37 drops a proof of `p₁ = p₁`: its cast would survive inside proof arguments simp
             // does not visit, and `visitPostContinue` would loop.
-            let rd = if slean_version::if_else_ge_4_37!({ lc::expr::eqv(rd.expr(), &domain) } else { false })
+            let rd = if slean_version::if_else_ge_4_37!({ slean_leanobj::expr_eq::expr_eqv(rd.expr(), &domain) } else { false })
             {
                 result_of(domain.clone())
             } else {

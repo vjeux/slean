@@ -1229,7 +1229,7 @@ pub fn finalize_import(
         {
             // spec 018 FR9: the module reads of the import (`SLEAN_DB_STATS`).
             crate::db_import::import_done();
-            lean_calls::lean::environment::finalize_import(
+            lean_calls::lean::environment::finalize_import( // lean-calls: spec 036 FR4 (v4.37 held)
                 s.clone(),
                 imports,
                 opts,

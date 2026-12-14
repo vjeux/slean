@@ -120,7 +120,7 @@ impl Abstracter<'_> {
 pub fn kabstract(m: &mut MetaM<'_>, e: &Expr, p: &Expr, occs: &Occurrences) -> MetaResult<Expr> {
     // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
     slean_version::if_else_ge_4_37!({
-        lc::meta::k_abstract::kabstract(m, e.clone(), p.clone(), occs.clone())
+        lc::meta::k_abstract::kabstract(m, e.clone(), p.clone(), occs.clone()) // lean-calls: spec 036 FR4 (v4.37 held)
     } else {{
     let e = m.instantiate_mvars(e.clone());
     if p.is_fvar() && matches!(occs.view(), OccurrencesView::All) {

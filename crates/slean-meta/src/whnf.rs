@@ -1924,7 +1924,7 @@ fn cache(m: &mut MetaM<'_>, use_cache: bool, e: &Expr, r: Expr) -> MetaResult<Ex
 /// `whnfImp e` (`@[export lean_whnf]`).
 pub fn whnf_imp(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
     slean_version::if_else_ge_4_37!({
-        lc::meta::basic::whnf(m, e)
+        lc::meta::basic::whnf(m, e) // lean-calls: spec 036 FR4 (v4.37 held)
     } else {{
     m.with_inc_rec_depth(|m| {
         whnf_easy_cases(m, e, &mut |m, e| {

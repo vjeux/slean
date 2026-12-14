@@ -1067,11 +1067,11 @@ use lean_types::monad::SymM;
 
 /// `classify? type` on v4.37: its compiled original (held there; `Arith.Types` gained fields).
 pub fn classify_q(s: &mut SymM<'_>, ty: &Expr) -> Result<ClassifyResult, Exception> {
-    lean_calls::lean::meta::sym::arith::classify::classify_q(s, ty.clone())
+    lean_calls::lean::meta::sym::arith::classify::classify_q(s, ty.clone()) // lean-calls: spec 036 FR4 (v4.37 held)
 }
 
 /// `classifyOrder? type` on v4.37: its compiled original.
 pub fn classify_order_q(s: &mut SymM<'_>, ty: &Expr) -> Result<Option<Nat>, Exception> {
-    Ok(lean_calls::lean::meta::sym::arith::classify::classify_order_q(s, ty.clone())?.get().cloned())
+    Ok(lean_calls::lean::meta::sym::arith::classify::classify_order_q(s, ty.clone())?.get().cloned()) // lean-calls: spec 036 FR4 (v4.37 held)
 }
 }

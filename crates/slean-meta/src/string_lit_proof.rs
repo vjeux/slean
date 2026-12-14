@@ -96,7 +96,7 @@ fn list_char_to_expr(l: &[char]) -> Expr {
 pub fn mk_string_lit_ne_proof(m: &mut MetaM<'_>, s1: &str, s2: &str) -> MetaResult<Expr> {
     // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
     slean_version::if_else_ge_4_37!({
-        lc::meta::string_lit_proof::mk_string_lit_ne_proof(
+        lc::meta::string_lit_proof::mk_string_lit_ne_proof( // lean-calls: spec 036 FR4 (v4.37 held)
             m,
             lean_obj::LString::new(s1),
             lean_obj::LString::new(s2),

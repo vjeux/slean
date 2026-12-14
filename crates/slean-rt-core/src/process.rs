@@ -64,6 +64,7 @@ const V4_37: bool = slean_version::LEAN_MINOR >= 37;
 /// working directory when it is not a directory (the same `errno` reports a missing directory and a
 /// missing executable), else about the command.
 unsafe fn spawn_error(err: c_int, cmd: b_lean_obj_arg, cwd: b_lean_obj_arg) -> lean_obj_res {
+    // SAFETY: caller guarantees `cmd` is a borrowed Lean `String` and `cwd` a borrowed `Option String`.
     unsafe {
         if !lean_is_scalar(cwd) {
             let dir = lean_ctor_get(cwd, 0);
@@ -91,6 +92,7 @@ unsafe fn find_nul(
     cwd: b_lean_obj_arg,
     env: b_lean_obj_arg,
 ) -> Option<b_lean_obj_arg> {
+    // SAFETY: caller guarantees `cmd`, `args`, `cwd`, and `env` are valid borrowed Lean objects.
     unsafe {
         let has_nul = |s: b_lean_obj_arg| lean_string_bytes(s).contains(&0);
         let mut all = vec![cmd];

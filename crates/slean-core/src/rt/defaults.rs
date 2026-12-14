@@ -138,7 +138,7 @@ pub fn meta_state() -> lean_types::lean::meta::basic::State {
         // `unfold` cache (two empty generations, `newSize := 0`), all empty. An empty map in place
         // of the `SynthInstanceCache` structure crashed compiled `findCachedResult?`.
         slean_version::if_else_ge_4_37!({
-            lean_calls::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
+            lean_calls::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT // lean-calls: spec 036 FR4 (v4.37 empty cache)
                 .get()
                 .clone()
         } else {{

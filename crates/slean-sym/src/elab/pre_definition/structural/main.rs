@@ -773,7 +773,7 @@ pub fn structural_recursion(
     // spec 036 FR4: `structuralRecursion` is held on v4.37 (its smart unfolding takes every
     // function's argument position there): Rust callers reach the compiled original.
     slean_version::if_ge_4_37! {
-        return lean_calls::lean::elab::pre_definition::structural::main::structural_recursion(
+        return lean_calls::lean::elab::pre_definition::structural::main::structural_recursion( // lean-calls: spec 036 FR4 (v4.37 held)
             m,
             doc_ctx.clone(),
             LArray::from_vec(pre_defs.to_vec()),

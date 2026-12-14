@@ -124,6 +124,7 @@ pub(crate) unsafe fn recv_size_error(size: u64) -> Option<lean_obj_res> {
 /// send and their count as `unsigned int`, so larger ones are refused rather than truncated. `None`
 /// until v4.36.
 pub(crate) unsafe fn send_bufs_error(data: b_lean_obj_arg) -> Option<lean_obj_res> {
+    // SAFETY: caller guarantees `data` is a valid borrowed Lean `Array ByteArray` object.
     unsafe {
         if slean_version::LEAN_MINOR < 37 {
             return None;
@@ -990,7 +991,7 @@ pub unsafe extern "C-unwind" fn lean_uv_tcp_keepalive(
 }
 
 unsafe fn release_on_close(h: *mut super::ev::Handle) {
-    // the reference `close` took: until this callback the loop reads `data` as the Lean object
+    // SAFETY: the reference `close` took; until this callback the loop reads `data` as the Lean object.
     unsafe { lean_dec((*h).data as *mut lean_object) }
 }
 
@@ -999,6 +1000,7 @@ unsafe fn release_on_close(h: *mut super::ev::Handle) {
 /// writes, connects and shutdowns, which the loop completes while closing; every later operation
 /// fails with `EBADF`, and closing again does nothing. Exported under v4.37 only.
 pub unsafe fn close(socket: b_lean_obj_arg) -> lean_obj_res {
+    // SAFETY: caller guarantees `socket` is a valid borrowed Lean TCP socket external object.
     unsafe {
         let s = obj_of(socket);
         let pending;
@@ -1051,6 +1053,7 @@ slean_version::if_ge_4_37! {
     /// `Std.Internal.UV.TCP.Socket.close (socket : @& Socket) : IO Unit`
     #[abi]
     pub unsafe extern "C-unwind" fn lean_uv_tcp_close(socket: b_lean_obj_arg) -> lean_obj_res {
+        // SAFETY: Lean's C ABI guarantees `socket` is a valid borrowed TCP socket external object.
         unsafe { close(socket) }
     }
 }
