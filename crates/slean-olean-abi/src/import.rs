@@ -720,7 +720,7 @@ pub unsafe extern "C" fn slean_import_const_maps(
 /// `slean_import_const_maps_checked (moduleData extraConstNames publicData : @& Array …)
 /// (leakEnv : UInt8) : Except (Nat × Name) (Std.HashMap Name ModuleIdx × Std.HashMap Name
 /// ConstantInfo × Std.HashMap Name ConstantInfo)`: `slean_import_const_maps` for Rust callers
-/// (slean-env's `finalizeImport`), whatever `SLEAN_RUST` says: the maps, or the constant two
+/// (slean-env's `finalizeImport`): the maps, or the constant two
 /// modules define differently with the index of the module that imports it second, the
 /// arguments of Lean's `throwAlreadyImported`.
 ///

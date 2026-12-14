@@ -2,7 +2,7 @@
 //! safe API (PORT-DESIGN.md; SAFETY.md tier 3; owner: server). One Rust file per Lean file, one
 //! function per definition. Their C entries are generated `lean_obj::export!` invocations
 //! (`gen/exports.rs`, from `ports.txt`); `cargo xtask slean` links the originals under
-//! `slean_lean_<symbol>` for `SLEAN_RUST` and `SLEAN_RUST_CHECK`.
+//! `slean_lean_<symbol>` (the older Lean versions' own code, spec 036 FR4).
 
 #![forbid(unsafe_code)]
 

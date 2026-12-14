@@ -3,8 +3,7 @@
 //! `Match`, constructions and the simp engine (ELABORATOR.md, PORTING.md).
 //!
 //! Each port is exported under the C symbols Lean's compiled code calls (a whole module, or a
-//! function hook added by `lean-patches/0050-meta-*.patch`), works on Lean's own objects, and
-//! honors the framework's switches (slean-leanobj's `port`: `SLEAN_RUST`, `SLEAN_RUST_CHECK`).
+//! function hook added by `lean-patches/0050-meta-*.patch`), and works on Lean's own objects.
 //!
 //! Ports:
 //! - [`level_params`]: `Expr.instantiateLevelParams` (export! `hook` entry, lean-patches/0050).

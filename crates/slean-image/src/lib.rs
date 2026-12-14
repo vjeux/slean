@@ -333,7 +333,6 @@ pub unsafe fn import_fingerprint(
                 });
             }
         }
-        port_switches(&mut d, |v| std::env::var_os(v));
         let inputs = d.finish();
         let libs = key_libs(&inputs, stage);
         d.binary(&libs);
@@ -390,23 +389,6 @@ fn region_identity(
             d.file_id(&id);
         }
         None => d.file(path),
-    }
-}
-
-/// The environment variables that decide which code the ports install (spec 011 FR14): which ports
-/// run (`SLEAN_RUST`) and the check modes, which run a port and its compiled original.
-const PORT_SWITCHES: &[&str] = &["SLEAN_RUST", "SLEAN_RUST_CHECK", "SLEAN_BUILTIN_CHECK"];
-
-/// Adds to an import key the port switches `var` gives that are set (spec 011 FR14): an imported
-/// environment holds closures over the code the switches chose (a port's glue with its own
-/// captures, or the compiled original reading them), so a run under other switches must not map
-/// it. With none set the key is unchanged.
-fn port_switches(d: &mut Digest, var: impl Fn(&str) -> Option<std::ffi::OsString>) {
-    for name in PORT_SWITCHES {
-        if let Some(v) = var(name) {
-            d.bytes(name.as_bytes());
-            d.bytes(v.as_encoded_bytes());
-        }
     }
 }
 
@@ -1944,43 +1926,6 @@ mod epoch_tests {
                 );
             }
         }
-    }
-}
-
-#[cfg(test)]
-mod port_switch_tests {
-    use super::*;
-
-    fn key(vars: &[(&str, &str)]) -> String {
-        let mut d = Digest::new();
-        d.bytes(b"the rest of the key");
-        port_switches(&mut d, |name| {
-            vars.iter()
-                .find(|(n, _)| *n == name)
-                .map(|(_, v)| std::ffi::OsString::from(v))
-        });
-        d.finish()
-    }
-
-    /// spec 011 FR14: an image saved under some port switches is not found under others (an
-    /// image saved with every port on, mapped with `-Lean.Elab.Tactic.Ext`, crashed in its
-    /// attribute closures); with no switch set, the key is the one without them.
-    #[test]
-    fn port_switches_are_part_of_the_key() {
-        let mut d = Digest::new();
-        d.bytes(b"the rest of the key");
-        assert_eq!(key(&[]), d.finish(), "no switch set: the key is unchanged");
-        let all = key(&[("SLEAN_RUST", "all")]);
-        let no_ext = key(&[("SLEAN_RUST", "all,-Lean.Elab.Tactic.Ext")]);
-        assert_ne!(all, key(&[]));
-        assert_ne!(all, no_ext);
-        assert_ne!(key(&[("SLEAN_RUST_CHECK", "all")]), key(&[]));
-        assert_ne!(key(&[("SLEAN_BUILTIN_CHECK", "1")]), key(&[]));
-        assert_ne!(
-            key(&[("SLEAN_RUST", "a"), ("SLEAN_RUST_CHECK", "b")]),
-            key(&[("SLEAN_RUST", "ab")])
-        );
-        assert_eq!(all, key(&[("SLEAN_RUST", "all")]));
     }
 }
 

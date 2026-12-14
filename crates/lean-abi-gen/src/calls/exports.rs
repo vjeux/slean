@@ -1,8 +1,7 @@
 //! The export entries of ported functions (spec 016 FR1, FR4, FR5): for each `ports.txt` line, the
 //! `port` item of the module's `lean_obj::export!` invocation, which defines `l_X`, its `___boxed`
-//! form, its `_redArg` form and that one's `___boxed`, running the Rust function through the swap
-//! and check machinery and forwarding to the compiled original when the module's port is off
-//! (`SLEAN_RUST`). The Rust function takes the monad handle first (lean-types' `&mut` layers),
+//! form, its `_redArg` form and that one's `___boxed`, each calling the Rust function directly (spec
+//! 004 FR27: no port switch, no check mode). The Rust function takes the monad handle first (lean-types' `&mut` layers),
 //! then the declaration's own parameters, owned or `&` as the IR borrows them, returning `Result`
 //! for an `EIO` result.
 

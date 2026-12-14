@@ -2912,7 +2912,7 @@ mod tests {
             crate::slean::image_cache_line(&state),
             "1 image(s), 0.0 GB, 1 import set(s) seen once"
         );
-        assert_ne!(a, with(&[("SLEAN_RUST", "none")]));
+        assert_ne!(a, with(&[("SLEAN_JIT", "0")]));
         assert_eq!(a, with(&[("SLEAN_IMAGES", "0")]));
         for (kind, v) in [("script", SCRIPT_KEY_VERSION), ("cmd", CMD_KEY_VERSION)] {
             assert_ne!(

@@ -21,12 +21,6 @@ pub unsafe extern "C-unwind" fn lean_initialize_runtime_module() {
     if slean_version::LEAN_MINOR >= 37 {
         set_thread_stack_size_from_env();
     }
-    // spec 004 FR27: slean has no check mode (PLAN Phase 1 #4); a check asked for says so rather
-    // than pass unchecked silently. (`SLEAN_RUST`, which tests still set to `all`, is ignored
-    // quietly: every port is on.)
-    if std::env::var_os("SLEAN_RUST_CHECK").is_some() {
-        eprintln!("slean: SLEAN_RUST_CHECK is ignored: slean has no check mode");
-    }
     // SAFETY: once, at runtime initialization, before any Lean code runs.
     unsafe { crate::io::initialize_io() };
     crate::stack_overflow::initialize_stack_overflow();

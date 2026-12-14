@@ -1,7 +1,6 @@
 //! slean-meta's ports called directly, with lean-calls' signatures (perf: no round trip through
 //! the exported C entries: slot dispatch, port checks, argument marshalling, `EST.Out` result).
-//! When `SLEAN_RUST` switches a module off, the call goes through lean-calls to the original, as
-//! slean_meta's `MetaOps` does.
+//! (Nothing switches a module back to its original: spec 004 FR27.)
 
 use lean_types::OptionApi as _;
 use lean_types::lean::expr::Expr;

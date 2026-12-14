@@ -108,15 +108,6 @@ pub fn check_build_stamp(dir: &Path, current: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Refuses every toolchain for a run that needs check mode (`what`, `SLEAN_RUST_CHECK`): slean
-/// calls its ports directly and has no check mode (spec 004 FR27, Phase 1B step 4).
-pub fn require_crosscheck(dir: &Path, what: &str) -> Result<(), String> {
-    Err(format!(
-        "{what} needs check mode (SLEAN_RUST_CHECK), which slean no longer has ({}; spec 004 FR27)",
-        dir.display()
-    ))
-}
-
 /// Writes the build stamp of a toolchain just built from the tree at `root`, recording how its
 /// binary was linked (`link`, spec 002 FR28): `all-rust` (`hybrid`, with the originals of the
 /// ported Lean modules, or no field, is a toolchain from before `--hybrid` went), for the tools

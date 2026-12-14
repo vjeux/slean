@@ -183,8 +183,8 @@ slean_version::abi_non_default_leaf_mod!(pub mod lean_globals = "lean_globals/sl
 /// Every port's exported symbols, referenced from the binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {
     // The configuration engine for the `declare_config_elab` ports below this crate, registered
-    // here too: the binary calls this at start-up whatever `SLEAN_RUST` switches off, while
-    // `Lean.Elab.ConfigEval.Types`' initializer port (the other registration) can be off.
+    // here too: the binary calls this at start-up, before `Lean.Elab.ConfigEval.Types`'
+    // initializer port (the other registration) runs.
     slean_core::config_elab::register(config_eval::engine::elab_config_plain);
     exports::entry_points()
 }

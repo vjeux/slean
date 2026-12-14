@@ -1,8 +1,7 @@
 //! Lean's side of slean-sat (perf-sat track, spec 028): compiled `Std` code replaced by
 //! slean-sat's flat-buffer implementations (spec 002 DEC-5), reading Lean's objects through
 //! lean-types. `ports.txt` lists the replaced declarations; `cargo xtask abi-gen --exports`
-//! generates their C entries in `gen/exports.rs`. `SLEAN_RUST` switches a replacement off and
-//! `SLEAN_RUST_CHECK` cross-checks it against the compiled original.
+//! generates their C entries in `gen/exports.rs`.
 
 #![forbid(unsafe_code)]
 

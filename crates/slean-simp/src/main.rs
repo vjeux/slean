@@ -1344,7 +1344,7 @@ pub fn simp_step(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
 }
 
 /// `forallMetaTelescopeReducing e`: slean-meta's telescope directly, as Rust vectors (no round
-/// trip through the exported entry and its arrays), unless `SLEAN_RUST` switches the module off.
+/// trip through the exported entry and its arrays).
 pub(crate) fn forall_meta_telescope_reducing(
     m: &mut MetaM<'_>,
     e: Expr,
@@ -1359,7 +1359,7 @@ pub(crate) fn forall_meta_telescope_reducing(
 }
 
 /// `pre e` / `post e` (`(← getMethods).pre e`): the ports directly (no round trip through the
-/// exported entries), unless `SLEAN_RUST` switches their module off.
+/// exported entries).
 fn pre(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
     crate::types::pre(m, e)
 }

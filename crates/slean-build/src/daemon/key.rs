@@ -290,7 +290,7 @@ mod tests {
             &[("LEAN_PATH", "/a:/b"), ("CI", "1"), ("HOME", "/h")],
             &[("LEAN_PATH", "/a:/b"), ("CI", "1"), ("PATH", "/bin")],
             &[("LEAN_PATH", "/a:/b"), ("CI", "1"), ("LAKE_HOME", "/l")],
-            &[("LEAN_PATH", "/a:/b"), ("CI", "1"), ("SLEAN_RUST", "none")],
+            &[("LEAN_PATH", "/a:/b"), ("CI", "1"), ("SLEAN_JIT", "0")],
             &[("LEAN_PATH", "/a:/b"), ("CI", "1"), ("ELAN_TOOLCHAIN", "x")],
             &[("LEAN_PATH", "/a:/b"), ("CI", "1"), ("LC_ALL", "C")],
             &[

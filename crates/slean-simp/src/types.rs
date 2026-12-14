@@ -474,7 +474,7 @@ pub fn remove_unnecessary_casts(e: &Expr) -> Expr {
 }
 
 /// `Simp.simp e` (`@[extern "lean_simp"]`): `simpImpl` directly (no round trip through the
-/// exported entry), unless `SLEAN_RUST` switches its module off.
+/// exported entry).
 pub fn simp(m: &mut SimpM<'_>, e: Expr) -> R<SimpResult> {
     crate::main::simp_impl(m, e)
 }

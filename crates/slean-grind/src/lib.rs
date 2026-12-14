@@ -3,8 +3,7 @@
 //! Module paths mirror Lean's below `Lean.Meta.Tactic.Grind`: the port of
 //! `Lean.Meta.Tactic.Grind.Arith.Types` is [`arith::types`]. Safe code on lean-types' handles; the
 //! entries replacing compiled functions come from export! (`ports.txt`), the rest of each module
-//! stays compiled. `SLEAN_RUST` switches a port off and `SLEAN_RUST_CHECK` cross-checks it
-//! against the original.
+//! stays compiled.
 #![forbid(unsafe_code)]
 #![allow(non_upper_case_globals)]
 

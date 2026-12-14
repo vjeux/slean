@@ -739,13 +739,13 @@ mod tests {
     use super::*;
 
     /// spec 005 FR1: a measured command runs with the environment the oracle's check gives its
-    /// side: slean's switches (here SLEAN_RUST=none) and padding, or the reference's padding (Dec 8:
+    /// side: slean's switches (here SLEAN_JIT=0) and padding, or the reference's padding (Dec 8:
     /// lean-bench programs were measured with every port on whatever --slean-env said).
     #[test]
     fn measured_commands_get_their_sides_environment() {
         let sl = crate::slean::Slean::with_env(
             Path::new("/bin/true"),
-            vec![("SLEAN_RUST".to_string(), "none".to_string())],
+            vec![("SLEAN_JIT".to_string(), "0".to_string())],
         )
         .unwrap();
         let pad = vec![("REF_PAD".to_string(), "1".to_string())];
@@ -755,11 +755,11 @@ mod tests {
                 .any(|(a, b)| a == k && b.as_deref() == Some(std::ffi::OsStr::new(v)))
         };
         let s = side_env(Some(&sl), &pad, Spec::new("/bin/lean", "/tmp"), true);
-        assert!(has(&s, "SLEAN_RUST", "none"));
+        assert!(has(&s, "SLEAN_JIT", "0"));
         assert!(!has(&s, "REF_PAD", "1"));
         let r = side_env(Some(&sl), &pad, Spec::new("/bin/lean", "/tmp"), false);
         assert!(has(&r, "REF_PAD", "1"));
-        assert!(!has(&r, "SLEAN_RUST", "none"));
+        assert!(!has(&r, "SLEAN_JIT", "0"));
     }
 
     #[test]

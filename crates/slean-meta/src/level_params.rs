@@ -7,9 +7,7 @@
 //! term the same way: shared nodes cached by address, children in the same order, nodes rebuilt
 //! through Lean's own `update*!` functions only when a child changed; the universe levels of
 //! `const` and `sort` nodes are substituted as `Level.substParams` does, through Lean's
-//! `Level.update*!`. The hook is an export! `hook` entry: with its module off (`SLEAN_RUST`
-//! without `Lean.Util.InstantiateLevelParams`) it runs Lean's body, and `SLEAN_RUST_CHECK`
-//! compares the two call by call.
+//! `Level.update*!`. The hook is an export! `hook` entry.
 
 #![forbid(unsafe_code)]
 

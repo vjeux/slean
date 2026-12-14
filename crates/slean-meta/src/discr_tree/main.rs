@@ -183,7 +183,7 @@ pub(crate) fn is_offset(m: &mut MetaM<'_>, f_name: &Name, e: &Expr) -> MetaResul
     }
 }
 
-// The Meta core's ports directly, unless `SLEAN_RUST` switches their module off.
+// The Meta core's ports directly.
 fn is_type(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
     crate::infer_type::is_type(m, e)
 }

@@ -417,7 +417,7 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
     }
     fn whnf(&mut self, e: Expr) -> MetaResult<Expr> {
         // The port directly (no round trip through the exported C entry and its owned
-        // arguments), unless `SLEAN_RUST` switches the module off.
+        // arguments).
         crate::whnf::whnf_imp(&mut self.reborrow(), e)
     }
     fn whnf_r(&mut self, e: Expr) -> MetaResult<Expr> {

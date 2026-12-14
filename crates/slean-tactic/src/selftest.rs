@@ -29,8 +29,8 @@ fn flag(n: &Nat) -> bool {
 
 // ---------------------------------------------------------------------------------------------
 // Repeat (tests/lean/repeat.lean): the generic ports on the caller's dictionaries; the test's
-// `Orig` declarations bind the generic symbols themselves (the compiled original under
-// `SLEAN_RUST=none`, the generated entries otherwise). spec 022 FR10.
+// `Orig` declarations bind the generic symbols themselves (the generated entries). spec 022
+// FR10.
 
 lean_obj::export! {
     native fn l_SleanTactic_repeatCore(_m: _ O, _e: _ O, _s: _ O, monad: lean_types::init::prelude::Monad<lean_obj::Obj>, except: lean_types::init::prelude::MonadExcept<lean_obj::Obj>, backtrack: lean_types::lean::util::monad_backtrack::MonadBacktrack<lean_obj::Obj>, mctx: lean_types::lean::metavar_context::MonadMCtx<lean_obj::Obj>, f: lean_obj::Obj, goals: lean_types::List<lean_types::lean::expr::MVarId>, max_iters: lean_obj::Nat) -> lean_obj::Obj = crate::meta::tactic::repeat::repeat_core_export;

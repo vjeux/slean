@@ -480,8 +480,8 @@ impl Parse for Port {
 
 /// `hook fn sym(params) -> T [via H] = path original osym [owned] module "M" [boxed sym___boxed];`:
 /// a C entry that a lean-patch calls in place of a Lean definition (whose body the patch exports
-/// as `osym`). It runs the Rust function, honoring module `M`'s switches as a port does: the
-/// original with the module off, both compared under `SLEAN_RUST_CHECK`. `owned`: the original
+/// as `osym`). It runs the Rust function (`M` names the module the entry belongs to; spec 004
+/// FR27: no switch runs the original instead). `owned`: the original
 /// takes every object argument owned (an `@[export]` function), so the entry's borrowed ones are
 /// retained for it.
 fn parse_hook(input: ParseStream) -> syn::Result<Port> {

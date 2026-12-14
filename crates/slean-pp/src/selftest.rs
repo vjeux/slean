@@ -2,8 +2,7 @@
 //! (crates/slean-elab-decl/tests/lean/sub_expr_generic.lean): each `@[extern "l_SleanElabDecl_*"]`
 //! declaration there is a `native` `export!` entry here. The plain one runs the generic port on the
 //! caller's dictionaries; the `Orig` one calls the generic compiled symbol through lean-calls (the
-//! compiled original under `SLEAN_RUST=none`, the generated entry otherwise). The test compares the
-//! two. No `unsafe`: the entries are `export!`'s generated glue. spec 022 FR10.
+//! generated entry). The test compares the two. No `unsafe`: the entries are `export!`'s generated glue. spec 022 FR10.
 
 use lean_obj::{Nat, Obj};
 use lean_types::init::control::basic::MonadControlT;

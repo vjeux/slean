@@ -4,8 +4,7 @@
 //! `Lean.Meta.Sym`: the port of `Lean.Meta.Sym.Arith.Poly` is [`arith::poly`]. Ported
 //! declarations are listed in `ports.txt` (`ports.pending.txt` until their batch's landing
 //! gate); `cargo xtask abi-gen --exports` generates their C entries in `gen/exports.rs` as
-//! `lean_obj::export!` invocations. `SLEAN_RUST` switches a port off and `SLEAN_RUST_CHECK`
-//! cross-checks it against the original.
+//! `lean_obj::export!` invocations.
 
 #![forbid(unsafe_code)]
 #![allow(non_upper_case_globals)]

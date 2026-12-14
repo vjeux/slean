@@ -67,10 +67,6 @@ struct CorpusArgs {
     /// `bisect`: seconds one compilation may run (one that runs longer counts as differing).
     #[arg(long, default_value_t = 900)]
     compile_timeout: u64,
-    /// `bisect`: keep each culprit's SLEAN_RUST_CHECK log (the differing calls' expected and
-    /// actual results) in this directory, as `<module>-<culprit>.jsonl`.
-    #[arg(long)]
-    keep_check_logs: Option<PathBuf>,
     /// Explain differing `.olean` files declaration by declaration (the oracle's `diff-builds`:
     /// an export of each side's module, minutes apiece on Mathlib dependents; `corpus bisect`
     /// is usually the faster lead).
@@ -1074,7 +1070,6 @@ fn run_bisect(a: &CorpusArgs) -> Result<(), String> {
         scratch: &scratch,
         jobs: (a.jobs / 4).max(1),
         last_failure: Default::default(),
-        keep_check_logs: a.keep_check_logs.clone(),
         compile_timeout: std::time::Duration::from_secs(a.compile_timeout),
     };
     let lines = bisect::bisect(&tree, &work, &modules, &b, a.fanout.max(2));
