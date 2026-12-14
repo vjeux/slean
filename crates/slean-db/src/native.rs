@@ -31,11 +31,82 @@ pub struct Store {
 }
 
 type Opened = Arc<OnceLock<Option<Arc<Store>>>>;
+type Hashes = Arc<OnceLock<Option<Arc<PartHashes>>>>;
 
-/// The stores opened, by their paths' bytes (a `Path` hashes component by component).
-fn stores() -> &'static Mutex<rustc_hash::FxHashMap<Box<[u8]>, Opened>> {
-    static S: OnceLock<Mutex<rustc_hash::FxHashMap<Box<[u8]>, Opened>>> = OnceLock::new();
+/// A store path as this process last saw it: what it opened there and the store's part hashes,
+/// the file's identity then, when it last looked, and when it last asked for it.
+struct Slot {
+    opened: Opened,
+    hashes: Hashes,
+    id: Option<slean_olean::archive::FileId>,
+    checked: std::time::Instant,
+    used: u64,
+}
+
+/// At most this many stores are kept per process: a long-lived process (the daemon, the language
+/// server) that reads many drops the least recently asked for (those still in use stay alive
+/// with their users).
+pub const MAX_STORES: usize = 64;
+
+/// A store's file is looked at again (its identity: device, inode, size, times) at most this often:
+/// a store replaced under a process (reinstalled, rebuilt) is opened afresh within it.
+pub const RECHECK: std::time::Duration = std::time::Duration::from_secs(1);
+
+/// The stores asked for, by their paths' bytes (a `Path` hashes component by component), and the
+/// last use's tick.
+fn stores() -> &'static Mutex<(u64, rustc_hash::FxHashMap<Box<[u8]>, Slot>)> {
+    static S: OnceLock<Mutex<(u64, rustc_hash::FxHashMap<Box<[u8]>, Slot>)>> = OnceLock::new();
     S.get_or_init(Default::default)
+}
+
+/// The slot of the store path `path`: the same as long as the file there is the same (looked at
+/// again after [`RECHECK`]), a fresh one when it was replaced; the least recently used dropped
+/// past [`MAX_STORES`].
+fn slot(path: &Path) -> (Opened, Hashes) {
+    let key = path.as_os_str().as_encoded_bytes();
+    let now = std::time::Instant::now();
+    let mut guard = stores().lock().unwrap_or_else(|e| e.into_inner());
+    let (tick, map) = &mut *guard;
+    *tick += 1;
+    let fresh = |id, used| Slot {
+        opened: Opened::default(),
+        hashes: Hashes::default(),
+        id,
+        checked: now,
+        used,
+    };
+    match map.get_mut(key) {
+        Some(s) => {
+            if now.duration_since(s.checked) >= RECHECK {
+                let id = slean_olean::archive::FileId::of_path(key);
+                if id != s.id {
+                    *s = fresh(id, *tick);
+                }
+                s.checked = now;
+            }
+            s.used = *tick;
+            (s.opened.clone(), s.hashes.clone())
+        }
+        None => {
+            if map.len() >= MAX_STORES
+                && let Some(oldest) = map
+                    .iter()
+                    .min_by_key(|(_, s)| s.used)
+                    .map(|(k, _)| k.clone())
+            {
+                map.remove(&oldest);
+            }
+            let s = fresh(slean_olean::archive::FileId::of_path(key), *tick);
+            let r = (s.opened.clone(), s.hashes.clone());
+            map.insert(key.into(), s);
+            r
+        }
+    }
+}
+
+/// How many stores this process keeps (at most [`MAX_STORES`]).
+pub fn stores_kept() -> usize {
+    stores().lock().unwrap_or_else(|e| e.into_inner()).1.len()
 }
 
 /// The store at `path`, opened once per process, its delta base found among `search`'s stores
@@ -45,16 +116,9 @@ fn stores() -> &'static Mutex<rustc_hash::FxHashMap<Box<[u8]>, Opened>> {
 /// 172 GB).
 pub fn store_at(path: &Path, search: &dyn Fn() -> Vec<PathBuf>) -> Option<Arc<Store>> {
     // Asked once a module of every import from every search-path directory: no allocation when
-    // it is known.
-    let slot = {
-        let key = path.as_os_str().as_encoded_bytes();
-        let mut map = stores().lock().unwrap_or_else(|e| e.into_inner());
-        match map.get(key) {
-            Some(s) => s.clone(),
-            None => map.entry(key.into()).or_default().clone(),
-        }
-    };
-    slot.get_or_init(|| open_store(path, search)).clone()
+    // it is known, and its file looked at once a [`RECHECK`].
+    let (opened, _) = slot(path);
+    opened.get_or_init(|| open_store(path, search)).clone()
 }
 
 fn open_store(path: &Path, search: &dyn Fn() -> Vec<PathBuf>) -> Option<Arc<Store>> {
@@ -129,30 +193,36 @@ pub fn find_in_store(dir: &Path, name: &str, search: &dyn Fn() -> Vec<PathBuf>) 
             return None;
         }
     }
-    // Each search-path directory's store, found once: a module of every import asks every
-    // directory.
-    type DirStores = rustc_hash::FxHashMap<Box<[u8]>, Option<(PathBuf, Arc<Store>)>>;
+    // Each search-path directory's store file, looked for once a [`RECHECK`] (a module of every
+    // import asks every directory); the store through [`store_at`], which follows a store
+    // replaced under the process.
+    type DirStores = rustc_hash::FxHashMap<Box<[u8]>, (Option<Arc<Path>>, std::time::Instant)>;
     static DIRS: OnceLock<Mutex<DirStores>> = OnceLock::new();
     let dirs = DIRS.get_or_init(Default::default);
     let key = dir.as_os_str().as_encoded_bytes();
+    let now = std::time::Instant::now();
     let known = dirs
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .get(key)
-        .cloned();
-    let found = match known {
-        Some(f) => f,
+        .filter(|(_, t)| now.duration_since(*t) < RECHECK)
+        .map(|(p, _)| p.clone());
+    let path = match known {
+        Some(p) => p,
         None => {
             let path = dir.join(STORE_FILE);
-            let f = store_at(&path, search).map(|s| (path, s));
+            let p: Option<Arc<Path>> = path.is_file().then(|| path.into());
             dirs.lock()
                 .unwrap_or_else(|e| e.into_inner())
-                .insert(key.into(), f.clone());
-            f
+                .insert(key.into(), (p.clone(), now));
+            p
         }
-    };
-    let (path, store) = found?;
-    store.reader.has(name).then(|| Held::Store(path))
+    }?;
+    let store = store_at(&path, search)?;
+    store
+        .reader
+        .has(name)
+        .then(|| Held::Store(path.to_path_buf()))
 }
 
 /// (b) of [`find`]: the module's own `.slean` beside its `.olean` path `olean`, which the caller has
@@ -471,28 +541,22 @@ type PartHashes = HashMap<String, Vec<(&'static str, u64)>>;
 /// store's or the module's own file's tables, nothing decoded (each file's read once per
 /// process); `None` when the file records none (written before they were) or does not hold it.
 pub fn part_hashes(held: &Held, name: &str) -> Option<Vec<(&'static str, u64)>> {
-    static MEMO: OnceLock<Mutex<HashMap<PathBuf, Option<Arc<PartHashes>>>>> = OnceLock::new();
-    let path = held.path();
-    let memo = MEMO.get_or_init(Default::default);
-    let known = memo
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .get(path)
-        .cloned();
-    let table = match known {
-        Some(t) => t,
-        None => {
-            let t = crate::values::part_hashes_of_path(path)
-                .ok()
-                .flatten()
-                .map(|v| Arc::new(v.into_iter().collect::<PartHashes>()));
-            memo.lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .insert(path.to_path_buf(), t.clone());
-            t
-        }
+    let read = |path: &Path| {
+        crate::values::part_hashes_of_path(path)
+            .ok()
+            .flatten()
+            .map(|v| Arc::new(v.into_iter().collect::<PartHashes>()))
     };
-    table?.get(name).cloned()
+    match held {
+        // A store's, read once per version of its file (perf-daemon: a store replaced under a
+        // long-lived process gave its old hashes).
+        Held::Store(p) => {
+            let (_, hashes) = slot(p);
+            hashes.get_or_init(|| read(p)).as_ref()?.get(name).cloned()
+        }
+        // A module's own `.slean`, read each time: every rebuild of the module rewrites it.
+        Held::Own(p) => read(p)?.get(name).cloned(),
+    }
 }
 
 /// spec 038 FR7: puts a module's part files, as its writer has them (`lean -o M.slean`: the
