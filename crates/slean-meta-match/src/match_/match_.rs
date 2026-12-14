@@ -2029,7 +2029,7 @@ fn matcher_cache_find(
     s: &MatcherCache,
     key: &lean_types::lean::meta::r#match::r#match::MatcherKey,
 ) -> Option<Name> {
-    lean_calls::lean::data::persistent_hash_map::find_q(
+    slean_data::data::persistent_hash_map::find_q(
         crate::lean_globals::lean::meta::r#match::r#match::INST_B_EQ_MATCHER_KEY
             .get()
             .clone(),

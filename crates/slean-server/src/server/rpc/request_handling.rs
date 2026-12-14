@@ -10,7 +10,6 @@ use crate::server::server_task;
 use crate::server::snapshots::{snapshot_end_pos, snapshot_env};
 use crate::support;
 use lean_calls::init::system::io as io_calls;
-use lean_calls::lean::data::persistent_hash_map as phm;
 use lean_calls::lean::env_extension as ext_calls;
 use lean_containers::tree_map::TreeMapExt;
 use lean_obj::closure::{Closure, est_out};
@@ -43,7 +42,7 @@ fn builtin_rpc_procedures_ref() -> LeanRef<PersistentHashMap<Name, RpcProcedure>
 /// `(← builtinRpcProcedures.get).find? method` (`PHashMap Name`, `Name.hash` and `==`).
 fn find_builtin(method: &Name) -> Option<RpcProcedure> {
     let m = builtin_rpc_procedures_ref().get();
-    phm::find_q(
+    slean_data::data::persistent_hash_map::find_q(
         lean_calls::init::prelude::INST_B_EQ.get().clone(),
         lean_calls::init::prelude::INST_HASHABLE_NAME.get().clone(),
         &m,

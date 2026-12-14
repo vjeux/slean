@@ -111,7 +111,7 @@ fn register_state(s: MatchEqnsExtState, n: &Name, me: &MatchEqns) -> MatchEqnsEx
             ::lean_obj::retype(eqn.clone()),
         ));
     }
-    let map = match lean_calls::lean::data::persistent_hash_map::find_q(
+    let map = match slean_data::data::persistent_hash_map::find_q(
         name_beq(),
         name_hash(),
         &map,

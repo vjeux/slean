@@ -18,7 +18,6 @@ use crate::support;
 use lean_calls::init::prelude as prelude_calls;
 use lean_calls::init::system::io as io_calls;
 
-use lean_calls::lean::data::persistent_hash_map as phm;
 use lean_obj::closure::{Closure, decode_est_out, est_out};
 use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Shared, Value};
@@ -483,7 +482,9 @@ pub(crate) fn string_map_find<V: Value>(
     k: &LString,
 ) -> Option<V> {
     let (beq, hash) = string_instances();
-    phm::find_q(beq, hash, m, k.clone()).get().cloned()
+    slean_data::data::persistent_hash_map::find_q(beq, hash, m, k.clone())
+        .get()
+        .cloned()
 }
 
 pub(crate) fn string_map_insert<V: Value>(
@@ -492,7 +493,7 @@ pub(crate) fn string_map_insert<V: Value>(
     v: V,
 ) -> PersistentHashMap<LString, V> {
     let (beq, hash) = string_instances();
-    phm::insert(beq, hash, m, k, v)
+    slean_data::data::persistent_hash_map::insert(beq, hash, m, k, v)
 }
 
 fn request_handlers_ref() -> LeanRef<PersistentHashMap<LString, RequestHandler>> {
@@ -542,7 +543,7 @@ pub fn partial_lsp_request_handler_methods()
     // `(← statefulRequestHandlers.get).toArray`: `PersistentHashMap.toArray` (a fold in the
     // map's order).
     let (beq, hash) = string_instances();
-    let entries = phm::to_array(&beq, &hash, m);
+    let entries = slean_data::data::persistent_hash_map::to_array(&beq, &hash, m);
     let mut out = Vec::new();
     for e in entries.iter() {
         let (method, h) = e.view();
@@ -568,7 +569,7 @@ pub fn handle_on_did_change(
 ) -> Result<Obj, RequestError> {
     let m = stateful_request_handlers_ref().get();
     let (beq, hash) = string_instances();
-    let entries = phm::to_array(&beq, &hash, m);
+    let entries = slean_data::data::persistent_hash_map::to_array(&beq, &hash, m);
     for e in entries.iter() {
         let (_, h) = e.view();
         run_request(h.on_did_change(), vec![p.clone().into_obj()], rc)?;

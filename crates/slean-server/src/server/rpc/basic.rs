@@ -8,7 +8,6 @@
 //! `Except String α`. `RpcRef` is a structure of one `USize`: a `usize`, boxed in maps.
 
 use lean_calls::init::dynamic as dynamic_calls;
-use lean_calls::lean::data::persistent_hash_map as phm;
 use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
@@ -62,7 +61,9 @@ pub(crate) fn usize_instances() -> (BEq<Boxed<usize>>, Hashable<Boxed<usize>>) {
 
 fn alive_find(m: &AliveRefs, r: usize) -> Option<ReferencedObject> {
     let (beq, hash) = rpc_ref_instances();
-    phm::find_q(beq, hash, m, Boxed::new(r)).get().cloned()
+    slean_data::data::persistent_hash_map::find_q(beq, hash, m, Boxed::new(r))
+        .get()
+        .cloned()
 }
 
 fn alive_insert(m: AliveRefs, r: usize, o: ReferencedObject) -> AliveRefs {
@@ -88,7 +89,7 @@ fn alive_erase(m: AliveRefs, r: usize) -> AliveRefs {
 
 fn by_id_find(m: &RefsById, id: usize) -> Option<usize> {
     let (beq, hash) = usize_instances();
-    phm::find_q(beq, hash, m, Boxed::new(id))
+    slean_data::data::persistent_hash_map::find_q(beq, hash, m, Boxed::new(id))
         .get()
         .map(|b| b.get())
 }

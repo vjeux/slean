@@ -3230,10 +3230,7 @@ pub fn get_info_hole_id_assignment_find(
     s: &lean_obj::Obj,
 ) -> lean_obj::Obj {
     use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi as _, InfoTree};
-    let r = lean_calls::lean::data::persistent_hash_map::find_q::<
-        lean_types::lean::expr::MVarId,
-        InfoTree,
-    >(
+    let r = slean_data::data::persistent_hash_map::find_q::<lean_types::lean::expr::MVarId, InfoTree>(
         lean_obj::Value::from_obj(beq),
         lean_obj::Value::from_obj(hash),
         InfoState::cast_ref(s).assignment(),
@@ -3281,7 +3278,7 @@ pub fn assign_info_hole_id_assign(
 ) -> lean_obj::Obj {
     use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi as _};
     let s = InfoState::from_obj(s);
-    let a = lean_calls::lean::data::persistent_hash_map::insert(
+    let a = slean_data::data::persistent_hash_map::insert(
         lean_obj::Value::from_obj(beq),
         lean_obj::Value::from_obj(hash),
         s.assignment().clone(),
@@ -3395,7 +3392,7 @@ pub fn with_info_hole_restore(
             .into_obj();
     }
     let last: InfoTree = s.trees().get(n - 1).expect("index below the size").clone();
-    let a = lean_calls::lean::data::persistent_hash_map::insert(
+    let a = slean_data::data::persistent_hash_map::insert(
         lean_obj::Value::from_obj(beq),
         lean_obj::Value::from_obj(hash),
         s.assignment().clone(),

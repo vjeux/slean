@@ -24,7 +24,7 @@ crate::name! {
 type Cache = PersistentHashMap<SparseCasesOnKey, Name>;
 
 fn cache_find(s: &Cache, key: &SparseCasesOnKey) -> Option<Name> {
-    lean_calls::lean::data::persistent_hash_map::find_q(
+    slean_data::data::persistent_hash_map::find_q(
         crate::lean_globals::lean::meta::constructions::sparse_cases_on::INST_B_EQ_SPARSE_CASES_ON_KEY.get().clone(),
         crate::lean_globals::lean::meta::constructions::sparse_cases_on::INST_HASHABLE_SPARSE_CASES_ON_KEY.get().clone(),
         s,
