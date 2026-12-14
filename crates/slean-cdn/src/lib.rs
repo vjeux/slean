@@ -422,12 +422,42 @@ fn is_loopback_http(url: &str) -> bool {
             .is_ok_and(|a| a.is_loopback())
 }
 
-/// Downloads `url` (https or file; http to this machine, [`protocols`]) to `to` with the system's
-/// curl (DEC-2), resuming a partial file when `resume` is set.
-pub fn curl(curl: &Path, url: &str, to: &Path, resume: bool) -> Result<(), String> {
+/// The system's curl (DEC-2) for `url`: failing on HTTP errors, silent but for errors, following
+/// redirects, retrying 3 times, over the protocols [`protocols`] allows.
+fn curl_command(curl: &Path, url: &str) -> Command {
     let mut cmd = Command::new(curl);
     cmd.args(["-fsSL", "--retry", "3", "--proto", protocols(url)])
         .args(["--proto-redir", "=https,file"]);
+    cmd
+}
+
+/// The body of `url` (https or file; http to this machine, [`protocols`]) fetched with the system's
+/// curl (DEC-2), within `max_time` seconds when given: for the pages and small files slean's tools
+/// read (xtask's corpus census, its Kimina datasets), not for archives, which [`curl`] writes to
+/// disk.
+pub fn curl_get(curl: &Path, url: &str, max_time: Option<u32>) -> Result<Vec<u8>, String> {
+    let mut cmd = curl_command(curl, url);
+    if let Some(t) = max_time {
+        cmd.args(["--max-time", &t.to_string()]);
+    }
+    let out = cmd
+        .arg(url)
+        .output()
+        .map_err(|e| format!("{}: {e} (spec 037 DEC-2)", curl.display()))?;
+    if !out.status.success() {
+        return Err(format!(
+            "curl {url}: {}: {}",
+            out.status,
+            String::from_utf8_lossy(&out.stderr).trim()
+        ));
+    }
+    Ok(out.stdout)
+}
+
+/// Downloads `url` (https or file; http to this machine, [`protocols`]) to `to` with the system's
+/// curl (DEC-2), resuming a partial file when `resume` is set.
+pub fn curl(curl: &Path, url: &str, to: &Path, resume: bool) -> Result<(), String> {
+    let mut cmd = curl_command(curl, url);
     if resume && to.exists() {
         cmd.args(["-C", "-"]);
     }
@@ -485,6 +515,23 @@ mod tests {
 
     /// spec 037 FR3, DEC-7: a channel's tag names the CDN's revision; the indexes written before
     /// revision 4 carry none, and their tag names their layout, as they were published.
+    /// spec 037 DEC-2: a page's body through the system's curl, as a file's is written (the one
+    /// helper slean's tools fetch with), and an error for a missing one.
+    #[test]
+    fn curl_get_reads_a_body_through_the_system_curl() {
+        let d = scratch("curl-get");
+        let f = d.join("page.txt");
+        std::fs::write(&f, b"body\n").unwrap();
+        let url = format!("file://{}", f.display());
+        assert_eq!(
+            curl_get(Path::new("curl"), &url, Some(30)).unwrap(),
+            b"body\n"
+        );
+        let missing = format!("file://{}", d.join("absent").display());
+        assert!(curl_get(Path::new("curl"), &missing, None).is_err());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
     #[test]
     fn channel_tags_name_the_cdn_revision() {
         let ch = Channel {

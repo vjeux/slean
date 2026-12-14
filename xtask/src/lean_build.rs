@@ -91,12 +91,7 @@ fn fetch_tarball(dir: &Path, name: &str, urls: &[&str]) -> Result<PathBuf, Strin
     if !file.exists() {
         let mut errors = Vec::new();
         for url in urls {
-            match run_cmd(
-                Command::new("curl")
-                    .args(["-fsSL", "-o"])
-                    .arg(&file)
-                    .arg(url),
-            ) {
+            match slean_cdn::curl(Path::new("curl"), url, &file, false) {
                 Ok(()) => break,
                 Err(e) => {
                     let _ = std::fs::remove_file(&file);
