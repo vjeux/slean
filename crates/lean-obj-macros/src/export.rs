@@ -1746,10 +1746,13 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
             originals.push(original_item(p)?);
         }
     }
-    // spec 016 FR35: the boxed forms of `@[extern]` declarations, over their C symbols.
+    // spec 016 FR35: the boxed forms of `@[extern]` declarations, over their C symbols (declared
+    // once each: two declarations can share one, as `String.get?` and `String.Pos.Raw.get?` do).
+    let mut declared = std::collections::HashSet::new();
     for eb in &m.extern_boxed {
         let cname = format_ident!("__extern_{}", eb.csym);
         let link = eb.csym.to_string();
+        let first = declared.insert(link.clone());
         let cps: Vec<Tokens> = eb
             .params
             .iter()
@@ -1762,12 +1765,14 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
             })
             .collect();
         let r = eb.ret.tokens();
-        ports.extend(quote! {
-            unsafe extern "C" {
-                #[link_name = #link]
-                fn #cname(#(#cps),*) -> #r;
-            }
-        });
+        if first {
+            ports.extend(quote! {
+                unsafe extern "C" {
+                    #[link_name = #link]
+                    fn #cname(#(#cps),*) -> #r;
+                }
+            });
+        }
         let ps: Vec<(Ident, CTy, bool, bool)> = eb
             .params
             .iter()
@@ -2461,6 +2466,37 @@ mod tests {
             .expect("aliases taken after");
         assert!(stat < alias, "{after}");
         assert!(alias < after.find("None").unwrap(), "{after}");
+    }
+
+    /// spec 016 FR35: two `@[extern]` declarations over one C symbol (`String.get?` and
+    /// `String.Pos.Raw.get?`, both `lean_string_utf8_get_opt`) get their boxed forms over one
+    /// declaration of it: a second `__extern_` item would not compile.
+    #[test]
+    fn shared_extern_symbols_are_declared_once() {
+        let m: Module = syn::parse_str(
+            r#"module init_data_string_basic = "Init.Data.String.Basic";
+            initializers runtime_initialize_Init_Data_String_Basic, meta_initialize_Init_Data_String_Basic, initialize_Init_Data_String_Basic;
+            imports [];
+            phases runtime [] meta [];
+            forward [];
+            extern_boxed [
+                l_String_get_x3f___boxed = lean_string_utf8_get_opt(O borrowed, O borrowed) -> O;
+                l_String_Pos_Raw_get_x3f___boxed = lean_string_utf8_get_opt(O borrowed, O borrowed) -> O;
+            ];
+            aliases [];
+            globals [];
+            scalar_globals [];"#,
+        )
+        .expect("a module");
+        let s = expand_module(&m).expect("expands").to_string();
+        assert_eq!(
+            s.matches("link_name = \"lean_string_utf8_get_opt\"")
+                .count(),
+            1,
+            "{s}"
+        );
+        assert!(s.contains("l_String_get_x3f___boxed"), "{s}");
+        assert!(s.contains("l_String_Pos_Raw_get_x3f___boxed"), "{s}");
     }
 
     fn expanded(port: &str) -> String {
