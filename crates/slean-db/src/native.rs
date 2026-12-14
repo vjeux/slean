@@ -412,3 +412,34 @@ pub fn fill_cache(path: &Path, search: &dyn Fn() -> Vec<PathBuf>) -> Result<usiz
     }
     Ok(written.into_inner())
 }
+
+type PartHashes = HashMap<String, Vec<(&'static str, u64)>>;
+
+/// spec 038 FR2: the Lake hash of each part file of the module `name` where it is held natively
+/// (`(suffix, hash)` per part, as Lake's traces record them: `computeBinFileHash`), read from the
+/// store's or the module's own file's tables, nothing decoded (each file's read once per
+/// process); `None` when the file records none (written before they were) or does not hold it.
+pub fn part_hashes(held: &Held, name: &str) -> Option<Vec<(&'static str, u64)>> {
+    static MEMO: OnceLock<Mutex<HashMap<PathBuf, Option<Arc<PartHashes>>>>> = OnceLock::new();
+    let path = held.path();
+    let memo = MEMO.get_or_init(Default::default);
+    let known = memo
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(path)
+        .cloned();
+    let table = match known {
+        Some(t) => t,
+        None => {
+            let t = crate::values::part_hashes_of_path(path)
+                .ok()
+                .flatten()
+                .map(|v| Arc::new(v.into_iter().collect::<PartHashes>()));
+            memo.lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .insert(path.to_path_buf(), t.clone());
+            t
+        }
+    };
+    table?.get(name).cloned()
+}

@@ -119,6 +119,11 @@ pub mod sec {
     /// here), a sorted table of (key, offset, length) then the blobs, stored raw so that a lookup
     /// binary-searches it in place ([`crate::values::ProofCache`]). Not part of the content id.
     pub const VALUES_PROOF_CACHE: u32 = 75;
+    /// The Lake hash of each module's part files (`computeBinFileHash`: MurmurHash64A of the bytes,
+    /// seed 11, mixed into 1723), per module of the module table: a part count, then each part's
+    /// suffix (its index in `.olean`, `.olean.server`, `.olean.private`, `.ir.sig`, `.ir`) and hash,
+    /// so that Lake traces a module held natively without decoding it. Not part of the content id.
+    pub const VALUES_PART_HASHES: u32 = 76;
 }
 
 /// The name of section `id` (as in [`sec`]), for statistics.
@@ -173,6 +178,7 @@ pub fn section_name(id: u32) -> &'static str {
         sec::VALUES_REFS => "VALUES_REFS",
         sec::VALUES_BASE => "VALUES_BASE",
         sec::VALUES_PROOF_CACHE => "VALUES_PROOF_CACHE",
+        sec::VALUES_PART_HASHES => "VALUES_PART_HASHES",
         _ => "?",
     }
 }

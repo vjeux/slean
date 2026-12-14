@@ -54,5 +54,16 @@ fn a_store_fills_the_region_cache_once() {
         assert_eq!(names, [".slean-regions"], "{}", e.display());
     }
     assert_eq!(slean_db::native::fill_cache(&path, &search).unwrap(), 0);
+    // Lake's hashes of a module's parts, from the store's tables (spec 038 FR2).
+    let held = slean_db::native::find(&dir, "Init.Core", &search).unwrap();
+    let hashes = slean_db::native::part_hashes(&held, "Init.Core").unwrap();
+    let olean = closure.last().unwrap().path.clone();
+    assert_eq!(
+        hashes.first(),
+        Some(&(
+            ".olean",
+            slean_db::values::lake_hash(&std::fs::read(&olean).unwrap())
+        ))
+    );
     std::fs::remove_dir_all(&tmp).unwrap();
 }

@@ -546,6 +546,9 @@ pub struct Encoded {
     /// spec 038 FR6 tier 2: the proof-term cache entries stored with the modules
     /// ([`proof_cache_section`]; empty: none), not part of the content id.
     pub proof_cache: Vec<u8>,
+    /// The Lake hashes of the modules' part files ([`crate::format::sec::VALUES_PART_HASHES`];
+    /// empty: none), not part of the content id.
+    pub part_hashes: Vec<u8>,
 }
 
 /// The active time slots of the move-to-front ranks: a bit per slot, and a Fenwick tree over the
@@ -1334,6 +1337,26 @@ fn encode_impl(
         *r = (start, ci);
     }
     let ids: Vec<[u8; 16]> = closure[base_len..].par_iter().map(module_id).collect();
+    // Lake's hash of each part file, for traces that need no decoding (perf-daemon).
+    let hashes: Vec<Vec<(u8, u64)>> = closure[base_len..]
+        .par_iter()
+        .map(|m| {
+            let data = part_bytes(m.data).into_iter().zip(0u8..);
+            let ir =
+                m.ir.map(part_bytes)
+                    .unwrap_or_default()
+                    .into_iter()
+                    .zip(3u8..);
+            data.chain(ir).map(|(b, s)| (s, lake_hash(b))).collect()
+        })
+        .collect();
+    for hs in &hashes {
+        enc.part_hashes.push(hs.len() as u8);
+        for &(s, h) in hs {
+            enc.part_hashes.push(s);
+            enc.part_hashes.extend_from_slice(&h.to_le_bytes());
+        }
+    }
     for (mi, m) in closure.iter().enumerate().skip(base_len) {
         put_str(&mut enc.modules, &m.name.join("."));
         enc.modules.extend_from_slice(&ids[mi - base_len]);
@@ -2439,6 +2462,7 @@ pub fn to_file_with(enc: Encoded, profile: Profile) -> Result<Vec<u8>> {
             if id == sec::VALUES_REFS
                 || id == sec::VALUES_BASE
                 || id == sec::VALUES_PROOF_CACHE
+                || id == sec::VALUES_PART_HASHES
                 || profile == Profile::Local
             {
                 (id, codec::RAW, b)
@@ -2499,6 +2523,7 @@ fn of_sections(section: impl Fn(u32) -> Result<Option<Vec<u8>>>) -> Result<Optio
         bodies: col(sec::VALUES_BODIES)?,
         refs: col(sec::VALUES_REFS)?,
         proof_cache: section(sec::VALUES_PROOF_CACHE)?.unwrap_or_default(),
+        part_hashes: section(sec::VALUES_PART_HASHES)?.unwrap_or_default(),
     }))
 }
 
@@ -2523,6 +2548,9 @@ impl Encoded {
         }
         if !self.proof_cache.is_empty() {
             out.push((sec::VALUES_PROOF_CACHE, self.proof_cache));
+        }
+        if !self.part_hashes.is_empty() {
+            out.push((sec::VALUES_PART_HASHES, self.part_hashes));
         }
         out
     }
@@ -3027,4 +3055,73 @@ fn fill_pool() -> &'static rayon::ThreadPool {
             .build()
             .expect("a thread pool")
     })
+}
+
+/// Lake's hash of a file's bytes (`computeBinFileHash`, `Hash.ofByteArray`: MurmurHash64A, seed 11,
+/// mixed into `Hash.nil`, 1723).
+pub fn lake_hash(bytes: &[u8]) -> u64 {
+    slean_term::hash::lean_mix_hash(1723, slean_term::hash::murmur64a(bytes, 11))
+}
+
+/// The parts' suffixes as [`crate::format::sec::VALUES_PART_HASHES`] numbers them.
+const PART_SUFFIXES: [&str; 5] = [
+    ".olean",
+    ".olean.server",
+    ".olean.private",
+    ".ir.sig",
+    ".ir",
+];
+
+/// Each module's part hashes from a [`crate::format::sec::VALUES_PART_HASHES`] section, in module
+/// table order.
+fn parse_part_hashes(b: &[u8]) -> Result<Vec<Vec<(&'static str, u64)>>> {
+    let mut out = Vec::new();
+    let mut pos = 0;
+    while pos < b.len() {
+        let n = b[pos] as usize;
+        pos += 1;
+        let mut m = Vec::with_capacity(n);
+        for _ in 0..n {
+            let e = b
+                .get(pos..pos + 9)
+                .ok_or_else(|| corrupt("a part hash past its section"))?;
+            let s = *PART_SUFFIXES
+                .get(e[0] as usize)
+                .ok_or_else(|| corrupt("a part hash of no part"))?;
+            m.push((s, u64::from_le_bytes(e[1..9].try_into().unwrap())));
+            pos += 9;
+        }
+        out.push(m);
+    }
+    Ok(out)
+}
+
+/// The Lake hashes of the parts of each module the store file at `path` holds (dotted name, then
+/// `(suffix, hash)` per part), read from its tables alone (nothing decoded); `None` when the store
+/// records none (written before they were).
+pub fn part_hashes_of_path(
+    path: &std::path::Path,
+) -> Result<Option<Vec<(String, Vec<(&'static str, u64)>)>>> {
+    let m = crate::map_file(path)?;
+    let h = crate::format::parse_header(m.as_ref())?;
+    let Some(i) = h
+        .sections
+        .iter()
+        .position(|s| s.0 == crate::format::sec::VALUES_PART_HASHES)
+    else {
+        return Ok(None);
+    };
+    let section = m
+        .as_ref()
+        .get(h.sections[i].1.clone())
+        .ok_or_else(|| corrupt("a section past the file"))?;
+    let (_, table) = table_of_file(m.as_ref())?.ok_or_else(|| corrupt("no value store"))?;
+    let (_, modules) = module_table(&table)?;
+    let hashes = parse_part_hashes(section)?;
+    if hashes.len() != modules.len() {
+        return Err(corrupt("part hashes for another module table"));
+    }
+    Ok(Some(
+        modules.into_iter().map(|m| m.name).zip(hashes).collect(),
+    ))
 }

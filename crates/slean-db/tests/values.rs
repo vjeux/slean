@@ -594,6 +594,62 @@ fn a_slean_file_stores_proof_term_cache_entries() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// spec 038 FR2: a store records Lake's hash of each module's part files (what Lake's traces hold
+/// for them, `computeBinFileHash`), read from its tables alone, so that Lake traces a module held
+/// natively without decoding it; the hash is Lake's (checked against a `.hash` file Lake wrote,
+/// where an oracle checkout has one).
+#[test]
+fn a_store_records_lakes_hashes_of_its_modules_parts() {
+    use slean_db::values::{lake_hash, part_hashes_of_path};
+    let closure =
+        open_closure(&SearchPath::new(vec![lib_lean()]), &[mod_name("Init.Core")]).unwrap();
+    let dir = std::env::temp_dir().join(format!("slean-part-hashes-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("store.slean");
+    std::fs::write(
+        &path,
+        slean_db::values::to_file(encode(&closure).unwrap()).unwrap(),
+    )
+    .unwrap();
+    let recorded = part_hashes_of_path(&path).unwrap().unwrap();
+    assert_eq!(recorded.len(), closure.len());
+    for (m, (name, parts)) in closure.iter().zip(&recorded) {
+        assert_eq!(&m.name.join("."), name);
+        let stem = m.path.with_extension("");
+        let mut want = Vec::new();
+        for s in [
+            ".olean",
+            ".olean.server",
+            ".olean.private",
+            ".ir.sig",
+            ".ir",
+        ] {
+            if let Ok(b) = std::fs::read(format!("{}{s}", stem.display())) {
+                want.push((s, lake_hash(&b)));
+            }
+        }
+        assert_eq!(parts, &want, "{name}");
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+    // Lake's own: a `.olean.hash` beside its `.olean` holds the hash in hex.
+    let home = std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_default();
+    let lib =
+        home.join(".cache/slean-oracle/src/mathlib4/.lake/packages/batteries/.lake/build/lib/lean");
+    let olean = lib.join("Batteries/Logic.olean");
+    match (
+        std::fs::read(&olean),
+        std::fs::read_to_string(lib.join("Batteries/Logic.olean.hash")),
+    ) {
+        (Ok(b), Ok(h)) => assert_eq!(format!("{:016x}", lake_hash(&b)), h.trim()),
+        _ => eprintln!(
+            "note: no Lake-built {} here; Lake's own hash not compared",
+            olean.display()
+        ),
+    }
+}
+
 fn walk(d: &std::path::Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
     for e in std::fs::read_dir(d).unwrap().flatten() {
