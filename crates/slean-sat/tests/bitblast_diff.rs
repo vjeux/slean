@@ -1,10 +1,11 @@
 //! The flat bitblaster against Lean's own compiled `Std.Tactic.BVDecide` bitblaster (spec 028
 //! FR9): random `BVLogicalExpr`s over every operation, with shared subexpressions, constants that
 //! trigger the AIG's folding, widths from 0, out-of-range indices and huge distances, bitblasted
-//! and turned into CNF by both; the AIG sizes and the DIMACS texts must be equal. Needs a Lean
-//! v4.36.0 `lean` in `SLEAN_SAT_LEAN`:
-//! `SLEAN_SAT_LEAN=<lean> cargo test -p slean-sat --test bitblast_diff -- --ignored`
-//! (`SLEAN_SAT_CASES`, default 3000, sets the number of cases).
+//! and turned into CNF by both; the AIG sizes and the DIMACS texts must be equal. Runs Lean
+//! v4.36.0's `lean` (`$LEAN_SYSROOT/bin/lean`, or `SLEAN_SAT_LEAN`), and is skipped without one;
+//! `SLEAN_SAT_CASES` runs more cases than the default, which is sized for CI.
+
+mod common;
 
 use slean_sat::bitblast::{
     BinOp, BinPred, BoolId, BoolNode, BvId, BvNode, GateOp, Pred, Problem, UnOp, bitblast,
@@ -310,13 +311,9 @@ fn flat(p: &Problem, root: BoolId) -> (usize, String) {
 /// spec 028 FR9: the flat bitblaster's AIG has the size of Lean's, and its CNF is Lean's DIMACS
 /// text byte for byte, on random expressions over every operation.
 #[test]
-#[ignore = "needs a Lean toolchain in SLEAN_SAT_LEAN"]
 fn bitblast_random_cases_match_lean() {
-    let lean = std::env::var_os("SLEAN_SAT_LEAN").expect("SLEAN_SAT_LEAN=<lean binary>");
-    let n: usize = std::env::var("SLEAN_SAT_CASES")
-        .ok()
-        .and_then(|s| s.parse().ok())
-        .unwrap_or(3000);
+    let Some(lean) = common::lean() else { return };
+    let n = common::cases(500);
     let mut rng = Rng::new(0xb17b_1a57);
     let mut lines = String::new();
     let mut ours = Vec::new();
