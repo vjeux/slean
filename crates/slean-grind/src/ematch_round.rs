@@ -296,12 +296,13 @@ fn profileit_goal<T: Value>(
     let eio = bind
         .call(g, Vec::new())
         .unwrap_or_else(|_| unreachable!("a partial application"));
-    let r: Res<lean_types::Option<T>> = lean_calls::lean::util::profile::profileit_io_unsafe(
-        &lean_obj::LString::new(category),
-        opts,
-        eio,
-        Name::anonymous(),
-    );
+    let r: Res<lean_types::Option<T>> =
+        ::lean_obj::retype_result(slean_data::util::profile::profileit_io_unsafe(
+            &lean_obj::LString::new(category),
+            opts,
+            eio,
+            Name::anonymous(),
+        ));
     // The action is gone once applied; drop it if it was not.
     PROFILE_ACTIONS_GOAL.with(|s| s.borrow_mut().truncate(depth - 1));
     r.map(|o| o.get().cloned())

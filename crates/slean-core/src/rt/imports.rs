@@ -315,12 +315,14 @@ pub fn persistent_array_append<T: Value>(
 
 /// `Lean.PersistentArray.toArray a`.
 pub fn persistent_array_to_array<T: Value>(a: &PersistentArray<T>) -> LArray<T> {
-    lc::data::persistent_array::to_array(a)
+    ::lean_obj::retype(slean_data::data::persistent_array::to_array(
+        ::lean_obj::retype_ref(a),
+    ))
 }
 
 /// `Lean.PersistentArray.empty`.
 pub fn persistent_array_empty<T: Value>() -> PersistentArray<T> {
-    lc::data::persistent_array::empty()
+    ::lean_obj::retype(slean_data::data::persistent_array::empty())
 }
 
 /// `Lean.MessageData.ofFormat f`.

@@ -429,7 +429,14 @@ fn with_local_decl(
                 .map(Value::into_obj)
                 .map_err(Value::into_obj)
         });
-    lean_calls::lean::meta::basic::with_local_decl_imp::<Expr>(m, n, bi as u8, ty, c.into_obj(), 0)
+    ::lean_obj::retype_result(slean_meta::scoped::exports::with_local_decl_imp(
+        m,
+        n,
+        lean_types::lean::expr::BinderInfo::from_repr(bi as u8),
+        ty,
+        c.into_obj(),
+        lean_types::lean::local_context::LocalDeclKind::from_repr(0),
+    ))
 }
 
 /// `withTransparency .all (whnf e)`.

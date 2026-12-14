@@ -901,11 +901,8 @@ pub fn delab_level(
     let mvars = crate::delab_options::get_pp_mvars_levels(&opts);
     let mctx = m.inner().with_state(|s| s.mctx().clone());
     let l_index = find_level_index_pap(mctx.into_obj());
-    Ok(lean_calls::lean::level::level_quote(
-        l,
-        prec,
-        mvars,
-        l_index.into_obj(),
+    Ok(::lean_obj::retype(
+        slean_data::vocab::level_pp::entries::level_quote(l, prec, mvars, l_index.into_obj()),
     ))
 }
 
@@ -1621,11 +1618,13 @@ pub fn pp_delab_level(
     };
     let mvars = crate::delab_options::get_pp_mvars_levels(&opts);
     let mctx = m.with_state(|s| s.mctx().clone());
-    Ok(lean_calls::lean::level::level_quote(
-        l,
-        prec,
-        mvars,
-        find_level_index_pap(mctx.into_obj()).into_obj(),
+    Ok(::lean_obj::retype(
+        slean_data::vocab::level_pp::entries::level_quote(
+            l,
+            prec,
+            mvars,
+            find_level_index_pap(mctx.into_obj()).into_obj(),
+        ),
     ))
 }
 

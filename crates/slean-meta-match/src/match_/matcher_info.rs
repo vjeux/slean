@@ -153,7 +153,7 @@ pub fn extension_get_matcher_info_q(env: &Environment, decl_name: &Name) -> Opti
     }
     let ext = crate::lean_globals::lean::meta::r#match::matcher_info::EXTENSION.get();
     let async_mode = ext_async_mode(ext);
-    let st: State = lean_calls::lean::env_extension::get_state(
+    let st: State = ::lean_obj::retype(slean_env::env_extension::simple_get_state(
         lean_obj::Value::from_obj(
             crate::lean_globals::lean::meta::r#match::matcher_info::INST_INHABITED_STATE
                 .get()
@@ -164,7 +164,7 @@ pub fn extension_get_matcher_info_q(env: &Environment, decl_name: &Name) -> Opti
         env.clone(),
         &async_mode,
         decl_name.clone(),
-    );
+    ));
     let map: SMap<Name, MatcherInfo> = SMap::from_obj(st.into_obj());
     map.find(decl_name).cloned()
 }

@@ -631,7 +631,7 @@ pub fn add_simproc(
     let mut s = s;
     for (n, post) in SIMPROCS.iter() {
         let name = lean_types::init::prelude::Name::str(base.clone(), lean_obj::LString::new(n));
-        s = lean_calls::lean::meta::tactic::simp::simproc::simprocs_add(m, s, name, *post)?;
+        s = slean_simp::simproc::simprocs_add(m, s, name, *post)?;
     }
     Ok(s)
 }

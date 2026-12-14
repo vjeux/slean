@@ -320,12 +320,14 @@ pub fn eval_rwa_at(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                 .map(Value::into_obj)
                 .map_err(Value::into_obj)
             });
-            lean_calls::lean::elab::tactic::rewrite::fold_rw_rules_seq::<FVarId>(
-                t,
-                tk,
-                &rws,
-                fvar_id,
-                f.into_obj(),
+            ::lean_obj::retype_result(
+                slean_tactic::elab::tactic::rewrite::exports::fold_rw_rules_seq(
+                    t,
+                    tk,
+                    &rws,
+                    ::lean_obj::retype(fvar_id),
+                    f.into_obj(),
+                ),
             )
         },
         &replacement,

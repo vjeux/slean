@@ -27,3 +27,5 @@ slean-simp = { path = "../slean-simp" }
 slean-env = { path = "../slean-env" }
 slean-parser = { path = "../slean-parser" }
 slean-pp = { path = "../slean-pp" }
+slean-compiler-ir = { path = "../slean-compiler-ir" }
+slean-grind = { path = "../slean-grind" }

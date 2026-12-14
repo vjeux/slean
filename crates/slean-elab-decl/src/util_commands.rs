@@ -62,8 +62,8 @@ fn test_extern_body(tm: &mut TermM<'_>, t: Syntax) -> TermResult<()> {
         _ => return throw_error(tm, msg("test_extern: expects a function application")),
     };
     let env = tm.inner_mut().env();
-    let has_impl = lean_calls::lean::compiler::extern_attr::is_extern(env.clone(), f.clone())
-        || lean_calls::lean::compiler::implemented_by_attr::get_implemented_by_q(env, f.clone())
+    let has_impl = slean_compiler_ir::compiler::extern_attr::is_extern(env.clone(), f.clone())
+        || slean_compiler_ir::compiler::implemented_by_attr::get_implemented_by_q(env, f.clone())
             .get()
             .is_some();
     if !has_impl {

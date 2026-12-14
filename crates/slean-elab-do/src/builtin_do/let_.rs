@@ -1000,10 +1000,10 @@ pub fn push_type_into_reassignment(
             )?
             .into_obj())
         });
-        let e: Expr = lean_calls::lean::elab::term::term_elab_m::without_err_to_sorry_imp(
+        let e: Expr = ::lean_obj::retype(slean_elab::term::term_elab_m::without_err_to_sorry_imp(
             m,
             elab.into_obj(),
-        )?;
+        )?);
         let ty = slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), e)?;
         let pat_type =
             Syntax::from_obj(slean_elab::term::term_elab_m::expr_to_syntax(m, ty)?.into_obj());

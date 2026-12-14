@@ -229,8 +229,11 @@ pub fn elab_contract_e_posts(
         .map(Value::into_obj)
         .map_err(Value::into_obj)
     });
-    let e: Expr =
-        lean_calls::lean::elab::synthetic_m_vars::with_synthesize_imp(m, k.into_obj(), 1)?;
+    let e: Expr = ::lean_obj::retype(slean_elab::synthetic_m_vars::with_synthesize_imp(
+        m,
+        k.into_obj(),
+        lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::from_repr(1),
+    )?);
     let e = m.inner_mut().instantiate_mvars(e);
     // `Meta.transform e (post := …)`: MetaM's transform (the post step reads only MetaM).
     let e2 = slean_meta::transform::transform(
@@ -317,7 +320,7 @@ pub fn elab_do_assertion(
         );
     }
     warn_intrinsic_experimental(m, &tk, m!("`assert` element"))?;
-    let dec = lean_calls::lean::elab::r#do::basic::ensure_unit_at(m, dec, &tk)?;
+    let dec = slean_elab_do::do_::basic::do_elem_cont_ensure_unit_at(m, dec, &tk)?;
     // `open scoped Std.WP Lean.Order in $(mkCIdent ``Gadget.assertGadget) $as`
     let core_ctx = m.inner().inner().inner().ctx().clone();
     let info = lean_calls::init::prelude::from_ref(core_ctx.r#ref(), false);
@@ -365,8 +368,8 @@ pub fn elab_do_assertion(
         ],
     );
     let term = node(KIND_OPEN.get(), vec![atom("open"), opened, atom("in"), app]);
-    let unit = lean_calls::lean::elab::r#do::basic::mk_p_unit(m)?;
-    let ty = lean_calls::lean::elab::r#do::basic::mk_monad_app(m, unit)?;
+    let unit = slean_elab_do::do_::basic::mk_p_unit(m)?;
+    let ty = slean_elab_do::do_::basic::mk_monad_app(m, unit)?;
     let e = slean_elab::term::term_elab_m::elab_term_ensuring_type(
         m.inner_mut(),
         term,
@@ -375,7 +378,7 @@ pub fn elab_do_assertion(
         true,
         lean_types::Option::none(),
     )?;
-    lean_calls::lean::elab::r#do::basic::mk_bind_unless_pure(m, dec, e)
+    slean_elab_do::do_::basic::do_elem_cont_mk_bind_unless_pure(m, dec, e)
 }
 
 crate::name! {
@@ -1120,7 +1123,7 @@ fn warn_intrinsic_experimental<'a, H: slean_core::rt::log::LogM<'a>>(
 ) -> Result<(), Exception> {
     use lean_types::lean::data::options::OptionApi as _;
     let opts = h.log_options();
-    let opt = lean_calls::lean::elab::r#do::basic::INTRINSIC.get();
+    let opt = slean_elab_do::lean_globals::lean::elab::r#do::basic::INTRINSIC.get();
     if slean_core::rt::options::get_bool(&opts, opt.name(), opt.def_value().get()) {
         return Ok(());
     }

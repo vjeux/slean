@@ -699,14 +699,16 @@ macro_rules! pm_instance {
                 &[mo, ps.clone(), inst_wp, alpha.clone(), prog.clone()],
             );
             if !calls::is_def_eq_guarded(m, wp.clone(), wp2.clone())? {
-                return lean_calls::lean::elab::term::term_elab_m::throw_type_mismatch_error(
-                    m,
-                    &lean_types::Option::none(),
-                    wp.clone(),
-                    wp2,
-                    spec.clone(),
-                    lean_types::Option::none(),
-                    &lean_types::Option::none(),
+                return ::lean_obj::retype_result(
+                    slean_elab::term::term_elab_m::throw_type_mismatch_error(
+                        m,
+                        &lean_types::Option::none(),
+                        wp.clone(),
+                        wp2,
+                        spec.clone(),
+                        lean_types::Option::none(),
+                        &lean_types::Option::none(),
+                    ),
                 );
             }
             for mv in mvars.iter() {

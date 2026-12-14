@@ -524,7 +524,7 @@ pub fn verso_doc_string(
                         verso_doc_string_of_text(t, decl_name, binders, text)
                     }
                     VersoDocstringMarkupView::Document { doc } => {
-                        let blocks = lean_calls::lean::doc_string::syntax::get_verso_blocks(doc);
+                        let blocks = ::lean_obj::retype(slean_parser::safe::doc_constants::get_verso_blocks(doc));
                         exec_verso_blocks(t, decl_name, &binders, blocks, LOption::none())
                     }
                     VersoDocstringMarkupView::_Phantom(..) => unreachable!(),

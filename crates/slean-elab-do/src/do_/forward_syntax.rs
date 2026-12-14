@@ -19,7 +19,7 @@ static K_BASIC_FUN: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "basicFun"]));
 
 fn drop_parens(s: &Syntax) -> Syntax {
-    lean_calls::lean::parser::term::drop_parens(s.clone())
+    slean_grammar::command_hand::drop_parens(s.clone())
 }
 
 fn t(s: Syntax) -> TSyntax {

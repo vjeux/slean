@@ -395,7 +395,7 @@ pub fn with_class_inst_deps(
         .map_err(Exception::into_obj)
     });
     let types: LArray<Expr> =
-        lean_calls::lean::elab::command::lift_term_elab_m(m, plan.into_obj())?;
+        ::lean_obj::retype(crate::command::lift_term_elab_m(m, plan.into_obj())?);
     let env = {
         use lean_types::lean::elab::command::StateApi as _;
         m.with_state(|s| s.env().clone())
@@ -438,7 +438,7 @@ pub fn with_class_inst_deps(
             .map_err(Exception::into_obj)
         });
         let cmd: lean_types::init::prelude::Syntax =
-            lean_calls::lean::elab::command::lift_term_elab_m(m, cmd.into_obj())?;
+            ::lean_obj::retype(crate::command::lift_term_elab_m(m, cmd.into_obj())?);
         crate::command::elab_command(m, cmd)?;
         let (cn, t2) = (class_name.clone(), ty2.clone());
         crate::syntax::cmd_trace(m, &trace_cls(), || {

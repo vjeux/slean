@@ -4,7 +4,6 @@
 
 use lean_calls::init::meta::defs as init_meta_defs;
 use lean_calls::init::prelude as init_prelude;
-use lean_calls::lean::meta::basic as meta_basic;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
@@ -491,7 +490,9 @@ pub fn metavar_context_revert(
         slean_data::vocab::mk_binding::mctx_revert(xs, id.clone(), preserve_order, &ctx, st)
             .into_obj()
     });
-    let r: Prod<Expr, LArray<Expr>> = meta_basic::lift_mk_binding_m(m, x.into_obj())?;
+    let r: Prod<Expr, LArray<Expr>> = ::lean_obj::retype(
+        slean_meta::binding::exports::lift_mk_binding_m_obj(m, x.into_obj())?,
+    );
     Ok((r.fst().clone(), r.snd().iter().cloned().collect()))
 }
 
@@ -509,7 +510,10 @@ pub fn push_fvar_alias_info(m: &mut MetaM<'_>, id: &FVarId, base_id: &FVarId, us
         if !s.info_state().enabled() {
             return s;
         }
-        let tree = InfoTree::node(info, lean_calls::lean::data::persistent_array::empty());
+        let tree = InfoTree::node(
+            info,
+            ::lean_obj::retype(slean_data::data::persistent_array::empty()),
+        );
         let is = s.info_state().clone();
         let trees = lean_calls::lean::data::persistent_array::push(is.trees().clone(), tree);
         s.with_info_state(InfoState::with_trees(is, trees))
@@ -893,7 +897,10 @@ pub fn push_info_leaf(m: &mut MetaM<'_>, info: lean_types::lean::elab::info_tree
         if !s.info_state().enabled() {
             return s;
         }
-        let tree = InfoTree::node(info, lean_calls::lean::data::persistent_array::empty());
+        let tree = InfoTree::node(
+            info,
+            ::lean_obj::retype(slean_data::data::persistent_array::empty()),
+        );
         let is = s.info_state().clone();
         let trees = lean_calls::lean::data::persistent_array::push(is.trees().clone(), tree);
         s.with_info_state(InfoState::with_trees(is, trees))

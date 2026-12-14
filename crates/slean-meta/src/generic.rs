@@ -2085,15 +2085,17 @@ fn default_instances_state(
     let ext =
         lean_types::lean::environment::PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext_obj);
     let am = ext.to_env_extension().async_mode().clone();
-    lean_calls::lean::env_extension::get_state(
-        crate::lean_globals::lean::meta::instances::INST_INHABITED_DEFAULT_INSTANCES
-            .get()
-            .clone(),
+    ::lean_obj::retype(slean_env::env_extension::simple_get_state(
+        ::lean_obj::retype(
+            crate::lean_globals::lean::meta::instances::INST_INHABITED_DEFAULT_INSTANCES
+                .get()
+                .clone(),
+        ),
         ext_obj,
         env.clone(),
         &am,
         Name::anonymous(),
-    )
+    ))
 }
 
 /// `getDefaultInstancesPriorities`: `return (defaultInstanceExtension.getState (← getEnv))

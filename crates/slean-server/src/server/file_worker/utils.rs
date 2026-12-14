@@ -218,7 +218,7 @@ pub fn editable_document_core_update(
     });
     let ds = DiagnosticsState::mk(
         sticky_ref,
-        lean_calls::lean::data::persistent_array::empty(),
+        ::lean_obj::retype(slean_data::data::persistent_array::empty()),
         false,
         Nat::small(0),
     );

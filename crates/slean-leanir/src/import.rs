@@ -68,13 +68,15 @@ fn profileit_io<T: Value>(
             .expect("profileitIO runs its action once");
         lean_obj::closure::est_out(f().map(Value::into_obj).map_err(Value::into_obj))
     });
-    lc::util::profile::profileit_io_unsafe::<IoError, Obj>(
-        &LString::new(category),
-        opts,
-        c.into_obj(),
-        Name::anonymous(),
+    ::lean_obj::retype_result(
+        slean_data::util::profile::profileit_io_unsafe(
+            &LString::new(category),
+            opts,
+            c.into_obj(),
+            Name::anonymous(),
+        )
+        .map(T::from_obj),
     )
-    .map(T::from_obj)
 }
 
 lean_obj::import! {

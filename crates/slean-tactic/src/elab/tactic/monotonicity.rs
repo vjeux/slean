@@ -102,7 +102,7 @@ pub fn find_mono_thms(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Vec<Name>> {
             .get()
             .clone(),
     );
-    let inh = lean_calls::lean::meta::discr_tree::basic::inst_inhabited::<Name>();
+    let inh = ::lean_obj::retype(slean_meta::discr_tree::basic::exports::inst_inhabited());
     let async_mode = ext.ext().to_env_extension().async_mode();
     let tree: Tree =
         slean_core::rt::compat::scoped_ext_get_state(&inh, &ext, m.env(), async_mode, false);

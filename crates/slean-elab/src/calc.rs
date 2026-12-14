@@ -102,7 +102,10 @@ pub fn mk_calc_trans(
         ))?;
         return Ok(Prod::from_obj(r));
     };
-    let step_type = lean_calls::lean::elab::app::instantiate_mvars_at_mk_motive(m, step_type)?;
+    let step_type = ::lean_obj::retype(crate::app::instantiate_mvars_meta_spec(
+        m,
+        ::lean_obj::retype(step_type),
+    )?);
     let Some((s, _, c)) = calc_relation(&step_type) else {
         let r: Obj = slean_core::rt::monad_env::panic_throw_default(unreachable_msg(
             "Lean.Elab.Term.mkCalcTrans",
@@ -169,8 +172,11 @@ pub fn mk_calc_trans(
                     step,
                 ]),
             );
-            let ty = lean_calls::lean::meta::basic::infer_type(m, result.clone())?;
-            let ty = lean_calls::lean::elab::app::instantiate_mvars_at_mk_motive(m, ty)?;
+            let ty = slean_meta::infer_type::exports::infer_type_imp(m, result.clone())?;
+            let ty = ::lean_obj::retype(crate::app::instantiate_mvars_meta_spec(
+                m,
+                ::lean_obj::retype(ty),
+            )?);
             let result_type = slean_data::vocab::expr2::head_beta(ty);
             if calc_relation(&result_type).is_none() {
                 let msg = MessageData::compose(
@@ -312,8 +318,11 @@ pub fn throw_calc_failure(
     expected_type: Expr,
     result: Expr,
 ) -> Result<Obj> {
-    let ty = lean_calls::lean::meta::basic::infer_type(m, result.clone())?;
-    let ty = lean_calls::lean::elab::app::instantiate_mvars_at_mk_motive(m, ty)?;
+    let ty = slean_meta::infer_type::exports::infer_type_imp(m, result.clone())?;
+    let ty = ::lean_obj::retype(crate::app::instantiate_mvars_meta_spec(
+        m,
+        ::lean_obj::retype(ty),
+    )?);
     let result_type = slean_data::vocab::expr2::head_beta(ty);
     let Some((r, lhs, rhs)) = calc_relation(&result_type) else {
         return slean_core::rt::monad_env::panic_throw_default(unreachable_msg(

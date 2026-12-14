@@ -737,14 +737,14 @@ pub fn eval_sym_simp(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
         let mvar_id = goal.mvar_id().clone();
         let (mv, ms) = (mvar_id.clone(), methods.clone());
         let res: lean_types::Prod<lean_types::lean::meta::sym::simp::simp_m::Result, SimpState> =
-            lift_grind_m(t, move |g| {
+            ::lean_obj::retype(lift_grind_m(t, move |g| {
                 let mv2 = mv.clone();
                 grind_with_mvar_context(g, &mv, move |g| {
-                    let target = lean_calls::lean::meta::tactic::util::get_type(
+                    let target = slean_tactic::meta::tactic::util::exports::get_type(
                         g.inner_mut().inner_mut().inner_mut(),
                         mv2,
                     )?;
-                    lean_calls::lean::meta::sym::simp::simp_m::run(
+                    slean_sym::simp::simp_m::entry_simp_m_run(
                         g.inner_mut().inner_mut(),
                         simp_pap(target.into_obj()).into_obj(),
                         ms,
@@ -752,7 +752,7 @@ pub fn eval_sym_simp(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
                         simp_state,
                     )
                 })
-            })?;
+            })?);
         let (simp_result, simp_state) = (res.fst().clone(), res.snd().clone());
         let key = cache_key.clone();
         // In place: the cache (field 3) and its `Std.HashMap` (field 2) taken out of the state.

@@ -2694,7 +2694,10 @@ pub mod setup {
     fn header_error(
         diagnostics: lean_types::lean::language::basic::Diagnostics,
     ) -> HeaderProcessedSnapshot {
-        let traces = TraceState::mk(0, lean_calls::lean::data::persistent_array::empty());
+        let traces = TraceState::mk(
+            0,
+            ::lean_obj::retype(slean_data::data::persistent_array::empty()),
+        );
         // `isFatal := result?.isNone`
         let snap = Snapshot::mk(
             LString::new(DESC),
@@ -2828,7 +2831,11 @@ pub mod setup {
             imports,
             is_setup_error,
         );
-        let j = lean_calls::lean::data::lsp::internal::inst_to_json_lean_i_lean_header_setup_info_params_to_json(n.param().clone());
+        let j = ::lean_obj::retype(
+            slean_data::derived::lean_lsp_inst_to_json_lean_ilean_header_setup_info_params_to_json(
+                n.param().clone(),
+            ),
+        );
         send(&chan_out, notification_message(n.method().clone(), j));
         // Clear the progress diagnostics.
         send_diagnostics(&chan_out, &doc, Vec::new());

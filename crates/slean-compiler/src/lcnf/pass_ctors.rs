@@ -37,12 +37,14 @@ mod paps {
 /// `phase.withPurityCheck .pure k`: `k`'s pass when `phase` is pure (Lean's `default` pass
 /// otherwise, with its panic).
 fn pure_pass(phase: Phase, k: lean_obj::closure::Closure) -> Pass {
-    lean_calls::lean::compiler::lcnf::pass_manager::with_purity_check(
-        crate::lean_globals::lean::compiler::lcnf::pass_manager::INST_INHABITED_PASS.get(),
-        phase as u8,
-        Purity::Pure as u8,
+    ::lean_obj::retype(crate::lcnf::pass_manager::pass_entries::with_purity_check(
+        ::lean_obj::retype_ref(
+            crate::lean_globals::lean::compiler::lcnf::pass_manager::INST_INHABITED_PASS.get(),
+        ),
+        lean_types::lean::compiler::lcnf::compiler_m::Phase::from_repr(phase as u8),
+        Purity::Pure,
         k.into_obj(),
-    )
+    ))
 }
 
 /// `cse phase shouldElimFunDecls occurrence`: [`crate::lcnf::cse::decl_cse`] on each declaration.

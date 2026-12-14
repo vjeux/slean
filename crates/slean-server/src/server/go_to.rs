@@ -8,7 +8,6 @@
 use crate::server::utils::{document_uri_from_module_q, syntax_range_to_lsp_range};
 use crate::support;
 use lean_calls::init::prelude as prelude_calls;
-use lean_calls::lean::elab::info_tree::main as info_main;
 use lean_calls::lean::env_extension as ext_calls;
 use lean_containers::tree_map::TreeMapExt;
 use lean_obj::closure::Closure;
@@ -737,7 +736,11 @@ pub fn location_links_of_info(
             })();
             r.map(Value::into_obj).map_err(|e: Exception| e.into_obj())
         });
-    info_main::context_info_run_meta_m(ictx.ctx().clone(), lctx, act.into_obj())
+    ::lean_obj::retype_result(slean_elab::info_tree::main::context_info_run_meta_m(
+        ictx.ctx().clone(),
+        lctx,
+        act.into_obj(),
+    ))
 }
 
 #[allow(dead_code)]

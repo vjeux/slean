@@ -6,7 +6,6 @@
 
 use crate::basic::{MetaM, MetaOps};
 use crate::imports::MetaResult;
-use lean_calls::lean as lc;
 use lean_obj::{Int, LString, Value};
 use lean_types::init::data::format::basic::{FlattenBehavior, Format, FormatApi as _, FormatView};
 use lean_types::lean::hygiene::{NameSanitizerState, NameSanitizerStateApi as _};
@@ -148,7 +147,10 @@ pub fn pp_goal(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<Format> {
         lean_containers::tree_map::raw::empty(),
         lean_containers::tree_map::raw::empty(),
     );
-    let r = lc::local_context::sanitize_names(decl.lctx().clone(), state);
+    let r = ::lean_obj::retype(slean_data::vocab::local_context::sanitize_names(
+        decl.lctx().clone(),
+        state,
+    ));
     let lctx = LocalContext::from_obj(
         lean_types::Prod::<LocalContext, lean_obj::Obj>::from_obj(r)
             .fst()

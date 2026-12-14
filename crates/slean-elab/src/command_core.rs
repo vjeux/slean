@@ -108,7 +108,7 @@ pub fn run_core_with<A>(m: &mut CommandM<'_>, x: impl FnOnce(&mut CoreM<'_>) -> 
         info.enabled(),
         phm_empty(),
         info.lazy_assignment().clone(),
-        lean_calls::lean::data::persistent_array::empty(),
+        ::lean_obj::retype(slean_data::data::persistent_array::empty()),
     );
     let recorded_deps: Obj = slean_version::if_else_ge_4_36!({
         lean_types::lean::core_m::RecordedDeps::mk(
@@ -170,8 +170,10 @@ pub fn run_core_with<A>(m: &mut CommandM<'_>, x: impl FnOnce(&mut CoreM<'_>) -> 
             mapped = lean_calls::lean::data::persistent_array::push(mapped, t.clone().with_ref(r));
         }
         let trace_state = s.trace_state().clone().with_traces(mapped);
-        let messages =
-            lean_calls::lean::message::append(s.messages().clone(), core_s.messages().clone());
+        let messages = slean_data::vocab::message::message_log_append(
+            s.messages().clone(),
+            core_s.messages().clone(),
+        );
         s.with_env(core_s.env().clone())
             .with_next_macro_scope(core_s.next_macro_scope().clone())
             .with_ngen(core_s.ngen().clone())
@@ -226,7 +228,7 @@ pub fn lift_command_elab_m_core(core: &mut CoreM<'_>, cmd: Obj, throw_on_error: 
         s.info_state().enabled(),
         phm_empty(),
         phm_empty(),
-        lean_calls::lean::data::persistent_array::empty(),
+        ::lean_obj::retype(slean_data::data::persistent_array::empty()),
     );
     let cmd_state = lean_types::lean::elab::command::State::mk(
         s.env().clone(),
@@ -245,7 +247,7 @@ pub fn lift_command_elab_m_core(core: &mut CoreM<'_>, cmd: Obj, throw_on_error: 
         info,
         lean_types::lean::util::trace::TraceState::mk(
             0,
-            lean_calls::lean::data::persistent_array::empty(),
+            ::lean_obj::retype(slean_data::data::persistent_array::empty()),
         ),
         LArray::new(),
         lean_types::Option::none(),

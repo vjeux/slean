@@ -499,7 +499,10 @@ pub fn remove_unused_vars(
                    used: &mut lean_types::lean::util::collect_f_vars::State,
                    e: Expr|
      -> Result<()> {
-        let e = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, e)?;
+        let e = ::lean_obj::retype(crate::term::term_elab_m::instantiate_mvars_spec(
+            m,
+            ::lean_obj::retype(e),
+        )?);
         *used = slean_data::util::collect_fvars::collect_fvars(used.clone(), e);
         Ok(())
     };
@@ -1019,11 +1022,14 @@ pub fn with_header_sec_vars(
     };
     let contains = |l: &List<Name>, n: &Name| l.iter().any(|x| name_beq(x, n));
     let collect = |m: &mut TermM<'_>, st: CollectState, e: Expr| -> Result<CollectState> {
-        let e = lean_calls::lean::elab::app::instantiate_mvars_at_mk_motive(m.inner_mut(), e)?;
+        let e = ::lean_obj::retype(crate::app::instantiate_mvars_meta_spec(
+            m.inner_mut(),
+            ::lean_obj::retype(e),
+        )?);
         Ok(slean_data::util::collect_fvars::collect_fvars(st, e))
     };
     // `collectUsed revSectionFVars`
-    let mut st = lean_calls::lean::util::collect_f_vars::DEFAULT
+    let mut st = slean_data::lean_globals::lean::util::collect_f_vars::DEFAULT
         .get()
         .clone();
     for h in headers.iter() {
@@ -2037,30 +2043,33 @@ fn elab_header_act(
         views.clone(),
         prev_headers.clone(),
     );
-    crate::port_util::with_reuse_context(m, &header_ref, move |m| {
-        let attrs = view.modifiers().attrs().clone();
-        let attrs2 = attrs.clone();
-        crate::port_util::with_deprecation_context_from_attrs(m, &attrs2, move |m| {
-            // `AttributeApplicationTime.beforeElaboration`
-            crate::term::term_elab_m::apply_attributes_at(
-                m,
-                decl_name.clone(),
-                attrs.clone(),
-                lean_types::lean::attributes::AttributeApplicationTime::from_repr(2),
-            )?;
-            let dn = decl_name.clone();
-            crate::port_util::with_decl_name(m, decl_name.clone(), move |m| {
-                let (view, dn, sdn, ln, views, prev) = (
-                    view.clone(),
-                    dn.clone(),
-                    short_decl_name.clone(),
-                    level_names.clone(),
-                    views.clone(),
-                    prev_headers.clone(),
-                );
-                let (k, _scope_k) = crate::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(
-                    0,
-                    move |m, _| {
+    ::lean_obj::retype_result(crate::port_util::with_reuse_context(
+        m,
+        &header_ref,
+        move |m| {
+            let attrs = view.modifiers().attrs().clone();
+            let attrs2 = attrs.clone();
+            crate::port_util::with_deprecation_context_from_attrs(m, &attrs2, move |m| {
+                // `AttributeApplicationTime.beforeElaboration`
+                crate::term::term_elab_m::apply_attributes_at(
+                    m,
+                    decl_name.clone(),
+                    attrs.clone(),
+                    lean_types::lean::attributes::AttributeApplicationTime::from_repr(2),
+                )?;
+                let dn = decl_name.clone();
+                crate::port_util::with_decl_name(m, decl_name.clone(), move |m| {
+                    let (view, dn, sdn, ln, views, prev) = (
+                        view.clone(),
+                        dn.clone(),
+                        short_decl_name.clone(),
+                        level_names.clone(),
+                        views.clone(),
+                        prev_headers.clone(),
+                    );
+                    let (k, _scope_k) = crate::scoped::scoped_monadic_fn::<
+                        lean_types::monad::TermFamily,
+                    >(0, move |m, _| {
                         let (view, dn, sdn, ln, views, prev) = (
                             view.clone(),
                             dn.clone(),
@@ -2094,14 +2103,14 @@ fn elab_header_act(
                         })
                         .map(Value::into_obj)
                         .map_err(|e| e.into_obj())
-                    },
-                );
-                lean_calls::lean::elab::term::term_elab_m::with_auto_bound_implicit::<
-                    DefViewElabHeader,
-                >(m, k.into_obj())
+                    });
+                    lean_calls::lean::elab::term::term_elab_m::with_auto_bound_implicit::<
+                        DefViewElabHeader,
+                    >(m, k.into_obj())
+                })
             })
-        })
-    })
+        },
+    ))
 }
 
 /// `elabHeaders`'s body inside the header's binders.
@@ -2808,11 +2817,11 @@ pub fn elab_mutual_def_go(
         let name = decl_id.decl_name().clone();
         match view.modifiers().compute_kind() {
             ComputeKind::Meta => crate::port_util::meta_modify_env(m.inner_mut(), move |env| {
-                lean_calls::lean::compiler::meta_attr::mark_meta(env, name)
+                slean_compiler_ir::compiler::meta_attr::mark_meta(env, name)
             }),
             ComputeKind::Noncomputable => {
                 crate::port_util::meta_modify_env(m.inner_mut(), move |env| {
-                    lean_calls::lean::compiler::noncomputable_attr::add_noncomputable(env, name)
+                    slean_compiler_ir::compiler::noncomputable_attr::add_noncomputable(env, name)
                 })
             }
             _ => {}
@@ -4142,10 +4151,10 @@ fn profileit_term(
     let eio = bind
         .call(m, Vec::new())
         .unwrap_or_else(|_| unreachable!("a partial application"));
-    lean_calls::lean::util::profile::profileit_io_unsafe::<Exception, Obj>(
+    ::lean_obj::retype_result(slean_data::util::profile::profileit_io_unsafe(
         &lean_obj::LString::new(category),
         opts,
         eio,
         decl,
-    )
+    ))
 }

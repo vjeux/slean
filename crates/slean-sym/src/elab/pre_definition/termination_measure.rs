@@ -436,20 +436,22 @@ pub fn delab(
 ) -> Res<Syntax> {
     use lean_containers::TreeMapExt;
     let n = arity.sub(&extra_params).to_small().unwrap_or(usize::MAX);
-    crate::elab::pre_definition::structural::b_rec_on::lambda_bounded_telescope(
-        m,
-        measure.r#fn().clone(),
-        n,
-        |m, _ys, e| {
-            let go = delab_go(measure.clone(), extra_params.clone(), LArray::new());
-            let r = lean_calls::lean::pretty_printer::delaborator::basic::delab_core::<Syntax>(
-                m,
-                e,
-                lean_types::lean_std::data::tree_map::basic::TreeMap::empty(),
-                go.into_obj(),
-            )?;
-            Ok(r.fst().clone())
-        },
+    ::lean_obj::retype_result(
+        crate::elab::pre_definition::structural::b_rec_on::lambda_bounded_telescope(
+            m,
+            measure.r#fn().clone(),
+            n,
+            |m, _ys, e| {
+                let go = delab_go(measure.clone(), extra_params.clone(), LArray::new());
+                let r = slean_pp::delab_basic::entries7::delab_core(
+                    m,
+                    e,
+                    lean_types::lean_std::data::tree_map::basic::TreeMap::empty(),
+                    go.into_obj(),
+                )?;
+                Ok(r.fst().clone())
+            },
+        ),
     )
 }
 
@@ -514,11 +516,13 @@ fn go(
         },
     );
     use lean_containers::TreeSetExt;
-    lean_calls::lean::pretty_printer::delaborator::basic::with_binding_body_unused_name::<Syntax>(
-        m,
-        k.into_obj(),
-        false,
-        &lean_types::lean_std::data::tree_set::basic::TreeSet::empty(),
+    ::lean_obj::retype_result(
+        slean_pp::delab_basic::entries8::with_binding_body_unused_name(
+            m,
+            k.into_obj(),
+            false,
+            &lean_types::lean_std::data::tree_set::basic::TreeSet::empty(),
+        ),
     )
 }
 
@@ -527,7 +531,7 @@ fn go(
 fn go_zero(m: &mut DelabM<'_>, measure: &TerminationMeasure, vars: LArray<Syntax>) -> Res<Syntax> {
     use slean_core::rt::CoreOps;
     use slean_core::rt::trace::TraceM;
-    let body = lean_calls::lean::pretty_printer::delaborator::basic::delaborator_delab(m)?;
+    let body = slean_pp::delab_basic::entries4::delab(m)?;
     let body = Syntax::from_obj(body.into_obj());
     let r = m.trace_core().ref_();
     let info = lean_calls::init::prelude::from_ref(&r, false);

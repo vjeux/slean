@@ -36,13 +36,13 @@ pub fn find_deprecated_arg_q(
     );
     let empty = TreeMap::<Name, Obj>::empty().into_obj();
     let state: TreeMap<Name, TreeMap<Name, DeprecatedArgEntry>> =
-        lean_calls::lean::env_extension::get_state(
+        ::lean_obj::retype(slean_env::env_extension::simple_get_state(
             lean_types::init::prelude::Inhabited::from_obj(empty),
             ext,
             env,
             to_env_ext.async_mode(),
             <Name as lean_types::init::prelude::NameApi>::anonymous(),
-        );
+        ));
     match state
         .get(cmp, decl_name)
         .and_then(|inner| inner.get(cmp, arg_name).cloned())

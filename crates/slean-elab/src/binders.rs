@@ -232,7 +232,11 @@ pub fn elab_forall(
     }
     let binders = lean_calls::init::prelude::get_args(&arg(&stx, 1));
     let term = arg(&stx, 4);
-    lean_calls::lean::elab::binders::elab_binders::<Expr>(m, binders, forall_over(term).into_obj())
+    ::lean_obj::retype_result(crate::binders::elab_binders(
+        m,
+        binders,
+        forall_over(term).into_obj(),
+    ))
 }
 
 /// The dependent arrow. `(x : α) → β` is equivalent to `∀ x : α, β`, but we usually
@@ -253,11 +257,11 @@ pub fn elab_dep_arrow(
 ) -> TermResult<Expr> {
     let binder = arg(stx, 0);
     let term = arg(stx, 2);
-    lean_calls::lean::elab::binders::elab_binders::<Expr>(
+    ::lean_obj::retype_result(crate::binders::elab_binders(
         m,
         LArray::from_vec(vec![binder]),
         forall_over(term).into_obj(),
-    )
+    ))
 }
 
 /// `LetConfig.setFrom config key val`: the option `key` names set to `val`.
@@ -1087,7 +1091,10 @@ fn let_elab_body(
         true,
         LOption::none(),
     )?;
-    lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, e)
+    ::lean_obj::retype_result(crate::term::term_elab_m::instantiate_mvars_spec(
+        m,
+        ::lean_obj::retype(e),
+    ))
 }
 
 /// The body of `elabLetDeclAux`'s `withLetDecl`: the body elaborated (with the `eq?` hypothesis
@@ -2744,7 +2751,7 @@ pub fn declare_tactic_syntax(
         slean_env::add_decl::add_decl(m.inner_mut().inner_mut(), decl.clone(), false)?;
         let n2 = name.clone();
         crate::port_util::meta_modify_env(m.inner_mut(), move |env| {
-            lean_calls::lean::compiler::meta_attr::mark_meta(env, n2)
+            slean_compiler_ir::compiler::meta_attr::mark_meta(env, n2)
         });
         slean_env::core_m_ops::compile_decl(m.inner_mut().inner_mut(), decl, true)?;
         Ok(name)

@@ -1333,14 +1333,15 @@ pub fn derive_instance(
             )
             .map_err(Value::into_obj)
         });
-    let cmd: TSyntax = lean_calls::lean::elab::command::lift_term_elab_m(m, action.into_obj())?;
+    let cmd: TSyntax =
+        ::lean_obj::retype(slean_elab::command::lift_term_elab_m(m, action.into_obj())?);
     slean_elab::command::elab_command(m, Syntax::from_obj(cmd.into_obj()))?;
     Ok(true)
 }
 
 /// `matchAltTerm`: `Lean.Parser.Term.matchAlt (rhsParser := Lean.Parser.termParser)`.
 pub fn match_alt_term() -> lean_types::lean::parser::types::Parser {
-    lean_calls::lean::parser::term::match_alt(slean_parser::safe::entries::term_parser(
+    slean_grammar::term::term_match_alt(slean_parser::safe::entries::term_parser(
         lean_obj::Nat::small(0),
     ))
 }

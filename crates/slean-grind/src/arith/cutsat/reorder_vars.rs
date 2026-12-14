@@ -12,7 +12,6 @@ use super::inv::check_invariants;
 use super::le_cnstr;
 use super::util::{at, eliminated, get, modify, vars};
 use crate::handles::{Res, trace};
-use lean_calls::lean::data::persistent_array::map as parray_map;
 use lean_calls::lean::data::persistent_hash_map::map as phashmap_map;
 use lean_calls::lean::meta::sym::expr_ptr::{INST_B_EQ_EXPR_PTR, INST_HASHABLE_EXPR_PTR};
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt, TreeSetExt};
@@ -290,7 +289,10 @@ fn map_expr_ptr_values(
 /// `a.map fun _ => v` of a persistent array (structure kept).
 fn map_const<T: Value, U: Value>(a: PersistentArray<T>, v: U) -> PersistentArray<U> {
     let f = Closure::from_fn_with(vec![v.into_obj()], 1, |caps, _args| caps[0].clone());
-    parray_map(f.into_obj(), a)
+    ::lean_obj::retype(slean_data::data::persistent_array::map(
+        f.into_obj(),
+        ::lean_obj::retype(a),
+    ))
 }
 
 fn nat_list_msg(v: &[usize]) -> lean_types::lean::message::MessageData {
@@ -401,7 +403,9 @@ pub fn reorder_vars(g: &mut GoalM<'_>) -> Res<()> {
                 None => LOption::<EqCnstr>::none().into_obj(),
             }
         });
-        let eqs: PersistentArray<LOption<EqCnstr>> = parray_map(f.into_obj(), eqs);
+        let eqs: PersistentArray<LOption<EqCnstr>> = ::lean_obj::retype(
+            slean_data::data::persistent_array::map(f.into_obj(), ::lean_obj::retype(eqs)),
+        );
         let stack = List::from_vec(s.elim_stack().iter().map(|x| renamed(&o2n2, x)).collect());
         let occurs = map_const(
             PersistentArray::<TreeSet<Nat>>::cast_ref(s.occurs()).clone(),

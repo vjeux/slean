@@ -954,7 +954,11 @@ pub fn fmt_hover_q(ci: ContextInfo, i: Info) -> Result<LOption<FormatWithInfos>,
             .map(Value::into_obj)
             .map_err(Value::into_obj)
     });
-    lean_calls::lean::elab::info_tree::main::context_info_run_meta_m(ci, node_lctx, x.into_obj())
+    ::lean_obj::retype_result(crate::info_tree::main::context_info_run_meta_m(
+        ci,
+        node_lctx,
+        x.into_obj(),
+    ))
 }
 
 /// The `compare` of `instOrdHoverableInfoPrio` as Lean applies it (its `_lam_0`, the

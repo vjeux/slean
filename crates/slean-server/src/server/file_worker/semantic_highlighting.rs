@@ -583,7 +583,9 @@ fn collect_info_based_semantic_tokens_lam_0(
             return lean_types::Option::some(semantic_token(stx, SemanticTokenType::Variable));
         }
     }
-    if p::get_kind(stx.clone()) == *lean_calls::lean::parser::term::IDENT_PROJ_KIND.get() {
+    if p::get_kind(stx.clone())
+        == *slean_grammar::lean_globals::lean::parser::term::IDENT_PROJ_KIND.get()
+    {
         return lean_types::Option::some(semantic_token(stx, SemanticTokenType::Property));
     }
     lean_types::Option::none()

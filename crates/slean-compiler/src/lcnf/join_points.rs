@@ -1184,12 +1184,14 @@ pub mod entries {
             ),
             occurrence.into_obj(),
         );
-        lean_calls::lean::compiler::lcnf::pass_manager::with_purity_check(
-            crate::lean_globals::lean::compiler::lcnf::pass_manager::INST_INHABITED_PASS.get(),
-            phase as u8,
-            Purity::Pure as u8,
+        ::lean_obj::retype(crate::lcnf::pass_manager::pass_entries::with_purity_check(
+            ::lean_obj::retype_ref(
+                crate::lean_globals::lean::compiler::lcnf::pass_manager::INST_INHABITED_PASS.get(),
+            ),
+            lean_types::lean::compiler::lcnf::compiler_m::Phase::from_repr(phase as u8),
+            Purity::Pure,
             k.into_obj(),
-        )
+        ))
     }
 
     /// `extendJoinPointContext._lam_0 phase declFn occurrence _`.

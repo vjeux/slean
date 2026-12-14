@@ -338,11 +338,11 @@ pub fn binders_rs(
                 Ok(lean_obj::Value::into_obj(m.instantiate_mvars(ty)))
             },
         );
-        let ty: Expr = lean_calls::lean::elab::info_tree::main::context_info_run_meta_m(
+        let ty: Expr = ::lean_obj::retype(slean_elab::info_tree::main::context_info_run_meta_m(
             ctx.clone(),
             ti.lctx().clone(),
             lean_obj::Value::into_obj(x),
-        )?;
+        )?);
         if !p(&slean_data::vocab::expr2::cleanup_annotations(ty.clone())) {
             return Ok(acc);
         }

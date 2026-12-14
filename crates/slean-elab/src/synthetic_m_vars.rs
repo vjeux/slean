@@ -136,14 +136,14 @@ pub fn elab_term_and_synthesize(
     stx: Syntax,
     expected_type_q: lean_types::Option<Expr>,
 ) -> TermResult<Expr> {
-    crate::term::term_elab_m::with_ref(m, &stx.clone(), |m| {
+    ::lean_obj::retype_result(crate::term::term_elab_m::with_ref(m, &stx.clone(), |m| {
         let e = with_pending_saved(
             m,
             |m| crate::term::term_elab_m::elab_term(m, stx, expected_type_q, true, true),
             synthesize_after(NO),
         )?;
-        lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, e)
-    })
+        crate::term::term_elab_m::instantiate_mvars_spec(m, ::lean_obj::retype(e))
+    }))
 }
 
 /// `getSomeSyntheticMVarsRef`: the syntax of the first pending synthetic metavariable that has a
@@ -217,15 +217,17 @@ pub(crate) mod typed {
             ext_obj,
         );
         let am = ext.to_env_extension().async_mode().clone();
-        lean_calls::lean::env_extension::get_state(
-            slean_meta::lean_globals::lean::meta::instances::INST_INHABITED_DEFAULT_INSTANCES
-                .get()
-                .clone(),
+        ::lean_obj::retype(slean_env::env_extension::simple_get_state(
+            ::lean_obj::retype(
+                slean_meta::lean_globals::lean::meta::instances::INST_INHABITED_DEFAULT_INSTANCES
+                    .get()
+                    .clone(),
+            ),
             ext_obj,
             env.clone(),
             &am,
             <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(),
-        )
+        ))
     }
 
     fn lean_env(m: &TermM<'_>) -> lean_types::lean::environment::LeanEnvironment {

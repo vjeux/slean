@@ -356,8 +356,11 @@ pub fn apply_coe_go(
             val,
         } => {
             let (r, trees, e) = (r#ref.clone(), info_trees.clone(), val.clone());
-            let ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), e.clone())?;
-            let ty = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, ty)?;
+            let ty = slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), e.clone())?;
+            let ty = ::lean_obj::retype(crate::term::term_elab_m::instantiate_mvars_spec(
+                m,
+                ::lean_obj::retype(ty),
+            )?);
             let ty = slean_data::vocab::expr2::cleanup_annotations(ty);
             let (e1, t1, x1) = (e.clone(), ty.clone(), max_type.clone());
             slean_core::rt::trace::trace(m, ELAB_BINOP.get(), move || {
@@ -936,12 +939,12 @@ pub fn to_tree_go(m: &mut TermM<'_>, s: Syntax) -> Result<Tree> {
                     .into_obj(),
             )
         });
-        lean_calls::lean::elab::term::term_elab_m::with_push_macro_expansion_stack::<Tree>(
+        ::lean_obj::retype_result(crate::term::term_elab_m::with_push_macro_expansion_stack(
             m,
             s2.clone(),
             s_prime,
             k,
-        )
+        ))
     })
 }
 

@@ -154,7 +154,7 @@ pub fn elab_borrowed(
         return Err(crate::exception::unsupported_syntax_exception());
     }
     let e = elab_term(m, arg(&stx, 1), expected_type_q, true, true)?;
-    Ok(lean_calls::lean::compiler::borrowed_annotation::mark_borrowed(e))
+    Ok(slean_compiler_ir::compiler::borrowed_annotation::mark_borrowed(e))
 }
 
 /// `elabSorry`: a (non-synthetic, unique) `sorry` of the expected type.
@@ -1051,13 +1051,13 @@ pub fn elab_unsafe(
     let decl_name_q = m.ctx().decl_name_q().clone();
     if let Some(d) = decl_name_q.get() {
         let env = m.inner().inner().env();
-        if lean_calls::lean::compiler::meta_attr::is_marked_meta(env, d.clone()) {
+        if slean_compiler_ir::compiler::meta_attr::is_marked_meta(env, d.clone()) {
             let (f1, f2) = (unsafe_fn.clone(), impl_name.clone());
             crate::port_util::meta_modify_env(m.inner_mut(), |env| {
-                lean_calls::lean::compiler::meta_attr::mark_meta(env, f1)
+                slean_compiler_ir::compiler::meta_attr::mark_meta(env, f1)
             });
             crate::port_util::meta_modify_env(m.inner_mut(), |env| {
-                lean_calls::lean::compiler::meta_attr::mark_meta(env, f2)
+                slean_compiler_ir::compiler::meta_attr::mark_meta(env, f2)
             });
         }
     }
@@ -1095,7 +1095,7 @@ pub fn elab_unsafe(
     {
         use lean_types::init::prelude::ExceptView;
         let env = slean_core::rt::core_m::CoreOps::env(m.inner().inner());
-        let r = lean_calls::lean::compiler::implemented_by_attr::compiler_set_implemented_by(
+        let r = slean_compiler_ir::compiler::implemented_by_attr::set_implemented_by(
             env,
             impl_name.clone(),
             unsafe_fn,
@@ -1256,7 +1256,7 @@ pub fn elab_subst(
         elab_heq.into_obj(),
         PostponeBehavior::No,
     )?);
-    let heq_type = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), heq.clone())?;
+    let heq_type = slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), heq.clone())?;
     let heq_type = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, heq_type)?;
     let Some(eq) = slean_meta::match_util::exports::match_eq_q(m.inner_mut(), heq_type.clone())?
         .get()

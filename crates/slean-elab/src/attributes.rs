@@ -174,7 +174,7 @@ pub fn elab_attr<H: crate::util::MacroLiftM>(
             ::lean_obj::Value::into_obj(Name::anonymous()),
         )),
         ::lean_obj::Value::cast_ref(::lean_obj::Value::as_obj(
-            lean_calls::lean::compiler::init_attr::REGULAR_INIT_ATTR.get(),
+            slean_compiler_ir::lean_globals::lean::compiler::init_attr::REGULAR_INIT_ATTR.get(),
         )),
         env.clone(),
         impl_ref.clone(),

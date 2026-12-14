@@ -563,7 +563,7 @@ fn collect_suggestions_for_goal(m: &mut CommandM<'_>, c: &Candidate) -> R<Vec<Sy
         return Ok(Vec::new());
     };
     let goal = c.goal().clone();
-    let out: LArray<Syntax> = run_meta_m_in_scope(
+    let out: LArray<Syntax> = ::lean_obj::retype(run_meta_m_in_scope(
         m,
         c.env(),
         c.mctx(),
@@ -584,10 +584,10 @@ fn collect_suggestions_for_goal(m: &mut CommandM<'_>, c: &Candidate) -> R<Vec<Sy
                         },
                     );
                     // `withSynthesize` (`postpone := .no`)
-                    lean_calls::lean::elab::synthetic_m_vars::with_synthesize_imp::<LArray<Syntax>>(
+                    slean_elab::synthetic_m_vars::with_synthesize_imp(
                         t,
                         k.into_obj(),
-                        1,
+                        lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::from_repr(1),
                     )
                     .map(Value::into_obj)
                     .map_err(Value::into_obj)
@@ -621,7 +621,7 @@ fn collect_suggestions_for_goal(m: &mut CommandM<'_>, c: &Candidate) -> R<Vec<Sy
                 }
             }
         },
-    )?;
+    )?);
     Ok(out.iter().cloned().collect())
 }
 

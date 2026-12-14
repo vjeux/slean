@@ -1453,12 +1453,12 @@ pub fn import_modules(
             lean_obj::closure::est_out(r.map(Value::into_obj).map_err(Value::into_obj))
         },
     );
-    lean_calls::lean::util::profile::profileit_io_unsafe::<IoError, LeanEnvironment>(
+    ::lean_obj::retype_result(slean_data::util::profile::profileit_io_unsafe(
         &lean_obj::LString::new("import"),
         &opts,
         act.into_obj(),
         Name::anonymous(),
-    )
+    ))
 }
 
 #[allow(clippy::too_many_arguments)]

@@ -76,8 +76,13 @@ pub fn get_package_checks(m: &mut CoreM<'_>) -> R<Vec<NamedPackageCheck>> {
     .async_mode()
     .clone();
     let inh = lean_types::init::prelude::Inhabited::from_obj(LArray::<Name>::new().into_obj());
-    let state: LArray<Name> =
-        lean_calls::lean::env_extension::get_state(inh, ext, core_env(m), &mode, Name::anonymous());
+    let state: LArray<Name> = ::lean_obj::retype(slean_env::env_extension::simple_get_state(
+        inh,
+        ext,
+        core_env(m),
+        &mode,
+        Name::anonymous(),
+    ));
     let mut result: Vec<NamedPackageCheck> = Vec::new();
     for decl in state.iter() {
         let check = get_package_check(m, decl)?;
@@ -230,9 +235,11 @@ pub fn init_fn_package_check_ext()
         false,
     );
     // `Inhabited (Array Name)`: `#[]`.
-    lean_calls::lean::env_extension::register_simple_persistent_env_extension(
-        &Inhabited::<Obj>::from_obj(LArray::<Obj>::new().into_obj()),
-        descr,
+    ::lean_obj::retype_result(
+        slean_env::env_extension::register_simple_persistent_env_extension(
+            &Inhabited::<Obj>::from_obj(LArray::<Obj>::new().into_obj()),
+            descr,
+        ),
     )
 }
 
@@ -276,7 +283,7 @@ pub mod package_code_quality_check_attr {
         }
         let env = c.with_state(|st| st.env().clone());
         let is_public = !slean_core::private_name::is_private_name(&decl);
-        let is_meta = lean_calls::lean::compiler::meta_attr::is_marked_meta(env, decl.clone());
+        let is_meta = slean_compiler_ir::compiler::meta_attr::is_marked_meta(env, decl.clone());
         if !(is_public && is_meta) {
             return throw_core(
                 c,

@@ -127,7 +127,10 @@ pub fn try_postpone_if_discr_type_is_m_var(m: &mut TermM<'_>, discrs: &Obj) -> R
         let d_type = slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), d.clone())?;
         let dt = d_type.clone();
         term_trace(m, |m| {
-            let i = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, dt)?;
+            let i = ::lean_obj::retype(slean_elab::term::term_elab_m::instantiate_mvars_spec(
+                m,
+                ::lean_obj::retype(dt),
+            )?);
             Ok(dm::msg(vec![
                 text("discr "),
                 dm::of_expr(&d),
@@ -177,7 +180,10 @@ pub fn elab_discrs(m: &mut TermM<'_>, discr_stxs: &Obj) -> R<LArray<Discr>> {
             return throw_unsupported_syntax();
         };
         let discr = slean_elab::term::term_elab_m::elab_term(m, term, LOption::none(), true, true)?;
-        let discr = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, discr)?;
+        let discr = ::lean_obj::retype(slean_elab::term::term_elab_m::instantiate_mvars_spec(
+            m,
+            ::lean_obj::retype(discr),
+        )?);
         let h_q = match h_q {
             Some(stx) if is_kind(&stx, &K_HOLE) => {
                 let n = slean_env::core_m_ops::mk_fresh_user_name(

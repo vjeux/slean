@@ -27,3 +27,5 @@ slean-meta-match = { path = "../slean-meta-match" }
 slean-data = { path = "../slean-data" }
 slean-leanobj = { path = "../slean-leanobj" }
 slean-rt = { path = "../slean-rt" }
+slean-compiler-ir = { path = "../slean-compiler-ir" }
+slean-simp = { path = "../slean-simp" }

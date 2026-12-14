@@ -191,12 +191,13 @@ fn profileit(
     let eio = bind
         .call(t, Vec::new())
         .unwrap_or_else(|_| unreachable!("a partial application"));
-    let r: Result<Obj, Exception> = lean_calls::lean::util::profile::profileit_io_unsafe(
-        &lean_obj::LString::new(category),
-        opts,
-        eio,
-        decl,
-    );
+    let r: Result<Obj, Exception> =
+        ::lean_obj::retype_result(slean_data::util::profile::profileit_io_unsafe(
+            &lean_obj::LString::new(category),
+            opts,
+            eio,
+            decl,
+        ));
     r.map(drop)
 }
 
@@ -1239,13 +1240,13 @@ pub fn grind_tactic_m_run_at_goal<R>(
             lean_types::lean::meta::tactic::grind::types::Context,
             lean_types::Prod<lean_types::lean::meta::sym::sym_m::Context, GtState>,
         >,
-    > = lean_calls::lean::meta::tactic::grind::main::run_at_goal(
+    > = ::lean_obj::retype(slean_grind::main_run::run_at_goal(
         t.inner_mut().inner_mut(),
         mvar_id,
         params2,
         k0.into_obj(),
         lean_types::Option::some(eval_tactic.into_obj()),
-    )?;
+    )?);
     let methods = r.fst().clone();
     let ctx = r.snd().fst().clone();
     let sctx = r.snd().snd().fst().clone();

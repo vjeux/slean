@@ -536,7 +536,7 @@ fn elab_axiom_main(
         lean_types::lean::attributes::AttributeApplicationTime::from_repr(0),
     )?;
     let env = m.inner().inner().env();
-    if lean_calls::lean::compiler::extern_attr::is_extern(env, decl_name.clone()) {
+    if slean_compiler_ir::compiler::extern_attr::is_extern(env, decl_name.clone()) {
         slean_env::core_m_ops::compile_decl(m.inner_mut().inner_mut(), decl.clone(), true)?;
     }
     if let Some(doc) = doc_q.get().cloned() {

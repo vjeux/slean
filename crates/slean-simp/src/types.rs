@@ -4,7 +4,6 @@
 //! the proofs they build.
 
 use crate::runtime::*;
-use lean_calls::lean as lc;
 use lean_obj::{LArray, Nat};
 use lean_types::lean::meta::tactic::simp::simp_theorems::Origin;
 use lean_types::lean::meta::tactic::simp::types::UsedSimps;
@@ -800,12 +799,12 @@ pub fn profileit_simp<T: lean_obj::Value>(
         .call(m, Vec::new())
         .unwrap_or_else(|_| unreachable!("a partial application"));
     let r: Result<lean_types::Option<T>, lean_types::lean::exception::Exception> =
-        lc::util::profile::profileit_io_unsafe(
+        ::lean_obj::retype_result(slean_data::util::profile::profileit_io_unsafe(
             &lean_obj::LString::new(category),
             opts,
             eio,
             Name::anonymous(),
-        );
+        ));
     PROFILE_ACTIONS_SIMP.with(|s| s.borrow_mut().truncate(depth - 1));
     r.map(|o| o.get().cloned())
 }

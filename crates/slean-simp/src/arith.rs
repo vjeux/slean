@@ -219,7 +219,9 @@ struct Atoms {
 impl Atoms {
     fn new() -> Self {
         Atoms {
-            var_map: lc::meta::k_expr_map::default::<Nat>(),
+            var_map: ::lean_obj::retype(
+                slean_meta::derived::lean_meta_inst_inhabited_kexpr_map_default(),
+            ),
             vars: Vec::new(),
         }
     }
@@ -1261,7 +1263,10 @@ pub mod int {
     ) -> R<lean_types::Prod<lean_obj::Obj, LArray<Expr>>> {
         use lean_obj::monad::MonadHandle as _;
         use lean_types::lean::meta::tactic::simp::arith::int::basic::{State, StateApi as _};
-        let init = State::mk(lc::meta::k_expr_map::default::<Nat>(), LArray::new());
+        let init = State::mk(
+            ::lean_obj::retype(slean_meta::derived::lean_meta_inst_inhabited_kexpr_map_default()),
+            LArray::new(),
+        );
         let (r, s) = lean_obj::monad::StateLayer::run(init, m.reborrow(), |tl| {
             let mut tl = tl.reborrow();
             Closure::cast_ref(&x)
@@ -1274,7 +1279,7 @@ pub mod int {
     /// `toContextExpr ctx`.
     pub fn to_context_expr(m: &mut MetaM<'_>, ctx: &[Expr]) -> R<Expr> {
         let a = if ctx.is_empty() {
-            RArray::leaf(lc::expr::mk_int_lit(&int(0)))
+            RArray::leaf(slean_data::vocab::expr3::mk_int_lit(&int(0)))
         } else {
             lc::data::r_array::of_array(LArray::from_vec(ctx.to_vec()))
         };

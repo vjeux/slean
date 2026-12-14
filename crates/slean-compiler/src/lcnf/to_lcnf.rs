@@ -4,7 +4,6 @@
 //! Lean's and calls these through their C symbols; `ToLCNF.M`'s context and state are Lean's
 //! objects ([`ToLcnfM`]), so its caches behave as Lean's.
 
-use lean_calls::lean::compiler::lcnf::to_lcnf as lt;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
@@ -533,12 +532,11 @@ fn mk_app_n(f: Expr, xs: &LArray<Expr>) -> Expr {
 /// `Meta.forallBoundedTelescope (← Meta.inferType e) n` (in MetaM its implementation is
 /// `forallTelescopeReducingAux type (some n) k (cleanupAnnotations := false) (whnfType := false)`).
 pub fn eta_expand_n(m: &mut ToLcnfM<'_>, e: Expr, n: Nat) -> Res<Expr> {
-    use lean_calls::lean::meta::basic as mb;
     if n.is_zero() {
         return Ok(e);
     }
-    lift_meta(m, |meta| {
-        let ty = mb::infer_type(meta, e.clone())?;
+    ::lean_obj::retype_result(lift_meta(m, |meta| {
+        let ty = slean_meta::infer_type::exports::infer_type_imp(meta, e.clone())?;
         let k = Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
             vec![e.into_obj()],
             2,
@@ -561,7 +559,7 @@ pub fn eta_expand_n(m: &mut ToLcnfM<'_>, e: Expr, n: Nat) -> Res<Expr> {
                 .map_err(Value::into_obj)
             },
         );
-        mb::forall_telescope_reducing_aux::<Expr>(
+        slean_meta::scoped::exports::forall_telescope_reducing_aux(
             meta,
             ty,
             lean_types::Option::some(n),
@@ -569,7 +567,7 @@ pub fn eta_expand_n(m: &mut ToLcnfM<'_>, e: Expr, n: Nat) -> Res<Expr> {
             false,
             false,
         )
-    })
+    }))
 }
 
 /// `countProofOverApp motive maxArgs` (MetaM): under the motive's lambdas (`lambdaTelescope`, i.e.
@@ -785,9 +783,11 @@ pub fn mk_proof_over_app_go(
             }
             ExprView::Mdata { expr, .. } => expr.clone(),
             _ => {
-                return lean_calls::lean::meta::infer_type::throw_function_expected(
-                    m,
-                    slean_data::vocab::expr2::beta(e, LArray::from_vec(vars)),
+                return ::lean_obj::retype_result(
+                    slean_meta::infer_type::exports::throw_function_expected_obj(
+                        m,
+                        slean_data::vocab::expr2::beta(e, LArray::from_vec(vars)),
+                    ),
                 );
             }
         };
@@ -1127,8 +1127,9 @@ pub fn visit_lambda(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
             .map_err(Value::into_obj)
         },
     );
-    let decl: lean_types::lean::compiler::lcnf::basic::FunDecl =
-        lt::with_new_scope(m, scope.into_obj())?;
+    let decl: lean_types::lean::compiler::lcnf::basic::FunDecl = ::lean_obj::retype(
+        crate::lcnf::to_lcnf::with_new_scope_entry(m, scope.into_obj())?,
+    );
     crate::lcnf::to_lcnf::push_element(
         m,
         lean_types::lean::compiler::lcnf::to_lcnf::Element::r#fun(decl.clone()),
@@ -1250,15 +1251,15 @@ pub fn visit_cases(
             },
         );
         let k = k.into_obj();
-        let field_args: LArray<Expr> = lift_meta(m, move |meta| {
-            lean_calls::lean::meta::basic::forall_telescope_imp(
+        let field_args: LArray<Expr> = ::lean_obj::retype(lift_meta(m, move |meta| {
+            slean_meta::scoped::exports::forall_telescope_imp(
                 meta,
                 ctor_type.clone(),
                 k.clone(),
                 false,
                 false,
             )
-        })?;
+        })?);
         let f = at(&args, idx(cases_info.alts_range().lower()));
         let app = slean_data::vocab::expr::mk_app_n(f, &field_args);
         if Nat::small(args.len()) == arity0 {
@@ -1904,7 +1905,10 @@ pub fn visit_alt(
                 .map_err(Value::into_obj)
         },
     );
-    lt::with_new_scope(m, scope.into_obj())
+    ::lean_obj::retype_result(crate::lcnf::to_lcnf::with_new_scope_entry(
+        m,
+        scope.into_obj(),
+    ))
 }
 
 /// `toLCNF.visitAlt`'s body, inside the new scope.

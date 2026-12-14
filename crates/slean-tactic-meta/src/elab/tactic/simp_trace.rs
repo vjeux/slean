@@ -672,7 +672,9 @@ pub(crate) fn discharge_wrapper_with(
             x(t, d).map(|s| s.into_obj()).map_err(|e| e.into_obj())
         },
     );
-    lean_calls::lean::elab::tactic::simp::with::<Stats>(t, w, k.into_obj())
+    ::lean_obj::retype_result(
+        slean_tactic::elab::tactic::simp::exports::discharge_wrapper_with(t, w, k.into_obj()),
+    )
 }
 
 /// `withSimpDiagnostics x` with a Rust `x`.

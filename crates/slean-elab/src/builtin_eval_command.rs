@@ -999,7 +999,7 @@ fn term_eval_const(
 ) -> R<lean_obj::Obj> {
     use lean_types::init::prelude::ExceptView;
     let env = m.inner().inner().with_state(|st| st.env().clone());
-    if lean_calls::lean::monad_env::has_compile_error(env.clone(), decl.clone()) {
+    if slean_compiler_ir::compiler::ir::compiler_m::has_compile_error(env.clone(), decl.clone()) {
         return Err(Exception::internal(
             crate::lean_globals::lean::elab::exception::ABORT_COMMAND_EXCEPTION_ID
                 .get()

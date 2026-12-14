@@ -1649,7 +1649,11 @@ fn eval_suggest_first_par(
         );
         return throw(t, msg);
     }
-    lean_calls::lean::elab::parallel::tactic_m_par_first::<TSyntax>(t, par_jobs(ctx, tacs), true)
+    ::lean_obj::retype_result(slean_elab::parallel::tactic_par_first(
+        t,
+        par_jobs(ctx, tacs),
+        true,
+    ))
 }
 
 /// `$[| $tacs]*`: the sequences of `first`, `attempt_all`, `attempt_all_par` and `first_par`.
@@ -2419,12 +2423,12 @@ fn expand_user_tactic(
         .get()
         .clone();
     let r: lean_types::Prod<LArray<TSyntax>, lean_types::lean::elab::term::term_elab_m::TermState> =
-        lean_calls::lean::elab::term::term_elab_m::run(
+        ::lean_obj::retype(slean_elab::term::term_elab_m::term_elab_m_run(
             m,
             body.into_obj(),
             slean_meta::mk_iff::default_term_context(),
             st,
-        )?;
+        )?);
     Ok(r.fst().iter().cloned().collect())
 }
 
@@ -2745,10 +2749,12 @@ pub fn eval_and_collect_suggestions(
                 .map_err(lean_obj::Value::into_obj)
         },
     );
-    let tac_q: TSyntax = lean_calls::lean::elab::tactic::basic::with_suppressed_messages(
-        t,
-        lean_obj::Value::into_obj(k),
-    )?;
+    let tac_q: TSyntax = ::lean_obj::retype(
+        slean_tactic::elab::tactic::basic::exports::with_suppressed_messages(
+            t,
+            lean_obj::Value::into_obj(k),
+        )?,
+    );
     let max = config.max().to_small().unwrap_or(usize::MAX);
     let s: Vec<Suggestion> = get_suggestions(&tac_q).into_iter().take(max).collect();
     if s.is_empty() {

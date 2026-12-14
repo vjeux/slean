@@ -10,7 +10,6 @@ use crate::widget::interactive_goal::{goal_to_interactive, interactive_goal_pret
 use crate::widget::tagged_text::{pretty_tagged, strip_tags};
 use lean_calls::init::data::format::basic as format_calls;
 use lean_calls::init::dynamic as dynamic_calls;
-use lean_calls::lean::elab::info_tree::main as info_main;
 use lean_obj::closure::{Closure, decode_est_out};
 use lean_obj::{Int, LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::data::format::basic::{FlattenBehavior, Format};
@@ -462,11 +461,11 @@ fn fmt_rewrite(
                         },
                     );
                     let goal: lean_types::lean::widget::interactive_goal::InteractiveGoal =
-                        info_main::context_info_run_meta_m(
+                        ::lean_obj::retype(slean_elab::info_tree::main::context_info_run_meta_m(
                             ctx.clone(),
                             lctx.clone(),
                             act.into_obj(),
-                        )?;
+                        )?);
                     Ok(TaggedText::tag(MsgEmbed::goal(goal), tt_default()))
                 }
                 EmbedFmtView::Widget { wi, alt } => {

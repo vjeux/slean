@@ -651,7 +651,7 @@ pub mod render {
             DeclNameGenerator::mk(Name::anonymous(), Nat::small(1), lean_types::List::nil()),
             lean_types::lean::util::trace::TraceState::mk(
                 0,
-                lean_calls::lean::data::persistent_array::empty(),
+                ::lean_obj::retype(slean_data::data::persistent_array::empty()),
             ),
             Cache::mk(PersistentHashMap::empty(), PersistentHashMap::empty()),
             recorded_deps,
@@ -660,7 +660,7 @@ pub mod render {
                 true,
                 PersistentHashMap::empty(),
                 PersistentHashMap::empty(),
-                lean_calls::lean::data::persistent_array::empty(),
+                ::lean_obj::retype(slean_data::data::persistent_array::empty()),
             ),
             LArray::new(),
         );

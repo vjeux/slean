@@ -202,13 +202,13 @@ pub mod search {
                         },
                     );
                     let r: lean_types::Prod<Syntax, Obj> =
-                        lean_calls::lean::pretty_printer::delaborator::basic::delab_core(
+                        ::lean_obj::retype(slean_pp::delab_basic::entries7::delab_core(
                             m,
                             app_type,
                             // `optionsPerPos := {}` (an empty `Std.TreeMap`)
                             Value::from_obj(lean_containers::tree_map::raw::empty()),
                             delab.into_obj(),
-                        )?;
+                        )?);
                     let stx = r.fst().clone();
                     let fmt = slean_pp::pretty_printer::entries2::pp_term(
                         m.inner_mut(),

@@ -461,12 +461,12 @@ fn run_alt_ctx(
                 crate::util::mvar_id_bang(&arg_bang(hyps_mvars, idx)),
                 join_prf.clone(),
             );
-            lean_calls::lean::elab::tactic::r#do::vc_gen::basic::with_jp(
+            ::lean_obj::retype_result(crate::do_::vc_gen::basic::exports::with_jp(
                 v,
                 fv.clone(),
                 info,
                 do_goal,
-            )
+            ))
         }
         AltCtx::Lean(f) => <Closure as Value>::from_obj(f.clone())
             .call(

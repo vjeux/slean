@@ -1079,13 +1079,13 @@ pub fn find_spec_cache_q(
             .clone();
     // `Inhabited Cache` (an empty `SMap`), only for an environment without the extension.
     let inh = lean_types::init::prelude::Inhabited::from_obj(Cache::empty().into_obj());
-    let st: Cache = lean_calls::lean::env_extension::get_state(
+    let st: Cache = ::lean_obj::retype(slean_env::env_extension::simple_get_state(
         inh,
         ext_obj,
         c.env().clone(),
         &mode,
         Name::anonymous(),
-    );
+    ));
     st.find(key).cloned()
 }
 
@@ -1295,9 +1295,11 @@ pub mod spec_cache_ext_startup {
             false,
         );
         // `Inhabited Cache`: `{}`.
-        lean_calls::lean::env_extension::register_simple_persistent_env_extension(
-            &lean_types::init::prelude::Inhabited::<Obj>::from_obj(Cache::empty().into_obj()),
-            descr,
+        ::lean_obj::retype_result(
+            slean_env::env_extension::register_simple_persistent_env_extension(
+                &lean_types::init::prelude::Inhabited::<Obj>::from_obj(Cache::empty().into_obj()),
+                descr,
+            ),
         )
     }
 }

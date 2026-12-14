@@ -466,12 +466,14 @@ pub mod entries {
             crate::closed!(lean_obj::Obj, paps::float_let_in().into_obj()),
             occurrence.into_obj(),
         );
-        lean_calls::lean::compiler::lcnf::pass_manager::with_purity_check(
-            crate::lean_globals::lean::compiler::lcnf::pass_manager::INST_INHABITED_PASS.get(),
-            phase as u8,
-            lean_types::lean::compiler::lcnf::basic::Purity::Pure as u8,
+        ::lean_obj::retype(crate::lcnf::pass_manager::pass_entries::with_purity_check(
+            ::lean_obj::retype_ref(
+                crate::lean_globals::lean::compiler::lcnf::pass_manager::INST_INHABITED_PASS.get(),
+            ),
+            lean_types::lean::compiler::lcnf::compiler_m::Phase::from_repr(phase as u8),
+            lean_types::lean::compiler::lcnf::basic::Purity::Pure,
             k.into_obj(),
-        )
+        ))
     }
 
     /// `floatLetIn._lam_0 phase declFn occurrence _`.

@@ -11,7 +11,7 @@ use lean_calls::init::data::to_string::name::to_string as name_to_string;
 use lean_calls::init::system::io::{base_io_as_task, base_io_bind_task, get_task_state, mk_ref};
 use lean_calls::init::system::io_error::to_string as io_error_to_string;
 use lean_calls::lean::data::name_map::basic::find_q as name_map_find_q;
-use lean_calls::lean::data::persistent_array::{empty as pa_empty, to_array as pa_to_array};
+use lean_calls::lean::data::persistent_array::to_array as pa_to_array;
 use lean_calls::lean::language::basic::MAX_ERRORS;
 use lean_calls::lean::message::message_data_kind;
 use lean_obj::closure::{Closure, decode_est_out};
@@ -396,7 +396,10 @@ pub fn with_header_exceptions(ex: Obj, act: Obj, ctx: &ProcessingContext) -> Obj
                 WITH_HEADER_EXCEPTIONS_DESC.get().clone(),
                 diagnostics,
                 LOption::none(),
-                TraceState::mk(0, pa_empty()),
+                TraceState::mk(
+                    0,
+                    ::lean_obj::retype(slean_data::data::persistent_array::empty()),
+                ),
                 false,
             );
             Closure::cast_ref(&ex).apply1(snap.into_obj())
@@ -613,7 +616,10 @@ mod leftover_paps {
 /// The empty trace state (`{}`).
 fn trace_state_default() -> TraceState {
     use lean_types::lean::util::trace::TraceStateApi;
-    TraceState::mk(0, pa_empty())
+    TraceState::mk(
+        0,
+        ::lean_obj::retype(slean_data::data::persistent_array::empty()),
+    )
 }
 
 /// `instance : Inhabited Snapshot`: no description, the default diagnostics.

@@ -59,7 +59,7 @@ fn empty_theorems() -> Theorems {
 /// `thms` with a trace (not a global declaration, or not a `Sym.simp` theorem).
 fn add_norm_sym_theorem(m: &mut MetaM<'_>, thms: Theorems, thm: &SimpTheorem) -> Res<Theorems> {
     let ExprView::Const { decl_name, .. } = thm.proof().view() else {
-        let key = lean_calls::lean::meta::tactic::simp::simp_theorems::key(thm.origin());
+        let key = slean_simp::simp_theorems::exports::origin_key(thm.origin());
         slean_core::rt::trace::trace(m, CLS_NORM_SYM.get(), || {
             m!(
                 "skipping `",

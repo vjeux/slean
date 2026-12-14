@@ -1582,10 +1582,9 @@ fn sep_go_even_body(
         .inner()
         .with_state(|s| s.info_state().trees().clone());
     meta(t).inner_mut().state().update(|s| {
-        let i = s
-            .info_state()
-            .clone()
-            .with_trees(lean_calls::lean::data::persistent_array::empty());
+        let i = s.info_state().clone().with_trees(::lean_obj::retype(
+            slean_data::data::persistent_array::empty(),
+        ));
         s.with_info_state(i)
     });
     let inner_bundle = SnapshotBundle::mk(lean_types::Option::from_option(old_inner), inner);
@@ -1692,7 +1691,10 @@ fn snapshot_with_desc(desc: lean_obj::LString) -> lean_types::lean::language::ba
             .get()
             .clone(),
         lean_types::Option::none(),
-        TraceState::mk(0, lean_calls::lean::data::persistent_array::empty()),
+        TraceState::mk(
+            0,
+            ::lean_obj::retype(slean_data::data::persistent_array::empty()),
+        ),
         false,
     )
 }
@@ -1710,7 +1712,10 @@ fn snapshot_with(
         desc,
         diagnostics,
         info_tree,
-        TraceState::mk(0, lean_calls::lean::data::persistent_array::empty()),
+        TraceState::mk(
+            0,
+            ::lean_obj::retype(slean_data::data::persistent_array::empty()),
+        ),
         false,
     )
 }

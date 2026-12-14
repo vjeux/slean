@@ -229,14 +229,14 @@ fn modify_scopes(
 /// `ext.ext.getState (asyncMode := .local) env`.
 fn local_state(ext: &Ext, env: &LeanEnvironment) -> Stack {
     slean_version::if_else_ge_4_36!({
-        env::get_state(
-            Inhabited::mk(default_stack()),
-            ext.ext(),
+        ::lean_obj::retype(crate::environment::persistent_get_state_export(
+            Inhabited::mk(::lean_obj::retype(default_stack())),
+            ::lean_obj::retype_ref(ext.ext()),
             env.clone(),
             &AsyncMode::local(),
             Name::anonymous(),
             false,
-        )
+        ))
     } else {
         env::get_state( // lean-calls: spec 036 FR4 (v4.35 5-arg arity)
             Inhabited::mk(default_stack()),

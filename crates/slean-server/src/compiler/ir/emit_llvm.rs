@@ -982,7 +982,7 @@ impl M {
                 }
             }
             if argtys.len() > closure_max_args()
-                && lean_calls::lean::compiler::lcnf::types::is_boxed_name(&dname)
+                && slean_compiler::lcnf::types::entries::is_boxed_name(&dname)
             {
                 argtys = vec![llvm::pointer_type(c, self.void_ptr())];
             }
@@ -2498,7 +2498,7 @@ impl M {
             };
             let retty = self.to_llvm_type(t)?;
             let needs_packed_args = xs.len() > closure_max_args()
-                && lean_calls::lean::compiler::lcnf::types::is_boxed_name(
+                && slean_compiler::lcnf::types::entries::is_boxed_name(
                     &slean_compiler_ir::compiler::ir::basic::decl_name(d),
                 );
             let mut argtys = Vec::new();

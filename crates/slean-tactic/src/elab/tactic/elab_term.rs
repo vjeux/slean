@@ -15,7 +15,6 @@ use crate::meta::tactic::util::{throw_error, throw_tactic_ex};
 use crate::names;
 use crate::runtime::{TacticCtxOps, TacticOps, TacticResult};
 use crate::syntax;
-use lean_calls::lean::elab::term::term_elab_m as term_calls;
 use lean_obj::{LArray, LeanStatic, Nat};
 use lean_types::List;
 use lean_types::init::prelude::{Name, Syntax};
@@ -193,14 +192,16 @@ pub fn elab_term_ensuring_type(
     let m = meta(t);
     let e_type = m.infer_type(e.clone())?;
     if !calls::with_assignable_synthetic_opaque_is_def_eq(m, e_type.clone(), expected.clone())? {
-        return term_calls::throw_type_mismatch_error(
-            m,
-            &lean_types::Option::none(),
-            expected,
-            e_type,
-            e,
-            lean_types::Option::none(),
-            &lean_types::Option::none(),
+        return ::lean_obj::retype_result(
+            slean_elab::term::term_elab_m::throw_type_mismatch_error(
+                m,
+                &lean_types::Option::none(),
+                expected,
+                e_type,
+                e,
+                lean_types::Option::none(),
+                &lean_types::Option::none(),
+            ),
         );
     }
     Ok(e)

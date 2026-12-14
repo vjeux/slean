@@ -52,12 +52,12 @@ pub fn elab_simproc_pattern(m: &mut MetaM<'_>, stx: &Syntax) -> Res<Expr> {
         .get()
         .clone();
     let r: lean_types::Prod<Expr, lean_types::lean::elab::term::term_elab_m::TermState> =
-        lean_calls::lean::elab::term::term_elab_m::run(
+        ::lean_obj::retype(slean_elab::term::term_elab_m::term_elab_m_run(
             m,
             go.into_obj(),
             slean_meta::mk_iff::default_term_context(),
             st,
-        )?;
+        )?);
     Ok(r.fst().clone())
 }
 
@@ -208,7 +208,7 @@ pub fn command_elab_simproc_pattern_builtin(m: &mut CommandM<'_>, stx: &Syntax) 
                 core,
                 lean_calls::init::prelude::name_append(decl_name, N_DECLARE.get().clone()),
             )?;
-            lean_calls::lean::compiler::init_attr::declare_builtin(core, init_decl_name, val)
+            slean_compiler_ir::compiler::init_attr::declare_builtin(core, init_decl_name, val)
                 .map(drop)
         })()
         .map(|()| Obj::boxed(0))

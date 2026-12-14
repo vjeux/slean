@@ -217,7 +217,7 @@ pub fn mk_header(
     if slean_core::modifiers::is_protected(e.clone(), id.clone()) {
         msg = MessageData::compose(msg, text("protected "));
     }
-    if lean_calls::lean::compiler::meta_attr::is_marked_meta(e, id.clone()) {
+    if slean_compiler_ir::compiler::meta_attr::is_marked_meta(e, id.clone()) {
         msg = MessageData::compose(msg, text("meta "));
     }
     if sig {
@@ -609,7 +609,7 @@ pub fn print_eqns_of(m: &mut CommandM<'_>, const_name: &Name) -> R<()> {
         },
     );
     let eqns: lean_types::Option<LArray<Name>> =
-        lean_calls::lean::elab::command::lift_term_elab_m(m, x.into_obj())?;
+        ::lean_obj::retype(crate::command::lift_term_elab_m(m, x.into_obj())?);
     let Some(eqns) = eqns.get().cloned() else {
         let msg = cat(vec![
             s("'"),
@@ -744,7 +744,7 @@ pub fn print_recursor(m: &mut CommandM<'_>, sig_only: bool, rec_info: &RecursorV
                         .map_err(Value::into_obj)
                 });
                 let rule_msg: MessageData =
-                    lean_calls::lean::elab::command::lift_term_elab_m(m, x.into_obj())?;
+                    ::lean_obj::retype(crate::command::lift_term_elab_m(m, x.into_obj())?);
                 msg = MessageData::compose(msg, indent_d(rule_msg));
             }
         }

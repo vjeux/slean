@@ -28,8 +28,6 @@ use slean_core::rt::views::ExprExt;
 use slean_meta::basic::{LocalDeclExt, MetaOps};
 use slean_meta::imports::MetaResult;
 
-use lean_calls::lean::meta::tactic as lt;
-
 slean_sym::name! {
     EQ_DEF = "eq_def",
 }
@@ -136,9 +134,9 @@ fn is_eligible(m: &mut MetaM<'_>, st: &St, decl_name: &Name) -> MetaResult<bool>
 
 /// `Grind.grindExt.isEMatchTheorem declName`.
 fn is_e_match_theorem(m: &mut MetaM<'_>, decl_name: &Name) -> MetaResult<bool> {
-    lt::grind::e_match_theorem::is_e_match_theorem(
+    slean_grind::e_match_theorem::extension_is_e_match_theorem(
         m.inner_mut(),
-        lt::grind::attr::GRIND_EXT.get(),
+        slean_grind::lean_globals::lean::meta::tactic::grind::attr::GRIND_EXT.get(),
         decl_name.clone(),
     )
 }
@@ -286,7 +284,7 @@ fn check_inductive(m: &mut MetaM<'_>, st: &mut St, local_decl: &LocalDecl) -> Me
     };
     let val = val.clone();
     if is_eligible(m, st, &decl_name)? {
-        if !lt::grind::attr::is_global_split(m.inner_mut(), &decl_name)? {
+        if !slean_grind::attr::is_global_split(m.inner_mut(), &decl_name)? {
             let c = InductionCandidate::mk(local_decl.fvar_id().clone(), val);
             let cs = st.result.ind_candidates().clone().push(c);
             st.result = st.result.clone().with_ind_candidates(cs);

@@ -642,7 +642,10 @@ fn core_state(
     );
     let aux_decl_ngen =
         DeclNameGenerator::mk(Name::anonymous(), Nat::small(1), lean_types::List::nil());
-    let trace_state = TraceState::mk(0, lean_calls::lean::data::persistent_array::empty());
+    let trace_state = TraceState::mk(
+        0,
+        ::lean_obj::retype(slean_data::data::persistent_array::empty()),
+    );
     let recorded_deps: lean_obj::Obj = slean_version::if_else_ge_4_36!({
         {
             use lean_types::lean::core_m::{RecordedDeps, RecordedDepsApi};
@@ -675,7 +678,7 @@ fn core_state(
                 .clone()
                 .into_obj(),
         ),
-        lean_calls::lean::data::persistent_array::empty(),
+        ::lean_obj::retype(slean_data::data::persistent_array::empty()),
     );
     lean_types::compat::core_state_mk(
         env,
@@ -898,12 +901,12 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
                     });
                     lean_obj::closure::est_out(r.map_err(|e| e.into_obj()))
                 });
-                lean_calls::lean::util::profile::profileit_io_unsafe::<IoError, Obj>(
+                ::lean_obj::retype_result(slean_data::util::profile::profileit_io_unsafe(
                     &LString::new("C code generation"),
                     &lean_opts,
                     act.into_obj(),
                     Name::anonymous(),
-                )
+                ))
             })?;
         }
         if let Some(bc) = opts.bc_file_name_q().get() {

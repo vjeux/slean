@@ -1535,12 +1535,13 @@ fn profileit_goal(
     let eio = bind
         .call(g, Vec::new())
         .unwrap_or_else(|_| unreachable!("a partial application"));
-    let r: Res<lean_obj::Obj> = lean_calls::lean::util::profile::profileit_io_unsafe(
-        &lean_obj::LString::new(category),
-        opts,
-        eio,
-        Name::anonymous(),
-    );
+    let r: Res<lean_obj::Obj> =
+        ::lean_obj::retype_result(slean_data::util::profile::profileit_io_unsafe(
+            &lean_obj::LString::new(category),
+            opts,
+            eio,
+            Name::anonymous(),
+        ));
     r.map(|o| match o.unbox() {
         Some(0) => CheckResult::None,
         Some(1) => CheckResult::Progress,

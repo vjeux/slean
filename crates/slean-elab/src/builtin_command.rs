@@ -1418,10 +1418,7 @@ fn lift_hint(
             .map(|d| d.into_obj())
             .map_err(|e| e.into_obj())
         });
-    lean_calls::lean::elab::command::lift_core_m::<lean_types::lean::message::MessageData>(
-        m,
-        k.into_obj(),
-    )
+    ::lean_obj::retype_result(crate::command::lift_core_m(m, k.into_obj()))
 }
 
 /// `throwError msg` in `CommandElabM`.

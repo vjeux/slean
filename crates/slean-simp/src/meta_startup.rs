@@ -498,7 +498,7 @@ pub fn init_fn_congr_attr_doc() -> Result<(), lean_types::init::system::io_error
         3428004144,
         2,
     );
-    lean_calls::lean::doc_string::extension::add_builtin_doc_string(
+    slean_parser::safe::doc_extension::rest::add_builtin_doc_string(
         lean_obj::Shared::new(n).into_inner(),
         lean_obj::Shared::new(lean_obj::LString::new(DOC_INIT_FN_CONGR_ATTR_DOC)).into_inner(),
     )

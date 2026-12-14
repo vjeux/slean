@@ -131,7 +131,11 @@ pub fn elab_do_catch(
         )
         .into_obj())
     });
-    lean_calls::lean::elab::binders::elab_binder::<Expr>(dm::term(m), binder, k.into_obj())
+    ::lean_obj::retype_result(slean_elab::binders::elab_binder(
+        dm::term(m),
+        binder,
+        k.into_obj(),
+    ))
 }
 
 /// `elabDoTry`: `try` with `catch` handlers and a `finally` block, the effects of the bodies

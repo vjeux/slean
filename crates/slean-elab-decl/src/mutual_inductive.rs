@@ -2820,7 +2820,8 @@ pub fn apply_deriving_handlers(
                     .map(|n| n.into_obj())
                     .map_err(|e| e.into_obj())
             });
-            let class_name: Name = lean_calls::lean::elab::command::lift_core_m(m, k.into_obj())?;
+            let class_name: Name =
+                ::lean_obj::retype(slean_elab::command::lift_core_m(m, k.into_obj())?);
             if !processed
                 .iter()
                 .any(|n| lean_calls::init::prelude::name_beq(n, &class_name))
@@ -3077,8 +3078,9 @@ fn elab_header_params(
                 .map(|(t, n)| Prod::new(t, Nat::from_u64(n as u64)).into_obj())
                 .map_err(|e| e.into_obj())
         });
-    let p: Prod<Expr, Nat> =
-        lean_calls::lean::elab::term::term_elab_m::with_auto_bound_implicit(m, k.into_obj())?;
+    let p: Prod<Expr, Nat> = ::lean_obj::retype(
+        slean_elab::term::term_elab_m::with_auto_bound_implicit(m, k.into_obj())?,
+    );
     let ty = p.fst().clone();
     let pos = lean_calls::init::prelude::syntax_get_tail_pos_q(view.decl_id(), true);
     let params = slean_elab::term::term_elab_m::add_auto_bound_implicits(m, &params, pos)?;

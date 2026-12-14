@@ -487,8 +487,9 @@ pub fn profileit_meta<T: Value>(
     let eio = bind
         .call(m, Vec::new())
         .unwrap_or_else(|_| unreachable!("a partial application"));
-    let r: Result<lean_types::Option<T>, Exception> =
-        lc::util::profile::profileit_io_unsafe(&LString::new(category), opts, eio, decl);
+    let r: Result<lean_types::Option<T>, Exception> = ::lean_obj::retype_result(
+        slean_data::util::profile::profileit_io_unsafe(&LString::new(category), opts, eio, decl),
+    );
     // The action is gone once applied; drop it if it was not.
     PROFILE_ACTIONS_META.with(|s| s.borrow_mut().truncate(depth - 1));
     r.map(|o| o.get().cloned())

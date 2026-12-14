@@ -174,13 +174,13 @@ pub(crate) fn with_local_decl<T>(
 ) -> R<T> {
     let fvar_id = lean_calls::lean::elab::binders::mk_fresh_fvar_id_at_elab_fun_binder_views(m)?;
     let ctx = m.inner().ctx().clone();
-    let lctx = lean_calls::lean::local_context::mk_local_decl(
+    let lctx = slean_data::vocab::local_context::mk_local_decl(
         ctx.lctx().clone(),
         fvar_id.clone(),
         n,
         ty.clone(),
-        bi,
-        kind,
+        lean_types::lean::expr::BinderInfo::from_repr(bi),
+        lean_types::lean::local_context::LocalDeclKind::from_repr(kind),
     );
     let fvar = slean_data::vocab::expr::mk_fvar(fvar_id);
     let ctx = ctx.with_lctx(lctx);

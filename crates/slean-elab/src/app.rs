@@ -557,7 +557,10 @@ pub fn get_f_type(m: &mut ElabAppArgsM<'_>) -> Result<Expr> {
 /// `getFType'`: `fType` with loose bound variables and metavariables instantiated (cached).
 pub fn get_f_type_prime(m: &mut ElabAppArgsM<'_>) -> Result<Expr> {
     let t = get_f_type(m)?;
-    let t = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m.inner_mut(), t)?;
+    let t = ::lean_obj::retype(crate::term::term_elab_m::instantiate_mvars_spec(
+        m.inner_mut(),
+        ::lean_obj::retype(t),
+    )?);
     modify(m, move |s| s.with_f_type(t));
     Ok(st(m, |s| s.f_type().clone()))
 }
@@ -1792,7 +1795,10 @@ pub fn elab_elim_mk_motive(
             Occurrences::all(),
         )?;
         let t = lean_calls::lean::meta::basic::infer_type(m, discr)?;
-        let t = lean_calls::lean::elab::app::instantiate_mvars_at_mk_motive(m, t)?;
+        let t = ::lean_obj::retype(crate::app::instantiate_mvars_meta_spec(
+            m,
+            ::lean_obj::retype(t),
+        )?);
         // transform t (usedLetOnly := true) with the default callbacks
         let discr_type = slean_meta::transform::transform(
             m,
@@ -1802,7 +1808,7 @@ pub fn elab_elim_mk_motive(
             true,
             false,
         )?;
-        let n = lean_calls::lean::elab::app::mk_fresh_binder_name_at_mk_motive(m.inner_mut())?;
+        let n = ::lean_obj::retype(crate::app::mk_fresh_binder_name_core_spec(m.inner_mut())?);
         motive = Expr::lam(n, discr_type, motive_body, BinderInfo::Default);
     }
     Ok(motive)
@@ -1838,8 +1844,14 @@ pub fn elab_elim_revert_args(
             val.clone(),
             Occurrences::all(),
         )?;
-        let t = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), val.clone())?;
-        let t = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, t)?;
+        let t = slean_meta::infer_type::exports::infer_type_imp(
+            m.inner_mut(),
+            ::lean_obj::retype(val.clone()),
+        )?;
+        let t = ::lean_obj::retype(crate::term::term_elab_m::instantiate_mvars_spec(
+            m,
+            ::lean_obj::retype(t),
+        )?);
         let val_type = slean_meta::transform::transform(
             m.inner_mut(),
             &t,
@@ -2017,7 +2029,10 @@ pub fn elab_app_args(
             && result_is_out_param_support
             && !explicit;
     let f_type = slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), f.clone())?;
-    let f_type = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, f_type)?;
+    let f_type = ::lean_obj::retype(crate::term::term_elab_m::instantiate_mvars_spec(
+        m,
+        ::lean_obj::retype(f_type),
+    )?);
     let (nargs, nnamed, f2) = (args.len(), named_args.len(), f.clone());
     slean_core::rt::trace::with_trace_node_before(
         m,
@@ -3082,7 +3097,10 @@ pub fn get_successes(m: &mut TermM<'_>, candidates: &LArray<Obj>) -> Result<LArr
                     PostponeBehavior::Yes,
                     false,
                 )?;
-                let e = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, e)?;
+                let e = ::lean_obj::retype(crate::term::term_elab_m::instantiate_mvars_spec(
+                    m,
+                    ::lean_obj::retype(e),
+                )?);
                 if is_mvar_expr(&e) {
                     if let Some(decl) =
                         crate::term::term_elab_m::get_synthetic_mvar_decl_q(m, &mvar_id_of(&e))?
@@ -3257,7 +3275,7 @@ pub fn add_choice_resolution_info(choice_stx: Syntax, chosen_alt_idx: Nat, r: Ob
                     choice_stx,
                     chosen_alt_idx,
                 )),
-                lean_calls::lean::data::persistent_array::empty::<InfoTree>(),
+                ::lean_obj::retype(slean_data::data::persistent_array::empty()),
             );
             let trees =
                 lean_calls::lean::data::persistent_array::push(info_state.trees().clone(), tree);
@@ -3725,9 +3743,9 @@ pub fn elab_app_aux(
     }
     if successes.is_empty() {
         let f2 = f.clone();
-        return crate::term::term_elab_m::with_ref(m, &f2, move |m| {
-            lean_calls::lean::elab::app::merge_failures::<Expr>(m, candidates.clone())
-        });
+        return ::lean_obj::retype_result(crate::term::term_elab_m::with_ref(m, &f2, move |m| {
+            crate::app::merge_failures(m, candidates.clone())
+        }));
     }
     let r#ref = m.inner().inner().ctx().r#ref().clone();
     let anonymous = <Name as lean_types::init::prelude::NameApi>::anonymous();
@@ -5705,13 +5723,15 @@ pub fn resolve_dotted_ident_fn_go(
     expected_type: Expr,
     previous_exceptions: LArray<Exception>,
 ) -> Result<Obj> {
-    use lean_calls::lean::elab::app as ca;
     use lean_types::lean::core_m::ContextApi as _;
     use lean_types::lean::core_m::StateApi as _;
     use lean_types::lean::expr::ExprView;
     let text =
         |s: &str| slean_data::vocab::message_format::string_to_message_data_port(LString::new(s));
-    let result_type = ca::instantiate_mvars_at_mk_motive(m.inner_mut(), result_type)?;
+    let result_type = ::lean_obj::retype(crate::app::instantiate_mvars_meta_spec(
+        m.inner_mut(),
+        ::lean_obj::retype(result_type),
+    )?);
     let result_type_fn = slean_data::vocab::expr::get_app_fn(&result_type);
     let invalid_dotted_ident = || name_of(&["lean", "invalidDottedIdent"]);
     let body = |m: &mut TermM<'_>| -> Result<Obj> {

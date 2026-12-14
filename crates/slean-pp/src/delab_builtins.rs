@@ -57,7 +57,7 @@ fn delab_panic_t<T: lean_obj::Value>(
         Nat::from_u64(col),
         &LString::new("unreachable code has been reached"),
     );
-    let inst = lean_calls::lean::pretty_printer::delaborator::basic::inst_inhabited_delab_m();
+    let inst = ::lean_obj::retype(crate::delab_consts::inst_inhabited_delab_m());
     let act: Obj = lean_calls::init::prelude::panic_core(&inst, msg);
     let r = lean_obj::closure::Closure::from_obj(act).call(m, Vec::new());
     match r {
@@ -235,7 +235,7 @@ fn none_info() -> SourceInfo {
 
 /// `failure`: the delaborator does not apply.
 fn failure(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
-    lean_calls::lean::pretty_printer::delaborator::basic::failure(m)
+    ::lean_obj::retype_result(crate::delab_basic::entries8::failure(m))
 }
 
 /// `quote n` at `Nat`: a numeric literal.

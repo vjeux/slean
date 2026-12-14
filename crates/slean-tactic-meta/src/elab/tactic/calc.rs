@@ -129,7 +129,13 @@ fn with_tactic_info_context_expr(
         let x = x.borrow_mut().take().expect("run once");
         x(t).map(|e| e.into_obj()).map_err(|e| e.into_obj())
     });
-    lean_calls::lean::elab::tactic::basic::with_tactic_info_context::<Expr>(t, stx, act.into_obj())
+    ::lean_obj::retype_result(
+        slean_tactic::elab::tactic::basic::exports::with_tactic_info_context(
+            t,
+            stx,
+            act.into_obj(),
+        ),
+    )
 }
 
 /// `evalCalc stx`: `calc%tk steps`.

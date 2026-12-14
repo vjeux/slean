@@ -474,7 +474,7 @@ pub fn tactic_to_discharge(t: &mut TacticM<'_>, tactic_code: &Syntax) -> TacticR
                         })();
                                     r.map(|v| v.into_obj()).map_err(|e| e.into_obj())
                                 });
-                                lean_calls::lean::elab::term::term_elab_m::without_modifying_elab_meta_state_with_info(m, body.into_obj())
+                                ::lean_obj::retype_result(slean_elab::term::term_elab_m::without_modifying_elab_meta_state_with_info(m, body.into_obj()))
                             })();
                         // `try ... catch _ => return none` (runtime exceptions propagate).
                         match r {
@@ -908,10 +908,12 @@ fn elab_simp_theorem(
         r.map(|v| v.into_obj()).map_err(|e| e.into_obj())
     });
     let thm_q: lean_types::Option<lean_types::Prod<LArray<Name>, lean_types::lean::expr::Expr>> =
-        lean_calls::lean::elab::term::term_elab_m::without_modifying_elab_meta_state_with_info(
-            m,
-            body.into_obj(),
-        )?;
+        ::lean_obj::retype(
+            slean_elab::term::term_elab_m::without_modifying_elab_meta_state_with_info(
+                m,
+                body.into_obj(),
+            )?,
+        );
     let Some(p) = thm_q.get() else {
         return Ok(ElabSimpArgResult::none());
     };

@@ -460,10 +460,7 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, _parent: &lean_types::Option<Expr
         use lean_types::lean::meta::tactic::simp::types::ResultApi;
         let (e1, h1) = (p.fst().clone(), p.snd().clone());
         let r = crate::simp::preprocess_impl(g, e1)?;
-        let rp = lean_calls::lean::meta::tactic::simp::types::get_proof(
-            crate::handles::meta(g),
-            r.clone(),
-        )?;
+        let rp = slean_simp::types::exports::result_get_proof(crate::handles::meta(g), r.clone())?;
         let h = slean_meta::app_builder::exports::mk_eq_trans(crate::handles::meta(g), h1, rp)?;
         let rexpr = r.expr().clone();
         crate::internalize::internalize_impl(

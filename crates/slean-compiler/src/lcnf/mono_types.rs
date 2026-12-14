@@ -279,19 +279,19 @@ fn mono_type_find_q(
             .field(2)
             .clone(),
     );
-    lean_calls::lean::env_extension::find_q(
+    ::lean_obj::retype(slean_env::env_extension::map_find(
         lean_types::init::prelude::Inhabited::from_obj(
             slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR
                 .get()
                 .as_obj()
                 .clone(),
         ),
-        &ext,
+        ::lean_obj::retype_ref(&ext),
         env,
         decl_name.clone(),
         &async_mode,
-        0,
-    )
+        lean_types::lean::environment::OLeanLevel::from_repr(0),
+    ))
 }
 
 /// `setOtherDeclMonoType declName` (lines 100–102): the mono type persisted unless the
