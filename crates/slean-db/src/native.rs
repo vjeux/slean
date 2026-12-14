@@ -28,18 +28,30 @@ pub struct Store {
     pub roots: HashSet<String>,
 }
 
-fn stores() -> &'static Mutex<HashMap<PathBuf, Option<Arc<Store>>>> {
-    static S: OnceLock<Mutex<HashMap<PathBuf, Option<Arc<Store>>>>> = OnceLock::new();
+type Opened = Arc<OnceLock<Option<Arc<Store>>>>;
+
+fn stores() -> &'static Mutex<HashMap<PathBuf, Opened>> {
+    static S: OnceLock<Mutex<HashMap<PathBuf, Opened>>> = OnceLock::new();
     S.get_or_init(Default::default)
 }
 
 /// The store at `path`, opened once per process, its delta base found among `search`'s stores
-/// (a store that cannot be read is reported once on stderr, and is none).
+/// (a store that cannot be read is reported once on stderr, and is none). Threads asking for
+/// it at once wait for the one that opens it (perf-daemon: lake's native build checks modules on
+/// many threads, each of which opened, and before batch 25 decoded, its own copy of the store:
+/// 172 GB).
 pub fn store_at(path: &Path, search: &dyn Fn() -> Vec<PathBuf>) -> Option<Arc<Store>> {
-    if let Some(s) = stores().lock().unwrap().get(path) {
-        return s.clone();
-    }
-    let opened = if path.is_file() {
+    let slot = stores()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .entry(path.to_path_buf())
+        .or_default()
+        .clone();
+    slot.get_or_init(|| open_store(path, search)).clone()
+}
+
+fn open_store(path: &Path, search: &dyn Fn() -> Vec<PathBuf>) -> Option<Arc<Store>> {
+    if path.is_file() {
         // The search path as it is now (a delta's base is looked for when its columns are first
         // decoded, which may be later).
         let dirs = search();
@@ -64,12 +76,7 @@ pub fn store_at(path: &Path, search: &dyn Fn() -> Vec<PathBuf>) -> Option<Arc<St
         }
     } else {
         None
-    };
-    stores()
-        .lock()
-        .unwrap()
-        .insert(path.to_path_buf(), opened.clone());
-    opened
+    }
 }
 
 /// Where a module is held natively: a directory's store, or its own `.slean`.
@@ -228,8 +235,8 @@ fn write_entry(dir: &Path, files: &[(&'static str, Vec<u8>)]) -> Option<()> {
     Some(())
 }
 
-/// spec 038 DEC-2: the lock under which one process at a time fills the region cache from the
-/// store of content id `store` (`<cache>/.fill-<id>.lock`, taken, waited for if another process
+/// spec 038 DEC-2: the lock under which one process (or thread) at a time fills the region cache
+/// from the store (or the module's own `.slean`) of content id `store` (`<cache>/.fill-<id>.lock`, taken, waited for if another process
 /// holds it): a build's parallel `lean` workers would otherwise each decode the whole store at
 /// once (perf-db: a native `lake build` of Mathlib, 23.6 GB). Released when dropped; none when
 /// the cache cannot be written (then each fills alone, as before).
@@ -292,6 +299,11 @@ pub fn ensure_cached(
             }
         }
         Held::Own(_) => {
+            // One thread or process at a time decodes a module's own `.slean` into the cache.
+            let _lock = fill_lock(&id);
+            if entry(&id).is_some_and(|(_, c)| c) {
+                return Some(Ok(dir.join("m")));
+            }
             let files = match module_files(held, name, search) {
                 Ok(f) => f,
                 Err(e) => return Some(Err(e)),
