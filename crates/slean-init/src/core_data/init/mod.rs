@@ -4,5 +4,6 @@ pub mod control;
 pub mod data;
 //! `Init.*` modules of the frontend lane.
 pub mod meta;
+pub mod meta_types;
 pub mod prelude;
 pub mod syntax;
