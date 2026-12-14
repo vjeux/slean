@@ -677,4 +677,15 @@ System.Uri.UriEscape.rfc3986ReservedChars._closed_8._boxed_const_1 = gen_constan
 System.Uri.UriEscape.rfc3986ReservedChars._closed_9._boxed_const_1 = gen_constants::c_l_system_uri_uriescape_rfc3986reservedchars_closed_9_boxed_const_1
 _private.Std.Sync.Mutex.0.Std.BaseMutexImpl = gen_constants::c_l_private_std_sync_mutex_0_std_basemuteximpl
 _private.Std.Sync.Mutex.0.Std.CondvarImpl = gen_constants::c_l_private_std_sync_mutex_0_std_condvarimpl
+# pending (generated constants, off until their landing gate): Std.Sat.AIG.Cache.empty._auto_1 = gen_constants::c_l_std_sat_aig_cache_empty_auto_1
+Std.Sat.AIG.empty._redArg = gen_constants::d_l_std_sat_aig_empty_redarg
+Std.Sat.AIG.toCNF.State.cast._redArg = gen_constants::d_l_std_sat_aig_tocnf_state_cast_redarg
+_private.Std.Sat.AIG.CNF.0.Std.Sat.AIG.toCNF.Cache.cast._redArg = gen_constants::d_l_private_std_sat_aig_cnf_0_std_sat_aig_tocnf_cache_cast_redarg
+# pending (generated constants, off until their landing gate): Std.Tactic.BVDecide.BVBinOp.instToString = gen_constants::c_l_std_tactic_bvdecide_bvbinop_insttostring
+# pending (generated constants, off until their landing gate): Std.Tactic.BVDecide.BVBinPred.instToString = gen_constants::c_l_std_tactic_bvdecide_bvbinpred_insttostring
+# pending (generated constants, off until their landing gate): Std.Tactic.BVDecide.BVPred.instToString = gen_constants::c_l_std_tactic_bvdecide_bvpred_insttostring
+# pending (generated constants, off until their landing gate): Std.Tactic.BVDecide.BVUnOp.instToString = gen_constants::c_l_std_tactic_bvdecide_bvunop_insttostring
+# pending (generated constants, off until their landing gate): Std.Tactic.BVDecide.instInhabitedBVBit = gen_constants::c_l_std_tactic_bvdecide_instinhabitedbvbit
+# pending (generated constants, off until their landing gate): Std.Tactic.BVDecide.instToStringBVBit = gen_constants::c_l_std_tactic_bvdecide_insttostringbvbit
+Std.Sat.AIG.empty._at_.Std.Tactic.BVDecide.BVLogicalExpr.bitblast.spec_0 = gen_constants::c_l_std_sat_aig_empty_at_00std_tactic_bvdecide_bvlogicalexpr_bitblast_spec_0
 # ---- end of generated constants ----

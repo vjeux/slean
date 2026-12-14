@@ -859,6 +859,7 @@ with_keys
 with_kind
 with_kinds
 with_knowing
+with_known
 with_knows_level
 with_knows_type
 with_l_assignment
