@@ -245,6 +245,8 @@ pub fn name_r(m: &mut DocM<'_>, full: LOption<TSyntax>, scope: Obj, xs: Obj) -> 
                         x.clone(),
                         LOption::none(),
                     )?;
+                    // v4.37: `Linter.checkDeprecatedAt r x`.
+                    ds::lift(m, |t| super::check_deprecated_expander(t, r, &x))?;
                     x
                 }
                 None => {
@@ -253,11 +255,14 @@ pub fn name_r(m: &mut DocM<'_>, full: LOption<TSyntax>, scope: Obj, xs: Obj) -> 
                         m,
                         |m| {
                             ds::lift(m, |t| {
-                                lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info(
+                                let x = lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info(
                                     t.inner_mut().inner_mut(),
                                     id,
                                     LOption::none(),
-                                )
+                                )?;
+                                // v4.37: `Linter.checkDeprecatedAt n x`.
+                                super::check_deprecated_expander(t, &n, &x)?;
+                                Ok(x)
                             })
                             .map(Ok)
                         },

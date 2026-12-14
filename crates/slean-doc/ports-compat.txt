@@ -43,7 +43,6 @@
 <=4.35 Lean.Doc.kw!.getArgs = compat_entries::kw_bang_get_args
 # ---- port-drift 4.36 → 4.37: ports whose Lean source 4.37 changed, held there until re-ported (cargo xtask port-drift --write-compat) ----
 >=4.37 Lean.Doc.DocM.exec = pending
->=4.37 Lean.Doc.name = pending
 >=4.37 Lean.Doc.suggestLean = pending
 >=4.37 Lean.Doc.suggestLeanTermBlock = pending
 # ---- end of port-drift 4.37 ----
@@ -67,3 +66,5 @@
 >=4.37 _private.Lean.Elab.DocString.0.Lean.Doc.commandExpandersForUnsafe = elab::doc_string::command_expanders_for_unsafe
 >=4.37 _private.Lean.Elab.DocString.0.Lean.Doc.DocM.exec.buildContext = elab::doc_string::doc_m_exec_build_context
 >=4.37 Lean.Doc.lean = elab::doc_string::builtin::lean_entry
+# name: v4.37 reports a deprecated constant it names (`Linter.checkDeprecatedAt`), redone in the Rust body the registered `name.getArgs` wrapper calls.
+>=4.37 Lean.Doc.name = elab::doc_string::builtin::name
