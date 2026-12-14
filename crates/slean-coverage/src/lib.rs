@@ -5,7 +5,7 @@
 //! function's entry calls [`__sanitizer_cov_trace_pc_guard`] with its own guard, and the
 //! compiler emits a table of the functions' addresses in guard order. This crate, linked only
 //! into that build (the `coverage` feature of `slean-cli` and `slean-lake`), records which
-//! guards fired; at exit, when `SLEAN_COVERAGE_DIR` is set, it writes `exe <path>` and the reached functions'
+//! guards fired; at exit, when `SLEAN_INTERNAL_COVERAGE_DIR` is set, it writes `exe <path>` and the reached functions'
 //! offsets from the executable's load address to `<dir>/<pid>.cov`, one hexadecimal offset per
 //! line. The oracle maps offsets to symbols with the binary's symbol table, symbols to Lean
 //! modules, and modules to the tests that reach them (`cargo xtask oracle coverage`).
@@ -115,7 +115,7 @@ fn load_base() -> usize {
 }
 
 extern "C" fn dump() {
-    let Some(dir) = std::env::var_os("SLEAN_COVERAGE_DIR") else {
+    let Some(dir) = std::env::var_os("SLEAN_INTERNAL_COVERAGE_DIR") else {
         return;
     };
     let (begin, end) = (

@@ -6,7 +6,7 @@
 //! - A command that cannot handle its input prints `slean: unsupported: <reason>` on stderr
 //!   and exits with code 2 (`export` is reserved for the olean track and declines until it
 //!   exists).
-//! - When `SLEAN_TRACE` names a file, every invocation appends its arguments to it, so that
+//! - When `SLEAN_INTERNAL_TRACE` names a file, every invocation appends its arguments to it, so that
 //!   the oracle can tell a test that ran slean from one that did not.
 //!
 //! `slean check FILE.ndjson [-j THREADS] [--stats] [--only NAME]... [--slowest N]` checks a
@@ -195,7 +195,7 @@ pub fn main(ported: &'static str) {
     if slean_config::log("record").is_some() {
         carry_frames_to_tasks();
     }
-    if let Some(trace) = std::env::var_os("SLEAN_TRACE") {
+    if let Some(trace) = std::env::var_os("SLEAN_INTERNAL_TRACE") {
         if let Ok(mut f) = std::fs::OpenOptions::new()
             .create(true)
             .append(true)
@@ -372,7 +372,7 @@ pub fn main(ported: &'static str) {
             std::process::exit(code)
         }
         None => unsupported(&format!(
-            "this build of slean {version} does not link Lean's frontend; build it with `cargo xtask stdlib` and SLEAN_LINK_ARGS (see crates/slean-frontend/README.md)"
+            "this build of slean {version} does not link Lean's frontend; build it with `cargo xtask stdlib` and SLEAN_INTERNAL_LINK_ARGS (see crates/slean-frontend/README.md)"
         )),
     }
 }

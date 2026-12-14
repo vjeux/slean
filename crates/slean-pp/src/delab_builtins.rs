@@ -3101,7 +3101,7 @@ fn unresolve_name_global_avoiding_locals_q(
                     let name = lean_calls::init::data::to_string::name::to_string(n.clone(), true);
                     assert!(
                         show(&answer) == show(&expected),
-                        "SLEAN_PP_UNRESOLVE_CHECK: {} (fullNames {full_names}): {:?} vs {:?}",
+                        "SLEAN_DEBUG=pp-unresolve-check: {} (fullNames {full_names}): {:?} vs {:?}",
                         name.as_str(),
                         show(&answer),
                         show(&expected),
@@ -3114,11 +3114,11 @@ fn unresolve_name_global_avoiding_locals_q(
     })
 }
 
-/// `SLEAN_PP_UNRESOLVE_CHECK` set: each answer of [`crate::unresolve`] is checked against the one
+/// `SLEAN_DEBUG=pp-unresolve-check`: each answer of [`crate::unresolve`] is checked against the one
 /// `MetaM` computes (a panic on a difference).
 fn unresolve_check() -> bool {
     static CHECK: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *CHECK.get_or_init(|| std::env::var_os("SLEAN_PP_UNRESOLVE_CHECK").is_some())
+    *CHECK.get_or_init(|| slean_config::debug("pp-unresolve-check"))
 }
 
 fn unresolve_name_global_avoiding_locals_q_uncached(

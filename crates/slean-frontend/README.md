@@ -23,7 +23,7 @@ lean +slean File.lean      # or: lake +slean build
 
 Run directly, `target/release/slean` looks for the standard library next to itself. Point it at one with `LEAN_PATH`, for example `LEAN_PATH=~/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean`.
 
-Without `SLEAN_LINK_ARGS` (set by `cargo xtask slean`), `cargo build` produces a `slean` without the frontend, which keeps CI fast.
+Without `SLEAN_INTERNAL_LINK_ARGS` (set by `cargo xtask slean`), `cargo build` produces a `slean` without the frontend, which keeps CI fast.
 
 ## Replacing Lean's C++ with Rust
 

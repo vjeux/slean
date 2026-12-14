@@ -112,7 +112,7 @@ pub fn run(
         }
         if !sl.traces {
             notes.push(format!(
-                "{} is not slean (it does not know --slean-version), so it records no SLEAN_TRACE: every test counts as running it",
+                "{} is not slean (it does not know --slean-version), so it records no SLEAN_INTERNAL_TRACE: every test counts as running it",
                 sl.bin.display()
             ));
         }

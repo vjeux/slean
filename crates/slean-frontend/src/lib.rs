@@ -10,7 +10,7 @@ pub mod cpp;
 
 use std::ffi::{CString, OsString, c_char, c_int};
 
-/// Whether this build links Lean's frontend (`SLEAN_LINK_ARGS` at build time).
+/// Whether this build links Lean's frontend (`SLEAN_INTERNAL_LINK_ARGS` at build time).
 pub const LINKED: bool = cfg!(slean_linked);
 
 #[cfg(slean_linked)]

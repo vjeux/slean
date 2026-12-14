@@ -36,7 +36,7 @@ pub struct Slean {
     /// reference's.
     pub lake: Option<PathBuf>,
     /// Whether the binary is slean (it knows `--slean-version`) and so records its runs in
-    /// `SLEAN_TRACE`. Another binary under test (a patched Lean build) does not: its tests
+    /// `SLEAN_INTERNAL_TRACE`. Another binary under test (a patched Lean build) does not: its tests
     /// count as running it.
     pub traces: bool,
 }
@@ -45,10 +45,12 @@ pub struct Slean {
 pub const DECLINED: i32 = 2;
 
 /// The SLEAN_* variables of the oracle's own environment that configure slean: all of them
-/// but the oracle's own (`SLEAN_ORACLE_DIR`) and the one it sets per process (`SLEAN_TRACE`).
+/// but the oracle's own (`SLEAN_ORACLE_DIR`) and the one it sets per process (`SLEAN_INTERNAL_TRACE`).
 pub fn inherited_slean_vars() -> Vec<(String, String)> {
     let mut v: Vec<(String, String)> = std::env::vars()
-        .filter(|(k, _)| k.starts_with("SLEAN_") && k != "SLEAN_ORACLE_DIR" && k != "SLEAN_TRACE")
+        .filter(|(k, _)| {
+            k.starts_with("SLEAN_") && k != "SLEAN_ORACLE_DIR" && k != "SLEAN_INTERNAL_TRACE"
+        })
         .collect();
     v.sort();
     v

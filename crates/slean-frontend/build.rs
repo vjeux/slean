@@ -3,8 +3,8 @@
 
 fn main() {
     println!("cargo::rustc-check-cfg=cfg(slean_linked)");
-    println!("cargo::rerun-if-env-changed=SLEAN_LINK_ARGS");
-    if std::env::var_os("SLEAN_LINK_ARGS").is_some() {
+    println!("cargo::rerun-if-env-changed=SLEAN_INTERNAL_LINK_ARGS");
+    if std::env::var_os("SLEAN_INTERNAL_LINK_ARGS").is_some() {
         println!("cargo::rustc-cfg=slean_linked");
     }
 }

@@ -2,7 +2,7 @@
 //! tests, chosen by which code the change reaches").
 //!
 //! - `cargo xtask slean --coverage` builds a slean whose compiled Lean code records the functions
-//!   each process enters (crates/slean-coverage writes them to `$SLEAN_COVERAGE_DIR/<pid>.cov`).
+//!   each process enters (crates/slean-coverage writes them to `$SLEAN_INTERNAL_COVERAGE_DIR/<pid>.cov`).
 //! - `cargo xtask oracle coverage --slean <that toolchain>/bin/lean` runs Lean's test suite with
 //!   it, each test's processes writing to the test's own directory, then builds the index: for
 //!   each Lean module, the tests that enter any of its compiled functions.
@@ -51,7 +51,7 @@ pub fn baseline_runs(runs: &Path, lean: &Path, lake: &Path) -> Result<(), String
         let o = Command::new(bin)
             .args(args)
             .current_dir(&scratch)
-            .env("SLEAN_COVERAGE_DIR", &dir)
+            .env("SLEAN_INTERNAL_COVERAGE_DIR", &dir)
             .output()
             .map_err(|e| format!("{}: {e}", bin.display()))?;
         if !o.status.success() {

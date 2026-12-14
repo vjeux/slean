@@ -205,7 +205,7 @@ fn check_slean_toolchain(
 pub fn build_slean() -> Result<PathBuf, String> {
     // spec 040 FR1: a run without --slean tests the toolchain the gate tests (`cargo xtask
     // slean`). A plain `cargo build -p slean-cli` links no Lean library (its build script needs
-    // SLEAN_LINK_ARGS), so it failed on undefined symbols (perf-snapshot, Dec 12).
+    // SLEAN_INTERNAL_LINK_ARGS), so it failed on undefined symbols (perf-snapshot, Dec 12).
     crate::stdlib::build_slean(std::iter::empty())?;
     let lean = repo_root().join("target/slean-toolchain/bin/lean");
     if !lean.exists() {

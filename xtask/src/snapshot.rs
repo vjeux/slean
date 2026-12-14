@@ -625,7 +625,7 @@ fn run_test(
     let mut ss = SnapshotSession::open(
         &slean,
         &rfile,
-        &[("SLEAN_SNAPSHOT_MAX_STUCK".to_string(), "2".to_string())],
+        &[("SLEAN_TUNE".to_string(), "snapshot-max-stuck=2".to_string())],
         None,
     )?;
     let scap = ss
@@ -1041,7 +1041,7 @@ fn run_test(
     let mut s2 = SnapshotSession::open(
         &slean,
         &file,
-        &[("SLEAN_SNAPSHOT_CAPACITY".to_string(), "2".to_string())],
+        &[("SLEAN_TUNE".to_string(), "snapshot-capacity=2".to_string())],
         None,
     )?;
     let h = holes[0];

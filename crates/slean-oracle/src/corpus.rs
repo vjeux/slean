@@ -356,7 +356,7 @@ pub struct Ctx {
     file_hashes: Mutex<HashMap<PathBuf, (u64, i128, H)>>,
     slean_tc: std::sync::OnceLock<Result<PathBuf, String>>,
     /// `cargo xtask oracle coverage`: each item's slean runs write their reached functions under
-    /// `<dir>/<hash of the item id>/` (`SLEAN_COVERAGE_DIR`), and slean results are neither read
+    /// `<dir>/<hash of the item id>/` (`SLEAN_INTERNAL_COVERAGE_DIR`), and slean results are neither read
     /// from nor written to the cache.
     pub coverage: Option<PathBuf>,
     /// A `SLEAN_LOG` area given a file of its own per item on the slean side (`--images` checks
@@ -1369,14 +1369,14 @@ fn script_key(
 
 /// What the reference side gets so that it has as many environment variables as slean's side
 /// (code that reads the whole environment, like `IO.getEnv`'s map, charges heartbeats for
-/// every variable): with `trace`, a throwaway `SLEAN_TRACE` (slean's side gets a real one), and
+/// every variable): with `trace`, a throwaway `SLEAN_INTERNAL_TRACE` (slean's side gets a real one), and
 /// one `SLEAN_PAD_<i>` per extra variable of slean's. The reference ignores them all; its
 /// results are keyed on [`reference_padding_count`].
 pub fn reference_padding(ctx: &Ctx, trace: bool) -> Vec<(String, String)> {
     let mut v = vec![];
     if trace {
         v.push((
-            "SLEAN_TRACE".to_string(),
+            "SLEAN_INTERNAL_TRACE".to_string(),
             ctx.work
                 .join("tmp")
                 .join("trace")
@@ -1509,9 +1509,9 @@ fn run_script_once(
     if side.is_slean {
         std::fs::create_dir_all(trace.parent().unwrap()).map_err(|e| e.to_string())?;
         let _ = std::fs::remove_file(&trace);
-        spec = spec.env("SLEAN_TRACE", &trace);
+        spec = spec.env("SLEAN_INTERNAL_TRACE", &trace);
         if let Some(d) = ctx.coverage_dir_of(&item.id) {
-            spec = spec.env("SLEAN_COVERAGE_DIR", d);
+            spec = spec.env("SLEAN_INTERNAL_COVERAGE_DIR", d);
         }
         if let Some((var, file)) = ctx.item_log_of(&item.id) {
             spec = spec.env(var, file);
@@ -2225,10 +2225,12 @@ fn run_cmd_side_with(
         Ok(match (&ctx.slean, slean_side) {
             (Some(sl), true) => {
                 // The item's own variables take padding slots (`Slean::apply_with`).
-                let mut spec =
-                    sl.apply_with(spec.env("SLEAN_TRACE", &trace), item_slean_env(&item.id));
+                let mut spec = sl.apply_with(
+                    spec.env("SLEAN_INTERNAL_TRACE", &trace),
+                    item_slean_env(&item.id),
+                );
                 if let Some(d) = &coverage {
-                    spec = spec.env("SLEAN_COVERAGE_DIR", d);
+                    spec = spec.env("SLEAN_INTERNAL_COVERAGE_DIR", d);
                 }
                 if let Some((var, file)) = &item_log {
                     spec = spec.env(var, file);

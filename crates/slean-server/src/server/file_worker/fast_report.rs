@@ -6,7 +6,7 @@
 //! the file processed. The full elaboration of the new version still runs, so that requests in
 //! later commands answer from it; its final diagnostics are published when it ends, and a
 //! difference from the fast report turns the fast path off for the worker's life. The decisions
-//! are the daemon's (slean-reuse, FR18). On by default (spec 006 FR9); `SLEAN_SERVER_FAST=0`
+//! are the daemon's (slean-reuse, FR18). On by default (spec 006 FR9); `SLEAN_OFF=server-fast`
 //! turns it off.
 
 use lean_containers::tree_map::TreeMapExt;
@@ -33,7 +33,7 @@ use std::time::{Duration, Instant};
 
 pub(crate) type InteractiveDiagnostic = DiagnosticWith<TaggedText<MsgEmbed>>;
 
-/// Whether the fast path is wanted (`SLEAN_SERVER_FAST` is not `0`).
+/// Whether the fast path is wanted (not `SLEAN_OFF=server-fast`).
 static WANTED: AtomicBool = AtomicBool::new(false);
 
 /// Whether the worker records every command's reads: from its first change on, so that a worker
@@ -58,12 +58,9 @@ static KEPT: Mutex<Option<Kept>> = Mutex::new(None);
 /// not pass for the next version's commands at the same position.
 static STASH: Mutex<Vec<CollectedCommand>> = Mutex::new(Vec::new());
 
-/// Whether the fast path is wanted: unless `SLEAN_SERVER_FAST=0`, read at the worker's start.
+/// Whether the fast path is wanted: unless `SLEAN_OFF=server-fast`, read at the worker's start.
 pub(crate) fn init() {
-    WANTED.store(
-        !std::env::var("SLEAN_SERVER_FAST").is_ok_and(|v| v == "0"),
-        Ordering::Relaxed,
-    );
+    WANTED.store(!slean_config::off("server-fast"), Ordering::Relaxed);
 }
 
 /// Starts recording every command's reads, its tasks' included, at the first change (before the
@@ -83,11 +80,9 @@ pub(crate) fn begin() {
     dlog("recording every command's reads from the first change on");
 }
 
-/// A line on the worker's standard error when `SLEAN_SERVER_FAST_LOG` is set.
+/// A line to the `server-fast` log (`SLEAN_LOG=server-fast[=<file>]`; stderr by default).
 fn dlog(what: &str) {
-    if std::env::var_os("SLEAN_SERVER_FAST_LOG").is_some() {
-        eprintln!("slean server fast: {what}");
-    }
+    slean_config::logln!("server-fast", "slean server fast: {what}");
 }
 
 fn on() -> bool {
@@ -497,8 +492,9 @@ fn moved_diagnostics(
 }
 
 fn log(doc: &EditableDocumentCore, what: &str) {
-    if std::env::var_os("SLEAN_SERVER_FAST_LOG").is_some() {
-        eprintln!(
+    if slean_config::log("server-fast").is_some() {
+        slean_config::logln!(
+            "server-fast",
             "slean server fast: version {}: {what}",
             doc.meta().version()
         );

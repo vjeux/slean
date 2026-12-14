@@ -104,9 +104,9 @@ pub fn main() -> ! {
     // `init!` steps compute some constants with the interpreter (spec 016 FR22); registered before
     // any of Lean's initializers runs.
     slean_leanobj::port::set_constant_evaluator(slean_ir::interp::eval_constant_for_init);
-    // The oracle's convention (as `slean`'s and `lake`'s): with `SLEAN_TRACE` naming a file, every
+    // The oracle's convention (as `slean`'s and `lake`'s): with `SLEAN_INTERNAL_TRACE` naming a file, every
     // invocation appends its arguments to it.
-    if let Some(trace) = std::env::var_os("SLEAN_TRACE")
+    if let Some(trace) = std::env::var_os("SLEAN_INTERNAL_TRACE")
         && let Ok(mut f) = std::fs::OpenOptions::new()
             .create(true)
             .append(true)

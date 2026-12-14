@@ -4,7 +4,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-/// Snapshots kept per file worker when `SLEAN_SNAPSHOT_CAPACITY` is unset.
+/// Snapshots kept per file worker when `SLEAN_TUNE=snapshot-capacity` is unset.
 pub const DEFAULT_CAPACITY: usize = 1024;
 
 /// A bounded map from opaque ids to values. Every lookup counts as a use; inserting into a full
@@ -115,7 +115,7 @@ impl<T: Clone> SnapshotStore<T> {
     }
 }
 
-/// The capacity `SLEAN_SNAPSHOT_CAPACITY` asks for, else [`DEFAULT_CAPACITY`].
+/// The capacity `SLEAN_TUNE=snapshot-capacity` asks for, else [`DEFAULT_CAPACITY`].
 pub fn capacity_from_env(var: Option<&str>) -> usize {
     var.and_then(|v| v.trim().parse::<usize>().ok())
         .filter(|&n| n > 0)
@@ -184,7 +184,7 @@ mod tests {
         assert_eq!(s.get(&last), Some(9_999));
     }
 
-    /// spec 032 FR5: the capacity comes from `SLEAN_SNAPSHOT_CAPACITY` when it is a positive
+    /// spec 032 FR5: the capacity comes from `SLEAN_TUNE=snapshot-capacity` when it is a positive
     /// number.
     #[test]
     fn snapshot_store_capacity_from_env() {

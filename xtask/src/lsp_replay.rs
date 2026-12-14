@@ -481,7 +481,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         // The server's own account of its fast reports (spec 030 FR24).
         let log = scratch.join(format!("server-{}.log", versions.len()));
         let mut session_env = env.clone();
-        session_env.push(("SLEAN_SERVER_FAST_LOG".to_string(), "1".to_string()));
+        session_env.push(("SLEAN_LOG".to_string(), "server-fast".to_string()));
         let mut lsp = Lsp::start(&bin, &server_args, &scratch, &session_env, Some(&log))?;
         lsp.initialize(&scratch, timeout)?;
         let mut session_versions = Vec::new();

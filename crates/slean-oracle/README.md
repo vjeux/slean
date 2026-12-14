@@ -164,5 +164,5 @@ checks each port on its own and counts what is ported:
 Documented in [`src/slean.rs`](src/slean.rs):
 - a command that cannot handle its input prints `slean: unsupported: <reason>` on stderr and
   exits with code 2; the oracle reports it as declined, grouped by reason;
-- when `SLEAN_TRACE` names a file, every invocation appends its arguments to it, so that a test
+- when `SLEAN_INTERNAL_TRACE` names a file, every invocation appends its arguments to it, so that a test
   that never ran slean (because Lake or a script ran another tool) is not counted as a pass.

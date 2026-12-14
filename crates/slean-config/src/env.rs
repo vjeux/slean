@@ -117,6 +117,18 @@ pub const INTERNAL_VARS: &[Entry] = &[
         "SLEAN_INTERNAL_NATIVE_IMPORTS",
         "A file of the modules slean-build compiled natively, which a child `lean` must not interpret.",
     ),
+    e(
+        "SLEAN_INTERNAL_TRACE",
+        "A file every slean invocation appends its arguments to: the oracle's record of what ran.",
+    ),
+    e(
+        "SLEAN_INTERNAL_COVERAGE_DIR",
+        "Where a coverage build writes the functions it reached, at exit (the oracle's coverage).",
+    ),
+    e(
+        "SLEAN_INTERNAL_LINK_ARGS",
+        "The link line `cargo xtask stdlib` gives the build scripts of slean's binaries.",
+    ),
 ];
 
 /// spec 007 FR4: the areas of `SLEAN_LOG`.
@@ -193,6 +205,10 @@ pub const LOG_AREAS: &[Entry] = &[
         "cdn",
         "What the CDN installed, or why not: into the file only (never stdout or stderr; spec 037 FR5).",
     ),
+    e(
+        "server-fast",
+        "The language server's fast reports: each version's decision and why (spec 030 FR24).",
+    ),
 ];
 
 /// spec 007 FR5: the features of `SLEAN_OFF`.
@@ -224,6 +240,14 @@ pub const OFF_FEATURES: &[Entry] = &[
     e(
         "native-slean",
         "Builds keep modules as `.slean` files; `.olean` files instead (spec 038 FR2).",
+    ),
+    e(
+        "server-fast",
+        "The language server's fast reports of edits inside one command (spec 006 FR9).",
+    ),
+    e(
+        "repl-header-cache",
+        "The REPL's cache of imported headers: every request imports again.",
     ),
 ];
 
@@ -325,6 +349,14 @@ pub const TUNE_KEYS: &[Entry] = &[
         "record-trace-ext",
         "An extension name: where each recorded whole read of it comes from (with `record-names`).",
     ),
+    e(
+        "snapshot-capacity",
+        "Proof-state snapshots a file worker keeps (spec 032 FR5).",
+    ),
+    e(
+        "snapshot-max-stuck",
+        "Stuck snapshot candidates before a worker refuses branch requests (default: half the threads).",
+    ),
 ];
 
 /// spec 007 FR6: the flags of `SLEAN_DEBUG`.
@@ -370,6 +402,10 @@ pub const DEBUG_FLAGS: &[Entry] = &[
         "record-frameless",
         "Prints the extension writes made outside command frames.",
     ),
+    e(
+        "pp-unresolve-check",
+        "Checks each name unresolve answer against the one MetaM computes (a panic on a difference).",
+    ),
 ];
 
 /// spec 007 FR8: the variables read before the consolidation, not yet moved under the lists
@@ -377,7 +413,6 @@ pub const DEBUG_FLAGS: &[Entry] = &[
 /// none is ever added.
 pub const LEGACY_VARS: &[&str] = &[
     "SLEAN_COMPACT_DEBUG",
-    "SLEAN_COVERAGE_DIR",
     "SLEAN_DB",
     "SLEAN_DB_BASE",
     "SLEAN_DB_CACHE",
@@ -396,13 +431,11 @@ pub const LEGACY_VARS: &[&str] = &[
     "SLEAN_HYDRATED_CACHE",
     "SLEAN_IMPORT_RESCAN_CHECK",
     "SLEAN_LAZY_IMPORT",
-    "SLEAN_LINK_ARGS",
     "SLEAN_NATIVE_SLEAN",
     "SLEAN_OLEAN_VALIDATED",
     "SLEAN_PARALLEL_IMPORT",
     "SLEAN_PAR_KERNEL",
     "SLEAN_PAR_KERNEL_LOG",
-    "SLEAN_PP_UNRESOLVE_CHECK",
     "SLEAN_PROOF_CACHE_LOG",
     "SLEAN_PROOF_CACHE_MAX_GB",
     "SLEAN_PROOF_CACHE_MIN_MS",
@@ -412,13 +445,7 @@ pub const LEGACY_VARS: &[&str] = &[
     "SLEAN_REGION_CACHE_DAYS",
     "SLEAN_REGION_CACHE_MAX_GB",
     "SLEAN_REGION_STATS",
-    "SLEAN_REPL_HEADER_CACHE",
-    "SLEAN_SERVER_FAST",
-    "SLEAN_SERVER_FAST_LOG",
-    "SLEAN_SNAPSHOT_CAPACITY",
-    "SLEAN_SNAPSHOT_MAX_STUCK",
     "SLEAN_SPEC_FREEZE",
-    "SLEAN_TRACE",
 ];
 
 /// Whether `name` is a variable slean may read: a user's, an internal one, or not yet migrated.

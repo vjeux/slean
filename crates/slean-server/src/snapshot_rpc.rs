@@ -43,7 +43,7 @@ pub use protocol::is_snapshot_method;
 /// This worker's snapshots.
 static STORE: LazyLock<Mutex<SnapshotStore<Arc<ProofState>>>> = LazyLock::new(|| {
     let capacity =
-        store::capacity_from_env(std::env::var("SLEAN_SNAPSHOT_CAPACITY").ok().as_deref());
+        store::capacity_from_env(slean_config::tune::<String>("snapshot-capacity").as_deref());
     Mutex::new(SnapshotStore::new(capacity, id_prefix()))
 });
 
@@ -298,11 +298,9 @@ const STOP_GRACE: Duration = Duration::from_millis(1000);
 static STUCK: AtomicUsize = AtomicUsize::new(0);
 
 /// How many stuck candidates the worker tolerates before it is degraded and refuses branch
-/// requests: half the machine's threads (`SLEAN_SNAPSHOT_MAX_STUCK` overrides it).
+/// requests: half the machine's threads (`SLEAN_TUNE=snapshot-max-stuck` overrides it).
 fn max_stuck() -> usize {
-    std::env::var("SLEAN_SNAPSHOT_MAX_STUCK")
-        .ok()
-        .and_then(|v| v.parse::<usize>().ok())
+    slean_config::tune::<usize>("snapshot-max-stuck")
         .unwrap_or_else(|| available_threads() / 2)
         .max(1)
 }

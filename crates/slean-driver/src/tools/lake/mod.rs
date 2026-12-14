@@ -100,9 +100,9 @@ pub fn main() -> ! {
             }
         }
     }
-    // The oracle's convention (as `slean`'s): with `SLEAN_TRACE` naming a file, every invocation
+    // The oracle's convention (as `slean`'s): with `SLEAN_INTERNAL_TRACE` naming a file, every invocation
     // appends its arguments to it, so a test that ran slean's lake counts as exercising slean.
-    if let Some(trace) = std::env::var_os("SLEAN_TRACE")
+    if let Some(trace) = std::env::var_os("SLEAN_INTERNAL_TRACE")
         && let Ok(mut f) = std::fs::OpenOptions::new()
             .create(true)
             .append(true)

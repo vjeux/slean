@@ -62,7 +62,7 @@ fn serve_uses_slean_setup_file() {
     let mut child = Command::new(slean)
         .arg("serve")
         .current_dir(&root)
-        .env("SLEAN_TRACE", &trace)
+        .env("SLEAN_INTERNAL_TRACE", &trace)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())

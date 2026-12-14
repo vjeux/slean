@@ -155,7 +155,7 @@ impl NoImplLink {
                 "-C",
                 "save-temps",
             ])
-            .env("SLEAN_LINK_ARGS", &link_args)
+            .env("SLEAN_INTERNAL_LINK_ARGS", &link_args)
             .output()
             .map_err(|e| format!("cargo rustc: {e}"))?;
         let printed = String::from_utf8_lossy(&o.stdout).to_string();
