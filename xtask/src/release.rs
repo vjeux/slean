@@ -1302,20 +1302,28 @@ const SMOKE_LAKEFILE_LEAN: &str =
     "import Lake\nopen Lake DSL\n\npackage smokelean\n\n@[default_target]\nlean_lib SmokeLean\n";
 
 /// A smoke step: its label, program, arguments, directory and expected output.
-type SmokeStep<'a> = (&'a str, PathBuf, Vec<&'a str>, &'a Path, Vec<String>);
+type SmokeStep<'a> = (
+    &'a str,
+    PathBuf,
+    Vec<&'a str>,
+    &'a Path,
+    Vec<String>,
+    Vec<(&'a str, &'a str)>,
+);
 
 /// The smoke checks (FR5), in `work`, with a clean environment: `PATH` the toolchain's `bin`
 /// and the system's, `HOME` and `TMPDIR` in `work`.
 fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
     let lean = manifest_lean_version(tc);
-    let (home, tmp, elab, proj, projl) = (
+    let (home, tmp, elab, proj, projl, projo) = (
         work.join("home"),
         work.join("tmp"),
         work.join("elab"),
         work.join("proj"),
         work.join("projl"),
+        work.join("projo"),
     );
-    for d in [&home, &tmp, &elab, &proj, &projl] {
+    for d in [&home, &tmp, &elab, &proj, &projl, &projo] {
         std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
     }
     let w =
@@ -1323,6 +1331,12 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
     w(elab.join("Smoke.lean"), SMOKE_LEAN)?;
     w(proj.join("lakefile.toml"), SMOKE_LAKEFILE)?;
     w(proj.join("Smoke.lean"), "def Smoke.answer : Nat := 6 * 7\n")?;
+    // spec 038 FR1: the `.olean` opt-out, `SLEAN_OLEAN=1` (`lake build --olean`), in a project of its own.
+    w(projo.join("lakefile.toml"), SMOKE_LAKEFILE)?;
+    w(
+        projo.join("Smoke.lean"),
+        "def Smoke.answer : Nat := 6 * 7\n",
+    )?;
     // A `lakefile.lean` workspace, which lake elaborates with Lean (Mathlib's kind): through the
     // multi-call binary's `lake` link, that elaboration once ran as `lean` (2c851aac6).
     w(projl.join("lakefile.lean"), SMOKE_LAKEFILE_LEAN)?;
@@ -1344,6 +1358,7 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
             vec!["--version"],
             work,
             vec![format!("version {lean},")],
+            vec![],
         ),
         (
             "lean Smoke.lean",
@@ -1351,6 +1366,7 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
             vec!["Smoke.lean"],
             &elab,
             vec!["slean smoke: true".into(), "slean smoke 45".into()],
+            vec![],
         ),
         (
             "lake --version",
@@ -1358,13 +1374,22 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
             vec!["--version"],
             work,
             vec![format!("(Lean version {lean})")],
+            vec![],
         ),
-        ("lake build", bin.join("lake"), vec!["build"], &proj, vec![]),
+        (
+            "lake build",
+            bin.join("lake"),
+            vec!["build"],
+            &proj,
+            vec![],
+            vec![],
+        ),
         (
             "lake build (lakefile.lean)",
             bin.join("lake"),
             vec!["build"],
             &projl,
+            vec![],
             vec![],
         ),
         (
@@ -1373,12 +1398,14 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
             vec![],
             &proj,
             vec!["slean smoke exe 42".into()],
+            vec![],
         ),
         (
             "leanchecker Init.Data.Nat.Basic",
             bin.join("leanchecker"),
             vec!["Init.Data.Nat.Basic"],
             work,
+            vec![],
             vec![],
         ),
         (
@@ -1387,10 +1414,30 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
             vec!["--version"],
             work,
             vec!["clang version".into()],
+            vec![],
+        ),
+        // spec 038 FR1: the `.olean` opt-out on a toolchain whose core is a store: `lean` still reads
+        // the core from it, and `lake build` writes `.olean` files (a store-only core once broke
+        // `SLEAN_OLEAN=1` altogether, Dec 14).
+        (
+            "SLEAN_OLEAN=1 lean Smoke.lean",
+            bin.join("lean"),
+            vec!["Smoke.lean"],
+            &elab,
+            vec!["slean smoke: true".into(), "slean smoke 45".into()],
+            vec![("SLEAN_OLEAN", "1")],
+        ),
+        (
+            "SLEAN_OLEAN=1 lake build",
+            bin.join("lake"),
+            vec!["build"],
+            &projo,
+            vec![],
+            vec![("SLEAN_OLEAN", "1")],
         ),
     ];
     let mut out = Vec::new();
-    for (label, program, args, cwd, expect) in steps {
+    for (label, program, args, cwd, expect, env) in steps {
         let t0 = Instant::now();
         let mut child = Command::new(&program)
             .args(&args)
@@ -1399,6 +1446,7 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
             .env("PATH", &path)
             .env("HOME", &home)
             .env("TMPDIR", &tmp)
+            .envs(env)
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
@@ -1434,6 +1482,14 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
         }
         out.push(format!("ok: {label} ({:.1} s)", t0.elapsed().as_secs_f64()));
     }
+    let olean = projo.join(".lake/build/lib/lean/Smoke.olean");
+    if !olean.is_file() {
+        return Err(format!(
+            "`SLEAN_OLEAN=1 lake build` wrote no {} (spec 038 FR1)",
+            olean.display()
+        ));
+    }
+    out.push("ok: `SLEAN_OLEAN=1 lake build` wrote .olean files".into());
     Ok(out)
 }
 
