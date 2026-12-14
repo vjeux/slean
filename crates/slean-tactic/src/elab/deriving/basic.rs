@@ -200,12 +200,30 @@ fn expose_attr_instance() -> TSyntax {
 /// `applyDerivingHandlers className typeNames setExpose`: the class's handlers in order until one
 /// applies, in a scope with `expose` added to its attributes when `setExpose`,
 /// `warn.exposeOnPrivate` off, and private instances when any type is private.
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        fn apply_deriving_handlers_v437(
+            m: &mut lean_types::monad::CommandM<'_>,
+            class_name: Name,
+            type_names: LArray<Name>,
+            set_expose: bool,
+        ) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
+            "l_Lean_Elab_applyDerivingHandlers"(class_name, type_names, set_expose, m..2);
+    }
+}
+
 pub fn apply_deriving_handlers(
     m: &mut lean_types::monad::CommandM<'_>,
     class_name: &Name,
     type_names: &LArray<Name>,
     set_expose: bool,
 ) -> Result<(), lean_types::lean::exception::Exception> {
+    // spec 036 FR4: v4.37 wraps `applyDerivingHandlers` in `Command.withoutCheckDeprecated` (held
+    // there): Rust callers (`DerivingClassView.applyHandlers`) reach its compiled original.
+    slean_version::if_ge_4_37! {
+        return apply_deriving_handlers_v437(m, class_name.clone(), type_names.clone(), set_expose)
+            .map(drop);
+    }
     use lean_obj::Value as _;
     use lean_types::lean::elab::command::scope::ScopeApi as _;
     use lean_types::lean::message::MessageData;
@@ -310,11 +328,27 @@ pub fn apply_deriving_handlers(
 
 /// `view.applyHandlers declNames`: in a meta scope when every declaration is marked meta, at the
 /// view's reference, the handlers of the class the view names (`setExpose` from the view).
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        fn apply_handlers_v437(
+            m: &mut lean_types::monad::CommandM<'_>,
+            view: DerivingClassView,
+            decl_names: LArray<Name>,
+        ) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
+            "l_Lean_Elab_DerivingClassView_applyHandlers"(view, decl_names, m..2);
+    }
+}
+
 pub fn apply_handlers(
     m: &mut lean_types::monad::CommandM<'_>,
     view: &DerivingClassView,
     decl_names: &LArray<Name>,
 ) -> Result<(), lean_types::lean::exception::Exception> {
+    // spec 036 FR4: v4.37 reports deprecated deriving classes in `DerivingClassView.applyHandlers`
+    // (held there): Rust callers (`slean-elab-decl`) reach its compiled original.
+    slean_version::if_ge_4_37! {
+        return apply_handlers_v437(m, view.clone(), decl_names.clone()).map(drop);
+    }
     use lean_obj::Value as _;
     use lean_types::lean::elab::command::{StateApi as _, scope::ScopeApi as _};
     let env = m.with_state(|s| s.env().clone());

@@ -5,7 +5,7 @@
 <=4.35 Lake.Module.getMTime = compat_entries::get_m_time
 <=4.35 _private.Lake.Build.Module.0.Lake.Module.cacheOutputArtifacts = compat_entries::module_cache_output_artifacts
 <=4.35 _private.Lake.Build.Module.0.Lake.Module.computeArtifacts = compat_entries::module_compute_artifacts
-<=4.35 Lake.setupFile = compat_entries::setup_file
+<=4.34 Lake.setupFile = compat_entries::setup_file
 
 >=4.37 Lake.nameToSharedLib = pending
 >=4.37 Lake.nameToStaticLib = pending
