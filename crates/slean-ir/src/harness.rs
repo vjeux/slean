@@ -184,7 +184,7 @@ pub struct Tools {
     /// Compile each test's module ahead of time (`slean-ir aot --file`) and run it from the
     /// library (`slean-ir run --dynlib`).
     pub aot: bool,
-    /// Extra environment of `slean-ir run` (e.g. `SLEAN_JIT_THRESHOLD=1` to compile every
+    /// Extra environment of `slean-ir run` (e.g. `SLEAN_TUNE=jit-threshold=1` to compile every
     /// function just in time at its first run).
     pub run_env: Vec<(String, String)>,
     pub tmp: PathBuf,

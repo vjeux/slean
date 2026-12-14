@@ -190,7 +190,8 @@ fn publish_entry(code: &Arc<crate::code::Code>, addr: usize) {
 /// [`Code::jit`](crate::code::Code::jit). A callee the interpreter never ran is not compiled with
 /// them: compiled code calls it through its entry slot, in the interpreter until it is compiled
 /// in turn (spec 015 FR10). The code is never compiled twice, even on failure.
-/// `SLEAN_JIT_VERBOSE=1` reports each batch on stderr, `SLEAN_JIT_LOG=<file>` appends it to a file.
+/// `SLEAN_LOG=jit` reports each batch on stderr, `SLEAN_LOG=jit=<file>` appends it to a file (spec
+/// 007 FR4).
 pub fn compile_hot(
     env: Arc<dyn JitEnv>,
     code: &crate::code::Code,
@@ -217,21 +218,11 @@ pub fn compile_hot(
     let _ = code.jit.set(None);
 }
 
-/// Reports a compilation on stderr (`SLEAN_JIT_VERBOSE=1`) and in the file `SLEAN_JIT_LOG` names,
-/// a log outside the program's output, to check that compilation happened.
+/// Reports a compilation where `SLEAN_LOG=jit` says (stderr, or a file: spec 007 FR4), a log
+/// outside the program's output, to check that compilation happened.
 fn jit_log(line: &str) {
-    if std::env::var_os("SLEAN_JIT_VERBOSE").is_some_and(|v| v == "1") {
-        eprintln!("{line}");
-    }
-    if let Some(path) = std::env::var_os("SLEAN_JIT_LOG") {
-        use std::io::Write;
-        if let Ok(mut f) = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(path)
-        {
-            let _ = writeln!(f, "{line}");
-        }
+    if let Some(t) = slean_config::log("jit") {
+        t.write(&format!("{line}\n"));
     }
 }
 
@@ -696,10 +687,10 @@ pub struct Jit {
 unsafe impl Send for Jit {}
 
 /// Whether Cranelift's IR verifier checks each function compiled: in debug builds (so `cargo
-/// test` checks every function the tests compile) and with `SLEAN_CRANELIFT_VERIFY=1`. It checks
+/// test` checks every function the tests compile) and with `SLEAN_DEBUG=cranelift-verify`. It checks
 /// the code without changing it, so object files do not depend on it.
 fn verify_ir() -> bool {
-    cfg!(debug_assertions) || std::env::var_os("SLEAN_CRANELIFT_VERIFY").is_some_and(|v| v == "1")
+    cfg!(debug_assertions) || slean_config::debug("cranelift-verify")
 }
 
 /// The Cranelift settings of [`host_isa`] (spec 015 FR11): frame pointers and unwind information
@@ -756,15 +747,11 @@ fn jit_isa(quick: bool) -> Result<cranelift_codegen::isa::OwnedTargetIsa, String
 
 /// spec 015 FR12: the runs (calls and loop iterations) of a function compiled with the quick
 /// register allocator ([`jit_isa`]) before its batch is compiled again with the thorough one
-/// (`SLEAN_JIT_TIER2`, default 16384; 0 compiles thoroughly from the start, in one tier).
+/// (`SLEAN_TUNE=jit-tier2=<runs>`, default 16384; 0 compiles thoroughly from the start, in one
+/// tier).
 pub(crate) fn tier2_runs() -> u32 {
     static T: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
-    *T.get_or_init(|| {
-        std::env::var("SLEAN_JIT_TIER2")
-            .ok()
-            .and_then(|s| s.parse().ok())
-            .unwrap_or(16384)
-    })
+    *T.get_or_init(|| slean_config::tune::<u32>("jit-tier2").unwrap_or(16384))
 }
 
 /// The amount of a reference count increment: a constant at an IR `inc`, a parameter in the
@@ -879,18 +866,11 @@ fn rc_helpers() -> Option<&'static RcHelpers> {
 /// Whether a JIT batch of `size` IR instructions counts references inline (spec 015 FR11):
 /// inline code runs a few percent faster than calls of the shared helpers, but Cranelift then
 /// compiles several times the instructions, which only pays for small batches, the hot loops
-/// and recursions of `#eval` programs among them. `SLEAN_JIT_RC=inline` or `helpers` decides
-/// for every batch; `SLEAN_JIT_RC_INLINE_MAX` moves the size bound (default 64).
+/// and recursions of `#eval` programs among them. `SLEAN_TUNE=jit-rc-inline-max=<n>` moves the size
+/// bound (default 64; 0 counts through the helpers in every batch).
 fn rc_inline_for(size: usize) -> bool {
     static M: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
-    size <= *M.get_or_init(|| match std::env::var("SLEAN_JIT_RC").as_deref() {
-        Ok("inline") => usize::MAX,
-        Ok("helpers") => 0,
-        _ => std::env::var("SLEAN_JIT_RC_INLINE_MAX")
-            .ok()
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(64),
-    })
+    size <= *M.get_or_init(|| slean_config::tune::<usize>("jit-rc-inline-max").unwrap_or(64))
 }
 
 fn build_rc_helpers() -> Result<RcHelpers, String> {
@@ -909,7 +889,7 @@ fn build_rc_helpers() -> Result<RcHelpers, String> {
         .map_err(|e| e.to_string())?;
     // `lean_dec_ref_cold` from a function of its own, which the decrement helper calls for a
     // last or thread-shared reference: measured faster than the helper calling it directly
-    // (core/interpreter with SLEAN_JIT_RC=helpers: 13.6 G instructions instead of 15.4 G).
+    // (core/interpreter counting through the helpers: 13.6 G instructions instead of 15.4 G).
     let slow_sig = rc_signature(&module, false);
     let slow = module
         .declare_function("slean_jit_rc_dec_slow", Linkage::Local, &slow_sig)
@@ -2681,7 +2661,7 @@ mod settings_tests {
     use super::*;
 
     /// spec 015 FR11: the IR verifier runs only when asked (debug builds, or
-    /// `SLEAN_CRANELIFT_VERIFY=1`); just-in-time code is unoptimized, object code optimized for
+    /// `SLEAN_DEBUG=cranelift-verify`); just-in-time code is unoptimized, object code optimized for
     /// speed; both keep frame pointers and unwind information.
     #[test]
     fn verifier_only_when_asked_and_jit_code_unoptimized() {

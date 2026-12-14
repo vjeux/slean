@@ -111,21 +111,22 @@ fn trace_reads(trace: &Value, ir_hash: &str, compiler: &str) -> Option<Vec<(Name
         .collect()
 }
 
-/// Whether AOT libraries are built and loaded: unless `SLEAN_AOT=0` (spec 015 FR4, DEC-1).
+/// Whether AOT libraries are built and loaded: unless `SLEAN_OFF=aot` (spec 015 FR4, DEC-1; spec
+/// 007 FR5).
 pub fn aot_enabled() -> bool {
-    enabled_by(std::env::var_os("SLEAN_AOT").as_deref())
+    !slean_config::off("aot")
 }
 
-/// [`aot_enabled`] for a value of `SLEAN_AOT`.
+/// [`aot_enabled`] for a value of `SLEAN_OFF`.
 fn enabled_by(v: Option<&std::ffi::OsStr>) -> bool {
-    v.is_none_or(|v| v != "0")
+    !slean_config::env::off_in(v, "aot")
 }
 
-/// At startup, unless `SLEAN_AOT=0`: notes the package library directories of `LEAN_PATH` that
+/// At startup, unless `SLEAN_OFF=aot`: notes the package library directories of `LEAN_PATH` that
 /// have an ahead-of-time library ([`aot::register`]: one `stat` each). A library is loaded only
 /// once modules of it are imported and all of those are current ([`note_import`],
 /// [`aot::ensure_loaded`]), so every result is the interpreter's (spec 015 FR1);
-/// `SLEAN_AOT_VERBOSE=1` says what was decided.
+/// `SLEAN_LOG=aot` says what was decided.
 pub fn load_from_env() {
     if !aot_enabled() {
         return;
@@ -727,14 +728,15 @@ mod tests {
         assert_eq!(trace_reads(&json!({"ir": "h1"}), "h1", "c1"), None);
     }
 
-    /// spec 015 FR4: AOT libraries are built and loaded by default, and not with `SLEAN_AOT=0`.
+    /// spec 015 FR4: AOT libraries are built and loaded by default, and not with `SLEAN_OFF=aot`.
     #[test]
-    fn aot_is_on_unless_slean_aot_is_zero() {
+    fn aot_is_on_unless_slean_off_names_it() {
         use std::ffi::OsStr;
         assert!(enabled_by(None));
-        assert!(enabled_by(Some(OsStr::new("1"))));
+        assert!(enabled_by(Some(OsStr::new("jit"))));
         assert!(enabled_by(Some(OsStr::new(""))));
-        assert!(!enabled_by(Some(OsStr::new("0"))));
+        assert!(!enabled_by(Some(OsStr::new("aot"))));
+        assert!(!enabled_by(Some(OsStr::new("jit, aot"))));
     }
 
     /// spec 015 FR7: a newer build's generation supersedes an older background update, and

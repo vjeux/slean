@@ -130,8 +130,8 @@ core programs, the runtime track's `#hb` probe, and test files for ported code i
   four minutes on 40 cores; the full `lean-tests` stays the landing bar.
 - `--variant KEY=VALUE` (repeatable) with `--variant-base KEY=VALUE`: runs the corpus with the
   base environment and with the variant (both fresh), compares each with the reference, and
-  fails on the variant's regressions against the base; `--variant-log SLEAN_JIT_LOG` /
-  `SLEAN_AOT_LOG` gives the variant a fresh log and fails when it logged no success, so a native
+  fails on the variant's regressions against the base; `--variant-log jit` /
+  `aot` (a `SLEAN_LOG` area) gives the variant a fresh log and fails when it logged no success, so a native
   path that silently stayed off cannot pass.
 - `--images`: import images off, saved to a fresh directory, then loaded from it
   (each item's slean processes log to a `SLEAN_IMAGE_LOG` of their own: an item that saved an

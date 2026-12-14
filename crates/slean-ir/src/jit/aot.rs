@@ -1565,7 +1565,7 @@ pub unsafe extern "C-unwind" fn slean_aot_resolve(name: *const std::ffi::c_char)
 }
 
 /// The slean-ir version that produced an object (a hash of its sources, build.rs), for traces.
-pub const VERSION: &str = env!("SLEAN_IR_COMMIT");
+pub const VERSION: &str = env!("SLEAN_INTERNAL_IR_COMMIT");
 
 /// The running executable's Mach-O `LC_UUID` (macOS's build-id: the same for copies of one
 /// build), as hex, read from its file (`object`: no unsafe).
@@ -1911,10 +1911,6 @@ static REGISTERED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool
 /// Some library with an imported member is undecided.
 static PENDING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-fn verbose() -> bool {
-    std::env::var_os("SLEAN_AOT_VERBOSE").is_some_and(|v| v == "1")
-}
-
 /// At startup: notes the Lean library directories of `search_path` that have an ahead-of-time
 /// library (one `stat` each). Nothing is read or loaded unless modules from them are imported.
 pub fn register(search_path: &[PathBuf]) {
@@ -2083,12 +2079,12 @@ pub fn note_import(olean: &Path) {
         // the library cannot be unloaded.
         Some(true) => {
             if let Err(why) = fresh
-                && verbose()
+                && let Some(t) = slean_config::log("aot")
             {
-                eprintln!(
-                    "slean: warning: {} was loaded before an import found that {why}",
+                t.write(&format!(
+                    "slean: warning: {} was loaded before an import found that {why}\n",
                     entry.lib.display()
-                );
+                ));
             }
         }
         Some(false) => {}
@@ -2111,8 +2107,8 @@ fn load_library(lib: &Path) -> Result<(), String> {
 /// At the first use of native code (a module initializer, or the interpreter looking up a native
 /// symbol) after members were imported: loads each such library if every imported member is
 /// current, this slean built it and its seal holds under this user's key (spec 003 FR14).
-/// `SLEAN_AOT_VERBOSE=1` says what was decided on stderr, `SLEAN_AOT_LOG=<file>` appends it to a
-/// file.
+/// `SLEAN_LOG=aot` says what was decided on stderr, `SLEAN_LOG=aot=<file>` appends it to a file
+/// (spec 007 FR4).
 pub fn ensure_loaded() -> Vec<Result<PathBuf, String>> {
     if !PENDING.load(std::sync::atomic::Ordering::Acquire) {
         return Vec::new();
@@ -2148,19 +2144,9 @@ pub fn ensure_loaded() -> Vec<Result<PathBuf, String>> {
             Ok(()) => format!("slean: loaded {}", l.lib.display()),
             Err(e) => format!("slean: {e}"),
         };
-        if verbose() {
-            eprintln!("{line}");
-        }
         // A log outside the program's output, to check that the library was used.
-        if let Some(path) = std::env::var_os("SLEAN_AOT_LOG") {
-            use std::io::Write;
-            if let Ok(mut f) = std::fs::OpenOptions::new()
-                .create(true)
-                .append(true)
-                .open(path)
-            {
-                let _ = writeln!(f, "{line}");
-            }
+        if let Some(t) = slean_config::log("aot") {
+            t.write(&format!("{line}\n"));
         }
         out.push(r.map(|()| l.lib.clone()));
     }

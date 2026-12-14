@@ -783,8 +783,8 @@ pub fn load_library(path: &Path) -> Result<(), String> {
         .unwrap_or_else(|e| e.into_inner())
         .push(h as usize);
     // Native code from `slean-ir aot` charges the heartbeats the interpreter would spend
-    // unless `SLEAN_AOT_CHARGE=0` clears the library's switch.
-    if std::env::var_os("SLEAN_AOT_CHARGE").is_some_and(|v| v == "0") {
+    // unless `SLEAN_OFF=aot-charge` clears the library's switch.
+    if slean_config::off("aot-charge") {
         // SAFETY: dlsym on a handle dlopen returned; the symbol is a byte of writable data.
         unsafe {
             let flag = dlsym(h, c"slean_aot_charge_heartbeats".as_ptr());

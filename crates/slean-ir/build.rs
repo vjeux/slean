@@ -1,4 +1,4 @@
-//! Embeds the slean-ir version (`SLEAN_IR_COMMIT`: a hash of this crate's sources), recorded in
+//! Embeds the slean-ir version (`SLEAN_INTERNAL_IR_COMMIT`: a hash of this crate's sources), recorded in
 //! the traces of ahead-of-time objects as the slean-ir version that produced them.
 //!
 //! It was the checked-out git commit, which rebuilt slean-ir, and every port crate above it,
@@ -32,7 +32,10 @@ fn main() {
         f.hash(&mut h);
         std::fs::read(f).unwrap_or_default().hash(&mut h);
     }
-    println!("cargo:rustc-env=SLEAN_IR_COMMIT={:016x}", h.finish());
+    println!(
+        "cargo:rustc-env=SLEAN_INTERNAL_IR_COMMIT={:016x}",
+        h.finish()
+    );
     println!("cargo:rerun-if-changed=src");
     println!("cargo:rerun-if-changed=build.rs");
     // Object code (`slean-ir aot`, then `run --dynlib`) calls `slean_ir_throw` and

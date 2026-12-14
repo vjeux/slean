@@ -92,33 +92,74 @@ pub const INTERNAL_VARS: &[Entry] = &[
         "SLEAN_INTERNAL_PRINT_PREFIX_PROBE",
         "Set in the `lean --print-prefix` slean-ir runs to find the toolchain, which then runs none in turn.",
     ),
+    e(
+        "SLEAN_INTERNAL_IR_COMMIT",
+        "slean-ir's source hash, which its build script gives the compiler (AOT libraries record it).",
+    ),
+    e(
+        "SLEAN_INTERNAL_LLVM_NATIVES_CHILD",
+        "Marks the child process of slean-compiler-ir's LLVM natives test.",
+    ),
 ];
 
 /// spec 007 FR4: the areas of `SLEAN_LOG`.
-pub const LOG_AREAS: &[Entry] = &[];
+pub const LOG_AREAS: &[Entry] = &[
+    e(
+        "jit",
+        "Each batch slean-ir compiles just in time: its name, time, size and functions, or why it failed.",
+    ),
+    e(
+        "aot",
+        "Each ahead-of-time library: loaded, or why not; `slean build --aot`'s decisions.",
+    ),
+    e(
+        "probe",
+        "The all-Rust binary's gaps: a native of Lean's own modules this process lacks (`native-miss`, once per symbol; spec 015 FR17).",
+    ),
+];
 
 /// spec 007 FR5: the features of `SLEAN_OFF`.
-pub const OFF_FEATURES: &[Entry] = &[];
+pub const OFF_FEATURES: &[Entry] = &[
+    e(
+        "aot",
+        "Ahead-of-time libraries: neither built by `slean build` nor loaded (spec 015 FR4).",
+    ),
+    e(
+        "aot-charge",
+        "Ahead-of-time code charging the heartbeats the interpreter would spend.",
+    ),
+];
 
 /// spec 007 FR6: the keys of `SLEAN_TUNE`.
-pub const TUNE_KEYS: &[Entry] = &[];
+pub const TUNE_KEYS: &[Entry] = &[
+    e(
+        "jit-threshold",
+        "Runs of an interpreted function before it is compiled just in time (default 1536).",
+    ),
+    e(
+        "jit-tier2",
+        "Further runs before a quickly compiled batch is compiled again thoroughly (default 16384; 0: one thorough tier).",
+    ),
+    e(
+        "jit-rc-inline-max",
+        "The largest JIT batch (IR instructions) that counts references inline rather than through helpers (default 64; 0: always helpers).",
+    ),
+];
 
 /// spec 007 FR6: the flags of `SLEAN_DEBUG`.
-pub const DEBUG_FLAGS: &[Entry] = &[];
+pub const DEBUG_FLAGS: &[Entry] = &[e(
+    "cranelift-verify",
+    "Runs Cranelift's IR verifier on every function compiled (always on in debug builds).",
+)];
 
 /// spec 007 FR8: the variables read before the consolidation, not yet moved under the lists
 /// above. `cargo xtask env-check` allows them, and only them; each migration removes some, and
 /// none is ever added.
 pub const LEGACY_VARS: &[&str] = &[
-    "SLEAN_AOT",
-    "SLEAN_AOT_CHARGE",
-    "SLEAN_AOT_LOG",
-    "SLEAN_AOT_VERBOSE",
     "SLEAN_CDN_LOG",
     "SLEAN_CHECK_SHOW",
     "SLEAN_COMPACT_DEBUG",
     "SLEAN_COVERAGE_DIR",
-    "SLEAN_CRANELIFT_VERIFY",
     "SLEAN_DAEMON_DIR",
     "SLEAN_DAEMON_ENV",
     "SLEAN_DAEMON_ENV_KEY",
@@ -160,19 +201,11 @@ pub const LEGACY_VARS: &[&str] = &[
     "SLEAN_IMAGE_SYNC",
     "SLEAN_IMAGE_THREADS",
     "SLEAN_IMPORT_RESCAN_CHECK",
-    "SLEAN_IR_COMMIT",
-    "SLEAN_JIT_LOG",
-    "SLEAN_JIT_RC",
-    "SLEAN_JIT_RC_INLINE_MAX",
-    "SLEAN_JIT_THRESHOLD",
-    "SLEAN_JIT_TIER2",
-    "SLEAN_JIT_VERBOSE",
     "SLEAN_LAKE_NATIVE",
     "SLEAN_LAKE_NATIVE_LOG",
     "SLEAN_LAZY_IMPORT",
     "SLEAN_LEANCHECKER_STATS",
     "SLEAN_LINK_ARGS",
-    "SLEAN_LLVM_NATIVES_CHILD",
     "SLEAN_LOG_ORIGINALS",
     "SLEAN_MEMCHECK_CHILD",
     "SLEAN_MEMCHECK_QUARANTINE",
@@ -186,10 +219,8 @@ pub const LEGACY_VARS: &[&str] = &[
     "SLEAN_PARALLEL_IMPORT",
     "SLEAN_PAR_KERNEL",
     "SLEAN_PAR_KERNEL_LOG",
-    "SLEAN_PLUGIN_SHIMS",
     "SLEAN_PP_UNRESOLVE_CHECK",
     "SLEAN_PRECOMPILE_CLANG",
-    "SLEAN_PROBE_LOG",
     "SLEAN_PROOF_CACHE_LOG",
     "SLEAN_PROOF_CACHE_MAX_GB",
     "SLEAN_PROOF_CACHE_MIN_MS",
@@ -323,6 +354,13 @@ pub fn off(feature: &str) -> bool {
         "SLEAN_OFF feature `{feature}` is not listed"
     );
     items("SLEAN_OFF", &S).iter().any(|f| f == feature)
+}
+
+/// Whether a value of `SLEAN_OFF` names `feature` ([`off`] on a given value, for tests).
+pub fn off_in(value: Option<&std::ffi::OsStr>, feature: &str) -> bool {
+    parse_items(value.map(OsString::from))
+        .iter()
+        .any(|f| f == feature)
 }
 
 /// `key`'s value among `SLEAN_TUNE`'s `items`, the last one given.

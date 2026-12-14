@@ -15,7 +15,7 @@ pub const USAGE: &str =
       --jit compiles each test's own functions with Cranelift before running them; --aot
       compiles each test's module to a shared library first (slean-ir aot --file) and runs
       `main` from it; --hot compiles each function just in time at its first interpreted call
-      (SLEAN_JIT=1, SLEAN_JIT_THRESHOLD=1).
+      (SLEAN_JIT=1, SLEAN_TUNE=jit-threshold=1).
   ir-heartbeats --slean <slean binary> [--reference <release lean>] [--jobs N] [--runs N] [--timeout SECS] [--strict] [--verbose] [PATH...]
       Elaborate each Lean file under PATH (default: crates/slean-ir/tests/heartbeats, commands
       that run the interpreter) command by command with slean and with a release `lean`
@@ -77,7 +77,7 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
         run_env: if hot {
             vec![
                 ("SLEAN_JIT".to_string(), "1".to_string()),
-                ("SLEAN_JIT_THRESHOLD".to_string(), "1".to_string()),
+                ("SLEAN_TUNE".to_string(), "jit-threshold=1".to_string()),
             ]
         } else {
             Vec::new()

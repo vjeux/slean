@@ -73,6 +73,6 @@ fn jit_calls_an_extern_named_as_its_own_symbol_with_every_parameter() {
     };
     // The interpreter (the reference), then `main` compiled at its first run.
     assert_eq!(exec(&[("SLEAN_JIT", "0")]), "21\n");
-    assert_eq!(exec(&[("SLEAN_JIT_THRESHOLD", "1")]), "21\n");
+    assert_eq!(exec(&[("SLEAN_TUNE", "jit-threshold=1")]), "21\n");
     let _ = std::fs::remove_dir_all(&dir);
 }

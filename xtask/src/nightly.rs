@@ -6,7 +6,7 @@
 //!   Mathlib (the ahead-of-time library, loaded by default: spec 015 FR4);
 //! - `oracle mathlib` (Mathlib's export: kernel and declarations);
 //! - `oracle mathlib-modules` (every module recompiled, messages and outputs; images on with the
-//!   oracle's warm cache; AOT on), then its interpreter variant (`--variant SLEAN_AOT=0
+//!   oracle's warm cache; AOT on), then its interpreter variant (`--variant SLEAN_OFF=aot
 //!   --variant SLEAN_JIT=0`: neither AOT nor the JIT, whichever defaults they have) and
 //!   its images passes (`--images`: off, a cold cache saving every image, then loading them);
 //! - `batch-check --asan --force` (lean-tests-smoke under AddressSanitizer) and
@@ -57,7 +57,7 @@ const STEPS: &[(&str, &[&str])] = &[
             "-j",
             "{jobs}",
             "--variant",
-            "SLEAN_AOT=0",
+            "SLEAN_OFF=aot",
             "--variant",
             "SLEAN_JIT=0",
         ],

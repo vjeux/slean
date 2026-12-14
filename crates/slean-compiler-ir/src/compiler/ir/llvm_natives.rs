@@ -509,7 +509,7 @@ pub fn set_linkage(_x0: usize, _x1: usize, _x2: u64) {
 mod tests {
     use std::os::unix::process::ExitStatusExt as _;
 
-    const CHILD: &str = "SLEAN_LLVM_NATIVES_CHILD";
+    const CHILD: &str = "SLEAN_INTERNAL_LLVM_NATIVES_CHILD";
 
     /// Runs `test` of this module in a child process of the test binary with `CHILD=mode`.
     fn child(test: &str, mode: &str) -> std::process::Output {

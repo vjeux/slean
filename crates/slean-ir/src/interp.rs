@@ -427,8 +427,8 @@ mod reuse_tests {
 }
 
 /// Runs (interpreted calls and loop iterations) of a function before it is compiled just in time
-/// (`SLEAN_JIT_THRESHOLD`, default 1536, spec 015 FR12), quickly: its batch is compiled again
-/// thoroughly once it ran `SLEAN_JIT_TIER2` times more (`jit::tier2_runs`). Tactic code
+/// (`SLEAN_TUNE=jit-threshold=<runs>`, default 1536, spec 015 FR12), quickly: its batch is compiled
+/// again thoroughly once it ran `jit-tier2` times more (`jit::tier2_runs`). Tactic code
 /// (Mathlib's, interpreted) crosses 1024 runs in many short functions whose compilation is never
 /// won back, while tactic-heavy code (Iris's proof mode) gains from compiling sooner; the quick
 /// first tier makes 1536 as cheap as 2048 was in one tier. Without import images (Dec 13, same
@@ -438,9 +438,7 @@ mod reuse_tests {
 fn jit_threshold() -> u32 {
     static T: OnceLock<u32> = OnceLock::new();
     *T.get_or_init(|| {
-        std::env::var("SLEAN_JIT_THRESHOLD")
-            .ok()
-            .and_then(|s| s.parse().ok())
+        slean_config::tune::<u32>("jit-threshold")
             .unwrap_or(1536)
             .max(1)
     })

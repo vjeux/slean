@@ -16,16 +16,24 @@ fn pile(dir: &str, run_args: &[&str], min_tests: usize) {
         .join("tests")
         .join(dir);
     // `--hot` compiles every function at its first interpreted run; `--rc-helpers` and
-    // `--rc-inline` then count references in JIT code one way in every batch (`SLEAN_JIT_RC`).
+    // `--rc-inline` then count references in JIT code one way in every batch
+    // (`SLEAN_TUNE=jit-rc-inline-max`).
     let mut run_env = Vec::new();
+    let mut tune = Vec::new();
     if run_args.contains(&"--hot") {
         run_env.push(("SLEAN_JIT".to_string(), "1".to_string()));
-        run_env.push(("SLEAN_JIT_THRESHOLD".to_string(), "1".to_string()));
+        tune.push("jit-threshold=1");
     }
-    for (arg, mode) in [("--rc-helpers", "helpers"), ("--rc-inline", "inline")] {
+    for (arg, max) in [
+        ("--rc-helpers", "jit-rc-inline-max=0"),
+        ("--rc-inline", "jit-rc-inline-max=1000000000"),
+    ] {
         if run_args.contains(&arg) {
-            run_env.push(("SLEAN_JIT_RC".to_string(), mode.to_string()));
+            tune.push(max);
         }
+    }
+    if !tune.is_empty() {
+        run_env.push(("SLEAN_TUNE".to_string(), tune.join(",")));
     }
     let tools = Tools {
         lean: sysroot.join("bin").join("lean"),
@@ -126,8 +134,8 @@ fn run_jit_logged(file: &str, threshold: u32) -> (Outcome, String) {
     run_jit_logged_with(file, threshold, &[])
 }
 
-/// [`run_jit_logged`] with more of `slean-ir run`'s environment.
-fn run_jit_logged_with(file: &str, threshold: u32, env: &[(&str, &str)]) -> (Outcome, String) {
+/// [`run_jit_logged`] with more of `SLEAN_TUNE` (`key=value` items).
+fn run_jit_logged_with(file: &str, threshold: u32, tune: &[&str]) -> (Outcome, String) {
     let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("tests")
@@ -136,7 +144,7 @@ fn run_jit_logged_with(file: &str, threshold: u32, env: &[(&str, &str)]) -> (Out
     let tmp = std::env::temp_dir().join(format!(
         "slean-ir-jit-log-{}-{file}-{threshold}-{}",
         std::process::id(),
-        env.len()
+        tune.len()
     ));
     std::fs::create_dir_all(&tmp).unwrap();
     let log = tmp.join("jit.log");
@@ -148,15 +156,18 @@ fn run_jit_logged_with(file: &str, threshold: u32, env: &[(&str, &str)]) -> (Out
         aot: false,
         run_env: vec![
             ("SLEAN_JIT".to_string(), "1".to_string()),
-            ("SLEAN_JIT_THRESHOLD".to_string(), threshold.to_string()),
             (
-                "SLEAN_JIT_LOG".to_string(),
-                log.to_string_lossy().into_owned(),
+                "SLEAN_TUNE".to_string(),
+                std::iter::once(format!("jit-threshold={threshold}"))
+                    .chain(tune.iter().map(|t| t.to_string()))
+                    .collect::<Vec<_>>()
+                    .join(","),
             ),
-        ]
-        .into_iter()
-        .chain(env.iter().map(|(k, v)| (k.to_string(), v.to_string())))
-        .collect(),
+            (
+                "SLEAN_LOG".to_string(),
+                format!("jit={}", log.to_string_lossy()),
+            ),
+        ],
         tmp: tmp.clone(),
         timeout: Duration::from_secs(300),
     };
@@ -216,12 +227,12 @@ fn jit_never_compiles_constants() {
 }
 
 /// spec 015 FR12: code compiled quickly (the first tier) counts its runs and has its batch
-/// compiled again with the thorough register allocator once it ran `SLEAN_JIT_TIER2` times:
+/// compiled again with the thorough register allocator once it ran `jit-tier2` more times:
 /// `loop`'s iterations in its quick code reach 1000 of its 10,000, and the program's output is
 /// unchanged.
 #[test]
 fn jit_compiles_a_hot_quick_batch_again() {
-    let (outcome, text) = run_jit_logged_with("hot_loop.lean", 64, &[("SLEAN_JIT_TIER2", "1000")]);
+    let (outcome, text) = run_jit_logged_with("hot_loop.lean", 64, &["jit-tier2=1000"]);
     assert_eq!(outcome, Outcome::Pass, "{text}");
     let first = batch_of(&text, "loop");
     let again = text
@@ -229,8 +240,8 @@ fn jit_compiles_a_hot_quick_batch_again() {
         .position(|l| l.starts_with("slean-ir jit: tier 2: loop ("))
         .unwrap_or_else(|| panic!("no second tier for loop:\n{text}"));
     assert!(again > first, "{text}");
-    // One tier (`SLEAN_JIT_TIER2=0`): compiled thoroughly at once, never again.
-    let (outcome, text) = run_jit_logged_with("hot_loop.lean", 64, &[("SLEAN_JIT_TIER2", "0")]);
+    // One tier (`SLEAN_TUNE=jit-tier2=0`): compiled thoroughly at once, never again.
+    let (outcome, text) = run_jit_logged_with("hot_loop.lean", 64, &["jit-tier2=0"]);
     assert_eq!(outcome, Outcome::Pass, "{text}");
     batch_of(&text, "loop");
     assert!(!text.contains("tier 2"), "{text}");
@@ -238,13 +249,12 @@ fn jit_compiles_a_hot_quick_batch_again() {
 
 /// spec 015 FR12: two-tier code under threads: 48 tasks run the same mutually recursive functions
 /// while their batches are compiled at their first run, published and compiled again after 3
-/// more runs (`SLEAN_JIT_TIER2=3`), all calling one another through entry slots; every run prints
+/// more runs (`SLEAN_TUNE=jit-tier2=3`), all calling one another through entry slots; every run prints
 /// the program's output (the null entry-slot race of Dec 13 killed Mathlib modules under load).
 #[test]
 fn jit_tiers_under_threads() {
     for _ in 0..12 {
-        let (outcome, text) =
-            run_jit_logged_with("tier_threads.lean", 1, &[("SLEAN_JIT_TIER2", "3")]);
+        let (outcome, text) = run_jit_logged_with("tier_threads.lean", 1, &["jit-tier2=3"]);
         assert_eq!(outcome, Outcome::Pass, "{text}");
     }
 }

@@ -49,7 +49,7 @@ fn an_extern_naming_a_c_library_function_is_refused() {
         Command::new(&slean_ir)
             .arg("run")
             .arg(dir.join(format!("{m}.olean")))
-            .env("SLEAN_JIT_THRESHOLD", "1")
+            .env("SLEAN_TUNE", "jit-threshold=1")
             .env("LEAN_SYSROOT", &sysroot)
             .output()
             .unwrap()

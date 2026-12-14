@@ -116,12 +116,12 @@ struct OracleArgs {
     #[arg(long)]
     variant: Vec<String>,
     /// The baseline's environment for `--variant` (`KEY=VALUE`, repeatable; default: none),
-    /// e.g. `--variant-base SLEAN_AOT=0 --variant SLEAN_AOT=1`.
+    /// e.g. `--variant-base SLEAN_OFF=aot --variant SLEAN_OFF=`.
     #[arg(long)]
     variant_base: Vec<String>,
-    /// A log the variant writes, by the name of its variable (e.g. `SLEAN_JIT_LOG`,
-    /// `SLEAN_AOT_LOG`): the variant run gets a fresh file in it, and the run fails when the
-    /// variant logged no success (`… functions)` for the JIT, `slean: loaded …` for AOT
+    /// A log the variant writes, by its `SLEAN_LOG` area (e.g. `jit`, `aot`; spec 007 FR4): the
+    /// variant run gets `SLEAN_LOG=<area>=<a fresh file>`, and the run fails when the variant
+    /// logged no success (`… functions)` for the JIT, `slean: loaded …` for AOT
     /// libraries), so a variant that silently did nothing cannot pass.
     #[arg(long)]
     variant_log: Option<String>,
@@ -1193,7 +1193,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         if let Some((v, path)) = &log {
             std::fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
             let _ = std::fs::remove_file(path);
-            extra.push(var(v, &path.to_string_lossy()));
+            extra.push(var("SLEAN_LOG", &format!("{v}={}", path.to_string_lossy())));
         }
         let label = a.variant.join(" ");
         let base_label = if a.variant_base.is_empty() {

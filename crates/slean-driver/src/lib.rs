@@ -356,7 +356,7 @@ pub fn main(ported: &'static str) {
         slean_build::daemon::client::Route::Done(code) => std::process::exit(code),
         slean_build::daemon::client::Route::Cold(args) => args,
     };
-    // Native code of the packages, from `slean build` (unless SLEAN_AOT=0): decided from the
+    // Native code of the packages, from `slean build` (unless SLEAN_OFF=aot): decided from the
     // imported modules (spec 015 FR4).
     slean_build::aot::load_from_env();
     // spec 038 FR4: how much of the region cache's mappings the run read (SLEAN_REGION_STATS),

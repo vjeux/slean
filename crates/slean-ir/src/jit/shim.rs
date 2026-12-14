@@ -330,12 +330,8 @@ fn search_path() -> Vec<PathBuf> {
     out
 }
 
-/// Where shims are cached: `$SLEAN_PLUGIN_SHIMS`, else slean-config's cache `plugin-shims` (spec
-/// 007 FR1).
+/// Where shims are cached: slean-config's cache `plugin-shims` (spec 007 FR1).
 pub fn cache_dir() -> Option<PathBuf> {
-    if let Some(d) = std::env::var_os("SLEAN_PLUGIN_SHIMS") {
-        return Some(PathBuf::from(d));
-    }
     slean_config::cache_dir("plugin-shims")
 }
 

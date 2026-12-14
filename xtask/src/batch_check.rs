@@ -325,7 +325,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                     "--variant",
                     "SLEAN_JIT=1",
                     "--variant-log",
-                    "SLEAN_JIT_LOG",
+                    "jit",
                     "--details",
                     "20",
                 ])?;

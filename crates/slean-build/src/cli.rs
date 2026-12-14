@@ -20,7 +20,7 @@ options:
   --no-build        fail if anything is out of date
   --aot             compile the packages' modules to native code (slean-ir, Cranelift) into
                     `<root>/.lake/build/slean/lib<root>.slean.so` (`.dylib` on macOS) now, and wait for it; without
-                    it, unless SLEAN_AOT=0, the library is updated in the background after the
+                    it, unless SLEAN_OFF=aot, the library is updated in the background after the
                     build (its log: `aot.log` beside it). slean loads it while every imported
                     module's IR is unchanged
   --dry-run         compute every module's trace and compare it with its `.trace` file,
@@ -87,7 +87,7 @@ pub fn main(args: &[String]) -> i32 {
     let mut dir = PathBuf::from(".");
     let mut targets = Vec::new();
     let mut critical_path = false;
-    // spec 015 FR4: the AOT library is built unless `SLEAN_AOT=0`.
+    // spec 015 FR4: the AOT library is built unless `SLEAN_OFF=aot`.
     let mut aot = crate::aot::aot_enabled();
     // `--aot`: build it now and wait; otherwise in the background (spec 015 FR7).
     let mut aot_now = false;

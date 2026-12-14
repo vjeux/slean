@@ -661,7 +661,10 @@ fn discover_tests(
                         .env(log_var, logs.join(format!("{f}.log")))
                         // spec 015 FR17: the natives slean-ir's lookups miss (the hidden stubs,
                         // spec 040 FR43), in the same log.
-                        .env("SLEAN_PROBE_LOG", logs.join(format!("{f}.log")))
+                        .env(
+                            "SLEAN_LOG",
+                            format!("probe={}", logs.join(format!("{f}.log")).display()),
+                        )
                         .stdout(std::process::Stdio::null())
                         .stderr(std::process::Stdio::null())
                         .status();

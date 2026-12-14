@@ -9,7 +9,7 @@ use std::process::Command;
 pub const USAGE: &str = "  images-aot-check [--toolchain DIR]
       spec 011 FR4: builds a small Lake project with `slean build --aot` (a module with an
       environment extension, syntax, macro_rules and an elaborator), then elaborates a file
-      importing it three times with SLEAN_AOT=1 and SLEAN_IMAGES=always. The first run must miss
+      importing it three times with AOT on (no SLEAN_OFF) and SLEAN_IMAGES=always. The first run must miss
       and save an image, the next two must hit it, every run must load the ahead-of-time library,
       exit 0 and print the same output. --toolchain defaults to target/slean-toolchain.";
 
@@ -120,8 +120,8 @@ fn check(toolchain: &Path, dir: &Path) -> Result<(), String> {
             .current_dir(&project)
             .env("PATH", &path)
             .env("LEAN_PATH", &lean_path)
-            .env("SLEAN_AOT", "1")
-            .env("SLEAN_AOT_LOG", &aot_log)
+            .env_remove("SLEAN_OFF")
+            .env("SLEAN_LOG", format!("aot={}", aot_log.display()))
             .env("SLEAN_IMAGES", "always")
             .env("SLEAN_IMAGE_DIR", dir.join("images"))
             .env("SLEAN_IMAGE_LOG", &image_log)

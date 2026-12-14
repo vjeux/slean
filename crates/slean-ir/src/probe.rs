@@ -1,6 +1,6 @@
-//! The probe log (spec 015 FR17): `SLEAN_PROBE_LOG` names a file to which slean-ir appends one
-//! line per event, the file opened in append mode for each write (never standard output or
-//! error), shared with the all-Rust binary's other probes. slean-ir's event is `native-miss`: a
+//! The probe log (spec 015 FR17): `SLEAN_LOG=probe=<file>` names a file to which slean-ir appends
+//! one line per event, the file opened in append mode for each write (`SLEAN_LOG=probe`: stderr;
+//! spec 007 FR4), shared with the all-Rust binary's other probes. slean-ir's event is `native-miss`: a
 //! native that a declaration of Lean's own modules (`Lean.*`, `Lake.*`) has in Lean's compiled
 //! binary, but this process does not provide, so that slean-ir runs the declaration's IR instead
 //! (the all-Rust binary's gaps):
@@ -10,8 +10,6 @@
 //! once per symbol per process. A module whose initializer the process lacks has none of its
 //! natives used (FR16): its initializer's symbol is the one logged, with the module's name.
 
-use std::io::Write as _;
-use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
 use crate::code::FxSet;
@@ -27,25 +25,20 @@ pub struct NativeModule {
     pub has_native: bool,
 }
 
-fn path() -> Option<&'static PathBuf> {
-    static PATH: OnceLock<Option<PathBuf>> = OnceLock::new();
-    PATH.get_or_init(|| {
-        std::env::var_os("SLEAN_PROBE_LOG")
-            .filter(|v| !v.is_empty())
-            .map(PathBuf::from)
-    })
-    .as_ref()
+fn target() -> Option<&'static slean_config::LogTarget> {
+    static T: OnceLock<Option<slean_config::LogTarget>> = OnceLock::new();
+    T.get_or_init(|| slean_config::log("probe")).as_ref()
 }
 
-/// Whether the probe log is on (`SLEAN_PROBE_LOG` names a file).
+/// Whether the probe log is on (`SLEAN_LOG=probe`).
 pub fn enabled() -> bool {
-    path().is_some()
+    target().is_some()
 }
 
 /// Appends `text` as one line, when the probe log is on.
 pub fn line(text: &str) {
-    if let Some(p) = path() {
-        append(p, text);
+    if let Some(t) = target() {
+        t.write(&format!("{text}\n"));
     }
 }
 
@@ -93,13 +86,13 @@ pub fn native_miss(
     caller: Option<&Name>,
     via: &str,
 ) {
-    let Some(p) = path() else { return };
+    let Some(t) = target() else { return };
     let Some(line) = native_miss_line(decl, symbol, module, caller, via) else {
         return;
     };
     let sym = line.split('\t').nth(1).unwrap_or_default().to_string();
     if first_miss(sym) {
-        append(p, &line);
+        t.write(&format!("{line}\n"));
     }
 }
 
@@ -110,18 +103,6 @@ fn first_miss(symbol: String) -> bool {
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .insert(symbol)
-}
-
-/// Appends `line` to the file `p` in one write (append mode: lines of concurrent processes do
-/// not interleave).
-fn append(p: &Path, line: &str) {
-    if let Ok(mut f) = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(p)
-    {
-        let _ = f.write_all(format!("{line}\n").as_bytes());
-    }
 }
 
 #[cfg(test)]
@@ -224,8 +205,9 @@ mod tests {
         assert!(!first_miss("l_probe_test_once".into()));
         let p = std::env::temp_dir().join(format!("slean-probe-test-{}", std::process::id()));
         let _ = std::fs::remove_file(&p);
-        append(&p, "a\tb");
-        append(&p, "c");
+        let t = slean_config::LogTarget::File(p.clone());
+        t.write("a\tb\n");
+        t.write("c\n");
         assert_eq!(std::fs::read_to_string(&p).unwrap(), "a\tb\nc\n");
         let _ = std::fs::remove_file(&p);
     }
