@@ -324,14 +324,14 @@ fn lean_to_cnf(entry: &LeanEntry) -> lean_types::lean_std::sat::cnf::basic::CNF<
                 lean_calls::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::INST_HASHABLE_BV_BIT
                     .get()
                     .clone();
-            lean_calls::lean_std::sat::aig::cnf::to_cnf(
-                &hashable,
+            slean_init::sat::lean_std::sat::aig::cnf::to_cnf(
+                ::lean_obj::retype_ref(&hashable),
                 &dec_eq_bv_bit_pap().into_obj(),
-                entry.clone(),
+                ::lean_obj::retype(entry.clone()),
             )
         }
     } else {
-        lean_calls::lean_std::sat::aig::cnf::to_cnf(lean_obj::Value::from_obj(
+        slean_init::sat::lean_std::sat::aig::cnf::to_cnf(lean_obj::Value::from_obj(
             entry.clone().into_obj(),
         ))
     })
@@ -376,7 +376,7 @@ fn blast(bv_expr: &BVLogicalExpr, graphviz: bool) -> Blasted {
     if let Some((p, root)) = flat {
         let (aig, out) = slean_sat::bitblast::bitblast(&p, root);
         if let Some(log) = slean_config::log("sat-bitblast") {
-            let entry = lean_calls::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::substructure::bitblast(
+            let entry = slean_init::sat::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::substructure::bitblast(
                 bv_expr.clone(),
             );
             let lean_cnf = lean_to_cnf(&entry);
@@ -394,7 +394,7 @@ fn blast(bv_expr: &BVLogicalExpr, graphviz: bool) -> Blasted {
         return Blasted::Flat(aig, out);
     }
     Blasted::Lean(
-        lean_calls::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::substructure::bitblast(
+        slean_init::sat::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::substructure::bitblast(
             bv_expr.clone(),
         ),
     )
