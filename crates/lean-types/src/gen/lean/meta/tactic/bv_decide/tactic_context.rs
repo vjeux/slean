@@ -58,6 +58,8 @@ pub trait TacticContextApi: Sized {
     fn reflection_def(&self) -> &crate::init::prelude::Name;
     /// `solver`
     fn solver(&self) -> &crate::init::system::file_path::FilePath;
+    /// `{ self with solver := v }`
+    fn with_solver(self, v: crate::init::system::file_path::FilePath) -> Self;
     /// `lratPath`
     fn lrat_path(&self) -> &crate::init::system::file_path::FilePath;
     /// `config`
@@ -126,6 +128,14 @@ impl TacticContextApi for TacticContext {
             .filter(|c| c.tag() == 0 && c.has_shape(7, 0))
             .unwrap_or_else(|| panic!("TacticContext: not a TacticContext: {:?}", self.obj()));
         <crate::init::system::file_path::FilePath as lean_obj::Value>::cast_ref(c.field(3))
+    }
+    fn with_solver(self, v: crate::init::system::file_path::FilePath) -> Self {
+        let mut o = self.into_obj();
+        {
+            let mut m = o.make_mut().expect("a constructor");
+            m.set(3, lean_obj::Value::into_obj(v));
+        }
+        lean_obj::Lean::from_obj(o)
     }
     fn lrat_path(&self) -> &crate::init::system::file_path::FilePath {
         let c = self

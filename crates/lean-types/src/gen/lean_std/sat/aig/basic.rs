@@ -98,6 +98,109 @@ impl<T0: lean_obj::Value> AIGApi<T0> for AIG<T0> {
     }
 }
 
+/// The fields of [`BinaryInput`] (`Std.Sat.AIG.BinaryInput`), borrowed.
+pub struct BinaryInputView<'a, T0> {
+    /// `lhs`
+    pub lhs: &'a crate::lean_std::sat::aig::basic::Ref<T0>,
+    /// `rhs`
+    pub rhs: &'a crate::lean_std::sat::aig::basic::Ref<T0>,
+    #[doc(hidden)]
+    pub _p: core::marker::PhantomData<&'a (T0,)>,
+}
+
+impl<T0: lean_obj::Value> lean_obj::Kind for kinds::BinaryInput<T0> {
+    type View<'a> = BinaryInputView<'a, T0>;
+    fn view(o: &lean_obj::Obj) -> BinaryInputView<'_, T0> {
+        let c = o
+            .ctor()
+            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
+            .unwrap_or_else(|| panic!("BinaryInput: not a BinaryInput: {o:?}"));
+        BinaryInputView {
+            lhs: <crate::lean_std::sat::aig::basic::Ref<T0> as lean_obj::Value>::cast_ref(
+                c.field(0),
+            ),
+            rhs: <crate::lean_std::sat::aig::basic::Ref<T0> as lean_obj::Value>::cast_ref(
+                c.field(1),
+            ),
+            _p: core::marker::PhantomData,
+        }
+    }
+    fn matches(o: &lean_obj::Obj) -> bool {
+        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 0))
+    }
+}
+
+/// `Std.Sat.AIG.BinaryInput`
+pub type BinaryInput<T0> = lean_obj::Lean<kinds::BinaryInput<T0>>;
+
+/// Constructor, fields and updates of [`BinaryInput`].
+pub trait BinaryInputApi<T0>: Sized {
+    /// `Std.Sat.AIG.BinaryInput.mk`
+    fn mk(
+        lhs: crate::lean_std::sat::aig::basic::Ref<T0>,
+        rhs: crate::lean_std::sat::aig::basic::Ref<T0>,
+    ) -> Self;
+    /// `lhs`
+    fn lhs(&self) -> &crate::lean_std::sat::aig::basic::Ref<T0>;
+    /// `{ self with lhs := v }`
+    fn with_lhs(self, v: crate::lean_std::sat::aig::basic::Ref<T0>) -> Self;
+    /// `rhs`
+    fn rhs(&self) -> &crate::lean_std::sat::aig::basic::Ref<T0>;
+    /// `{ self with rhs := v }`
+    fn with_rhs(self, v: crate::lean_std::sat::aig::basic::Ref<T0>) -> Self;
+}
+
+impl<T0: lean_obj::Value> BinaryInputApi<T0> for BinaryInput<T0> {
+    fn mk(
+        lhs: crate::lean_std::sat::aig::basic::Ref<T0>,
+        rhs: crate::lean_std::sat::aig::basic::Ref<T0>,
+    ) -> Self {
+        lean_obj::Lean::from_obj(
+            lean_obj::Obj::new_ctor(
+                0,
+                [
+                    lean_obj::Value::into_obj(lhs),
+                    lean_obj::Value::into_obj(rhs),
+                ],
+                0,
+            )
+            .finish(),
+        )
+    }
+    fn lhs(&self) -> &crate::lean_std::sat::aig::basic::Ref<T0> {
+        let c = self
+            .obj()
+            .ctor()
+            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
+            .unwrap_or_else(|| panic!("BinaryInput: not a BinaryInput: {:?}", self.obj()));
+        <crate::lean_std::sat::aig::basic::Ref<T0> as lean_obj::Value>::cast_ref(c.field(0))
+    }
+    fn with_lhs(self, v: crate::lean_std::sat::aig::basic::Ref<T0>) -> Self {
+        let mut o = self.into_obj();
+        {
+            let mut m = o.make_mut().expect("a constructor");
+            m.set(0, lean_obj::Value::into_obj(v));
+        }
+        lean_obj::Lean::from_obj(o)
+    }
+    fn rhs(&self) -> &crate::lean_std::sat::aig::basic::Ref<T0> {
+        let c = self
+            .obj()
+            .ctor()
+            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
+            .unwrap_or_else(|| panic!("BinaryInput: not a BinaryInput: {:?}", self.obj()));
+        <crate::lean_std::sat::aig::basic::Ref<T0> as lean_obj::Value>::cast_ref(c.field(1))
+    }
+    fn with_rhs(self, v: crate::lean_std::sat::aig::basic::Ref<T0>) -> Self {
+        let mut o = self.into_obj();
+        {
+            let mut m = o.make_mut().expect("a constructor");
+            m.set(1, lean_obj::Value::into_obj(v));
+        }
+        lean_obj::Lean::from_obj(o)
+    }
+}
+
 /// The constructors of [`Decl`] (`Std.Sat.AIG.Decl`), fields borrowed.
 pub enum DeclView<'a, T0> {
     /// `Std.Sat.AIG.Decl.false`
@@ -385,9 +488,254 @@ impl<T0: lean_obj::Value> RefApi<T0> for Ref<T0> {
     }
 }
 
+/// `Std.Sat.AIG.RefVec`, represented by its field `refs`.
+impl<T0: lean_obj::Value> lean_obj::Kind for kinds::RefVec<T0> {
+    type View<'a> =
+        &'a crate::init::data::vector::basic::Vector<crate::lean_std::sat::aig::basic::Fanin>;
+    fn view(
+        o: &lean_obj::Obj,
+    ) -> &crate::init::data::vector::basic::Vector<crate::lean_std::sat::aig::basic::Fanin> {
+        <crate::init::data::vector::basic::Vector<crate::lean_std::sat::aig::basic::Fanin> as lean_obj::Value>::cast_ref(o)
+    }
+    fn matches(_: &lean_obj::Obj) -> bool {
+        true
+    }
+}
+
+pub type RefVec<T0> = lean_obj::Lean<kinds::RefVec<T0>>;
+
+/// Constructor and field of [`RefVec`].
+pub trait RefVecApi<T0>: Sized {
+    /// `Std.Sat.AIG.RefVec.mk`
+    fn mk(
+        refs: crate::init::data::vector::basic::Vector<crate::lean_std::sat::aig::basic::Fanin>,
+    ) -> Self;
+    fn refs(
+        &self,
+    ) -> &crate::init::data::vector::basic::Vector<crate::lean_std::sat::aig::basic::Fanin>;
+}
+
+impl<T0: lean_obj::Value> RefVecApi<T0> for RefVec<T0> {
+    fn mk(
+        refs: crate::init::data::vector::basic::Vector<crate::lean_std::sat::aig::basic::Fanin>,
+    ) -> Self {
+        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(refs))
+    }
+    fn refs(
+        &self,
+    ) -> &crate::init::data::vector::basic::Vector<crate::lean_std::sat::aig::basic::Fanin> {
+        self.view()
+    }
+}
+
+/// The fields of [`RefVecEntry`] (`Std.Sat.AIG.RefVecEntry`), borrowed.
+pub struct RefVecEntryView<'a, T0> {
+    /// `aig`
+    pub aig: &'a crate::lean_std::sat::aig::basic::AIG<T0>,
+    /// `vec`
+    pub vec: &'a crate::lean_std::sat::aig::basic::RefVec<T0>,
+    #[doc(hidden)]
+    pub _p: core::marker::PhantomData<&'a (T0,)>,
+}
+
+impl<T0: lean_obj::Value> lean_obj::Kind for kinds::RefVecEntry<T0> {
+    type View<'a> = RefVecEntryView<'a, T0>;
+    fn view(o: &lean_obj::Obj) -> RefVecEntryView<'_, T0> {
+        let c = o
+            .ctor()
+            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
+            .unwrap_or_else(|| panic!("RefVecEntry: not a RefVecEntry: {o:?}"));
+        RefVecEntryView {
+            aig: <crate::lean_std::sat::aig::basic::AIG<T0> as lean_obj::Value>::cast_ref(
+                c.field(0),
+            ),
+            vec: <crate::lean_std::sat::aig::basic::RefVec<T0> as lean_obj::Value>::cast_ref(
+                c.field(1),
+            ),
+            _p: core::marker::PhantomData,
+        }
+    }
+    fn matches(o: &lean_obj::Obj) -> bool {
+        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 0))
+    }
+}
+
+/// `Std.Sat.AIG.RefVecEntry`
+pub type RefVecEntry<T0> = lean_obj::Lean<kinds::RefVecEntry<T0>>;
+
+/// Constructor, fields and updates of [`RefVecEntry`].
+pub trait RefVecEntryApi<T0>: Sized {
+    /// `Std.Sat.AIG.RefVecEntry.mk`
+    fn mk(
+        aig: crate::lean_std::sat::aig::basic::AIG<T0>,
+        vec: crate::lean_std::sat::aig::basic::RefVec<T0>,
+    ) -> Self;
+    /// `aig`
+    fn aig(&self) -> &crate::lean_std::sat::aig::basic::AIG<T0>;
+    /// `vec`
+    fn vec(&self) -> &crate::lean_std::sat::aig::basic::RefVec<T0>;
+}
+
+impl<T0: lean_obj::Value> RefVecEntryApi<T0> for RefVecEntry<T0> {
+    fn mk(
+        aig: crate::lean_std::sat::aig::basic::AIG<T0>,
+        vec: crate::lean_std::sat::aig::basic::RefVec<T0>,
+    ) -> Self {
+        lean_obj::Lean::from_obj(
+            lean_obj::Obj::new_ctor(
+                0,
+                [
+                    lean_obj::Value::into_obj(aig),
+                    lean_obj::Value::into_obj(vec),
+                ],
+                0,
+            )
+            .finish(),
+        )
+    }
+    fn aig(&self) -> &crate::lean_std::sat::aig::basic::AIG<T0> {
+        let c = self
+            .obj()
+            .ctor()
+            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
+            .unwrap_or_else(|| panic!("RefVecEntry: not a RefVecEntry: {:?}", self.obj()));
+        <crate::lean_std::sat::aig::basic::AIG<T0> as lean_obj::Value>::cast_ref(c.field(0))
+    }
+    fn vec(&self) -> &crate::lean_std::sat::aig::basic::RefVec<T0> {
+        let c = self
+            .obj()
+            .ctor()
+            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
+            .unwrap_or_else(|| panic!("RefVecEntry: not a RefVecEntry: {:?}", self.obj()));
+        <crate::lean_std::sat::aig::basic::RefVec<T0> as lean_obj::Value>::cast_ref(c.field(1))
+    }
+}
+
+/// The fields of [`TernaryInput`] (`Std.Sat.AIG.TernaryInput`), borrowed.
+pub struct TernaryInputView<'a, T0> {
+    /// `discr`
+    pub discr: &'a crate::lean_std::sat::aig::basic::Ref<T0>,
+    /// `lhs`
+    pub lhs: &'a crate::lean_std::sat::aig::basic::Ref<T0>,
+    /// `rhs`
+    pub rhs: &'a crate::lean_std::sat::aig::basic::Ref<T0>,
+    #[doc(hidden)]
+    pub _p: core::marker::PhantomData<&'a (T0,)>,
+}
+
+impl<T0: lean_obj::Value> lean_obj::Kind for kinds::TernaryInput<T0> {
+    type View<'a> = TernaryInputView<'a, T0>;
+    fn view(o: &lean_obj::Obj) -> TernaryInputView<'_, T0> {
+        let c = o
+            .ctor()
+            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
+            .unwrap_or_else(|| panic!("TernaryInput: not a TernaryInput: {o:?}"));
+        TernaryInputView {
+            discr: <crate::lean_std::sat::aig::basic::Ref<T0> as lean_obj::Value>::cast_ref(
+                c.field(0),
+            ),
+            lhs: <crate::lean_std::sat::aig::basic::Ref<T0> as lean_obj::Value>::cast_ref(
+                c.field(1),
+            ),
+            rhs: <crate::lean_std::sat::aig::basic::Ref<T0> as lean_obj::Value>::cast_ref(
+                c.field(2),
+            ),
+            _p: core::marker::PhantomData,
+        }
+    }
+    fn matches(o: &lean_obj::Obj) -> bool {
+        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(3, 0))
+    }
+}
+
+/// `Std.Sat.AIG.TernaryInput`
+pub type TernaryInput<T0> = lean_obj::Lean<kinds::TernaryInput<T0>>;
+
+/// Constructor, fields and updates of [`TernaryInput`].
+pub trait TernaryInputApi<T0>: Sized {
+    /// `Std.Sat.AIG.TernaryInput.mk`
+    fn mk(
+        discr: crate::lean_std::sat::aig::basic::Ref<T0>,
+        lhs: crate::lean_std::sat::aig::basic::Ref<T0>,
+        rhs: crate::lean_std::sat::aig::basic::Ref<T0>,
+    ) -> Self;
+    /// `discr`
+    fn discr(&self) -> &crate::lean_std::sat::aig::basic::Ref<T0>;
+    /// `lhs`
+    fn lhs(&self) -> &crate::lean_std::sat::aig::basic::Ref<T0>;
+    /// `{ self with lhs := v }`
+    fn with_lhs(self, v: crate::lean_std::sat::aig::basic::Ref<T0>) -> Self;
+    /// `rhs`
+    fn rhs(&self) -> &crate::lean_std::sat::aig::basic::Ref<T0>;
+    /// `{ self with rhs := v }`
+    fn with_rhs(self, v: crate::lean_std::sat::aig::basic::Ref<T0>) -> Self;
+}
+
+impl<T0: lean_obj::Value> TernaryInputApi<T0> for TernaryInput<T0> {
+    fn mk(
+        discr: crate::lean_std::sat::aig::basic::Ref<T0>,
+        lhs: crate::lean_std::sat::aig::basic::Ref<T0>,
+        rhs: crate::lean_std::sat::aig::basic::Ref<T0>,
+    ) -> Self {
+        lean_obj::Lean::from_obj(
+            lean_obj::Obj::new_ctor(
+                0,
+                [
+                    lean_obj::Value::into_obj(discr),
+                    lean_obj::Value::into_obj(lhs),
+                    lean_obj::Value::into_obj(rhs),
+                ],
+                0,
+            )
+            .finish(),
+        )
+    }
+    fn discr(&self) -> &crate::lean_std::sat::aig::basic::Ref<T0> {
+        let c = self
+            .obj()
+            .ctor()
+            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
+            .unwrap_or_else(|| panic!("TernaryInput: not a TernaryInput: {:?}", self.obj()));
+        <crate::lean_std::sat::aig::basic::Ref<T0> as lean_obj::Value>::cast_ref(c.field(0))
+    }
+    fn lhs(&self) -> &crate::lean_std::sat::aig::basic::Ref<T0> {
+        let c = self
+            .obj()
+            .ctor()
+            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
+            .unwrap_or_else(|| panic!("TernaryInput: not a TernaryInput: {:?}", self.obj()));
+        <crate::lean_std::sat::aig::basic::Ref<T0> as lean_obj::Value>::cast_ref(c.field(1))
+    }
+    fn with_lhs(self, v: crate::lean_std::sat::aig::basic::Ref<T0>) -> Self {
+        let mut o = self.into_obj();
+        {
+            let mut m = o.make_mut().expect("a constructor");
+            m.set(1, lean_obj::Value::into_obj(v));
+        }
+        lean_obj::Lean::from_obj(o)
+    }
+    fn rhs(&self) -> &crate::lean_std::sat::aig::basic::Ref<T0> {
+        let c = self
+            .obj()
+            .ctor()
+            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
+            .unwrap_or_else(|| panic!("TernaryInput: not a TernaryInput: {:?}", self.obj()));
+        <crate::lean_std::sat::aig::basic::Ref<T0> as lean_obj::Value>::cast_ref(c.field(2))
+    }
+    fn with_rhs(self, v: crate::lean_std::sat::aig::basic::Ref<T0>) -> Self {
+        let mut o = self.into_obj();
+        {
+            let mut m = o.make_mut().expect("a constructor");
+            m.set(2, lean_obj::Value::into_obj(v));
+        }
+        lean_obj::Lean::from_obj(o)
+    }
+}
+
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct AIG<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    pub struct BinaryInput<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     #[derive(lean_derive::Hashable, lean_derive::Repr, lean_derive::DecidableEq)]
     #[lean(name = "Std.Sat.AIG.Decl", rust = crate::lean_std::sat::aig::basic::Decl<T0>, inductive)]
     #[lean(ctor = "false", variant = False, mk = <crate::lean_std::sat::aig::basic::Decl<T0> as crate::lean_std::sat::aig::basic::DeclApi<T0>>::r#false(), fields())]
@@ -408,4 +756,7 @@ pub mod kinds {
     #[lean(reprfield = "val", get = val)]
     pub struct Fanin;
     pub struct Ref<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    pub struct RefVec<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    pub struct RefVecEntry<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    pub struct TernaryInput<T0>(core::marker::PhantomData<fn() -> (T0,)>);
 }

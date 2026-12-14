@@ -35,6 +35,8 @@ pub trait SolverApi: Sized {
     fn mk(solver: lean_obj::Obj) -> Self;
     /// `solver`
     fn solver(&self) -> &lean_obj::Obj;
+    /// `{ self with solver := v }`
+    fn with_solver(self, v: lean_obj::Obj) -> Self;
 }
 
 impl SolverApi for Solver {
@@ -50,6 +52,14 @@ impl SolverApi for Solver {
             .filter(|c| c.tag() == 0 && c.has_shape(1, 0))
             .unwrap_or_else(|| panic!("Solver: not a Solver: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
+    }
+    fn with_solver(self, v: lean_obj::Obj) -> Self {
+        let mut o = self.into_obj();
+        {
+            let mut m = o.make_mut().expect("a constructor");
+            m.set(0, lean_obj::Value::into_obj(v));
+        }
+        lean_obj::Lean::from_obj(o)
     }
 }
 

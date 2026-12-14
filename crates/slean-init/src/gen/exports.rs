@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 8df4858cbef18c91
+//! ports.txt fingerprint: d49445609a13ae4f
 
 lean_obj::export! {
     module std_sat_aig_basic = "Std.Sat.AIG.Basic";
@@ -197,6 +197,109 @@ lean_obj::export! {
         fn l_Std_Sat_AIG_toCNF(x0: _ O, x1: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x2: &lean_obj::Obj, x3: lean_types::lean_std::sat::aig::basic::Entrypoint<lean_obj::Obj>) -> lean_types::lean_std::sat::cnf::basic::CNF<lean_obj::Nat>;
         boxed l_Std_Sat_AIG_toCNF___boxed;
         red_arg l_Std_Sat_AIG_toCNF___redArg(x1 borrowed, x2 borrowed, x3) boxed l_Std_Sat_AIG_toCNF___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    module std_sat_aig_cached = "Std.Sat.AIG.Cached";
+    initializers runtime_initialize_Std_Sat_AIG_Cached, meta_initialize_Std_Sat_AIG_Cached, initialize_Std_Sat_AIG_Cached;
+    imports [
+        Std_Sat_AIG_Lemmas: runtime_initialize_Std_Sat_AIG_Lemmas, initialize_Std_Sat_AIG_Lemmas;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+    ];
+    phases runtime [runtime_initialize_Std_Sat_AIG_Lemmas, runtime_initialize_Init_Omega] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    port "Std.Sat.AIG.mkAtomCached" = crate::sat::lean_std::sat::aig::cached::mk_atom_cached {
+        fn l_Std_Sat_AIG_mkAtomCached(x0: _ O, x1: lean_types::init::prelude::Hashable<lean_obj::Obj>, x2: lean_obj::Obj, x3: lean_types::lean_std::sat::aig::basic::AIG<lean_obj::Obj>, x4: lean_obj::Obj) -> lean_types::lean_std::sat::aig::basic::Entrypoint<lean_obj::Obj>;
+        red_arg l_Std_Sat_AIG_mkAtomCached___redArg(x1, x2, x3, x4);
+    }
+    port "Std.Sat.AIG.mkConstCached" = crate::sat::lean_std::sat::aig::cached::mk_const_cached {
+        fn l_Std_Sat_AIG_mkConstCached(x0: _ O, x1: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x2: &lean_obj::Obj, x3: &lean_types::lean_std::sat::aig::basic::AIG<lean_obj::Obj>, x4: bool) -> lean_types::lean_std::sat::aig::basic::Ref<lean_obj::Obj>;
+        boxed l_Std_Sat_AIG_mkConstCached___boxed;
+        red_arg l_Std_Sat_AIG_mkConstCached___redArg(x4) boxed l_Std_Sat_AIG_mkConstCached___redArg___boxed;
+    }
+    port "Std.Sat.AIG.mkGateCached" = crate::sat::lean_std::sat::aig::cached::mk_gate_cached {
+        fn l_Std_Sat_AIG_mkGateCached(x0: _ O, x1: lean_types::init::prelude::Hashable<lean_obj::Obj>, x2: lean_obj::Obj, x3: lean_types::lean_std::sat::aig::basic::AIG<lean_obj::Obj>, x4: lean_types::lean_std::sat::aig::basic::BinaryInput<lean_obj::Obj>) -> lean_types::lean_std::sat::aig::basic::Entrypoint<lean_obj::Obj>;
+        red_arg l_Std_Sat_AIG_mkGateCached___redArg(x1, x2, x3, x4);
+    }
+    port "Std.Sat.AIG.mkGateCached.go" = crate::sat::lean_std::sat::aig::cached::go {
+        fn l_Std_Sat_AIG_mkGateCached_go(x0: _ O, x1: lean_types::init::prelude::Hashable<lean_obj::Obj>, x2: lean_obj::Obj, x3: lean_types::lean_std::sat::aig::basic::AIG<lean_obj::Obj>, x4: lean_types::lean_std::sat::aig::basic::BinaryInput<lean_obj::Obj>) -> lean_types::lean_std::sat::aig::basic::Entrypoint<lean_obj::Obj>;
+        red_arg l_Std_Sat_AIG_mkGateCached_go___redArg(x1, x2, x3, x4);
+    }
+}
+
+lean_obj::export! {
+    module std_sat_aig_cachedgates = "Std.Sat.AIG.CachedGates";
+    initializers runtime_initialize_Std_Sat_AIG_CachedGates, meta_initialize_Std_Sat_AIG_CachedGates, initialize_Std_Sat_AIG_CachedGates;
+    imports [
+        Std_Sat_AIG_CachedLemmas: runtime_initialize_Std_Sat_AIG_CachedLemmas, initialize_Std_Sat_AIG_CachedLemmas;
+    ];
+    phases runtime [runtime_initialize_Std_Sat_AIG_CachedLemmas] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    port "Std.Sat.AIG.mkNotCached" = crate::sat::lean_std::sat::aig::cached_gates::mk_not_cached {
+        fn l_Std_Sat_AIG_mkNotCached(x0: _ O, x1: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x2: &lean_obj::Obj, x3: lean_types::lean_std::sat::aig::basic::AIG<lean_obj::Obj>, x4: lean_types::lean_std::sat::aig::basic::Ref<lean_obj::Obj>) -> lean_types::lean_std::sat::aig::basic::Entrypoint<lean_obj::Obj>;
+        boxed l_Std_Sat_AIG_mkNotCached___boxed;
+        red_arg l_Std_Sat_AIG_mkNotCached___redArg(x3, x4);
+    }
+    port "Std.Sat.AIG.mkAndCached" = crate::sat::lean_std::sat::aig::cached_gates::mk_and_cached {
+        fn l_Std_Sat_AIG_mkAndCached(x0: _ O, x1: lean_types::init::prelude::Hashable<lean_obj::Obj>, x2: lean_obj::Obj, x3: lean_types::lean_std::sat::aig::basic::AIG<lean_obj::Obj>, x4: lean_types::lean_std::sat::aig::basic::BinaryInput<lean_obj::Obj>) -> lean_types::lean_std::sat::aig::basic::Entrypoint<lean_obj::Obj>;
+        red_arg l_Std_Sat_AIG_mkAndCached___redArg(x1, x2, x3, x4);
+    }
+    port "Std.Sat.AIG.mkOrCached" = crate::sat::lean_std::sat::aig::cached_gates::mk_or_cached {
+        fn l_Std_Sat_AIG_mkOrCached(x0: _ O, x1: lean_types::init::prelude::Hashable<lean_obj::Obj>, x2: lean_obj::Obj, x3: lean_types::lean_std::sat::aig::basic::AIG<lean_obj::Obj>, x4: lean_types::lean_std::sat::aig::basic::BinaryInput<lean_obj::Obj>) -> lean_types::lean_std::sat::aig::basic::Entrypoint<lean_obj::Obj>;
+        red_arg l_Std_Sat_AIG_mkOrCached___redArg(x1, x2, x3, x4);
+    }
+    port "Std.Sat.AIG.mkXorCached" = crate::sat::lean_std::sat::aig::cached_gates::mk_xor_cached {
+        fn l_Std_Sat_AIG_mkXorCached(x0: _ O, x1: lean_types::init::prelude::Hashable<lean_obj::Obj>, x2: lean_obj::Obj, x3: lean_types::lean_std::sat::aig::basic::AIG<lean_obj::Obj>, x4: lean_types::lean_std::sat::aig::basic::BinaryInput<lean_obj::Obj>) -> lean_types::lean_std::sat::aig::basic::Entrypoint<lean_obj::Obj>;
+        red_arg l_Std_Sat_AIG_mkXorCached___redArg(x1, x2, x3, x4);
+    }
+    port "Std.Sat.AIG.mkBEqCached" = crate::sat::lean_std::sat::aig::cached_gates::mk_beq_cached {
+        fn l_Std_Sat_AIG_mkBEqCached(x0: _ O, x1: lean_types::init::prelude::Hashable<lean_obj::Obj>, x2: lean_obj::Obj, x3: lean_types::lean_std::sat::aig::basic::AIG<lean_obj::Obj>, x4: lean_types::lean_std::sat::aig::basic::BinaryInput<lean_obj::Obj>) -> lean_types::lean_std::sat::aig::basic::Entrypoint<lean_obj::Obj>;
+        red_arg l_Std_Sat_AIG_mkBEqCached___redArg(x1, x2, x3, x4);
+    }
+    port "Std.Sat.AIG.mkImpCached" = crate::sat::lean_std::sat::aig::cached_gates::mk_imp_cached {
+        fn l_Std_Sat_AIG_mkImpCached(x0: _ O, x1: lean_types::init::prelude::Hashable<lean_obj::Obj>, x2: lean_obj::Obj, x3: lean_types::lean_std::sat::aig::basic::AIG<lean_obj::Obj>, x4: lean_types::lean_std::sat::aig::basic::BinaryInput<lean_obj::Obj>) -> lean_types::lean_std::sat::aig::basic::Entrypoint<lean_obj::Obj>;
+        red_arg l_Std_Sat_AIG_mkImpCached___redArg(x1, x2, x3, x4);
+    }
+}
+
+lean_obj::export! {
+    module std_sat_aig_if = "Std.Sat.AIG.If";
+    initializers runtime_initialize_Std_Sat_AIG_If, meta_initialize_Std_Sat_AIG_If, initialize_Std_Sat_AIG_If;
+    imports [
+        Std_Sat_AIG_LawfulVecOperator: runtime_initialize_Std_Sat_AIG_LawfulVecOperator, initialize_Std_Sat_AIG_LawfulVecOperator;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+    ];
+    phases runtime [runtime_initialize_Std_Sat_AIG_LawfulVecOperator, runtime_initialize_Init_Omega] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    port "Std.Sat.AIG.mkIfCached" = crate::sat::lean_std::sat::aig::r#if::mk_if_cached {
+        fn l_Std_Sat_AIG_mkIfCached(x0: _ O, x1: lean_types::init::prelude::Hashable<lean_obj::Obj>, x2: lean_obj::Obj, x3: lean_types::lean_std::sat::aig::basic::AIG<lean_obj::Obj>, x4: lean_types::lean_std::sat::aig::basic::TernaryInput<lean_obj::Obj>) -> lean_types::lean_std::sat::aig::basic::Entrypoint<lean_obj::Obj>;
+        red_arg l_Std_Sat_AIG_mkIfCached___redArg(x1, x2, x3, x4);
+    }
+    port "Std.Sat.AIG.RefVec.ite" = crate::sat::lean_std::sat::aig::r#if::ref_vec_ite {
+        fn l_Std_Sat_AIG_RefVec_ite(x0: _ O, x1: lean_types::init::prelude::Hashable<lean_obj::Obj>, x2: lean_obj::Obj, x3: &lean_obj::Nat, x4: lean_types::lean_std::sat::aig::basic::AIG<lean_obj::Obj>, x5: lean_types::lean_std::sat::aig::r#if::IfInput<lean_obj::Obj>) -> lean_types::lean_std::sat::aig::basic::RefVecEntry<lean_obj::Obj>;
+        boxed l_Std_Sat_AIG_RefVec_ite___boxed;
+        red_arg l_Std_Sat_AIG_RefVec_ite___redArg(x1, x2, x3 borrowed, x4, x5) boxed l_Std_Sat_AIG_RefVec_ite___redArg___boxed;
+    }
+    port "Std.Sat.AIG.RefVec.ite.go" = crate::sat::lean_std::sat::aig::r#if::ref_vec_ite_go {
+        fn l_Std_Sat_AIG_RefVec_ite_go(x0: _ O, x1: lean_types::init::prelude::Hashable<lean_obj::Obj>, x2: lean_obj::Obj, x3: &lean_obj::Nat, x4: lean_types::lean_std::sat::aig::basic::AIG<lean_obj::Obj>, x5: lean_obj::Nat, x6: _ O, x7: lean_types::lean_std::sat::aig::basic::Ref<lean_obj::Obj>, x8: &lean_types::lean_std::sat::aig::basic::RefVec<lean_obj::Obj>, x9: &lean_types::lean_std::sat::aig::basic::RefVec<lean_obj::Obj>, x10: lean_types::lean_std::sat::aig::basic::RefVec<lean_obj::Obj>) -> lean_types::lean_std::sat::aig::basic::RefVecEntry<lean_obj::Obj>;
+        boxed l_Std_Sat_AIG_RefVec_ite_go___boxed;
+        red_arg l_Std_Sat_AIG_RefVec_ite_go___redArg(x1, x2, x3 borrowed, x4, x5, x7, x8 borrowed, x9 borrowed, x10) boxed l_Std_Sat_AIG_RefVec_ite_go___redArg___boxed;
     }
 }
 
@@ -521,5 +624,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [std_sat_aig_basic, std_sat_aig_cnf, std_tactic_bvdecide_bitblast_bvexpr_basic, std_tactic_bvdecide_bitblast_bvexpr_circuit_impl_substructure, std_tactic_bvdecide_lrat_parser];
+    entry_points [std_sat_aig_basic, std_sat_aig_cnf, std_sat_aig_cached, std_sat_aig_cachedgates, std_sat_aig_if, std_tactic_bvdecide_bitblast_bvexpr_basic, std_tactic_bvdecide_bitblast_bvexpr_circuit_impl_substructure, std_tactic_bvdecide_lrat_parser];
 }

@@ -1617,6 +1617,7 @@ with_site
 with_size
 with_snap_q
 with_snapshot_tasks
+with_solver
 with_solver_terms_of
 with_solver_time_budget_ms
 with_sorry_dep_q
