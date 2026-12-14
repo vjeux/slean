@@ -423,7 +423,11 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         // A build with its own codegen flags (thin LTO, PGO) reads the normal build's libraries (the
         // same symbols, nothing compiled twice): no explicit target, no codegen flags, the normal
         // target directory and link-argument file.
-        let (scan_target, scan_link) = if !codegen.is_empty() {
+        // The gate build's only codegen flag is the no-op `--cfg slean_no_crosscheck` (FR27): its
+        // libraries are the binaries' own, so the scan builds them under the same target and flags
+        // and the binaries' build below compiles none again.
+        let mirror = codegen.len() == 2 && codegen[1] == "slean_no_crosscheck" && !asan;
+        let (scan_target, scan_link) = if !codegen.is_empty() && !mirror {
             if let Some(i) = scan.iter().position(|a| a == "--target") {
                 scan.drain(i..i + 2);
             }
@@ -448,7 +452,11 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         scan.push("--lib".into());
         scan.push("--message-format=json-render-diagnostics".into());
+        eprintln!("PMDEBUG scan args: {:?} target_dir={} mirror={}", scan, scan_target.display(), mirror);
         let mut c = Command::new(&cargo);
+        if mirror {
+            c.envs(codegen_env.iter().map(|(k, v)| (*k, v.as_str())));
+        }
         c.current_dir(&root)
             .args(&scan)
             .envs(wrapper.iter().map(|(k, v)| (*k, v.as_str())))
@@ -497,6 +505,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     // build once), but one binary at a time: their thin-LTO links take ~23 GB each, and three at
     // once thrashed a 98 GB machine (Dec 10).
     let build = |args: &[String], bin_args: &[&str]| -> Result<(bool, String), String> {
+        eprintln!("PMDEBUG bin args: {:?} {:?} target_dir={}", args, bin_args, target.display());
         let mut c = Command::new(&cargo);
         c.current_dir(&root)
             .args(args)
@@ -3385,7 +3394,7 @@ fn toolchain_cargo_args_for(
     packages: &[&str],
     minor: slean_version::LeanMinor,
 ) -> Vec<String> {
-    let mut args: Vec<String> = vec!["build".into(), "--profile".into(), profile.into()];
+    let mut args: Vec<String> = vec!["build".into(), "--profile".into(), profile.into(), "--timings".into()];
     if !minor.is_default() {
         args.push("-p".into());
         args.push("slean-version".into());
