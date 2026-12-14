@@ -6,7 +6,7 @@ Every compiler subsystem — parser, environment, elaborator, type-class search,
 
 ## Install
 
-Pre-built Linux (`x86_64`) and macOS Apple Silicon (`darwin_aarch64`) PGO toolchains are published on [GitHub Releases](https://github.com/vjeux/slean/releases). Every release tag names its exact Lean version (`v<lean>-slean.<major>.<minor>.<patch>`).
+Pre-built Linux (`x86_64`, PGO) and macOS Apple Silicon (`darwin_aarch64`, LTO) toolchains are published on [GitHub Releases](https://github.com/vjeux/slean/releases). Every release tag names its exact Lean version (`v<lean>-slean.<major>.<minor>.<patch>`).
 
 ### With `elan` (recommended)
 
