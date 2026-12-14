@@ -365,6 +365,15 @@ fn get(args: &Args) -> Result<(), String> {
     if let Some(s) = &done.store {
         eprintln!("cdn get: {project}: the object is {}", s.display());
     }
+    let t = std::time::Instant::now();
+    match slean_cdn::install::fill_store(&done, over, &packages)? {
+        Some(0) => {}
+        Some(n) => eprintln!(
+            "cdn get: {project}: {n} modules into the region cache in {:.1} s",
+            t.elapsed().as_secs_f64()
+        ),
+        None => eprintln!("cdn get: {project}: the region cache is off (SLEAN_REGION_CACHE=0)"),
+    }
     eprintln!(
         "cdn get: {project}: {} modules into {}: {} files written, {} kept",
         done.modules,

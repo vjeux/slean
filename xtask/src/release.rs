@@ -217,6 +217,76 @@ pub fn parse_bootstrapper_name(name: &str) -> Option<Platform> {
     (bootstrapper_name(p) == name).then_some(p)
 }
 
+/// spec 038 DEC-2: the bootstrapper leaves the region cache holding every module of the installed
+/// toolchain's Lean core, so that its first `lean` fills nothing. Checked by the modules' cache
+/// entries, then by a `lean` on `import Lean` against that cache writing none. The verify step's
+/// note ("" for a toolchain whose core is not a store).
+fn bootstrapped_core_is_cached(installed: &Path, regions: &Path) -> Result<String, String> {
+    let store = installed
+        .join("lib/lean")
+        .join(slean_db::native::STORE_FILE);
+    if !store.is_file() {
+        return Ok(String::new());
+    }
+    let s = store.display();
+    let (_, ids) = slean_db::values::ids_of_path(&store)
+        .map_err(|e| format!("{s}: {e}"))?
+        .ok_or_else(|| format!("{s}: no value store"))?;
+    let missing: Vec<&str> = ids
+        .iter()
+        .filter(|(_, id)| !regions.join(hex(id)).is_dir())
+        .map(|(n, _)| n.as_str())
+        .collect();
+    if let Some(first) = missing.first() {
+        return Err(format!(
+            "the bootstrapper left {} of the Lean core's {} modules out of the region cache, {first} \
+             first (spec 038 DEC-2)",
+            missing.len(),
+            ids.len()
+        ));
+    }
+    let entries = || {
+        std::fs::read_dir(regions)
+            .map(|d| {
+                d.filter_map(Result::ok)
+                    .filter(|e| e.path().is_dir())
+                    .count()
+            })
+            .unwrap_or(0)
+    };
+    let before = entries();
+    let dir = regions.with_extension("smoke");
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let file = dir.join("ImportLean.lean");
+    std::fs::write(&file, "import Lean\n").map_err(|e| format!("{}: {e}", file.display()))?;
+    let t = Instant::now();
+    let o = Command::new(installed.join("bin/lean"))
+        .arg(&file)
+        .env("SLEAN_REGION_CACHE", regions)
+        .output()
+        .map_err(|e| format!("{}: {e}", installed.display()))?;
+    let secs = t.elapsed().as_secs_f64();
+    if !o.status.success() {
+        return Err(format!(
+            "`lean` on `import Lean` after the bootstrapper failed: {}",
+            String::from_utf8_lossy(&o.stderr).trim()
+        ));
+    }
+    let after = entries();
+    if after != before {
+        return Err(format!(
+            "`lean` on `import Lean` after the bootstrapper wrote {} modules into the region cache \
+             (spec 038 DEC-2)",
+            after.saturating_sub(before)
+        ));
+    }
+    Ok(format!(
+        "; it filled the region cache with the Lean core's {} modules, and `import Lean` then took \
+         {secs:.1} s",
+        ids.len()
+    ))
+}
+
 pub fn parse_archive_name(name: &str) -> Option<(Tag, Platform)> {
     let rest = name.strip_suffix(".tar.zst")?.strip_prefix("slean-")?;
     let (version, platform) = rest.rsplit_once('-')?;
@@ -1643,11 +1713,14 @@ fn verify(args: &Args) -> Result<(), String> {
         }
         std::fs::write(rel.join(SUMS), format!("{sha}  {name}\n")).map_err(|e| e.to_string())?;
         let elan = work.join("bootstrapped");
+        // Its own region cache, to check that the bootstrapper fills it (spec 038 DEC-2).
+        let regions = work.join("bootstrapped-regions");
         let o = Command::new(&boot)
             .args(["--tag", &tag.name(), "--from"])
             .arg(format!("file://{}", rel.display()))
             .arg("--elan-home")
             .arg(&elan)
+            .env("SLEAN_REGION_CACHE", &regions)
             .output()
             .map_err(|e| format!("{}: {e}", boot.display()))?;
         if !o.status.success() {
@@ -1674,8 +1747,9 @@ fn verify(args: &Args) -> Result<(), String> {
                 boot.display()
             ));
         }
+        let filled = bootstrapped_core_is_cached(&installed, &regions)?;
         let step = format!(
-            "ok: {} installs it and it runs ({:.1} s)",
+            "ok: {} installs it and it runs ({:.1} s){filled}",
             bootstrapper_name(platform),
             t.elapsed().as_secs_f64()
         );

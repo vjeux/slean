@@ -1,16 +1,18 @@
-//! `slean-install [--tag TAG] [--repo OWNER/REPO] [--from URL] [--elan-home DIR] [--force]`:
-//! installs a slean release for elan (spec 037 FR7). Without `--tag`, the latest release.
+//! `slean-install [--tag TAG] [--repo OWNER/REPO] [--from URL] [--elan-home DIR] [--force]
+//! [--no-fill]`: installs a slean release for elan (spec 037 FR7), and fills the region cache with
+//! its Lean core (spec 038 DEC-2). Without `--tag`, the latest release.
 #![forbid(unsafe_code)]
 
 use std::path::PathBuf;
 
 const USAGE: &str =
-    "usage: slean-install [--tag TAG] [--repo OWNER/REPO] [--from URL] [--elan-home DIR] [--force]
+    "usage: slean-install [--tag TAG] [--repo OWNER/REPO] [--from URL] [--elan-home DIR] [--force] [--no-fill]
 
 Installs a slean release (default: the latest of vjeux/slean) where elan keeps its toolchains,
 checked against the release's SHA256SUMS. --from takes the assets from another base URL, such as
-file:///path/to/a/copy. Then use it with `elan default vjeux/slean:TAG`, or name it in a
-project's lean-toolchain.";
+file:///path/to/a/copy. It fills the region cache with the toolchain's Lean core, so that its
+first `lean` starts at once; --no-fill leaves that to the first `lean`. Then use it with
+`elan default vjeux/slean:TAG`, or name it in a project's lean-toolchain.";
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -29,6 +31,7 @@ fn run(args: &[String]) -> Result<(), String> {
     let mut base_url = None;
     let mut elan_home = slean_install::elan_home();
     let mut force = false;
+    let mut fill = true;
     let mut it = args.iter();
     while let Some(a) = it.next() {
         let mut value = || it.next().cloned().ok_or(format!("{a}: a value\n\n{USAGE}"));
@@ -38,6 +41,7 @@ fn run(args: &[String]) -> Result<(), String> {
             "--from" => base_url = Some(value()?),
             "--elan-home" => elan_home = Some(PathBuf::from(value()?)),
             "--force" => force = true,
+            "--no-fill" => fill = false,
             "-h" | "--help" => {
                 println!("{USAGE}");
                 return Ok(());
@@ -58,6 +62,7 @@ fn run(args: &[String]) -> Result<(), String> {
         elan_home,
         curl,
         force,
+        fill,
     };
     let t = std::time::Instant::now();
     let done = slean_install::install(&opts)?;
@@ -73,6 +78,13 @@ fn run(args: &[String]) -> Result<(), String> {
     }
     if done.core_written {
         println!("wrote its Lean core into lib/lean");
+    }
+    match done.core_cached {
+        Some(0) => {}
+        Some(n) => println!("filled the region cache with its Lean core ({n} modules)"),
+        None => println!(
+            "the region cache is off (SLEAN_REGION_CACHE=0): each `lean` decodes the Lean core it imports"
+        ),
     }
     println!("use it with `elan default {repo}:{tag}`, or `{repo}:{tag}` in lean-toolchain");
     Ok(())

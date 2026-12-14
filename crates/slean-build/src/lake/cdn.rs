@@ -156,12 +156,16 @@ fn fill_from(
     } else {
         slean_cdn::install::Mode::Hydrate
     };
-    slean_cdn::install::install(
+    let done = slean_cdn::install::install(
         &object,
         &entry,
         &lake_files,
         over.as_deref(),
         &packages,
         mode,
-    )
+    )?;
+    // spec 038 DEC-2: a store's modules into the region cache before any `lean` imports them
+    // (perf-db: so that no build pays for the fill, bounded, one process per store).
+    slean_cdn::install::fill_store(&done, over.as_deref(), &packages)?;
+    Ok(done)
 }
