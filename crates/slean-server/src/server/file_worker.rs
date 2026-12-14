@@ -385,11 +385,7 @@ pub fn update_document(
         crate::support::run_base_io(ctx.processor(), vec![input.into_obj()]),
     );
     // spec 030 FR24: whether the later commands may keep the last reported version's diagnostics.
-    let fast = fast_report::start(
-        meta.text().source().as_str(),
-        &init_snap,
-        ctx.cmdline_opts(),
-    );
+    let fast = fast_report::start(meta.text().source().as_str(), &init_snap);
     let doc = crate::server::file_worker::utils::editable_document_core_update(
         r.get().doc().to_editable_document_core().clone(),
         meta,
@@ -1421,7 +1417,11 @@ pub(crate) fn report_snapshots_fast(
             publish_diagnostics(ctx.clone(), doc.clone());
         }
         if !st.has_fatal {
-            fast_report::keep(doc.meta().text().source().as_str(), doc.init_snap());
+            fast_report::keep(
+                doc.meta().text().source().as_str(),
+                doc.init_snap(),
+                ctx.cmdline_opts(),
+            );
         }
         // Overwrites the .ilean data, in case the incremental updates went wrong.
         let n = mk_ilean_info_final_notification(

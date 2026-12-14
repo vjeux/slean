@@ -16,6 +16,7 @@ use lean_types::Option as LOption;
 use lean_types::lean::data::lsp::basic_aux::{Position, PositionApi, Range, RangeApi};
 use lean_types::lean::data::lsp::diagnostics::{DiagnosticWith, DiagnosticWithApi};
 use lean_types::lean::data::options::Options;
+use lean_types::lean::elab::command::State as CmdState;
 use lean_types::lean::language::basic::SnapshotTree;
 use lean_types::lean::language::lean::types::{CommandParsedSnapshot, HeaderParsedSnapshot};
 use lean_types::lean::server::file_worker::WorkerContext;
@@ -43,12 +44,61 @@ static ENABLED: AtomicBool = AtomicBool::new(false);
 /// Why the fast path was turned off for the rest of the worker's life.
 static OFF: Mutex<Option<String>> = Mutex::new(None);
 
-/// The last version whose report ended: its text, its snapshot and its commands' recordings, by
-/// the byte position where each starts.
+/// The last version whose report ended: its text, what the decision reads of its commands, and
+/// their recordings, by the byte position where each starts.
 struct Kept {
     text: String,
-    snap: Shared<HeaderParsedSnapshot>,
+    view: Arc<KeptView>,
     recs: Arc<HashMap<u64, Recording>>,
+}
+
+/// What the decision reads of the kept version (spec 030 FR24), without its snapshot tree: the tree,
+/// held through the next version's run, doubled an edit's peak memory (the old version's later
+/// commands, their info trees and messages, beside the new ones), and the pages that peak took
+/// stayed assigned (runtime, Dec 14: about half of lsp-proof-edit's settled RSS growth).
+struct KeptView {
+    /// Each command's span in the kept text.
+    spans: Vec<(usize, usize)>,
+    /// The command state before each command, then the one after the last, without their
+    /// messages, info trees, traces and snapshot tasks ([`slim`]): what `rl::changes` and
+    /// `rl::quot_contexts` read stays.
+    states: Vec<Shared<CmdState>>,
+    /// Each command's text hint (`rl::text_hint`).
+    hints: Vec<Option<u64>>,
+    /// Each command's own messages (its subtree without the next command's), as the reporter
+    /// prints them.
+    texts: Vec<String>,
+    /// Each command's own memorized interactive diagnostics, or why they are not known.
+    diags: Vec<Result<Shared<LArray<InteractiveDiagnostic>>, String>>,
+}
+
+/// `s` without what the decision never reads and the editor's requests take from the document's
+/// own snapshots: its messages, info trees, traces and snapshot tasks.
+fn slim(s: CmdState) -> CmdState {
+    use lean_containers::{PersistentArrayExt as _, PersistentHashMapExt as _};
+    use lean_types::lean::elab::command::StateApi as _;
+    use lean_types::lean::elab::info_tree::types::InfoState;
+    use lean_types::lean::util::trace::TraceState;
+    s.with_messages(slean_data::vocab::message::closed_terms::message_log_empty())
+        .with_info_state(InfoState::mk(
+            true,
+            lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
+            lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
+            lean_types::lean::data::persistent_array::PersistentArray::empty(),
+        ))
+        .with_trace_state(TraceState::mk(
+            0,
+            lean_types::lean::data::persistent_array::PersistentArray::empty(),
+        ))
+        .with_snapshot_tasks(LArray::new())
+}
+
+/// A command's own subtree: its node and its elaboration, without the next command (the second
+/// child of a `CommandParsedSnapshot`'s tree, when there is one).
+fn own_tree(t: SnapshotTree) -> SnapshotTree {
+    use lean_types::lean::language::basic::SnapshotTreeApi as _;
+    let first: Vec<_> = t.children().iter().take(1).cloned().collect();
+    t.with_children(LArray::from_vec(first))
 }
 
 static KEPT: Mutex<Option<Kept>> = Mutex::new(None);
@@ -117,7 +167,7 @@ fn collected_for(pos: u64, cmd: &CommandParsedSnapshot) -> Option<Recording> {
 /// recordings: collected during its run, or kept from the last version for the commands that end
 /// before the first difference (the same text after the same text). Commands without one are left out, and an edit whose
 /// decision needs them declines.
-pub(crate) fn keep(text: &str, snap: &HeaderParsedSnapshot) {
+pub(crate) fn keep(text: &str, snap: &HeaderParsedSnapshot, opts: &Options) {
     if !ENABLED.load(Ordering::Relaxed) {
         return;
     }
@@ -153,9 +203,43 @@ pub(crate) fn keep(text: &str, snap: &HeaderParsedSnapshot) {
         cmds.cmds.len(),
         recs.len()
     ));
+    let n = cmds.cmds.len();
+    let states = (0..=n)
+        .map(|x| {
+            let s = if x < n {
+                cmds.state_before(x)
+            } else {
+                cmds.state_after(n - 1)
+            };
+            Shared::new(slim(s))
+        })
+        .collect();
+    let overrides = lean_types::lean_std::data::tree_map::basic::TreeMap::<
+        lean_types::init::prelude::Name,
+        Obj,
+    >::empty()
+    .into_obj();
+    let (mut texts, mut diags) = (Vec::with_capacity(n), Vec::with_capacity(n));
+    for c in &cmds.cmds {
+        let own = own_tree(rl::command_tree(c));
+        let mut report = rl::Report::new(opts, false, &overrides);
+        report.tree(&own);
+        texts.push(report.out);
+        let mut ds = Vec::new();
+        diags.push(
+            moved_diagnostics(&own, 0, 0, &mut ds).map(|()| Shared::new(LArray::from_vec(ds))),
+        );
+    }
+    let view = KeptView {
+        hints: cmds.cmds.iter().map(|c| rl::text_hint(text, c)).collect(),
+        spans,
+        states,
+        texts,
+        diags,
+    };
     *kept = Some(Kept {
         text: text.to_string(),
-        snap: Shared::new(snap.clone()),
+        view: Arc::new(view),
         recs: Arc::new(recs),
     });
 }
@@ -194,15 +278,11 @@ impl Pending {
 
 /// Starts the fast decision for a new version (`new_snap` processing `new_text`) against the
 /// kept version, if the fast path is on and a version was kept.
-pub(crate) fn start(
-    new_text: &str,
-    new_snap: &HeaderParsedSnapshot,
-    opts: &Options,
-) -> Option<Pending> {
+pub(crate) fn start(new_text: &str, new_snap: &HeaderParsedSnapshot) -> Option<Pending> {
     if !on() {
         return None;
     }
-    let (old_text, old_snap, old_recs) = {
+    let (old_text, old_view, old_recs) = {
         let kept = KEPT.lock().unwrap_or_else(|e| e.into_inner());
         let Some(k) = kept.as_ref() else {
             dlog("no version kept yet");
@@ -216,23 +296,15 @@ pub(crate) fn start(
             stash.drain(..extra);
         }
         drop(stash);
-        (k.text.clone(), k.snap.clone(), k.recs.clone())
+        (k.text.clone(), k.view.clone(), k.recs.clone())
     };
     let slot = Arc::new(Mutex::new(None));
     let out = slot.clone();
     let new_text = new_text.to_string();
     let new_snap = Shared::new(new_snap.clone());
-    let opts = Shared::new(opts.clone());
     let act = crate::support::closure_fn(1, move |_| {
-        let outcome = decide(
-            &old_text,
-            old_snap.get(),
-            &old_recs,
-            &new_text,
-            new_snap.get(),
-            opts.get(),
-        )
-        .unwrap_or_else(Outcome::Declined);
+        let outcome = decide(&old_text, &old_view, &old_recs, &new_text, new_snap.get())
+            .unwrap_or_else(Outcome::Declined);
         *out.lock().unwrap_or_else(|e| e.into_inner()) = Some(outcome);
         Obj::boxed(0)
     });
@@ -269,18 +341,19 @@ fn line_of(text: &str, at: usize) -> u64 {
 /// commands may keep the kept version's diagnostics, else why not.
 fn decide(
     old_text: &str,
-    old_snap: &HeaderParsedSnapshot,
+    old: &KeptView,
     old_recs: &HashMap<u64, Recording>,
     new_text: &str,
     new_snap: &HeaderParsedSnapshot,
-    opts: &Options,
 ) -> Result<Outcome, String> {
     let e = fast::edit(old_text, new_text).ok_or("unchanged text")?;
     let shift = fast::line_shift(old_text, new_text, &e);
-    let oc = rl::commands(old_snap).ok_or("no commands")?;
-    let spans = oc.spans(old_text.len());
-    let (i, j) = fast::edited_commands(&spans, &e).ok_or("no command after the edit")?;
-    let last = oc.cmds.len() - 1;
+    let spans = &old.spans;
+    if spans.is_empty() {
+        return Err("no commands".into());
+    }
+    let (i, j) = fast::edited_commands(spans, &e).ok_or("no command after the edit")?;
+    let last = spans.len() - 1;
     if j >= last {
         return Err("no command after the edit".into());
     }
@@ -338,19 +411,16 @@ fn decide(
     let old_rec = merged(replaced.iter().copied());
     let new_rec = merged(new_recs.iter());
     let effects = rl::changes(
-        &oc.state_before(i),
-        &oc.state_before(j),
+        old.states[i].get(),
+        old.states[j].get(),
         &nc.state_before(k),
         Some(&old_rec),
         Some(&new_rec),
     )?;
     let changed = &effects.changed;
     if !effects.quot_diff.is_empty() {
-        let taken = rl::quot_contexts(&oc.state_after(last))?;
-        let hints: Vec<u64> = oc.cmds[j..last]
-            .iter()
-            .filter_map(|c| rl::text_hint(old_text, c))
-            .collect();
+        let taken = rl::quot_contexts(old.states[last + 1].get())?;
+        let hints: Vec<u64> = old.hints[j..last].iter().flatten().copied().collect();
         if !fast::quot_contexts_kept(&effects.quot_diff, &taken, &hints) {
             return Err("a later command's quotation context may move".into());
         }
@@ -378,14 +448,7 @@ fn decide(
         }
     }
     // The later commands' messages, for what the checks look for in them.
-    let overrides = lean_types::lean_std::data::tree_map::basic::TreeMap::<
-        lean_types::init::prelude::Name,
-        Obj,
-    >::empty()
-    .into_obj();
-    let mut report = rl::Report::new(opts, false, &overrides);
-    report.tree(&rl::command_tree(&oc.cmds[j]));
-    let later_text = report.out;
+    let later_text = old.texts[j..].concat();
     if !later_text.is_empty()
         && let Some(name) = changed
             .exts
@@ -414,12 +477,11 @@ fn decide(
         return Err("a later message may count the file's lines".into());
     }
     let mut later_diags = Vec::new();
-    moved_diagnostics(
-        &rl::command_tree(&oc.cmds[j]),
-        line_of(old_text, spans[j].0),
-        shift,
-        &mut later_diags,
-    )?;
+    let from_line = line_of(old_text, spans[j].0);
+    for ds in &old.diags[j..] {
+        let ds = ds.as_ref().map_err(String::clone)?;
+        shifted(ds.get(), from_line, shift, &mut later_diags)?;
+    }
     Ok(Outcome::Splice {
         later: Shared::new(LArray::from_vec(later_diags)),
         cut,
@@ -471,6 +533,24 @@ fn moved_range(r: &Range, from_line: u64, by: i64) -> Result<Range, String> {
 /// The diagnostics of `t` and the nodes under it (the later commands, in reporting order),
 /// moved by `by` lines; those of a node the reporter did not memorize, or pointing before line
 /// `from_line`, decline.
+/// The diagnostics `ds`, moved by `by` lines (each starting on `from_line` or after).
+fn shifted(
+    ds: &LArray<InteractiveDiagnostic>,
+    from_line: u64,
+    by: i64,
+    out: &mut Vec<InteractiveDiagnostic>,
+) -> Result<(), String> {
+    for d in ds.iter() {
+        let range = moved_range(d.range(), from_line, by)?;
+        let full = match d.full_range_q().get() {
+            Some(r) => LOption::some(moved_range(r, from_line, by)?),
+            None => LOption::none(),
+        };
+        out.push(d.clone().with_range(range).with_full_range_q(full));
+    }
+    Ok(())
+}
+
 fn moved_diagnostics(
     t: &SnapshotTree,
     from_line: u64,
@@ -481,14 +561,7 @@ fn moved_diagnostics(
     let diagnostics = t.element().diagnostics();
     if slean_data::vocab::message::has_unreported(diagnostics.msg_log()) {
         let diags = memorized(diagnostics).ok_or("a later command's diagnostics are not known")?;
-        for d in diags.iter() {
-            let range = moved_range(d.range(), from_line, by)?;
-            let full = match d.full_range_q().get() {
-                Some(r) => LOption::some(moved_range(r, from_line, by)?),
-                None => LOption::none(),
-            };
-            out.push(d.clone().with_range(range).with_full_range_q(full));
-        }
+        shifted(&diags, from_line, by, out)?;
     }
     for c in t.children().iter() {
         moved_diagnostics(c.task().get(), from_line, by, out)?;
