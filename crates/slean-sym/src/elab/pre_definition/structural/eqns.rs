@@ -532,13 +532,13 @@ fn eqn_info_find(
         .to_env_extension()
         .async_mode()
         .clone();
-    lean_calls::lean::env_extension::find_q(
+    slean_env::env_extension::map_find(
         slean_version::if_else_ge_4_37!({ &inst } else { inst }),
         &ext,
         env,
         n.clone(),
         &mode,
-        0,
+        lean_types::lean::environment::OLeanLevel::from_repr(0),
     )
     .get()
     .cloned()

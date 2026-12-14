@@ -6,7 +6,6 @@
 use crate::basic::{LocalDeclExt, MetaM, MetaOps, TransparencyMode, expr_array};
 use crate::imports::{self as lean, MetaResult};
 use crate::infer_type::LBool;
-use lean_calls::lean as lc;
 use lean_obj::except::catch_internal_id;
 use lean_types::lean::declaration::{ConstantInfo, ConstantInfoView, ReducibilityHints};
 slean_version::if_lt_4_37! {
@@ -3022,31 +3021,33 @@ fn is_def_eq_delta_step(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult<Del
             None => Ok(DeltaStep::Unknown),
             Some(s) => delta_step_k(m, t.clone(), s),
         },
-        (Some(ti), Some(si)) => match lc::declaration::compare(&hints(&ti), &hints(&si)) {
-            0 => match unfold(m, t)? {
-                None => Ok(DeltaStep::Unknown),
-                Some(t) => delta_step_k(m, t, s.clone()),
-            },
-            2 => match unfold(m, s)? {
-                None => Ok(DeltaStep::Unknown),
-                Some(s) => delta_step_k(m, t.clone(), s),
-            },
-            _ => {
-                if info_name(&ti) == info_name(&si) {
-                    // `if t.isApp && s.isApp && (← tryHeuristic t s)`: do-notation runs the nested
-                    // action before the condition, so `tryHeuristic` runs (and keeps the
-                    // assignments it makes) even when `t` or `s` is not an application.
-                    let heuristic = try_heuristic(m, t, s)?;
-                    if matches!(t.view(), ExprView::App { .. })
-                        && matches!(s.view(), ExprView::App { .. })
-                        && heuristic
-                    {
-                        return Ok(DeltaStep::Eq);
+        (Some(ti), Some(si)) => {
+            match slean_data::vocab::declaration::hints_compare(&hints(&ti), &hints(&si)) as u8 {
+                0 => match unfold(m, t)? {
+                    None => Ok(DeltaStep::Unknown),
+                    Some(t) => delta_step_k(m, t, s.clone()),
+                },
+                2 => match unfold(m, s)? {
+                    None => Ok(DeltaStep::Unknown),
+                    Some(s) => delta_step_k(m, t.clone(), s),
+                },
+                _ => {
+                    if info_name(&ti) == info_name(&si) {
+                        // `if t.isApp && s.isApp && (← tryHeuristic t s)`: do-notation runs the nested
+                        // action before the condition, so `tryHeuristic` runs (and keeps the
+                        // assignments it makes) even when `t` or `s` is not an application.
+                        let heuristic = try_heuristic(m, t, s)?;
+                        if matches!(t.view(), ExprView::App { .. })
+                            && matches!(s.view(), ExprView::App { .. })
+                            && heuristic
+                        {
+                            return Ok(DeltaStep::Eq);
+                        }
                     }
+                    delta_step_unfold_both(m, t, s)
                 }
-                delta_step_unfold_both(m, t, s)
             }
-        },
+        }
     }
 }
 

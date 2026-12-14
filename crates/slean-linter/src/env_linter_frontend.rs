@@ -201,7 +201,7 @@ fn find_declaration_ranges_q(m: &CoreM<'_>, decl: &Name) -> Option<DeclarationRa
         slean_version::if_else_ge_4_37!({
             lean_calls::lean::env_extension::find_q(&inh, ext, env.clone(), target.clone(), &mode, level) // lean-calls: spec 036 FR4 (v4.37 borrow)
         } else {
-            lean_calls::lean::env_extension::find_q(inh, ext, env.clone(), target.clone(), &mode, level)
+            slean_env::env_extension::map_find(inh, ext, env.clone(), target.clone(), &mode, lean_types::lean::environment::OLeanLevel::from_repr(level))
         })
         .get()
         .cloned()
@@ -213,7 +213,7 @@ fn find_declaration_ranges_q(m: &CoreM<'_>, decl: &Name) -> Option<DeclarationRa
     let builtin = lean_obj::monad::LeanRef::<
         lean_types::lean_std::data::tree_map::basic::TreeMap<Name, DeclarationRanges>,
     >::new(
-        lean_calls::lean::declaration_range::BUILTIN_DECL_RANGES
+        slean_env::lean_globals::lean::declaration_range::BUILTIN_DECL_RANGES
             .get()
             .clone(),
     )

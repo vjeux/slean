@@ -549,13 +549,13 @@ pub fn with_eqn_options_ported<T>(
         .clone();
     let inhabited = lean_types::init::prelude::Inhabited::mk(LArray::new());
     // v4.37's compiled `MapDeclarationExtension.find?` borrows the `Inhabited` instance.
-    let values = lc::env_extension::find_q(
+    let values = slean_env::env_extension::map_find(
         slean_version::if_else_ge_4_37!({ &inhabited } else { inhabited }),
         ext,
         m.env(),
         decl_name.clone(),
         &async_mode,
-        0,
+        lean_types::lean::environment::OLeanLevel::from_repr(0),
     )
     .get()
     .cloned();
@@ -590,7 +590,7 @@ pub fn save_eqn_affecting_options(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> 
     let inst = slean_data::lean_globals::lean::data::kv_map::INST_VALUE_BOOL.get();
     let mut non_defaults = Vec::new();
     for o in eqn_affecting_options().iter() {
-        let v = lc::data::options::option_get(inst.clone(), &opts, o).get();
+        let v = slean_data::data::options::option_get(inst.clone(), &opts, o).get();
         if v != o.def_value().get() {
             non_defaults.push(lean_types::Prod::new(
                 o.name().clone(),

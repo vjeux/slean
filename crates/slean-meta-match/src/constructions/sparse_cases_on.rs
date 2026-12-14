@@ -284,14 +284,14 @@ pub fn get_sparse_cases_on_info_core(
         crate::lean_globals::lean::meta::constructions::sparse_cases_on::INST_INHABITED_SPARSE_CASES_ON_INFO
             .get()
             .clone();
-    lean_calls::lean::env_extension::find_q(
+    slean_env::env_extension::map_find(
         // v4.37's compiled `MapDeclarationExtension.find?` borrows the instance.
         slean_version::if_else_ge_4_37!({ &inhabited } else { inhabited }),
         ext,
         env.clone(),
         name.clone(),
         &async_mode,
-        0,
+        lean_types::lean::environment::OLeanLevel::from_repr(0),
     )
     .get()
     .cloned()

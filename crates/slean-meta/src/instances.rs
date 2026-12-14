@@ -356,16 +356,16 @@ pub fn scoped_ext_add<A: lean_obj::Value, B: lean_obj::Value, S: lean_obj::Value
 ) {
     match attr_kind {
         0 => crate::imports::meta_modify_env(m, |env| {
-            lc::scoped_env_extension::add_entry(ext, env, b)
+            slean_env::scoped_env_extension::add_entry(ext, env, b)
         }),
         1 => crate::imports::meta_modify_env(m, |env| {
-            lc::scoped_env_extension::add_local_entry(ext, env, b)
+            slean_env::scoped_env_extension::add_local_entry(ext, env, b)
         }),
         _ => {
             use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
             let ns = m.inner().ctx().to_cold().curr_namespace().clone();
             crate::imports::meta_modify_env(m, |env| {
-                lc::scoped_env_extension::add_scoped_entry(ext, env, ns, b)
+                slean_env::scoped_env_extension::add_scoped_entry(ext, env, ns, b)
             })
         }
     }

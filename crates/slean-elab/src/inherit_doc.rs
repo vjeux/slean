@@ -140,14 +140,14 @@ fn find_inherited(env: LeanEnvironment, n: &Name) -> Option<Name> {
     .async_mode()
     .clone();
     let inhabited = Inhabited::mk(Name::anonymous());
-    lean_calls::lean::env_extension::find_q(
+    slean_env::env_extension::map_find(
         // v4.37's compiled `MapDeclarationExtension.find?` borrows the instance.
         slean_version::if_else_ge_4_37!({ &inhabited } else { inhabited }),
         &ext,
         env,
         n.clone(),
         &mode,
-        1,
+        lean_types::lean::environment::OLeanLevel::from_repr(1),
     )
     .get()
     .cloned()

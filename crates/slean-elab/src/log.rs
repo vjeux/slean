@@ -351,10 +351,10 @@ pub fn find_declaration_ranges_core_q<M: EnvFileMapM>(
     decl_name: &Name,
 ) -> lean_types::Option<lean_types::lean::data::declaration_range::DeclarationRanges> {
     let env = m.env();
-    let ext = lean_calls::lean::declaration_range::DECL_RANGE_EXT.get();
+    let ext = slean_env::lean_globals::lean::declaration_range::DECL_RANGE_EXT.get();
     let default = || {
         lean_types::init::prelude::Inhabited::from_obj(
-            lean_calls::lean::data::declaration_range::INST_INHABITED_DECLARATION_RANGES_DEFAULT
+            slean_data::lean_globals::lean::data::declaration_range::INST_INHABITED_DECLARATION_RANGES_DEFAULT
                 .get()
                 .clone()
                 .into_obj(),
@@ -374,24 +374,24 @@ pub fn find_declaration_ranges_core_q<M: EnvFileMapM>(
     );
     // `OLeanLevel.exported` is 0, `.server` 1.
     // v4.37's compiled `MapDeclarationExtension.find?` borrows the instance.
-    let r = lean_calls::lean::env_extension::find_q(
+    let r = slean_env::env_extension::map_find(
         slean_version::if_else_ge_4_37!({ &default() } else { default() }),
         ext,
         env.clone(),
         decl_name.clone(),
         &async_mode,
-        0,
+        lean_types::lean::environment::OLeanLevel::from_repr(0),
     );
     if r.get().is_some() {
         return r;
     }
-    lean_calls::lean::env_extension::find_q(
+    slean_env::env_extension::map_find(
         slean_version::if_else_ge_4_37!({ &default() } else { default() }),
         ext,
         env,
         decl_name.clone(),
         &async_mode,
-        1,
+        lean_types::lean::environment::OLeanLevel::from_repr(1),
     )
 }
 

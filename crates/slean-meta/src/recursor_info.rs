@@ -8,7 +8,6 @@
 
 use crate::basic::{MetaM, MetaOps};
 use crate::imports::MetaResult;
-use lean_calls::lean as lc;
 use lean_obj::Nat;
 use lean_types::lean::declaration::{ConstantInfoView, RecursorValApi as _};
 use lean_types::lean::meta::recursor_info::{
@@ -536,7 +535,7 @@ pub fn num_minors(info: &RecursorInfo) -> Nat {
 
 /// `getMajorPos? env declName`: the `[recursor n]` attribute's parameter.
 pub fn get_major_pos_q(env: Environment, decl_name: Name) -> Option<Nat> {
-    lc::attributes::get_param_q(
+    slean_env::attributes::get_param_q(
         lean_types::init::prelude::Inhabited::mk(Nat::small(0)),
         crate::lean_globals::lean::meta::recursor_info::RECURSOR_ATTRIBUTE.get(),
         env,

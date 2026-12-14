@@ -393,7 +393,7 @@ pub fn module_postpone_compile(m: &Obj) -> bool {
     let inst = slean_data::lean_globals::lean::data::kv_map::INST_VALUE_BOOL
         .get()
         .clone();
-    lean_calls::lean::data::options::option_get(inst, &opts, POSTPONE_COMPILE.get()).get()
+    slean_data::data::options::option_get(inst, &opts, POSTPONE_COMPILE.get()).get()
 }
 
 /// `Lake.Module.dynlibName`: the module's initialization stem, under its package's id.

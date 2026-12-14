@@ -5,7 +5,6 @@
 
 #![forbid(unsafe_code)]
 
-use lean_calls::lean as lc;
 use lean_obj::{LArray, Nat};
 use lean_types::lean::environment::ConstantKind;
 use lean_types::lean::meta::tactic::simp::simp_theorems::{SimpEntry, SimpEntryApi as _};
@@ -34,16 +33,16 @@ pub(crate) fn ext_add_entry<E: lean_obj::Value>(
         ScopedEnvExtension::from_obj(ext.clone());
     match attr_kind {
         0 => slean_meta::imports::meta_modify_env(m, |env| {
-            lc::scoped_env_extension::add_entry(ext, env, entry)
+            slean_env::scoped_env_extension::add_entry(ext, env, entry)
         }),
         1 => slean_meta::imports::meta_modify_env(m, |env| {
-            lc::scoped_env_extension::add_local_entry(ext, env, entry)
+            slean_env::scoped_env_extension::add_local_entry(ext, env, entry)
         }),
         _ => {
             use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
             let ns = m.inner().ctx().to_cold().curr_namespace().clone();
             slean_meta::imports::meta_modify_env(m, |env| {
-                lc::scoped_env_extension::add_scoped_entry(ext, env, ns, entry)
+                slean_env::scoped_env_extension::add_scoped_entry(ext, env, ns, entry)
             })
         }
     }

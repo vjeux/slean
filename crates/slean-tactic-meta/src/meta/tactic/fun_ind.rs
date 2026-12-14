@@ -3438,13 +3438,13 @@ fn map_decl_find<T: Value>(
         .async_mode()
         .clone();
     // `EnvExtension.find?` borrows its `Inhabited` instance from v4.37 (spec 036 FR4).
-    lean_calls::lean::env_extension::find_q(
+    slean_env::env_extension::map_find(
         slean_version::if_else_ge_4_37!({ &inst } else { inst }),
         ext,
         env,
         n.clone(),
         &mode,
-        0,
+        lean_types::lean::environment::OLeanLevel::from_repr(0),
     )
     .get()
     .cloned()

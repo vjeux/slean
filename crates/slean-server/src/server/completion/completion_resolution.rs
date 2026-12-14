@@ -4,7 +4,6 @@
 
 use crate::support;
 use lean_calls::init::data::format::basic as format_calls;
-use lean_calls::lean::attributes as attr_calls;
 use lean_calls::lean::declaration as decl_calls;
 use lean_obj::closure::Closure;
 use lean_obj::{LString, Nat, Obj, Shared, Value};
@@ -109,7 +108,8 @@ pub fn completion_item_resolve(
                 let attr =
                     slean_linter::lean_globals::lean::linter::deprecated::DEPRECATED_ATTR.get();
                 let inh = lean_types::init::prelude::Inhabited::from_obj(Obj::boxed(0));
-                let param = attr_calls::get_param_q(inh, attr, env.clone(), decl_name.clone());
+                let param =
+                    slean_env::attributes::get_param_q(inh, attr, env.clone(), decl_name.clone());
                 param.get().map(|param| {
                     if let Some(text) = param.text_q().get() {
                         text.as_str().to_string()
