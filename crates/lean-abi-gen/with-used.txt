@@ -695,6 +695,7 @@ with_import_all
 with_import_caching_task_q
 with_import_modules
 with_import_realization_ctx_q
+with_imported
 with_imported_entries
 with_importing
 with_importing_raw
@@ -881,6 +882,7 @@ with_lctx_prime
 with_lctx_term
 with_lead_word
 with_lead_word_ident
+with_leading
 with_leading1
 with_leading_parsers
 with_leading_table
