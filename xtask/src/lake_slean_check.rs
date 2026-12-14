@@ -28,8 +28,9 @@ pub const USAGE: &str = "  lake-slean-check [--slean BIN]
       import's public change must rebuild its importer, an executable then running the new code
       (Lake's tests/lake/tests/rebuild); a module named with an escaped component (`Num.«3d»`)
       must be built and replayed; SIGTERM to a building `lake` must stop its `lean` (exit 143,
-      the child gone, no temporary file left); and a failing rebuild must leave no `.slean` of the
-      module, natively and through Lake's own build (SLEAN_LAKE_NATIVE=0). BIN is a
+      the child gone, no temporary file left); a failing rebuild must leave no `.slean` of the
+      module, natively and through Lake's own build (SLEAN_LAKE_NATIVE=0); and a failed module's
+      report and its dependents' module-system warnings must be Lake's own build's. BIN is a
       slean toolchain's lake (default
       target/slean-toolchain/bin/lake).
 ";
@@ -589,6 +590,73 @@ pub fn run(args: &Args) -> Result<(), String> {
             ),
         );
     }
+    // 16. A build where a module fails: its report starts with `fetchImportInfo`'s module-system
+    // warnings, and a module importing it is shown as run with its own (real-closed-field), as
+    // Lake's own build reports them (the trace lines aside).
+    let fw = scratch.join("fw");
+    let fw_write = |rel: &str, text: &str| -> Result<(), String> {
+        let f = fw.join(rel);
+        std::fs::create_dir_all(f.parent().unwrap_or(&fw)).map_err(|e| e.to_string())?;
+        std::fs::write(&f, text).map_err(|e| format!("{}: {e}", f.display()))
+    };
+    fw_write(
+        "msys/lakefile.toml",
+        "name = \"msys\"\nrequiresModuleSystem = true\n\n[[lean_lib]]\nname = \"Msys\"\n",
+    )?;
+    fw_write("msys/Msys/A.lean", "module\npublic def a : Nat := 1\n")?;
+    fw_write(
+        "root/lakefile.toml",
+        "name = \"fw\"\ndefaultTargets = [\"Fw\"]\n\n[[require]]\nname = \"msys\"\npath = \"../msys\"\n\n[[lean_lib]]\nname = \"Fw\"\n",
+    )?;
+    fw_write(
+        "root/Fw/Bad.lean",
+        "import Msys.A\ndef bad : Nat := \"no\"\n",
+    )?;
+    fw_write(
+        "root/Fw/Next.lean",
+        "import Fw.Bad\nimport Msys.A\ndef next : Nat := a\n",
+    )?;
+    fw_write("root/Fw.lean", "import Fw.Next\n")?;
+    let fw_root = fw.join("root");
+    run_in(&fw_root, &lake, &["update"], &native_env)?;
+    let shown = |o: &Outcome| -> (i32, Vec<String>) {
+        let (code, lines) = comparable(o, &fw_root);
+        let lines = lines
+            .into_iter()
+            .filter(|l| !l.starts_with("trace:") && !l.starts_with("info:"))
+            .collect();
+        (code, lines)
+    };
+    let clean = || {
+        let _ = std::fs::remove_dir_all(fw_root.join(".lake/build"));
+        let _ = std::fs::remove_dir_all(fw.join("msys/.lake/build"));
+    };
+    clean();
+    let lake_own = run_in(
+        &fw_root,
+        &lake,
+        &["build"],
+        &[native_env[0], ("SLEAN_LAKE_NATIVE", "0")],
+    )?;
+    clean();
+    let native = run_in(&fw_root, &lake, &["build"], &native_env)?;
+    let (want, got) = (shown(&lake_own), shown(&native));
+    let ran_next = got
+        .1
+        .iter()
+        .any(|l| l.starts_with("⚠ [_/") && l.ends_with("] Ran Fw.Next"));
+    step(
+        16,
+        "a failed module's dependents' warnings, as Lake's own build",
+        want == got && want.0 != 0 && ran_next,
+        format!(
+            "Lake's own build (exit {}):\n{}\nnative (exit {}):\n{}",
+            want.0,
+            want.1.join("\n"),
+            got.0,
+            got.1.join("\n")
+        ),
+    );
     if failures.is_empty() {
         Ok(())
     } else {

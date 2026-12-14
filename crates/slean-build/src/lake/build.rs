@@ -1288,7 +1288,8 @@ impl Plan {
         self.lake_pkgs + self.lake_custom.len()
     }
 
-    /// A failed module job as Lake reports it: `✖ [k/N] Building M (time)`, then its whole log.
+    /// A failed module job as Lake reports it: `✖ [k/N] Building M (time)`, then its whole log,
+    /// which starts with `fetchImportInfo`'s module-system warnings (logged before `lean` runs).
     /// `index` is the module job's ([`Plan::take_index`]).
     fn lake_report_failed(
         &self,
@@ -1298,6 +1299,12 @@ impl Plan {
         log: &[LogEntry],
         opts: &BuildOptions,
     ) {
+        let pre = self
+            .by_name
+            .get(&Name::from_dotted(name))
+            .map(|&i| self.module_system_warnings(i))
+            .unwrap_or_default();
+        let log: Vec<&LogEntry> = pre.iter().chain(log.iter()).collect();
         let icon = lake_icon(log.iter().map(|e| e.level.as_str())).unwrap_or('✖');
         let time = if ms > 0 {
             format!(" ({})", lake_format_time(ms))
@@ -2460,13 +2467,29 @@ impl Plan {
             .any(|&d| done[d].get().is_none_or(|d| d.export.is_none()))
         {
             if opts.lake_output {
-                // Lake's job for a module whose import failed ends without a log: counted, and
-                // shown (as run) only when verbose.
+                // Lake's job for a module whose import failed logs `fetchImportInfo`'s
+                // module-system warnings (every import's, before the failed one is awaited) and
+                // ends: counted, shown as run with them when there are any (its `irArts` job
+                // never logs), and every job when verbose.
                 let index = self.take_index(finished, opts, 2);
+                let name = m.name.to_string();
+                let warnings = self.module_system_warnings(i);
+                let mut out = String::new();
+                if !warnings.is_empty() {
+                    out.push_str(&format!(
+                        "⚠ [{index}/{}] Ran {name}\n",
+                        self.lake_job_count()
+                    ));
+                    for e in &warnings {
+                        out.push_str(&format!("{}: {}\n", e.level, e.message));
+                    }
+                } else if opts.verbose {
+                    out.push_str(&self.lake_ran(index, &name));
+                }
                 if opts.verbose {
-                    let name = m.name.to_string();
-                    let out = self.lake_ran(index, &name)
-                        + &self.lake_ran(index + 1, &format!("{name}:irArts"));
+                    out.push_str(&self.lake_ran(index + 1, &format!("{name}:irArts")));
+                }
+                if !out.is_empty() {
                     lake_write(opts, &out);
                 }
             }
