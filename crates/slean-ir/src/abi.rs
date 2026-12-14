@@ -676,7 +676,7 @@ pub fn lookup_loaded_symbol(name: &std::ffi::CStr) -> *mut c_void {
 
 /// Set in the environment of the `lean --print-prefix` that [`toolchain_dir`] runs: that process
 /// does not run one in turn.
-const PRINT_PREFIX_PROBE: &str = "SLEAN_PRINT_PREFIX_PROBE";
+const PRINT_PREFIX_PROBE: &str = "SLEAN_INTERNAL_PRINT_PREFIX_PROBE";
 
 /// The directory of the reference Lean toolchain: `$LEAN_SYSROOT`, else the toolchain this
 /// executable is in ([`toolchain_of_exe`]), else `lean --print-prefix`. That last one is never run

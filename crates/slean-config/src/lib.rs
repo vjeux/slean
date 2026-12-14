@@ -9,6 +9,9 @@
 //!   per-user secret kept apart from the caches, in [`config_root`]`/key`.
 #![forbid(unsafe_code)]
 
+pub mod env;
+pub use env::{LogTarget, debug, log, off, tune};
+
 use std::ffi::OsString;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};

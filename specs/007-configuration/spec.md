@@ -18,6 +18,12 @@ slean grew one environment variable per experiment, one cache directory per subs
 
 - **FR1 — One cache root.** *(review)* Every cache slean writes for its user (import images, regions, proof terms, CDN objects, plugin shims, the exact index, the record of validated `.olean` files, the lake path's files) MUST be a directory or file of the cache root, found through `slean_config::cache_root` / `cache_dir`; an empty `XDG_CACHE_HOME` or `HOME` MUST count as unset, and with neither set there MUST be no cache root (each cache then keeps nothing, or uses the temporary directory where it did before).
 - **FR2 — One secret, one key per purpose.** Everything slean authenticates on disk with a per-user secret (import images, spec 011 FR11; sealed shared libraries, spec 003 FR14; the record of validated `.olean` files, spec 017 FR22) MUST use a key derived from the one secret for its own purpose (BLAKE3's key derivation, so that what one purpose authenticates never passes for another's). The secret MUST be made on first use whole (written to a file of its own, then linked into place: the first link wins, and no reader sees part of one) and owner-only, and a secret others can read or write, or one not 32 bytes long, MUST be refused.
+- **FR3 — Twelve variables for users.** The variables a user sets MUST be exactly slean-config's `USER_VARS`, each documented there: `SLEAN_KERNEL`, `SLEAN_PROOF_CACHE`, `SLEAN_CDN`, `SLEAN_OLEAN`, `SLEAN_IMAGES`, `SLEAN_JIT`, `SLEAN_DAEMON`, `SLEAN_REPL_SERVER`, and the four lists of FR4–FR6.
+- **FR4 — One log variable.** A subsystem's diagnostics MUST be asked for with `SLEAN_LOG=<area>[=<file>][,…]` (`slean_config::log`): the area's lines on stderr, or appended to the file in one write each; `all` stands for every area not named. The areas MUST be listed in `LOG_AREAS`.
+- **FR5 — One switch-off variable.** A subsystem on by default MUST be turned off with `SLEAN_OFF=<feature>[,…]` (`slean_config::off`), its feature listed in `OFF_FEATURES`.
+- **FR6 — Tuning and debugging lists.** A number a user may tune (a threshold, a size, a thread count, a timeout) MUST be read with `SLEAN_TUNE=<key>=<value>[,…]` (`slean_config::tune`; the last value of a key wins, an unparsable one counts as unset), and a developer's check or trace with `SLEAN_DEBUG=<flag>[,…]` (`slean_config::debug`), each listed in `TUNE_KEYS` or `DEBUG_FLAGS`.
+- **FR7 — Internal variables say so.** A variable slean sets for its own processes or tests MUST be named `SLEAN_INTERNAL_*` and listed in `INTERNAL_VARS`.
+- **FR8 — The list is checked.** `cargo xtask env-check`, run by pre-push, MUST refuse a `SLEAN_*` variable named in a string literal of slean's crates (their `tests/` and `benches/` left out, and the tools that only pass variables to what they test) that FR3 and FR7 do not list and that is not among `LEGACY_VARS`, the variables of before the consolidation not yet moved under FR4–FR7, a list that MUST only shrink; and an area, feature, key or flag passed to slean-config as a literal that its list does not name.
 
 ## Verification plan
 
@@ -25,9 +31,19 @@ slean grew one environment variable per experiment, one cache directory per subs
 |-----|--------------|-------|
 | FR1 | slean-config `the_cache_root_follows_xdg_then_home`; `review: no crate but slean-config reads XDG_CACHE_HOME for slean's own caches` | unit, review |
 | FR2 | slean-config `one_secret_gives_each_purpose_its_own_key`, `a_secret_others_can_read_is_refused`, `concurrent_first_uses_agree_on_one_secret` | unit |
+| FR3 | slean-config `the_registry_names_each_variable_once` | unit |
+| FR4 | slean-config `log_areas_go_to_stderr_or_their_file` | unit |
+| FR5 | slean-config `the_registry_names_each_variable_once`; `xtask env-check` | unit, integration |
+| FR6 | slean-config `tune_reads_the_last_value_of_a_key` | unit |
+| FR7 | slean-config `the_registry_names_each_variable_once` | unit |
+| FR8 | xtask `unlisted_names_are_refused`; `xtask env-check` (pre-push) | unit, integration |
 
 ## Decision log
 
 ### DEC-1 — One secret, a key derived per purpose
 
 The three secrets of before (`image-key`, `seal.key`, `olean-validated.key`) became one, from which each purpose derives its key with BLAKE3's key derivation (its purpose string as the context). A user then has one file to protect, back up or delete, and still nothing one purpose authenticates passes for another's: the keys share no bytes an attacker could reuse across purposes. The records authenticated under the old secrets miss once after the change (images saved again, shims rebuilt, regions walked once), which costs less than carrying three secrets forever. The coordinator, Dec 14 (item 6 of the pre-launch cleanup, approved by vjeux): "one shared helper for cache root + one secret key".
+
+### DEC-2 — Four lists instead of a variable per knob, and no aliases
+
+`SLEAN_LOG`, `SLEAN_OFF`, `SLEAN_TUNE` and `SLEAN_DEBUG` hold what 122 variables did, so that a user reads one short list of documented knobs, and a new diagnostic, switch or number is an entry in slean-config's registry rather than a new variable. The old names are not kept as aliases (AGENTS.md: breaking changes are fine; nobody depends on slean yet); the callers in xtask, the oracle and the tests change in the same commits, and the coordinator broadcasts each rename table. Approved by the coordinator for vjeux, Dec 14: "8 documented user knobs + SLEAN_LOG, plus SLEAN_OFF / SLEAN_TUNE / SLEAN_DEBUG / SLEAN_INTERNAL_*, … zero legacy aliases, pre-push env-check enforcing the registry".

@@ -10,6 +10,7 @@ publish = false
 clap = { workspace = true, features = ["derive"] }
 object = { workspace = true, features = ["read_core", "archive", "elf", "macho", "std"] }
 cpp_demangle = { workspace = true }
+slean-config = { path = "../crates/slean-config" }
 slean-oracle = { path = "../crates/slean-oracle" }
 # `cargo xtask snapshot`: the proof-state snapshot RPC's client (spec 032).
 slean-snapshot-client = { path = "../crates/slean-snapshot-client" }

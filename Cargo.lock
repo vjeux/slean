@@ -2375,6 +2375,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "slean-cdn",
+ "slean-config",
  "slean-db",
  "slean-hash",
  "slean-install",

@@ -22,6 +22,7 @@ mod downstream;
 mod downstream_summary;
 mod edit_replay;
 mod elab_prof;
+mod env_check;
 mod export_diff;
 mod externs;
 mod fast_gate;
@@ -257,6 +258,7 @@ fn main() {
         Some("perf-tests") => perf_tests::run(args),
         Some("ra") => ra::main(&args.collect::<Vec<_>>()),
         Some("direct-calls") => direct_calls::run(args),
+        Some("env-check") => env_check::run(args),
         Some("images-aot-check") => images_aot_check::run(args),
         Some("lake-archive-check") => lake_archive_check::run(args),
         Some("gen-check") => gen_check::run(args),

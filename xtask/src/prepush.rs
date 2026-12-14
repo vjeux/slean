@@ -576,6 +576,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // spec 016 FR55: lean-calls crossings into Lean/Lake only go down (seconds).
     eprintln!("pre-push: direct-calls --check");
     crate::direct_calls::check_crossings(&crate::util::repo_root(), &base_ref)?;
+    // spec 007 FR8: every SLEAN_* variable, log area, feature, key and flag is listed (seconds).
+    eprintln!("pre-push: env-check");
+    crate::env_check::check(&crate::util::repo_root())?;
     // spec 004 FR20: verify every crate's ports.txt has no stale marks or overridden perf holds.
     eprintln!("pre-push: ports-check");
     crate::ports_check::run(std::iter::empty())?;
