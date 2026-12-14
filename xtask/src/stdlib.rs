@@ -486,12 +486,14 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             None => lean_build_dir(&args)?,
         },
     };
-    // spec 035 FR10: on Linux the binary's link also writes slean's `libleanshared.so` beside the
-    // link arguments, linked by the wrapper from the same objects; `cargo rustc` gives the binary
-    // alone that linker (one package: slean-version's features named through slean-cli). The
-    // library also defines the compiled-only Lean functions the stock toolchain's bundled programs
-    // (lean-beam, ...) call, compiled from its IR (`SLEAN_INTERNAL_SHARED_BUNDLED`).
-    let shared_out = cfg!(target_os = "linux").then(|| out.join(crate::shared_lib::SONAME));
+    // spec 035 FR10: the binary's link also writes slean's `libleanshared` (`.so`, `.dylib` on
+    // macOS, FR7) beside the link arguments, linked by the wrapper from the same objects; `cargo
+    // rustc` gives the binary alone that linker (one package: slean-version's features named
+    // through slean-cli). The library also defines the compiled-only Lean functions the stock
+    // toolchain's bundled programs (lean-beam, ...) call, compiled from its IR
+    // (`SLEAN_INTERNAL_SHARED_BUNDLED`).
+    let shared_out = cfg!(any(target_os = "linux", target_os = "macos"))
+        .then(|| out.join(crate::shared_lib::SONAME));
     let linker_wrapper = out.join(crate::shared_lib::WRAPPER_NAME);
     if shared_out.is_some() {
         let exe = std::env::current_exe().map_err(|e| e.to_string())?;
@@ -616,9 +618,9 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         std::fs::remove_dir_all(&lib).map_err(|e| format!("{}: {e}", lib.display()))?;
     }
     let toolchain = assemble_toolchain(&built, &base, &toolchain_dir)?;
-    // spec 035 FR10: slean's libraries in place of stock Lean's (Linux; macOS keeps the stock
-    // ones until its shared library is built): its libleanshared for every Lean version, its
-    // static runtime in place of the stock static libraries for the default one.
+    // spec 035 FR10: slean's libraries in place of stock Lean's (Linux and macOS): its
+    // libleanshared for every Lean version, its static runtime in place of the stock static
+    // libraries for the default one.
     if let Some(shared) = &shared_out {
         if !shared.is_file() {
             return Err(format!(
@@ -2396,7 +2398,7 @@ fn multicall_drivers(out: &Path, drivers: &[(&str, &Path)]) -> Result<Vec<PathBu
     ];
     let dir = out.join("obj/multicall");
     std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let objcopy = std::env::var("OBJCOPY").unwrap_or_else(|_| "objcopy".into());
+    let objcopy = objcopy_program();
     let mut objects = Vec::with_capacity(drivers.len());
     for (tool, o) in drivers {
         let data = std::fs::read(o).map_err(|e| format!("{}: {e}", o.display()))?;

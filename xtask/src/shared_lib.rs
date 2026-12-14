@@ -19,20 +19,34 @@ pub const OUT_ENV: &str = "SLEAN_INTERNAL_SHARED_OUT";
 /// The variable naming the C compiler driver the wrapper links with (default `cc`, rustc's).
 pub const CC_ENV: &str = "SLEAN_INTERNAL_SHARED_CC";
 /// The library's file name and SONAME: the name plugins built against Lean's need.
-pub const SONAME: &str = "libleanshared.so";
+pub const SONAME: &str = if cfg!(target_vendor = "apple") {
+    "libleanshared.dylib"
+} else {
+    "libleanshared.so"
+};
 /// The binary's entry point (its Rust `main`, which starts Rust's runtime) under the name a
 /// launcher calls.
 pub const ENTRY: &str = "slean_lib_main";
 /// The names stock Lean's other shared libraries go by, which plugins built against them need:
 /// links to slean's one library in the toolchain's `lib/lean` (the dynamic loader opens one file
-/// for all of them: it compares files, not names).
-pub const ALIASES: &[&str] = &[
-    "libLake_shared.so",
-    "libInit_shared.so",
-    "libleanshared_1.so",
-    "libleanshared_2.so",
-    "libleanshared_3.so",
-];
+/// for all of them: it compares files, not names; on macOS, dyld finds each import in the one
+/// image whichever of these names the program recorded it under).
+pub const ALIASES: &[&str] = if cfg!(target_vendor = "apple") {
+    &[
+        "libLake_shared.dylib",
+        "libInit_shared.dylib",
+        "libleanshared_1.dylib",
+        "libleanshared_2.dylib",
+    ]
+} else {
+    &[
+        "libLake_shared.so",
+        "libInit_shared.so",
+        "libleanshared_1.so",
+        "libleanshared_2.so",
+        "libleanshared_3.so",
+    ]
+};
 
 /// True when this process was started as the linker wrapper.
 pub fn invoked_as_wrapper() -> bool {
@@ -74,7 +88,7 @@ pub fn wrapper_main() -> ! {
         }
     };
     let out = PathBuf::from(out);
-    let tmp = out.with_extension(format!("so.tmp.{}", std::process::id()));
+    let tmp = out.with_extension(format!("tmp.{}", std::process::id()));
     // The executable just linked (its `-o`), which compiles the bundled programs' shim.
     let exe_out = expanded
         .iter()
@@ -127,20 +141,34 @@ pub fn wrapper_main() -> ! {
     std::process::exit(0)
 }
 
-/// The executable's link arguments `args` turned into the shared library's, written to `out`:
-/// `-pie` becomes `-shared` with the SONAME, calls between the library's own functions bound
-/// within it (`-Bsymbolic-functions`, as they are in the executable), and the entry point exported
-/// as [`ENTRY`]; `-o` names `out`. None for a link that makes no position-independent executable
-/// (rustc on macOS passes no `-pie`: there the library is not built yet).
+/// The executable's link arguments `args` turned into the shared library's, written to `out`.
+/// On Linux, `-pie` becomes `-shared` with the SONAME, calls between the library's own functions
+/// bound within it (`-Bsymbolic-functions`, as they are in the executable), and the entry point
+/// exported as [`ENTRY`]. On macOS (spec 035 FR7: rustc passes no `-pie` there, executables
+/// being position-independent anyway), `-dynamiclib` with the install name `@rpath/<SONAME>` and
+/// the entry point as an alias of `main` (the two-level namespace already binds the library's
+/// own calls within it). `-o` names `out`. None for a link that makes no executable.
 pub fn shared_args(args: &[String], out: &Path) -> Option<Vec<String>> {
-    if !args.iter().any(|a| a == "-pie") {
+    let apple = cfg!(target_vendor = "apple");
+    let library_link = args
+        .iter()
+        .any(|a| a == "-shared" || a == "-dynamiclib" || a == "-bundle");
+    if library_link
+        || !args.iter().any(|a| a == "-o")
+        || (!apple && !args.iter().any(|a| a == "-pie"))
+    {
         return None;
     }
     let mut v = Vec::with_capacity(args.len() + 4);
+    if apple {
+        v.push("-dynamiclib".to_string());
+        v.push(format!("-Wl,-install_name,@rpath/{SONAME}"));
+        v.push(format!("-Wl,-alias,_main,_{ENTRY}"));
+    }
     let mut i = 0;
     while i < args.len() {
         let a = &args[i];
-        if a == "-pie" {
+        if a == "-pie" && !apple {
             v.push("-shared".to_string());
             v.push(format!("-Wl,-soname,{SONAME}"));
             v.push("-Wl,-Bsymbolic-functions".to_string());
@@ -155,6 +183,16 @@ pub fn shared_args(args: &[String], out: &Path) -> Option<Vec<String>> {
         i += 1;
     }
     Some(v)
+}
+
+/// The linker argument that exports the symbol `from` also as `to` in the shared library being
+/// linked (ELF: `--defsym`; Mach-O: `-alias`, its names with the leading underscore).
+fn alias_arg(from: &str, to: &str) -> String {
+    if cfg!(target_vendor = "apple") {
+        format!("-Wl,-alias,_{from},_{to}")
+    } else {
+        format!("-Wl,--defsym,{to}={from}")
+    }
 }
 
 /// `args` with every `@file` argument replaced by the arguments the file holds, as the C compiler
@@ -251,7 +289,12 @@ pub fn bundled_imports(base: &Path) -> Result<(Vec<PathBuf>, Vec<String>), Strin
                 continue;
             }
             for e in std::fs::read_dir(d.path()).into_iter().flatten().flatten() {
-                if e.path().extension().is_some_and(|x| x == "so") {
+                let ext = if cfg!(target_vendor = "apple") {
+                    "dylib"
+                } else {
+                    "so"
+                };
+                if e.path().extension().is_some_and(|x| x == ext) {
                     files.push(e.path());
                 }
             }
@@ -320,7 +363,7 @@ fn bundled_shim_args(
     let objs: Vec<&str> = lines.filter(|l| !l.is_empty()).collect();
     let mut v = args.to_vec();
     v.extend(objs.iter().map(|o| o.to_string()));
-    v.push(format!("-Wl,--defsym,{BUNDLED_INIT}={init}"));
+    v.push(alias_arg(init, BUNDLED_INIT));
     eprintln!(
         "{WRAPPER_NAME}: the Lean functions {} call and slean lacks: {} objects compiled into {}",
         programs
@@ -406,6 +449,13 @@ pub fn is_sleans(path: &Path) -> Result<bool, String> {
     let file = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let cache = object::read::ReadCache::new(file);
     let f = object::File::parse(&cache).map_err(|e| format!("{}: {e}", path.display()))?;
+    // A Mach-O library's exports are in its symbol table, named with a leading underscore.
+    if f.format() == object::BinaryFormat::MachO {
+        let entry = format!("_{ENTRY}");
+        return Ok(f
+            .symbols()
+            .any(|s| s.is_definition() && s.name().is_ok_and(|n| n == entry)));
+    }
     Ok(f.dynamic_symbols()
         .any(|s| s.is_definition() && s.name().is_ok_and(|n| n == ENTRY)))
 }
@@ -446,9 +496,11 @@ mod tests {
         v.iter().map(|s| s.to_string()).collect()
     }
 
-    /// spec 035 FR10: the binary's link becomes the library's: `-pie` turned into `-shared` with
-    /// the SONAME, symbolic function binding and the exported entry point; `-o` names the library;
-    /// every other argument (objects, libraries, the binary's own link arguments) kept in order.
+    /// spec 035 FR10: the binary's link becomes the library's: on Linux `-pie` turned into
+    /// `-shared` with the SONAME, symbolic function binding and the exported entry point; on macOS
+    /// (FR7) `-dynamiclib` with the install name and the entry point as an alias of `main`; `-o`
+    /// names the library; every other argument (objects, libraries, the binary's own link
+    /// arguments) kept in order.
     #[test]
     fn the_binarys_link_becomes_the_shared_librarys() {
         let exe = strs(&[
@@ -460,14 +512,26 @@ mod tests {
             "-Wl,-O1",
             "libStd.a",
         ]);
-        let got = shared_args(&exe, Path::new("/t/libleanshared.so")).unwrap();
-        assert_eq!(
-            got,
+        let got = shared_args(&exe, Path::new("/t/libleanshared")).unwrap();
+        let want = if cfg!(target_vendor = "apple") {
+            strs(&[
+                "-dynamiclib",
+                "-Wl,-install_name,@rpath/libleanshared.dylib",
+                "-Wl,-alias,_main,_slean_lib_main",
+                "-m64",
+                "a.o",
+                "-o",
+                "/t/libleanshared",
+                "-pie",
+                "-Wl,-O1",
+                "libStd.a",
+            ])
+        } else {
             strs(&[
                 "-m64",
                 "a.o",
                 "-o",
-                "/t/libleanshared.so",
+                "/t/libleanshared",
                 "-shared",
                 "-Wl,-soname,libleanshared.so",
                 "-Wl,-Bsymbolic-functions",
@@ -475,12 +539,20 @@ mod tests {
                 "-Wl,-O1",
                 "libStd.a",
             ])
-        );
-        // A link that makes no position-independent executable (a build script's on macOS) is left alone.
+        };
+        assert_eq!(got, want);
+        // A library's link is left alone; on Linux, so is a link that makes no
+        // position-independent executable.
         assert_eq!(
-            shared_args(&strs(&["a.o", "-o", "x"]), Path::new("y")),
+            shared_args(&strs(&["a.o", "-shared", "-o", "x"]), Path::new("y")),
             None
         );
+        if !cfg!(target_vendor = "apple") {
+            assert_eq!(
+                shared_args(&strs(&["a.o", "-o", "x"]), Path::new("y")),
+                None
+            );
+        }
     }
 
     /// spec 035 FR10: a response file's arguments as the C compiler driver reads them.

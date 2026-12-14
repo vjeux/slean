@@ -1129,7 +1129,7 @@ unsafe fn metadata_core(st: &libc::stat) -> lean_obj_res {
         lean_ctor_set(m, 0, timespec_to_obj(st.st_atime, st.st_atime_nsec));
         lean_ctor_set(m, 1, timespec_to_obj(st.st_mtime, st.st_mtime_nsec));
         lean_ctor_set_uint64(m, 16, st.st_size as u64);
-        lean_ctor_set_uint64(m, 24, st.st_nlink);
+        lean_ctor_set_uint64(m, 24, u64::from(st.st_nlink));
         let fmt = st.st_mode & libc::S_IFMT;
         let ty = match fmt {
             libc::S_IFDIR => 0,

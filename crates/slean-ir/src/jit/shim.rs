@@ -17,12 +17,23 @@ use crate::jit::JitEnv;
 use crate::name::{IrPhases, Name};
 use crate::types::Decl;
 
-/// The symbols the ELF shared object `path` imports (its undefined dynamic symbols).
+/// The symbols a shared object or executable `path` imports, by their C names: an ELF file's
+/// undefined dynamic symbols, a Mach-O file's undefined symbols without the leading underscore
+/// (spec 035 FR7, FR10).
 pub fn undefined_symbols(path: &Path) -> Result<Vec<String>, String> {
+    use cranelift_object::object::BinaryFormat;
     use cranelift_object::object::read::{Object, ObjectSymbol};
     let data = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let file = cranelift_object::object::File::parse(&*data)
         .map_err(|e| format!("{}: {e}", path.display()))?;
+    if file.format() == BinaryFormat::MachO {
+        return Ok(file
+            .symbols()
+            .filter(|s| s.is_undefined())
+            .filter_map(|s| s.name().ok())
+            .map(|n| n.strip_prefix('_').unwrap_or(n).to_string())
+            .collect());
+    }
     Ok(file
         .dynamic_symbols()
         .filter(|s| s.is_undefined())
@@ -185,6 +196,24 @@ pub fn build(
 /// runs once Lean is initialized (spec 035 FR10).
 pub const EXE_SHIM_INIT: &str = "slean_exe_shim_initialize";
 
+/// The linker arguments of an executable's shim library `file` whose module initializer is
+/// `init`: its SONAME (ELF) or install name (Mach-O, `@rpath/<file>`) the file's name, which the
+/// executable needs beside it, and the initializer also exported as [`EXE_SHIM_INIT`] (spec 035
+/// FR7, FR10).
+pub fn exe_shim_link_args(file: &str, init: &str) -> Vec<String> {
+    if cfg!(target_vendor = "apple") {
+        vec![
+            format!("-Wl,-install_name,@rpath/{file}"),
+            format!("-Wl,-alias,_{init},_{EXE_SHIM_INIT}"),
+        ]
+    } else {
+        vec![
+            format!("-Wl,-soname,{file}"),
+            format!("-Wl,--defsym,{EXE_SHIM_INIT}={init}"),
+        ]
+    }
+}
+
 /// spec 035 FR10: the shim of an executable whose objects import the symbols `undefined` (`what`
 /// names it in errors), linked against slean's `libleanshared` (whose symbols `has` accepts): as
 /// [`build`]'s, but its SONAME its file name (the executable needs it by that name, beside it) and
@@ -230,10 +259,7 @@ fn build_for(
     // name slean's `lean_initialize` looks up.
     let extra: Vec<String> = if exe {
         let init = crate::name::module_init_fn_name(&name, None, IrPhases::All);
-        vec![
-            format!("-Wl,-soname,{name}.so"),
-            format!("-Wl,--defsym,{EXE_SHIM_INIT}={init}"),
-        ]
+        exe_shim_link_args(&format!("{name}{}", std::env::consts::DLL_SUFFIX), &init)
     } else {
         vec![]
     };

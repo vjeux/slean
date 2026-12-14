@@ -46,7 +46,10 @@ fn is_own_library(path: &FilePath) -> bool {
     let Some(root) = exe.parent().and_then(std::path::Path::parent) else {
         return false;
     };
-    let own = root.join("lib").join("lean").join("libleanshared.so");
+    let own = root
+        .join("lib")
+        .join("lean")
+        .join(format!("libleanshared{}", std::env::consts::DLL_SUFFIX));
     std::fs::canonicalize(own)
         .is_ok_and(|own| own == std::path::Path::new(path.to_string().as_str()))
 }
