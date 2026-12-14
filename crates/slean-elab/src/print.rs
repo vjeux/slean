@@ -156,7 +156,8 @@ pub fn mk_header(
     use lean_types::lean::environment::EnvironmentHeaderApi as _;
     let mut attrs: Vec<MessageData> = Vec::new();
     let e = env(m);
-    match lean_calls::lean::reducibility_attrs::get_reducibility_status_core(e.clone(), id.clone())
+    match slean_env::reducibility_attrs::get_reducibility_status_core_ex(e.clone(), id.clone())
+        as u8
     {
         0 => attrs.push(s("reducible")),
         2 => attrs.push(s("irreducible")),
