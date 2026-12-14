@@ -740,10 +740,7 @@ impl TypeDb {
         let matches = if boxed {
             format!("o.unbox() == Some({})", c.cidx)
         } else {
-            format!(
-                "o.ctor().is_some_and(|c| c.tag() == {} && {shape})",
-                c.cidx
-            )
+            format!("o.ctor().is_some_and(|c| c.tag() == {} && {shape})", c.cidx)
         };
         let _ = writeln!(
             s,
