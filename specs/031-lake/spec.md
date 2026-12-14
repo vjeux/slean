@@ -50,7 +50,7 @@ slean's `lake` runs the commands its Rust implementation covers on slean-build's
 | FR7 | `libraries_with_other_default_facets_go_to_lake`; `oracle lean-tests` | unit, integration |
 | FR8 | `job_counts_are_lakes`; `oracle lean-tests` (the verbose builds of tests/lake) | unit, integration |
 | FR9 | `options_before_and_after_the_command`; `what_lake_reports_itself` | unit |
-| FR10 | `join_relative_as_lake`; `env_to_bool_as_lake`; `oracle lean-tests` | unit, integration |
+| FR10 | `join_relative_as_lake`; `env_to_bool_as_lake`; `lake_env_names_the_target_toolchain` (the default toolchain and commit are the target release's); `oracle lean-tests` | unit, integration |
 | FR11 | `oracle lean-tests` | integration |
 | FR12 | `setup_file_headers_as_lake_reads_them`; `oracle lean-tests` (tests/lake/tests/setupFile and the setup-file runs of other tests) | unit, integration |
 | FR13 | `no_build_failures_are_lakes`; `oracle lean-tests` | unit, integration |

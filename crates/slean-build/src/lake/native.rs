@@ -345,7 +345,7 @@ fn artifact_cache_in_use_with(
             let elan = env_var("ELAN_HOME")
                 .map(PathBuf::from)
                 .or_else(|| home.as_ref().map(|h| h.join(".elan")));
-            let toolchain = env_var("ELAN_TOOLCHAIN").unwrap_or_else(|| LEAN_TOOLCHAIN.into());
+            let toolchain = env_var("ELAN_TOOLCHAIN").unwrap_or_else(lean_toolchain);
             if let Some(e) = elan {
                 // `ElanInstall.toolchainDir`: the name with `/` as `--` and `:` as `---`.
                 let dir = toolchain.replace('/', "--").replace(':', "---");
@@ -793,10 +793,20 @@ fn log_line(line: &str) {
     }
 }
 
-/// `Lean.toolchain` and `Lean.githash` of Lean v4.36.0, which slean implements (Lake reports the
-/// ones compiled into it when it is collocated with its Lean).
-const LEAN_TOOLCHAIN: &str = "leanprover/lean4:v4.36.0";
-const LEAN_GITHASH: &str = "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9";
+/// `Lean.toolchain` of the Lean release slean implements (`Init/Meta/Defs.lean`: the origin, `:v`
+/// and the release, `leanprover/lean4:v4.36.0`, `leanprover/lean4:v4.37.0-rc2`; no `v` before
+/// v4.36.0), which Lake reports when it is collocated with its Lean.
+fn lean_toolchain() -> String {
+    let v = if slean_version::HAS_TOOLCHAIN_V_PREFIX {
+        "v"
+    } else {
+        ""
+    };
+    format!("leanprover/lean4:{v}{}", slean_version::LEAN_RELEASE_STR)
+}
+
+/// `Lean.githash` of the Lean release slean implements.
+const LEAN_GITHASH: &str = slean_version::LEAN_GITHASH;
 
 fn env_var(k: &str) -> Option<String> {
     std::env::var(k).ok()
@@ -881,7 +891,7 @@ fn lake_env(inv: &Invocation) -> Option<i32> {
         }
         None => None,
     };
-    let toolchain = env_var("ELAN_TOOLCHAIN").unwrap_or_else(|| LEAN_TOOLCHAIN.into());
+    let toolchain = env_var("ELAN_TOOLCHAIN").unwrap_or_else(lean_toolchain);
     let home = env_var("HOME");
     // `Env.compute.addCacheDirs`: `lakeCache?`.
     let lake_cache: Option<String> = match env_var("LAKE_CACHE_DIR") {
@@ -1132,6 +1142,23 @@ mod tests {
         );
         assert_eq!(join_rel("/tmp/srcd", "/abs"), "/abs");
         assert_eq!(join_rel(".", "x"), "x");
+    }
+
+    /// spec 031 FR10: the toolchain and commit Lake's environment names by default are those of the
+    /// Lean release slean is built for, not a fixed one.
+    #[test]
+    fn lake_env_names_the_target_toolchain() {
+        let t = lean_toolchain();
+        assert_eq!(
+            slean_version::LeanMinor::parse(&t),
+            Ok(slean_version::TARGET),
+            "{t}"
+        );
+        assert!(t.ends_with(slean_version::LEAN_RELEASE_STR), "{t}");
+        if slean_version::TARGET == slean_version::LeanMinor::V4_36 {
+            assert_eq!(t, "leanprover/lean4:v4.36.0");
+            assert_eq!(LEAN_GITHASH, "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9");
+        }
     }
 
     /// spec 031 FR10: `envToBool?`.
