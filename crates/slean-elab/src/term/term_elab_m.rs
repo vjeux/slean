@@ -487,8 +487,7 @@ pub fn try_postpone_if_has_mvars_q(
     let Some(expected_type) = expected_type_q.get().cloned() else {
         return Ok(LOption::none());
     };
-    let expected_type =
-        lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, expected_type)?;
+    let expected_type = crate::term::term_elab_m::instantiate_mvars_spec(m, expected_type)?;
     if expected_type.has_expr_mvar() {
         try_postpone(m)?;
         return Ok(LOption::none());
@@ -2168,8 +2167,7 @@ pub fn mvar_error_info_log_error(
         MVarErrorKindView::ImplicitArg { lctx, ctx } => {
             let (lctx, app) = (lctx.clone(), ctx.clone());
             with_lctx_no_insts(m, lctx, |m| {
-                let app =
-                    lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, app)?;
+                let app = crate::term::term_elab_m::instantiate_mvars_spec(m, app)?;
                 let msg = add_arg_name(
                     m,
                     text_md("don't know how to synthesize implicit argument"),
@@ -2267,10 +2265,7 @@ pub fn level_mvar_error_info_log_error(
     use lean_types::lean::elab::term::term_elab_m::LevelMVarErrorInfoApi;
     let lctx = info.lctx().clone();
     with_lctx_no_insts(m, lctx, |m| {
-        let e = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(
-            m,
-            info.expr().clone(),
-        )?;
+        let e = crate::term::term_elab_m::instantiate_mvars_spec(m, info.expr().clone())?;
         let e2 = crate::term::term_elab_m::expose_level_mvars(m.inner_mut(), e)?;
         let msg = match info.msg_data_q().get() {
             Some(msg) => msg.clone(),
@@ -2688,17 +2683,14 @@ pub fn synthesize_inst_mvar_core(
         |s: &str| slean_data::vocab::message_format::string_to_message_data_port(LString::new(s));
     let extra_error_msg = crate::term::term_elab_m::extra_msg_to_msg(extra_error_msg_q);
     let decl = get_mvar_decl(m, inst_mvar.clone())?;
-    let ty = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(
-        m,
-        decl.r#type().clone(),
-    )?;
+    let ty = crate::term::term_elab_m::instantiate_mvars_spec(m, decl.r#type().clone())?;
     let result = slean_meta::synth_instance::exports::try_synth_instance(
         m.inner_mut(),
         ty.clone(),
         max_result_size_q,
     )?;
     let throw = |m: &mut TermM<'_>, msg: MessageData| -> TermResult<bool> {
-        lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)?;
+        crate::term::term_elab_m::throw_error_spec(m, msg)?;
         unreachable!("throwError returns no value")
     };
     match result.view() {
@@ -2706,8 +2698,7 @@ pub fn synthesize_inst_mvar_core(
             let val = val.clone();
             let mvar = Expr::mvar(inst_mvar.clone());
             if lean_calls::lean::elab::term::term_elab_m::term_mvar_id_is_assigned(m, &inst_mvar)? {
-                let old_val =
-                    lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, mvar)?;
+                let old_val = crate::term::term_elab_m::instantiate_mvars_spec(m, mvar)?;
                 if !slean_meta::meta_basic::exports::is_expr_def_eq(
                     m.inner_mut(),
                     old_val.clone(),
@@ -2809,7 +2800,7 @@ pub fn synthesize_inst_mvar_core(
             if m.ctx().ignore_tc_failures() {
                 return Ok(false);
             }
-            let use_trace = lean_calls::lean::elab::term::term_elab_m::USE_TRACE_SYNTH_MSG
+            let use_trace = crate::lean_globals::lean::elab::term::term_elab_m::USE_TRACE_SYNTH_MSG
                 .get()
                 .clone();
             let msg = match ty.view() {
@@ -2880,7 +2871,7 @@ pub fn expr_to_syntax(m: &mut TermM<'_>, e: Expr) -> TermResult<Syntax> {
         let ident = Syntax::ident(info.clone(), raw, val, List::from_vec(vec![]));
         let result =
             lean_calls::init::prelude::node2(info, K_SYNTHETIC_HOLE.get().clone(), atom, ident);
-        let e_type = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), e.clone())?;
+        let e_type = slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), e.clone())?;
         let mvar = elab_term(m, result.clone(), LOption::some(e_type), true, true)?;
         crate::builtin_term::mvar_id_assign_spec(
             m,
@@ -3192,7 +3183,7 @@ pub fn add_auto_bound_implicits_go(
                         "`",
                     )),
                 ];
-                lean_calls::lean::elab::term::term_elab_m::term_throw_error(
+                crate::term::term_elab_m::throw_error_spec(
                     m,
                     parts
                         .into_iter()
@@ -3290,10 +3281,7 @@ pub fn log_unassigned_level_mvars_using_error_infos(
     let mut errors = Vec::new();
     let infos = m.with_state(|s| s.level_m_var_error_infos().clone());
     for info in infos.iter() {
-        let e = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(
-            m,
-            info.expr().clone(),
-        )?;
+        let e = crate::term::term_elab_m::instantiate_mvars_spec(m, info.expr().clone())?;
         let mut lmvars = Vec::new();
         level_mvars_of(&e, &mut lmvars, &mut std::collections::HashSet::new());
         if lmvars.iter().any(|l| pending.iter().any(|p| p == l)) {
@@ -4068,7 +4056,7 @@ pub fn get_info_tree_with_context_q(
         .with_state(|s| (s.env().clone(), s.ngen().clone()));
     let mctx = {
         use lean_types::init::prelude::InhabitedApi as _;
-        lean_calls::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
+        slean_data::lean_globals::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
             .get()
             .default()
             .clone()

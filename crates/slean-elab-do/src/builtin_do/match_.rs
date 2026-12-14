@@ -102,7 +102,7 @@ pub fn elab_do_seq_with_refined_type(
                 ]),
             );
         }
-        lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(dm::term(m), gamma)
+        slean_elab::term::term_elab_m::instantiate_mvars_spec(dm::term(m), gamma)
     })?;
     {
         let t = new_do_block_result_type.clone();

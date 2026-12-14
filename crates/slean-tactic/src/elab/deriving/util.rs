@@ -769,7 +769,7 @@ pub(crate) mod cmd {
                 }
             };
             if has_expose {
-                let e = lean_calls::lean::elab::command::command_throw_error(
+                let e = slean_elab::command::throw_error_spec(
                     c,
                     slean_core::m!(
                         "cannot use `deriving ... @[expose]` with `",

@@ -830,11 +830,7 @@ pub fn elab_synthetic_hole(
                 &lean_obj::LArray::new(),
             ) {
                 let mvar_new = mk_new_hole(m)?;
-                lean_calls::lean::elab::builtin_term::assign_at_elab_synthetic_hole(
-                    m,
-                    mvar_id,
-                    mvar_new.clone(),
-                )?;
+                crate::builtin_term::mvar_id_assign_spec(m, mvar_id, mvar_new.clone())?;
                 return Ok(mvar_new);
             }
             throw_error(
@@ -936,8 +932,8 @@ pub fn elab_wait_if_type_contains_mvar(
     }
     let (n, b) = (arg(&stx, 2), arg(&stx, 4));
     let mv = get_mvar_from_user_name(m.inner_mut(), &n)?;
-    let t = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), mv)?;
-    let t = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, t)?;
+    let t = slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), mv)?;
+    let t = crate::term::term_elab_m::instantiate_mvars_spec(m, t)?;
     if t.has_expr_mvar() {
         tem::try_postpone(m)?;
     }
@@ -1008,7 +1004,7 @@ pub fn elab_let_mvar(
         MetavarKind::SyntheticOpaque,
         id,
     )?;
-    lean_calls::lean::elab::builtin_term::assign_at_elab_synthetic_hole(m, mvar_id_of(&mvar), e)?;
+    crate::builtin_term::mvar_id_assign_spec(m, mvar_id_of(&mvar), e)?;
     let body = tem::elab_term(m, b, expected_type_q, true, true)?;
     Ok(crate::term::term_elab_m::mk_save_info_annotation(body))
 }
@@ -1137,10 +1133,10 @@ pub fn elab_with_decl_name(
                 .map_err(|e| e.into_obj())
         },
     );
-    let r = lean_calls::lean::elab::builtin_term::with_macro_expansion_at_elab_with_decl_name(
+    let r = crate::builtin_term::with_macro_expansion_spec(
         m,
-        stx,
-        e,
+        ::lean_obj::retype(stx),
+        ::lean_obj::retype(e),
         lean_obj::Value::into_obj(k),
     )?;
     Ok(Expr::from_obj(r))
@@ -1299,7 +1295,7 @@ pub fn resynth_inst_implicit_args(m: &mut TermM<'_>, ty: Expr) -> Result<Expr> {
         {
             let t = slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), mv.clone())?;
             let inst = crate::term::term_elab_m::mk_inst_mvar(m, t, LOption::none())?;
-            lean_calls::lean::elab::builtin_term::assign_at_elab_synthetic_hole(m, id, inst)?;
+            crate::builtin_term::mvar_id_assign_spec(m, id, inst)?;
         } else {
             let a = args.get(i).cloned().unwrap_or_else(|| {
                 slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR
@@ -1307,7 +1303,7 @@ pub fn resynth_inst_implicit_args(m: &mut TermM<'_>, ty: Expr) -> Result<Expr> {
                     .default()
                     .clone()
             });
-            lean_calls::lean::elab::builtin_term::assign_at_elab_synthetic_hole(m, id, a)?;
+            crate::builtin_term::mvar_id_assign_spec(m, id, a)?;
         }
     }
     let mut all: Vec<Expr> = mvars.iter().cloned().collect();
@@ -1385,7 +1381,7 @@ pub fn elab_value_of(
                 Nat::from_u64(9),
                 &LString::new("resolveId? returned an unexpected expression"),
             );
-            let r = lean_calls::lean::elab::builtin_term::panic_at_elab_value_of(m, msg)?;
+            let r = crate::builtin_term::panic_spec(m, ::lean_obj::retype(msg))?;
             Ok(Expr::from_obj(r))
         }
     }
@@ -1429,7 +1425,7 @@ pub fn elab_clear(m: &mut TermM<'_>, stx: &Syntax, expected_type_q: LOption<Expr
         }
         let lctx = m.inner().ctx().lctx().clone();
         use lean_types::lean::local_context::LocalContextApi as _;
-        let decls = lean_calls::lean::data::persistent_array::to_array(lctx.decls());
+        let decls = slean_data::data::persistent_array::to_array(lctx.decls());
         for decl in decls.iter().filter_map(|d| d.get().cloned()) {
             if lean_containers::name::quick_cmp(
                 Name::cast_ref(slean_data::vocab::local_context::fvar_id(&decl).as_obj()),
@@ -1816,7 +1812,7 @@ pub fn elab_infer_instance_as(
         k2.into_obj(),
         PostponeBehavior::No,
     )?);
-    let ty = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, ty)?;
+    let ty = crate::term::term_elab_m::instantiate_mvars_spec(m, ty)?;
     let inst = slean_meta::synth_instance::exports::synth_instance(
         m.inner_mut(),
         ty.clone(),

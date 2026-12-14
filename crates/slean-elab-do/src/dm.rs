@@ -362,13 +362,13 @@ pub fn with_local_decl<T>(
     k: impl FnOnce(&mut DoElabM<'_>, Expr) -> R<T>,
 ) -> R<T> {
     let fvar_id = mk_fresh_fvar_id(m);
-    let lctx = lean_calls::lean::local_context::mk_local_decl(
+    let lctx = slean_data::vocab::local_context::mk_local_decl(
         lctx(m),
         fvar_id.clone(),
         n,
         ty.clone(),
-        bi,
-        kind,
+        lean_types::lean::expr::BinderInfo::from_repr(bi),
+        lean_types::lean::local_context::LocalDeclKind::from_repr(kind),
     );
     let fvar = slean_data::vocab::expr::mk_fvar(fvar_id);
     with_lctx_prime(m, lctx, |m| with_new_fvar(m, fvar, ty, k))

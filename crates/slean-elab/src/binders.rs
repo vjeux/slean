@@ -437,11 +437,11 @@ pub fn check_local_instance_parameters(m: &mut TermM<'_>, r#type: Expr) -> TermR
             .map(|()| Obj::boxed(0))
             .map_err(|e| e.into_obj())
     });
-    lean_calls::lean::elab::binders::with_local_decl_at_check_local_instance_parameters(
+    crate::binders::with_local_decl_spec(
         m,
-        binder_name.clone(),
+        ::lean_obj::retype(binder_name.clone()),
         binder_info as u8,
-        binder_type.clone(),
+        ::lean_obj::retype(binder_type.clone()),
         k.into_obj(),
         0,
     )?;
@@ -517,11 +517,11 @@ pub fn elab_binder_views_loop(
         })()
         .map_err(|e| e.into_obj())
     });
-    lean_calls::lean::elab::binders::with_local_decl_at_check_local_instance_parameters(
+    crate::binders::with_local_decl_spec(
         m,
-        id,
+        ::lean_obj::retype(id),
         binder_view.bi() as u8,
-        r#type,
+        ::lean_obj::retype(r#type),
         cont.into_obj(),
         kind,
     )
@@ -1033,16 +1033,15 @@ fn let_elab_body(
             return crate::term::term_elab_m::throw_error_spec(m, no_type())
                 .map(|_| unreachable!("throwError returns no value"));
         };
-        let expected_type =
-            lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, expected_type)?;
+        let expected_type = crate::term::term_elab_m::instantiate_mvars_spec(m, expected_type)?;
         if matches!(
             slean_data::vocab::expr::get_app_fn(&expected_type).view(),
             lean_types::lean::expr::ExprView::Mvar { .. }
         ) {
-            return lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, no_type())
+            return crate::term::term_elab_m::throw_error_spec(m, no_type())
                 .map(|_| unreachable!("throwError returns no value"));
         }
-        let v = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, val.clone())?;
+        let v = crate::term::term_elab_m::instantiate_mvars_spec(m, val.clone())?;
         use lean_types::init::meta_types::{Occurrences, OccurrencesApi};
         let motive_body = slean_meta::kabstract::exports::kabstract(
             m.inner_mut(),
@@ -2648,13 +2647,15 @@ pub fn quote_auto_tactic(
         } => {
             let s = lean_calls::init::data::to_string::name::to_string(val.clone(), true);
             // `toExpr preresolved` (`instToExprList`: `List.toExprAux` over `instToExprPreresolved`).
-            let pre = lean_calls::lean::to_expr::list_to_expr_aux(
-                lean_calls::lean::to_expr::INST_TO_EXPR_PRERESOLVED
-                    .get()
-                    .clone(),
+            let pre = slean_data::vocab::to_expr::to_expr_entries::list_to_expr_aux(
+                ::lean_obj::retype(
+                    slean_data::lean_globals::lean::to_expr::INST_TO_EXPR_PRERESOLVED
+                        .get()
+                        .clone(),
+                ),
                 &k[7],
                 k[8].clone(),
-                preresolved.clone(),
+                ::lean_obj::retype(preresolved.clone()),
             );
             Ok(slean_data::vocab::expr::mk_app4(
                 k[0].clone(),

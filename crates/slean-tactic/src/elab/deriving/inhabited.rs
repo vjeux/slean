@@ -798,7 +798,7 @@ pub fn mk_inhabited_instance(c: &mut CommandM<'_>, decl_name: &Name) -> MetaResu
         };
         let ok = do_it(c, false)? || do_it(c, true)?;
         if !ok {
-            let e = lean_calls::lean::elab::command::command_throw_error(
+            let e = slean_elab::command::throw_error_spec(
                 c,
                 m!(
                     "failed to generate `Inhabited` instance for `",

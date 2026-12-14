@@ -463,7 +463,7 @@ fn elab_axiom_main(
     crate::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(m, false)?;
     let tail = lean_calls::init::prelude::syntax_get_tail_pos_q(&ax.decl_id, true);
     let xs = crate::term::term_elab_m::add_auto_bound_implicits(m, &xs, tail)?;
-    let ty = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, ty)?;
+    let ty = crate::term::term_elab_m::instantiate_mvars_spec(m, ty)?;
     let ty = slean_meta::binding::exports::mk_forall_fvars(
         m.inner_mut(),
         &xs,
@@ -510,7 +510,7 @@ fn elab_axiom_main(
         }
         lean_types::init::prelude::ExceptView::Ok { a0 } => a0.clone(),
     };
-    let ty = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, ty)?;
+    let ty = crate::term::term_elab_m::instantiate_mvars_spec(m, ty)?;
     let decl = Declaration::axiom_decl(AxiomVal::mk(
         ConstantVal::mk(decl_name.clone(), level_params, ty.clone()),
         ax.modifiers.is_unsafe(),

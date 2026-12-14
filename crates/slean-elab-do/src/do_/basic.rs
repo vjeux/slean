@@ -1308,7 +1308,7 @@ pub(crate) fn with_duplicable_cont_r(
         m_gamma.clone(),
     )?;
     let join_ty = mk_arrow(m, nondup_dec.result_type().clone(), arrows)?;
-    let join_rhs_mvar = lean_calls::lean::meta::tactic::util::mk_fresh_expr_synthetic_opaque_m_var(
+    let join_rhs_mvar = slean_tactic::meta::tactic::util::exports::mk_fresh_expr_synthetic_opaque_mvar(
         dm::meta(m),
         join_ty.clone(),
         Name::anonymous(),
@@ -1387,7 +1387,7 @@ pub(crate) fn with_duplicable_cont_r(
                     },
                 )
             })?;
-            if !lean_calls::lean::meta::basic::checked_assign(
+            if !slean_meta::expr_def_eq::exports::checked_assign_impl(
                 dm::meta(m),
                 mvar_id.clone(),
                 join_rhs.clone(),
@@ -1600,7 +1600,7 @@ pub fn extract_monad_info(
         return extract_monad_info_mk_unknown_monad_result(m);
     };
     let expected_type =
-        lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, expected_type)?;
+        slean_elab::term::term_elab_m::instantiate_mvars_spec(m, expected_type)?;
     match extract_monad_info_extract_q(m, ops, expected_type.clone())?.get() {
         Some(r) => Ok(r.clone()),
         None => term_throw_error(
@@ -2592,7 +2592,7 @@ pub fn do_ops_default_mk_pure_app(m: &mut DoElabM<'_>, a: Obj, e: Obj) -> R<Obj>
     let inst_ty = Expr::app(monad_consts(&info, N_PURE.get()), info.m().clone());
     let inst = slean_elab::term::term_elab_m::mk_inst_mvar(dm::term(m), inst_ty, LOption::none())?;
     let inst =
-        lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(dm::term(m), inst)?;
+        slean_elab::term::term_elab_m::instantiate_mvars_spec(dm::term(m), inst)?;
     let f = monad_consts(&info, N_PURE_PURE.get());
     Ok(app_n(f, &[info.m().clone(), inst, a, e]).into_obj())
 }

@@ -90,10 +90,10 @@ pub fn mk_proj_and_check(m: &mut MetaM<'_>, struct_name: Name, idx: Nat, e: Expr
                 ),
                 slean_data::vocab::message_format::indent_expr_port(e_type),
             );
-            return lean_calls::lean::elab::app::throw_named_error_at_mk_proj_and_check(
+            return crate::app::throw_named_error_meta_spec(
                 m,
-                PROJ_NON_PROP_FROM_PROP.get().clone(),
-                msg,
+                ::lean_obj::retype(PROJ_NON_PROP_FROM_PROP.get().clone()),
+                ::lean_obj::retype(msg),
             )
             .map(|_| unreachable!("throwNamedError returns no value"));
         }
@@ -630,12 +630,11 @@ pub fn try_synthesize_app_inst_mvars(m: &mut ElabAppArgsM<'_>) -> Result<()> {
     let inst_mvars = st(m, |s| s.inst_m_vars().clone());
     let mut keep = Vec::new();
     for mvar_id in inst_mvars.iter() {
-        let t = lean_calls::lean::meta::basic::infer_type(
+        let t = slean_meta::infer_type::exports::infer_type_imp(
             m.inner_mut().inner_mut(),
             Expr::mvar(mvar_id.clone()),
         )?;
-        let t =
-            lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m.inner_mut(), t)?;
+        let t = crate::term::term_elab_m::instantiate_mvars_spec(m.inner_mut(), t)?;
         if !matches!(t.view(), ExprView::Mvar { .. }) {
             match crate::term::term_elab_m::synthesize_inst_mvar_core(
                 m.inner_mut(),
@@ -1143,10 +1142,8 @@ pub fn propagate_expected_type(m: &mut ElabAppArgsM<'_>, arg: Arg) -> Result<()>
     let Some(expected_type) = expected_type_q.get().cloned() else {
         return Ok(());
     };
-    let expected_type = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(
-        m.inner_mut(),
-        expected_type,
-    )?;
+    let expected_type =
+        crate::term::term_elab_m::instantiate_mvars_spec(m.inner_mut(), expected_type)?;
     if slean_data::vocab::expr::is_prop(&expected_type) {
         modify(m, |s| s.with_propagate_expected(false));
         return slean_core::rt::trace::trace(m, PROPAGATE_EXPECTED_TYPE.get(), || {
@@ -1199,7 +1196,7 @@ pub fn elab_app_args_finalize(m: &mut ElabAppArgsM<'_>) -> Result<Expr> {
         slean_core::rt::trace::default_trace_result,
         |m, r| match r {
             Ok(e) => {
-                let ty = lean_calls::lean::meta::basic::infer_type(
+                let ty = slean_meta::infer_type::exports::infer_type_imp(
                     m.inner_mut().inner_mut(),
                     e.clone(),
                 )?;
@@ -1781,14 +1778,14 @@ pub fn elab_elim_mk_motive(
     let mut motive = expected_type;
     let ds: Vec<Expr> = discrs.iter().cloned().collect();
     for discr in ds.into_iter().rev() {
-        let discr = lean_calls::lean::elab::app::instantiate_mvars_at_mk_motive(m, discr)?;
+        let discr = crate::app::instantiate_mvars_meta_spec(m, discr)?;
         let motive_body = slean_meta::kabstract::exports::kabstract(
             m,
             motive,
             discr.clone(),
             Occurrences::all(),
         )?;
-        let t = lean_calls::lean::meta::basic::infer_type(m, discr)?;
+        let t = slean_meta::infer_type::exports::infer_type_imp(m, discr)?;
         let t = ::lean_obj::retype(crate::app::instantiate_mvars_meta_spec(m, t)?);
         // transform t (usedLetOnly := true) with the default callbacks
         let discr_type = slean_meta::transform::transform(
@@ -1828,7 +1825,7 @@ pub fn elab_elim_revert_args(
             }
             _ => unreachable!("Arg has two constructors"),
         };
-        let val = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, val)?;
+        let val = crate::term::term_elab_m::instantiate_mvars_spec(m, val)?;
         let expected_type_body = slean_meta::kabstract::exports::kabstract(
             m.inner_mut(),
             expected_type,
@@ -2165,17 +2162,13 @@ fn elab_app_args_body(
             return crate::term::term_elab_m::throw_error_spec(m, text(not_available))
                 .map(|_| unreachable!("throwError returns no value"));
         };
-        let expected_type =
-            lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, expected_type)?;
+        let expected_type = crate::term::term_elab_m::instantiate_mvars_spec(m, expected_type)?;
         if matches!(
             slean_data::vocab::expr::get_app_fn(&expected_type).view(),
             lean_types::lean::expr::ExprView::Mvar { .. }
         ) {
-            return lean_calls::lean::elab::term::term_elab_m::term_throw_error(
-                m,
-                text(not_available),
-            )
-            .map(|_| unreachable!("throwError returns no value"));
+            return crate::term::term_elab_m::throw_error_spec(m, text(not_available))
+                .map(|_| unreachable!("throwError returns no value"));
         }
         let ctx = ElabElimContext::mk(elim_info, expected_type);
         let s = lean_types::lean::elab::app::ElabElimState::mk(
@@ -2477,7 +2470,7 @@ pub fn resolve_lval_loop(
         if crate::term::term_elab_m::is_mvar_app(m, t1.clone())? {
             crate::synthetic_m_vars::synthesize_synthetic_mvars_using_default(m)?;
         }
-        let t1 = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, t1)?;
+        let t1 = crate::term::term_elab_m::instantiate_mvars_spec(m, t1)?;
         match crate::app::resolve_lval_aux(m, e1.clone(), t1.clone(), lval.clone()) {
             Ok(res) => return Ok(lean_types::Prod::new(e1, res)),
             Err(ex) => {
@@ -3254,7 +3247,7 @@ pub fn add_choice_resolution_info(choice_stx: Syntax, chosen_alt_idx: Nat, r: Ob
                 ::lean_obj::retype(slean_data::data::persistent_array::empty()),
             );
             let trees =
-                lean_calls::lean::data::persistent_array::push(info_state.trees().clone(), tree);
+                slean_data::data::persistent_array::push(info_state.trees().clone(), tree);
             let st = st.with_info_state(info_state.with_trees(trees));
             let s = s.with_meta(meta.with_core(core.with_to_state(st)));
             use lean_types::init::prelude::{Result as EResult, ResultApi};
@@ -3752,7 +3745,11 @@ pub fn elab_app_aux(
             .into_iter()
             .reduce(MessageData::compose)
             .expect("nonempty");
-            lean_calls::lean::elab::app::throw_error_at_throw_invalid_named_arg(m, &f3, msg)?;
+            crate::app::throw_error_at_term_spec(
+                m,
+                ::lean_obj::retype_ref(&f3),
+                ::lean_obj::retype(msg),
+            )?;
             unreachable!("throwErrorAt returns no value")
         },
         move |_m| {
@@ -3802,7 +3799,7 @@ fn ambiguous_candidate_info(
             slean_data::vocab::message_format::of_expr_port(ty),
         );
         let msg = crate::term::term_elab_m::add_message_context_full(m.inner_mut(), msg);
-        let all = lean_calls::lean::data::persistent_array::to_array(
+        let all = slean_data::data::persistent_array::to_array(
             s.meta().core().to_state().info_state().trees(),
         );
         let kept: Vec<InfoTree> = all
@@ -4102,13 +4099,13 @@ pub fn resolve_lval_aux(
         unreachable!("throwInvalidFieldAt returns no value")
     };
     let throw_unknown = |m: &mut TermM<'_>, c: Name, full_ref: &Syntax| -> Result<LValResolution> {
-        lean_calls::lean::identifier_suggestion::throw_unknown_name_with_suggestions_at_resolve_lval_aux(
+        crate::identifier_suggestion::throw_unknown_name_with_suggestions(
             m,
-            c.clone(),
-            LString::new("constant"),
-            c,
-            LOption::some(full_ref.clone()),
-            lean_calls::lean::message::NIL.get().clone(),
+            ::lean_obj::retype(c.clone()),
+            ::lean_obj::retype(LString::new("constant")),
+            ::lean_obj::retype(c),
+            ::lean_obj::retype(LOption::some(full_ref.clone())),
+            ::lean_obj::retype(slean_data::lean_globals::lean::message::NIL.get().clone()),
         )?;
         unreachable!("throwUnknownNameWithSuggestions returns no value")
     };
@@ -4277,7 +4274,7 @@ pub fn resolve_lval_aux(
                     lean_types::lean::expr::FVarId,
                     Name,
                 >::from_obj(lctx.aux_decl_to_full_name().clone());
-                let decls = lean_calls::lean::data::persistent_array::to_array(lctx.decls());
+                let decls = slean_data::data::persistent_array::to_array(lctx.decls());
                 for decl in decls.iter().filter_map(|d| d.get().cloned()) {
                     if !slean_data::vocab::local_context::is_aux_decl(&decl) {
                         continue;
@@ -5012,7 +5009,11 @@ pub fn throw_invalid_named_arg(
     .into_iter()
     .reduce(MessageData::compose)
     .expect("nonempty");
-    lean_calls::lean::elab::app::throw_error_at_throw_invalid_named_arg(m, &r#ref, msg)?;
+    crate::app::throw_error_at_term_spec(
+        m,
+        ::lean_obj::retype_ref(&r#ref),
+        ::lean_obj::retype(msg),
+    )?;
     unreachable!("throwErrorAt returns no value")
 }
 

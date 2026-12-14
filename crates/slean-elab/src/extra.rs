@@ -1021,8 +1021,7 @@ pub fn analyze(
     let max = match expected_type_q.get().cloned() {
         None => None,
         Some(et) => {
-            let et =
-                lean_calls::lean::elab::app::instantiate_mvars_at_mk_motive(m.inner_mut(), et)?;
+            let et = crate::app::instantiate_mvars_meta_spec(m.inner_mut(), et)?;
             let et = slean_data::vocab::expr2::cleanup_annotations(et);
             if is_unknown(&et) { None } else { Some(et) }
         }
@@ -1064,9 +1063,8 @@ fn analyze_go(m: &mut TermM<'_>, st: &mut (Option<Expr>, bool, bool), t: &Tree) 
             analyze_go(m, st, &a)
         }
         TreeView::Term { val, .. } => {
-            let ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), val.clone())?;
-            let ty =
-                lean_calls::lean::elab::app::instantiate_mvars_at_mk_motive(m.inner_mut(), ty)?;
+            let ty = slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), val.clone())?;
+            let ty = crate::app::instantiate_mvars_meta_spec(m.inner_mut(), ty)?;
             let ty = slean_data::vocab::expr2::cleanup_annotations(ty);
             if is_unknown(&ty) {
                 st.2 = true;

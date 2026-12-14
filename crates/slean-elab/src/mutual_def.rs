@@ -1528,10 +1528,8 @@ fn elab_fun_value_telescope(
                 0,
                 move |m, _| {
                     (|| -> Result<()> {
-                        let t = lean_calls::lean::elab::app::instantiate_mvars_at_mk_motive(
-                            m.inner_mut(),
-                            ty2.clone(),
-                        )?;
+                        let t =
+                            crate::app::instantiate_mvars_meta_spec(m.inner_mut(), ty2.clone())?;
                         slean_meta::check::exports::check(
                             m.inner_mut(),
                             t,

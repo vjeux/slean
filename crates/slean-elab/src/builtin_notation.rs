@@ -5,7 +5,6 @@
 
 use crate::options::name_of;
 use crate::term::term_elab_m::{elab_term, elab_type, try_postpone_if_none_or_mvar};
-use lean_calls::lean::elab::term::term_elab_m::term_throw_error;
 use lean_obj::{HashEq, LArray, LString, LeanLazy, Nat, Value};
 use lean_types::Option as LOption;
 use lean_types::init::prelude::{Name, Syntax, SyntaxView};
@@ -740,7 +739,7 @@ pub fn with_local_ident_for(
             .map_err(|e| e.into_obj())
         },
     );
-    let ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), e.clone())?;
+    let ty = slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), e.clone())?;
     let aux = with_local_decl_d_term(m, id, ty, body.into_obj())?;
     Ok(Expr::app(Expr::from_obj(aux), e))
 }
@@ -1248,7 +1247,7 @@ pub fn elab_subst(
         PostponeBehavior::No,
     )?);
     let heq_type = slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), heq.clone())?;
-    let heq_type = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, heq_type)?;
+    let heq_type = crate::term::term_elab_m::instantiate_mvars_spec(m, heq_type)?;
     let Some(eq) = slean_meta::match_util::exports::match_eq_q(m.inner_mut(), heq_type.clone())?
         .get()
         .cloned()
@@ -1440,10 +1439,7 @@ pub fn elab_subst(
         move |m, args| {
             let heq_stx_new = Syntax::from_obj(args[0].clone());
             (|| -> TermResult<Expr> {
-                let h = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(
-                    m,
-                    h.clone(),
-                )?;
+                let h = crate::term::term_elab_m::instantiate_mvars_spec(m, h.clone())?;
                 let elab_new = |m: &mut TermM<'_>, h_stx: Syntax| -> TermResult<Expr> {
                     let stx_new = elab_subst_by_subst(m, heq_stx_new.clone(), h_stx);
                     let (s2, e2) = (stx_new.clone(), et2.clone());
@@ -1516,7 +1512,7 @@ pub fn elab_t_parser_macro_aux(
         let msg = slean_data::vocab::message_format::string_to_message_data_port(LString::new(
             "invalid `trailing_parser` macro, it must be used in definitions",
         ));
-        term_throw_error(m, msg)?;
+        crate::term::term_elab_m::throw_error_spec(m, msg)?;
         unreachable!("throwError returns no value")
     };
     use lean_types::init::meta::defs::QuoteApi as _;

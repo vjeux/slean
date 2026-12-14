@@ -1232,10 +1232,7 @@ pub fn synthesize_synthetic_mvar(
                                 m.inner_mut(),
                                 mvar_id.clone(),
                             )?;
-                            let ty =
-                                lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(
-                                    m, ty,
-                                )?;
+                            let ty = crate::term::term_elab_m::instantiate_mvars_spec(m, ty)?;
                             if slean_data::vocab::expr::has_expr_mvar_ex(ty) {
                                 return Ok(false);
                             }
@@ -1497,7 +1494,7 @@ pub fn resume_postponed(
                 move |m, _args| {
                     (|| -> TermResult<bool> {
                     let decl = crate::term::term_elab_m::get_mvar_decl(m, mv.clone())?;
-                    let expected_type = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, decl.r#type().clone())?;
+                    let expected_type = crate::term::term_elab_m::instantiate_mvars_spec(m, decl.r#type().clone())?;
                     let (stx4, mv2) = (stx3.clone(), mv.clone());
                     with_info_hole_term(m, &mv.clone(), move |m| {
                         let (stx5, et) = (stx4.clone(), expected_type.clone());

@@ -875,8 +875,7 @@ pub fn elab_synth(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
                     true,
                 )?;
                 crate::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(m, false)?;
-                let inst =
-                    lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, inst)?;
+                let inst = crate::term::term_elab_m::instantiate_mvars_spec(m, inst)?;
                 let val = slean_meta::synth_instance::exports::synth_instance(
                     m.inner_mut(),
                     inst,
@@ -999,7 +998,7 @@ pub fn elab_check_core(
                     )
                     .map(|_| ())
                 })?;
-                let e = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, e)?;
+                let e = crate::term::term_elab_m::instantiate_mvars_spec(m, e)?;
                 let never = crate::port_util::closure_fn(1, |_args| Obj::boxed(0));
                 let e = crate::term::term_elab_m::level_mvar_to_param(
                     m,
@@ -3470,7 +3469,7 @@ fn elab_reduce_go(
                     t,
                     cfg.ignore_stuck_tc(),
                 )?;
-                let e = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(t, e)?;
+                let e = crate::term::term_elab_m::instantiate_mvars_spec(t, e)?;
                 if cfg.check() {
                     // Users might be testing out buggy elaborators: typecheck before proceeding.
                     let tk = tk.clone();
@@ -3491,7 +3490,7 @@ fn elab_reduce_go(
                         },
                     )?;
                 }
-                let e = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(t, e)?;
+                let e = crate::term::term_elab_m::instantiate_mvars_spec(t, e)?;
                 let never = crate::port_util::closure_fn(1, |_args| Obj::boxed(0));
                 let e = crate::term::term_elab_m::level_mvar_to_param(t, e, never.into_obj())?;
                 let smart = cfg.smart_unfolding();
