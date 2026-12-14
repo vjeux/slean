@@ -21,4 +21,6 @@ slean-db = { path = "../slean-db" }
 blake3 = { workspace = true }
 # The daemon (src/daemon): stdout/stderr redirection, sessions, the user's id (the oracle uses
 # the same version, so no new crate).
-nix = { workspace = true, features = ["fs", "process", "user"] }
+nix = { workspace = true, features = ["fs", "process", "user", "signal"] }
+# spec 031 FR22: a build's children stop with it (the oracle uses the same version).
+signal-hook = { workspace = true }

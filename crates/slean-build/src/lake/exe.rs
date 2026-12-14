@@ -219,7 +219,8 @@ pub fn run_proc(cmd: &Path, args: &[String]) -> (Vec<LogEntry>, bool) {
         level: "trace".into(),
         message: cmd_log(cmd, args),
     }];
-    let out = match std::process::Command::new(cmd).args(args).output() {
+    // spec 031 FR22: stopped with the build.
+    let out = match crate::children::output(std::process::Command::new(cmd).args(args), &[]) {
         Ok(o) => o,
         Err(e) => {
             log.push(LogEntry {

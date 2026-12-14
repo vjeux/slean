@@ -26,8 +26,9 @@ pub const USAGE: &str = "  lake-slean-check [--slean BIN]
       accepted with `--no-build`, and a postponed module's IR (`compiler.postponeCompile`) must be
       `leanir`'s files beside its `.slean`, from which an importer's `leanir` reads it; and an
       import's public change must rebuild its importer, an executable then running the new code
-      (Lake's tests/lake/tests/rebuild); and a module named with an escaped component (`Num.«3d»`)
-      must be built and replayed. BIN is a
+      (Lake's tests/lake/tests/rebuild); a module named with an escaped component (`Num.«3d»`)
+      must be built and replayed; and SIGTERM to a building `lake` must stop its `lean` (exit 143,
+      the child gone, no temporary file left). BIN is a
       slean toolchain's lake (default
       target/slean-toolchain/bin/lake).
 ";
@@ -51,7 +52,6 @@ fn run_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &str)]) -> Result
         .env_remove("SLEAN_OLEAN")
         .env_remove("SLEAN_DAEMON")
         .env_remove("SLEAN_LAKE_NATIVE")
-        .env_remove("SLEAN_CDN")
         .envs(env.iter().copied())
         .output()
         .map_err(|e| format!("{}: {e}", exe.display()))?;
@@ -528,9 +528,143 @@ pub fn run(args: &Args) -> Result<(), String> {
             d1.out, d1.err, d2.out, d2.err
         ),
     );
+    // 14. SIGTERM to `lake` stops the `lean` it runs (spec 031 FR22): lake exits with 128 + 15,
+    // its child is gone at once instead of elaborating on unseen, and nothing half-written stays.
+    let st_ws = scratch.join("stop");
+    let st_write = |rel: &str, text: &str| -> Result<(), String> {
+        let f = st_ws.join(rel);
+        std::fs::create_dir_all(f.parent().unwrap_or(&st_ws)).map_err(|e| e.to_string())?;
+        std::fs::write(&f, text).map_err(|e| format!("{}: {e}", f.display()))
+    };
+    st_write(
+        "lakefile.toml",
+        "name = \"slow\"\ndefaultTargets = [\"Slow\"]\n\n[[lean_lib]]\nname = \"Slow\"\n",
+    )?;
+    st_write("Slow.lean", "#eval IO.sleep 120000\n")?;
+    let (ok, detail) = stop_check(&st_ws, &lake, &native_env)?;
+    step(14, "SIGTERM to lake stops its lean", ok, detail);
     if failures.is_empty() {
         Ok(())
     } else {
         Err(format!("lake-slean-check:\n{}", failures.join("\n\n")))
     }
+}
+
+/// The processes whose parent is `pid` and whose command is `lean`, from `/proc`.
+fn lean_children(pid: u32) -> Vec<u32> {
+    let Ok(entries) = std::fs::read_dir("/proc") else {
+        return Vec::new();
+    };
+    entries
+        .filter_map(|e| e.ok()?.file_name().to_str()?.parse::<u32>().ok())
+        .filter(|p| {
+            let Ok(stat) = std::fs::read_to_string(format!("/proc/{p}/stat")) else {
+                return false;
+            };
+            // `pid (comm) state ppid ...`: the command can hold spaces and parentheses.
+            let Some((head, rest)) = stat.rsplit_once(')') else {
+                return false;
+            };
+            let comm = head.split_once('(').map(|(_, c)| c).unwrap_or("");
+            let ppid = rest
+                .split_whitespace()
+                .nth(1)
+                .and_then(|s| s.parse::<u32>().ok());
+            comm == "lean" && ppid == Some(pid)
+        })
+        .collect()
+}
+
+/// Whether process `pid` still runs (a zombie does not).
+fn running(pid: u32) -> bool {
+    std::fs::read_to_string(format!("/proc/{pid}/stat"))
+        .ok()
+        .and_then(|s| s.rsplit_once(')').map(|(_, r)| r.trim_start().to_string()))
+        .is_some_and(|r| !r.starts_with('Z') && !r.starts_with('X'))
+}
+
+/// Step 14: `lake build` of a module whose elaboration sleeps, SIGTERM to `lake` once its `lean`
+/// runs; whether lake exited with 143 within seconds, its `lean` stopped and no temporary file
+/// stayed in the build directory, with what was seen.
+fn stop_check(ws: &Path, lake: &Path, env: &[(&str, &str)]) -> Result<(bool, String), String> {
+    use nix::sys::signal::{Signal, kill};
+    use nix::unistd::Pid;
+    use std::time::{Duration, Instant};
+    let mut child = Command::new(lake)
+        .arg("build")
+        .current_dir(ws)
+        .env("SLEAN_CDN", "0")
+        .env("SLEAN_PROOF_CACHE", "0")
+        .env_remove("SLEAN_NATIVE_SLEAN")
+        .env_remove("SLEAN_OLEAN")
+        .env_remove("SLEAN_DAEMON")
+        .env_remove("SLEAN_LAKE_NATIVE")
+        .envs(env.iter().copied())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .map_err(|e| format!("{}: {e}", lake.display()))?;
+    let lake_pid = child.id();
+    let start = Instant::now();
+    let lean = loop {
+        if let Some(&p) = lean_children(lake_pid).first() {
+            break Some(p);
+        }
+        if start.elapsed() > Duration::from_secs(180) || child.try_wait().ok().flatten().is_some() {
+            break None;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    let Some(lean) = lean else {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Ok((false, "lake never ran a lean child".into()));
+    };
+    // Give the child a moment inside the module's elaboration.
+    std::thread::sleep(Duration::from_millis(500));
+    let _ = kill(Pid::from_raw(lake_pid as i32), Signal::SIGTERM);
+    let stopped = Instant::now();
+    let status = loop {
+        if let Some(s) = child.try_wait().map_err(|e| e.to_string())? {
+            break Some(s);
+        }
+        if stopped.elapsed() > Duration::from_secs(20) {
+            break None;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    let lake_secs = stopped.elapsed().as_secs_f64();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while running(lean) && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let lean_left = running(lean);
+    // Never leave either running (by process id: the positive control's orphan included).
+    if lean_left {
+        let _ = kill(Pid::from_raw(lean as i32), Signal::SIGKILL);
+    }
+    if status.is_none() {
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+    let mut temps = Vec::new();
+    let mut stack = vec![ws.join(".lake/build")];
+    while let Some(d) = stack.pop() {
+        for e in std::fs::read_dir(&d).into_iter().flatten().flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                stack.push(p);
+            } else if p.to_string_lossy().contains(".tmp") {
+                temps.push(p.display().to_string());
+            }
+        }
+    }
+    let code = status.and_then(|s| s.code());
+    let ok = code == Some(143) && !lean_left && temps.is_empty();
+    Ok((
+        ok,
+        format!(
+            "lake exit {code:?} after {lake_secs:.1} s (expected 143); its lean ({lean}) still running: {lean_left}; temporary files left: {temps:?}"
+        ),
+    ))
 }

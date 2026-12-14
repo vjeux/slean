@@ -34,3 +34,5 @@ lean-abi-gen = { path = "../crates/lean-abi-gen" }
 tar = { workspace = true }
 sha2 = { workspace = true }
 memchr = { workspace = true }
+# `cargo xtask lake-slean-check` step 14 (spec 031 FR22): SIGTERM to a build's `lake`.
+nix = { workspace = true, features = ["signal", "process"] }

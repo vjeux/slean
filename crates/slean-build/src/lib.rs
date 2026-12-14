@@ -11,6 +11,7 @@
 #![deny(unsafe_code)]
 
 pub mod aot;
+pub mod children;
 pub mod cli;
 pub mod daemon;
 pub mod dag;

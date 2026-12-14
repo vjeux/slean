@@ -2182,6 +2182,8 @@ impl Plan {
         setup_out: &mut Option<Result<Value, String>>,
     ) -> BuildReport {
         let n = self.modules.len();
+        // spec 031 FR22: a signal stops the children this build starts.
+        crate::children::stop_with_signals();
         let done: Vec<OnceLock<Done>> = (0..n).map(|_| OnceLock::new()).collect();
         let dep_hashes: Vec<OnceLock<Hash>> = (0..n).map(|_| OnceLock::new()).collect();
         let finished = AtomicUsize::new(0);
@@ -2948,10 +2950,22 @@ impl Plan {
             .and_then(|r| r.run(&self.toolchain.lean, &args, &env));
         let out = match ran {
             Some(out) => out,
-            None => std::process::Command::new(&self.toolchain.lean)
-                .args(&args)
-                .envs(env.iter().map(|(k, v)| (k, v)))
-                .output(),
+            // spec 031 FR22: stopped with the build, its files removed.
+            None => crate::children::output(
+                std::process::Command::new(&self.toolchain.lean)
+                    .args(&args)
+                    .envs(env.iter().map(|(k, v)| (k, v))),
+                &[
+                    out.clone(),
+                    m.olean_server.clone(),
+                    m.olean_private.clone(),
+                    m.ir_sig.clone(),
+                    m.ir.clone(),
+                    m.ilean.clone(),
+                    m.c.clone(),
+                    natives_file.clone(),
+                ],
+            ),
         }
         .map_err(|e| format!("failed to execute '{}': {e}", self.toolchain.lean.display()));
         if !natives.is_empty() {
