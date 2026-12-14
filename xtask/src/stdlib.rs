@@ -112,7 +112,14 @@ pub const USAGE: &str =
       bin/lake, bin/leanc, bin/leanexport, bin/leanchecker, bin/leanir and bin/kcheck symbolic
       links to it; the rest from
       --toolchain-base, default elan's v4.36.0 release if installed, else the Lean build)
-      for `elan toolchain link slean target/slean-toolchain`.
+      for `elan toolchain link slean target/slean-toolchain`. bin/cadical is one of its links
+      too (CaDiCaL's command-line App, spec 028 DEC-3). --library-from-source builds Lean's
+      library (Init, Std, Lean, LeanExport, Lake, LakeMain, LeanChecker, LeanIR, Leanc) from
+      the version's pinned sources (`xtask lean-src`) with the toolchain just linked, in
+      target/slean-library/<minor>, and installs its `.slean` and `.ilean` files in the
+      toolchain's lib/lean in place of the release's module files (spec 004 FR31);
+      --library-src DIR builds it from a release's `src` directory at hand instead (a
+      toolchain's `src/lean`).
       Thin-LTO builds (--lto, PGO) compile the binaries with -C relocation-model=static, for
       the host target (target/x86_64-unknown-linux-gnu/release): direct calls, no GOT (x86-64
       Linux only: Mach-O executables on Apple Silicon are position-independent).
@@ -199,6 +206,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         "toolchain-base",
         "runtime",
         "pgo-use",
+        "library-src",
     ];
     let raw: Vec<String> = args.collect();
     let args = Args::parse(raw.iter().cloned(), &flags)?;
@@ -213,6 +221,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
                 "pgo-generate",
                 "pgo",
                 "debuginfo",
+                "library-from-source",
             ],
         ]
         .concat(),
@@ -596,6 +605,16 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             }
         }
     }
+    // spec 004 FR31: a toolchain whose library was built from source is mirrored from the release
+    // again when this build does not build it (its `.slean` files are an older binary's).
+    if !args.has("library-from-source")
+        && toolchain_dir
+            .join("lib/lean/.slean-library-from-source")
+            .exists()
+    {
+        let lib = toolchain_dir.join("lib");
+        std::fs::remove_dir_all(&lib).map_err(|e| format!("{}: {e}", lib.display()))?;
+    }
     let toolchain = assemble_toolchain(&built, &base, &toolchain_dir)?;
     // spec 035 FR10: slean's libraries in place of stock Lean's (Linux; macOS keeps the stock
     // ones until its shared library is built): its libleanshared for every Lean version, its
@@ -616,6 +635,24 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     // Symbolic links to it: slean-rt's `IO.appPath` names the tool started.
     link_tools(&toolchain.join("bin"), MULTICALL_TOOLS, "lean")?;
+    // spec 004 FR31: Lean's library built from its sources by this toolchain, in place of the
+    // release's module files.
+    if args.has("library-from-source") {
+        // --library-src DIR: a release's `src` directory already at hand (a toolchain's
+        // `src/lean`), in place of the pinned sources.
+        let src = match args.value("library-src") {
+            Some(d) => PathBuf::from(d),
+            None => crate::lean_src::ensure(minor)?.join("src"),
+        };
+        let out = root.join("target/slean-library").join(minor.minor_str());
+        let b = crate::library_src::build_and_install(&toolchain, &src, &out)?;
+        eprintln!(
+            "library: {} modules built from {} in {:.0} s (spec 004 FR31)",
+            b.modules,
+            src.display(),
+            b.seconds
+        );
+    }
     eprintln!(
         "toolchain: {} (`elan toolchain link slean {}`, then `lean +slean` / `lake +slean`)",
         toolchain.display(),

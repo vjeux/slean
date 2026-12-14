@@ -46,6 +46,7 @@ mod layout_fields;
 mod lean_build;
 mod lean_scan;
 mod lean_src;
+mod library_src;
 mod link_check;
 mod lint_exceptions;
 mod lsp_replay;
