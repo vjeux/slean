@@ -6,7 +6,7 @@ Work is split into tracks. Each track owns its crates and has milestones. The re
 
 ## Wave 1 (the starting tracks and their milestones)
 
-### Kernel: `slean-term`, `slean-export`, `slean-kernel`, `slean-kernel-lean`, `slean check`
+### Kernel: `slean-term`, `slean-ndjson`, `slean-kernel`, `slean-kernel-lean`, `slean check`
 - **K1.** Correct verdicts on every Lean Kernel Arena test. Accepts all 20 lean-bench exports and the arena's Mathlib export.
 - **K2.** Faster than every arena checker on the Mathlib export and the lean-bench exports, in both instructions and wall time. A 19-minute `decide`-heavy proof checks in under 20 s.
 - **K3.** The kernel the elaborator calls: a faithful port of Lean's C++ kernel over Lean objects (crate `slean-kernel-lean`), with identical allocations, deterministic timeouts and exceptions, cross-checked call by call. The slean-term kernel stays slean's fast checker for exports, .olean files and builds.

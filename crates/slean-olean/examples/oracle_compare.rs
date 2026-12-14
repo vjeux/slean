@@ -1,7 +1,7 @@
 //! Compare declarations decoded from .olean files with a `leanexport` NDJSON export of the
 //! same modules (Lean 4 export format 3.1.0), per declaration, through one `slean-term` store.
 //!
-//! Temporary O1 harness until `slean-export` (the shared NDJSON reader) lands.
+//! Temporary O1 harness until `slean-ndjson` (the shared NDJSON reader) lands.
 //!
 //! usage: cargo run --release -p slean-olean --example oracle_compare -- \
 //!            <export.ndjson> --roots=Init,Std,Lean,Lake <search-dir>... [--strip-mdata]

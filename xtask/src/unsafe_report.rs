@@ -284,9 +284,10 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // spec 003 DEC-4 (Dec 12, the coordinator's sweep): mimalloc as Rust's global allocator in
     // builds linking Lean's C runtime (the `GlobalAlloc` impl and its 3 calls).
     ("slean-cli", 4),
-    // spec 003 DEC-4: the export loader's bulk expression-store writes and reads (one owner per
-    // id during a pass, published after).
-    ("slean-export", 3),
+    // spec 003 DEC-4: the export reader's bulk expression-store writes and reads (one owner per
+    // id during a pass, published after), in slean-ndjson's `read` module since the reader and
+    // the format's codec became one crate (Dec 14; its codec modules forbid unsafe code).
+    ("slean-ndjson", 3),
     // spec 003 DEC-4: `lean_initialize_runtime_module`, once per `slean build` process.
     ("slean-build", 1),
     // spec 003 DEC-4 (Dec 12, the coordinator's sweep; perf-daemon's go-ahead): the raw recording
@@ -407,7 +408,6 @@ pub(crate) const FORBID: &[&str] = &[
     "slean-leanchecker",
     "slean-leanexport",
     "slean-leanir",
-    "slean-ndjson",
     "slean-panic",
     "slean-rt",
     "slean-rt-macros",

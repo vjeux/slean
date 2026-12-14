@@ -1,7 +1,6 @@
-//! Reader for the lean4export NDJSON format (format 3.x), the interface between Lean
-//! and the independent kernels of the Lean Kernel Arena. Lean v4.35 and later ship the
-//! exporter as `leanexport`. Lines are decoded by `slean-ndjson`, the format's codec, which
-//! slean's `leanexport` writes with (spec 014 FR11).
+//! The kernel's reader of the lean4export NDJSON format (format 3.x). Lean v4.35 and later
+//! ship the exporter as `leanexport`. Lines are decoded by this crate's codec ([`crate::fast`],
+//! [`crate::parse`]), which slean's `leanexport` writes with ([`crate::write`]; spec 014 FR11).
 //!
 //! [`read_file`] parses the file on several threads and interns everything into a
 //! [`slean_term::Store`], returning it frozen together with the declarations in file
@@ -11,9 +10,9 @@
 
 #![warn(missing_docs)]
 
-use slean_ndjson::{fast, parse};
+use crate::{fast, parse};
 
-use slean_ndjson::{Arenas, CVal, Comp, DRec, ERec, FastRec, LRec, Rec};
+use crate::{Arenas, CVal, Comp, DRec, ERec, FastRec, LRec, Rec};
 use slean_term::decl::*;
 use slean_term::*;
 use slean_term::{ExprKind, RawExpr};
@@ -24,33 +23,31 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::mpsc;
 
-pub use slean_ndjson::JsonError;
-
 /// `slean_ndjson`'s reducibility hints as the term store's.
-fn hints_of(h: slean_ndjson::ReducibilityHints) -> ReducibilityHints {
+fn hints_of(h: crate::ReducibilityHints) -> ReducibilityHints {
     match h {
-        slean_ndjson::ReducibilityHints::Opaque => ReducibilityHints::Opaque,
-        slean_ndjson::ReducibilityHints::Abbrev => ReducibilityHints::Abbrev,
-        slean_ndjson::ReducibilityHints::Regular(n) => ReducibilityHints::Regular(n),
+        crate::ReducibilityHints::Opaque => ReducibilityHints::Opaque,
+        crate::ReducibilityHints::Abbrev => ReducibilityHints::Abbrev,
+        crate::ReducibilityHints::Regular(n) => ReducibilityHints::Regular(n),
     }
 }
 
 /// `slean_ndjson`'s definition safety as the term store's.
-fn safety_of(s: slean_ndjson::DefinitionSafety) -> DefinitionSafety {
+fn safety_of(s: crate::DefinitionSafety) -> DefinitionSafety {
     match s {
-        slean_ndjson::DefinitionSafety::Unsafe => DefinitionSafety::Unsafe,
-        slean_ndjson::DefinitionSafety::Safe => DefinitionSafety::Safe,
-        slean_ndjson::DefinitionSafety::Partial => DefinitionSafety::Partial,
+        crate::DefinitionSafety::Unsafe => DefinitionSafety::Unsafe,
+        crate::DefinitionSafety::Safe => DefinitionSafety::Safe,
+        crate::DefinitionSafety::Partial => DefinitionSafety::Partial,
     }
 }
 
 /// `slean_ndjson`'s quotient kind as the term store's.
-fn quot_kind_of(k: slean_ndjson::QuotKind) -> QuotKind {
+fn quot_kind_of(k: crate::QuotKind) -> QuotKind {
     match k {
-        slean_ndjson::QuotKind::Type => QuotKind::Type,
-        slean_ndjson::QuotKind::Ctor => QuotKind::Ctor,
-        slean_ndjson::QuotKind::Lift => QuotKind::Lift,
-        slean_ndjson::QuotKind::Ind => QuotKind::Ind,
+        crate::QuotKind::Type => QuotKind::Type,
+        crate::QuotKind::Ctor => QuotKind::Ctor,
+        crate::QuotKind::Lift => QuotKind::Lift,
+        crate::QuotKind::Ind => QuotKind::Ind,
     }
 }
 

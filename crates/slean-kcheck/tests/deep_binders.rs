@@ -28,7 +28,7 @@ fn export(n: u32) -> String {
 }
 
 fn check(text: &str, threads: usize) -> Result<(), slean_kernel::CheckError> {
-    let ex = slean_export::read_bytes(text.as_bytes(), threads).expect("read the export");
+    let ex = slean_ndjson::read_bytes(text.as_bytes(), threads).expect("read the export");
     let opts = CheckOptions {
         threads,
         ..CheckOptions::default()

@@ -6,6 +6,8 @@
 //! Every function here writes exactly the bytes Lean v4.36.0's `LeanExport.Basic` prints for
 //! the same values; [`crate::parse`] and [`crate::fast`] read them back.
 
+#![forbid(unsafe_code)]
+
 use crate::{BinderInfo, DefinitionSafety, QuotKind, ReducibilityHints};
 
 /// A natural number as written: a `u64`, or the decimal digits of a bigger one.

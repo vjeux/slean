@@ -4,6 +4,8 @@
 //! metadata, an escape in a string, an unusual number) returns `None` and goes to the
 //! general parser, which gives the same records for the lines this one accepts.
 
+#![forbid(unsafe_code)]
+
 use crate::BinderInfo;
 use crate::parse::{Arenas, Comp, ERec, FastRec, LRec, NumSpan, Span};
 

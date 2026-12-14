@@ -26,7 +26,7 @@ const NESTED: &str = concat!(
 );
 
 fn check(text: &str, threads: usize) -> Result<(), slean_kernel::CheckError> {
-    let ex = slean_export::read_bytes(text.as_bytes(), threads).expect("read the export");
+    let ex = slean_ndjson::read_bytes(text.as_bytes(), threads).expect("read the export");
     let opts = CheckOptions {
         threads,
         ..CheckOptions::default()
@@ -55,8 +55,8 @@ fn nbe_rejects_a_constructor_type_naming_its_own_constructor() {
 #[test]
 fn a_nested_block_is_accepted_over_the_deferred_index() {
     for threads in [1, 3] {
-        let opts = slean_export::ReadOptions { defer_index: true };
-        let ex = slean_export::read_file_with(std::path::Path::new(NESTED), threads, opts)
+        let opts = slean_ndjson::ReadOptions { defer_index: true };
+        let ex = slean_ndjson::read_file_with(std::path::Path::new(NESTED), threads, opts)
             .expect("read the export");
         let check = CheckOptions {
             threads,

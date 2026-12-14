@@ -124,7 +124,7 @@ fn verdicts(
     std::thread::Builder::new()
         .stack_size(64 << 20)
         .spawn(move || {
-            let ex = slean_export::read_bytes(text.as_bytes(), 1).expect("read the export");
+            let ex = slean_ndjson::read_bytes(text.as_bytes(), 1).expect("read the export");
             let full = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
             let named = |s: Option<&str>| {
                 s.map(|s| {
@@ -227,7 +227,7 @@ fn a_declaration_for_the_reference_port_is_checked_with_a_loader() {
         .stack_size(64 << 20)
         .spawn(|| {
             let mut ex =
-                slean_export::read_bytes(AND_NO_WHNF.as_bytes(), 1).expect("read the export");
+                slean_ndjson::read_bytes(AND_NO_WHNF.as_bytes(), 1).expect("read the export");
             // `andConst`, which names `And`, made unsafe.
             let k = ex
                 .decls
@@ -286,7 +286,7 @@ fn a_held_inductive_brings_its_constructors_from_the_loader() {
     let r = std::thread::Builder::new()
         .stack_size(64 << 20)
         .spawn(|| {
-            let ex = slean_export::read_bytes(AND.as_bytes(), 1).expect("read the export");
+            let ex = slean_ndjson::read_bytes(AND.as_bytes(), 1).expect("read the export");
             let full = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
             let eq = full
                 .iter()
@@ -375,7 +375,7 @@ fn decoded_verdict(text: Vec<u8>, hole: Option<&'static str>) -> (Verdict, usize
     std::thread::Builder::new()
         .stack_size(512 << 20)
         .spawn(move || {
-            let ex = slean_export::read_bytes(&text, 1).expect("read the export");
+            let ex = slean_ndjson::read_bytes(&text, 1).expect("read the export");
             let empty = Env::new();
             let loading = Loading::new(Copying {
                 env: &empty,

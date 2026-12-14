@@ -1,4 +1,4 @@
-use crate::*;
+use super::*;
 
 const SMALL: &str = r#"{"meta":{"exporter":{"name":"lean4export","version":"3.1.0"},"format":{"version":"3.1.0"},"lean":{"githash":"eb6cafb","version":"4.35.0"}}}
 {"in":1,"str":{"pre":0,"str":"Nat"}}

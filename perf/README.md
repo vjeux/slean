@@ -562,7 +562,7 @@ The pilots of PORT-DESIGN.md section 6 and spec 002 DEC-7, ported on the safe AP
 | slean-db | pending | 5 | 0 | 5 | 0 |
 | slean-elab | 3 (forbid) | 0 | 0 | 0 | 0 |
 | slean-env | 3 (forbid) | 0 | 0 | 0 | 0 |
-| slean-export | pending | 3 | 0 | 3 | 0 |
+| slean-ndjson | pending | 3 | 0 | 3 | 0 |
 | slean-frontend | pending | 94 | 29 | 94 | 0 |
 | slean-grammar | 3 (forbid) | 0 | 0 | 0 | 0 |
 | slean-grind | pending | 0 | 0 | 3 | 3 |
