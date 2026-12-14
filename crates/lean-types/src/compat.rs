@@ -305,39 +305,39 @@ fn simple_add_imported_globals(initial: Obj, add_imported_entry: Obj) -> Obj {
 }
 
 /// v4.37's default `ScopedEnvExtension.Descr.importGlobals`, `addImportedGlobals mkInitial
-/// ofOLeanEntry addImportedEntry` (src/Lean/ScopedEnvExtension.lean): the `ImportM σ` closure
-/// `fun as ctx w => …` that runs `mkInitial`, then adds each imported module's global entries in
-/// module order, each read by `ofOLeanEntry` (an `ImportM β`) and added by `addImportedEntry`; an
-/// error of either action is the result.
+/// ofOLeanEntry addImportedEntry` (src/Lean/ScopedEnvExtension.lean), built as compiled Lean builds
+/// it: the compiled `addImportedGlobals` applied to its three erased types and those three fields.
+/// A closure over compiled code is what a compacted region (an `--incr-save` snapshot, an import
+/// image) can hold, where a Rust closure's boxed state is an external object it refuses: the
+/// descriptor lives in the environment's extensions, which every snapshot reaches.
 #[allow(dead_code)]
 fn add_imported_globals(mk_initial: Obj, of_o_lean_entry: Obj, add_imported_entry: Obj) -> Obj {
-    use lean_obj::Value as _;
-    use lean_obj::closure::{Closure, decode_est_out, est_out};
-    let caps = vec![mk_initial, of_o_lean_entry, add_imported_entry];
-    Closure::from_fn_with(caps, 3, |c, a| {
-        let (ctx, w) = (&a[1], &a[2]);
-        let r = (|| {
-            let mut s = decode_est_out(Closure::cast_ref(&c[0]).apply1(w.clone()))?;
-            for m in LArray::<Obj>::cast_ref(&a[0]).iter() {
-                for e in LArray::<Obj>::cast_ref(m).iter() {
-                    let ec = e.ctor().expect("a ScopedEnvExtension.Entry");
-                    if ec.tag() == 0 {
-                        let of = Closure::cast_ref(&c[1]);
-                        let b = decode_est_out(of.apply4(
-                            s.clone(),
-                            ec.field(0).clone(),
-                            ctx.clone(),
-                            w.clone(),
-                        ))?;
-                        s = Closure::cast_ref(&c[2]).apply2(s, b);
-                    }
-                }
-            }
-            Ok(s)
-        })();
-        est_out(r)
+    slean_version::if_else_ge_4_37!({
+        lean_obj::Value::into_obj(add_imported_globals_pap(
+            Obj::boxed(0),
+            Obj::boxed(0),
+            Obj::boxed(0),
+            mk_initial,
+            of_o_lean_entry,
+            add_imported_entry,
+        ))
+    } else {
+        let _ = (mk_initial, of_o_lean_entry, add_imported_entry);
+        unreachable!("a v4.37 descriptor field")
     })
-    .into_obj()
+                }
+
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        pap fn add_imported_globals_pap(
+            sigma: Obj,
+            alpha: Obj,
+            beta: Obj,
+            mk_initial: Obj,
+            of_o_lean_entry: Obj,
+            add_imported_entry: Obj,
+        ) -> lean_obj::closure::Closure = "l_Lean_ScopedEnvExtension_addImportedGlobals___boxed" / 9;
+            }
 }
 
 /// Construct `Lean.Environment` (drops v4.36 dep-recording fields in <= v4.35; spec 036 FR4).
