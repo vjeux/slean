@@ -13,6 +13,12 @@ use std::ffi::CStr;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
+/// `MAP_FIXED_NOREPLACE` where the kernel has it (Linux); elsewhere (macOS) none, as the reader does.
+#[cfg(target_os = "linux")]
+const MAP_NOREPLACE: libc::c_int = libc::MAP_FIXED_NOREPLACE;
+#[cfg(not(target_os = "linux"))]
+const MAP_NOREPLACE: libc::c_int = 0;
+
 /// `IO.userError` (`IO.Error.userError` is the 19th constructor of `IO.Error`).
 #[unsafe(no_mangle)]
 pub unsafe extern "C-unwind" fn lean_mk_io_user_error(s: *mut lean_object) -> *mut lean_object {
@@ -130,11 +136,15 @@ fn main() {
                         addr as *mut libc::c_void,
                         4096,
                         libc::PROT_NONE,
-                        libc::MAP_PRIVATE | libc::MAP_ANONYMOUS | libc::MAP_FIXED_NOREPLACE,
+                        libc::MAP_PRIVATE | libc::MAP_ANONYMOUS | MAP_NOREPLACE,
                         -1,
                         0,
                     );
-                    assert!(block != libc::MAP_FAILED, "cannot reserve {addr:#x}");
+                    // Without MAP_FIXED_NOREPLACE (macOS) the address is a hint the kernel may move.
+                    assert!(
+                        block != libc::MAP_FAILED && block as usize == addr,
+                        "cannot reserve {addr:#x}"
+                    );
                 }
                 let mut regions = Vec::new();
                 let mut roots = Vec::new();
