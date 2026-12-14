@@ -534,6 +534,13 @@ pub const PERF_ITEMS: &[&str] = &[
     "mathlib/tactics",
 ];
 
+/// spec 004 FR6: the measured runs' environment: the JIT and the parallel kernel off, so each
+/// item does the same work in every run (Dec 14, one build, four runs each: with them, core/grind
+/// counted 31.07 or 33.67 G and core/structural 69.0 or 80.6-83.2 G, as the JIT's background
+/// compiles and the kernel threads' interleaving fell; without them, 31.06-31.07 G and 68.97-68.98
+/// G). Changing it starts a new baseline.
+pub const PERF_ENV: &[&str] = &["SLEAN_JIT=0", "SLEAN_PAR_KERNEL=0"];
+
 /// The allowed growth of an item's instructions (`instructions:u`, all threads) over the
 /// baseline, in percent: instruction counts don't depend on the box's load.
 pub const PERF_INSTRUCTIONS_PERCENT: f64 = 5.0;
@@ -554,6 +561,10 @@ struct PerfBase {
     /// The measures of the last [`PERF_WINDOW`] cycles, newest last (`items` among them).
     #[serde(default)]
     window: Vec<PerfMeasure>,
+    /// The measured runs' environment ([`PERF_ENV`], joined): a baseline measured otherwise is
+    /// not compared with.
+    #[serde(default)]
+    env: String,
 }
 
 /// How many cycles' measures the performance check compares with: an item regresses only past
@@ -598,6 +609,7 @@ impl PerfBase {
             commit: commit.to_string(),
             items: now.clone(),
             window,
+            env: self.env.clone(),
         }
     }
 }
@@ -685,6 +697,10 @@ fn perf_measure(root: &Path, items: &[String]) -> Result<PerfMeasure, String> {
         "--out",
         &out_s,
     ];
+    for e in PERF_ENV {
+        args.push("--slean-env");
+        args.push(e);
+    }
     for id in items {
         args.push("--filter");
         args.push(id);
@@ -704,11 +720,13 @@ fn perf_measure(root: &Path, items: &[String]) -> Result<PerfMeasure, String> {
 fn perf_check(root: &Path, state: &mut State, head: &str, bisect: bool) -> Result<String, String> {
     let all: Vec<String> = PERF_ITEMS.iter().map(|s| s.to_string()).collect();
     let mut now = perf_measure(root, &all)?;
-    let Some(base) = state.perf_base.clone() else {
+    let env = PERF_ENV.join(" ");
+    let Some(base) = state.perf_base.clone().filter(|b| b.env == env) else {
         state.perf_base = Some(PerfBase {
             commit: head.to_string(),
             items: now.clone(),
             window: vec![now.clone()],
+            env,
         });
         return Ok(format!(
             "post-merge: {head}: perf baseline recorded ({} items)",
@@ -978,6 +996,25 @@ mod tests {
         assert_eq!(best["a"], (1001, 900));
     }
 
+    /// spec 004 FR6: the measured runs keep the JIT and the parallel kernel off, a baseline
+    /// carries the environment it was measured in, and one measured otherwise is not compared
+    /// with (positive control: the same environment is).
+    #[test]
+    fn perf_baselines_are_kept_per_environment() {
+        assert_eq!(super::PERF_ENV, ["SLEAN_JIT=0", "SLEAN_PAR_KERNEL=0"]);
+        let env = super::PERF_ENV.join(" ");
+        let base = super::PerfBase {
+            commit: "c0".into(),
+            items: Default::default(),
+            window: vec![],
+            env: env.clone(),
+        };
+        let next = base.next("c1", &Default::default());
+        assert_eq!(next.env, env);
+        assert!(Some(next.clone()).filter(|b| b.env == env).is_some());
+        assert!(Some(next).filter(|b| b.env == "other").is_none());
+    }
+
     /// spec 004 FR6: the check compares with the highs of the last cycles, so a measure that
     /// alternates between two levels is no regression, while one past every recent level is; the
     /// window keeps the last PERF_WINDOW cycles (positive control: past the band, it regresses).
@@ -988,6 +1025,7 @@ mod tests {
             commit: "c0".into(),
             items: m(1000, 502),
             window: vec![m(1000, 502)],
+            env: String::new(),
         };
         base = base.next("c1", &m(1000, 423));
         assert_eq!(base.band()["x"], (1000, 502));
