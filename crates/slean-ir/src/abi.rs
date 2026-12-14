@@ -405,6 +405,17 @@ pub fn lookup_native(name: &str) -> *mut c_void {
             std::fs::canonicalize(&file).unwrap_or(file)
         }
     };
+    // The object holding slean's own code is as trusted as the executable: under a thin launcher
+    // (`bin/lean` a small program over `lib/lean/libleanshared.so`, slean's shared library), the
+    // declarations' compiled code is that library's, not the executable's.
+    static OWN: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
+    if OWN
+        .get_or_init(|| mapped_file(lookup_symbol as *const () as usize, false))
+        .as_ref()
+        == Some(&file)
+    {
+        return p;
+    }
     if native_objects().read().unwrap().contains(&file) {
         return p;
     }
@@ -738,6 +749,29 @@ pub fn load_toolchain(dir: &Path) -> Result<(), String> {
         .join(format!("libleanshared{}", std::env::consts::DLL_SUFFIX));
     open_global(&lib)?;
     load_process()
+}
+
+/// spec 035 FR10: whether `path` is slean's own shared library (it exports the multi-call binary's
+/// entry point, `slean_lib_main`): the toolchain's `libleanshared.so` under any of its names, which
+/// a slean process never loads (it would bring a second runtime). Read once per file.
+pub fn is_slean_library(path: &Path) -> bool {
+    use object::read::{Object, ObjectSymbol};
+    static SEEN: std::sync::Mutex<Vec<(PathBuf, bool)>> = std::sync::Mutex::new(Vec::new());
+    let Ok(real) = std::fs::canonicalize(path) else {
+        return false;
+    };
+    if let Some(&(_, own)) = SEEN.lock().unwrap().iter().find(|(p, _)| *p == real) {
+        return own;
+    }
+    let own = std::fs::File::open(&real).is_ok_and(|file| {
+        let cache = object::read::ReadCache::new(file);
+        object::File::parse(&cache).is_ok_and(|f| {
+            f.dynamic_symbols()
+                .any(|s| s.is_definition() && s.name().is_ok_and(|n| n == "slean_lib_main"))
+        })
+    });
+    SEEN.lock().unwrap().push((real, own));
+    own
 }
 
 /// Loads the shared library `path` globally (`RTLD_NOW | RTLD_GLOBAL`, as Lean's

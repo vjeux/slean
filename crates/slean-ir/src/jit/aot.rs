@@ -1428,6 +1428,17 @@ pub fn link_shared_sealed(
     out: &Path,
     key: &crate::jit::seal::Key,
 ) -> Result<(), String> {
+    link_shared_sealed_with(objs, out, key, &[])
+}
+
+/// [`link_shared_sealed`] with the linker arguments `extra` too (an executable's shim's SONAME and
+/// initializer alias, spec 035 FR10).
+pub fn link_shared_sealed_with(
+    objs: &[PathBuf],
+    out: &Path,
+    key: &crate::jit::seal::Key,
+    extra: &[String],
+) -> Result<(), String> {
     // The link's own files, named for this link alone: processes (Lake's jobs) and threads may link
     // the same library at once, and each removes its files when its link is done.
     let tag = unique_tag();
@@ -1485,6 +1496,7 @@ pub fn link_shared_sealed(
         cc.arg("-shared").arg(bind);
     }
     let status = cc
+        .args(extra)
         .arg("-o")
         .arg(&tmp)
         .arg(format!("@{}", rsp.display()))

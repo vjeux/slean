@@ -17,6 +17,8 @@ pub mod load;
 pub mod name;
 pub mod precompile;
 pub mod probe;
+// spec 035 FR10: links of programs compiled by Lean's compiler on slean's toolchain.
+pub mod exe_link;
 pub mod types;
 
 pub use name::Name;

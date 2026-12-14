@@ -79,6 +79,7 @@ mod repl_diff;
 mod rt;
 mod rust_bisect;
 mod scoreboard;
+mod shared_lib;
 mod slean_format;
 mod slean_native;
 mod slean_native_corpus;
@@ -197,6 +198,11 @@ fn usage() -> String {
 }
 
 fn main() {
+    // spec 035 FR10: started as rustc's linker for the multi-call binary (`slean-cc`, a link to
+    // this binary), it links the binary and slean's shared library.
+    if shared_lib::invoked_as_wrapper() {
+        shared_lib::wrapper_main();
+    }
     // The oracle's exec helper (a child applying a stack limit or a private /etc/hosts before
     // running its program): first, while this process has one thread.
     slean_oracle::process::exec_helper_if_requested();

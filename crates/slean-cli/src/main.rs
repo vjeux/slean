@@ -11,6 +11,14 @@ fn main() {
     slean_driver::main(PORTED)
 }
 
+/// spec 035 FR10: the setup a program linked against slean's `libleanshared` (this binary's link as
+/// a shared library) needs before Lean runs in it, which slean's `lean_initialize` calls by this
+/// name.
+#[unsafe(no_mangle)]
+pub extern "C" fn slean_library_setup() {
+    slean_driver::library_setup()
+}
+
 /// Rust allocations go to slean-rt's heap, the runtime's allocator, which is several times faster
 /// than glibc's for the small allocations of slean's Rust code (import maps, the IR interpreter's
 /// interning).

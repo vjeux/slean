@@ -8,6 +8,8 @@ repository.workspace = true
 
 [dependencies]
 slean-ir = { path = "../slean-ir", features = ["capi"] }
+# spec 035 FR10: Lean's C compiler and linker flags (leanc's, the one source).
+slean-leanc = { path = "../slean-leanc" }
 slean-leanobj = { path = "../slean-leanobj" }
 slean-image = { path = "../slean-image" }
 slean-meta = { path = "../slean-meta" }

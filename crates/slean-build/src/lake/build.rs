@@ -2749,10 +2749,21 @@ impl Plan {
                     .collect();
                 let paths: Vec<PathBuf> = objs.iter().map(|(o, _)| o.clone()).collect();
                 let rsp = PathBuf::from(format!("{}.rsp", e.file.display()));
-                if let Err(err) = std::fs::write(
-                    &rsp,
-                    exe::rsp_contents(&exe::link_args(sysroot, &paths, &args)),
-                ) {
+                // spec 035 FR10: the link planned for slean's toolchain, as Lake's `compileExe`
+                // plans it (a program importing Lean or Lake on slean's `libleanshared`).
+                let mut planned = vec!["-o".to_string(), e.file.display().to_string()];
+                planned.extend(exe::link_args(sysroot, &paths, &args));
+                let planned = match slean_ir::exe_link::plan(&planned) {
+                    Ok(p) => p,
+                    Err(err) => {
+                        let entry = LogEntry {
+                            level: "error".into(),
+                            message: err,
+                        };
+                        return (vec![entry], false);
+                    }
+                };
+                if let Err(err) = std::fs::write(&rsp, exe::rsp_contents(&planned[2..])) {
                     let entry = LogEntry {
                         level: "error".into(),
                         message: format!("{}: {err}", rsp.display()),

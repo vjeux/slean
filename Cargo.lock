@@ -1003,6 +1003,7 @@ dependencies = [
  "slean-cdn",
  "slean-db",
  "slean-ir",
+ "slean-leanc",
  "slean-olean",
  "slean-panic",
  "slean-record",
@@ -1317,6 +1318,7 @@ dependencies = [
  "slean-init",
  "slean-ir",
  "slean-kernel-lean",
+ "slean-leanc",
  "slean-leanobj",
  "slean-linter",
  "slean-meta",
@@ -1565,7 +1567,6 @@ dependencies = [
 name = "slean-leanc"
 version = "0.0.0"
 dependencies = [
- "slean-build",
  "slean-version",
 ]
 

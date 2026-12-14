@@ -36,11 +36,30 @@ fn default_init_fn(path: &FilePath) -> Result<LString, IoError> {
     Ok(LString::new(&format!("initialize_{s}")))
 }
 
+/// spec 035 FR10: whether `path` (a real path) is this toolchain's own `libleanshared`, which Lake
+/// names as a plugin under a stock name (`lib/lean/libLake_shared.so`, a link to it): Lean and
+/// Lake are this process, already loaded, their modules initialized as they are imported.
+fn is_own_library(path: &FilePath) -> bool {
+    let Ok(exe) = std::env::current_exe() else {
+        return false;
+    };
+    let Some(root) = exe.parent().and_then(std::path::Path::parent) else {
+        return false;
+    };
+    let own = root.join("lib").join("lean").join("libleanshared.so");
+    std::fs::canonicalize(own)
+        .is_ok_and(|own| own == std::path::Path::new(path.to_string().as_str()))
+}
+
 /// `loadPlugin path initFn?`: loads the library at `path`'s real path and runs its initializer
 /// (`initFn?`, else [`default_init_fn`]), the handle marked persistent first so that what the
-/// initializer stores is never collected with it.
+/// initializer stores is never collected with it. This toolchain's own library is this process
+/// (spec 035 FR10): nothing to load or run.
 pub fn load_plugin(path: FilePath, init_fn: lean_types::Option<LString>) -> Result<(), IoError> {
     let path = lean_calls::init::system::io::real_path(path)?;
+    if is_own_library(&path) {
+        return Ok(());
+    }
     let name = match init_fn.get() {
         Some(n) => n.clone(),
         None => default_init_fn(&path)?,

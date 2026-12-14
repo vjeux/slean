@@ -78,16 +78,25 @@ fn prepare(file: &CStr) {
     }
 }
 
-/// `Dynlib.load : System.FilePath → IO Dynlib`: `path` borrowed.
+/// `Dynlib.load : System.FilePath → IO Dynlib`: `path` borrowed. spec 035 FR10: slean's own
+/// `libleanshared` (the toolchain's `lib/lean/libLake_shared.so` and Lean's other shared libraries
+/// are names of it) is this process: a second slean, with a runtime of its own, is never loaded;
+/// the handle is the process's.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn lean_dynlib_load(path: *mut lean_object) -> *mut lean_object {
     // Both dynlibs and plugins are loaded with RTLD_GLOBAL, so the interpreter finds plugin
     // definitions that are also imported.
-    // SAFETY: `path` is a borrowed Lean string, its C string valid while it lives.
+    // SAFETY: `path` is a borrowed Lean string, its C string valid while it lives; a null file
+    // name opens the process itself.
     let h = unsafe {
         let file = lean_string_cstr(path) as *const c_char;
-        prepare(CStr::from_ptr(file));
-        dlopen(file, RTLD_LAZY | RTLD_GLOBAL)
+        let name = CStr::from_ptr(file).to_string_lossy().into_owned();
+        if slean_ir::abi::is_slean_library(std::path::Path::new(&name)) {
+            dlopen(std::ptr::null(), RTLD_LAZY | RTLD_GLOBAL)
+        } else {
+            prepare(CStr::from_ptr(file));
+            dlopen(file, RTLD_LAZY | RTLD_GLOBAL)
+        }
     };
     if h.is_null() {
         return io_error(&format!("error loading library, {}", last_dl_error()));
