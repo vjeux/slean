@@ -100,7 +100,8 @@ struct CorpusArgs {
     /// `golden`: seconds before a test is stopped.
     #[arg(long, default_value_t = 600)]
     golden_timeout: u64,
-    /// `bench`: count user-space instructions too (`perf stat`).
+    /// `bench`: count user-space instructions too (`perf stat`); `run`: count each build's
+    /// user-space instructions and cycles (FR19), which a loaded shared machine does not skew.
     #[arg(long)]
     instructions: bool,
     /// `bench`: find the ports that cost instructions on the command (one slean `--toolchain`).
@@ -838,6 +839,9 @@ fn run_package(
             if let Some(cached) = std::fs::read_to_string(&ref_cache)
                 .ok()
                 .and_then(|t| serde_json::from_str::<SideRun>(&t).ok())
+                // FR19: a cached result without instruction counts does not serve a run that
+                // counts them.
+                .filter(|c| !a.instructions || c.usage.instructions.is_some())
             {
                 res.reference.push(cached);
                 res.reference_cached = true;
@@ -854,6 +858,7 @@ fn run_package(
             timeout,
             logs: &logs,
             round,
+            perf: a.instructions,
         };
         eprintln!("corpus: {} — {side} build (round {})", pkg.name, round + 1);
         match prepare::build_side(pkg, &prepared, &base_listing, &b) {

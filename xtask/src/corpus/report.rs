@@ -84,6 +84,18 @@ impl PackageResult {
         (s > 0.0).then(|| r / s)
     }
 
+    /// The reference's user-space instructions over slean's (above 1: slean does less work),
+    /// from the runs that count for timing, for an agreeing package whose builds were counted
+    /// (`--instructions`, FR19).
+    pub fn instr_ratio(&self) -> Option<f64> {
+        if !self.verdict.agrees() {
+            return None;
+        }
+        let (r, s) = (best(&self.reference)?, best(&self.slean)?);
+        let (ri, si) = (r.usage.instructions?, s.usage.instructions?);
+        (si > 0).then(|| ri as f64 / si as f64)
+    }
+
     /// slean's peak RSS over the reference's (above 1: slean uses more memory), from the runs
     /// that count for timing (FR6), only for a package whose builds agree (FR17).
     pub fn rss_ratio(&self) -> Option<f64> {
@@ -202,10 +214,11 @@ impl Report {
         if self.out_of_the_box {
             s.push_str("Out of the box (spec 041 FR18): slean ran with its own defaults (no SLEAN_* settings: native `.slean` files, the CDN and the proof-term cache as shipped), so its outputs are its own; each verdict says whether **Lean's results match** (exit status, failing targets, every module's messages).\n\n");
         }
-        s.push_str("| package | category | verdict | ref exit | slean exit | jobs | outputs | ref wall | slean wall | speedup | ref RSS GB | slean RSS GB | ref no-op | slean no-op | no-op speedup | slean lake |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
+        s.push_str("| package | category | verdict | ref exit | slean exit | jobs | outputs | ref wall | slean wall | speedup | ref RSS GB | slean RSS GB | ref no-op | slean no-op | no-op speedup | ref Ginstr | slean Ginstr | slean lake |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
         let mut counts: std::collections::BTreeMap<&str, usize> = Default::default();
         let mut speedups = vec![];
         let mut noop_speedups = vec![];
+        let mut instr_ratios = vec![];
         for p in &self.packages {
             *counts.entry(p.verdict.as_str()).or_default() += 1;
             let r = best(&p.reference);
@@ -243,13 +256,21 @@ impl Report {
             if let Some(x) = noop_speedup {
                 noop_speedups.push(x);
             }
+            let ginstr = |x: Option<&SideRun>| {
+                x.and_then(|x| x.usage.instructions)
+                    .map(|i| format!("{:.1}", i as f64 / 1e9))
+                    .unwrap_or_else(|| "-".into())
+            };
+            if let Some(x) = p.instr_ratio() {
+                instr_ratios.push(x);
+            }
             let noop = |x: Option<&SideRun>| {
                 x.and_then(|x| x.noop.as_ref())
                     .map(|n| secs(n.usage.wall_s))
                     .unwrap_or_else(|| "-".into())
             };
             s.push_str(&format!(
-                "| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |\n",
+                "| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |\n",
                 p.name,
                 p.category,
                 p.verdict.as_str(),
@@ -275,6 +296,8 @@ impl Report {
                 noop_speedup
                     .map(|x| format!("{x:.2}x"))
                     .unwrap_or_else(|| "-".into()),
+                ginstr(r),
+                ginstr(sl),
                 p.lake_path(),
             ));
         }
@@ -300,6 +323,12 @@ impl Report {
             ));
         }
         let rss: Vec<f64> = self.packages.iter().filter_map(|p| p.rss_ratio()).collect();
+        if let Some(g) = geomean(&instr_ratios) {
+            s.push_str(&format!(
+                "\nGeometric mean user-space instruction ratio over the {} agreeing packages with counts (reference / slean, above 1: slean does less work; load-independent, FR19): {g:.3}x\n",
+                instr_ratios.len()
+            ));
+        }
         if let Some(g) = geomean(&rss) {
             s.push_str(&format!(
                 "\nGeometric mean peak RSS ratio over the {} agreeing packages (slean / reference, below 1: slean uses less memory): {g:.3}x\n",
@@ -532,6 +561,74 @@ mod tests {
                 .markdown()
                 .contains("Performance outliers: none")
         );
+    }
+
+    /// spec 041 FR19: counted instructions give each agreeing package its ref/slean instruction
+    /// ratio and the report its geometric mean; uncounted or differing packages have none.
+    #[test]
+    fn instruction_ratios_come_from_counted_agreeing_runs() {
+        let counted = |wall: f64, instr: Option<u64>| {
+            let mut r = run(wall, 0);
+            r.usage.instructions = instr;
+            r
+        };
+        let p = |r: SideRun, s: SideRun, verdict: Verdict| PackageResult {
+            name: "a/b".into(),
+            key: String::new(),
+            rev: "0".repeat(40),
+            category: String::new(),
+            targets: vec![],
+            verdict,
+            problems: vec![],
+            prepared: None,
+            reference: vec![r],
+            reference_cached: false,
+            slean: vec![s],
+            olean_diffs: vec![],
+            notes: vec![],
+        };
+        let lean_match = p(
+            counted(10.0, Some(300_000_000_000)),
+            counted(5.0, Some(100_000_000_000)),
+            Verdict::LeanMatch,
+        );
+        assert_eq!(lean_match.instr_ratio(), Some(3.0));
+        assert_eq!(lean_match.speedup(), Some(2.0));
+        assert_eq!(
+            p(
+                counted(10.0, Some(3)),
+                counted(5.0, None),
+                Verdict::Identical
+            )
+            .instr_ratio(),
+            None
+        );
+        assert_eq!(
+            p(
+                counted(10.0, Some(3)),
+                counted(5.0, Some(1)),
+                Verdict::LeanDiffers
+            )
+            .instr_ratio(),
+            None
+        );
+        let md = Report {
+            tier: "t".into(),
+            manifest: "m".into(),
+            reference: "r".into(),
+            slean: None,
+            jobs: 1,
+            rounds: 1,
+            cpus: None,
+            machine: "x".into(),
+            started_utc: "u".into(),
+            out_of_the_box: true,
+            packages: vec![lean_match],
+        }
+        .markdown();
+        assert!(md.contains("Out of the box (spec 041 FR18)"));
+        assert!(md.contains("| 300.0 | 100.0 |"));
+        assert!(md.contains("instruction ratio over the 1 agreeing packages with counts (reference / slean, above 1: slean does less work; load-independent, FR19): 3.000x"));
     }
 
     /// spec 041 FR7: the table and totals come from the runs; no hostname reaches the report.

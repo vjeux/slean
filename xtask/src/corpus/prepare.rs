@@ -462,6 +462,9 @@ pub struct BuildSetup<'a> {
     /// Where the logs go.
     pub logs: &'a Path,
     pub round: usize,
+    /// Count the build's user-space instructions and cycles with `perf stat` (`--instructions`,
+    /// FR19): load-independent work, for shared machines.
+    pub perf: bool,
 }
 
 /// Builds `pkg` from its prepared tree on one side, in `<cache>/work/<key>` (the same path for
@@ -501,7 +504,7 @@ pub fn build_side(
     }
     let mut args = vec!["build".to_string()];
     args.extend(pkg.targets.iter().cloned());
-    let spec = build_spec(
+    let mut spec = build_spec(
         &tc.join("bin").join("lake"),
         &args,
         &ws,
@@ -513,6 +516,7 @@ pub fn build_side(
         b.cpus,
         b.timeout,
     );
+    spec.perf = b.perf;
     let stdout = b.logs.join(format!("{}-{}.stdout", b.side, b.round));
     let stderr = b.logs.join(format!("{}-{}.stderr", b.side, b.round));
     let started_unix = std::time::SystemTime::now()
