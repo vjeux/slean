@@ -2,3 +2,4 @@
 # Read ONLY by `cargo xtask abi-gen --exports --lean-version <V>` when V != 4.36.
 <=4.35 Lean.LocalContext.isEmpty = vocab::local_context::is_empty_v435
 <=4.35 Lean.LocalContext.erase = vocab::local_context::erase_v435
+<=4.34 _private.Lean.Syntax.0.Lean.Syntax.chooseNiceTrailStop = vocab::syntax::choose_nice_trail_stop_v434

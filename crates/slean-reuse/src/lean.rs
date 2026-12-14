@@ -269,10 +269,17 @@ pub fn changes(
             old.next_macro_scope().as_obj(),
             new.next_macro_scope().as_obj(),
         );
-    let linters = |s: &CmdState| {
-        s.prev_linter_states()
-            .get()
-            .map(|t| t.get().clone().into_obj())
+    let linters = |s: &CmdState| -> Option<Obj> {
+        slean_version::if_else_ge_4_34!({
+            s.prev_linter_states()
+                .get()
+                .map(|t| t.get().clone().into_obj())
+        } else {
+            {
+                let _ = s;
+                None
+            }
+        })
     };
     match (linters(old), linters(new)) {
         (None, None) => {}

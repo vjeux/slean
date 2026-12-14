@@ -9,6 +9,17 @@ use crate::compiler::ir::basic::{
 };
 use crate::compiler::ir::compiler_m::find_env_decl_ref;
 use crate::compiler::ir::format::{format_ir_type, pretty};
+slean_version::if_ge_4_35! {
+    use slean_core::lean_globals::lean::runtime::{MAX_CTOR_SCALARS_SIZE, MAX_CTOR_TAG, USIZE_SIZE};
+}
+// v4.33 and v4.34: the runtime's limits are `Lean.IR.Checker`'s own (`getMaxCtorTag ()` & co.).
+slean_version::if_lt_4_35! {
+    lean_obj::global! {
+        pub static MAX_CTOR_TAG: lean_obj::Nat = "l_Lean_IR_Checker_maxCtorTag";
+        pub static MAX_CTOR_SCALARS_SIZE: lean_obj::Nat = "l_Lean_IR_Checker_maxCtorScalarsSize";
+        pub static USIZE_SIZE: lean_obj::Nat = "l_Lean_IR_Checker_usizeSize";
+    }
+}
 use lean_obj::{LArray, Nat, Obj};
 use lean_types::lean::compiler::ir::basic::{
     Arg, ArgView, Decl, DeclView, Expr, ExprView, FnBody, FnBodyView, IRType, IRTypeView,
@@ -264,9 +275,7 @@ impl Checker<'_> {
             ExprView::Ctor { i, ys } => {
                 let v = i.view();
                 let name = || crate::compiler::old::name_to_string(v.name);
-                if v.cidx > slean_core::lean_globals::lean::runtime::MAX_CTOR_TAG.get()
-                    && ctor_info_is_ref(i)
-                {
+                if v.cidx > MAX_CTOR_TAG.get() && ctor_info_is_ref(i) {
                     return self.throw_checker_error(
                         m,
                         &format!(
@@ -280,7 +289,12 @@ impl Checker<'_> {
                 } else {
                     Nat::small(256)
                 });
-                if v.size > &max_ctor_objs {
+                // `c.size > maxCtorFields` (v4.33, v4.34), `!c.size < maxCtorFields` (v4.35), `c.size >
+                // maxCtorNumObjs` (v4.36 on).
+                let too_many_objs = slean_version::if_else_ge_4_36!({ v.size > &max_ctor_objs } else {
+                    slean_version::if_else_ge_4_35!({ v.size >= &max_ctor_objs } else { v.size > &max_ctor_objs })
+                });
+                if too_many_objs {
                     return self.throw_checker_error(
                         m,
                         &format!(
@@ -293,11 +307,12 @@ impl Checker<'_> {
                         ),
                     );
                 }
-                if &v.ssize.add(
-                    &v.usize
-                        .mul(slean_core::lean_globals::lean::runtime::USIZE_SIZE.get()),
-                ) > slean_core::lean_globals::lean::runtime::MAX_CTOR_SCALARS_SIZE.get()
-                {
+                let scalars = v.ssize.add(&v.usize.mul(USIZE_SIZE.get()));
+                // `>` (v4.33, v4.34, v4.36 on), `!(… < maxCtorScalarsSize)` (v4.35).
+                let too_many_scalars = slean_version::if_else_ge_4_36!({ &scalars > MAX_CTOR_SCALARS_SIZE.get() } else {
+                    slean_version::if_else_ge_4_35!({ &scalars >= MAX_CTOR_SCALARS_SIZE.get() } else { &scalars > MAX_CTOR_SCALARS_SIZE.get() })
+                });
+                if too_many_scalars {
                     return self.throw_checker_error(
                         m,
                         &format!("constructor '{}' has too many scalar fields", name()),

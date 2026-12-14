@@ -11,6 +11,9 @@
 pub mod derived;
 slean_version::abi_non_default_leaf_mod!(pub mod derived = "derived/slean-grind-elab.rs";);
 
+// spec 036: every port is held on <= v4.35 (ports-compat.txt), the compiled originals run there;
+// the modules below are left out of those builds.
+slean_version::if_ge_4_36! {
 pub mod anchor;
 pub mod annotated;
 pub mod basic;
@@ -43,6 +46,7 @@ pub mod simproc_dsl_builtin;
 pub mod sym;
 pub mod trace;
 pub mod with_grind_tactic_m;
+}
 
 #[cfg(not(slean_non_default_abi))]
 #[path = "gen/exports.rs"]

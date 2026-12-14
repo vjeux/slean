@@ -6,6 +6,7 @@
 //! `gen/exports.rs`).
 
 use crate::alpha_share_builder::update_app_s;
+#[allow(unused_imports)]
 use crate::d_simp::d_simp_m::{Res, dsimp, get_config, sym};
 use crate::proof_inst_info::get_proof_inst_info_of_expr_q;
 use lean_obj::LArray;
@@ -46,7 +47,9 @@ fn go(
     };
     let (f, a) = (f.clone(), a.clone());
     let fr = go(d, args_info, i - 1, &f)?;
-    let simp_in_instances = get_config(d)?.instances();
+    // `Config.instances` exists from v4.34 (DSimp is held on v4.33, spec 036).
+    let simp_in_instances =
+        slean_version::if_else_ge_4_34!({ get_config(d)?.instances() } else { false });
     let skip = match args_info {
         Some(ai) => match ai.get(i - 1) {
             Some(info) => info.is_proof() || (info.is_instance() && !simp_in_instances),

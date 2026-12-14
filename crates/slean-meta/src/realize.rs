@@ -180,7 +180,7 @@ fn realization_core_context(m: &MetaM<'_>) -> lean_types::lean::core_m::Context 
         .get()
         .default()
         .clone();
-    let cold = lean_types::lean::core_m::Cold::mk(
+    let cold = lean_types::compat::core_cold_mk(
         file_name,
         file_map,
         opts.clone(),

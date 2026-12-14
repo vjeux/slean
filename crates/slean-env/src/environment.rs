@@ -3042,7 +3042,7 @@ lean_obj::import! {
 lean_obj::global! {
     /// `TypeName AsyncConsts` (the `deriving TypeName` instance), packed with `.mk` into `Dynamic`.
     pub static ASYNC_CONSTS_TYPE_NAME: Obj =
-        "l___private_Lean_Environment_0__Lean_instImpl_00___x40_Lean_Environment_1385329916____hygCtx___hyg_23_";
+        "l___private_Lean_Environment_0__Lean_instTypeNameAsyncConsts";
 }
 
 fn task_map_sync(f: Obj, t: Obj) -> Obj {
@@ -4118,10 +4118,10 @@ lean_obj::import! {
 lean_obj::global! {
     /// `TypeName RealizeConstKey` (the key type's name).
     pub static TN_REALIZE_CONST_KEY: Obj =
-        "l___private_Lean_Environment_0__Lean_Environment_instImpl_00___x40_Lean_Environment_2952203382____hygCtx___hyg_53_";
+        "l___private_Lean_Environment_0__Lean_Environment_instTypeNameRealizeConstKey";
     /// `TypeName RealizeConstResult`.
     pub static TN_REALIZE_CONST_RESULT: Obj =
-        "l___private_Lean_Environment_0__Lean_Environment_instImpl_00___x40_Lean_Environment_2375967707____hygCtx___hyg_33_";
+        "l___private_Lean_Environment_0__Lean_Environment_instTypeNameRealizeConstResult";
     /// `BEq RealizeConstKey` (derived).
     pub static INST_BEQ_REALIZE_CONST_KEY: Obj =
         "l___private_Lean_Environment_0__Lean_Environment_instBEqRealizeConstKey";

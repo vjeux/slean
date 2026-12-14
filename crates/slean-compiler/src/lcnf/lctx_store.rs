@@ -350,7 +350,13 @@ fn take_state_lctx(m: &mut CompilerM<'_>) -> LCtx {
 /// Runs `f` with `m`'s local context in a store, unless the run has one already. The state's
 /// `LCtx` is taken into mirrors and the placeholder left in the state: the run's state is
 /// discarded afterwards (`CompilerM.run` is `x.run' s`), so the maps are not put back.
+#[allow(unreachable_code)]
 pub(crate) fn run<T>(m: &mut CompilerM<'_>, f: impl FnOnce(&mut CompilerM<'_>) -> T) -> T {
+    // spec 036 FR4: on <= v4.35 held LCNF passes (e.g. ToImpure) run compiled Lean that reads
+    // `CompilerM.State.lctx` directly and would hit the placeholder.
+    slean_version::if_lt_4_36! {
+        return f(m);
+    }
     let cell = m.state_addr();
     if has_store(cell) {
         return f(m);

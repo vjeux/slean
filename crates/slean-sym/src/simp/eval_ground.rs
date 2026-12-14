@@ -1144,9 +1144,7 @@ fn eval_bit_vec_of_nat_clamp(d: &mut SimpM<'_>, cfg: &Cfg, n: &Expr, a: &Expr) -
     let (Some(n), Some(a)) = (get_nat_value(n), get_nat_value(a)) else {
         return Ok(rfl());
     };
-    let v = bvn(lean_calls::init::data::bit_vec::basic_aux::of_nat_clamp(
-        &n, &a,
-    ));
+    let v = bvn(crate::d_simp::eval_ground::of_nat_clamp_compat(&n, &a));
     step_bv(d, cfg, &n, &v)
 }
 

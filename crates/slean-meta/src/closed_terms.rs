@@ -18,28 +18,52 @@ use slean_core::rt::views::*;
 /// `{ : Meta.Config }` with `transparency`, `iota` and `proj` given and every other field at its
 /// declared default (Lean/Meta/Basic.lean's `structure Config`).
 fn meta_config(transparency: TransparencyMode, iota: bool, proj: ProjReductionKind) -> Config {
-    Config::mk(
-        false, // foApprox
-        false, // ctxApprox
-        false, // quasiPatternApprox
-        false, // constApprox
-        false, // isDefEqStuckEx
-        true,  // unificationHints
-        true,  // proofIrrelevance
-        false, // assignSyntheticOpaque
-        true,  // offsetCnstrs
-        transparency,
-        EtaStructMode::All,
-        true, // univApprox
-        iota,
-        true, // beta
-        proj,
-        true,  // zeta
-        true,  // zetaDelta
-        true,  // zetaUnused
-        true,  // zetaHave
-        false, // canUnfoldPredicateConfig := .default
-    )
+    slean_version::if_else_ge_4_34!({
+        Config::mk(
+            false, // foApprox
+            false, // ctxApprox
+            false, // quasiPatternApprox
+            false, // constApprox
+            false, // isDefEqStuckEx
+            true,  // unificationHints
+            true,  // proofIrrelevance
+            false, // assignSyntheticOpaque
+            true,  // offsetCnstrs
+            transparency,
+            EtaStructMode::All,
+            true, // univApprox
+            iota,
+            true, // beta
+            proj,
+            true,  // zeta
+            true,  // zetaDelta
+            true,  // zetaUnused
+            true,  // zetaHave
+            false, // canUnfoldPredicateConfig := .default
+        )
+    } else {
+        Config::mk(
+            false,
+            false,
+            false,
+            false,
+            false,
+            true,
+            true,
+            false,
+            true,
+            transparency,
+            EtaStructMode::All,
+            true,
+            iota,
+            true,
+            proj,
+            true,
+            true,
+            true,
+            true,
+        )
+    })
 }
 
 /// `cfg.toConfigWithKey`.

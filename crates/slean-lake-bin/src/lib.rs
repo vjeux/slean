@@ -16,7 +16,9 @@ use slean_frontend as _;
 use slean_lake as _;
 use slean_leanexport as _;
 
-mod daemon;
+slean_version::if_ge_4_35! {
+    mod daemon;
+}
 
 /// Keeps the code Lake's compiled Lean calls in the link.
 #[cfg(slean_lake_linked)]
@@ -83,16 +85,19 @@ pub fn main() -> ! {
     // any of Lean's initializers runs.
     slean_leanobj::port::set_constant_evaluator(slean_ir::interp::eval_constant_for_init);
     use std::os::unix::ffi::OsStrExt;
-    // The warm daemon (spec 030 FR19), started by a client with its own environment.
-    if std::env::args_os()
-        .nth(1)
-        .is_some_and(|a| a == daemon::OPTION)
-    {
-        let rest: Vec<String> = std::env::args_os()
-            .skip(2)
-            .map(|a| a.to_string_lossy().into_owned())
-            .collect();
-        std::process::exit(daemon::serve(&rest));
+    // The warm daemon (spec 030 FR19), started by a client with its own environment (v4.35 on;
+    // on v4.33 and v4.34 Lake is Lean's compiled code).
+    slean_version::if_ge_4_35! {
+        if std::env::args_os()
+            .nth(1)
+            .is_some_and(|a| a == daemon::OPTION)
+        {
+            let rest: Vec<String> = std::env::args_os()
+                .skip(2)
+                .map(|a| a.to_string_lossy().into_owned())
+                .collect();
+            std::process::exit(daemon::serve(&rest));
+        }
     }
     // The oracle's convention (as `slean`'s): with `SLEAN_TRACE` naming a file, every invocation
     // appends its arguments to it, so a test that ran slean's lake counts as exercising slean.
@@ -136,7 +141,8 @@ pub fn main() -> ! {
     }
     // spec 037 FR4: `--no-cdn`, slean's own option, fetches nothing; Lean's Lake never sees it.
     let mut no_cdn = false;
-    if let Some(mut utf8) = utf8 {
+    // v4.33 and v4.34: Lake is Lean's compiled code, with no native path (spec 036 FR4).
+    if let Some(mut utf8) = utf8.filter(|_| slean_version::LEAN_MINOR >= 35) {
         // `--olean` with `SLEAN_OLEAN=1` already set: nothing more to do.
         let given = utf8.len();
         utf8.retain(|a| a != "--olean");

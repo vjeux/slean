@@ -419,11 +419,16 @@ pub fn metavar_context_assign(mctx: MetavarContext, id: MVarId, val: Expr) -> Me
 
 /// `mvarId.markInstanceTyped`.
 pub fn mvar_id_mark_instance_typed(m: &mut MetaM<'_>, id: MVarId) -> MetaResult<()> {
-    use lean_containers::PersistentHashMapExt;
-    // `modifyMCtx fun mctx => { mctx with instanceTypedMVars := mctx.instanceTypedMVars.insert mvarId () }`.
-    crate::basic::MetaOps::modify_mctx(m, |mctx| {
-        let set = mctx.instance_typed_m_vars().clone();
-        mctx.with_instance_typed_m_vars(set.insert(id, Obj::boxed(0)))
+    slean_version::if_else_ge_4_35!({
+        {
+            use lean_containers::PersistentHashMapExt;
+            crate::basic::MetaOps::modify_mctx(m, |mctx| {
+                let set = mctx.instance_typed_m_vars().clone();
+                mctx.with_instance_typed_m_vars(set.insert(id, Obj::boxed(0)))
+            });
+        }
+    } else {
+        let _ = (m, id);
     });
     Ok(())
 }
@@ -913,10 +918,14 @@ pub fn fvar_id_set_contains(
 pub fn config_with_key_with_can_unfold_at_matcher_pred(
     c: &lean_types::lean::meta::basic::ConfigWithKey,
 ) -> lean_types::lean::meta::basic::ConfigWithKey {
-    lean_types::lean::meta::basic::ConfigWithKey::mk(
-        c.config().clone().with_can_unfold_predicate_config(true),
-        c.key() | (1u64 << 23),
-    )
+    slean_version::if_else_ge_4_34!({
+        lean_types::lean::meta::basic::ConfigWithKey::mk(
+            c.config().clone().with_can_unfold_predicate_config(true),
+            c.key() | (1u64 << 23),
+        )
+    } else {
+        c.clone()
+    })
 }
 
 /// `throwUnknownConstant constName`.

@@ -23,9 +23,16 @@ use lean_types::{List, Option as LOption};
 /// `IO.Error`.
 pub type IoError = lean_types::init::system::io_error::Error;
 
+/// `Lean.Kernel.Environment.replay newConstants env` (`Lean.Replay`), called directly through
+/// `slean-env`'s Rust port so it works on Lean v4.33 too (where only `Lean.Environment.replay`
+/// existed as a C symbol; spec 036 FR4).
+fn kernel_replay(
+    new_constants: HashMap<Name, ConstantInfo>,
+    env: KernelEnvironment,
+) -> Result<KernelEnvironment, IoError> {
+    slean_env::replay::kernel_replay(&new_constants, env)
+}
 lean_obj::import! {
-    /// `Lean.Kernel.Environment.replay newConstants env` (`Lean.Replay`).
-    fn kernel_replay(new_constants: HashMap<Name, ConstantInfo>, env: KernelEnvironment) -> Result<KernelEnvironment, IoError> = "l_Lean_Kernel_Environment_replay";
     /// `Lean.Kernel.Environment.find? env n` (exported as `lean_environment_find`).
     fn kernel_find(env: KernelEnvironment, n: Name) -> LOption<ConstantInfo> = "lean_environment_find";
     /// `Lake.Manifest.load? file`.
@@ -252,6 +259,11 @@ pub fn check_export(args: &[String], silent: bool) -> Result<u32, IoError> {
         )));
     };
     let handle = handle_mk(&path(export_file), MODE_READ)?;
+    slean_version::if_lt_4_35! {
+        let _ = (handle, silent);
+        return Err(user_error("LeanExport replay requires Lean >= v4.35".to_string()));
+    }
+    slean_version::if_ge_4_35! {
     // slean-leanexport's port by its Rust path, so the crate is linked (by its C symbol, the
     // reference resolved only against the compiled LeanExport object)
     let export_env =
@@ -324,6 +336,7 @@ pub fn check_export(args: &[String], silent: bool) -> Result<u32, IoError> {
             )?;
             Ok(1)
         }
+    }
     }
 }
 

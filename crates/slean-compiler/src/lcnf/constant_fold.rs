@@ -1322,7 +1322,10 @@ fn builtin_folder(name_str: &str) -> Option<F> {
                 "decLt" => BinaryDecision($ty, $ty, $ops::lt),
                 "decLe" => BinaryDecision($ty, $ty, $ops::le),
                 "ofNat" => OfNat(|v| LitValue::from_lit($ty, v)),
-                "ofNatLT" => OfNatLT(|v| LitValue::from_lit($ty, v)),
+                // v4.34 on (`conversionFolders`' `UIntN.ofNatLT` entries).
+                "ofNatLT" if slean_version::LEAN_MINOR != 33 => {
+                    OfNatLT(|v| LitValue::from_lit($ty, v))
+                }
                 "toNat" => ToNat,
                 "ofNatClamp" => Unary(N, $ops::of_nat_clamp),
                 _ => return None,

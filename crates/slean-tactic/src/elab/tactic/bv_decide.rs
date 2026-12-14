@@ -268,6 +268,7 @@ pub fn eval_bv_check(
         slean_sym::bv_decide::normalize::basic::entry_pre_process_context_new(
             Mode::solve(ctx.restricted_types().clone()),
             ctx.config().clone(),
+            &lean_types::Option::none(),
         )
     });
     let (r, _s) = Layer::run(&pctx, initial_state(target), g.reborrow(), |p| {
@@ -278,7 +279,7 @@ pub fn eval_bv_check(
                 &lean_types::Option::none(),
             )?
         } else {
-            slean_sym::bv_decide::normalize::entry_bv_normalize(p)?
+            slean_sym::bv_decide::normalize::entry_bv_normalize(p, &lean_types::Option::none())?
         });
         if closed {
             // `warn : MetaM Unit`, lifted.
@@ -445,7 +446,7 @@ pub fn eval_bv_normalize(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> 
             &lean_types::Option::none(),
         )
     } else {
-        slean_sym::bv_decide::normalize::basic::entry_pre_process_context_new(Mode::solve(types), cfg)
+        slean_sym::bv_decide::normalize::basic::entry_pre_process_context_new(Mode::solve(types), cfg, &lean_types::Option::none())
     });
     let x = Closure::from_monadic_fn_with::<GrindFamily>(
         vec![pctx.into_obj(), g.into_obj()],
@@ -465,6 +466,7 @@ pub fn eval_bv_normalize(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> 
                 } else {
                     slean_sym::bv_decide::normalize::entry_bv_normalize(
                         &mut p.reborrow(),
+                        &lean_types::Option::none(),
                     )
                 })
             });

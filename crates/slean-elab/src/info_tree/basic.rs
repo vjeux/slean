@@ -318,13 +318,24 @@ fn array_map_changed<T: Value>(
 /// `Info.ofCustomInfo { stx := .missing, value := Dynamic.mk (⟨⟩ : LinterInfoGroup) }` (a closed
 /// term; `Dynamic.mk` is the pair of the type's name and the value).
 static LINTER_INFO_GROUP_INFO: LeanLazy<Info> = LeanLazy::new(|| {
-    let type_name =
-        crate::lean_globals::lean::elab::info_tree::basic::INST_TYPE_NAME_LINTER_INFO_GROUP
-            .get()
-            .clone()
-            .into_obj();
-    let value = Prod::<Obj, Obj>::new(type_name, Obj::boxed(0)).into_obj();
-    Info::of_custom_info(CustomInfo::mk(Syntax::missing(), value))
+    slean_version::if_else_ge_4_34!({
+        {
+            let type_name =
+                crate::lean_globals::lean::elab::info_tree::basic::INST_TYPE_NAME_LINTER_INFO_GROUP
+                    .get()
+                    .clone()
+                    .into_obj();
+            let value = Prod::<Obj, Obj>::new(type_name, Obj::boxed(0)).into_obj();
+            Info::of_custom_info(CustomInfo::mk(Syntax::missing(), value))
+        }
+    } else {
+        {
+            let type_name =
+                slean_core::rt::names::name(&["Lean", "Elab", "LinterInfoGroup"]).into_obj();
+            let value = Prod::<Obj, Obj>::new(type_name, Obj::boxed(0)).into_obj();
+            Info::of_custom_info(CustomInfo::mk(Syntax::missing(), value))
+        }
+    })
 });
 
 /// `mkLinterInfoGroupNode trees`.

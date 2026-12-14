@@ -68,7 +68,68 @@ pub fn core_ctx_is_diag(ctx: &CoreContext) -> bool {
 }
 
 /// Update `Core.Context`'s cold subobject and diagnostics flag/option-flags in one call
-/// (spec 036 FR4).
+/// Construct `Lean.Core.Cold` (>= v4.35) or a flat `Lean.Core.Context` carrying the cold fields
+/// (<= v4.34, before `Core.Cold` was split out; spec 036 FR4).
+#[allow(clippy::too_many_arguments)]
+#[inline]
+pub fn core_cold_mk(
+    file_name: lean_obj::LString,
+    file_map: crate::lean::data::position::FileMap,
+    options: crate::lean::data::options::Options,
+    max_rec_depth: lean_obj::Nat,
+    curr_namespace: Name,
+    open_decls: crate::List<crate::lean::data::open_decl::OpenDecl>,
+    init_heartbeats: lean_obj::Nat,
+    max_heartbeats: lean_obj::Nat,
+    quot_context: Name,
+    curr_macro_scope: lean_obj::Nat,
+    cancel_tk_q: crate::Option<crate::init::system::cancel_token::CancelToken>,
+    inherited_trace_options: crate::lean_std::data::hash_set::basic::HashSet<Name>,
+) -> CoreCold {
+    slean_version::if_else_ge_4_35!({
+        {
+            use crate::lean::core_m::ColdApi as _;
+            CoreCold::mk(
+                file_name,
+                file_map,
+                options,
+                max_rec_depth,
+                curr_namespace,
+                open_decls,
+                init_heartbeats,
+                max_heartbeats,
+                quot_context,
+                curr_macro_scope,
+                cancel_tk_q,
+                inherited_trace_options,
+            )
+        }
+    } else {
+        {
+            use crate::init::prelude::{Syntax, SyntaxApi as _};
+            CoreContext::mk(
+                file_name,
+                file_map,
+                options,
+                lean_obj::Nat::small(0),
+                max_rec_depth,
+                Syntax::missing(),
+                curr_namespace,
+                open_decls,
+                init_heartbeats,
+                max_heartbeats,
+                quot_context,
+                curr_macro_scope,
+                false,
+                cancel_tk_q,
+                false,
+                inherited_trace_options,
+            )
+        }
+    })
+}
+
+/// Update `Core.Context`'s cold part and diagnostics/options flags (v4.33–v4.37; spec 036 FR4).
 #[inline]
 pub fn core_ctx_with_cold_and_diag(
     ctx: CoreContext,
@@ -582,13 +643,21 @@ pub fn core_ctx_mk(
             is_recording_deps,
         )
     } else {
-        CoreContext::mk(
-            to_cold,
-            curr_rec_depth,
-            r#ref,
-            option_flags & OPTION_FLAG_DIAG != 0,
-            suppress_elab_errors,
-        )
+        slean_version::if_else_ge_4_35!({
+            CoreContext::mk(
+                to_cold,
+                curr_rec_depth,
+                r#ref,
+                option_flags & OPTION_FLAG_DIAG != 0,
+                suppress_elab_errors,
+            )
+        } else {
+            to_cold
+                .with_curr_rec_depth(curr_rec_depth)
+                .with_ref(r#ref)
+                .with_diag(option_flags & OPTION_FLAG_DIAG != 0)
+                .with_suppress_elab_errors(suppress_elab_errors)
+        })
     })
 }
 

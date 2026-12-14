@@ -6,3 +6,5 @@
 <=4.35 Lean.Meta.DiscrTree.Trie.nodeChildren = compat_entries::trie_node_children
 <=4.35 Lean.Expr.instantiateBetaRevRange = compat_entries::instantiate_beta_rev_range
 <=4.35 _private.Lean.Meta.InferType.0.Lean.Meta.isArrowProposition'.checkProp = compat_entries::check_prop
+<=4.33 _private.Lean.Meta.WrapInstance.0.Lean.Meta.wrapInstance.go = wrap_instance::exports::go_v433
+<=4.33 Lean.Meta.wrapInstance = wrap_instance::exports::wrap_instance_v433

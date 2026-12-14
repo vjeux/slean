@@ -1823,28 +1823,52 @@ pub(crate) fn meta_context_with(
     use lean_types::lean::meta::basic::{
         Config, ConfigApi as _, Context, ContextApi as _, ProjReductionKind,
     };
-    let config = Config::mk(
-        approx,
-        approx,
-        approx,
-        false,
-        false,
-        true,
-        true,
-        false,
-        true,
-        TransparencyMode::from_repr(1),
-        EtaStructMode::from_repr(0),
-        true,
-        true,
-        true,
-        ProjReductionKind::from_repr(2),
-        true,
-        true,
-        true,
-        true,
-        false,
-    );
+    let config = slean_version::if_else_ge_4_34!({
+        Config::mk(
+            approx,
+            approx,
+            approx,
+            false,
+            false,
+            true,
+            true,
+            false,
+            true,
+            TransparencyMode::from_repr(1),
+            EtaStructMode::from_repr(0),
+            true,
+            true,
+            true,
+            ProjReductionKind::from_repr(2),
+            true,
+            true,
+            true,
+            true,
+            false,
+        )
+    } else {
+        Config::mk(
+            approx,
+            approx,
+            approx,
+            false,
+            false,
+            true,
+            true,
+            false,
+            true,
+            TransparencyMode::from_repr(1),
+            EtaStructMode::from_repr(0),
+            true,
+            true,
+            true,
+            ProjReductionKind::from_repr(2),
+            true,
+            true,
+            true,
+            true,
+        )
+    });
     Context::mk(
         slean_meta::basic_state::exports::config_to_config_with_key(config),
         false,
@@ -1916,30 +1940,81 @@ pub fn mk_state(
         lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
         lean_types::lean::data::persistent_array::PersistentArray::empty(),
     );
-    State::mk(
-        env,
-        messages,
-        lean_types::List::cons(scope, lean_types::List::nil()),
-        slean_data::lean_globals::lean::data::name_map::basic::NAME_SET_EMPTY
-            .get()
-            .clone(),
-        lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
-            .get()
-            .add(&Nat::from_u64(1)),
-        max_rec_depth,
-        lean_calls::init::meta_types::INST_INHABITED_NAME_GENERATOR_DEFAULT
-            .get()
-            .clone(),
-        aux_decl_n_gen,
-        info_state,
-        TraceState::mk(
-            0,
-            lean_types::lean::data::persistent_array::PersistentArray::empty(),
-        ),
-        lean_obj::LArray::new(),
-        lean_types::Option::none(),
-        lean_obj::LArray::new(),
-    )
+    slean_version::if_else_ge_4_35!({
+        State::mk(
+            env,
+            messages,
+            lean_types::List::cons(scope, lean_types::List::nil()),
+            slean_data::lean_globals::lean::data::name_map::basic::NAME_SET_EMPTY
+                .get()
+                .clone(),
+            lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+                .get()
+                .add(&Nat::from_u64(1)),
+            max_rec_depth,
+            lean_calls::init::meta_types::INST_INHABITED_NAME_GENERATOR_DEFAULT
+                .get()
+                .clone(),
+            aux_decl_n_gen,
+            info_state,
+            TraceState::mk(
+                0,
+                lean_types::lean::data::persistent_array::PersistentArray::empty(),
+            ),
+            lean_obj::LArray::new(),
+            lean_types::Option::none(),
+            lean_obj::LArray::new(),
+        )
+    } else {
+        slean_version::if_else_ge_4_34!({
+            State::mk(
+                env,
+                messages,
+                lean_types::List::cons(scope, lean_types::List::nil()),
+                slean_data::lean_globals::lean::data::name_map::basic::NAME_SET_EMPTY
+                    .get()
+                    .clone(),
+                lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+                    .get()
+                    .add(&Nat::from_u64(1)),
+                max_rec_depth,
+                lean_calls::init::meta_types::INST_INHABITED_NAME_GENERATOR_DEFAULT
+                    .get()
+                    .clone(),
+                aux_decl_n_gen,
+                info_state,
+                TraceState::mk(
+                    0,
+                    lean_types::lean::data::persistent_array::PersistentArray::empty(),
+                ),
+                lean_obj::LArray::new(),
+                lean_types::Option::none(),
+            )
+        } else {
+            State::mk(
+                env,
+                messages,
+                lean_types::List::cons(scope, lean_types::List::nil()),
+                slean_data::lean_globals::lean::data::name_map::basic::NAME_SET_EMPTY
+                    .get()
+                    .clone(),
+                lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+                    .get()
+                    .add(&Nat::from_u64(1)),
+                max_rec_depth,
+                lean_calls::init::meta_types::INST_INHABITED_NAME_GENERATOR_DEFAULT
+                    .get()
+                    .clone(),
+                aux_decl_n_gen,
+                info_state,
+                TraceState::mk(
+                    0,
+                    lean_types::lean::data::persistent_array::PersistentArray::empty(),
+                ),
+                lean_obj::LArray::new(),
+            )
+        })
+    })
 }
 
 /// `StatefulLinter.prevStateImpl l prev` (private in Lean): the linter's previous state, at its
@@ -1951,10 +2026,14 @@ pub fn stateful_linter_prev_state_impl(l: &Obj, prev: &Obj) -> Obj {
     );
     match l.to_small().and_then(|i| prev.get(i)) {
         Some(s) => s.clone(),
-        None => lean_calls::init::prelude::panic_core(
-            crate::lean_globals::lean::elab::command::INST_INHABITED_LINTER_STATE.get(),
-            lean_obj::LString::new("Error: index out of bounds"),
-        ),
+        None => slean_version::if_else_ge_4_34!({
+            lean_calls::init::prelude::panic_core(
+                crate::lean_globals::lean::elab::command::INST_INHABITED_LINTER_STATE.get(),
+                lean_obj::LString::new("Error: index out of bounds"),
+            )
+        } else {
+            Obj::boxed(0)
+        }),
     }
 }
 

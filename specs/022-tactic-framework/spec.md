@@ -32,6 +32,7 @@ A tactic proof elaborated by slean behaves exactly as under Lean v4.36.0: the sa
 - **FR10 — Generic code through dictionaries.** A generic export MUST return, for every monad and instances (user-defined ones included), a computation that yields the same results and exceptions, leaves the same goals and assignments, and calls its function arguments the same number of times as Lean's compiled generic code. It MUST perform the same binds in the same order, since a user monad can tell them apart.
 - **FR12 — Registration.** Built-in tactic elaborators, macros, doc strings and declaration ranges MUST be registered in Lean's order with Lean's keys and declaration names, so that `getEntries` order and the `elaborator` names that `[no_fallback]`, incrementality and error messages see are Lean's.
 - **FR13 — Profiler categories.** A ported tactic function MUST run under the `profileitM` categories its original runs under (`librarySearch` for `exact?`/`apply?`'s search), so that `-Dprofiler=true` reports Lean's categories (their times aside), each with the time Lean attributes to it rather than to the enclosing `tactic execution`.
+- **FR14 — Catch scope.** A ported tactic function MUST catch the exceptions its original catches, over the same calls: a `try … catch` that covers a recursive call in Lean covers it in the port (`Meta.injections` rolls back a hypothesis whose descent fails, `recursion depth exceeded` included, and goes on with the next one).
 
 ## Verification plan
 
@@ -49,6 +50,7 @@ A tactic proof elaborated by slean behaves exactly as under Lean v4.36.0: the sa
 | FR10 | `xtask tactic-selftest` (crates/slean-tactic/tests/lean/repeat.lean: `repeat'Core`, `repeat'`, `repeat1'` in `MetaM`, `TacticM` and `StateT Nat MetaM` with a user `MonadBacktrack`, side by side with the compiled originals) | integration |
 | FR12 | TODO: a test comparing the registration order of ported modules with Lean's | unit |
 | FR13 | `oracle slean-tests` (tests/lean/tactic/library_search_profiler.lean: `exact?` under `-Dprofiler=true` reports the `librarySearch` category) | integration |
+| FR14 | `oracle slean-tests` (tests/lean/tactic/injections_depth.lean: `injections` past a hypothesis that exceeds the maximum depth, closed by `tryAssumption`) | integration |
 
 ## Decision log
 

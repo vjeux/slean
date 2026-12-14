@@ -272,9 +272,20 @@ lean_obj::import! {
     pap fn state_ref_t_except_try_catch(always: Obj) -> Closure = "l_StateRefT_x27_instMonadExceptOf___redArg___lam__2" / 5;
     pap fn state_t_except_throw(always: Obj, inst: Obj) -> Closure = "l_StateT_instMonadExceptOf___redArg___lam__1" / 5;
     pap fn state_t_except_try_catch(always: Obj) -> Closure = "l_StateT_instMonadExceptOf___redArg___lam__3" / 5;
-    fn inst_monad_except_of_eio() -> Obj = "l_instMonadExceptOfEIO___redArg"();
     fn monad_cache_t_inst_monad_except_of(inst1: Obj, inst2: Obj, inst3: Obj, always: Obj) -> Obj =
         "l_Lean_MonadCacheT_instMonadExceptOf___redArg";
+}
+slean_version::if_ge_4_35! {
+    lean_obj::import! {
+        fn inst_monad_except_of_eio() -> Obj = "l_instMonadExceptOfEIO___redArg"();
+    }
+}
+slean_version::if_lt_4_35! {
+    lean_obj::import! {
+        fn inst_monad_except_of_eio() -> Obj = "l_instMonadExceptOfEIO"(_);
+    }
+}
+lean_obj::import! {
     pap fn io_mono_nanos_now_pap() -> Closure = "l_IO_monoNanosNow___boxed" / 1;
     pap fn io_get_num_heartbeats_pap() -> Closure = "l_IO_getNumHeartbeats___boxed" / 1;
     pap fn message_data_format_pap(msg: Obj, ctx: Obj) -> Closure = "l_Lean_MessageData_format___boxed" / 3;

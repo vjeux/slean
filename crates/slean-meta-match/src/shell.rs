@@ -597,7 +597,7 @@ fn core_context(file_name: LString) -> lean_types::lean::core_m::Context {
     let options = opts_api::empty();
     let max_heartbeats = slean_env::core_m::get_max_heartbeats(&options);
     let option_flags = slean_env::core_m::option_flags_of_options(&options);
-    let cold = Cold::mk(
+    let cold = lean_types::compat::core_cold_mk(
         file_name,
         slean_data::lean_globals::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
             .get()

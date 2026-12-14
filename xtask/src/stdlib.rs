@@ -1624,40 +1624,41 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
 
     // `LeanExport`, the `leanexport` driver, for slean's `leanexport`: its C `main` becomes
     // `slean_leanexport_main` (the object is left out of the archives, as it defines `main`).
+    // Absent in Lean <= v4.34 (LeanExport was added in v4.35; spec 036 FR4).
     let leanexport_main_c = temp.join("LeanExport.c");
-    let leanexport_main_o = out.join("obj/LeanExportMain.o");
-    if !leanexport_main_c.exists() {
-        return Err(format!("{}: missing", leanexport_main_c.display()));
-    }
-    let leanexport_key = content_key(&[
-        header_hash.as_bytes(),
-        b"-Dmain=slean_leanexport_main",
-        &std::fs::read(&leanexport_main_c).unwrap_or_default(),
-    ]);
-    if std::fs::read_to_string(side(&leanexport_main_o))
-        .ok()
-        .as_deref()
-        != Some(leanexport_key.as_str())
-    {
-        let _ = std::fs::remove_file(side(&leanexport_main_o));
-        let o = Command::new(&cc)
-            .args(&flags)
-            .arg("-Dmain=slean_leanexport_main")
-            .arg("-c")
-            .arg(&leanexport_main_c)
-            .arg("-o")
-            .arg(&leanexport_main_o)
-            .output()
-            .map_err(|e| format!("{cc}: {e}"))?;
-        if !o.status.success() {
-            return Err(format!(
-                "{}:\n{}",
-                leanexport_main_c.display(),
-                String::from_utf8_lossy(&o.stderr)
-            ));
+    let leanexport_main_o = if leanexport_main_c.exists() {
+        let o_path = out.join("obj/LeanExportMain.o");
+        let leanexport_key = content_key(&[
+            header_hash.as_bytes(),
+            b"-Dmain=slean_leanexport_main",
+            &std::fs::read(&leanexport_main_c).unwrap_or_default(),
+        ]);
+        if std::fs::read_to_string(side(&o_path)).ok().as_deref() != Some(leanexport_key.as_str()) {
+            let _ = std::fs::remove_file(side(&o_path));
+            let o = Command::new(&cc)
+                .args(&flags)
+                .arg("-Dmain=slean_leanexport_main")
+                .arg("-c")
+                .arg(&leanexport_main_c)
+                .arg("-o")
+                .arg(&o_path)
+                .output()
+                .map_err(|e| format!("{cc}: {e}"))?;
+            if !o.status.success() {
+                return Err(format!(
+                    "{}:\n{}",
+                    leanexport_main_c.display(),
+                    String::from_utf8_lossy(&o.stderr)
+                ));
+            }
+            let _ = std::fs::write(side(&o_path), &leanexport_key);
         }
-        let _ = std::fs::write(side(&leanexport_main_o), &leanexport_key);
-    }
+        Some(o_path)
+    } else if minor.minor() <= 34 {
+        None
+    } else {
+        return Err(format!("{}: missing", leanexport_main_c.display()));
+    };
 
     // Modules ported to Rust. A module's required symbols are those other code references (the
     // undefined symbols of every other linked object, Lean's C++ included) plus its
@@ -2043,6 +2044,9 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
         if members.is_empty() && any_unit {
             continue;
         }
+        if members.is_empty() && *pkg == "LeanExport" && minor.minor() <= 34 {
+            continue;
+        }
         if members.is_empty() {
             return Err(format!(
                 "no C files for package {pkg} in {}",
@@ -2186,7 +2190,11 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
                                 && !replaced.contains(old_c)
                                 && replaced.contains(new_c)
                             {
-                                ld.push_str(&format!("PROVIDE_HIDDEN({old_c} = {new_c});\n"));
+                                // Unconditional linker alias (`old = new;`, not `PROVIDE`, which
+                                // drops symbols with no static undefined reference) so `dlsym`
+                                // by-name lookups (e.g. `#[builtin_simproc]` hygienic `UInt`/`SInt`
+                                // decls) find the v4.36 alias in `.dynsym` too (spec 036 FR4).
+                                ld.push_str(&format!("{old_c} = {new_c};\n"));
                                 count += 1;
                             }
                         }
@@ -2213,14 +2221,12 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     // `leanchecker`, `leanir` and `kcheck`, so `slean` links what each of them linked: the three
     // drivers (each keeping only its entry symbols global), then every package's archive whole,
     // then the tail.
-    let drivers = multicall_drivers(
-        &out,
-        &[
-            ("lake", lake_main_o.as_path()),
-            ("leanexport", leanexport_main_o.as_path()),
-            ("leanchecker", leanchecker_main_o.as_path()),
-        ],
-    )?;
+    let mut driver_specs: Vec<(&str, &Path)> = vec![("lake", lake_main_o.as_path())];
+    if let Some(ref p) = leanexport_main_o {
+        driver_specs.push(("leanexport", p.as_path()));
+    }
+    driver_specs.push(("leanchecker", leanchecker_main_o.as_path()));
+    let drivers = multicall_drivers(&out, &driver_specs)?;
     let mut link: Vec<String> = drivers.iter().map(|p| p.display().to_string()).collect();
     link.extend(linker.whole_archives(archives.iter().map(|a| a.display().to_string())));
     link.extend(tail);

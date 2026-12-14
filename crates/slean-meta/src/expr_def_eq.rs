@@ -195,8 +195,17 @@ fn mvar_is_assigned(m: &MetaM<'_>, id: &MVarId) -> bool {
 }
 
 fn is_instance_typed(m: &MetaM<'_>, id: &MVarId) -> bool {
-    use lean_containers::PersistentHashMapExt;
-    m.with_mctx_ref(|mctx| mctx.instance_typed_m_vars().contains(id))
+    slean_version::if_else_ge_4_35!({
+        {
+            use lean_containers::PersistentHashMapExt;
+            m.with_mctx_ref(|mctx| mctx.instance_typed_m_vars().contains(id))
+        }
+    } else {
+        {
+            let _ = (m, id);
+            false
+        }
+    })
 }
 
 fn get_delayed(
@@ -3420,9 +3429,12 @@ fn is_expr_def_eq_aux_body(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult<
                 use lean_containers::PersistentArrayExt;
                 PersistentArrayExt::size(st.postponed())
             });
-            let transient = t.has_mvar()
-                || s.has_mvar()
-                || m.context().custom_can_unfold_predicate_q().get().is_some();
+            let has_custom_unfold = slean_version::if_else_ge_4_34!({
+                m.context().custom_can_unfold_predicate_q().get().is_some()
+            } else {
+                m.context().can_unfold_q().get().is_some()
+            });
+            let transient = t.has_mvar() || s.has_mvar() || has_custom_unfold;
             let key = mk_def_eq_cache_key(m, t.clone(), s.clone());
             let cached = m.with_state(|st| {
                 use lean_containers::PersistentHashMapExt;

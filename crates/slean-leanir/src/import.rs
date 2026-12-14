@@ -264,7 +264,7 @@ pub(crate) fn core_run<R>(
     f: impl for<'b> FnOnce(&mut CoreM<'b>) -> R,
 ) -> (R, lean_types::lean::core_m::State) {
     use lean_types::lean::core_m::{Cold, ColdApi as _, Context, ContextApi as _, State};
-    let cold = Cold::mk(
+    let cold = lean_types::compat::core_cold_mk(
         LString::new(file_name),
         slean_data::lean_globals::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
             .get()
@@ -291,24 +291,14 @@ pub(crate) fn core_run<R>(
         ),
     );
     let flags = slean_env::core_m::option_flags_of_options(opts);
-    let ctx = slean_version::if_else_ge_4_36!({
-        Context::mk(
-            cold,
-            Nat::from_u64(0),
-            lean_types::init::prelude::Syntax::from_obj(Obj::boxed(0)),
-            flags,
-            false,
-            false,
-        )
-    } else {
-        Context::mk(
-            cold,
-            Nat::from_u64(0),
-            lean_types::init::prelude::Syntax::from_obj(Obj::boxed(0)),
-            (flags & slean_core::rt::core_m::OPTION_FLAG_DIAG) != 0,
-            false,
-        )
-    });
+    let ctx = lean_types::compat::core_ctx_mk(
+        cold,
+        Nat::from_u64(0),
+        lean_types::init::prelude::Syntax::from_obj(Obj::boxed(0)),
+        flags,
+        false,
+        false,
+    );
     let state = crate::exts::core_state_of_env(env);
     let (r, s) = Layer::run(&ctx, state, Io::new(), |m| {
         use lean_obj::monad::MonadHandle as _;

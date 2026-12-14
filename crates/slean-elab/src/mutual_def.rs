@@ -911,15 +911,7 @@ pub fn decl_val_to_termination_hint(
         use lean_types::lean::elab::pre_definition::termination_hint::{
             TerminationHints, TerminationHintsApi,
         };
-        return Ok(TerminationHints::mk(
-            lean_types::init::prelude::Syntax::missing(),
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-            LOption::none(),
-            Nat::from_u64(0),
-            true,
-        ));
+        return Ok(crate::pre_definition::termination_hint::termination_hints_none());
     };
     crate::pre_definition::termination_hint::elab_termination_hints_t(m, stx)
 }

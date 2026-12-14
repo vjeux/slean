@@ -826,7 +826,7 @@ pub fn wa_lam_1(
     let inherited =
         st_ref_get_c(slean_data::lean_globals::lean::util::trace::INHERITED_TRACE_OPTIONS.get());
     let flags = crate::core_m::option_flags_of_options(&opts);
-    let cold = Cold::mk(
+    let cold = lean_types::compat::core_cold_mk(
         lean_obj::LString::from_obj(file_name),
         lean_types::lean::data::position::FileMap::from_obj(file_map),
         opts,
@@ -1497,7 +1497,7 @@ pub fn import_m_run_core_m(
     core_sync_diag(&st, flags);
     // `withOptions (fun _ => ctx.opts)`
     let opts = ictx.opts().clone();
-    let cold = Cold::mk(
+    let cold = lean_types::compat::core_cold_mk(
         S_IMPORT_M.get().clone(),
         slean_data::lean_globals::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
             .get()

@@ -233,6 +233,17 @@ pub(crate) enum Val {
 }
 
 /// The low `bits` bits of `n` (`UIntN.ofNat`).
+
+/// `BitVec.ofNatClamp w n`: `n` capped at `2^w - 1` (v4.34+'s compiled function; v4.33 has no
+/// `BitVec.ofNatClamp`, and DSimp is held there, spec 036).
+pub(crate) fn of_nat_clamp_compat(w: &Nat, a: &Nat) -> lean_types::init::prelude::BitVec {
+    slean_version::if_else_ge_4_34!({ bva::of_nat_clamp(w, a) } else {{
+        let cap = Nat::small(1).shiftl(w).sub(&Nat::small(1));
+        let v = if a < &cap { a.clone() } else { cap };
+        lean_obj::Value::from_obj(lean_obj::Value::into_obj(v))
+    }})
+}
+
 fn nat_bits(n: &Nat, bits: u32) -> u64 {
     if let Some(v) = n.to_u64() {
         return if bits == 64 {
@@ -1504,7 +1515,7 @@ pub fn eval_bitvec_of_nat_clamp(d: &mut DSimpM<'_>, n: &Expr, a: &Expr) -> Res<D
     let Some(a) = get_nat_value(a) else {
         return Ok(rfl());
     };
-    let r = bva::of_nat_clamp(&n, &a);
+    let r = of_nat_clamp_compat(&n, &a);
     step(d, &Val::BitVec(n, bvn(r)))
 }
 

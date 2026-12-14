@@ -1554,6 +1554,7 @@ dependencies = [
  "slean-leanobj",
  "slean-panic",
  "slean-rt",
+ "slean-version",
 ]
 
 [[package]]
@@ -1592,6 +1593,7 @@ dependencies = [
  "slean-panic",
  "slean-rt",
  "slean-term",
+ "slean-version",
 ]
 
 [[package]]

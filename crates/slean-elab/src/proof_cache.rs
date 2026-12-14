@@ -1964,8 +1964,7 @@ fn replay_mod_use(
     meta: bool,
 ) {
     use lean_types::lean::environment::{
-        EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _, WriteLog,
-        WriteLogApi as _,
+        EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _,
     };
     use lean_types::lean::extra_mod_uses::{ExtraModUse, ExtraModUseApi as _};
     use slean_core::rt::CoreOps as _;
@@ -2006,7 +2005,7 @@ fn replay_mod_use(
         entry.into_obj(),
         &mode,
         Name::anonymous(),
-        WriteLog::missing(),
+        lean_types::compat::write_log_missing(),
     );
     core.modify_env(|_| env);
 }
