@@ -531,42 +531,66 @@ pub fn retention_days() -> u64 {
         .unwrap_or(30)
 }
 
+/// spec 038 FR7: the most bytes of archives the region cache keeps (`SLEAN_REGION_CACHE_MAX_GB`
+/// gibibytes, default 32; 0 sets no bound): a native build writes an entry for every module it
+/// builds, each edit a new one, faster than they age out.
+pub fn max_bytes() -> u64 {
+    std::env::var("SLEAN_REGION_CACHE_MAX_GB")
+        .ok()
+        .and_then(|v| v.parse::<u64>().ok())
+        .unwrap_or(32)
+        .saturating_mul(1 << 30)
+}
+
 /// spec 038 FR7: removes the region cache's entries neither used nor written for `days` days (the
 /// access time of an entry's archive, which the kernel moves on use at most daily under
-/// `relatime`, and its modification time, both older), the fill locks unused as long, and what an
-/// interrupted collection left; returns how many entries it removed (none when `days` is 0). A
-/// process that has an entry's regions mapped keeps them; the next to ask for it fills it again.
-pub fn collect_garbage(days: u64) -> usize {
+/// `relatime`, and its modification time, both older), then, while its archives hold more than
+/// `max_bytes`, the least recently used entries until they hold nine tenths of it; also the fill
+/// locks unused for `days`, and what an interrupted collection left. Returns how many entries it
+/// removed (0 for `days` or `max_bytes`: no bound of that kind). A process that has an entry's
+/// regions mapped keeps them; the next to ask for it fills it again.
+pub fn collect_garbage(days: u64, max_bytes: u64) -> usize {
     let Some(root) = cache_root() else {
         return 0;
     };
-    let Some(horizon) = std::time::SystemTime::now()
+    let horizon = std::time::SystemTime::now()
         .checked_sub(std::time::Duration::from_secs(days.saturating_mul(86_400)))
-        .filter(|_| days > 0)
-    else {
-        return 0;
-    };
+        .filter(|_| days > 0);
     let old = |m: &std::fs::Metadata| {
-        m.accessed().is_ok_and(|t| t < horizon) && m.modified().is_ok_and(|t| t < horizon)
+        horizon
+            .is_some_and(|h| m.accessed().is_ok_and(|t| t < h) && m.modified().is_ok_and(|t| t < h))
     };
     let Ok(dir) = std::fs::read_dir(root) else {
         return 0;
     };
     let mut removed = 0;
+    // Out of sight at once (one rename), then removed.
+    let mut remove = |path: &Path| {
+        let trash = root.join(format!(".trash-{}-{removed}", std::process::id()));
+        let ok = std::fs::rename(path, &trash).is_ok();
+        if ok {
+            let _ = std::fs::remove_dir_all(&trash);
+            removed += 1;
+        }
+        ok
+    };
+    // The entries kept: when last used, their archive's size, where.
+    let mut kept: Vec<(std::time::SystemTime, u64, PathBuf)> = Vec::new();
     for e in dir.flatten() {
         let (name, path) = (e.file_name(), e.path());
         let name = name.to_string_lossy();
         if name.len() == 32 && name.bytes().all(|b| b.is_ascii_hexdigit()) && is_entry(&path) {
             // An entry: its archive's times, or its directory's when it holds none.
-            let meta = std::fs::metadata(path.join(slean_olean::archive::FILE_NAME))
-                .or_else(|_| std::fs::metadata(&path));
-            if meta.is_ok_and(|m| old(&m)) {
-                // Out of sight at once (one rename), then removed.
-                let trash = root.join(format!(".trash-{}-{removed}", std::process::id()));
-                if std::fs::rename(&path, &trash).is_ok() {
-                    let _ = std::fs::remove_dir_all(&trash);
-                    removed += 1;
-                }
+            let archive = std::fs::metadata(path.join(slean_olean::archive::FILE_NAME));
+            let size = archive.as_ref().map_or(0, |m| m.len());
+            let Ok(meta) = archive.or_else(|_| std::fs::metadata(&path)) else {
+                continue;
+            };
+            if old(&meta) {
+                remove(&path);
+            } else {
+                let used = meta.accessed().or_else(|_| meta.modified());
+                kept.push((used.unwrap_or(std::time::UNIX_EPOCH), size, path));
             }
         } else if name.starts_with(".fill-") && name.ends_with(".lock") {
             if std::fs::metadata(&path).is_ok_and(|m| old(&m)) {
@@ -574,6 +598,18 @@ pub fn collect_garbage(days: u64) -> usize {
             }
         } else if name.starts_with(".trash-") {
             let _ = std::fs::remove_dir_all(&path);
+        }
+    }
+    let mut total: u64 = kept.iter().map(|k| k.1).sum();
+    if max_bytes > 0 && total > max_bytes {
+        kept.sort_by_key(|k| k.0);
+        for (_, size, path) in &kept {
+            if total <= max_bytes / 10 * 9 {
+                break;
+            }
+            if remove(path) {
+                total -= size;
+            }
         }
     }
     removed
@@ -596,13 +632,13 @@ fn is_entry(dir: &Path) -> bool {
     })
 }
 
-/// [`collect_garbage`] at most once a day for the whole machine (`<cache>/.gc`, written when a
+/// [`collect_garbage`] at most once an hour for the whole machine (`<cache>/.gc`, written when a
 /// collection starts), on a thread of its own, once a process has written to the cache.
 fn collect_garbage_daily() {
     static ONCE: OnceLock<()> = OnceLock::new();
     ONCE.get_or_init(|| {
-        let days = retention_days();
-        let Some(root) = cache_root().filter(|_| days > 0) else {
+        let (days, max) = (retention_days(), max_bytes());
+        let Some(root) = cache_root().filter(|_| days > 0 || max > 0) else {
             return;
         };
         let stamp = root.join(".gc");
@@ -610,10 +646,10 @@ fn collect_garbage_daily() {
             .and_then(|m| m.modified())
             .map_or(true, |t| {
                 t.elapsed()
-                    .is_ok_and(|e| e > std::time::Duration::from_secs(86_400))
+                    .is_ok_and(|e| e > std::time::Duration::from_secs(3_600))
             });
         if due && std::fs::write(&stamp, b"").is_ok() {
-            std::thread::spawn(move || collect_garbage(days));
+            std::thread::spawn(move || collect_garbage(days, max));
         }
     });
 }

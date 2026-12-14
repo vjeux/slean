@@ -1660,17 +1660,26 @@ fn cmd_decode_info(args: &[String]) -> slean_db::Result<()> {
     Ok(())
 }
 
-/// `gc-cache [<days>]`: removes the region cache's entries unused for `<days>` days (default
-/// `SLEAN_REGION_CACHE_DAYS`, else 30; spec 038 FR7).
+/// `gc-cache [<days> [<max GiB>]]`: removes the region cache's entries unused for `<days>` days
+/// (default `SLEAN_REGION_CACHE_DAYS`, else 30), then the least recently used past `<max GiB>`
+/// (default `SLEAN_REGION_CACHE_MAX_GB`, else 32; spec 038 FR7).
 fn cmd_gc_cache(args: &[String]) -> slean_db::Result<()> {
+    let usage = || slean_db::Error::Unsupported("gc-cache [<days> [<max GiB>]]".into());
     let days = match args.first() {
-        Some(d) => d
-            .parse()
-            .map_err(|_| slean_db::Error::Unsupported("gc-cache [<days>]".into()))?,
+        Some(d) => d.parse().map_err(|_| usage())?,
         None => slean_db::native::retention_days(),
     };
-    let removed = slean_db::native::collect_garbage(days);
-    println!("{removed} region cache entries unused for {days} days removed");
+    let max = match args.get(1) {
+        Some(g) => g
+            .parse::<u64>()
+            .map_err(|_| usage())?
+            .saturating_mul(1 << 30),
+        None => slean_db::native::max_bytes(),
+    };
+    let removed = slean_db::native::collect_garbage(days, max);
+    println!(
+        "{removed} region cache entries removed (unused for {days} days, or past {max} bytes)"
+    );
     Ok(())
 }
 

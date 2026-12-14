@@ -19,7 +19,7 @@ fn entry(cache: &Path, name: &str, age_days: Option<(u64, u64)>) {
     }
 }
 
-/// spec 038 FR7: `collect_garbage(30)` removes the entries neither used nor written for 30 days
+/// spec 038 FR7: `collect_garbage(30, 0)` removes the entries neither used nor written for 30 days
 /// (an entry whose archive was read since stays), stale fill locks, and nothing that is not an
 /// entry, whatever its name.
 #[test]
@@ -55,7 +55,7 @@ fn the_region_cache_sheds_entries_unused_for_its_retention() {
             .set_modified(old),
     )
     .unwrap();
-    assert_eq!(slean_db::native::collect_garbage(30), 1);
+    assert_eq!(slean_db::native::collect_garbage(30, 0), 1);
     assert!(!cache.join(stale).exists());
     assert!(cache.join(used).join(".slean-regions").is_file());
     assert!(cache.join(fresh).join(".slean-regions").is_file());
@@ -63,7 +63,37 @@ fn the_region_cache_sheds_entries_unused_for_its_retention() {
     assert!(!cache.join(".fill-00.lock").exists());
     // 0 days: keep everything.
     entry(&cache, stale, Some((40, 40)));
-    assert_eq!(slean_db::native::collect_garbage(0), 0);
+    assert_eq!(slean_db::native::collect_garbage(0, 0), 0);
     assert!(cache.join(stale).exists());
+    // spec 038 FR7: past its bound, the least recently used entries go until the archives hold
+    // nine tenths of it (a native build writes an entry a module it builds, faster than they age
+    // out). Only ever on this test's own cache.
+    assert!(slean_db::native::cache_root().is_some_and(|r| r.starts_with(&tmp)));
+    for e in std::fs::read_dir(&cache).unwrap().flatten() {
+        let _ = std::fs::remove_dir_all(e.path());
+    }
+    let sized = |name: &str, size: usize, days_ago: u64| {
+        let dir = cache.join(name);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join(".slean-regions");
+        std::fs::write(&path, vec![0u8; size]).unwrap();
+        let t = SystemTime::now() - Duration::from_secs(days_ago * 86_400);
+        std::fs::File::options()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .set_times(std::fs::FileTimes::new().set_accessed(t).set_modified(t))
+            .unwrap();
+        dir
+    };
+    let a = sized("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 1000, 3);
+    let b = sized("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", 2000, 2);
+    let c = sized("cccccccccccccccccccccccccccccccc", 3000, 1);
+    // 6000 bytes held, 4500 allowed: the two least recently used go (down to 3000, under 4050).
+    assert_eq!(slean_db::native::collect_garbage(30, 4500), 2);
+    assert!(!a.exists() && !b.exists());
+    assert!(c.join(".slean-regions").is_file());
+    // Under the bound: nothing.
+    assert_eq!(slean_db::native::collect_garbage(30, 4500), 0);
     std::fs::remove_dir_all(&tmp).unwrap();
 }
