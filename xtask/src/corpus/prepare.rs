@@ -145,6 +145,19 @@ pub fn needs_mathlib_cache(ws: &Path) -> bool {
 /// Mathlib's v4.36.0 tag, the revision whose cache Lean v4.36.0 builds can use.
 pub const MATHLIB_V436: &str = "fc4f59e577feb1a4956671bc04ac18aaaf8cd842";
 
+/// The `lean-toolchain` line of the reference toolchain's version (`leanprover/lean4:v4.37.0-rc2`
+/// from `Lean (version 4.37.0-rc2, …)`), v4.36.0's when its version cannot be read (FR20: runs
+/// with another Lean version's reference and slean).
+pub fn reference_toolchain(reference: &Reference) -> String {
+    reference
+        .version
+        .split("version ")
+        .nth(1)
+        .and_then(|r| r.split([',', ')']).next())
+        .map(|v| format!("leanprover/lean4:v{}", v.trim()))
+        .unwrap_or_else(|| super::manifest::TOOLCHAIN.to_string())
+}
+
 /// The Mathlib revision a workspace's `lake-manifest.json` pins, if it depends on Mathlib.
 pub fn mathlib_pin(ws: &Path) -> Option<String> {
     let text = std::fs::read_to_string(ws.join("lake-manifest.json")).ok()?;
@@ -303,9 +316,11 @@ pub fn prepare(
     let src = fetch(pkg, cache, logs)?;
     let key = pkg.key();
     // A workspace on another Mathlib is moved to Mathlib v4.36.0 (FR12): its cache matches the
-    // toolchain both sides build with, where another revision's would rebuild Mathlib.
-    let retarget =
-        mathlib_pin(&src.join(pkg.subdir.as_deref().unwrap_or(""))).filter(|r| r != MATHLIB_V436);
+    // toolchain both sides build with, where another revision's would rebuild Mathlib. A run with
+    // another reference version (FR20) keeps the workspace's own Mathlib.
+    let toolchain = reference_toolchain(reference);
+    let retarget = mathlib_pin(&src.join(pkg.subdir.as_deref().unwrap_or("")))
+        .filter(|r| r != MATHLIB_V436 && toolchain == super::manifest::TOOLCHAIN);
     let base = cache.join("base").join(&key);
     let marker = cache.join("base").join(format!("{key}.prepared.json"));
     let mut k = slean_oracle::hash::KeyBuilder::new("corpus-prepare");
@@ -370,13 +385,11 @@ pub fn prepare(
         .unwrap_or_default();
     if mathlib_cache {
         // Mathlib's cache tool refuses a workspace whose lean-toolchain is not Mathlib's; both
-        // sides build with v4.36.0 whatever the file says, so it says so (FR12).
-        if lean_toolchain != super::manifest::TOOLCHAIN {
-            std::fs::write(
-                ws.join("lean-toolchain"),
-                format!("{}\n", super::manifest::TOOLCHAIN),
-            )
-            .map_err(|e| e.to_string())?;
+        // sides build with the reference's version whatever the file says, so it says so (FR12,
+        // FR20).
+        if lean_toolchain != toolchain {
+            std::fs::write(ws.join("lean-toolchain"), format!("{toolchain}\n"))
+                .map_err(|e| e.to_string())?;
         }
         let dir = cache.join("mathlib-cache");
         run(
@@ -788,6 +801,34 @@ mod cache_home_tests {
         assert_ne!(
             super::cache_home_for(c, "12", "reference", true),
             super::cache_home_for(c, "12", "slean", true)
+        );
+    }
+}
+
+#[cfg(test)]
+mod reference_toolchain_tests {
+    /// spec 041 FR20: a run's Lean version is its reference's: `lean-toolchain` lines come from
+    /// `lean --version`, and only a v4.36.0 run moves workspaces to Mathlib v4.36.0.
+    #[test]
+    fn runs_take_the_reference_toolchain_version() {
+        let r = |v: &str| slean_oracle::toolchain::Reference {
+            dir: std::path::PathBuf::from("/t"),
+            version: v.into(),
+            githash: String::new(),
+        };
+        assert_eq!(
+            super::reference_toolchain(&r(
+                "Lean (version 4.37.0-rc2, x86_64-unknown-linux-gnu, commit abc, Release)"
+            )),
+            "leanprover/lean4:v4.37.0-rc2"
+        );
+        assert_eq!(
+            super::reference_toolchain(&r("Lean (version 4.36.0, x86_64-unknown-linux-gnu)")),
+            crate::corpus::manifest::TOOLCHAIN
+        );
+        assert_eq!(
+            super::reference_toolchain(&r("garbage")),
+            crate::corpus::manifest::TOOLCHAIN
         );
     }
 }

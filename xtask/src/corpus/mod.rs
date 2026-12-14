@@ -785,11 +785,11 @@ fn run_package(
         }
     };
     res.prepared = Some(prepared.clone());
-    if !prepared.lean_toolchain.is_empty() && prepared.lean_toolchain != manifest::TOOLCHAIN {
+    let toolchain = prepare::reference_toolchain(reference);
+    if !prepared.lean_toolchain.is_empty() && prepared.lean_toolchain != toolchain {
         res.notes.push(format!(
             "the workspace pins {} (both sides build with {})",
-            prepared.lean_toolchain,
-            manifest::TOOLCHAIN
+            prepared.lean_toolchain, toolchain
         ));
     }
     if let Some(r) = &prepared.mathlib_retargeted_from {
