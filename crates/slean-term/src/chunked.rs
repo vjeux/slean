@@ -33,12 +33,30 @@ pub(crate) struct Chunked<T: Copy> {
 unsafe impl<T: Copy + Send> Send for Chunked<T> {}
 unsafe impl<T: Copy + Send + Sync> Sync for Chunked<T> {}
 
+/// A table of `n` null chunk pointers, allocated zeroed rather than written: a null `AtomicPtr` is
+/// all zero bits, so with an allocator that zeroes by mapping fresh pages (`calloc`) the table's
+/// pages stay out of memory until a chunk pointer in them is stored (a store with a few chunks per
+/// kind holds one page of each of its eight 256 KiB tables, not all of them).
+fn null_table<T>(n: usize) -> Box<[AtomicPtr<T>]> {
+    let layout = Layout::array::<AtomicPtr<T>>(n).expect("table layout");
+    assert!(layout.size() > 0, "a table of chunk pointers is not empty");
+    // SAFETY: the layout has a nonzero size. `AtomicPtr<T>` has the size, alignment and bit
+    // validity of `*mut T`, and all zero bits are the null pointer, so the zeroed allocation holds
+    // `n` initialized null `AtomicPtr`s; the box owns it and frees it with the global allocator
+    // and this layout (`Layout::array::<AtomicPtr<T>>(n)`, a boxed slice's).
+    unsafe {
+        let p = alloc::alloc_zeroed(layout).cast::<AtomicPtr<T>>();
+        if p.is_null() {
+            alloc::handle_alloc_error(layout);
+        }
+        Box::from_raw(ptr::slice_from_raw_parts_mut(p, n))
+    }
+}
+
 impl<T: Copy> Chunked<T> {
     pub(crate) fn new() -> Self {
-        let mut v = Vec::with_capacity(MAX_CHUNKS);
-        v.resize_with(MAX_CHUNKS, || AtomicPtr::new(ptr::null_mut()));
         Chunked {
-            chunks: v.into_boxed_slice(),
+            chunks: null_table(MAX_CHUNKS),
             mapped: false,
             region: AtomicPtr::new(ptr::null_mut()),
             region_chunks: AtomicUsize::new(0),
@@ -49,8 +67,7 @@ impl<T: Copy> Chunked<T> {
     /// hold `len` entries rounded up to a whole number of chunks, stay valid and never
     /// change for the life of the array.
     pub(crate) fn mapped(ptr: *const T, len: u32) -> Self {
-        let mut v = Vec::with_capacity(MAX_CHUNKS);
-        v.resize_with(MAX_CHUNKS, || AtomicPtr::new(ptr::null_mut()));
+        let mut v = null_table(MAX_CHUNKS);
         for (i, c) in v
             .iter_mut()
             .enumerate()
@@ -59,7 +76,7 @@ impl<T: Copy> Chunked<T> {
             *c = AtomicPtr::new(ptr.wrapping_add(i * CHUNK) as *mut T);
         }
         Chunked {
-            chunks: v.into_boxed_slice(),
+            chunks: v,
             mapped: true,
             region: AtomicPtr::new(ptr::null_mut()),
             region_chunks: AtomicUsize::new(0),
@@ -311,6 +328,49 @@ mod tests {
         assert!(a.contiguous(CHUNK as u32).is_some());
         assert_eq!(a.contiguous(6 * CHUNK as u32), None);
         drop(a);
+    }
+
+    /// spec 014 FR8: a table of chunk pointers is allocated zeroed, not written, so it takes memory
+    /// only where a chunk pointer is stored: 1,600 tables (each kind of 200 stores; 400 MiB if
+    /// written) leave the resident set within 64 MiB.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn chunk_tables_take_memory_only_where_written() {
+        // Measured alone, in a child process: the other tests' allocations would count here.
+        if std::env::var_os("SLEAN_TERM_TABLE_PROBE").is_none() {
+            let name = "chunked::tests::chunk_tables_take_memory_only_where_written";
+            let out = std::process::Command::new(std::env::current_exe().expect("test binary"))
+                .args(["--exact", name, "--test-threads=1", "--nocapture"])
+                .env("SLEAN_TERM_TABLE_PROBE", "1")
+                .output()
+                .expect("run the probe");
+            assert!(
+                out.status.success(),
+                "{}{}",
+                String::from_utf8_lossy(&out.stdout),
+                String::from_utf8_lossy(&out.stderr)
+            );
+            return;
+        }
+        fn resident() -> usize {
+            let statm = std::fs::read_to_string("/proc/self/statm").expect("statm");
+            let pages: usize = statm
+                .split_whitespace()
+                .nth(1)
+                .and_then(|s| s.parse().ok())
+                .expect("resident pages");
+            pages * 4096
+        }
+        let before = resident();
+        let tables: Vec<Chunked<u64>> = (0..1600).map(|_| Chunked::new()).collect();
+        tables[7].write(3, 9);
+        assert_eq!(*tables[7].get(3), 9);
+        let grown = resident().saturating_sub(before);
+        assert!(
+            grown < 64 << 20,
+            "1,600 chunk tables took {grown} resident bytes"
+        );
+        drop(tables);
     }
 
     #[test]

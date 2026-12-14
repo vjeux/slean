@@ -239,7 +239,10 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // only).
     ("slean-test-stubs", 0),
     ("slean-kernel", 11),
-    ("slean-term", 37),
+    // +1 (Dec 14, perf-kernel; spec 014 FR8): `chunked::null_table`, the chunk-pointer tables allocated
+    // zeroed (a null `AtomicPtr` is all zero bits) rather than written, so untouched pages stay out of
+    // memory.
+    ("slean-term", 38),
     // +2 (Dec 10, frontend's OK): the builtin registry's section read and declaration closure
     // (spec 002 FR19).
     // +4 (Dec 11, frontend's OK): the executable's GNU hash table (`lean_obj::dynsym`, spec 002
