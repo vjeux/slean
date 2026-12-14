@@ -166,6 +166,8 @@ pub fn kernel_entry_points() -> Vec<*const ()> {
     v.extend(slean_grind_elab::entry_points());
     v.extend(slean_sym::entry_points());
     v.extend(slean_sat_lean::entry_points());
+    // The ports of `Init` and `Std` (slean-init, spec 002 FR29).
+    v.extend(slean_init::entry_points());
     v
 }
 

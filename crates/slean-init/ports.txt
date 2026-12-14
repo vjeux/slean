@@ -1,0 +1,21 @@
+# Init and Std declarations whose compiled code slean-init replaces (spec 002 FR29, DEC-14: zero C).
+# `cargo xtask abi-gen --exports` generates src/gen/exports.rs from this list: a module with a
+# ported declaration swaps whole (its other symbols forward to the original, spec 016).
+#
+# One section per lane: a lane adds lines only in its own section, so lanes never conflict. A line is
+# `<Lean declaration> = <lane>::<lean_calls path of its module>::<function>`, the function in the
+# lane's file of that module (`src/<lane>/<init|lean_std>/<path>.rs`), e.g.
+# `Std.Sat.AIG.toCNF = sat::lean_std::sat::aig::cnf::to_cnf`. A module is swapped by one crate
+# only: all its ports go in one section of one ports.txt.
+
+# ---- system (runtime): Init.System.*, Init.Dynamic, Std.Internal.*, Std.Sync.*, Std.Time.* ----
+
+# ---- core_data (frontend): Init.Prelude, Init.Core, Init.Meta.*, Init.Data's containers, strings and formatting, Std.Data.* ----
+
+# ---- arith (perf-kernel): Init.Data.{Nat,Int,Fin,UInt,SInt,BitVec,Rat,Float}.* ----
+
+# ---- tactics (tactics): Init.Tactics, Init.Omega.*, Init.Grind.*, Init.Simproc*, Std.Tactic.Do.* ----
+
+# ---- sat (perf-sat): Std.Sat.*, Std.Tactic.BVDecide.* (but Checker and Reflect, slean-sat-lean's) ----
+
+# ---- builtins (elaborator core): builtin attributes' registrations, initialize_Init, initialize_Std ----

@@ -1314,6 +1314,7 @@ dependencies = [
  "slean-grind",
  "slean-grind-elab",
  "slean-image",
+ "slean-init",
  "slean-ir",
  "slean-kernel-lean",
  "slean-leanobj",
@@ -1432,6 +1433,20 @@ dependencies = [
  "slean-olean-abi",
  "slean-rt",
  "slean-term",
+]
+
+[[package]]
+name = "slean-init"
+version = "0.0.0"
+dependencies = [
+ "lean-calls",
+ "lean-containers",
+ "lean-obj",
+ "lean-types",
+ "slean-hash",
+ "slean-leanobj",
+ "slean-rt",
+ "slean-version",
 ]
 
 [[package]]
