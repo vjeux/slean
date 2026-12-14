@@ -93,23 +93,86 @@ fn origin_nat_map(
     lean_obj::Value::from_obj(o.clone())
 }
 
+/// `{ x with <field idx> := f x.<field> }`, the field moved out of `x` before `f` runs. On an
+/// exclusive `x`, `f` holds the only reference, so a `HashMap` or `PersistentHashMap` insert
+/// updates in place, as Lean's compiled structure update does (reset/reuse). Projecting a clone
+/// and setting it afterwards keeps two references while `f` runs: the insert then copies the
+/// buckets array (`HashMap`) or the path to the key (`PersistentHashMap`).
+pub(crate) fn update_field<T: lean_obj::Value>(
+    x: T,
+    idx: usize,
+    f: impl FnOnce(lean_obj::Obj) -> lean_obj::Obj,
+) -> T {
+    let mut o = x.into_obj();
+    {
+        let mut c = o.make_mut().expect("a constructor");
+        let v = c.take(idx);
+        c.set(idx, f(v));
+    }
+    T::from_obj(o)
+}
+
+/// `Simp.State`'s fields (`cache`, `congrCache`, `dsimpCache`, `usedTheorems`, `numSteps`, `diag`).
+const STATE_CONGR_CACHE: usize = 1;
+const STATE_USED_THEOREMS: usize = 3;
+const STATE_DIAG: usize = 5;
+/// `UsedSimps.map`.
+const USED_SIMPS_MAP: usize = 0;
+/// `Simp.Diagnostics`' fields (`usedThmCounter`, `triedThmCounter`, `congrThmCounter`,
+/// `thmsWithBadKeys`).
+const DIAG_USED_THM_COUNTER: usize = 0;
+const DIAG_TRIED_THM_COUNTER: usize = 1;
+const DIAG_CONGR_THM_COUNTER: usize = 2;
+
+/// `{ s with diag.<field idx> := f s.diag.<field> }`, both levels moved out first (`update_field`).
+fn update_diag_field(
+    s: State,
+    idx: usize,
+    f: impl FnOnce(lean_obj::Obj) -> lean_obj::Obj,
+) -> State {
+    update_field(s, STATE_DIAG, |d| {
+        let diag: lean_types::lean::meta::tactic::simp::types::Diagnostics =
+            lean_obj::Value::from_obj(d);
+        lean_obj::Value::into_obj(update_field(diag, idx, f))
+    })
+}
+
+/// `PHashMap.insert m k (m.getD k 0 + 1)` on a `PHashMap α Nat` counter (`modifyDiag`'s bumps).
+fn bump_counter<K: lean_containers::Key>(counter: lean_obj::Obj, key: K) -> lean_obj::Obj {
+    use lean_containers::PersistentHashMapExt as _;
+    let counter: lean_types::lean::data::persistent_hash_map::PersistentHashMap<K, lean_obj::Nat> =
+        lean_obj::Value::from_obj(counter);
+    let c_new = match counter.find(&key) {
+        Some(c) => c.add(&lean_obj::Nat::small(1)),
+        None => lean_obj::Nat::small(1),
+    };
+    lean_obj::Value::into_obj(counter.insert(key, c_new))
+}
+
 /// `UsedSimps.insert s thmId`. Rust callers keep the compiled version until the batch's
 /// switch-on (`used_simps_insert_ported` is the port).
 pub fn used_simps_insert(s: UsedSimps, thm_id: Origin) -> UsedSimps {
     crate::types::exports::used_simps_insert_e(s, thm_id)
 }
 
-/// `UsedSimps.insert s thmId`, ported: a new theorem gets the next insertion index.
+/// `UsedSimps.insert s thmId`, ported: a new theorem gets the next insertion index. The map is
+/// moved out of `s` before the insert (`update_field`), so an exclusive `s` is updated in place.
 pub fn used_simps_insert_ported(s: UsedSimps, thm_id: Origin) -> UsedSimps {
     use lean_containers::PersistentHashMapExt as _;
     use lean_types::lean::meta::tactic::simp::types::UsedSimpsApi as _;
-    let map = origin_nat_map(s.map());
-    if map.contains(&thm_id) {
+    if origin_nat_map(s.map()).contains(&thm_id) {
         return s;
     }
     let size = s.size().clone();
     let next = size.add(&lean_obj::Nat::small(1));
-    UsedSimps::mk(lean_obj::Value::into_obj(map.insert(thm_id, size)), next)
+    let s = update_field(s, USED_SIMPS_MAP, |map| {
+        let map: lean_types::lean::data::persistent_hash_map::PersistentHashMap<
+            Origin,
+            lean_obj::Nat,
+        > = lean_obj::Value::from_obj(map);
+        lean_obj::Value::into_obj(map.insert(thm_id, size))
+    });
+    s.with_size(next)
 }
 
 /// `TransformStep.toStep s`.
@@ -175,21 +238,11 @@ pub fn record_simp_theorem(m: &mut SimpM<'_>, thm_id: Origin) -> R<()> {
 /// `recordSimpTheorem thmId`, ported: the diagnostics' use counter (a `modifyDiag`), then the
 /// theorem into `usedTheorems`, an equation theorem `foo.eq_1` used forward recorded as `foo`.
 pub fn record_simp_theorem_ported(m: &mut SimpM<'_>, thm_id: Origin) -> R<()> {
-    use lean_containers::PersistentHashMapExt as _;
     use lean_types::lean::meta::tactic::simp::simp_theorems::OriginView;
-    use lean_types::lean::meta::tactic::simp::types::DiagnosticsApi as _;
     if diag_enabled(m) {
         let id = thm_id.clone();
         m.modify_simp_state(|s| {
-            let diag = s.diag().clone();
-            let counter = origin_nat_map(diag.used_thm_counter());
-            let c_new = match counter.find(&id) {
-                Some(c) => c.add(&lean_obj::Nat::small(1)),
-                None => lean_obj::Nat::small(1),
-            };
-            let diag =
-                diag.with_used_thm_counter(lean_obj::Value::into_obj(counter.insert(id, c_new)));
-            s.with_diag(diag)
+            update_diag_field(s, DIAG_USED_THM_COUNTER, |c| bump_counter(c, id))
         });
     }
     let thm_id = match thm_id.view() {
@@ -208,8 +261,12 @@ pub fn record_simp_theorem_ported(m: &mut SimpM<'_>, thm_id: Origin) -> R<()> {
         _ => thm_id,
     };
     m.modify_simp_state(|s| {
-        let used = s.used_theorems().clone();
-        s.with_used_theorems(used_simps_insert_ported(used, thm_id))
+        update_field(s, STATE_USED_THEOREMS, |used| {
+            lean_obj::Value::into_obj(used_simps_insert_ported(
+                lean_obj::Value::from_obj(used),
+                thm_id,
+            ))
+        })
     });
     Ok(())
 }
@@ -229,19 +286,9 @@ pub fn record_theorem_with_bad_keys(
 
 /// `recordTriedSimpTheorem thmId`, ported: the diagnostics' tried counter (a `modifyDiag`).
 pub fn record_tried_simp_theorem_ported(m: &mut SimpM<'_>, thm_id: Origin) -> R<()> {
-    use lean_containers::PersistentHashMapExt as _;
-    use lean_types::lean::meta::tactic::simp::types::DiagnosticsApi as _;
     if diag_enabled(m) {
         m.modify_simp_state(|s| {
-            let diag = s.diag().clone();
-            let counter = origin_nat_map(diag.tried_thm_counter());
-            let c_new = match counter.find(&thm_id) {
-                Some(c) => c.add(&lean_obj::Nat::small(1)),
-                None => lean_obj::Nat::small(1),
-            };
-            let diag = diag
-                .with_tried_thm_counter(lean_obj::Value::into_obj(counter.insert(thm_id, c_new)));
-            s.with_diag(diag)
+            update_diag_field(s, DIAG_TRIED_THM_COUNTER, |c| bump_counter(c, thm_id))
         });
     }
     Ok(())
@@ -249,23 +296,9 @@ pub fn record_tried_simp_theorem_ported(m: &mut SimpM<'_>, thm_id: Origin) -> R<
 
 /// `recordCongrTheorem declName`, ported: the diagnostics' congruence counter.
 pub fn record_congr_theorem_ported(m: &mut SimpM<'_>, decl_name: Name) -> R<()> {
-    use lean_containers::PersistentHashMapExt as _;
-    use lean_types::lean::meta::tactic::simp::types::DiagnosticsApi as _;
     if diag_enabled(m) {
         m.modify_simp_state(|s| {
-            let diag = s.diag().clone();
-            let counter: lean_types::lean::data::persistent_hash_map::PersistentHashMap<
-                Name,
-                lean_obj::Nat,
-            > = lean_obj::Value::from_obj(diag.congr_thm_counter().clone());
-            let c_new = match counter.find(&decl_name) {
-                Some(c) => c.add(&lean_obj::Nat::small(1)),
-                None => lean_obj::Nat::small(1),
-            };
-            let diag = diag.with_congr_thm_counter(lean_obj::Value::into_obj(
-                counter.insert(decl_name, c_new),
-            ));
-            s.with_diag(diag)
+            update_diag_field(s, DIAG_CONGR_THM_COUNTER, |c| bump_counter(c, decl_name))
         });
     }
     Ok(())
@@ -902,9 +935,13 @@ pub fn mk_congr_simp_q_ported(
             lean_types::Option::from_option(mk_congr_simp_go_q(m.meta_m(), &f, congr_consts)?);
         let key = f.clone();
         let value = thm_q.clone();
+        // `modify fun s => { s with congrCache := s.congrCache.insert f thm? }`: the cache moved
+        // out of the state first, so the insert does not copy its buckets (`update_field`)
         m.modify_simp_state(|s| {
-            let cache: CongrCache = lean_obj::Value::from_obj(s.congr_cache().clone());
-            s.with_congr_cache(lean_obj::Value::into_obj(cache.insert(key, value)))
+            update_field(s, STATE_CONGR_CACHE, |c| {
+                let cache: CongrCache = lean_obj::Value::from_obj(c);
+                lean_obj::Value::into_obj(cache.insert(key, value))
+            })
         });
         Ok(Some(thm_q))
     })?;
