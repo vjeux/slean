@@ -21,6 +21,7 @@ slean-panic = { path = "../slean-panic" }
 # `init!`'s constant evaluator, registered at startup (spec 016 FR22), as for `lake`.
 slean-ir = { path = "../slean-ir" }
 slean-coverage = { path = "../slean-coverage", optional = true }
+slean-env = { path = "../slean-env" }
 
 [features]
 # slean-rt as the runtime (`cargo xtask slean --runtime slean`), as for `slean-cli` and `slean-lake`.

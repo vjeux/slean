@@ -26,3 +26,5 @@ slean-env = { path = "../slean-env" }
 slean-simp = { path = "../slean-simp" }
 slean-elab-do = { path = "../slean-elab-do" }
 slean-grind = { path = "../slean-grind" }
+slean-grind-elab = { path = "../slean-grind-elab" }
+slean-tactic-meta = { path = "../slean-tactic-meta" }

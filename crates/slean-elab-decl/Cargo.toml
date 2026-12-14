@@ -31,6 +31,7 @@ slean-compiler-ir = { path = "../slean-compiler-ir" }
 slean-elab-do = { path = "../slean-elab-do" }
 slean-linter = { path = "../slean-linter" }
 slean-sym = { path = "../slean-sym" }
+slean-tactic = { path = "../slean-tactic" }
 
 [dev-dependencies]
 slean-rt = { path = "../slean-rt", features = ["abi"] }

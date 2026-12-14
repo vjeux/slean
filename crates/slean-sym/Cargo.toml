@@ -32,3 +32,4 @@ slean-cadical = { path = "../slean-cadical" }
 blake3 = { version = "1", features = ["pure"] }
 slean-compiler-ir = { path = "../slean-compiler-ir" }
 slean-pp = { path = "../slean-pp" }
+slean-simp = { path = "../slean-simp" }

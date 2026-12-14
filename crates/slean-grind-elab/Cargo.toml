@@ -26,3 +26,4 @@ slean-tactic = { path = "../slean-tactic" }
 slean-parser = { path = "../slean-parser" }
 slean-pp = { path = "../slean-pp" }
 slean-simp = { path = "../slean-simp" }
+slean-tactic-meta = { path = "../slean-tactic-meta" }

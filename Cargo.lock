@@ -1262,6 +1262,7 @@ dependencies = [
  "slean-meta-match",
  "slean-rt",
  "slean-sym",
+ "slean-tactic",
  "slean-version",
 ]
 
@@ -1283,6 +1284,7 @@ dependencies = [
  "slean-meta-match",
  "slean-parser",
  "slean-rt",
+ "slean-tactic",
  "slean-version",
 ]
 
@@ -1412,6 +1414,7 @@ dependencies = [
  "slean-simp",
  "slean-sym",
  "slean-tactic",
+ "slean-tactic-meta",
  "slean-version",
 ]
 
@@ -1625,6 +1628,7 @@ dependencies = [
  "slean-core",
  "slean-coverage",
  "slean-data",
+ "slean-env",
  "slean-ir",
  "slean-leanobj",
  "slean-ndjson",
@@ -1966,12 +1970,15 @@ dependencies = [
  "lean-containers",
  "lean-obj",
  "lean-types",
+ "slean-compiler-ir",
  "slean-core",
  "slean-data",
  "slean-env",
  "slean-leanobj",
  "slean-meta",
+ "slean-meta-match",
  "slean-parser",
+ "slean-pp",
  "slean-rt",
  "slean-version",
 ]
@@ -2004,6 +2011,7 @@ dependencies = [
  "slean-rt",
  "slean-sat",
  "slean-sat-lean",
+ "slean-simp",
  "slean-version",
 ]
 
@@ -2047,6 +2055,7 @@ dependencies = [
  "slean-elab-do",
  "slean-env",
  "slean-grind",
+ "slean-grind-elab",
  "slean-leanobj",
  "slean-meta",
  "slean-meta-match",
@@ -2055,6 +2064,7 @@ dependencies = [
  "slean-simp",
  "slean-sym",
  "slean-tactic",
+ "slean-tactic-meta",
  "slean-version",
 ]
 
