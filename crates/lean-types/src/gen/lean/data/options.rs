@@ -38,12 +38,8 @@ pub trait MonadOptionsApi<T0>: Sized {
     fn mk(get_options: T0, get_options_unrestricted: T0) -> Self;
     /// `getOptions`
     fn get_options(&self) -> &T0;
-    /// `{ self with getOptions := v }`
-    fn with_get_options(self, v: T0) -> Self;
     /// `getOptionsUnrestricted`
     fn get_options_unrestricted(&self) -> &T0;
-    /// `{ self with getOptionsUnrestricted := v }`
-    fn with_get_options_unrestricted(self, v: T0) -> Self;
 }
 
 impl<T0: lean_obj::Value> MonadOptionsApi<T0> for MonadOptions<T0> {
@@ -68,14 +64,6 @@ impl<T0: lean_obj::Value> MonadOptionsApi<T0> for MonadOptions<T0> {
             .unwrap_or_else(|| panic!("MonadOptions: not a MonadOptions: {:?}", self.obj()));
         <T0 as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_get_options(self, v: T0) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn get_options_unrestricted(&self) -> &T0 {
         let c = self
             .obj()
@@ -83,14 +71,6 @@ impl<T0: lean_obj::Value> MonadOptionsApi<T0> for MonadOptions<T0> {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("MonadOptions: not a MonadOptions: {:?}", self.obj()));
         <T0 as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_get_options_unrestricted(self, v: T0) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -255,19 +235,10 @@ pub trait DeclApi<T0>: Sized {
     ) -> Self;
     /// `defValue`
     fn def_value(&self) -> &T0;
-    /// `{ self with defValue := v }`
-    fn with_def_value(self, v: T0) -> Self;
     /// `descr`
     fn descr(&self) -> &lean_obj::LString;
-    /// `{ self with descr := v }`
-    fn with_descr(self, v: lean_obj::LString) -> Self;
     /// `deprecation?`
     fn deprecation_q(&self) -> &crate::Option<crate::lean::data::options::OptionDeprecation>;
-    /// `{ self with deprecation? := v }`
-    fn with_deprecation_q(
-        self,
-        v: crate::Option<crate::lean::data::options::OptionDeprecation>,
-    ) -> Self;
 }
 
 impl<T0: lean_obj::Value> DeclApi<T0> for Decl<T0> {
@@ -297,14 +268,6 @@ impl<T0: lean_obj::Value> DeclApi<T0> for Decl<T0> {
             .unwrap_or_else(|| panic!("Decl: not a Decl: {:?}", self.obj()));
         <T0 as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_def_value(self, v: T0) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn descr(&self) -> &lean_obj::LString {
         let c = self
             .obj()
@@ -312,14 +275,6 @@ impl<T0: lean_obj::Value> DeclApi<T0> for Decl<T0> {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("Decl: not a Decl: {:?}", self.obj()));
         <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_descr(self, v: lean_obj::LString) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn deprecation_q(&self) -> &crate::Option<crate::lean::data::options::OptionDeprecation> {
         let c = self
@@ -330,17 +285,6 @@ impl<T0: lean_obj::Value> DeclApi<T0> for Decl<T0> {
         <crate::Option<crate::lean::data::options::OptionDeprecation> as lean_obj::Value>::cast_ref(
             c.field(2),
         )
-    }
-    fn with_deprecation_q(
-        self,
-        v: crate::Option<crate::lean::data::options::OptionDeprecation>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

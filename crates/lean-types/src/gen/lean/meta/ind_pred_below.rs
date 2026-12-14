@@ -186,8 +186,6 @@ pub trait ContextApi: Sized {
     fn with_level_params(self, v: crate::List<crate::init::prelude::Name>) -> Self;
     /// `largeElim`
     fn large_elim(&self) -> bool;
-    /// `{ self with largeElim := v }`
-    fn with_large_elim(self, v: bool) -> Self;
     /// `params`
     fn params(&self) -> &lean_obj::LArray<crate::lean::expr::Expr>;
     /// `{ self with params := v }`
@@ -198,24 +196,14 @@ pub trait ContextApi: Sized {
     fn with_motives(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self;
     /// `motiveToIdx`
     fn motive_to_idx(&self) -> &lean_obj::Obj;
-    /// `{ self with motiveToIdx := v }`
-    fn with_motive_to_idx(self, v: lean_obj::Obj) -> Self;
     /// `minors`
     fn minors(&self) -> &lean_obj::LArray<crate::lean::expr::Expr>;
-    /// `{ self with minors := v }`
-    fn with_minors(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self;
     /// `recNames`
     fn rec_names(&self) -> &lean_obj::LArray<crate::init::prelude::Name>;
-    /// `{ self with recNames := v }`
-    fn with_rec_names(self, v: lean_obj::LArray<crate::init::prelude::Name>) -> Self;
     /// `belowNames`
     fn below_names(&self) -> &lean_obj::LArray<crate::init::prelude::Name>;
-    /// `{ self with belowNames := v }`
-    fn with_below_names(self, v: lean_obj::LArray<crate::init::prelude::Name>) -> Self;
     /// `brecOnNames`
     fn brec_on_names(&self) -> &lean_obj::LArray<crate::init::prelude::Name>;
-    /// `{ self with brecOnNames := v }`
-    fn with_brec_on_names(self, v: lean_obj::LArray<crate::init::prelude::Name>) -> Self;
 }
 
 impl ContextApi for Context {
@@ -273,14 +261,6 @@ impl ContextApi for Context {
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         c.u8(0) != 0
     }
-    fn with_large_elim(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn params(&self) -> &lean_obj::LArray<crate::lean::expr::Expr> {
         let c = self
             .obj()
@@ -321,14 +301,6 @@ impl ContextApi for Context {
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(3))
     }
-    fn with_motive_to_idx(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn minors(&self) -> &lean_obj::LArray<crate::lean::expr::Expr> {
         let c = self
             .obj()
@@ -336,14 +308,6 @@ impl ContextApi for Context {
             .filter(|c| c.tag() == 0 && c.has_shape(8, 1))
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <lean_obj::LArray<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(4))
-    }
-    fn with_minors(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn rec_names(&self) -> &lean_obj::LArray<crate::init::prelude::Name> {
         let c = self
@@ -353,14 +317,6 @@ impl ContextApi for Context {
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <lean_obj::LArray<crate::init::prelude::Name> as lean_obj::Value>::cast_ref(c.field(5))
     }
-    fn with_rec_names(self, v: lean_obj::LArray<crate::init::prelude::Name>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(5, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn below_names(&self) -> &lean_obj::LArray<crate::init::prelude::Name> {
         let c = self
             .obj()
@@ -369,14 +325,6 @@ impl ContextApi for Context {
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <lean_obj::LArray<crate::init::prelude::Name> as lean_obj::Value>::cast_ref(c.field(6))
     }
-    fn with_below_names(self, v: lean_obj::LArray<crate::init::prelude::Name>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(6, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn brec_on_names(&self) -> &lean_obj::LArray<crate::init::prelude::Name> {
         let c = self
             .obj()
@@ -384,14 +332,6 @@ impl ContextApi for Context {
             .filter(|c| c.tag() == 0 && c.has_shape(8, 1))
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <lean_obj::LArray<crate::init::prelude::Name> as lean_obj::Value>::cast_ref(c.field(7))
-    }
-    fn with_brec_on_names(self, v: lean_obj::LArray<crate::init::prelude::Name>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(7, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

@@ -50,8 +50,6 @@ pub trait PrefixTreeNodeApi<T0, T1>: Sized {
     ) -> Self;
     /// `a._@._internal._hyg.0`
     fn a0(&self) -> &crate::Option<T1>;
-    /// `{ self with a._@._internal._hyg.0 := v }`
-    fn with_a0(self, v: crate::Option<T1>) -> Self;
     /// `a._@._internal._hyg.0`
     fn a1(
         &self,
@@ -59,14 +57,6 @@ pub trait PrefixTreeNodeApi<T0, T1>: Sized {
         T0,
         crate::lean::data::prefix_tree::PrefixTreeNode<T0, T1>,
     >;
-    /// `{ self with a._@._internal._hyg.0 := v }`
-    fn with_a1(
-        self,
-        v: crate::lean_std::data::tree_map::raw::basic::Raw<
-            T0,
-            crate::lean::data::prefix_tree::PrefixTreeNode<T0, T1>,
-        >,
-    ) -> Self;
 }
 
 impl<T0: lean_obj::Value, T1: lean_obj::Value> PrefixTreeNodeApi<T0, T1>
@@ -96,14 +86,6 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value> PrefixTreeNodeApi<T0, T1>
             .unwrap_or_else(|| panic!("PrefixTreeNode: not a PrefixTreeNode: {:?}", self.obj()));
         <crate::Option<T1> as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_a0(self, v: crate::Option<T1>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn a1(
         &self,
     ) -> &crate::lean_std::data::tree_map::raw::basic::Raw<
@@ -119,20 +101,6 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value> PrefixTreeNodeApi<T0, T1>
             T0,
             crate::lean::data::prefix_tree::PrefixTreeNode<T0, T1>,
         > as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_a1(
-        self,
-        v: crate::lean_std::data::tree_map::raw::basic::Raw<
-            T0,
-            crate::lean::data::prefix_tree::PrefixTreeNode<T0, T1>,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

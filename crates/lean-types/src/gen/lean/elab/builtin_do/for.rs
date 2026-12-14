@@ -49,31 +49,16 @@ pub trait ForInAppApi: Sized {
     ) -> Self;
     /// `xs`
     fn xs(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with xs := v }`
-    fn with_xs(self, v: crate::lean::expr::Expr) -> Self;
     /// `init`
     fn init(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with init := v }`
-    fn with_init(self, v: crate::lean::expr::Expr) -> Self;
     /// `body`
     fn body(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with body := v }`
-    fn with_body(self, v: crate::lean::expr::Expr) -> Self;
     /// `σ`
     fn u3c3(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with σ := v }`
-    fn with_u3c3(self, v: crate::lean::expr::Expr) -> Self;
     /// `statePat`
     fn state_pat(&self) -> &crate::init::prelude::TSyntax;
-    /// `{ self with statePat := v }`
-    fn with_state_pat(self, v: crate::init::prelude::TSyntax) -> Self;
     /// `erasedMutVars`
     fn erased_mut_vars(&self) -> &lean_obj::LArray<crate::lean::elab::r#do::basic::MutVar>;
-    /// `{ self with erasedMutVars := v }`
-    fn with_erased_mut_vars(
-        self,
-        v: lean_obj::LArray<crate::lean::elab::r#do::basic::MutVar>,
-    ) -> Self;
 }
 
 impl ForInAppApi for ForInApp {
@@ -109,14 +94,6 @@ impl ForInAppApi for ForInApp {
             .unwrap_or_else(|| panic!("ForInApp: not a ForInApp: {:?}", self.obj()));
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_xs(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn init(&self) -> &crate::lean::expr::Expr {
         let c = self
             .obj()
@@ -124,14 +101,6 @@ impl ForInAppApi for ForInApp {
             .filter(|c| c.tag() == 0 && c.has_shape(6, 0))
             .unwrap_or_else(|| panic!("ForInApp: not a ForInApp: {:?}", self.obj()));
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_init(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn body(&self) -> &crate::lean::expr::Expr {
         let c = self
@@ -141,14 +110,6 @@ impl ForInAppApi for ForInApp {
             .unwrap_or_else(|| panic!("ForInApp: not a ForInApp: {:?}", self.obj()));
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_body(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn u3c3(&self) -> &crate::lean::expr::Expr {
         let c = self
             .obj()
@@ -157,14 +118,6 @@ impl ForInAppApi for ForInApp {
             .unwrap_or_else(|| panic!("ForInApp: not a ForInApp: {:?}", self.obj()));
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(3))
     }
-    fn with_u3c3(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn state_pat(&self) -> &crate::init::prelude::TSyntax {
         let c = self
             .obj()
@@ -172,14 +125,6 @@ impl ForInAppApi for ForInApp {
             .filter(|c| c.tag() == 0 && c.has_shape(6, 0))
             .unwrap_or_else(|| panic!("ForInApp: not a ForInApp: {:?}", self.obj()));
         <crate::init::prelude::TSyntax as lean_obj::Value>::cast_ref(c.field(4))
-    }
-    fn with_state_pat(self, v: crate::init::prelude::TSyntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn erased_mut_vars(&self) -> &lean_obj::LArray<crate::lean::elab::r#do::basic::MutVar> {
         let c = self
@@ -190,17 +135,6 @@ impl ForInAppApi for ForInApp {
         <lean_obj::LArray<crate::lean::elab::r#do::basic::MutVar> as lean_obj::Value>::cast_ref(
             c.field(5),
         )
-    }
-    fn with_erased_mut_vars(
-        self,
-        v: lean_obj::LArray<crate::lean::elab::r#do::basic::MutVar>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(5, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

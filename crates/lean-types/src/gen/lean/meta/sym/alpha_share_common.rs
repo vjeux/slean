@@ -80,12 +80,8 @@ pub trait ContextApi: Sized {
     fn with_env(self, v: crate::lean::environment::LeanEnvironment) -> Self;
     /// `checkReducible`
     fn check_reducible(&self) -> bool;
-    /// `{ self with checkReducible := v }`
-    fn with_check_reducible(self, v: bool) -> Self;
     /// `checkProj`
     fn check_proj(&self) -> bool;
-    /// `{ self with checkProj := v }`
-    fn with_check_proj(self, v: bool) -> Self;
 }
 
 impl ContextApi for Context {
@@ -125,14 +121,6 @@ impl ContextApi for Context {
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         c.u8(0) != 0
     }
-    fn with_check_reducible(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn check_proj(&self) -> bool {
         let c = self
             .obj()
@@ -140,14 +128,6 @@ impl ContextApi for Context {
             .filter(|c| c.tag() == 0 && c.has_shape(1, 2))
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         c.u8(1) != 0
-    }
-    fn with_check_proj(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(1, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -244,8 +224,6 @@ pub trait SymStateApi: Sized {
     ) -> Self;
     /// `set`
     fn set(&self) -> &lean_obj::Obj;
-    /// `{ self with set := v }`
-    fn with_set(self, v: lean_obj::Obj) -> Self;
 }
 
 impl SymStateApi for SymState {
@@ -305,14 +283,6 @@ impl SymStateApi for SymState {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("SymState: not a SymState: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_set(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

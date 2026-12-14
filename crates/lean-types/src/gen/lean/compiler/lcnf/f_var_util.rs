@@ -38,12 +38,8 @@ pub trait TraverseFVarApi<T0>: Sized {
     fn mk(map_f_var_m: lean_obj::Obj, for_f_var_m: lean_obj::Obj) -> Self;
     /// `mapFVarM`
     fn map_f_var_m(&self) -> &lean_obj::Obj;
-    /// `{ self with mapFVarM := v }`
-    fn with_map_f_var_m(self, v: lean_obj::Obj) -> Self;
     /// `forFVarM`
     fn for_f_var_m(&self) -> &lean_obj::Obj;
-    /// `{ self with forFVarM := v }`
-    fn with_for_f_var_m(self, v: lean_obj::Obj) -> Self;
 }
 
 impl<T0: lean_obj::Value> TraverseFVarApi<T0> for TraverseFVar<T0> {
@@ -68,14 +64,6 @@ impl<T0: lean_obj::Value> TraverseFVarApi<T0> for TraverseFVar<T0> {
             .unwrap_or_else(|| panic!("TraverseFVar: not a TraverseFVar: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_map_f_var_m(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn for_f_var_m(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -83,14 +71,6 @@ impl<T0: lean_obj::Value> TraverseFVarApi<T0> for TraverseFVar<T0> {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("TraverseFVar: not a TraverseFVar: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_for_f_var_m(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

@@ -40,13 +40,8 @@ pub trait DateFormatApi: Sized {
     ) -> Self;
     /// `firstDayOfWeek`
     fn first_day_of_week(&self) -> crate::lean_std::time::date::unit::weekday::Weekday;
-    /// `{ self with firstDayOfWeek := v }`
-    fn with_first_day_of_week(self, v: crate::lean_std::time::date::unit::weekday::Weekday)
-    -> Self;
     /// `minimalDaysInFirstWeek`
     fn minimal_days_in_first_week(&self) -> &lean_obj::Obj;
-    /// `{ self with minimalDaysInFirstWeek := v }`
-    fn with_minimal_days_in_first_week(self, v: lean_obj::Obj) -> Self;
     /// `symbols`
     fn symbols(&self) -> &crate::lean_std::time::format::date_format::DateFormatSymbols;
     /// `{ self with symbols := v }`
@@ -81,17 +76,6 @@ impl DateFormatApi for DateFormat {
             .unwrap_or_else(|| panic!("DateFormat: not a DateFormat: {:?}", self.obj()));
         crate::lean_std::time::date::unit::weekday::Weekday::from_repr(c.u8(0))
     }
-    fn with_first_day_of_week(
-        self,
-        v: crate::lean_std::time::date::unit::weekday::Weekday,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn minimal_days_in_first_week(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -99,14 +83,6 @@ impl DateFormatApi for DateFormat {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 1))
             .unwrap_or_else(|| panic!("DateFormat: not a DateFormat: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_minimal_days_in_first_week(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn symbols(&self) -> &crate::lean_std::time::format::date_format::DateFormatSymbols {
         let c = self
@@ -236,162 +212,60 @@ pub trait DateFormatSymbolsApi: Sized {
     ) -> Self;
     /// `monthLong`
     fn month_long(&self) -> &crate::init::data::vector::basic::Vector<lean_obj::LString>;
-    /// `{ self with monthLong := v }`
-    fn with_month_long(
-        self,
-        v: crate::init::data::vector::basic::Vector<lean_obj::LString>,
-    ) -> Self;
     /// `monthShort`
     fn month_short(&self) -> &crate::init::data::vector::basic::Vector<lean_obj::LString>;
-    /// `{ self with monthShort := v }`
-    fn with_month_short(
-        self,
-        v: crate::init::data::vector::basic::Vector<lean_obj::LString>,
-    ) -> Self;
     /// `monthNarrow`
     fn month_narrow(&self) -> &crate::init::data::vector::basic::Vector<lean_obj::LString>;
-    /// `{ self with monthNarrow := v }`
-    fn with_month_narrow(
-        self,
-        v: crate::init::data::vector::basic::Vector<lean_obj::LString>,
-    ) -> Self;
     /// `weekdayLong`
     fn weekday_long(&self) -> &crate::init::data::vector::basic::Vector<lean_obj::LString>;
-    /// `{ self with weekdayLong := v }`
-    fn with_weekday_long(
-        self,
-        v: crate::init::data::vector::basic::Vector<lean_obj::LString>,
-    ) -> Self;
     /// `weekdayShort`
     fn weekday_short(&self) -> &crate::init::data::vector::basic::Vector<lean_obj::LString>;
-    /// `{ self with weekdayShort := v }`
-    fn with_weekday_short(
-        self,
-        v: crate::init::data::vector::basic::Vector<lean_obj::LString>,
-    ) -> Self;
     /// `weekdayNarrow`
     fn weekday_narrow(&self) -> &crate::init::data::vector::basic::Vector<lean_obj::LString>;
-    /// `{ self with weekdayNarrow := v }`
-    fn with_weekday_narrow(
-        self,
-        v: crate::init::data::vector::basic::Vector<lean_obj::LString>,
-    ) -> Self;
     /// `weekdayTwoLetter`
     fn weekday_two_letter(&self) -> &crate::init::data::vector::basic::Vector<lean_obj::LString>;
-    /// `{ self with weekdayTwoLetter := v }`
-    fn with_weekday_two_letter(
-        self,
-        v: crate::init::data::vector::basic::Vector<lean_obj::LString>,
-    ) -> Self;
     /// `eraShort`
     fn era_short(&self) -> &crate::init::data::vector::basic::Vector<lean_obj::LString>;
-    /// `{ self with eraShort := v }`
-    fn with_era_short(self, v: crate::init::data::vector::basic::Vector<lean_obj::LString>)
-    -> Self;
     /// `eraLong`
     fn era_long(&self) -> &crate::init::data::vector::basic::Vector<lean_obj::LString>;
-    /// `{ self with eraLong := v }`
-    fn with_era_long(self, v: crate::init::data::vector::basic::Vector<lean_obj::LString>) -> Self;
     /// `eraNarrow`
     fn era_narrow(&self) -> &crate::init::data::vector::basic::Vector<lean_obj::LString>;
-    /// `{ self with eraNarrow := v }`
-    fn with_era_narrow(
-        self,
-        v: crate::init::data::vector::basic::Vector<lean_obj::LString>,
-    ) -> Self;
     /// `quarterShort`
     fn quarter_short(&self) -> &crate::init::data::vector::basic::Vector<lean_obj::LString>;
-    /// `{ self with quarterShort := v }`
-    fn with_quarter_short(
-        self,
-        v: crate::init::data::vector::basic::Vector<lean_obj::LString>,
-    ) -> Self;
     /// `quarterLong`
     fn quarter_long(&self) -> &crate::init::data::vector::basic::Vector<lean_obj::LString>;
-    /// `{ self with quarterLong := v }`
-    fn with_quarter_long(
-        self,
-        v: crate::init::data::vector::basic::Vector<lean_obj::LString>,
-    ) -> Self;
     /// `quarterNarrow`
     fn quarter_narrow(&self) -> &crate::init::data::vector::basic::Vector<lean_obj::LString>;
-    /// `{ self with quarterNarrow := v }`
-    fn with_quarter_narrow(
-        self,
-        v: crate::init::data::vector::basic::Vector<lean_obj::LString>,
-    ) -> Self;
     /// `amShort`
     fn am_short(&self) -> &lean_obj::LString;
-    /// `{ self with amShort := v }`
-    fn with_am_short(self, v: lean_obj::LString) -> Self;
     /// `pmShort`
     fn pm_short(&self) -> &lean_obj::LString;
-    /// `{ self with pmShort := v }`
-    fn with_pm_short(self, v: lean_obj::LString) -> Self;
     /// `amLong`
     fn am_long(&self) -> &lean_obj::LString;
-    /// `{ self with amLong := v }`
-    fn with_am_long(self, v: lean_obj::LString) -> Self;
     /// `pmLong`
     fn pm_long(&self) -> &lean_obj::LString;
-    /// `{ self with pmLong := v }`
-    fn with_pm_long(self, v: lean_obj::LString) -> Self;
     /// `amNarrow`
     fn am_narrow(&self) -> &lean_obj::LString;
-    /// `{ self with amNarrow := v }`
-    fn with_am_narrow(self, v: lean_obj::LString) -> Self;
     /// `pmNarrow`
     fn pm_narrow(&self) -> &lean_obj::LString;
-    /// `{ self with pmNarrow := v }`
-    fn with_pm_narrow(self, v: lean_obj::LString) -> Self;
     /// `dayPeriodShort`
     fn day_period_short(&self) -> &crate::lean_std::time::format::date_format::DayPeriodSymbols;
-    /// `{ self with dayPeriodShort := v }`
-    fn with_day_period_short(
-        self,
-        v: crate::lean_std::time::format::date_format::DayPeriodSymbols,
-    ) -> Self;
     /// `dayPeriodLong`
     fn day_period_long(&self) -> &crate::lean_std::time::format::date_format::DayPeriodSymbols;
-    /// `{ self with dayPeriodLong := v }`
-    fn with_day_period_long(
-        self,
-        v: crate::lean_std::time::format::date_format::DayPeriodSymbols,
-    ) -> Self;
     /// `dayPeriodNarrow`
     fn day_period_narrow(&self) -> &crate::lean_std::time::format::date_format::DayPeriodSymbols;
-    /// `{ self with dayPeriodNarrow := v }`
-    fn with_day_period_narrow(
-        self,
-        v: crate::lean_std::time::format::date_format::DayPeriodSymbols,
-    ) -> Self;
     /// `extendedDayPeriodShort`
     fn extended_day_period_short(
         &self,
     ) -> &crate::init::data::vector::basic::Vector<lean_obj::LString>;
-    /// `{ self with extendedDayPeriodShort := v }`
-    fn with_extended_day_period_short(
-        self,
-        v: crate::init::data::vector::basic::Vector<lean_obj::LString>,
-    ) -> Self;
     /// `extendedDayPeriodLong`
     fn extended_day_period_long(
         &self,
     ) -> &crate::init::data::vector::basic::Vector<lean_obj::LString>;
-    /// `{ self with extendedDayPeriodLong := v }`
-    fn with_extended_day_period_long(
-        self,
-        v: crate::init::data::vector::basic::Vector<lean_obj::LString>,
-    ) -> Self;
     /// `extendedDayPeriodNarrow`
     fn extended_day_period_narrow(
         &self,
     ) -> &crate::init::data::vector::basic::Vector<lean_obj::LString>;
-    /// `{ self with extendedDayPeriodNarrow := v }`
-    fn with_extended_day_period_narrow(
-        self,
-        v: crate::init::data::vector::basic::Vector<lean_obj::LString>,
-    ) -> Self;
 }
 
 impl DateFormatSymbolsApi for DateFormatSymbols {
@@ -472,17 +346,6 @@ impl DateFormatSymbolsApi for DateFormatSymbols {
             c.field(0),
         )
     }
-    fn with_month_long(
-        self,
-        v: crate::init::data::vector::basic::Vector<lean_obj::LString>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn month_short(&self) -> &crate::init::data::vector::basic::Vector<lean_obj::LString> {
         let c = self
             .obj()
@@ -497,17 +360,6 @@ impl DateFormatSymbolsApi for DateFormatSymbols {
         <crate::init::data::vector::basic::Vector<lean_obj::LString> as lean_obj::Value>::cast_ref(
             c.field(1),
         )
-    }
-    fn with_month_short(
-        self,
-        v: crate::init::data::vector::basic::Vector<lean_obj::LString>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn month_narrow(&self) -> &crate::init::data::vector::basic::Vector<lean_obj::LString> {
         let c = self
@@ -524,17 +376,6 @@ impl DateFormatSymbolsApi for DateFormatSymbols {
             c.field(2),
         )
     }
-    fn with_month_narrow(
-        self,
-        v: crate::init::data::vector::basic::Vector<lean_obj::LString>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn weekday_long(&self) -> &crate::init::data::vector::basic::Vector<lean_obj::LString> {
         let c = self
             .obj()
@@ -549,17 +390,6 @@ impl DateFormatSymbolsApi for DateFormatSymbols {
         <crate::init::data::vector::basic::Vector<lean_obj::LString> as lean_obj::Value>::cast_ref(
             c.field(3),
         )
-    }
-    fn with_weekday_long(
-        self,
-        v: crate::init::data::vector::basic::Vector<lean_obj::LString>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn weekday_short(&self) -> &crate::init::data::vector::basic::Vector<lean_obj::LString> {
         let c = self
@@ -576,17 +406,6 @@ impl DateFormatSymbolsApi for DateFormatSymbols {
             c.field(4),
         )
     }
-    fn with_weekday_short(
-        self,
-        v: crate::init::data::vector::basic::Vector<lean_obj::LString>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn weekday_narrow(&self) -> &crate::init::data::vector::basic::Vector<lean_obj::LString> {
         let c = self
             .obj()
@@ -601,17 +420,6 @@ impl DateFormatSymbolsApi for DateFormatSymbols {
         <crate::init::data::vector::basic::Vector<lean_obj::LString> as lean_obj::Value>::cast_ref(
             c.field(5),
         )
-    }
-    fn with_weekday_narrow(
-        self,
-        v: crate::init::data::vector::basic::Vector<lean_obj::LString>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(5, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn weekday_two_letter(&self) -> &crate::init::data::vector::basic::Vector<lean_obj::LString> {
         let c = self
@@ -628,17 +436,6 @@ impl DateFormatSymbolsApi for DateFormatSymbols {
             c.field(6),
         )
     }
-    fn with_weekday_two_letter(
-        self,
-        v: crate::init::data::vector::basic::Vector<lean_obj::LString>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(6, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn era_short(&self) -> &crate::init::data::vector::basic::Vector<lean_obj::LString> {
         let c = self
             .obj()
@@ -653,17 +450,6 @@ impl DateFormatSymbolsApi for DateFormatSymbols {
         <crate::init::data::vector::basic::Vector<lean_obj::LString> as lean_obj::Value>::cast_ref(
             c.field(7),
         )
-    }
-    fn with_era_short(
-        self,
-        v: crate::init::data::vector::basic::Vector<lean_obj::LString>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(7, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn era_long(&self) -> &crate::init::data::vector::basic::Vector<lean_obj::LString> {
         let c = self
@@ -680,14 +466,6 @@ impl DateFormatSymbolsApi for DateFormatSymbols {
             c.field(8),
         )
     }
-    fn with_era_long(self, v: crate::init::data::vector::basic::Vector<lean_obj::LString>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(8, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn era_narrow(&self) -> &crate::init::data::vector::basic::Vector<lean_obj::LString> {
         let c = self
             .obj()
@@ -702,17 +480,6 @@ impl DateFormatSymbolsApi for DateFormatSymbols {
         <crate::init::data::vector::basic::Vector<lean_obj::LString> as lean_obj::Value>::cast_ref(
             c.field(9),
         )
-    }
-    fn with_era_narrow(
-        self,
-        v: crate::init::data::vector::basic::Vector<lean_obj::LString>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(9, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn quarter_short(&self) -> &crate::init::data::vector::basic::Vector<lean_obj::LString> {
         let c = self
@@ -729,17 +496,6 @@ impl DateFormatSymbolsApi for DateFormatSymbols {
             c.field(10),
         )
     }
-    fn with_quarter_short(
-        self,
-        v: crate::init::data::vector::basic::Vector<lean_obj::LString>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(10, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn quarter_long(&self) -> &crate::init::data::vector::basic::Vector<lean_obj::LString> {
         let c = self
             .obj()
@@ -754,17 +510,6 @@ impl DateFormatSymbolsApi for DateFormatSymbols {
         <crate::init::data::vector::basic::Vector<lean_obj::LString> as lean_obj::Value>::cast_ref(
             c.field(11),
         )
-    }
-    fn with_quarter_long(
-        self,
-        v: crate::init::data::vector::basic::Vector<lean_obj::LString>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(11, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn quarter_narrow(&self) -> &crate::init::data::vector::basic::Vector<lean_obj::LString> {
         let c = self
@@ -781,17 +526,6 @@ impl DateFormatSymbolsApi for DateFormatSymbols {
             c.field(12),
         )
     }
-    fn with_quarter_narrow(
-        self,
-        v: crate::init::data::vector::basic::Vector<lean_obj::LString>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(12, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn am_short(&self) -> &lean_obj::LString {
         let c = self
             .obj()
@@ -804,14 +538,6 @@ impl DateFormatSymbolsApi for DateFormatSymbols {
                 )
             });
         <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(13))
-    }
-    fn with_am_short(self, v: lean_obj::LString) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(13, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn pm_short(&self) -> &lean_obj::LString {
         let c = self
@@ -826,14 +552,6 @@ impl DateFormatSymbolsApi for DateFormatSymbols {
             });
         <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(14))
     }
-    fn with_pm_short(self, v: lean_obj::LString) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(14, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn am_long(&self) -> &lean_obj::LString {
         let c = self
             .obj()
@@ -846,14 +564,6 @@ impl DateFormatSymbolsApi for DateFormatSymbols {
                 )
             });
         <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(15))
-    }
-    fn with_am_long(self, v: lean_obj::LString) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(15, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn pm_long(&self) -> &lean_obj::LString {
         let c = self
@@ -868,14 +578,6 @@ impl DateFormatSymbolsApi for DateFormatSymbols {
             });
         <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(16))
     }
-    fn with_pm_long(self, v: lean_obj::LString) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(16, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn am_narrow(&self) -> &lean_obj::LString {
         let c = self
             .obj()
@@ -889,14 +591,6 @@ impl DateFormatSymbolsApi for DateFormatSymbols {
             });
         <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(17))
     }
-    fn with_am_narrow(self, v: lean_obj::LString) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(17, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn pm_narrow(&self) -> &lean_obj::LString {
         let c = self
             .obj()
@@ -909,14 +603,6 @@ impl DateFormatSymbolsApi for DateFormatSymbols {
                 )
             });
         <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(18))
-    }
-    fn with_pm_narrow(self, v: lean_obj::LString) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(18, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn day_period_short(&self) -> &crate::lean_std::time::format::date_format::DayPeriodSymbols {
         let c = self
@@ -933,17 +619,6 @@ impl DateFormatSymbolsApi for DateFormatSymbols {
             c.field(19),
         )
     }
-    fn with_day_period_short(
-        self,
-        v: crate::lean_std::time::format::date_format::DayPeriodSymbols,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(19, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn day_period_long(&self) -> &crate::lean_std::time::format::date_format::DayPeriodSymbols {
         let c = self
             .obj()
@@ -959,17 +634,6 @@ impl DateFormatSymbolsApi for DateFormatSymbols {
             c.field(20),
         )
     }
-    fn with_day_period_long(
-        self,
-        v: crate::lean_std::time::format::date_format::DayPeriodSymbols,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(20, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn day_period_narrow(&self) -> &crate::lean_std::time::format::date_format::DayPeriodSymbols {
         let c = self
             .obj()
@@ -984,17 +648,6 @@ impl DateFormatSymbolsApi for DateFormatSymbols {
         <crate::lean_std::time::format::date_format::DayPeriodSymbols as lean_obj::Value>::cast_ref(
             c.field(21),
         )
-    }
-    fn with_day_period_narrow(
-        self,
-        v: crate::lean_std::time::format::date_format::DayPeriodSymbols,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(21, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn extended_day_period_short(
         &self,
@@ -1013,17 +666,6 @@ impl DateFormatSymbolsApi for DateFormatSymbols {
             c.field(22),
         )
     }
-    fn with_extended_day_period_short(
-        self,
-        v: crate::init::data::vector::basic::Vector<lean_obj::LString>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(22, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn extended_day_period_long(
         &self,
     ) -> &crate::init::data::vector::basic::Vector<lean_obj::LString> {
@@ -1041,17 +683,6 @@ impl DateFormatSymbolsApi for DateFormatSymbols {
             c.field(23),
         )
     }
-    fn with_extended_day_period_long(
-        self,
-        v: crate::init::data::vector::basic::Vector<lean_obj::LString>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(23, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn extended_day_period_narrow(
         &self,
     ) -> &crate::init::data::vector::basic::Vector<lean_obj::LString> {
@@ -1068,17 +699,6 @@ impl DateFormatSymbolsApi for DateFormatSymbols {
         <crate::init::data::vector::basic::Vector<lean_obj::LString> as lean_obj::Value>::cast_ref(
             c.field(24),
         )
-    }
-    fn with_extended_day_period_narrow(
-        self,
-        v: crate::init::data::vector::basic::Vector<lean_obj::LString>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(24, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

@@ -38,12 +38,8 @@ pub trait MonadCommSemiringApi<T0>: Sized {
     fn mk(get_comm_semiring: T0, modify_comm_semiring: lean_obj::Obj) -> Self;
     /// `getCommSemiring`
     fn get_comm_semiring(&self) -> &T0;
-    /// `{ self with getCommSemiring := v }`
-    fn with_get_comm_semiring(self, v: T0) -> Self;
     /// `modifyCommSemiring`
     fn modify_comm_semiring(&self) -> &lean_obj::Obj;
-    /// `{ self with modifyCommSemiring := v }`
-    fn with_modify_comm_semiring(self, v: lean_obj::Obj) -> Self;
 }
 
 impl<T0: lean_obj::Value> MonadCommSemiringApi<T0> for MonadCommSemiring<T0> {
@@ -73,14 +69,6 @@ impl<T0: lean_obj::Value> MonadCommSemiringApi<T0> for MonadCommSemiring<T0> {
             });
         <T0 as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_get_comm_semiring(self, v: T0) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn modify_comm_semiring(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -93,14 +81,6 @@ impl<T0: lean_obj::Value> MonadCommSemiringApi<T0> for MonadCommSemiring<T0> {
                 )
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_modify_comm_semiring(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -141,12 +121,8 @@ pub trait MonadSemiringApi<T0>: Sized {
     fn mk(get_semiring: T0, modify_semiring: lean_obj::Obj) -> Self;
     /// `getSemiring`
     fn get_semiring(&self) -> &T0;
-    /// `{ self with getSemiring := v }`
-    fn with_get_semiring(self, v: T0) -> Self;
     /// `modifySemiring`
     fn modify_semiring(&self) -> &lean_obj::Obj;
-    /// `{ self with modifySemiring := v }`
-    fn with_modify_semiring(self, v: lean_obj::Obj) -> Self;
 }
 
 impl<T0: lean_obj::Value> MonadSemiringApi<T0> for MonadSemiring<T0> {
@@ -171,14 +147,6 @@ impl<T0: lean_obj::Value> MonadSemiringApi<T0> for MonadSemiring<T0> {
             .unwrap_or_else(|| panic!("MonadSemiring: not a MonadSemiring: {:?}", self.obj()));
         <T0 as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_get_semiring(self, v: T0) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn modify_semiring(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -186,14 +154,6 @@ impl<T0: lean_obj::Value> MonadSemiringApi<T0> for MonadSemiring<T0> {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("MonadSemiring: not a MonadSemiring: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_modify_semiring(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

@@ -278,42 +278,20 @@ pub trait RecCallCacheApi: Sized {
     ) -> Self;
     /// `callerName`
     fn caller_name(&self) -> &crate::init::prelude::Name;
-    /// `{ self with callerName := v }`
-    fn with_caller_name(self, v: crate::init::prelude::Name) -> Self;
     /// `decrTactic?`
     fn decr_tactic_q(
         &self,
     ) -> &crate::Option<crate::lean::elab::pre_definition::termination_hint::DecreasingBy>;
-    /// `{ self with decrTactic? := v }`
-    fn with_decr_tactic_q(
-        self,
-        v: crate::Option<crate::lean::elab::pre_definition::termination_hint::DecreasingBy>,
-    ) -> Self;
     /// `callerMeasures`
     fn caller_measures(
         &self,
     ) -> &lean_obj::LArray<crate::lean::elab::pre_definition::wf::guess_lex::BasicMeasure>;
-    /// `{ self with callerMeasures := v }`
-    fn with_caller_measures(
-        self,
-        v: lean_obj::LArray<crate::lean::elab::pre_definition::wf::guess_lex::BasicMeasure>,
-    ) -> Self;
     /// `calleeMeasures`
     fn callee_measures(
         &self,
     ) -> &lean_obj::LArray<crate::lean::elab::pre_definition::wf::guess_lex::BasicMeasure>;
-    /// `{ self with calleeMeasures := v }`
-    fn with_callee_measures(
-        self,
-        v: lean_obj::LArray<crate::lean::elab::pre_definition::wf::guess_lex::BasicMeasure>,
-    ) -> Self;
     /// `rcc`
     fn rcc(&self) -> &crate::lean::elab::pre_definition::wf::guess_lex::RecCallWithContext;
-    /// `{ self with rcc := v }`
-    fn with_rcc(
-        self,
-        v: crate::lean::elab::pre_definition::wf::guess_lex::RecCallWithContext,
-    ) -> Self;
     /// `cache`
     fn cache(&self) -> &lean_obj::Obj;
     /// `{ self with cache := v }`
@@ -359,14 +337,6 @@ impl RecCallCacheApi for RecCallCache {
             .unwrap_or_else(|| panic!("RecCallCache: not a RecCallCache: {:?}", self.obj()));
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_caller_name(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn decr_tactic_q(
         &self,
     ) -> &crate::Option<crate::lean::elab::pre_definition::termination_hint::DecreasingBy> {
@@ -376,17 +346,6 @@ impl RecCallCacheApi for RecCallCache {
             .filter(|c| c.tag() == 0 && c.has_shape(6, 0))
             .unwrap_or_else(|| panic!("RecCallCache: not a RecCallCache: {:?}", self.obj()));
         <crate::Option<crate::lean::elab::pre_definition::termination_hint::DecreasingBy> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_decr_tactic_q(
-        self,
-        v: crate::Option<crate::lean::elab::pre_definition::termination_hint::DecreasingBy>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn caller_measures(
         &self,
@@ -398,17 +357,6 @@ impl RecCallCacheApi for RecCallCache {
             .unwrap_or_else(|| panic!("RecCallCache: not a RecCallCache: {:?}", self.obj()));
         <lean_obj::LArray<crate::lean::elab::pre_definition::wf::guess_lex::BasicMeasure> as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_caller_measures(
-        self,
-        v: lean_obj::LArray<crate::lean::elab::pre_definition::wf::guess_lex::BasicMeasure>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn callee_measures(
         &self,
     ) -> &lean_obj::LArray<crate::lean::elab::pre_definition::wf::guess_lex::BasicMeasure> {
@@ -419,17 +367,6 @@ impl RecCallCacheApi for RecCallCache {
             .unwrap_or_else(|| panic!("RecCallCache: not a RecCallCache: {:?}", self.obj()));
         <lean_obj::LArray<crate::lean::elab::pre_definition::wf::guess_lex::BasicMeasure> as lean_obj::Value>::cast_ref(c.field(3))
     }
-    fn with_callee_measures(
-        self,
-        v: lean_obj::LArray<crate::lean::elab::pre_definition::wf::guess_lex::BasicMeasure>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn rcc(&self) -> &crate::lean::elab::pre_definition::wf::guess_lex::RecCallWithContext {
         let c = self
             .obj()
@@ -437,17 +374,6 @@ impl RecCallCacheApi for RecCallCache {
             .filter(|c| c.tag() == 0 && c.has_shape(6, 0))
             .unwrap_or_else(|| panic!("RecCallCache: not a RecCallCache: {:?}", self.obj()));
         <crate::lean::elab::pre_definition::wf::guess_lex::RecCallWithContext as lean_obj::Value>::cast_ref(c.field(4))
-    }
-    fn with_rcc(
-        self,
-        v: crate::lean::elab::pre_definition::wf::guess_lex::RecCallWithContext,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn cache(&self) -> &lean_obj::Obj {
         let c = self
@@ -519,27 +445,18 @@ pub trait RecCallWithContextApi: Sized {
     fn with_ref(self, v: crate::init::prelude::Syntax) -> Self;
     /// `caller`
     fn caller(&self) -> &lean_obj::Nat;
-    /// `{ self with caller := v }`
-    fn with_caller(self, v: lean_obj::Nat) -> Self;
     /// `params`
     fn params(&self) -> &lean_obj::LArray<crate::lean::expr::Expr>;
     /// `{ self with params := v }`
     fn with_params(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self;
     /// `callee`
     fn callee(&self) -> &lean_obj::Nat;
-    /// `{ self with callee := v }`
-    fn with_callee(self, v: lean_obj::Nat) -> Self;
     /// `args`
     fn args(&self) -> &lean_obj::LArray<crate::lean::expr::Expr>;
     /// `{ self with args := v }`
     fn with_args(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self;
     /// `ctxt`
     fn ctxt(&self) -> &crate::lean::elab::pre_definition::wf::guess_lex::SavedLocalContext;
-    /// `{ self with ctxt := v }`
-    fn with_ctxt(
-        self,
-        v: crate::lean::elab::pre_definition::wf::guess_lex::SavedLocalContext,
-    ) -> Self;
 }
 
 impl RecCallWithContextApi for RecCallWithContext {
@@ -601,14 +518,6 @@ impl RecCallWithContextApi for RecCallWithContext {
             });
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_caller(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn params(&self) -> &lean_obj::LArray<crate::lean::expr::Expr> {
         let c = self
             .obj()
@@ -643,14 +552,6 @@ impl RecCallWithContextApi for RecCallWithContext {
             });
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(3))
     }
-    fn with_callee(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn args(&self) -> &lean_obj::LArray<crate::lean::expr::Expr> {
         let c = self
             .obj()
@@ -684,17 +585,6 @@ impl RecCallWithContextApi for RecCallWithContext {
                 )
             });
         <crate::lean::elab::pre_definition::wf::guess_lex::SavedLocalContext as lean_obj::Value>::cast_ref(c.field(5))
-    }
-    fn with_ctxt(
-        self,
-        v: crate::lean::elab::pre_definition::wf::guess_lex::SavedLocalContext,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(5, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -737,21 +627,12 @@ pub trait SavedLocalContextApi: Sized {
     ) -> Self;
     /// `savedLocalContext`
     fn saved_local_context(&self) -> &crate::lean::local_context::LocalContext;
-    /// `{ self with savedLocalContext := v }`
-    fn with_saved_local_context(self, v: crate::lean::local_context::LocalContext) -> Self;
     /// `savedLocalInstances`
     fn saved_local_instances(
         &self,
     ) -> &lean_obj::LArray<crate::lean::metavar_context::LocalInstance>;
-    /// `{ self with savedLocalInstances := v }`
-    fn with_saved_local_instances(
-        self,
-        v: lean_obj::LArray<crate::lean::metavar_context::LocalInstance>,
-    ) -> Self;
     /// `savedState`
     fn saved_state(&self) -> &crate::lean::meta::basic::SavedState;
-    /// `{ self with savedState := v }`
-    fn with_saved_state(self, v: crate::lean::meta::basic::SavedState) -> Self;
 }
 
 impl SavedLocalContextApi for SavedLocalContext {
@@ -786,14 +667,6 @@ impl SavedLocalContextApi for SavedLocalContext {
             });
         <crate::lean::local_context::LocalContext as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_saved_local_context(self, v: crate::lean::local_context::LocalContext) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn saved_local_instances(
         &self,
     ) -> &lean_obj::LArray<crate::lean::metavar_context::LocalInstance> {
@@ -811,17 +684,6 @@ impl SavedLocalContextApi for SavedLocalContext {
             c.field(1),
         )
     }
-    fn with_saved_local_instances(
-        self,
-        v: lean_obj::LArray<crate::lean::metavar_context::LocalInstance>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn saved_state(&self) -> &crate::lean::meta::basic::SavedState {
         let c = self
             .obj()
@@ -834,14 +696,6 @@ impl SavedLocalContextApi for SavedLocalContext {
                 )
             });
         <crate::lean::meta::basic::SavedState as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_saved_state(self, v: crate::lean::meta::basic::SavedState) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

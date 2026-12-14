@@ -63,72 +63,6 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value> IterMApi<T0,
     }
 }
 
-/// `Std.IterM.TerminationMeasures.Finite`, represented by its field `it`.
-impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value> lean_obj::Kind
-    for kinds::Finite<T0, T1, T2>
-{
-    type View<'a> = &'a crate::init::data::iterators::basic::IterM<T0, T1, T2>;
-    fn view(o: &lean_obj::Obj) -> &crate::init::data::iterators::basic::IterM<T0, T1, T2> {
-        <crate::init::data::iterators::basic::IterM<T0, T1, T2> as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type Finite<T0, T1, T2> = lean_obj::Lean<kinds::Finite<T0, T1, T2>>;
-
-/// Constructor and field of [`Finite`].
-pub trait FiniteApi<T0, T1, T2>: Sized {
-    /// `Std.IterM.TerminationMeasures.Finite.mk`
-    fn mk(it: crate::init::data::iterators::basic::IterM<T0, T1, T2>) -> Self;
-    fn it(&self) -> &crate::init::data::iterators::basic::IterM<T0, T1, T2>;
-}
-
-impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value> FiniteApi<T0, T1, T2>
-    for Finite<T0, T1, T2>
-{
-    fn mk(it: crate::init::data::iterators::basic::IterM<T0, T1, T2>) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(it))
-    }
-    fn it(&self) -> &crate::init::data::iterators::basic::IterM<T0, T1, T2> {
-        self.view()
-    }
-}
-
-/// `Std.IterM.TerminationMeasures.Productive`, represented by its field `it`.
-impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value> lean_obj::Kind
-    for kinds::Productive<T0, T1, T2>
-{
-    type View<'a> = &'a crate::init::data::iterators::basic::IterM<T0, T1, T2>;
-    fn view(o: &lean_obj::Obj) -> &crate::init::data::iterators::basic::IterM<T0, T1, T2> {
-        <crate::init::data::iterators::basic::IterM<T0, T1, T2> as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type Productive<T0, T1, T2> = lean_obj::Lean<kinds::Productive<T0, T1, T2>>;
-
-/// Constructor and field of [`Productive`].
-pub trait ProductiveApi<T0, T1, T2>: Sized {
-    /// `Std.IterM.TerminationMeasures.Productive.mk`
-    fn mk(it: crate::init::data::iterators::basic::IterM<T0, T1, T2>) -> Self;
-    fn it(&self) -> &crate::init::data::iterators::basic::IterM<T0, T1, T2>;
-}
-
-impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value> ProductiveApi<T0, T1, T2>
-    for Productive<T0, T1, T2>
-{
-    fn mk(it: crate::init::data::iterators::basic::IterM<T0, T1, T2>) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(it))
-    }
-    fn it(&self) -> &crate::init::data::iterators::basic::IterM<T0, T1, T2> {
-        self.view()
-    }
-}
-
 /// The constructors of [`IterStep`] (`Std.IterStep`), fields borrowed.
 pub enum IterStepView<'a, T0, T1> {
     /// `Std.IterStep.yield`
@@ -291,60 +225,11 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value>
     }
 }
 
-/// The fields of [`ProductivenessRelation`] (`Std.Iterators.ProductivenessRelation`), borrowed.
-pub struct ProductivenessRelationView<'a, T0, T1, T2> {
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a (T0, T1, T2)>,
-}
-
-impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value> lean_obj::Kind
-    for kinds::ProductivenessRelation<T0, T1, T2>
-{
-    type View<'a> = ProductivenessRelationView<'a, T0, T1, T2>;
-    fn view(o: &lean_obj::Obj) -> ProductivenessRelationView<'_, T0, T1, T2> {
-        let c = ();
-        assert!(
-            o.unbox() == Some(0),
-            "ProductivenessRelation: not a ProductivenessRelation: {o:?}"
-        );
-        ProductivenessRelationView {
-            _p: {
-                let _ = c;
-                core::marker::PhantomData
-            },
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.unbox() == Some(0)
-    }
-}
-
-/// `Std.Iterators.ProductivenessRelation`
-pub type ProductivenessRelation<T0, T1, T2> =
-    lean_obj::Lean<kinds::ProductivenessRelation<T0, T1, T2>>;
-
-/// Constructor, fields and updates of [`ProductivenessRelation`].
-pub trait ProductivenessRelationApi<T0, T1, T2>: Sized {
-    /// `Std.Iterators.ProductivenessRelation.mk`
-    fn mk() -> Self;
-}
-
-impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value>
-    ProductivenessRelationApi<T0, T1, T2> for ProductivenessRelation<T0, T1, T2>
-{
-    fn mk() -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Obj::boxed(0))
-    }
-}
-
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct Iter<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
     pub struct IterM<T0, T1, T2>(core::marker::PhantomData<fn() -> (T0, T1, T2)>);
-    pub struct Finite<T0, T1, T2>(core::marker::PhantomData<fn() -> (T0, T1, T2)>);
-    pub struct Productive<T0, T1, T2>(core::marker::PhantomData<fn() -> (T0, T1, T2)>);
     pub struct IterStep<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
     pub struct Iterator<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
     pub struct FinitenessRelation<T0, T1, T2>(core::marker::PhantomData<fn() -> (T0, T1, T2)>);
-    pub struct ProductivenessRelation<T0, T1, T2>(core::marker::PhantomData<fn() -> (T0, T1, T2)>);
 }

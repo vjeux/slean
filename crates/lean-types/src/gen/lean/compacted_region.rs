@@ -59,24 +59,16 @@ pub trait CompactedRegionApi: Sized {
     ) -> Self;
     /// `filePath`
     fn file_path(&self) -> &crate::init::system::file_path::FilePath;
-    /// `{ self with filePath := v }`
-    fn with_file_path(self, v: crate::init::system::file_path::FilePath) -> Self;
     /// `size`
     fn size(&self) -> usize;
     /// `{ self with size := v }`
     fn with_size(self, v: usize) -> Self;
     /// `isMemoryMapped`
     fn is_memory_mapped(&self) -> bool;
-    /// `{ self with isMemoryMapped := v }`
-    fn with_is_memory_mapped(self, v: bool) -> Self;
     /// `baseAddr`
     fn base_addr(&self) -> usize;
-    /// `{ self with baseAddr := v }`
-    fn with_base_addr(self, v: usize) -> Self;
     /// `bufferOffset`
     fn buffer_offset(&self) -> usize;
-    /// `{ self with bufferOffset := v }`
-    fn with_buffer_offset(self, v: usize) -> Self;
     /// `root`
     fn root(&self) -> &crate::init::core::NonScalar;
     /// `{ self with root := v }`
@@ -116,14 +108,6 @@ impl CompactedRegionApi for CompactedRegion {
             .unwrap_or_else(|| panic!("CompactedRegion: not a CompactedRegion: {:?}", self.obj()));
         <crate::init::system::file_path::FilePath as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_file_path(self, v: crate::init::system::file_path::FilePath) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn size(&self) -> usize {
         let c = self
             .obj()
@@ -148,14 +132,6 @@ impl CompactedRegionApi for CompactedRegion {
             .unwrap_or_else(|| panic!("CompactedRegion: not a CompactedRegion: {:?}", self.obj()));
         c.u8(24) != 0
     }
-    fn with_is_memory_mapped(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(24, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn base_addr(&self) -> usize {
         let c = self
             .obj()
@@ -164,14 +140,6 @@ impl CompactedRegionApi for CompactedRegion {
             .unwrap_or_else(|| panic!("CompactedRegion: not a CompactedRegion: {:?}", self.obj()));
         c.usize(1)
     }
-    fn with_base_addr(self, v: usize) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u64(8, v as u64);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn buffer_offset(&self) -> usize {
         let c = self
             .obj()
@@ -179,14 +147,6 @@ impl CompactedRegionApi for CompactedRegion {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 25))
             .unwrap_or_else(|| panic!("CompactedRegion: not a CompactedRegion: {:?}", self.obj()));
         c.usize(2)
-    }
-    fn with_buffer_offset(self, v: usize) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u64(16, v as u64);
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn root(&self) -> &crate::init::core::NonScalar {
         let c = self

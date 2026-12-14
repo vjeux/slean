@@ -285,21 +285,12 @@ pub trait MethodSpecsInfoApi: Sized {
     ) -> Self;
     /// `clsName`
     fn cls_name(&self) -> &crate::init::prelude::Name;
-    /// `{ self with clsName := v }`
-    fn with_cls_name(self, v: crate::init::prelude::Name) -> Self;
     /// `privateSpecs`
     fn private_specs(&self) -> bool;
-    /// `{ self with privateSpecs := v }`
-    fn with_private_specs(self, v: bool) -> Self;
     /// `fieldImpls`
     fn field_impls(
         &self,
     ) -> &lean_obj::LArray<crate::Prod<crate::init::prelude::Name, crate::init::prelude::Name>>;
-    /// `{ self with fieldImpls := v }`
-    fn with_field_impls(
-        self,
-        v: lean_obj::LArray<crate::Prod<crate::init::prelude::Name, crate::init::prelude::Name>>,
-    ) -> Self;
     /// `thms`
     fn thms(&self) -> &lean_obj::LArray<crate::lean::meta::method_specs::MethodSpecTheorem>;
     /// `{ self with thms := v }`
@@ -340,14 +331,6 @@ impl MethodSpecsInfoApi for MethodSpecsInfo {
             .unwrap_or_else(|| panic!("MethodSpecsInfo: not a MethodSpecsInfo: {:?}", self.obj()));
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_cls_name(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn private_specs(&self) -> bool {
         let c = self
             .obj()
@@ -355,14 +338,6 @@ impl MethodSpecsInfoApi for MethodSpecsInfo {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 1))
             .unwrap_or_else(|| panic!("MethodSpecsInfo: not a MethodSpecsInfo: {:?}", self.obj()));
         c.u8(0) != 0
-    }
-    fn with_private_specs(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn field_impls(
         &self,
@@ -374,17 +349,6 @@ impl MethodSpecsInfoApi for MethodSpecsInfo {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 1))
             .unwrap_or_else(|| panic!("MethodSpecsInfo: not a MethodSpecsInfo: {:?}", self.obj()));
         <lean_obj::LArray<crate::Prod<crate::init::prelude::Name, crate::init::prelude::Name>> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_field_impls(
-        self,
-        v: lean_obj::LArray<crate::Prod<crate::init::prelude::Name, crate::init::prelude::Name>>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn thms(&self) -> &lean_obj::LArray<crate::lean::meta::method_specs::MethodSpecTheorem> {
         let c = self

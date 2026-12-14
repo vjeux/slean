@@ -62,17 +62,10 @@ pub trait NamespaceEntryApi: Sized {
     fn with_stx(self, v: crate::init::prelude::Syntax) -> Self;
     /// `selection`
     fn selection(&self) -> &crate::init::prelude::Syntax;
-    /// `{ self with selection := v }`
-    fn with_selection(self, v: crate::init::prelude::Syntax) -> Self;
     /// `prevSiblings`
     fn prev_siblings(
         &self,
     ) -> &lean_obj::LArray<crate::lean::data::lsp::language_features::DocumentSymbol>;
-    /// `{ self with prevSiblings := v }`
-    fn with_prev_siblings(
-        self,
-        v: lean_obj::LArray<crate::lean::data::lsp::language_features::DocumentSymbol>,
-    ) -> Self;
 }
 
 impl NamespaceEntryApi for NamespaceEntry {
@@ -136,14 +129,6 @@ impl NamespaceEntryApi for NamespaceEntry {
             .unwrap_or_else(|| panic!("NamespaceEntry: not a NamespaceEntry: {:?}", self.obj()));
         <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_selection(self, v: crate::init::prelude::Syntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn prev_siblings(
         &self,
     ) -> &lean_obj::LArray<crate::lean::data::lsp::language_features::DocumentSymbol> {
@@ -153,17 +138,6 @@ impl NamespaceEntryApi for NamespaceEntry {
             .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
             .unwrap_or_else(|| panic!("NamespaceEntry: not a NamespaceEntry: {:?}", self.obj()));
         <lean_obj::LArray<crate::lean::data::lsp::language_features::DocumentSymbol> as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_prev_siblings(
-        self,
-        v: lean_obj::LArray<crate::lean::data::lsp::language_features::DocumentSymbol>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

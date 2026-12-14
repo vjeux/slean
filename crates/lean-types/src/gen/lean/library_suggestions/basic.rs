@@ -49,20 +49,14 @@ pub trait ConfigApi: Sized {
     ) -> Self;
     /// `maxSuggestions`
     fn max_suggestions(&self) -> &lean_obj::Nat;
-    /// `{ self with maxSuggestions := v }`
-    fn with_max_suggestions(self, v: lean_obj::Nat) -> Self;
     /// `caller`
     fn caller(&self) -> &crate::Option<lean_obj::LString>;
-    /// `{ self with caller := v }`
-    fn with_caller(self, v: crate::Option<lean_obj::LString>) -> Self;
     /// `filter`
     fn filter(&self) -> &lean_obj::Obj;
     /// `{ self with filter := v }`
     fn with_filter(self, v: lean_obj::Obj) -> Self;
     /// `hint`
     fn hint(&self) -> &crate::Option<lean_obj::LString>;
-    /// `{ self with hint := v }`
-    fn with_hint(self, v: crate::Option<lean_obj::LString>) -> Self;
 }
 
 impl ConfigApi for Config {
@@ -94,14 +88,6 @@ impl ConfigApi for Config {
             .unwrap_or_else(|| panic!("Config: not a Config: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_max_suggestions(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn caller(&self) -> &crate::Option<lean_obj::LString> {
         let c = self
             .obj()
@@ -109,14 +95,6 @@ impl ConfigApi for Config {
             .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
             .unwrap_or_else(|| panic!("Config: not a Config: {:?}", self.obj()));
         <crate::Option<lean_obj::LString> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_caller(self, v: crate::Option<lean_obj::LString>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn filter(&self) -> &lean_obj::Obj {
         let c = self
@@ -141,14 +119,6 @@ impl ConfigApi for Config {
             .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
             .unwrap_or_else(|| panic!("Config: not a Config: {:?}", self.obj()));
         <crate::Option<lean_obj::LString> as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_hint(self, v: crate::Option<lean_obj::LString>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -200,12 +170,8 @@ pub trait SuggestionApi: Sized {
     fn with_name(self, v: crate::init::prelude::Name) -> Self;
     /// `score`
     fn score(&self) -> f64;
-    /// `{ self with score := v }`
-    fn with_score(self, v: f64) -> Self;
     /// `flag`
     fn flag(&self) -> &crate::Option<lean_obj::LString>;
-    /// `{ self with flag := v }`
-    fn with_flag(self, v: crate::Option<lean_obj::LString>) -> Self;
 }
 
 impl SuggestionApi for Suggestion {
@@ -251,14 +217,6 @@ impl SuggestionApi for Suggestion {
             .unwrap_or_else(|| panic!("Suggestion: not a Suggestion: {:?}", self.obj()));
         c.f64(0)
     }
-    fn with_score(self, v: f64) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_f64(0, v);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn flag(&self) -> &crate::Option<lean_obj::LString> {
         let c = self
             .obj()
@@ -266,14 +224,6 @@ impl SuggestionApi for Suggestion {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 8))
             .unwrap_or_else(|| panic!("Suggestion: not a Suggestion: {:?}", self.obj()));
         <crate::Option<lean_obj::LString> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_flag(self, v: crate::Option<lean_obj::LString>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -331,184 +281,8 @@ impl crate::BoxedScalar for ArgKind {
     }
 }
 
-/// The fields of [`State`] (`_private.Lean.LibrarySuggestions.Basic.0.Lean.Expr.FoldRelevantConstantsImpl.State`), borrowed.
-pub struct StateView<'a> {
-    /// `visited`
-    pub visited: &'a lean_obj::Obj,
-    /// `visitedConsts`
-    pub visited_consts:
-        &'a crate::lean_std::data::hash_set::basic::HashSet<crate::init::prelude::Name>,
-    /// `kinds`
-    pub kinds: &'a crate::lean_std::data::hash_map::basic::HashMap<
-        crate::Prod<crate::lean::expr::Expr, lean_obj::Nat>,
-        lean_obj::LArray<crate::Boxed<crate::lean::library_suggestions::basic::ArgKind>>,
-    >,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::State {
-    type View<'a> = StateView<'a>;
-    fn view(o: &lean_obj::Obj) -> StateView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("State: not a State: {o:?}"));
-        StateView {
-            visited: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)),
-            visited_consts: <crate::lean_std::data::hash_set::basic::HashSet<
-                crate::init::prelude::Name,
-            > as lean_obj::Value>::cast_ref(c.field(1)),
-            kinds: <crate::lean_std::data::hash_map::basic::HashMap<
-                crate::Prod<crate::lean::expr::Expr, lean_obj::Nat>,
-                lean_obj::LArray<crate::Boxed<crate::lean::library_suggestions::basic::ArgKind>>,
-            > as lean_obj::Value>::cast_ref(c.field(2)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(3, 0))
-    }
-}
-
-/// `_private.Lean.LibrarySuggestions.Basic.0.Lean.Expr.FoldRelevantConstantsImpl.State`
-pub type State = lean_obj::Lean<kinds::State>;
-
-/// Constructor, fields and updates of [`State`].
-pub trait StateApi: Sized {
-    /// `_private.Lean.LibrarySuggestions.Basic.0.Lean.Expr.FoldRelevantConstantsImpl.State.mk`
-    fn mk(
-        visited: lean_obj::Obj,
-        visited_consts: crate::lean_std::data::hash_set::basic::HashSet<crate::init::prelude::Name>,
-        kinds: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::Prod<crate::lean::expr::Expr, lean_obj::Nat>,
-            lean_obj::LArray<crate::Boxed<crate::lean::library_suggestions::basic::ArgKind>>,
-        >,
-    ) -> Self;
-    /// `visited`
-    fn visited(&self) -> &lean_obj::Obj;
-    /// `{ self with visited := v }`
-    fn with_visited(self, v: lean_obj::Obj) -> Self;
-    /// `visitedConsts`
-    fn visited_consts(
-        &self,
-    ) -> &crate::lean_std::data::hash_set::basic::HashSet<crate::init::prelude::Name>;
-    /// `{ self with visitedConsts := v }`
-    fn with_visited_consts(
-        self,
-        v: crate::lean_std::data::hash_set::basic::HashSet<crate::init::prelude::Name>,
-    ) -> Self;
-    /// `kinds`
-    fn kinds(
-        &self,
-    ) -> &crate::lean_std::data::hash_map::basic::HashMap<
-        crate::Prod<crate::lean::expr::Expr, lean_obj::Nat>,
-        lean_obj::LArray<crate::Boxed<crate::lean::library_suggestions::basic::ArgKind>>,
-    >;
-    /// `{ self with kinds := v }`
-    fn with_kinds(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::Prod<crate::lean::expr::Expr, lean_obj::Nat>,
-            lean_obj::LArray<crate::Boxed<crate::lean::library_suggestions::basic::ArgKind>>,
-        >,
-    ) -> Self;
-}
-
-impl StateApi for State {
-    fn mk(
-        visited: lean_obj::Obj,
-        visited_consts: crate::lean_std::data::hash_set::basic::HashSet<crate::init::prelude::Name>,
-        kinds: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::Prod<crate::lean::expr::Expr, lean_obj::Nat>,
-            lean_obj::LArray<crate::Boxed<crate::lean::library_suggestions::basic::ArgKind>>,
-        >,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(visited),
-                    lean_obj::Value::into_obj(visited_consts),
-                    lean_obj::Value::into_obj(kinds),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn visited(&self) -> &lean_obj::Obj {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_visited(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn visited_consts(
-        &self,
-    ) -> &crate::lean_std::data::hash_set::basic::HashSet<crate::init::prelude::Name> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
-        <crate::lean_std::data::hash_set::basic::HashSet<crate::init::prelude::Name> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_visited_consts(
-        self,
-        v: crate::lean_std::data::hash_set::basic::HashSet<crate::init::prelude::Name>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn kinds(
-        &self,
-    ) -> &crate::lean_std::data::hash_map::basic::HashMap<
-        crate::Prod<crate::lean::expr::Expr, lean_obj::Nat>,
-        lean_obj::LArray<crate::Boxed<crate::lean::library_suggestions::basic::ArgKind>>,
-    > {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
-        <crate::lean_std::data::hash_map::basic::HashMap<
-            crate::Prod<crate::lean::expr::Expr, lean_obj::Nat>,
-            lean_obj::LArray<crate::Boxed<crate::lean::library_suggestions::basic::ArgKind>>,
-        > as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_kinds(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::Prod<crate::lean::expr::Expr, lean_obj::Nat>,
-            lean_obj::LArray<crate::Boxed<crate::lean::library_suggestions::basic::ArgKind>>,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-}
-
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct Config;
     pub struct Suggestion;
-    pub struct State;
 }

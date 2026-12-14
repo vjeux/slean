@@ -61,30 +61,16 @@ pub trait LogConfigApi: Sized {
     ) -> Self;
     /// `isEnabled`
     fn is_enabled(&self) -> bool;
-    /// `{ self with isEnabled := v }`
-    fn with_is_enabled(self, v: bool) -> Self;
     /// `logFile`
     fn log_file(&self) -> &crate::init::system::file_path::FilePath;
-    /// `{ self with logFile := v }`
-    fn with_log_file(self, v: crate::init::system::file_path::FilePath) -> Self;
     /// `allowedMethods?`
     fn allowed_methods_q(
         &self,
     ) -> &crate::Option<crate::lean_std::data::hash_set::basic::HashSet<lean_obj::LString>>;
-    /// `{ self with allowedMethods? := v }`
-    fn with_allowed_methods_q(
-        self,
-        v: crate::Option<crate::lean_std::data::hash_set::basic::HashSet<lean_obj::LString>>,
-    ) -> Self;
     /// `disallowedMethods?`
     fn disallowed_methods_q(
         &self,
     ) -> &crate::Option<crate::lean_std::data::hash_set::basic::HashSet<lean_obj::LString>>;
-    /// `{ self with disallowedMethods? := v }`
-    fn with_disallowed_methods_q(
-        self,
-        v: crate::Option<crate::lean_std::data::hash_set::basic::HashSet<lean_obj::LString>>,
-    ) -> Self;
 }
 
 impl LogConfigApi for LogConfig {
@@ -120,14 +106,6 @@ impl LogConfigApi for LogConfig {
             .unwrap_or_else(|| panic!("LogConfig: not a LogConfig: {:?}", self.obj()));
         c.u8(0) != 0
     }
-    fn with_is_enabled(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn log_file(&self) -> &crate::init::system::file_path::FilePath {
         let c = self
             .obj()
@@ -135,14 +113,6 @@ impl LogConfigApi for LogConfig {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 1))
             .unwrap_or_else(|| panic!("LogConfig: not a LogConfig: {:?}", self.obj()));
         <crate::init::system::file_path::FilePath as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_log_file(self, v: crate::init::system::file_path::FilePath) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn allowed_methods_q(
         &self,
@@ -154,17 +124,6 @@ impl LogConfigApi for LogConfig {
             .unwrap_or_else(|| panic!("LogConfig: not a LogConfig: {:?}", self.obj()));
         <crate::Option<crate::lean_std::data::hash_set::basic::HashSet<lean_obj::LString>> as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_allowed_methods_q(
-        self,
-        v: crate::Option<crate::lean_std::data::hash_set::basic::HashSet<lean_obj::LString>>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn disallowed_methods_q(
         &self,
     ) -> &crate::Option<crate::lean_std::data::hash_set::basic::HashSet<lean_obj::LString>> {
@@ -174,17 +133,6 @@ impl LogConfigApi for LogConfig {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 1))
             .unwrap_or_else(|| panic!("LogConfig: not a LogConfig: {:?}", self.obj()));
         <crate::Option<crate::lean_std::data::hash_set::basic::HashSet<lean_obj::LString>> as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_disallowed_methods_q(
-        self,
-        v: crate::Option<crate::lean_std::data::hash_set::basic::HashSet<lean_obj::LString>>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

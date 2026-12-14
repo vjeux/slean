@@ -133,112 +133,6 @@ impl<T0: lean_obj::Value> RequestApi<T0> for Request<T0> {
     }
 }
 
-/// The fields of [`Builder`] (`Std.Http.Request.Builder`), borrowed.
-pub struct BuilderView<'a> {
-    /// `line`
-    pub line: &'a crate::lean_std::http::data::request::Head,
-    /// `extensions`
-    pub extensions: &'a crate::lean_std::http::data::extensions::Extensions,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::Builder {
-    type View<'a> = BuilderView<'a>;
-    fn view(o: &lean_obj::Obj) -> BuilderView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("Builder: not a Builder: {o:?}"));
-        BuilderView {
-            line: <crate::lean_std::http::data::request::Head as lean_obj::Value>::cast_ref(
-                c.field(0),
-            ),
-            extensions:
-                <crate::lean_std::http::data::extensions::Extensions as lean_obj::Value>::cast_ref(
-                    c.field(1),
-                ),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 0))
-    }
-}
-
-/// `Std.Http.Request.Builder`
-pub type Builder = lean_obj::Lean<kinds::Builder>;
-
-/// Constructor, fields and updates of [`Builder`].
-pub trait BuilderApi: Sized {
-    /// `Std.Http.Request.Builder.mk`
-    fn mk(
-        line: crate::lean_std::http::data::request::Head,
-        extensions: crate::lean_std::http::data::extensions::Extensions,
-    ) -> Self;
-    /// `line`
-    fn line(&self) -> &crate::lean_std::http::data::request::Head;
-    /// `{ self with line := v }`
-    fn with_line(self, v: crate::lean_std::http::data::request::Head) -> Self;
-    /// `extensions`
-    fn extensions(&self) -> &crate::lean_std::http::data::extensions::Extensions;
-    /// `{ self with extensions := v }`
-    fn with_extensions(self, v: crate::lean_std::http::data::extensions::Extensions) -> Self;
-}
-
-impl BuilderApi for Builder {
-    fn mk(
-        line: crate::lean_std::http::data::request::Head,
-        extensions: crate::lean_std::http::data::extensions::Extensions,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(line),
-                    lean_obj::Value::into_obj(extensions),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn line(&self) -> &crate::lean_std::http::data::request::Head {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("Builder: not a Builder: {:?}", self.obj()));
-        <crate::lean_std::http::data::request::Head as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_line(self, v: crate::lean_std::http::data::request::Head) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn extensions(&self) -> &crate::lean_std::http::data::extensions::Extensions {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("Builder: not a Builder: {:?}", self.obj()));
-        <crate::lean_std::http::data::extensions::Extensions as lean_obj::Value>::cast_ref(
-            c.field(1),
-        )
-    }
-    fn with_extensions(self, v: crate::lean_std::http::data::extensions::Extensions) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-}
-
 /// The fields of [`Head`] (`Std.Http.Request.Head`), borrowed.
 pub struct HeadView<'a> {
     /// `method`
@@ -389,7 +283,6 @@ impl HeadApi for Head {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct Request<T0>(core::marker::PhantomData<fn() -> (T0,)>);
-    pub struct Builder;
     #[derive(lean_derive::Inhabited)]
     #[lean(default = <crate::lean_std::http::data::request::Head as crate::lean_std::http::data::request::HeadApi>::mk(<crate::lean_std::http::data::method::Method as crate::derive::Inhabited>::default_value(), <crate::lean_std::http::data::version::Version as crate::derive::Inhabited>::default_value(), <crate::lean_std::http::data::uri::basic::RequestTarget as crate::lean_std::http::data::uri::basic::RequestTargetApi>::asterisk_form(), <crate::lean_std::http::data::headers::Headers as crate::lean_std::http::data::headers::HeadersApi>::mk(<crate::lean_std::http::internal::index_multi_map::IndexMultiMap<crate::lean_std::http::data::headers::name::Name, crate::lean_std::http::data::headers::value::Value> as crate::lean_std::http::internal::index_multi_map::IndexMultiMapApi<crate::lean_std::http::data::headers::name::Name, crate::lean_std::http::data::headers::value::Value>>::mk(lean_obj::LArray::from_vec(vec![]), <crate::lean_std::data::hash_map::basic::HashMap<crate::lean_std::http::data::headers::name::Name, lean_obj::LArray<lean_obj::Nat>> as crate::lean_std::data::hash_map::basic::HashMapApi<crate::lean_std::http::data::headers::name::Name, lean_obj::LArray<lean_obj::Nat>>>::mk(<crate::lean_std::data::d_hash_map::basic::DHashMap<crate::lean_std::http::data::headers::name::Name, lean_obj::Obj> as crate::lean_std::data::d_hash_map::basic::DHashMapApi<crate::lean_std::http::data::headers::name::Name, lean_obj::Obj>>::mk(<crate::lean_std::data::d_hash_map::raw_def::Raw<crate::lean_std::http::data::headers::name::Name, lean_obj::Obj> as crate::lean_std::data::d_hash_map::raw_def::RawApi<crate::lean_std::http::data::headers::name::Name, lean_obj::Obj>>::mk(lean_obj::Nat::from_u64(0), lean_obj::LArray::from_vec(vec![<crate::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocList<crate::lean_std::http::data::headers::name::Name, lean_obj::Obj> as crate::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocListApi<crate::lean_std::http::data::headers::name::Name, lean_obj::Obj>>::nil(); 16]))))))))]
     #[lean(name = "Std.Http.Request.Head", rust = crate::lean_std::http::data::request::Head, structure)]

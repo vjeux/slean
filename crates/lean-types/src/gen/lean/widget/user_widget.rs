@@ -173,16 +173,10 @@ pub trait PanelWidgetInstanceApi: Sized {
     ) -> Self;
     /// `toWidgetInstance`
     fn to_widget_instance(&self) -> &crate::lean::widget::types::WidgetInstance;
-    /// `{ self with toWidgetInstance := v }`
-    fn with_to_widget_instance(self, v: crate::lean::widget::types::WidgetInstance) -> Self;
     /// `range?`
     fn range_q(&self) -> &crate::Option<crate::lean::data::lsp::basic_aux::Range>;
-    /// `{ self with range? := v }`
-    fn with_range_q(self, v: crate::Option<crate::lean::data::lsp::basic_aux::Range>) -> Self;
     /// `name?`
     fn name_q(&self) -> &crate::Option<lean_obj::LString>;
-    /// `{ self with name? := v }`
-    fn with_name_q(self, v: crate::Option<lean_obj::LString>) -> Self;
 }
 
 impl PanelWidgetInstanceApi for PanelWidgetInstance {
@@ -217,14 +211,6 @@ impl PanelWidgetInstanceApi for PanelWidgetInstance {
             });
         <crate::lean::widget::types::WidgetInstance as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_to_widget_instance(self, v: crate::lean::widget::types::WidgetInstance) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn range_q(&self) -> &crate::Option<crate::lean::data::lsp::basic_aux::Range> {
         let c = self
             .obj()
@@ -240,14 +226,6 @@ impl PanelWidgetInstanceApi for PanelWidgetInstance {
             c.field(1),
         )
     }
-    fn with_range_q(self, v: crate::Option<crate::lean::data::lsp::basic_aux::Range>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn name_q(&self) -> &crate::Option<lean_obj::LString> {
         let c = self
             .obj()
@@ -260,14 +238,6 @@ impl PanelWidgetInstanceApi for PanelWidgetInstance {
                 )
             });
         <crate::Option<lean_obj::LString> as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_name_q(self, v: crate::Option<lean_obj::LString>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -343,280 +313,6 @@ impl PanelWidgetsExtEntryApi for PanelWidgetsExtEntry {
         lean_obj::Lean::from_obj(
             lean_obj::Obj::new_ctor(1, [lean_obj::Value::into_obj(wi)], 0).finish(),
         )
-    }
-}
-
-/// The fields of [`_3433604829_hygCtx_hyg1`] (`Lean.Widget.RpcEncodablePacket._@.Lean.Widget.UserWidget.3433604829._hygCtx._hyg.1`), borrowed.
-pub struct _3433604829_hygCtx_hyg1View<'a> {
-    /// `id`
-    pub id: &'a crate::lean::data::json::basic::Json,
-    /// `javascriptHash`
-    pub javascript_hash: &'a crate::lean::data::json::basic::Json,
-    /// `props`
-    pub props: &'a crate::lean::data::json::basic::Json,
-    /// `range?`
-    pub range_q: &'a crate::Option<crate::lean::data::json::basic::Json>,
-    /// `name?`
-    pub name_q: &'a crate::Option<crate::lean::data::json::basic::Json>,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::_3433604829_hygCtx_hyg1 {
-    type View<'a> = _3433604829_hygCtx_hyg1View<'a>;
-    fn view(o: &lean_obj::Obj) -> _3433604829_hygCtx_hyg1View<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(5, 0))
-            .unwrap_or_else(|| {
-                panic!("_3433604829_hygCtx_hyg1: not a _3433604829_hygCtx_hyg1: {o:?}")
-            });
-        _3433604829_hygCtx_hyg1View {
-            id: <crate::lean::data::json::basic::Json as lean_obj::Value>::cast_ref(c.field(0)),
-            javascript_hash: <crate::lean::data::json::basic::Json as lean_obj::Value>::cast_ref(
-                c.field(1),
-            ),
-            props: <crate::lean::data::json::basic::Json as lean_obj::Value>::cast_ref(c.field(2)),
-            range_q:
-                <crate::Option<crate::lean::data::json::basic::Json> as lean_obj::Value>::cast_ref(
-                    c.field(3),
-                ),
-            name_q:
-                <crate::Option<crate::lean::data::json::basic::Json> as lean_obj::Value>::cast_ref(
-                    c.field(4),
-                ),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(5, 0))
-    }
-}
-
-/// `Lean.Widget.RpcEncodablePacket._@.Lean.Widget.UserWidget.3433604829._hygCtx._hyg.1`
-pub type _3433604829_hygCtx_hyg1 = lean_obj::Lean<kinds::_3433604829_hygCtx_hyg1>;
-
-/// Constructor, fields and updates of [`_3433604829_hygCtx_hyg1`].
-pub trait _3433604829_hygCtx_hyg1Api: Sized {
-    /// `Lean.Widget.RpcEncodablePacket.mk._@.Lean.Widget.UserWidget.3433604829._hygCtx._hyg.1`
-    fn mk(
-        id: crate::lean::data::json::basic::Json,
-        javascript_hash: crate::lean::data::json::basic::Json,
-        props: crate::lean::data::json::basic::Json,
-        range_q: crate::Option<crate::lean::data::json::basic::Json>,
-        name_q: crate::Option<crate::lean::data::json::basic::Json>,
-    ) -> Self;
-    /// `id`
-    fn id(&self) -> &crate::lean::data::json::basic::Json;
-    /// `{ self with id := v }`
-    fn with_id(self, v: crate::lean::data::json::basic::Json) -> Self;
-    /// `javascriptHash`
-    fn javascript_hash(&self) -> &crate::lean::data::json::basic::Json;
-    /// `{ self with javascriptHash := v }`
-    fn with_javascript_hash(self, v: crate::lean::data::json::basic::Json) -> Self;
-    /// `props`
-    fn props(&self) -> &crate::lean::data::json::basic::Json;
-    /// `{ self with props := v }`
-    fn with_props(self, v: crate::lean::data::json::basic::Json) -> Self;
-    /// `range?`
-    fn range_q(&self) -> &crate::Option<crate::lean::data::json::basic::Json>;
-    /// `{ self with range? := v }`
-    fn with_range_q(self, v: crate::Option<crate::lean::data::json::basic::Json>) -> Self;
-    /// `name?`
-    fn name_q(&self) -> &crate::Option<crate::lean::data::json::basic::Json>;
-    /// `{ self with name? := v }`
-    fn with_name_q(self, v: crate::Option<crate::lean::data::json::basic::Json>) -> Self;
-}
-
-impl _3433604829_hygCtx_hyg1Api for _3433604829_hygCtx_hyg1 {
-    fn mk(
-        id: crate::lean::data::json::basic::Json,
-        javascript_hash: crate::lean::data::json::basic::Json,
-        props: crate::lean::data::json::basic::Json,
-        range_q: crate::Option<crate::lean::data::json::basic::Json>,
-        name_q: crate::Option<crate::lean::data::json::basic::Json>,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(id),
-                    lean_obj::Value::into_obj(javascript_hash),
-                    lean_obj::Value::into_obj(props),
-                    lean_obj::Value::into_obj(range_q),
-                    lean_obj::Value::into_obj(name_q),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn id(&self) -> &crate::lean::data::json::basic::Json {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(5, 0))
-            .unwrap_or_else(|| {
-                panic!(
-                    "_3433604829_hygCtx_hyg1: not a _3433604829_hygCtx_hyg1: {:?}",
-                    self.obj()
-                )
-            });
-        <crate::lean::data::json::basic::Json as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_id(self, v: crate::lean::data::json::basic::Json) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn javascript_hash(&self) -> &crate::lean::data::json::basic::Json {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(5, 0))
-            .unwrap_or_else(|| {
-                panic!(
-                    "_3433604829_hygCtx_hyg1: not a _3433604829_hygCtx_hyg1: {:?}",
-                    self.obj()
-                )
-            });
-        <crate::lean::data::json::basic::Json as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_javascript_hash(self, v: crate::lean::data::json::basic::Json) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn props(&self) -> &crate::lean::data::json::basic::Json {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(5, 0))
-            .unwrap_or_else(|| {
-                panic!(
-                    "_3433604829_hygCtx_hyg1: not a _3433604829_hygCtx_hyg1: {:?}",
-                    self.obj()
-                )
-            });
-        <crate::lean::data::json::basic::Json as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_props(self, v: crate::lean::data::json::basic::Json) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn range_q(&self) -> &crate::Option<crate::lean::data::json::basic::Json> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(5, 0))
-            .unwrap_or_else(|| {
-                panic!(
-                    "_3433604829_hygCtx_hyg1: not a _3433604829_hygCtx_hyg1: {:?}",
-                    self.obj()
-                )
-            });
-        <crate::Option<crate::lean::data::json::basic::Json> as lean_obj::Value>::cast_ref(
-            c.field(3),
-        )
-    }
-    fn with_range_q(self, v: crate::Option<crate::lean::data::json::basic::Json>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn name_q(&self) -> &crate::Option<crate::lean::data::json::basic::Json> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(5, 0))
-            .unwrap_or_else(|| {
-                panic!(
-                    "_3433604829_hygCtx_hyg1: not a _3433604829_hygCtx_hyg1: {:?}",
-                    self.obj()
-                )
-            });
-        <crate::Option<crate::lean::data::json::basic::Json> as lean_obj::Value>::cast_ref(
-            c.field(4),
-        )
-    }
-    fn with_name_q(self, v: crate::Option<crate::lean::data::json::basic::Json>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-}
-
-/// `Lean.Widget.RpcEncodablePacket._@.Lean.Widget.UserWidget.577854155._hygCtx._hyg.1`, represented by its field `widgets`.
-impl lean_obj::Kind for kinds::_577854155_hygCtx_hyg1 {
-    type View<'a> = &'a crate::lean::data::json::basic::Json;
-    fn view(o: &lean_obj::Obj) -> &crate::lean::data::json::basic::Json {
-        <crate::lean::data::json::basic::Json as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type _577854155_hygCtx_hyg1 = lean_obj::Lean<kinds::_577854155_hygCtx_hyg1>;
-
-/// Constructor and field of [`_577854155_hygCtx_hyg1`].
-pub trait _577854155_hygCtx_hyg1Api: Sized {
-    /// `Lean.Widget.RpcEncodablePacket.mk._@.Lean.Widget.UserWidget.577854155._hygCtx._hyg.1`
-    fn mk(widgets: crate::lean::data::json::basic::Json) -> Self;
-    fn widgets(&self) -> &crate::lean::data::json::basic::Json;
-}
-
-impl _577854155_hygCtx_hyg1Api for _577854155_hygCtx_hyg1 {
-    fn mk(widgets: crate::lean::data::json::basic::Json) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(widgets))
-    }
-    fn widgets(&self) -> &crate::lean::data::json::basic::Json {
-        self.view()
-    }
-}
-
-/// `Lean.Widget.ToModule`, represented by its field `toModule`.
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::ToModule<T0> {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type ToModule<T0> = lean_obj::Lean<kinds::ToModule<T0>>;
-
-/// Constructor and field of [`ToModule`].
-pub trait ToModuleApi<T0>: Sized {
-    /// `Lean.Widget.ToModule.mk`
-    fn mk(to_module: lean_obj::Obj) -> Self;
-    fn to_module(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value> ToModuleApi<T0> for ToModule<T0> {
-    fn mk(to_module: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(to_module))
-    }
-    fn to_module(&self) -> &lean_obj::Obj {
-        self.view()
     }
 }
 
@@ -775,9 +471,6 @@ pub mod kinds {
     #[lean(mk = <crate::lean::widget::user_widget::PanelWidgetInstance as crate::lean::widget::user_widget::PanelWidgetInstanceApi>::mk(<crate::lean::widget::types::WidgetInstance as crate::lean::widget::types::WidgetInstanceApi>::mk(id, javascript_hash, props), range_q, name_q))]
     pub struct PanelWidgetInstance;
     pub struct PanelWidgetsExtEntry;
-    pub struct _3433604829_hygCtx_hyg1;
-    pub struct _577854155_hygCtx_hyg1;
-    pub struct ToModule<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     #[derive(lean_derive::ToJson, lean_derive::FromJson, lean_derive::Inhabited)]
     #[lean(default = <crate::lean::widget::user_widget::UserWidgetDefinition as crate::lean::widget::user_widget::UserWidgetDefinitionApi>::mk(lean_obj::LString::new(""), lean_obj::LString::new("")))]
     #[lean(name = "Lean.Widget.UserWidgetDefinition", rust = crate::lean::widget::user_widget::UserWidgetDefinition, structure)]

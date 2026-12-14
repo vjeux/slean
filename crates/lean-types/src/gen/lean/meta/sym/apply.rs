@@ -122,8 +122,6 @@ pub trait BackwardRuleApi: Sized {
     fn with_pattern(self, v: crate::lean::meta::sym::pattern::Pattern) -> Self;
     /// `resultPos`
     fn result_pos(&self) -> &crate::List<lean_obj::Nat>;
-    /// `{ self with resultPos := v }`
-    fn with_result_pos(self, v: crate::List<lean_obj::Nat>) -> Self;
 }
 
 impl BackwardRuleApi for BackwardRule {
@@ -184,14 +182,6 @@ impl BackwardRuleApi for BackwardRule {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("BackwardRule: not a BackwardRule: {:?}", self.obj()));
         <crate::List<lean_obj::Nat> as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_result_pos(self, v: crate::List<lean_obj::Nat>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

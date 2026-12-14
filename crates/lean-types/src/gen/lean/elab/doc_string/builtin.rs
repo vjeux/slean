@@ -892,56 +892,6 @@ impl DocHighlightApi for DocHighlight {
     }
 }
 
-/// The constructors of [`NoInfo`] (`_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.NoInfo`), fields borrowed.
-pub enum NoInfoView<'a> {
-    /// `_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.NoInfo.mk`
-    Mk,
-    #[doc(hidden)]
-    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
-}
-
-impl lean_obj::Kind for kinds::NoInfo {
-    type View<'a> = NoInfoView<'a>;
-    #[allow(unreachable_code)]
-    fn view(o: &lean_obj::Obj) -> NoInfoView<'_> {
-        if let Some(i) = o.unbox() {
-            return match i {
-                0 => NoInfoView::Mk,
-                _ => panic!("NoInfo: invalid boxed constructor {i}"),
-            };
-        }
-        let c = o
-            .ctor()
-            .unwrap_or_else(|| panic!("NoInfo: not a constructor: {o:?}"));
-        match c.tag() {
-            t => panic!("NoInfo: constructor {t} with {} fields", c.num_objs()),
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        match o.unbox() {
-            Some(i) => [0usize].contains(&i),
-            None => o.ctor().is_some_and(|c| match c.tag() {
-                _ => false,
-            }),
-        }
-    }
-}
-
-/// `_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.NoInfo`
-pub type NoInfo = lean_obj::Lean<kinds::NoInfo>;
-
-/// Constructors of [`NoInfo`].
-pub trait NoInfoApi: Sized {
-    /// `_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.NoInfo.mk`
-    fn mk_() -> Self;
-}
-
-impl NoInfoApi for NoInfo {
-    fn mk_() -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Obj::boxed(0))
-    }
-}
-
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     #[derive(lean_derive::Repr)]
@@ -988,7 +938,6 @@ pub mod kinds {
     pub struct Tactic;
     pub struct DocCode;
     pub struct DocHighlight;
-    pub struct NoInfo;
 }
 pub mod keywords;
 pub mod parsing;

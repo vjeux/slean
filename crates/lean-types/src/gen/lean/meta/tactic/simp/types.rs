@@ -940,11 +940,6 @@ pub trait SimprocEntryApi: Sized {
     /// `toSimprocOLeanEntry`
     fn to_simproc_o_lean_entry(&self)
     -> &crate::lean::meta::tactic::simp::types::SimprocOLeanEntry;
-    /// `{ self with toSimprocOLeanEntry := v }`
-    fn with_to_simproc_o_lean_entry(
-        self,
-        v: crate::lean::meta::tactic::simp::types::SimprocOLeanEntry,
-    ) -> Self;
     /// `proc`
     fn proc(&self) -> &crate::init::core::Sum<lean_obj::Obj, lean_obj::Obj>;
     /// `{ self with proc := v }`
@@ -979,17 +974,6 @@ impl SimprocEntryApi for SimprocEntry {
         <crate::lean::meta::tactic::simp::types::SimprocOLeanEntry as lean_obj::Value>::cast_ref(
             c.field(0),
         )
-    }
-    fn with_to_simproc_o_lean_entry(
-        self,
-        v: crate::lean::meta::tactic::simp::types::SimprocOLeanEntry,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn proc(&self) -> &crate::init::core::Sum<lean_obj::Obj, lean_obj::Obj> {
         let c = self

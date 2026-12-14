@@ -96,16 +96,6 @@ pub trait ParsedArgsApi: Sized {
             crate::init::prelude::Syntax,
         >,
     >;
-    /// `{ self with invariantAlts? := v }`
-    fn with_invariant_alts_q(
-        self,
-        v: crate::Option<
-            crate::lean_std::data::hash_map::basic::HashMap<
-                lean_obj::Nat,
-                crate::init::prelude::Syntax,
-            >,
-        >,
-    ) -> Self;
     /// `frameDB`
     fn frame_db(&self) -> &crate::lean::elab::tactic::vc_gen::context::FrameDB;
     /// `{ self with frameDB := v }`
@@ -209,22 +199,6 @@ impl ParsedArgsApi for ParsedArgs {
                 crate::init::prelude::Syntax,
             >,
         > as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_invariant_alts_q(
-        self,
-        v: crate::Option<
-            crate::lean_std::data::hash_map::basic::HashMap<
-                lean_obj::Nat,
-                crate::init::prelude::Syntax,
-            >,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn frame_db(&self) -> &crate::lean::elab::tactic::vc_gen::context::FrameDB {
         let c = self

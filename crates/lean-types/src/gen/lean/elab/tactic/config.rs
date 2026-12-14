@@ -53,16 +53,12 @@ pub trait ConfigItemViewApi: Sized {
     fn with_ref(self, v: crate::init::prelude::Syntax) -> Self;
     /// `option`
     fn option(&self) -> &crate::init::prelude::TSyntax;
-    /// `{ self with option := v }`
-    fn with_option(self, v: crate::init::prelude::TSyntax) -> Self;
     /// `value`
     fn value(&self) -> &crate::init::prelude::TSyntax;
     /// `{ self with value := v }`
     fn with_value(self, v: crate::init::prelude::TSyntax) -> Self;
     /// `bool`
     fn bool(&self) -> bool;
-    /// `{ self with bool := v }`
-    fn with_bool(self, v: bool) -> Self;
 }
 
 impl ConfigItemViewApi for ConfigItemView {
@@ -110,14 +106,6 @@ impl ConfigItemViewApi for ConfigItemView {
             .unwrap_or_else(|| panic!("ConfigItemView: not a ConfigItemView: {:?}", self.obj()));
         <crate::init::prelude::TSyntax as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_option(self, v: crate::init::prelude::TSyntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn value(&self) -> &crate::init::prelude::TSyntax {
         let c = self
             .obj()
@@ -141,14 +129,6 @@ impl ConfigItemViewApi for ConfigItemView {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 1))
             .unwrap_or_else(|| panic!("ConfigItemView: not a ConfigItemView: {:?}", self.obj()));
         c.u8(0) != 0
-    }
-    fn with_bool(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

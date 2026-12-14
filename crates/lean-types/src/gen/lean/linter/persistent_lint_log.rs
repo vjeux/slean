@@ -45,12 +45,8 @@ pub trait CodeQualityLogEntryApi: Sized {
     ) -> Self;
     /// `linter?`
     fn linter_q(&self) -> &crate::Option<crate::init::prelude::Name>;
-    /// `{ self with linter? := v }`
-    fn with_linter_q(self, v: crate::Option<crate::init::prelude::Name>) -> Self;
     /// `entry`
     fn entry(&self) -> &crate::lean::linter::code_quality::basic::Entry;
-    /// `{ self with entry := v }`
-    fn with_entry(self, v: crate::lean::linter::code_quality::basic::Entry) -> Self;
 }
 
 impl CodeQualityLogEntryApi for CodeQualityLogEntry {
@@ -83,14 +79,6 @@ impl CodeQualityLogEntryApi for CodeQualityLogEntry {
             });
         <crate::Option<crate::init::prelude::Name> as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_linter_q(self, v: crate::Option<crate::init::prelude::Name>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn entry(&self) -> &crate::lean::linter::code_quality::basic::Entry {
         let c = self
             .obj()
@@ -103,14 +91,6 @@ impl CodeQualityLogEntryApi for CodeQualityLogEntry {
                 )
             });
         <crate::lean::linter::code_quality::basic::Entry as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_entry(self, v: crate::lean::linter::code_quality::basic::Entry) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -165,16 +145,12 @@ pub trait LintEntryApi: Sized {
     ) -> Self;
     /// `linter`
     fn linter(&self) -> &crate::init::prelude::Name;
-    /// `{ self with linter := v }`
-    fn with_linter(self, v: crate::init::prelude::Name) -> Self;
     /// `message`
     fn message(&self) -> &crate::lean::message::SerialMessage;
     /// `{ self with message := v }`
     fn with_message(self, v: crate::lean::message::SerialMessage) -> Self;
     /// `position?`
     fn position_q(&self) -> &crate::Option<crate::lean::data::position::Position>;
-    /// `{ self with position? := v }`
-    fn with_position_q(self, v: crate::Option<crate::lean::data::position::Position>) -> Self;
     /// `file`
     fn file(&self) -> &lean_obj::LString;
     /// `{ self with file := v }`
@@ -210,14 +186,6 @@ impl LintEntryApi for LintEntry {
             .unwrap_or_else(|| panic!("LintEntry: not a LintEntry: {:?}", self.obj()));
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_linter(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn message(&self) -> &crate::lean::message::SerialMessage {
         let c = self
             .obj()
@@ -243,14 +211,6 @@ impl LintEntryApi for LintEntry {
         <crate::Option<crate::lean::data::position::Position> as lean_obj::Value>::cast_ref(
             c.field(2),
         )
-    }
-    fn with_position_q(self, v: crate::Option<crate::lean::data::position::Position>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn file(&self) -> &lean_obj::LString {
         let c = self

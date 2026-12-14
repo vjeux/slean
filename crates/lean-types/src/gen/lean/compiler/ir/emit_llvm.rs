@@ -59,8 +59,6 @@ pub trait ContextApi: Sized {
     fn with_env(self, v: crate::lean::environment::LeanEnvironment) -> Self;
     /// `modName`
     fn mod_name(&self) -> &crate::init::prelude::Name;
-    /// `{ self with modName := v }`
-    fn with_mod_name(self, v: crate::init::prelude::Name) -> Self;
     /// `jpMap`
     fn jp_map(
         &self,
@@ -68,27 +66,12 @@ pub trait ContextApi: Sized {
         crate::lean::compiler::ir::basic::JoinPointId,
         lean_obj::LArray<crate::lean::compiler::ir::basic::Param>,
     >;
-    /// `{ self with jpMap := v }`
-    fn with_jp_map(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::lean::compiler::ir::basic::JoinPointId,
-            lean_obj::LArray<crate::lean::compiler::ir::basic::Param>,
-        >,
-    ) -> Self;
     /// `mainFn`
     fn main_fn(&self) -> &crate::init::prelude::Name;
-    /// `{ self with mainFn := v }`
-    fn with_main_fn(self, v: crate::init::prelude::Name) -> Self;
     /// `mainParams`
     fn main_params(&self) -> &lean_obj::LArray<crate::lean::compiler::ir::basic::Param>;
-    /// `{ self with mainParams := v }`
-    fn with_main_params(self, v: lean_obj::LArray<crate::lean::compiler::ir::basic::Param>)
-    -> Self;
     /// `llvmmodule`
     fn llvmmodule(&self) -> usize;
-    /// `{ self with llvmmodule := v }`
-    fn with_llvmmodule(self, v: usize) -> Self;
 }
 
 impl ContextApi for Context {
@@ -143,14 +126,6 @@ impl ContextApi for Context {
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_mod_name(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn jp_map(
         &self,
     ) -> &crate::lean_std::data::hash_map::basic::HashMap<
@@ -167,20 +142,6 @@ impl ContextApi for Context {
             lean_obj::LArray<crate::lean::compiler::ir::basic::Param>,
         > as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_jp_map(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::lean::compiler::ir::basic::JoinPointId,
-            lean_obj::LArray<crate::lean::compiler::ir::basic::Param>,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn main_fn(&self) -> &crate::init::prelude::Name {
         let c = self
             .obj()
@@ -188,14 +149,6 @@ impl ContextApi for Context {
             .filter(|c| c.tag() == 0 && c.has_shape(5, 8))
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_main_fn(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn main_params(&self) -> &lean_obj::LArray<crate::lean::compiler::ir::basic::Param> {
         let c = self
@@ -207,17 +160,6 @@ impl ContextApi for Context {
             c.field(4),
         )
     }
-    fn with_main_params(
-        self,
-        v: lean_obj::LArray<crate::lean::compiler::ir::basic::Param>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn llvmmodule(&self) -> usize {
         let c = self
             .obj()
@@ -225,14 +167,6 @@ impl ContextApi for Context {
             .filter(|c| c.tag() == 0 && c.has_shape(5, 8))
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         c.usize(0)
-    }
-    fn with_llvmmodule(self, v: usize) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u64(0, v as u64);
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -359,14 +293,6 @@ pub trait StateApi: Sized {
         crate::lean::compiler::ir::basic::VarId,
         crate::Prod<crate::Boxed<usize>, crate::Boxed<usize>>,
     >;
-    /// `{ self with var2val := v }`
-    fn with_var2val(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::lean::compiler::ir::basic::VarId,
-            crate::Prod<crate::Boxed<usize>, crate::Boxed<usize>>,
-        >,
-    ) -> Self;
     /// `jp2bb`
     fn jp2bb(
         &self,
@@ -374,14 +300,6 @@ pub trait StateApi: Sized {
         crate::lean::compiler::ir::basic::JoinPointId,
         crate::Boxed<usize>,
     >;
-    /// `{ self with jp2bb := v }`
-    fn with_jp2bb(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::lean::compiler::ir::basic::JoinPointId,
-            crate::Boxed<usize>,
-        >,
-    ) -> Self;
 }
 
 impl StateApi for State {
@@ -423,20 +341,6 @@ impl StateApi for State {
             crate::Prod<crate::Boxed<usize>, crate::Boxed<usize>>,
         > as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_var2val(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::lean::compiler::ir::basic::VarId,
-            crate::Prod<crate::Boxed<usize>, crate::Boxed<usize>>,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn jp2bb(
         &self,
     ) -> &crate::lean_std::data::hash_map::basic::HashMap<
@@ -452,20 +356,6 @@ impl StateApi for State {
             crate::lean::compiler::ir::basic::JoinPointId,
             crate::Boxed<usize>,
         > as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_jp2bb(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::lean::compiler::ir::basic::JoinPointId,
-            crate::Boxed<usize>,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

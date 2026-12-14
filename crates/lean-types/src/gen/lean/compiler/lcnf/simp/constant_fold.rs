@@ -40,11 +40,6 @@ pub trait FolderEntryApi: Sized {
     fn to_folder_olean_entry(
         &self,
     ) -> &crate::lean::compiler::lcnf::simp::constant_fold::FolderOleanEntry;
-    /// `{ self with toFolderOleanEntry := v }`
-    fn with_to_folder_olean_entry(
-        self,
-        v: crate::lean::compiler::lcnf::simp::constant_fold::FolderOleanEntry,
-    ) -> Self;
     /// `folder`
     fn folder(&self) -> &lean_obj::Obj;
     /// `{ self with folder := v }`
@@ -77,17 +72,6 @@ impl FolderEntryApi for FolderEntry {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("FolderEntry: not a FolderEntry: {:?}", self.obj()));
         <crate::lean::compiler::lcnf::simp::constant_fold::FolderOleanEntry as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_to_folder_olean_entry(
-        self,
-        v: crate::lean::compiler::lcnf::simp::constant_fold::FolderOleanEntry,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn folder(&self) -> &lean_obj::Obj {
         let c = self
@@ -151,8 +135,6 @@ pub trait FolderOleanEntryApi: Sized {
     fn with_decl_name(self, v: crate::init::prelude::Name) -> Self;
     /// `folderDeclName`
     fn folder_decl_name(&self) -> &crate::init::prelude::Name;
-    /// `{ self with folderDeclName := v }`
-    fn with_folder_decl_name(self, v: crate::init::prelude::Name) -> Self;
 }
 
 impl FolderOleanEntryApi for FolderOleanEntry {
@@ -200,14 +182,6 @@ impl FolderOleanEntryApi for FolderOleanEntry {
             });
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_folder_decl_name(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
 }
 
 /// The fields of [`Literal`] (`Lean.Compiler.LCNF.Simp.ConstantFold.Literal`), borrowed.
@@ -247,12 +221,8 @@ pub trait LiteralApi<T0>: Sized {
     fn mk(get_lit: lean_obj::Obj, mk_lit: lean_obj::Obj) -> Self;
     /// `getLit`
     fn get_lit(&self) -> &lean_obj::Obj;
-    /// `{ self with getLit := v }`
-    fn with_get_lit(self, v: lean_obj::Obj) -> Self;
     /// `mkLit`
     fn mk_lit(&self) -> &lean_obj::Obj;
-    /// `{ self with mkLit := v }`
-    fn with_mk_lit(self, v: lean_obj::Obj) -> Self;
 }
 
 impl<T0: lean_obj::Value> LiteralApi<T0> for Literal<T0> {
@@ -277,14 +247,6 @@ impl<T0: lean_obj::Value> LiteralApi<T0> for Literal<T0> {
             .unwrap_or_else(|| panic!("Literal: not a Literal: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_get_lit(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn mk_lit(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -292,14 +254,6 @@ impl<T0: lean_obj::Value> LiteralApi<T0> for Literal<T0> {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("Literal: not a Literal: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_mk_lit(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

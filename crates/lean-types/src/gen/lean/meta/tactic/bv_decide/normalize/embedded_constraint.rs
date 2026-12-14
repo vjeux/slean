@@ -42,8 +42,6 @@ pub trait HypInfoApi: Sized {
     fn with_proof(self, v: crate::lean::expr::Expr) -> Self;
     /// `negated`
     fn negated(&self) -> bool;
-    /// `{ self with negated := v }`
-    fn with_negated(self, v: bool) -> Self;
 }
 
 impl HypInfoApi for HypInfo {
@@ -77,14 +75,6 @@ impl HypInfoApi for HypInfo {
             .filter(|c| c.tag() == 0 && c.has_shape(1, 1))
             .unwrap_or_else(|| panic!("HypInfo: not a HypInfo: {:?}", self.obj()));
         c.u8(0) != 0
-    }
-    fn with_negated(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

@@ -44,17 +44,10 @@ pub trait CtxApi: Sized {
     fn with_decls(self, v: lean_obj::LArray<crate::lean::compiler::lcnf::basic::Decl>) -> Self;
     /// `currDecl`
     fn curr_decl(&self) -> &crate::init::prelude::Name;
-    /// `{ self with currDecl := v }`
-    fn with_curr_decl(self, v: crate::init::prelude::Name) -> Self;
     /// `paramSet`
     fn param_set(
         &self,
     ) -> &crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::FVarId>;
-    /// `{ self with paramSet := v }`
-    fn with_param_set(
-        self,
-        v: crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::FVarId>,
-    ) -> Self;
 }
 
 impl CtxApi for Ctx {
@@ -102,14 +95,6 @@ impl CtxApi for Ctx {
             .unwrap_or_else(|| panic!("Ctx: not a Ctx: {:?}", self.obj()));
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_curr_decl(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn param_set(
         &self,
     ) -> &crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::FVarId> {
@@ -119,17 +104,6 @@ impl CtxApi for Ctx {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("Ctx: not a Ctx: {:?}", self.obj()));
         <crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::FVarId> as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_param_set(
-        self,
-        v: crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::FVarId>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -434,11 +408,6 @@ pub trait ParamMapApi: Sized {
     fn annotated_borrows(
         &self,
     ) -> &crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::FVarId>;
-    /// `{ self with annotatedBorrows := v }`
-    fn with_annotated_borrows(
-        self,
-        v: crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::FVarId>,
-    ) -> Self;
 }
 
 impl ParamMapApi for ParamMap {
@@ -502,17 +471,6 @@ impl ParamMapApi for ParamMap {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("ParamMap: not a ParamMap: {:?}", self.obj()));
         <crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::FVarId> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_annotated_borrows(
-        self,
-        v: crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::FVarId>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -598,134 +556,6 @@ impl KeyApi for Key {
     }
 }
 
-/// The fields of [`State`] (`_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.State`), borrowed.
-pub struct StateView<'a> {
-    /// `owned`
-    pub owned: &'a crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::FVarId>,
-    /// `modified`
-    pub modified: bool,
-    /// `paramMap`
-    pub param_map: &'a crate::lean::compiler::lcnf::infer_borrow::ParamMap,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::State {
-    type View<'a> = StateView<'a>;
-    fn view(o: &lean_obj::Obj) -> StateView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 1))
-            .unwrap_or_else(|| panic!("State: not a State: {o:?}"));
-        StateView { owned: <crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::FVarId> as lean_obj::Value>::cast_ref(c.field(0)), modified: c.u8(0) != 0, param_map: <crate::lean::compiler::lcnf::infer_borrow::ParamMap as lean_obj::Value>::cast_ref(c.field(1)), _p: core::marker::PhantomData }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 1))
-    }
-}
-
-/// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.State`
-pub type State = lean_obj::Lean<kinds::State>;
-
-/// Constructor, fields and updates of [`State`].
-pub trait StateApi: Sized {
-    /// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.State.mk`
-    fn mk(
-        owned: crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::FVarId>,
-        modified: bool,
-        param_map: crate::lean::compiler::lcnf::infer_borrow::ParamMap,
-    ) -> Self;
-    /// `owned`
-    fn owned(&self) -> &crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::FVarId>;
-    /// `{ self with owned := v }`
-    fn with_owned(
-        self,
-        v: crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::FVarId>,
-    ) -> Self;
-    /// `modified`
-    fn modified(&self) -> bool;
-    /// `{ self with modified := v }`
-    fn with_modified(self, v: bool) -> Self;
-    /// `paramMap`
-    fn param_map(&self) -> &crate::lean::compiler::lcnf::infer_borrow::ParamMap;
-    /// `{ self with paramMap := v }`
-    fn with_param_map(self, v: crate::lean::compiler::lcnf::infer_borrow::ParamMap) -> Self;
-}
-
-impl StateApi for State {
-    fn mk(
-        owned: crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::FVarId>,
-        modified: bool,
-        param_map: crate::lean::compiler::lcnf::infer_borrow::ParamMap,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(owned),
-                    lean_obj::Value::into_obj(param_map),
-                ],
-                1,
-            )
-            .u8(0, modified as u8)
-            .finish(),
-        )
-    }
-    fn owned(&self) -> &crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::FVarId> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 1))
-            .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
-        <crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::FVarId> as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_owned(
-        self,
-        v: crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::FVarId>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn modified(&self) -> bool {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 1))
-            .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
-        c.u8(0) != 0
-    }
-    fn with_modified(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn param_map(&self) -> &crate::lean::compiler::lcnf::infer_borrow::ParamMap {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 1))
-            .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
-        <crate::lean::compiler::lcnf::infer_borrow::ParamMap as lean_obj::Value>::cast_ref(
-            c.field(1),
-        )
-    }
-    fn with_param_map(self, v: crate::lean::compiler::lcnf::infer_borrow::ParamMap) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-}
-
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct Ctx;
@@ -736,5 +566,4 @@ pub mod kinds {
     #[lean(ctor = "decl", variant = Decl, mk = <crate::lean::compiler::lcnf::infer_borrow::Key as crate::lean::compiler::lcnf::infer_borrow::KeyApi>::decl(name), fields(name: crate::init::prelude::Name = "name"))]
     #[lean(ctor = "jp", variant = Jp, mk = <crate::lean::compiler::lcnf::infer_borrow::Key as crate::lean::compiler::lcnf::infer_borrow::KeyApi>::jp(name, jp_id), fields(name: crate::init::prelude::Name = "name", jp_id: crate::lean::expr::FVarId = "jpId"))]
     pub struct Key;
-    pub struct State;
 }

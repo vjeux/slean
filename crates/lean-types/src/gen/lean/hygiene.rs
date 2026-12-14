@@ -49,12 +49,8 @@ pub trait NameSanitizerStateApi: Sized {
     fn with_options(self, v: crate::lean::data::options::Options) -> Self;
     /// `nameStem2Idx`
     fn name_stem2_idx(&self) -> &lean_obj::Obj;
-    /// `{ self with nameStem2Idx := v }`
-    fn with_name_stem2_idx(self, v: lean_obj::Obj) -> Self;
     /// `userName2Sanitized`
     fn user_name2_sanitized(&self) -> &lean_obj::Obj;
-    /// `{ self with userName2Sanitized := v }`
-    fn with_user_name2_sanitized(self, v: lean_obj::Obj) -> Self;
 }
 
 impl NameSanitizerStateApi for NameSanitizerState {
@@ -110,14 +106,6 @@ impl NameSanitizerStateApi for NameSanitizerState {
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_name_stem2_idx(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn user_name2_sanitized(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -130,14 +118,6 @@ impl NameSanitizerStateApi for NameSanitizerState {
                 )
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_user_name2_sanitized(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

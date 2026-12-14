@@ -47,20 +47,10 @@ pub trait VersoDocResultApi: Sized {
     ) -> Self;
     /// `toVersoDocString`
     fn to_verso_doc_string(&self) -> &crate::lean::doc_string::extension::VersoDocString;
-    /// `{ self with toVersoDocString := v }`
-    fn with_to_verso_doc_string(
-        self,
-        v: crate::lean::doc_string::extension::VersoDocString,
-    ) -> Self;
     /// `deferredChecks`
     fn deferred_checks(
         &self,
     ) -> &lean_obj::LArray<crate::lean::doc_string::deferred_check::DeferredCheck>;
-    /// `{ self with deferredChecks := v }`
-    fn with_deferred_checks(
-        self,
-        v: lean_obj::LArray<crate::lean::doc_string::deferred_check::DeferredCheck>,
-    ) -> Self;
 }
 
 impl VersoDocResultApi for VersoDocResult {
@@ -90,17 +80,6 @@ impl VersoDocResultApi for VersoDocResult {
             c.field(0),
         )
     }
-    fn with_to_verso_doc_string(
-        self,
-        v: crate::lean::doc_string::extension::VersoDocString,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn deferred_checks(
         &self,
     ) -> &lean_obj::LArray<crate::lean::doc_string::deferred_check::DeferredCheck> {
@@ -110,17 +89,6 @@ impl VersoDocResultApi for VersoDocResult {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("VersoDocResult: not a VersoDocResult: {:?}", self.obj()));
         <lean_obj::LArray<crate::lean::doc_string::deferred_check::DeferredCheck> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_deferred_checks(
-        self,
-        v: lean_obj::LArray<crate::lean::doc_string::deferred_check::DeferredCheck>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -246,16 +214,10 @@ pub trait VersoDocstringViewApi: Sized {
     ) -> Self;
     /// `opener`
     fn opener(&self) -> &crate::init::prelude::Syntax;
-    /// `{ self with opener := v }`
-    fn with_opener(self, v: crate::init::prelude::Syntax) -> Self;
     /// `markup`
     fn markup(&self) -> &crate::lean::doc_string::add::VersoDocstringMarkup;
-    /// `{ self with markup := v }`
-    fn with_markup(self, v: crate::lean::doc_string::add::VersoDocstringMarkup) -> Self;
     /// `closer`
     fn closer(&self) -> &crate::init::prelude::Syntax;
-    /// `{ self with closer := v }`
-    fn with_closer(self, v: crate::init::prelude::Syntax) -> Self;
 }
 
 impl VersoDocstringViewApi for VersoDocstringView {
@@ -290,14 +252,6 @@ impl VersoDocstringViewApi for VersoDocstringView {
             });
         <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_opener(self, v: crate::init::prelude::Syntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn markup(&self) -> &crate::lean::doc_string::add::VersoDocstringMarkup {
         let c = self
             .obj()
@@ -313,14 +267,6 @@ impl VersoDocstringViewApi for VersoDocstringView {
             c.field(1),
         )
     }
-    fn with_markup(self, v: crate::lean::doc_string::add::VersoDocstringMarkup) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn closer(&self) -> &crate::init::prelude::Syntax {
         let c = self
             .obj()
@@ -333,14 +279,6 @@ impl VersoDocstringViewApi for VersoDocstringView {
                 )
             });
         <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_closer(self, v: crate::init::prelude::Syntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

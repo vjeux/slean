@@ -44,17 +44,10 @@ pub trait ContextApi: Sized {
     ) -> Self;
     /// `rootType`
     fn root_type(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with rootType := v }`
-    fn with_root_type(self, v: crate::lean::expr::Expr) -> Self;
     /// `field?`
     fn field_q(
         &self,
     ) -> &crate::Option<crate::Prod<crate::init::prelude::Name, crate::init::prelude::Name>>;
-    /// `{ self with field? := v }`
-    fn with_field_q(
-        self,
-        v: crate::Option<crate::Prod<crate::init::prelude::Name, crate::init::prelude::Name>>,
-    ) -> Self;
 }
 
 impl ContextApi for Context {
@@ -82,14 +75,6 @@ impl ContextApi for Context {
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_root_type(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn field_q(
         &self,
     ) -> &crate::Option<crate::Prod<crate::init::prelude::Name, crate::init::prelude::Name>> {
@@ -99,17 +84,6 @@ impl ContextApi for Context {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <crate::Option<crate::Prod<crate::init::prelude::Name, crate::init::prelude::Name>> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_field_q(
-        self,
-        v: crate::Option<crate::Prod<crate::init::prelude::Name, crate::init::prelude::Name>>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

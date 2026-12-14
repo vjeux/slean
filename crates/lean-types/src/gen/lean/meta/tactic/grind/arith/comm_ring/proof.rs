@@ -44,8 +44,6 @@ pub trait ContextApi: Sized {
     fn with_ctx(self, v: crate::lean::expr::Expr) -> Self;
     /// `sctx?`
     fn sctx_q(&self) -> &crate::Option<crate::lean::expr::Expr>;
-    /// `{ self with sctx? := v }`
-    fn with_sctx_q(self, v: crate::Option<crate::lean::expr::Expr>) -> Self;
 }
 
 impl ContextApi for Context {
@@ -85,14 +83,6 @@ impl ContextApi for Context {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <crate::Option<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_sctx_q(self, v: crate::Option<crate::lean::expr::Expr>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -520,12 +510,8 @@ pub trait NormResultApi: Sized {
     fn with_rhs(self, v: crate::init::grind::ring::comm_solver::Expr) -> Self;
     /// `lhs'`
     fn lhs_prime(&self) -> &crate::init::grind::ring::comm_solver::Expr;
-    /// `{ self with lhs' := v }`
-    fn with_lhs_prime(self, v: crate::init::grind::ring::comm_solver::Expr) -> Self;
     /// `rhs'`
     fn rhs_prime(&self) -> &crate::init::grind::ring::comm_solver::Expr;
-    /// `{ self with rhs' := v }`
-    fn with_rhs_prime(self, v: crate::init::grind::ring::comm_solver::Expr) -> Self;
     /// `vars`
     fn vars(&self) -> &lean_obj::LArray<crate::lean::expr::Expr>;
     /// `{ self with vars := v }`
@@ -595,14 +581,6 @@ impl NormResultApi for NormResult {
             .unwrap_or_else(|| panic!("NormResult: not a NormResult: {:?}", self.obj()));
         <crate::init::grind::ring::comm_solver::Expr as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_lhs_prime(self, v: crate::init::grind::ring::comm_solver::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn rhs_prime(&self) -> &crate::init::grind::ring::comm_solver::Expr {
         let c = self
             .obj()
@@ -610,14 +588,6 @@ impl NormResultApi for NormResult {
             .filter(|c| c.tag() == 0 && c.has_shape(5, 0))
             .unwrap_or_else(|| panic!("NormResult: not a NormResult: {:?}", self.obj()));
         <crate::init::grind::ring::comm_solver::Expr as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_rhs_prime(self, v: crate::init::grind::ring::comm_solver::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn vars(&self) -> &lean_obj::LArray<crate::lean::expr::Expr> {
         let c = self

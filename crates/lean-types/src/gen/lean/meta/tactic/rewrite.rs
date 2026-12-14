@@ -47,12 +47,8 @@ pub trait RewriteResultApi: Sized {
     ) -> Self;
     /// `eNew`
     fn e_new(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with eNew := v }`
-    fn with_e_new(self, v: crate::lean::expr::Expr) -> Self;
     /// `eqProof`
     fn eq_proof(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with eqProof := v }`
-    fn with_eq_proof(self, v: crate::lean::expr::Expr) -> Self;
     /// `mvarIds`
     fn mvar_ids(&self) -> &crate::List<crate::lean::expr::MVarId>;
     /// `{ self with mvarIds := v }`
@@ -86,14 +82,6 @@ impl RewriteResultApi for RewriteResult {
             .unwrap_or_else(|| panic!("RewriteResult: not a RewriteResult: {:?}", self.obj()));
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_e_new(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn eq_proof(&self) -> &crate::lean::expr::Expr {
         let c = self
             .obj()
@@ -101,14 +89,6 @@ impl RewriteResultApi for RewriteResult {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("RewriteResult: not a RewriteResult: {:?}", self.obj()));
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_eq_proof(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn mvar_ids(&self) -> &crate::List<crate::lean::expr::MVarId> {
         let c = self

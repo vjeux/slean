@@ -154,11 +154,6 @@ pub trait ContextApi: Sized {
     fn under_applied(
         &self,
     ) -> &crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::FVarId>;
-    /// `{ self with underApplied := v }`
-    fn with_under_applied(
-        self,
-        v: crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::FVarId>,
-    ) -> Self;
     /// `declName`
     fn decl_name(&self) -> &crate::init::prelude::Name;
     /// `{ self with declName := v }`
@@ -236,17 +231,6 @@ impl ContextApi for Context {
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::FVarId> as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_under_applied(
-        self,
-        v: crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::FVarId>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn decl_name(&self) -> &crate::init::prelude::Name {
         let c = self
             .obj()
@@ -322,18 +306,8 @@ pub trait StateApi: Sized {
     ) -> Self;
     /// `processedDecls`
     fn processed_decls(&self) -> &lean_obj::LArray<crate::lean::compiler::lcnf::basic::Decl>;
-    /// `{ self with processedDecls := v }`
-    fn with_processed_decls(
-        self,
-        v: lean_obj::LArray<crate::lean::compiler::lcnf::basic::Decl>,
-    ) -> Self;
     /// `workingDecls`
     fn working_decls(&self) -> &lean_obj::LArray<crate::lean::compiler::lcnf::basic::Decl>;
-    /// `{ self with workingDecls := v }`
-    fn with_working_decls(
-        self,
-        v: lean_obj::LArray<crate::lean::compiler::lcnf::basic::Decl>,
-    ) -> Self;
     /// `localSpecParamInfo`
     fn local_spec_param_info(
         &self,
@@ -341,14 +315,6 @@ pub trait StateApi: Sized {
         crate::init::prelude::Name,
         lean_obj::LArray<crate::lean::compiler::lcnf::spec_info::SpecParamInfo>,
     >;
-    /// `{ self with localSpecParamInfo := v }`
-    fn with_local_spec_param_info(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::init::prelude::Name,
-            lean_obj::LArray<crate::lean::compiler::lcnf::spec_info::SpecParamInfo>,
-        >,
-    ) -> Self;
     /// `parentMasks`
     fn parent_masks(
         &self,
@@ -356,18 +322,8 @@ pub trait StateApi: Sized {
         crate::init::prelude::Name,
         lean_obj::LArray<crate::Boxed<bool>>,
     >;
-    /// `{ self with parentMasks := v }`
-    fn with_parent_masks(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::init::prelude::Name,
-            lean_obj::LArray<crate::Boxed<bool>>,
-        >,
-    ) -> Self;
     /// `changed`
     fn changed(&self) -> bool;
-    /// `{ self with changed := v }`
-    fn with_changed(self, v: bool) -> Self;
 }
 
 impl StateApi for State {
@@ -409,17 +365,6 @@ impl StateApi for State {
             c.field(0),
         )
     }
-    fn with_processed_decls(
-        self,
-        v: lean_obj::LArray<crate::lean::compiler::lcnf::basic::Decl>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn working_decls(&self) -> &lean_obj::LArray<crate::lean::compiler::lcnf::basic::Decl> {
         let c = self
             .obj()
@@ -429,17 +374,6 @@ impl StateApi for State {
         <lean_obj::LArray<crate::lean::compiler::lcnf::basic::Decl> as lean_obj::Value>::cast_ref(
             c.field(1),
         )
-    }
-    fn with_working_decls(
-        self,
-        v: lean_obj::LArray<crate::lean::compiler::lcnf::basic::Decl>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn local_spec_param_info(
         &self,
@@ -457,20 +391,6 @@ impl StateApi for State {
             lean_obj::LArray<crate::lean::compiler::lcnf::spec_info::SpecParamInfo>,
         > as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_local_spec_param_info(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::init::prelude::Name,
-            lean_obj::LArray<crate::lean::compiler::lcnf::spec_info::SpecParamInfo>,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn parent_masks(
         &self,
     ) -> &crate::lean_std::data::hash_map::basic::HashMap<
@@ -487,20 +407,6 @@ impl StateApi for State {
             lean_obj::LArray<crate::Boxed<bool>>,
         > as lean_obj::Value>::cast_ref(c.field(3))
     }
-    fn with_parent_masks(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::init::prelude::Name,
-            lean_obj::LArray<crate::Boxed<bool>>,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn changed(&self) -> bool {
         let c = self
             .obj()
@@ -508,14 +414,6 @@ impl StateApi for State {
             .filter(|c| c.tag() == 0 && c.has_shape(4, 1))
             .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
         c.u8(0) != 0
-    }
-    fn with_changed(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

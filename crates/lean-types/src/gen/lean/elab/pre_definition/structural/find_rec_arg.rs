@@ -42,22 +42,10 @@ pub trait RecArgCandidateApi: Sized {
     /// `group`
     fn group(&self)
     -> &crate::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst;
-    /// `{ self with group := v }`
-    fn with_group(
-        self,
-        v: crate::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst,
-    ) -> Self;
     /// `comb`
     fn comb(
         &self,
     ) -> &lean_obj::LArray<crate::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo>;
-    /// `{ self with comb := v }`
-    fn with_comb(
-        self,
-        v: lean_obj::LArray<
-            crate::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo,
-        >,
-    ) -> Self;
 }
 
 impl RecArgCandidateApi for RecArgCandidate {
@@ -89,17 +77,6 @@ impl RecArgCandidateApi for RecArgCandidate {
             .unwrap_or_else(|| panic!("RecArgCandidate: not a RecArgCandidate: {:?}", self.obj()));
         <crate::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_group(
-        self,
-        v: crate::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn comb(
         &self,
     ) -> &lean_obj::LArray<crate::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo>
@@ -110,19 +87,6 @@ impl RecArgCandidateApi for RecArgCandidate {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("RecArgCandidate: not a RecArgCandidate: {:?}", self.obj()));
         <lean_obj::LArray<crate::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_comb(
-        self,
-        v: lean_obj::LArray<
-            crate::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -185,8 +149,6 @@ pub trait RecArgCandidatesApi: Sized {
     ) -> Self;
     /// `report`
     fn report(&self) -> &crate::lean::message::MessageData;
-    /// `{ self with report := v }`
-    fn with_report(self, v: crate::lean::message::MessageData) -> Self;
 }
 
 impl RecArgCandidatesApi for RecArgCandidates {
@@ -246,14 +208,6 @@ impl RecArgCandidatesApi for RecArgCandidates {
                 panic!("RecArgCandidates: not a RecArgCandidates: {:?}", self.obj())
             });
         <crate::lean::message::MessageData as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_report(self, v: crate::lean::message::MessageData) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

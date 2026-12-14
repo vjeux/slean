@@ -194,8 +194,6 @@ pub trait FailureCondHintsApi: Sized {
     ) -> Self;
     /// `points`
     fn points(&self) -> &lean_obj::LArray<crate::lean::expr::Expr>;
-    /// `{ self with points := v }`
-    fn with_points(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self;
     /// `default`
     fn default(
         &self,
@@ -233,14 +231,6 @@ impl FailureCondHintsApi for FailureCondHints {
                 panic!("FailureCondHints: not a FailureCondHints: {:?}", self.obj())
             });
         <lean_obj::LArray<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_points(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn default(
         &self,
@@ -327,28 +317,16 @@ pub trait InvariantUseApi: Sized {
     ) -> Self;
     /// `conditionIdx`
     fn condition_idx(&self) -> &lean_obj::Nat;
-    /// `{ self with conditionIdx := v }`
-    fn with_condition_idx(self, v: lean_obj::Nat) -> Self;
     /// `cursorPrefix`
     fn cursor_prefix(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with cursorPrefix := v }`
-    fn with_cursor_prefix(self, v: crate::lean::expr::Expr) -> Self;
     /// `cursorSuffix`
     fn cursor_suffix(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with cursorSuffix := v }`
-    fn with_cursor_suffix(self, v: crate::lean::expr::Expr) -> Self;
     /// `letMuts`
     fn let_muts(&self) -> &lean_obj::LArray<crate::lean::expr::Expr>;
-    /// `{ self with letMuts := v }`
-    fn with_let_muts(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self;
     /// `letMutsTuple`
     fn let_muts_tuple(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with letMutsTuple := v }`
-    fn with_let_muts_tuple(self, v: crate::lean::expr::Expr) -> Self;
     /// `stateArgs`
     fn state_args(&self) -> &lean_obj::LArray<crate::lean::expr::Expr>;
-    /// `{ self with stateArgs := v }`
-    fn with_state_args(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self;
 }
 
 impl InvariantUseApi for InvariantUse {
@@ -384,14 +362,6 @@ impl InvariantUseApi for InvariantUse {
             .unwrap_or_else(|| panic!("InvariantUse: not a InvariantUse: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_condition_idx(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn cursor_prefix(&self) -> &crate::lean::expr::Expr {
         let c = self
             .obj()
@@ -399,14 +369,6 @@ impl InvariantUseApi for InvariantUse {
             .filter(|c| c.tag() == 0 && c.has_shape(6, 0))
             .unwrap_or_else(|| panic!("InvariantUse: not a InvariantUse: {:?}", self.obj()));
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_cursor_prefix(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn cursor_suffix(&self) -> &crate::lean::expr::Expr {
         let c = self
@@ -416,14 +378,6 @@ impl InvariantUseApi for InvariantUse {
             .unwrap_or_else(|| panic!("InvariantUse: not a InvariantUse: {:?}", self.obj()));
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_cursor_suffix(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn let_muts(&self) -> &lean_obj::LArray<crate::lean::expr::Expr> {
         let c = self
             .obj()
@@ -431,14 +385,6 @@ impl InvariantUseApi for InvariantUse {
             .filter(|c| c.tag() == 0 && c.has_shape(6, 0))
             .unwrap_or_else(|| panic!("InvariantUse: not a InvariantUse: {:?}", self.obj()));
         <lean_obj::LArray<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_let_muts(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn let_muts_tuple(&self) -> &crate::lean::expr::Expr {
         let c = self
@@ -448,14 +394,6 @@ impl InvariantUseApi for InvariantUse {
             .unwrap_or_else(|| panic!("InvariantUse: not a InvariantUse: {:?}", self.obj()));
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(4))
     }
-    fn with_let_muts_tuple(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn state_args(&self) -> &lean_obj::LArray<crate::lean::expr::Expr> {
         let c = self
             .obj()
@@ -463,14 +401,6 @@ impl InvariantUseApi for InvariantUse {
             .filter(|c| c.tag() == 0 && c.has_shape(6, 0))
             .unwrap_or_else(|| panic!("InvariantUse: not a InvariantUse: {:?}", self.obj()));
         <lean_obj::LArray<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(5))
-    }
-    fn with_state_args(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(5, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -518,12 +448,8 @@ pub trait SuccessPointApi: Sized {
     ) -> Self;
     /// `lvl`
     fn lvl(&self) -> &crate::lean::level::Level;
-    /// `{ self with lvl := v }`
-    fn with_lvl(self, v: crate::lean::level::Level) -> Self;
     /// `cursorPred`
     fn cursor_pred(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with cursorPred := v }`
-    fn with_cursor_pred(self, v: crate::lean::expr::Expr) -> Self;
     /// `letMutsPred`
     fn let_muts_pred(&self) -> &crate::lean::expr::Expr;
     /// `{ self with letMutsPred := v }`
@@ -557,14 +483,6 @@ impl SuccessPointApi for SuccessPoint {
             .unwrap_or_else(|| panic!("SuccessPoint: not a SuccessPoint: {:?}", self.obj()));
         <crate::lean::level::Level as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_lvl(self, v: crate::lean::level::Level) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn cursor_pred(&self) -> &crate::lean::expr::Expr {
         let c = self
             .obj()
@@ -572,14 +490,6 @@ impl SuccessPointApi for SuccessPoint {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("SuccessPoint: not a SuccessPoint: {:?}", self.obj()));
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_cursor_pred(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn let_muts_pred(&self) -> &crate::lean::expr::Expr {
         let c = self

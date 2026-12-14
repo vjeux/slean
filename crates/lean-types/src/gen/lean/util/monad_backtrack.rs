@@ -38,12 +38,8 @@ pub trait MonadBacktrackApi<T1>: Sized {
     fn mk(save_state: T1, restore_state: lean_obj::Obj) -> Self;
     /// `saveState`
     fn save_state(&self) -> &T1;
-    /// `{ self with saveState := v }`
-    fn with_save_state(self, v: T1) -> Self;
     /// `restoreState`
     fn restore_state(&self) -> &lean_obj::Obj;
-    /// `{ self with restoreState := v }`
-    fn with_restore_state(self, v: lean_obj::Obj) -> Self;
 }
 
 impl<T1: lean_obj::Value> MonadBacktrackApi<T1> for MonadBacktrack<T1> {
@@ -68,14 +64,6 @@ impl<T1: lean_obj::Value> MonadBacktrackApi<T1> for MonadBacktrack<T1> {
             .unwrap_or_else(|| panic!("MonadBacktrack: not a MonadBacktrack: {:?}", self.obj()));
         <T1 as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_save_state(self, v: T1) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn restore_state(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -83,14 +71,6 @@ impl<T1: lean_obj::Value> MonadBacktrackApi<T1> for MonadBacktrack<T1> {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("MonadBacktrack: not a MonadBacktrack: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_restore_state(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

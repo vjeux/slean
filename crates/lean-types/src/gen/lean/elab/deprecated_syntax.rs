@@ -51,12 +51,8 @@ pub trait SyntaxDeprecationEntryApi: Sized {
     fn with_kind(self, v: crate::init::prelude::Name) -> Self;
     /// `text?`
     fn text_q(&self) -> &crate::Option<lean_obj::LString>;
-    /// `{ self with text? := v }`
-    fn with_text_q(self, v: crate::Option<lean_obj::LString>) -> Self;
     /// `since?`
     fn since_q(&self) -> &crate::Option<lean_obj::LString>;
-    /// `{ self with since? := v }`
-    fn with_since_q(self, v: crate::Option<lean_obj::LString>) -> Self;
 }
 
 impl SyntaxDeprecationEntryApi for SyntaxDeprecationEntry {
@@ -112,14 +108,6 @@ impl SyntaxDeprecationEntryApi for SyntaxDeprecationEntry {
             });
         <crate::Option<lean_obj::LString> as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_text_q(self, v: crate::Option<lean_obj::LString>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn since_q(&self) -> &crate::Option<lean_obj::LString> {
         let c = self
             .obj()
@@ -132,14 +120,6 @@ impl SyntaxDeprecationEntryApi for SyntaxDeprecationEntry {
                 )
             });
         <crate::Option<lean_obj::LString> as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_since_q(self, v: crate::Option<lean_obj::LString>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

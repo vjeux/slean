@@ -49,12 +49,8 @@ pub trait AltApi: Sized {
     ) -> Self;
     /// `var?`
     fn var_q(&self) -> &crate::Option<crate::init::prelude::TSyntax>;
-    /// `{ self with var? := v }`
-    fn with_var_q(self, v: crate::Option<crate::init::prelude::TSyntax>) -> Self;
     /// `funName`
     fn fun_name(&self) -> &crate::init::prelude::TSyntax;
-    /// `{ self with funName := v }`
-    fn with_fun_name(self, v: crate::init::prelude::TSyntax) -> Self;
     /// `pvars`
     fn pvars(&self) -> &crate::List<crate::Option<crate::init::prelude::TSyntax>>;
     /// `{ self with pvars := v }`
@@ -106,14 +102,6 @@ impl AltApi for Alt {
             .unwrap_or_else(|| panic!("Alt: not a Alt: {:?}", self.obj()));
         <crate::Option<crate::init::prelude::TSyntax> as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_var_q(self, v: crate::Option<crate::init::prelude::TSyntax>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn fun_name(&self) -> &crate::init::prelude::TSyntax {
         let c = self
             .obj()
@@ -121,14 +109,6 @@ impl AltApi for Alt {
             .filter(|c| c.tag() == 0 && c.has_shape(6, 0))
             .unwrap_or_else(|| panic!("Alt: not a Alt: {:?}", self.obj()));
         <crate::init::prelude::TSyntax as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_fun_name(self, v: crate::init::prelude::TSyntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn pvars(&self) -> &crate::List<crate::Option<crate::init::prelude::TSyntax>> {
         let c = self

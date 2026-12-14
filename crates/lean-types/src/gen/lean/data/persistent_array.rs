@@ -213,16 +213,12 @@ pub trait StatsApi: Sized {
     fn mk(num_nodes: lean_obj::Nat, depth: lean_obj::Nat, tail_size: lean_obj::Nat) -> Self;
     /// `numNodes`
     fn num_nodes(&self) -> &lean_obj::Nat;
-    /// `{ self with numNodes := v }`
-    fn with_num_nodes(self, v: lean_obj::Nat) -> Self;
     /// `depth`
     fn depth(&self) -> &lean_obj::Nat;
     /// `{ self with depth := v }`
     fn with_depth(self, v: lean_obj::Nat) -> Self;
     /// `tailSize`
     fn tail_size(&self) -> &lean_obj::Nat;
-    /// `{ self with tailSize := v }`
-    fn with_tail_size(self, v: lean_obj::Nat) -> Self;
 }
 
 impl StatsApi for Stats {
@@ -248,14 +244,6 @@ impl StatsApi for Stats {
             .unwrap_or_else(|| panic!("Stats: not a Stats: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_num_nodes(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn depth(&self) -> &lean_obj::Nat {
         let c = self
             .obj()
@@ -279,14 +267,6 @@ impl StatsApi for Stats {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("Stats: not a Stats: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_tail_size(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

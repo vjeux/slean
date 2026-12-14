@@ -95,8 +95,6 @@ pub trait ExtendContextApi: Sized {
     ) -> Self;
     /// `currentJp?`
     fn current_jp_q(&self) -> &crate::Option<crate::lean::expr::FVarId>;
-    /// `{ self with currentJp? := v }`
-    fn with_current_jp_q(self, v: crate::Option<crate::lean::expr::FVarId>) -> Self;
     /// `candidates`
     fn candidates(
         &self,
@@ -132,14 +130,6 @@ impl ExtendContextApi for ExtendContext {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("ExtendContext: not a ExtendContext: {:?}", self.obj()));
         <crate::Option<crate::lean::expr::FVarId> as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_current_jp_q(self, v: crate::Option<crate::lean::expr::FVarId>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn candidates(
         &self,

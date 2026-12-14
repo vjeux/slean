@@ -49,8 +49,6 @@ pub trait DeclTheoremNamesApi: Sized {
     fn with_thms(self, v: lean_obj::LArray<crate::init::prelude::Name>) -> Self;
     /// `unfold?`
     fn unfold_q(&self) -> &crate::Option<crate::init::prelude::Name>;
-    /// `{ self with unfold? := v }`
-    fn with_unfold_q(self, v: crate::Option<crate::init::prelude::Name>) -> Self;
 }
 
 impl DeclTheoremNamesApi for DeclTheoremNames {
@@ -97,14 +95,6 @@ impl DeclTheoremNamesApi for DeclTheoremNames {
                 panic!("DeclTheoremNames: not a DeclTheoremNames: {:?}", self.obj())
             });
         <crate::Option<crate::init::prelude::Name> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_unfold_q(self, v: crate::Option<crate::init::prelude::Name>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

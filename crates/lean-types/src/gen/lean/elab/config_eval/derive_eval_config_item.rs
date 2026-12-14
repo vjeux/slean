@@ -66,8 +66,6 @@ pub trait EvalConfigItemHandlerApi: Sized {
     ) -> Self;
     /// `body`
     fn body(&self) -> &crate::init::prelude::TSyntax;
-    /// `{ self with body := v }`
-    fn with_body(self, v: crate::init::prelude::TSyntax) -> Self;
     /// `projFn?`
     fn proj_fn_q(&self) -> &crate::Option<crate::init::prelude::Name>;
     /// `{ self with projFn? := v }`
@@ -183,14 +181,6 @@ impl EvalConfigItemHandlerApi for EvalConfigItemHandler {
                 )
             });
         <crate::init::prelude::TSyntax as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_body(self, v: crate::init::prelude::TSyntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn proj_fn_q(&self) -> &crate::Option<crate::init::prelude::Name> {
         let c = self
@@ -329,24 +319,12 @@ pub trait EvalConfigItemViewApi: Sized {
     fn omit_fields(
         &self,
     ) -> &lean_obj::LArray<crate::Prod<crate::init::prelude::TSyntax, crate::init::prelude::Name>>;
-    /// `{ self with omitFields := v }`
-    fn with_omit_fields(
-        self,
-        v: lean_obj::LArray<crate::Prod<crate::init::prelude::TSyntax, crate::init::prelude::Name>>,
-    ) -> Self;
     /// `handlers`
     fn handlers(
         &self,
     ) -> &lean_obj::LArray<
         crate::lean::elab::config_eval::derive_eval_config_item::EvalConfigItemHandler,
     >;
-    /// `{ self with handlers := v }`
-    fn with_handlers(
-        self,
-        v: lean_obj::LArray<
-            crate::lean::elab::config_eval::derive_eval_config_item::EvalConfigItemHandler,
-        >,
-    ) -> Self;
 }
 
 impl EvalConfigItemViewApi for EvalConfigItemView {
@@ -386,17 +364,6 @@ impl EvalConfigItemViewApi for EvalConfigItemView {
             });
         <lean_obj::LArray<crate::Prod<crate::init::prelude::TSyntax, crate::init::prelude::Name>> as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_omit_fields(
-        self,
-        v: lean_obj::LArray<crate::Prod<crate::init::prelude::TSyntax, crate::init::prelude::Name>>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn handlers(
         &self,
     ) -> &lean_obj::LArray<
@@ -415,19 +382,6 @@ impl EvalConfigItemViewApi for EvalConfigItemView {
         <lean_obj::LArray<
             crate::lean::elab::config_eval::derive_eval_config_item::EvalConfigItemHandler,
         > as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_handlers(
-        self,
-        v: lean_obj::LArray<
-            crate::lean::elab::config_eval::derive_eval_config_item::EvalConfigItemHandler,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -723,124 +677,6 @@ impl HandlerTrieApi for HandlerTrie {
     }
 }
 
-/// The fields of [`State`] (`_private.Lean.Elab.ConfigEval.DeriveEvalConfigItem.0.Lean.Elab.ConfigEval.State`), borrowed.
-pub struct StateView<'a> {
-    /// `toDerive`
-    pub to_derive: &'a lean_obj::Obj,
-    /// `toOmit`
-    pub to_omit: &'a lean_obj::LArray<
-        crate::Prod<crate::init::prelude::TSyntax, crate::init::prelude::Name>,
-    >,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::State {
-    type View<'a> = StateView<'a>;
-    fn view(o: &lean_obj::Obj) -> StateView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("State: not a State: {o:?}"));
-        StateView {
-            to_derive: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)),
-            to_omit: <lean_obj::LArray<
-                crate::Prod<crate::init::prelude::TSyntax, crate::init::prelude::Name>,
-            > as lean_obj::Value>::cast_ref(c.field(1)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 0))
-    }
-}
-
-/// `_private.Lean.Elab.ConfigEval.DeriveEvalConfigItem.0.Lean.Elab.ConfigEval.State`
-pub type State = lean_obj::Lean<kinds::State>;
-
-/// Constructor, fields and updates of [`State`].
-pub trait StateApi: Sized {
-    /// `_private.Lean.Elab.ConfigEval.DeriveEvalConfigItem.0.Lean.Elab.ConfigEval.State.mk`
-    fn mk(
-        to_derive: lean_obj::Obj,
-        to_omit: lean_obj::LArray<
-            crate::Prod<crate::init::prelude::TSyntax, crate::init::prelude::Name>,
-        >,
-    ) -> Self;
-    /// `toDerive`
-    fn to_derive(&self) -> &lean_obj::Obj;
-    /// `{ self with toDerive := v }`
-    fn with_to_derive(self, v: lean_obj::Obj) -> Self;
-    /// `toOmit`
-    fn to_omit(
-        &self,
-    ) -> &lean_obj::LArray<crate::Prod<crate::init::prelude::TSyntax, crate::init::prelude::Name>>;
-    /// `{ self with toOmit := v }`
-    fn with_to_omit(
-        self,
-        v: lean_obj::LArray<crate::Prod<crate::init::prelude::TSyntax, crate::init::prelude::Name>>,
-    ) -> Self;
-}
-
-impl StateApi for State {
-    fn mk(
-        to_derive: lean_obj::Obj,
-        to_omit: lean_obj::LArray<
-            crate::Prod<crate::init::prelude::TSyntax, crate::init::prelude::Name>,
-        >,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(to_derive),
-                    lean_obj::Value::into_obj(to_omit),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn to_derive(&self) -> &lean_obj::Obj {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_to_derive(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn to_omit(
-        &self,
-    ) -> &lean_obj::LArray<crate::Prod<crate::init::prelude::TSyntax, crate::init::prelude::Name>>
-    {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
-        <lean_obj::LArray<crate::Prod<crate::init::prelude::TSyntax, crate::init::prelude::Name>> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_to_omit(
-        self,
-        v: lean_obj::LArray<crate::Prod<crate::init::prelude::TSyntax, crate::init::prelude::Name>>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-}
-
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct EvalConfigItemHandler;
@@ -854,5 +690,4 @@ pub mod kinds {
     #[lean(field = "projFn?", get = proj_fn_q, ty = crate::Option<crate::init::prelude::Name>)]
     #[lean(field = "struct?", get = struct_q, ty = crate::Option<crate::init::prelude::Name>)]
     pub struct HandlerTrie;
-    pub struct State;
 }

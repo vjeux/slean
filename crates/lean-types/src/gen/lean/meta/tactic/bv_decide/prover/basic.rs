@@ -52,13 +52,6 @@ pub trait ReflectionResultApi: Sized {
     ) -> &crate::lean_std::data::hash_set::basic::HashSet<
         crate::lean::meta::tactic::bv_decide::normalize::basic::Hyp,
     >;
-    /// `{ self with unusedHypotheses := v }`
-    fn with_unused_hypotheses(
-        self,
-        v: crate::lean_std::data::hash_set::basic::HashSet<
-            crate::lean::meta::tactic::bv_decide::normalize::basic::Hyp,
-        >,
-    ) -> Self;
 }
 
 impl ReflectionResultApi for ReflectionResult {
@@ -116,19 +109,6 @@ impl ReflectionResultApi for ReflectionResult {
         <crate::lean_std::data::hash_set::basic::HashSet<
             crate::lean::meta::tactic::bv_decide::normalize::basic::Hyp,
         > as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_unused_hypotheses(
-        self,
-        v: crate::lean_std::data::hash_set::basic::HashSet<
-            crate::lean::meta::tactic::bv_decide::normalize::basic::Hyp,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

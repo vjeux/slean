@@ -65,11 +65,6 @@ pub trait GoToContextApi: Sized {
     ) -> Self;
     /// `originInfo?`
     fn origin_info_q(&self) -> &crate::Option<crate::lean::elab::info_tree::types::Info>;
-    /// `{ self with originInfo? := v }`
-    fn with_origin_info_q(
-        self,
-        v: crate::Option<crate::lean::elab::info_tree::types::Info>,
-    ) -> Self;
     /// `children`
     fn children(
         &self,
@@ -172,17 +167,6 @@ impl GoToContextApi for GoToContext {
         <crate::Option<crate::lean::elab::info_tree::types::Info> as lean_obj::Value>::cast_ref(
             c.field(2),
         )
-    }
-    fn with_origin_info_q(
-        self,
-        v: crate::Option<crate::lean::elab::info_tree::types::Info>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn children(
         &self,

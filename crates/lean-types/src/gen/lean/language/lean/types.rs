@@ -79,50 +79,24 @@ pub trait CommandElaboratingSnapshotApi: Sized {
     ) -> Self;
     /// `toSnapshot`
     fn to_snapshot(&self) -> &crate::lean::language::basic::Snapshot;
-    /// `{ self with toSnapshot := v }`
-    fn with_to_snapshot(self, v: crate::lean::language::basic::Snapshot) -> Self;
     /// `elabSnap`
     fn elab_snap(
         &self,
     ) -> &crate::lean::language::basic::SnapshotTask<crate::lean::language::basic::DynamicSnapshot>;
-    /// `{ self with elabSnap := v }`
-    fn with_elab_snap(
-        self,
-        v: crate::lean::language::basic::SnapshotTask<
-            crate::lean::language::basic::DynamicSnapshot,
-        >,
-    ) -> Self;
     /// `resultSnap`
     fn result_snap(
         &self,
     ) -> &crate::lean::language::basic::SnapshotTask<
         crate::lean::language::lean::types::CommandResultSnapshot,
     >;
-    /// `{ self with resultSnap := v }`
-    fn with_result_snap(
-        self,
-        v: crate::lean::language::basic::SnapshotTask<
-            crate::lean::language::lean::types::CommandResultSnapshot,
-        >,
-    ) -> Self;
     /// `infoTreeSnap`
     fn info_tree_snap(
         &self,
     ) -> &crate::lean::language::basic::SnapshotTask<crate::lean::language::basic::SnapshotLeaf>;
-    /// `{ self with infoTreeSnap := v }`
-    fn with_info_tree_snap(
-        self,
-        v: crate::lean::language::basic::SnapshotTask<crate::lean::language::basic::SnapshotLeaf>,
-    ) -> Self;
     /// `reportSnap`
     fn report_snap(
         &self,
     ) -> &crate::lean::language::basic::SnapshotTask<crate::lean::language::basic::SnapshotTree>;
-    /// `{ self with reportSnap := v }`
-    fn with_report_snap(
-        self,
-        v: crate::lean::language::basic::SnapshotTask<crate::lean::language::basic::SnapshotTree>,
-    ) -> Self;
 }
 
 impl CommandElaboratingSnapshotApi for CommandElaboratingSnapshot {
@@ -169,14 +143,6 @@ impl CommandElaboratingSnapshotApi for CommandElaboratingSnapshot {
             });
         <crate::lean::language::basic::Snapshot as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_to_snapshot(self, v: crate::lean::language::basic::Snapshot) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn elab_snap(
         &self,
     ) -> &crate::lean::language::basic::SnapshotTask<crate::lean::language::basic::DynamicSnapshot>
@@ -192,19 +158,6 @@ impl CommandElaboratingSnapshotApi for CommandElaboratingSnapshot {
                 )
             });
         <crate::lean::language::basic::SnapshotTask<crate::lean::language::basic::DynamicSnapshot> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_elab_snap(
-        self,
-        v: crate::lean::language::basic::SnapshotTask<
-            crate::lean::language::basic::DynamicSnapshot,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn result_snap(
         &self,
@@ -225,19 +178,6 @@ impl CommandElaboratingSnapshotApi for CommandElaboratingSnapshot {
             crate::lean::language::lean::types::CommandResultSnapshot,
         > as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_result_snap(
-        self,
-        v: crate::lean::language::basic::SnapshotTask<
-            crate::lean::language::lean::types::CommandResultSnapshot,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn info_tree_snap(
         &self,
     ) -> &crate::lean::language::basic::SnapshotTask<crate::lean::language::basic::SnapshotLeaf>
@@ -254,17 +194,6 @@ impl CommandElaboratingSnapshotApi for CommandElaboratingSnapshot {
             });
         <crate::lean::language::basic::SnapshotTask<crate::lean::language::basic::SnapshotLeaf> as lean_obj::Value>::cast_ref(c.field(3))
     }
-    fn with_info_tree_snap(
-        self,
-        v: crate::lean::language::basic::SnapshotTask<crate::lean::language::basic::SnapshotLeaf>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn report_snap(
         &self,
     ) -> &crate::lean::language::basic::SnapshotTask<crate::lean::language::basic::SnapshotTree>
@@ -280,17 +209,6 @@ impl CommandElaboratingSnapshotApi for CommandElaboratingSnapshot {
                 )
             });
         <crate::lean::language::basic::SnapshotTask<crate::lean::language::basic::SnapshotTree> as lean_obj::Value>::cast_ref(c.field(4))
-    }
-    fn with_report_snap(
-        self,
-        v: crate::lean::language::basic::SnapshotTask<crate::lean::language::basic::SnapshotTree>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -347,8 +265,6 @@ pub trait CommandParsedSnapshotApi: Sized {
     ) -> Self;
     /// `toSnapshot`
     fn to_snapshot(&self) -> &crate::lean::language::basic::Snapshot;
-    /// `{ self with toSnapshot := v }`
-    fn with_to_snapshot(self, v: crate::lean::language::basic::Snapshot) -> Self;
     /// `stx`
     fn stx(&self) -> &crate::init::prelude::Syntax;
     /// `{ self with stx := v }`
@@ -359,11 +275,6 @@ pub trait CommandParsedSnapshotApi: Sized {
     fn with_parser_state(self, v: crate::lean::parser::module::ModuleParserState) -> Self;
     /// `elabSnap`
     fn elab_snap(&self) -> &crate::lean::language::lean::types::CommandElaboratingSnapshot;
-    /// `{ self with elabSnap := v }`
-    fn with_elab_snap(
-        self,
-        v: crate::lean::language::lean::types::CommandElaboratingSnapshot,
-    ) -> Self;
     /// `nextCmdSnap?`
     fn next_cmd_snap_q(
         &self,
@@ -423,14 +334,6 @@ impl CommandParsedSnapshotApi for CommandParsedSnapshot {
             });
         <crate::lean::language::basic::Snapshot as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_to_snapshot(self, v: crate::lean::language::basic::Snapshot) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn stx(&self) -> &crate::init::prelude::Syntax {
         let c = self
             .obj()
@@ -485,17 +388,6 @@ impl CommandParsedSnapshotApi for CommandParsedSnapshot {
                 )
             });
         <crate::lean::language::lean::types::CommandElaboratingSnapshot as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_elab_snap(
-        self,
-        v: crate::lean::language::lean::types::CommandElaboratingSnapshot,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn next_cmd_snap_q(
         &self,
@@ -595,8 +487,6 @@ pub trait CommandResultSnapshotApi: Sized {
     ) -> Self;
     /// `toSnapshot`
     fn to_snapshot(&self) -> &crate::lean::language::basic::Snapshot;
-    /// `{ self with toSnapshot := v }`
-    fn with_to_snapshot(self, v: crate::lean::language::basic::Snapshot) -> Self;
     /// `cmdState`
     fn cmd_state(&self) -> &crate::lean::elab::command::State;
     /// `{ self with cmdState := v }`
@@ -655,14 +545,6 @@ impl CommandResultSnapshotApi for CommandResultSnapshot {
                 )
             });
         <crate::lean::language::basic::Snapshot as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_to_snapshot(self, v: crate::lean::language::basic::Snapshot) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn cmd_state(&self) -> &crate::lean::elab::command::State {
         let c = self
@@ -773,21 +655,12 @@ pub trait HeaderParsedSnapshotApi: Sized {
     ) -> Self;
     /// `toSnapshot`
     fn to_snapshot(&self) -> &crate::lean::language::basic::Snapshot;
-    /// `{ self with toSnapshot := v }`
-    fn with_to_snapshot(self, v: crate::lean::language::basic::Snapshot) -> Self;
     /// `metaSnap`
     fn meta_snap(
         &self,
     ) -> &crate::lean::language::basic::SnapshotTask<crate::lean::language::basic::SnapshotLeaf>;
-    /// `{ self with metaSnap := v }`
-    fn with_meta_snap(
-        self,
-        v: crate::lean::language::basic::SnapshotTask<crate::lean::language::basic::SnapshotLeaf>,
-    ) -> Self;
     /// `ictx`
     fn ictx(&self) -> &crate::lean::parser::types::InputContext;
-    /// `{ self with ictx := v }`
-    fn with_ictx(self, v: crate::lean::parser::types::InputContext) -> Self;
     /// `stx`
     fn stx(&self) -> &crate::init::prelude::Syntax;
     /// `{ self with stx := v }`
@@ -839,14 +712,6 @@ impl HeaderParsedSnapshotApi for HeaderParsedSnapshot {
             });
         <crate::lean::language::basic::Snapshot as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_to_snapshot(self, v: crate::lean::language::basic::Snapshot) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn meta_snap(
         &self,
     ) -> &crate::lean::language::basic::SnapshotTask<crate::lean::language::basic::SnapshotLeaf>
@@ -863,17 +728,6 @@ impl HeaderParsedSnapshotApi for HeaderParsedSnapshot {
             });
         <crate::lean::language::basic::SnapshotTask<crate::lean::language::basic::SnapshotLeaf> as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_meta_snap(
-        self,
-        v: crate::lean::language::basic::SnapshotTask<crate::lean::language::basic::SnapshotLeaf>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn ictx(&self) -> &crate::lean::parser::types::InputContext {
         let c = self
             .obj()
@@ -886,14 +740,6 @@ impl HeaderParsedSnapshotApi for HeaderParsedSnapshot {
                 )
             });
         <crate::lean::parser::types::InputContext as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_ictx(self, v: crate::lean::parser::types::InputContext) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn stx(&self) -> &crate::init::prelude::Syntax {
         let c = self
@@ -1126,17 +972,10 @@ pub trait HeaderProcessedSnapshotApi: Sized {
     ) -> Self;
     /// `toSnapshot`
     fn to_snapshot(&self) -> &crate::lean::language::basic::Snapshot;
-    /// `{ self with toSnapshot := v }`
-    fn with_to_snapshot(self, v: crate::lean::language::basic::Snapshot) -> Self;
     /// `metaSnap`
     fn meta_snap(
         &self,
     ) -> &crate::lean::language::basic::SnapshotTask<crate::lean::language::basic::SnapshotLeaf>;
-    /// `{ self with metaSnap := v }`
-    fn with_meta_snap(
-        self,
-        v: crate::lean::language::basic::SnapshotTask<crate::lean::language::basic::SnapshotLeaf>,
-    ) -> Self;
     /// `result?`
     fn result_q(&self) -> &crate::Option<crate::lean::language::lean::types::HeaderProcessedState>;
     /// `{ self with result? := v }`
@@ -1180,14 +1019,6 @@ impl HeaderProcessedSnapshotApi for HeaderProcessedSnapshot {
             });
         <crate::lean::language::basic::Snapshot as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_to_snapshot(self, v: crate::lean::language::basic::Snapshot) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn meta_snap(
         &self,
     ) -> &crate::lean::language::basic::SnapshotTask<crate::lean::language::basic::SnapshotLeaf>
@@ -1203,17 +1034,6 @@ impl HeaderProcessedSnapshotApi for HeaderProcessedSnapshot {
                 )
             });
         <crate::lean::language::basic::SnapshotTask<crate::lean::language::basic::SnapshotLeaf> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_meta_snap(
-        self,
-        v: crate::lean::language::basic::SnapshotTask<crate::lean::language::basic::SnapshotLeaf>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn result_q(&self) -> &crate::Option<crate::lean::language::lean::types::HeaderProcessedState> {
         let c = self

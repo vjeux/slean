@@ -1369,8 +1369,6 @@ pub trait TraceDataApi: Sized {
     ) -> Self;
     /// `cls`
     fn cls(&self) -> &crate::init::prelude::Name;
-    /// `{ self with cls := v }`
-    fn with_cls(self, v: crate::init::prelude::Name) -> Self;
     /// `result?`
     fn result_q(&self) -> &crate::Option<crate::Boxed<crate::lean::message::TraceResult>>;
     /// `{ self with result? := v }`
@@ -1380,20 +1378,14 @@ pub trait TraceDataApi: Sized {
     ) -> Self;
     /// `startTime`
     fn start_time(&self) -> f64;
-    /// `{ self with startTime := v }`
-    fn with_start_time(self, v: f64) -> Self;
     /// `stopTime`
     fn stop_time(&self) -> f64;
-    /// `{ self with stopTime := v }`
-    fn with_stop_time(self, v: f64) -> Self;
     /// `collapsed`
     fn collapsed(&self) -> bool;
     /// `{ self with collapsed := v }`
     fn with_collapsed(self, v: bool) -> Self;
     /// `tag`
     fn tag(&self) -> &lean_obj::LString;
-    /// `{ self with tag := v }`
-    fn with_tag(self, v: lean_obj::LString) -> Self;
 }
 
 impl TraceDataApi for TraceData {
@@ -1429,14 +1421,6 @@ impl TraceDataApi for TraceData {
             .unwrap_or_else(|| panic!("TraceData: not a TraceData: {:?}", self.obj()));
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_cls(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn result_q(&self) -> &crate::Option<crate::Boxed<crate::lean::message::TraceResult>> {
         let c = self
             .obj()
@@ -1464,14 +1448,6 @@ impl TraceDataApi for TraceData {
             .unwrap_or_else(|| panic!("TraceData: not a TraceData: {:?}", self.obj()));
         c.f64(0)
     }
-    fn with_start_time(self, v: f64) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_f64(0, v);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn stop_time(&self) -> f64 {
         let c = self
             .obj()
@@ -1479,14 +1455,6 @@ impl TraceDataApi for TraceData {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 17))
             .unwrap_or_else(|| panic!("TraceData: not a TraceData: {:?}", self.obj()));
         c.f64(8)
-    }
-    fn with_stop_time(self, v: f64) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_f64(8, v);
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn collapsed(&self) -> bool {
         let c = self
@@ -1511,14 +1479,6 @@ impl TraceDataApi for TraceData {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 17))
             .unwrap_or_else(|| panic!("TraceData: not a TraceData: {:?}", self.obj()));
         <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_tag(self, v: lean_obj::LString) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

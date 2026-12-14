@@ -201,12 +201,8 @@ pub trait ValueApi<T0>: Sized {
     fn mk(to_data_value: lean_obj::Obj, of_data_value_q: lean_obj::Obj) -> Self;
     /// `toDataValue`
     fn to_data_value(&self) -> &lean_obj::Obj;
-    /// `{ self with toDataValue := v }`
-    fn with_to_data_value(self, v: lean_obj::Obj) -> Self;
     /// `ofDataValue?`
     fn of_data_value_q(&self) -> &lean_obj::Obj;
-    /// `{ self with ofDataValue? := v }`
-    fn with_of_data_value_q(self, v: lean_obj::Obj) -> Self;
 }
 
 impl<T0: lean_obj::Value> ValueApi<T0> for Value<T0> {
@@ -231,14 +227,6 @@ impl<T0: lean_obj::Value> ValueApi<T0> for Value<T0> {
             .unwrap_or_else(|| panic!("Value: not a Value: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_to_data_value(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn of_data_value_q(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -246,14 +234,6 @@ impl<T0: lean_obj::Value> ValueApi<T0> for Value<T0> {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("Value: not a Value: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_of_data_value_q(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

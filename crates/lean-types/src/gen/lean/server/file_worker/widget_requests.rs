@@ -204,21 +204,12 @@ pub trait HighlightMatchesParamsApi: Sized {
     ) -> Self;
     /// `query`
     fn query(&self) -> &lean_obj::LString;
-    /// `{ self with query := v }`
-    fn with_query(self, v: lean_obj::LString) -> Self;
     /// `msg`
     fn msg(
         &self,
     ) -> &crate::lean::widget::tagged_text::TaggedText<
         crate::lean::widget::interactive_diagnostic::MsgEmbed,
     >;
-    /// `{ self with msg := v }`
-    fn with_msg(
-        self,
-        v: crate::lean::widget::tagged_text::TaggedText<
-            crate::lean::widget::interactive_diagnostic::MsgEmbed,
-        >,
-    ) -> Self;
 }
 
 impl HighlightMatchesParamsApi for HighlightMatchesParams {
@@ -253,14 +244,6 @@ impl HighlightMatchesParamsApi for HighlightMatchesParams {
             });
         <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_query(self, v: lean_obj::LString) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn msg(
         &self,
     ) -> &crate::lean::widget::tagged_text::TaggedText<
@@ -279,19 +262,6 @@ impl HighlightMatchesParamsApi for HighlightMatchesParams {
         <crate::lean::widget::tagged_text::TaggedText<
             crate::lean::widget::interactive_diagnostic::MsgEmbed,
         > as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_msg(
-        self,
-        v: crate::lean::widget::tagged_text::TaggedText<
-            crate::lean::widget::interactive_diagnostic::MsgEmbed,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -877,655 +847,6 @@ impl MsgToInteractiveApi for MsgToInteractive {
     }
 }
 
-/// The fields of [`_1564534894_hygCtx_hyg1`] (`Lean.Widget.RpcEncodablePacket._@.Lean.Server.FileWorker.WidgetRequests.1564534894._hygCtx._hyg.1`), borrowed.
-pub struct _1564534894_hygCtx_hyg1View<'a> {
-    /// `kind`
-    pub kind: &'a crate::lean::data::json::basic::Json,
-    /// `info`
-    pub info: &'a crate::lean::data::json::basic::Json,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::_1564534894_hygCtx_hyg1 {
-    type View<'a> = _1564534894_hygCtx_hyg1View<'a>;
-    fn view(o: &lean_obj::Obj) -> _1564534894_hygCtx_hyg1View<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| {
-                panic!("_1564534894_hygCtx_hyg1: not a _1564534894_hygCtx_hyg1: {o:?}")
-            });
-        _1564534894_hygCtx_hyg1View {
-            kind: <crate::lean::data::json::basic::Json as lean_obj::Value>::cast_ref(c.field(0)),
-            info: <crate::lean::data::json::basic::Json as lean_obj::Value>::cast_ref(c.field(1)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 0))
-    }
-}
-
-/// `Lean.Widget.RpcEncodablePacket._@.Lean.Server.FileWorker.WidgetRequests.1564534894._hygCtx._hyg.1`
-pub type _1564534894_hygCtx_hyg1 = lean_obj::Lean<kinds::_1564534894_hygCtx_hyg1>;
-
-/// Constructor, fields and updates of [`_1564534894_hygCtx_hyg1`].
-pub trait _1564534894_hygCtx_hyg1Api: Sized {
-    /// `Lean.Widget.RpcEncodablePacket.mk._@.Lean.Server.FileWorker.WidgetRequests.1564534894._hygCtx._hyg.1`
-    fn mk(
-        kind: crate::lean::data::json::basic::Json,
-        info: crate::lean::data::json::basic::Json,
-    ) -> Self;
-    /// `kind`
-    fn kind(&self) -> &crate::lean::data::json::basic::Json;
-    /// `{ self with kind := v }`
-    fn with_kind(self, v: crate::lean::data::json::basic::Json) -> Self;
-    /// `info`
-    fn info(&self) -> &crate::lean::data::json::basic::Json;
-    /// `{ self with info := v }`
-    fn with_info(self, v: crate::lean::data::json::basic::Json) -> Self;
-}
-
-impl _1564534894_hygCtx_hyg1Api for _1564534894_hygCtx_hyg1 {
-    fn mk(
-        kind: crate::lean::data::json::basic::Json,
-        info: crate::lean::data::json::basic::Json,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(kind),
-                    lean_obj::Value::into_obj(info),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn kind(&self) -> &crate::lean::data::json::basic::Json {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| {
-                panic!(
-                    "_1564534894_hygCtx_hyg1: not a _1564534894_hygCtx_hyg1: {:?}",
-                    self.obj()
-                )
-            });
-        <crate::lean::data::json::basic::Json as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_kind(self, v: crate::lean::data::json::basic::Json) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn info(&self) -> &crate::lean::data::json::basic::Json {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| {
-                panic!(
-                    "_1564534894_hygCtx_hyg1: not a _1564534894_hygCtx_hyg1: {:?}",
-                    self.obj()
-                )
-            });
-        <crate::lean::data::json::basic::Json as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_info(self, v: crate::lean::data::json::basic::Json) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-}
-
-/// The fields of [`_1923616455_hygCtx_hyg1`] (`Lean.Widget.RpcEncodablePacket._@.Lean.Server.FileWorker.WidgetRequests.1923616455._hygCtx._hyg.1`), borrowed.
-pub struct _1923616455_hygCtx_hyg1View<'a> {
-    /// `msg`
-    pub msg: &'a crate::lean::data::json::basic::Json,
-    /// `indent`
-    pub indent: &'a crate::lean::data::json::basic::Json,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::_1923616455_hygCtx_hyg1 {
-    type View<'a> = _1923616455_hygCtx_hyg1View<'a>;
-    fn view(o: &lean_obj::Obj) -> _1923616455_hygCtx_hyg1View<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| {
-                panic!("_1923616455_hygCtx_hyg1: not a _1923616455_hygCtx_hyg1: {o:?}")
-            });
-        _1923616455_hygCtx_hyg1View {
-            msg: <crate::lean::data::json::basic::Json as lean_obj::Value>::cast_ref(c.field(0)),
-            indent: <crate::lean::data::json::basic::Json as lean_obj::Value>::cast_ref(c.field(1)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 0))
-    }
-}
-
-/// `Lean.Widget.RpcEncodablePacket._@.Lean.Server.FileWorker.WidgetRequests.1923616455._hygCtx._hyg.1`
-pub type _1923616455_hygCtx_hyg1 = lean_obj::Lean<kinds::_1923616455_hygCtx_hyg1>;
-
-/// Constructor, fields and updates of [`_1923616455_hygCtx_hyg1`].
-pub trait _1923616455_hygCtx_hyg1Api: Sized {
-    /// `Lean.Widget.RpcEncodablePacket.mk._@.Lean.Server.FileWorker.WidgetRequests.1923616455._hygCtx._hyg.1`
-    fn mk(
-        msg: crate::lean::data::json::basic::Json,
-        indent: crate::lean::data::json::basic::Json,
-    ) -> Self;
-    /// `msg`
-    fn msg(&self) -> &crate::lean::data::json::basic::Json;
-    /// `{ self with msg := v }`
-    fn with_msg(self, v: crate::lean::data::json::basic::Json) -> Self;
-    /// `indent`
-    fn indent(&self) -> &crate::lean::data::json::basic::Json;
-    /// `{ self with indent := v }`
-    fn with_indent(self, v: crate::lean::data::json::basic::Json) -> Self;
-}
-
-impl _1923616455_hygCtx_hyg1Api for _1923616455_hygCtx_hyg1 {
-    fn mk(
-        msg: crate::lean::data::json::basic::Json,
-        indent: crate::lean::data::json::basic::Json,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(msg),
-                    lean_obj::Value::into_obj(indent),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn msg(&self) -> &crate::lean::data::json::basic::Json {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| {
-                panic!(
-                    "_1923616455_hygCtx_hyg1: not a _1923616455_hygCtx_hyg1: {:?}",
-                    self.obj()
-                )
-            });
-        <crate::lean::data::json::basic::Json as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_msg(self, v: crate::lean::data::json::basic::Json) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn indent(&self) -> &crate::lean::data::json::basic::Json {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| {
-                panic!(
-                    "_1923616455_hygCtx_hyg1: not a _1923616455_hygCtx_hyg1: {:?}",
-                    self.obj()
-                )
-            });
-        <crate::lean::data::json::basic::Json as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_indent(self, v: crate::lean::data::json::basic::Json) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-}
-
-/// The constructors of [`_2377472685_hygCtx_hyg1`] (`Lean.Widget.RpcEncodablePacket._@.Lean.Server.FileWorker.WidgetRequests.2377472685._hygCtx._hyg.1`), fields borrowed.
-pub enum _2377472685_hygCtx_hyg1View<'a> {
-    /// `Lean.Widget.RpcEncodablePacket.expr._@.Lean.Server.FileWorker.WidgetRequests.2377472685._hygCtx._hyg.1`
-    Expr {
-        a0: &'a crate::lean::data::json::basic::Json,
-    },
-    /// `Lean.Widget.RpcEncodablePacket.goal._@.Lean.Server.FileWorker.WidgetRequests.2377472685._hygCtx._hyg.1`
-    Goal {
-        a0: &'a crate::lean::data::json::basic::Json,
-    },
-    /// `Lean.Widget.RpcEncodablePacket.widget._@.Lean.Server.FileWorker.WidgetRequests.2377472685._hygCtx._hyg.1`
-    Widget {
-        wi: &'a crate::lean::data::json::basic::Json,
-        alt: &'a crate::lean::data::json::basic::Json,
-    },
-    /// `Lean.Widget.RpcEncodablePacket.trace._@.Lean.Server.FileWorker.WidgetRequests.2377472685._hygCtx._hyg.1`
-    Trace {
-        indent: &'a crate::lean::data::json::basic::Json,
-        cls: &'a crate::lean::data::json::basic::Json,
-        msg: &'a crate::lean::data::json::basic::Json,
-        collapsed: &'a crate::lean::data::json::basic::Json,
-        children: &'a crate::lean::data::json::basic::Json,
-    },
-    /// `Lean.Widget.RpcEncodablePacket.highlighted._@.Lean.Server.FileWorker.WidgetRequests.2377472685._hygCtx._hyg.1`
-    Highlighted,
-    #[doc(hidden)]
-    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
-}
-
-impl lean_obj::Kind for kinds::_2377472685_hygCtx_hyg1 {
-    type View<'a> = _2377472685_hygCtx_hyg1View<'a>;
-    #[allow(unreachable_code)]
-    fn view(o: &lean_obj::Obj) -> _2377472685_hygCtx_hyg1View<'_> {
-        if let Some(i) = o.unbox() {
-            return match i {
-                4 => _2377472685_hygCtx_hyg1View::Highlighted,
-                _ => panic!("_2377472685_hygCtx_hyg1: invalid boxed constructor {i}"),
-            };
-        }
-        let c = o
-            .ctor()
-            .unwrap_or_else(|| panic!("_2377472685_hygCtx_hyg1: not a constructor: {o:?}"));
-        match c.tag() {
-            0 if c.has_shape(1, 0) => _2377472685_hygCtx_hyg1View::Expr {
-                a0: <crate::lean::data::json::basic::Json as lean_obj::Value>::cast_ref(c.field(0)),
-            },
-            1 if c.has_shape(1, 0) => _2377472685_hygCtx_hyg1View::Goal {
-                a0: <crate::lean::data::json::basic::Json as lean_obj::Value>::cast_ref(c.field(0)),
-            },
-            2 if c.has_shape(2, 0) => _2377472685_hygCtx_hyg1View::Widget {
-                wi: <crate::lean::data::json::basic::Json as lean_obj::Value>::cast_ref(c.field(0)),
-                alt: <crate::lean::data::json::basic::Json as lean_obj::Value>::cast_ref(
-                    c.field(1),
-                ),
-            },
-            3 if c.has_shape(5, 0) => _2377472685_hygCtx_hyg1View::Trace {
-                indent: <crate::lean::data::json::basic::Json as lean_obj::Value>::cast_ref(
-                    c.field(0),
-                ),
-                cls: <crate::lean::data::json::basic::Json as lean_obj::Value>::cast_ref(
-                    c.field(1),
-                ),
-                msg: <crate::lean::data::json::basic::Json as lean_obj::Value>::cast_ref(
-                    c.field(2),
-                ),
-                collapsed: <crate::lean::data::json::basic::Json as lean_obj::Value>::cast_ref(
-                    c.field(3),
-                ),
-                children: <crate::lean::data::json::basic::Json as lean_obj::Value>::cast_ref(
-                    c.field(4),
-                ),
-            },
-            t => panic!(
-                "_2377472685_hygCtx_hyg1: constructor {t} with {} fields",
-                c.num_objs()
-            ),
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        match o.unbox() {
-            Some(i) => [4usize].contains(&i),
-            None => o.ctor().is_some_and(|c| match c.tag() {
-                0 => c.has_shape(1, 0),
-                1 => c.has_shape(1, 0),
-                2 => c.has_shape(2, 0),
-                3 => c.has_shape(5, 0),
-                _ => false,
-            }),
-        }
-    }
-}
-
-/// `Lean.Widget.RpcEncodablePacket._@.Lean.Server.FileWorker.WidgetRequests.2377472685._hygCtx._hyg.1`
-pub type _2377472685_hygCtx_hyg1 = lean_obj::Lean<kinds::_2377472685_hygCtx_hyg1>;
-
-/// Constructors of [`_2377472685_hygCtx_hyg1`].
-pub trait _2377472685_hygCtx_hyg1Api: Sized {
-    /// `Lean.Widget.RpcEncodablePacket.expr._@.Lean.Server.FileWorker.WidgetRequests.2377472685._hygCtx._hyg.1`
-    fn expr(a0: crate::lean::data::json::basic::Json) -> Self;
-    /// `Lean.Widget.RpcEncodablePacket.goal._@.Lean.Server.FileWorker.WidgetRequests.2377472685._hygCtx._hyg.1`
-    fn goal(a0: crate::lean::data::json::basic::Json) -> Self;
-    /// `Lean.Widget.RpcEncodablePacket.widget._@.Lean.Server.FileWorker.WidgetRequests.2377472685._hygCtx._hyg.1`
-    fn widget(
-        wi: crate::lean::data::json::basic::Json,
-        alt: crate::lean::data::json::basic::Json,
-    ) -> Self;
-    /// `Lean.Widget.RpcEncodablePacket.trace._@.Lean.Server.FileWorker.WidgetRequests.2377472685._hygCtx._hyg.1`
-    fn trace(
-        indent: crate::lean::data::json::basic::Json,
-        cls: crate::lean::data::json::basic::Json,
-        msg: crate::lean::data::json::basic::Json,
-        collapsed: crate::lean::data::json::basic::Json,
-        children: crate::lean::data::json::basic::Json,
-    ) -> Self;
-    /// `Lean.Widget.RpcEncodablePacket.highlighted._@.Lean.Server.FileWorker.WidgetRequests.2377472685._hygCtx._hyg.1`
-    fn highlighted() -> Self;
-}
-
-impl _2377472685_hygCtx_hyg1Api for _2377472685_hygCtx_hyg1 {
-    fn expr(a0: crate::lean::data::json::basic::Json) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(0, [lean_obj::Value::into_obj(a0)], 0).finish(),
-        )
-    }
-    fn goal(a0: crate::lean::data::json::basic::Json) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(1, [lean_obj::Value::into_obj(a0)], 0).finish(),
-        )
-    }
-    fn widget(
-        wi: crate::lean::data::json::basic::Json,
-        alt: crate::lean::data::json::basic::Json,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                2,
-                [
-                    lean_obj::Value::into_obj(wi),
-                    lean_obj::Value::into_obj(alt),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn trace(
-        indent: crate::lean::data::json::basic::Json,
-        cls: crate::lean::data::json::basic::Json,
-        msg: crate::lean::data::json::basic::Json,
-        collapsed: crate::lean::data::json::basic::Json,
-        children: crate::lean::data::json::basic::Json,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                3,
-                [
-                    lean_obj::Value::into_obj(indent),
-                    lean_obj::Value::into_obj(cls),
-                    lean_obj::Value::into_obj(msg),
-                    lean_obj::Value::into_obj(collapsed),
-                    lean_obj::Value::into_obj(children),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn highlighted() -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Obj::boxed(4))
-    }
-}
-
-/// The fields of [`_2734021171_hygCtx_hyg1`] (`Lean.Widget.RpcEncodablePacket._@.Lean.Server.FileWorker.WidgetRequests.2734021171._hygCtx._hyg.1`), borrowed.
-pub struct _2734021171_hygCtx_hyg1View<'a> {
-    /// `type`
-    pub r#type: &'a crate::lean::data::json::basic::Json,
-    /// `exprExplicit`
-    pub expr_explicit: &'a crate::lean::data::json::basic::Json,
-    /// `doc`
-    pub doc: &'a crate::lean::data::json::basic::Json,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::_2734021171_hygCtx_hyg1 {
-    type View<'a> = _2734021171_hygCtx_hyg1View<'a>;
-    fn view(o: &lean_obj::Obj) -> _2734021171_hygCtx_hyg1View<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| {
-                panic!("_2734021171_hygCtx_hyg1: not a _2734021171_hygCtx_hyg1: {o:?}")
-            });
-        _2734021171_hygCtx_hyg1View {
-            r#type: <crate::lean::data::json::basic::Json as lean_obj::Value>::cast_ref(c.field(0)),
-            expr_explicit: <crate::lean::data::json::basic::Json as lean_obj::Value>::cast_ref(
-                c.field(1),
-            ),
-            doc: <crate::lean::data::json::basic::Json as lean_obj::Value>::cast_ref(c.field(2)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(3, 0))
-    }
-}
-
-/// `Lean.Widget.RpcEncodablePacket._@.Lean.Server.FileWorker.WidgetRequests.2734021171._hygCtx._hyg.1`
-pub type _2734021171_hygCtx_hyg1 = lean_obj::Lean<kinds::_2734021171_hygCtx_hyg1>;
-
-/// Constructor, fields and updates of [`_2734021171_hygCtx_hyg1`].
-pub trait _2734021171_hygCtx_hyg1Api: Sized {
-    /// `Lean.Widget.RpcEncodablePacket.mk._@.Lean.Server.FileWorker.WidgetRequests.2734021171._hygCtx._hyg.1`
-    fn mk(
-        r#type: crate::lean::data::json::basic::Json,
-        expr_explicit: crate::lean::data::json::basic::Json,
-        doc: crate::lean::data::json::basic::Json,
-    ) -> Self;
-    /// `type`
-    fn r#type(&self) -> &crate::lean::data::json::basic::Json;
-    /// `{ self with type := v }`
-    fn with_type(self, v: crate::lean::data::json::basic::Json) -> Self;
-    /// `exprExplicit`
-    fn expr_explicit(&self) -> &crate::lean::data::json::basic::Json;
-    /// `{ self with exprExplicit := v }`
-    fn with_expr_explicit(self, v: crate::lean::data::json::basic::Json) -> Self;
-    /// `doc`
-    fn doc(&self) -> &crate::lean::data::json::basic::Json;
-    /// `{ self with doc := v }`
-    fn with_doc(self, v: crate::lean::data::json::basic::Json) -> Self;
-}
-
-impl _2734021171_hygCtx_hyg1Api for _2734021171_hygCtx_hyg1 {
-    fn mk(
-        r#type: crate::lean::data::json::basic::Json,
-        expr_explicit: crate::lean::data::json::basic::Json,
-        doc: crate::lean::data::json::basic::Json,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(r#type),
-                    lean_obj::Value::into_obj(expr_explicit),
-                    lean_obj::Value::into_obj(doc),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn r#type(&self) -> &crate::lean::data::json::basic::Json {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| {
-                panic!(
-                    "_2734021171_hygCtx_hyg1: not a _2734021171_hygCtx_hyg1: {:?}",
-                    self.obj()
-                )
-            });
-        <crate::lean::data::json::basic::Json as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_type(self, v: crate::lean::data::json::basic::Json) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn expr_explicit(&self) -> &crate::lean::data::json::basic::Json {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| {
-                panic!(
-                    "_2734021171_hygCtx_hyg1: not a _2734021171_hygCtx_hyg1: {:?}",
-                    self.obj()
-                )
-            });
-        <crate::lean::data::json::basic::Json as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_expr_explicit(self, v: crate::lean::data::json::basic::Json) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn doc(&self) -> &crate::lean::data::json::basic::Json {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| {
-                panic!(
-                    "_2734021171_hygCtx_hyg1: not a _2734021171_hygCtx_hyg1: {:?}",
-                    self.obj()
-                )
-            });
-        <crate::lean::data::json::basic::Json as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_doc(self, v: crate::lean::data::json::basic::Json) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-}
-
-/// The fields of [`_4177755762_hygCtx_hyg1`] (`Lean.Widget.RpcEncodablePacket._@.Lean.Server.FileWorker.WidgetRequests.4177755762._hygCtx._hyg.1`), borrowed.
-pub struct _4177755762_hygCtx_hyg1View<'a> {
-    /// `query`
-    pub query: &'a crate::lean::data::json::basic::Json,
-    /// `msg`
-    pub msg: &'a crate::lean::data::json::basic::Json,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::_4177755762_hygCtx_hyg1 {
-    type View<'a> = _4177755762_hygCtx_hyg1View<'a>;
-    fn view(o: &lean_obj::Obj) -> _4177755762_hygCtx_hyg1View<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| {
-                panic!("_4177755762_hygCtx_hyg1: not a _4177755762_hygCtx_hyg1: {o:?}")
-            });
-        _4177755762_hygCtx_hyg1View {
-            query: <crate::lean::data::json::basic::Json as lean_obj::Value>::cast_ref(c.field(0)),
-            msg: <crate::lean::data::json::basic::Json as lean_obj::Value>::cast_ref(c.field(1)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 0))
-    }
-}
-
-/// `Lean.Widget.RpcEncodablePacket._@.Lean.Server.FileWorker.WidgetRequests.4177755762._hygCtx._hyg.1`
-pub type _4177755762_hygCtx_hyg1 = lean_obj::Lean<kinds::_4177755762_hygCtx_hyg1>;
-
-/// Constructor, fields and updates of [`_4177755762_hygCtx_hyg1`].
-pub trait _4177755762_hygCtx_hyg1Api: Sized {
-    /// `Lean.Widget.RpcEncodablePacket.mk._@.Lean.Server.FileWorker.WidgetRequests.4177755762._hygCtx._hyg.1`
-    fn mk(
-        query: crate::lean::data::json::basic::Json,
-        msg: crate::lean::data::json::basic::Json,
-    ) -> Self;
-    /// `query`
-    fn query(&self) -> &crate::lean::data::json::basic::Json;
-    /// `{ self with query := v }`
-    fn with_query(self, v: crate::lean::data::json::basic::Json) -> Self;
-    /// `msg`
-    fn msg(&self) -> &crate::lean::data::json::basic::Json;
-    /// `{ self with msg := v }`
-    fn with_msg(self, v: crate::lean::data::json::basic::Json) -> Self;
-}
-
-impl _4177755762_hygCtx_hyg1Api for _4177755762_hygCtx_hyg1 {
-    fn mk(
-        query: crate::lean::data::json::basic::Json,
-        msg: crate::lean::data::json::basic::Json,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(query),
-                    lean_obj::Value::into_obj(msg),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn query(&self) -> &crate::lean::data::json::basic::Json {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| {
-                panic!(
-                    "_4177755762_hygCtx_hyg1: not a _4177755762_hygCtx_hyg1: {:?}",
-                    self.obj()
-                )
-            });
-        <crate::lean::data::json::basic::Json as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_query(self, v: crate::lean::data::json::basic::Json) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn msg(&self) -> &crate::lean::data::json::basic::Json {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| {
-                panic!(
-                    "_4177755762_hygCtx_hyg1: not a _4177755762_hygCtx_hyg1: {:?}",
-                    self.obj()
-                )
-            });
-        <crate::lean::data::json::basic::Json as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_msg(self, v: crate::lean::data::json::basic::Json) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-}
-
 /// The fields of [`Highlighted`] (`_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.Highlighted`), borrowed.
 pub struct HighlightedView<'a> {
     /// `msg`
@@ -1580,21 +901,10 @@ pub trait HighlightedApi: Sized {
     ) -> &crate::lean::widget::tagged_text::TaggedText<
         crate::lean::server::file_worker::widget_requests::HighlightedMsgEmbed,
     >;
-    /// `{ self with msg := v }`
-    fn with_msg(
-        self,
-        v: crate::lean::widget::tagged_text::TaggedText<
-            crate::lean::server::file_worker::widget_requests::HighlightedMsgEmbed,
-        >,
-    ) -> Self;
     /// `isHighlighted`
     fn is_highlighted(&self) -> bool;
-    /// `{ self with isHighlighted := v }`
-    fn with_is_highlighted(self, v: bool) -> Self;
     /// `isTrace`
     fn is_trace(&self) -> bool;
-    /// `{ self with isTrace := v }`
-    fn with_is_trace(self, v: bool) -> Self;
 }
 
 impl HighlightedApi for Highlighted {
@@ -1626,19 +936,6 @@ impl HighlightedApi for Highlighted {
             crate::lean::server::file_worker::widget_requests::HighlightedMsgEmbed,
         > as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_msg(
-        self,
-        v: crate::lean::widget::tagged_text::TaggedText<
-            crate::lean::server::file_worker::widget_requests::HighlightedMsgEmbed,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn is_highlighted(&self) -> bool {
         let c = self
             .obj()
@@ -1647,14 +944,6 @@ impl HighlightedApi for Highlighted {
             .unwrap_or_else(|| panic!("Highlighted: not a Highlighted: {:?}", self.obj()));
         c.u8(0) != 0
     }
-    fn with_is_highlighted(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn is_trace(&self) -> bool {
         let c = self
             .obj()
@@ -1662,14 +951,6 @@ impl HighlightedApi for Highlighted {
             .filter(|c| c.tag() == 0 && c.has_shape(1, 2))
             .unwrap_or_else(|| panic!("Highlighted: not a Highlighted: {:?}", self.obj()));
         c.u8(1) != 0
-    }
-    fn with_is_trace(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(1, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -1725,8 +1006,6 @@ pub trait TaggedTextHighlightStateApi: Sized {
     ) -> Self;
     /// `query`
     fn query(&self) -> &lean_obj::LString;
-    /// `{ self with query := v }`
-    fn with_query(self, v: lean_obj::LString) -> Self;
     /// `ms`
     fn ms(&self) -> &lean_obj::LArray<crate::init::prelude::PosRaw>;
     /// `{ self with ms := v }`
@@ -1774,14 +1053,6 @@ impl TaggedTextHighlightStateApi for TaggedTextHighlightState {
                 )
             });
         <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_query(self, v: lean_obj::LString) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn ms(&self) -> &lean_obj::LArray<crate::init::prelude::PosRaw> {
         let c = self
@@ -1893,11 +1164,6 @@ pub mod kinds {
     #[lean(field = "indent", get = indent, ty = lean_obj::Nat)]
     #[lean(mk = <crate::lean::server::file_worker::widget_requests::MsgToInteractive as crate::lean::server::file_worker::widget_requests::MsgToInteractiveApi>::mk(msg, indent))]
     pub struct MsgToInteractive;
-    pub struct _1564534894_hygCtx_hyg1;
-    pub struct _1923616455_hygCtx_hyg1;
-    pub struct _2377472685_hygCtx_hyg1;
-    pub struct _2734021171_hygCtx_hyg1;
-    pub struct _4177755762_hygCtx_hyg1;
     pub struct Highlighted;
     pub struct TaggedTextHighlightState;
 }

@@ -51,8 +51,6 @@ pub trait SnapshotApi: Sized {
     fn with_stx(self, v: crate::init::prelude::Syntax) -> Self;
     /// `mpState`
     fn mp_state(&self) -> &crate::lean::parser::module::ModuleParserState;
-    /// `{ self with mpState := v }`
-    fn with_mp_state(self, v: crate::lean::parser::module::ModuleParserState) -> Self;
     /// `cmdState`
     fn cmd_state(&self) -> &crate::lean::elab::command::State;
     /// `{ self with cmdState := v }`
@@ -101,14 +99,6 @@ impl SnapshotApi for Snapshot {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("Snapshot: not a Snapshot: {:?}", self.obj()));
         <crate::lean::parser::module::ModuleParserState as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_mp_state(self, v: crate::lean::parser::module::ModuleParserState) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn cmd_state(&self) -> &crate::lean::elab::command::State {
         let c = self

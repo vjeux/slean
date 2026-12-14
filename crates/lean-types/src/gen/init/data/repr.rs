@@ -30,59 +30,6 @@ impl<T0: lean_obj::Value> ReprApi<T0> for Repr<T0> {
     }
 }
 
-/// The constructors of [`ReprAtom`] (`ReprAtom`), fields borrowed.
-pub enum ReprAtomView<'a, T0> {
-    /// `ReprAtom.mk`
-    Mk,
-    #[doc(hidden)]
-    _Phantom(
-        core::convert::Infallible,
-        core::marker::PhantomData<&'a (T0,)>,
-    ),
-}
-
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::ReprAtom<T0> {
-    type View<'a> = ReprAtomView<'a, T0>;
-    #[allow(unreachable_code)]
-    fn view(o: &lean_obj::Obj) -> ReprAtomView<'_, T0> {
-        if let Some(i) = o.unbox() {
-            return match i {
-                0 => ReprAtomView::Mk,
-                _ => panic!("ReprAtom: invalid boxed constructor {i}"),
-            };
-        }
-        let c = o
-            .ctor()
-            .unwrap_or_else(|| panic!("ReprAtom: not a constructor: {o:?}"));
-        match c.tag() {
-            t => panic!("ReprAtom: constructor {t} with {} fields", c.num_objs()),
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        match o.unbox() {
-            Some(i) => [0usize].contains(&i),
-            None => o.ctor().is_some_and(|c| match c.tag() {
-                _ => false,
-            }),
-        }
-    }
-}
-
-/// `ReprAtom`
-pub type ReprAtom<T0> = lean_obj::Lean<kinds::ReprAtom<T0>>;
-
-/// Constructors of [`ReprAtom`].
-pub trait ReprAtomApi<T0>: Sized {
-    /// `ReprAtom.mk`
-    fn mk_() -> Self;
-}
-
-impl<T0: lean_obj::Value> ReprAtomApi<T0> for ReprAtom<T0> {
-    fn mk_() -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Obj::boxed(0))
-    }
-}
-
 /// `ReprTuple`, represented by its field `reprTuple`.
 impl<T0: lean_obj::Value> lean_obj::Kind for kinds::ReprTuple<T0> {
     type View<'a> = &'a lean_obj::Obj;
@@ -115,6 +62,5 @@ impl<T0: lean_obj::Value> ReprTupleApi<T0> for ReprTuple<T0> {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct Repr<T0>(core::marker::PhantomData<fn() -> (T0,)>);
-    pub struct ReprAtom<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct ReprTuple<T0>(core::marker::PhantomData<fn() -> (T0,)>);
 }

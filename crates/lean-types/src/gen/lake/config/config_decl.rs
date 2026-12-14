@@ -152,64 +152,6 @@ impl ConfigDeclApi for ConfigDecl {
     }
 }
 
-/// `Lake.KConfigDecl`, represented by its field `toConfigDecl`.
-impl lean_obj::Kind for kinds::KConfigDecl {
-    type View<'a> = &'a crate::lake::config::config_decl::ConfigDecl;
-    fn view(o: &lean_obj::Obj) -> &crate::lake::config::config_decl::ConfigDecl {
-        <crate::lake::config::config_decl::ConfigDecl as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type KConfigDecl = lean_obj::Lean<kinds::KConfigDecl>;
-
-/// Constructor and field of [`KConfigDecl`].
-pub trait KConfigDeclApi: Sized {
-    /// `Lake.KConfigDecl.mk`
-    fn mk(to_config_decl: crate::lake::config::config_decl::ConfigDecl) -> Self;
-    fn to_config_decl(&self) -> &crate::lake::config::config_decl::ConfigDecl;
-}
-
-impl KConfigDeclApi for KConfigDecl {
-    fn mk(to_config_decl: crate::lake::config::config_decl::ConfigDecl) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(to_config_decl))
-    }
-    fn to_config_decl(&self) -> &crate::lake::config::config_decl::ConfigDecl {
-        self.view()
-    }
-}
-
-/// `Lake.NConfigDecl`, represented by its field `toPConfigDecl`.
-impl lean_obj::Kind for kinds::NConfigDecl {
-    type View<'a> = &'a crate::lake::config::config_decl::PConfigDecl;
-    fn view(o: &lean_obj::Obj) -> &crate::lake::config::config_decl::PConfigDecl {
-        <crate::lake::config::config_decl::PConfigDecl as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type NConfigDecl = lean_obj::Lean<kinds::NConfigDecl>;
-
-/// Constructor and field of [`NConfigDecl`].
-pub trait NConfigDeclApi: Sized {
-    /// `Lake.NConfigDecl.mk`
-    fn mk(to_p_config_decl: crate::lake::config::config_decl::PConfigDecl) -> Self;
-    fn to_p_config_decl(&self) -> &crate::lake::config::config_decl::PConfigDecl;
-}
-
-impl NConfigDeclApi for NConfigDecl {
-    fn mk(to_p_config_decl: crate::lake::config::config_decl::PConfigDecl) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(to_p_config_decl))
-    }
-    fn to_p_config_decl(&self) -> &crate::lake::config::config_decl::PConfigDecl {
-        self.view()
-    }
-}
-
 /// `Lake.PConfigDecl`, represented by its field `toConfigDecl`.
 impl lean_obj::Kind for kinds::PConfigDecl {
     type View<'a> = &'a crate::lake::config::config_decl::ConfigDecl;
@@ -242,7 +184,5 @@ impl PConfigDeclApi for PConfigDecl {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct ConfigDecl;
-    pub struct KConfigDecl;
-    pub struct NConfigDecl;
     pub struct PConfigDecl;
 }

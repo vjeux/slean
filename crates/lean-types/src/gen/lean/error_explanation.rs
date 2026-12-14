@@ -44,17 +44,10 @@ pub trait ErrorExplanationApi: Sized {
     fn with_doc(self, v: lean_obj::LString) -> Self;
     /// `metadata`
     fn metadata(&self) -> &crate::lean::error_explanation::Metadata;
-    /// `{ self with metadata := v }`
-    fn with_metadata(self, v: crate::lean::error_explanation::Metadata) -> Self;
     /// `declLoc?`
     fn decl_loc_q(
         &self,
     ) -> &crate::Option<crate::lean::data::declaration_range::DeclarationLocation>;
-    /// `{ self with declLoc? := v }`
-    fn with_decl_loc_q(
-        self,
-        v: crate::Option<crate::lean::data::declaration_range::DeclarationLocation>,
-    ) -> Self;
 }
 
 impl ErrorExplanationApi for ErrorExplanation {
@@ -104,14 +97,6 @@ impl ErrorExplanationApi for ErrorExplanation {
             });
         <crate::lean::error_explanation::Metadata as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_metadata(self, v: crate::lean::error_explanation::Metadata) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn decl_loc_q(
         &self,
     ) -> &crate::Option<crate::lean::data::declaration_range::DeclarationLocation> {
@@ -123,17 +108,6 @@ impl ErrorExplanationApi for ErrorExplanation {
                 panic!("ErrorExplanation: not a ErrorExplanation: {:?}", self.obj())
             });
         <crate::Option<crate::lean::data::declaration_range::DeclarationLocation> as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_decl_loc_q(
-        self,
-        v: crate::Option<crate::lean::data::declaration_range::DeclarationLocation>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

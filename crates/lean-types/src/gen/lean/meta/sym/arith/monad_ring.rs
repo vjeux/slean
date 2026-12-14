@@ -38,12 +38,8 @@ pub trait MonadCommRingApi<T0>: Sized {
     fn mk(get_comm_ring: T0, modify_comm_ring: lean_obj::Obj) -> Self;
     /// `getCommRing`
     fn get_comm_ring(&self) -> &T0;
-    /// `{ self with getCommRing := v }`
-    fn with_get_comm_ring(self, v: T0) -> Self;
     /// `modifyCommRing`
     fn modify_comm_ring(&self) -> &lean_obj::Obj;
-    /// `{ self with modifyCommRing := v }`
-    fn with_modify_comm_ring(self, v: lean_obj::Obj) -> Self;
 }
 
 impl<T0: lean_obj::Value> MonadCommRingApi<T0> for MonadCommRing<T0> {
@@ -68,14 +64,6 @@ impl<T0: lean_obj::Value> MonadCommRingApi<T0> for MonadCommRing<T0> {
             .unwrap_or_else(|| panic!("MonadCommRing: not a MonadCommRing: {:?}", self.obj()));
         <T0 as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_get_comm_ring(self, v: T0) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn modify_comm_ring(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -83,14 +71,6 @@ impl<T0: lean_obj::Value> MonadCommRingApi<T0> for MonadCommRing<T0> {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("MonadCommRing: not a MonadCommRing: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_modify_comm_ring(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -131,12 +111,8 @@ pub trait MonadRingApi<T0>: Sized {
     fn mk(get_ring: T0, modify_ring: lean_obj::Obj) -> Self;
     /// `getRing`
     fn get_ring(&self) -> &T0;
-    /// `{ self with getRing := v }`
-    fn with_get_ring(self, v: T0) -> Self;
     /// `modifyRing`
     fn modify_ring(&self) -> &lean_obj::Obj;
-    /// `{ self with modifyRing := v }`
-    fn with_modify_ring(self, v: lean_obj::Obj) -> Self;
 }
 
 impl<T0: lean_obj::Value> MonadRingApi<T0> for MonadRing<T0> {
@@ -161,14 +137,6 @@ impl<T0: lean_obj::Value> MonadRingApi<T0> for MonadRing<T0> {
             .unwrap_or_else(|| panic!("MonadRing: not a MonadRing: {:?}", self.obj()));
         <T0 as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_get_ring(self, v: T0) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn modify_ring(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -176,14 +144,6 @@ impl<T0: lean_obj::Value> MonadRingApi<T0> for MonadRing<T0> {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("MonadRing: not a MonadRing: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_modify_ring(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

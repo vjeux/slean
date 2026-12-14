@@ -95,14 +95,6 @@ pub trait CacheApi: Sized {
         crate::lean::elab::tactic::grind::basic::DSimpCacheKey,
         crate::lean::meta::sym::d_simp::d_simp_m::State,
     >;
-    /// `{ self with dsimpState := v }`
-    fn with_dsimp_state(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::lean::elab::tactic::grind::basic::DSimpCacheKey,
-            crate::lean::meta::sym::d_simp::d_simp_m::State,
-        >,
-    ) -> Self;
 }
 
 impl CacheApi for Cache {
@@ -210,20 +202,6 @@ impl CacheApi for Cache {
             crate::lean::meta::sym::d_simp::d_simp_m::State,
         > as lean_obj::Value>::cast_ref(c.field(3))
     }
-    fn with_dsimp_state(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::lean::elab::tactic::grind::basic::DSimpCacheKey,
-            crate::lean::meta::sym::d_simp::d_simp_m::State,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
 }
 
 /// The fields of [`Context`] (`Lean.Elab.Tactic.Grind.Context`), borrowed.
@@ -299,8 +277,6 @@ pub trait ContextApi: Sized {
     fn with_ctx(self, v: crate::lean::meta::tactic::grind::types::Context) -> Self;
     /// `sctx`
     fn sctx(&self) -> &crate::lean::meta::sym::sym_m::Context;
-    /// `{ self with sctx := v }`
-    fn with_sctx(self, v: crate::lean::meta::sym::sym_m::Context) -> Self;
     /// `methods`
     fn methods(&self) -> &crate::lean::meta::tactic::grind::types::Methods;
     /// `{ self with methods := v }`
@@ -311,8 +287,6 @@ pub trait ContextApi: Sized {
     fn with_params(self, v: crate::lean::meta::tactic::grind::main::Params) -> Self;
     /// `sym`
     fn sym(&self) -> bool;
-    /// `{ self with sym := v }`
-    fn with_sym(self, v: bool) -> Self;
 }
 
 impl ContextApi for Context {
@@ -380,14 +354,6 @@ impl ContextApi for Context {
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <crate::lean::meta::sym::sym_m::Context as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_sctx(self, v: crate::lean::meta::sym::sym_m::Context) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn methods(&self) -> &crate::lean::meta::tactic::grind::types::Methods {
         let c = self
             .obj()
@@ -427,14 +393,6 @@ impl ContextApi for Context {
             .filter(|c| c.tag() == 0 && c.has_shape(5, 1))
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         c.u8(0) != 0
-    }
-    fn with_sym(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -713,8 +671,6 @@ pub trait EvalTacticFailureApi: Sized {
     ) -> Self;
     /// `exception`
     fn exception(&self) -> &crate::lean::exception::Exception;
-    /// `{ self with exception := v }`
-    fn with_exception(self, v: crate::lean::exception::Exception) -> Self;
     /// `state`
     fn state(&self) -> &crate::lean::elab::tactic::grind::basic::SavedState;
     /// `{ self with state := v }`
@@ -750,14 +706,6 @@ impl EvalTacticFailureApi for EvalTacticFailure {
                 )
             });
         <crate::lean::exception::Exception as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_exception(self, v: crate::lean::exception::Exception) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn state(&self) -> &crate::lean::elab::tactic::grind::basic::SavedState {
         let c = self
@@ -935,8 +883,6 @@ pub trait SavedStateApi: Sized {
     fn with_term(self, v: crate::lean::elab::term::term_elab_m::TermSavedState) -> Self;
     /// `tactic`
     fn tactic(&self) -> &crate::lean::elab::tactic::grind::basic::State;
-    /// `{ self with tactic := v }`
-    fn with_tactic(self, v: crate::lean::elab::tactic::grind::basic::State) -> Self;
 }
 
 impl SavedStateApi for SavedState {
@@ -981,14 +927,6 @@ impl SavedStateApi for SavedState {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("SavedState: not a SavedState: {:?}", self.obj()));
         <crate::lean::elab::tactic::grind::basic::State as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_tactic(self, v: crate::lean::elab::tactic::grind::basic::State) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

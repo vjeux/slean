@@ -61,16 +61,12 @@ pub trait ContextApi: Sized {
     fn with_mvar_id(self, v: crate::lean::expr::MVarId) -> Self;
     /// `mvarDecl`
     fn mvar_decl(&self) -> &crate::lean::metavar_context::MetavarDecl;
-    /// `{ self with mvarDecl := v }`
-    fn with_mvar_decl(self, v: crate::lean::metavar_context::MetavarDecl) -> Self;
     /// `fvars`
     fn fvars(&self) -> &lean_obj::LArray<crate::lean::expr::Expr>;
     /// `{ self with fvars := v }`
     fn with_fvars(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self;
     /// `hasCtxLocals`
     fn has_ctx_locals(&self) -> bool;
-    /// `{ self with hasCtxLocals := v }`
-    fn with_has_ctx_locals(self, v: bool) -> Self;
     /// `rhs`
     fn rhs(&self) -> &crate::lean::expr::Expr;
     /// `{ self with rhs := v }`
@@ -124,14 +120,6 @@ impl ContextApi for Context {
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <crate::lean::metavar_context::MetavarDecl as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_mvar_decl(self, v: crate::lean::metavar_context::MetavarDecl) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn fvars(&self) -> &lean_obj::LArray<crate::lean::expr::Expr> {
         let c = self
             .obj()
@@ -155,14 +143,6 @@ impl ContextApi for Context {
             .filter(|c| c.tag() == 0 && c.has_shape(4, 1))
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         c.u8(0) != 0
-    }
-    fn with_has_ctx_locals(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn rhs(&self) -> &crate::lean::expr::Expr {
         let c = self
@@ -296,109 +276,6 @@ impl DefEqArgsFirstPassResultApi for DefEqArgsFirstPassResult {
             )
             .finish(),
         )
-    }
-}
-
-/// The fields of [`DefEqCacheKeyInfo`] (`Lean.Meta.DefEqCacheKeyInfo`), borrowed.
-pub struct DefEqCacheKeyInfoView<'a> {
-    /// `kind`
-    pub kind: crate::lean::meta::expr_def_eq::DefEqCacheKind,
-    /// `key`
-    pub key: &'a crate::lean::meta::basic::DefEqCacheKey,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::DefEqCacheKeyInfo {
-    type View<'a> = DefEqCacheKeyInfoView<'a>;
-    fn view(o: &lean_obj::Obj) -> DefEqCacheKeyInfoView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(1, 1))
-            .unwrap_or_else(|| panic!("DefEqCacheKeyInfo: not a DefEqCacheKeyInfo: {o:?}"));
-        DefEqCacheKeyInfoView {
-            kind: crate::lean::meta::expr_def_eq::DefEqCacheKind::from_repr(c.u8(0)),
-            key: <crate::lean::meta::basic::DefEqCacheKey as lean_obj::Value>::cast_ref(c.field(0)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(1, 1))
-    }
-}
-
-/// `Lean.Meta.DefEqCacheKeyInfo`
-pub type DefEqCacheKeyInfo = lean_obj::Lean<kinds::DefEqCacheKeyInfo>;
-
-/// Constructor, fields and updates of [`DefEqCacheKeyInfo`].
-pub trait DefEqCacheKeyInfoApi: Sized {
-    /// `Lean.Meta.DefEqCacheKeyInfo.mk`
-    fn mk(
-        kind: crate::lean::meta::expr_def_eq::DefEqCacheKind,
-        key: crate::lean::meta::basic::DefEqCacheKey,
-    ) -> Self;
-    /// `kind`
-    fn kind(&self) -> crate::lean::meta::expr_def_eq::DefEqCacheKind;
-    /// `{ self with kind := v }`
-    fn with_kind(self, v: crate::lean::meta::expr_def_eq::DefEqCacheKind) -> Self;
-    /// `key`
-    fn key(&self) -> &crate::lean::meta::basic::DefEqCacheKey;
-    /// `{ self with key := v }`
-    fn with_key(self, v: crate::lean::meta::basic::DefEqCacheKey) -> Self;
-}
-
-impl DefEqCacheKeyInfoApi for DefEqCacheKeyInfo {
-    fn mk(
-        kind: crate::lean::meta::expr_def_eq::DefEqCacheKind,
-        key: crate::lean::meta::basic::DefEqCacheKey,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(0, [lean_obj::Value::into_obj(key)], 1)
-                .u8(0, kind as u8)
-                .finish(),
-        )
-    }
-    fn kind(&self) -> crate::lean::meta::expr_def_eq::DefEqCacheKind {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(1, 1))
-            .unwrap_or_else(|| {
-                panic!(
-                    "DefEqCacheKeyInfo: not a DefEqCacheKeyInfo: {:?}",
-                    self.obj()
-                )
-            });
-        crate::lean::meta::expr_def_eq::DefEqCacheKind::from_repr(c.u8(0))
-    }
-    fn with_kind(self, v: crate::lean::meta::expr_def_eq::DefEqCacheKind) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn key(&self) -> &crate::lean::meta::basic::DefEqCacheKey {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(1, 1))
-            .unwrap_or_else(|| {
-                panic!(
-                    "DefEqCacheKeyInfo: not a DefEqCacheKeyInfo: {:?}",
-                    self.obj()
-                )
-            });
-        <crate::lean::meta::basic::DefEqCacheKey as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_key(self, v: crate::lean::meta::basic::DefEqCacheKey) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -542,6 +419,5 @@ pub mod kinds {
     pub struct Context;
     pub struct State;
     pub struct DefEqArgsFirstPassResult;
-    pub struct DefEqCacheKeyInfo;
     pub struct DeltaStepResult;
 }

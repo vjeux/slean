@@ -218,8 +218,6 @@ pub trait ContextApi: Sized {
     ) -> Self;
     /// `monadInfo`
     fn monad_info(&self) -> &crate::lean::elab::r#do::basic::MonadInfo;
-    /// `{ self with monadInfo := v }`
-    fn with_monad_info(self, v: crate::lean::elab::r#do::basic::MonadInfo) -> Self;
     /// `mutVars`
     fn mut_vars(&self) -> &lean_obj::LArray<crate::lean::elab::r#do::basic::MutVar>;
     /// `{ self with mutVars := v }`
@@ -253,8 +251,6 @@ pub trait ContextApi: Sized {
     fn with_dead_code(self, v: crate::lean::elab::r#do::basic::CodeLiveness) -> Self;
     /// `ops`
     fn ops(&self) -> &lean_obj::Obj;
-    /// `{ self with ops := v }`
-    fn with_ops(self, v: lean_obj::Obj) -> Self;
 }
 
 impl ContextApi for Context {
@@ -294,14 +290,6 @@ impl ContextApi for Context {
             .filter(|c| c.tag() == 0 && c.has_shape(6, 1))
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <crate::lean::elab::r#do::basic::MonadInfo as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_monad_info(self, v: crate::lean::elab::r#do::basic::MonadInfo) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn mut_vars(&self) -> &lean_obj::LArray<crate::lean::elab::r#do::basic::MutVar> {
         let c = self
@@ -406,14 +394,6 @@ impl ContextApi for Context {
             .filter(|c| c.tag() == 0 && c.has_shape(6, 1))
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(5))
-    }
-    fn with_ops(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(5, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -842,16 +822,10 @@ pub trait MonadInfoApi: Sized {
     fn with_u(self, v: crate::lean::level::Level) -> Self;
     /// `v`
     fn v(&self) -> &crate::lean::level::Level;
-    /// `{ self with v := v }`
-    fn with_v(self, v: crate::lean::level::Level) -> Self;
     /// `cachedPUnit`
     fn cached_p_unit(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with cachedPUnit := v }`
-    fn with_cached_p_unit(self, v: crate::lean::expr::Expr) -> Self;
     /// `cachedPUnitUnit`
     fn cached_p_unit_unit(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with cachedPUnitUnit := v }`
-    fn with_cached_p_unit_unit(self, v: crate::lean::expr::Expr) -> Self;
 }
 
 impl MonadInfoApi for MonadInfo {
@@ -917,14 +891,6 @@ impl MonadInfoApi for MonadInfo {
             .unwrap_or_else(|| panic!("MonadInfo: not a MonadInfo: {:?}", self.obj()));
         <crate::lean::level::Level as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_v(self, v: crate::lean::level::Level) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn cached_p_unit(&self) -> &crate::lean::expr::Expr {
         let c = self
             .obj()
@@ -933,14 +899,6 @@ impl MonadInfoApi for MonadInfo {
             .unwrap_or_else(|| panic!("MonadInfo: not a MonadInfo: {:?}", self.obj()));
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(3))
     }
-    fn with_cached_p_unit(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn cached_p_unit_unit(&self) -> &crate::lean::expr::Expr {
         let c = self
             .obj()
@@ -948,14 +906,6 @@ impl MonadInfoApi for MonadInfo {
             .filter(|c| c.tag() == 0 && c.has_shape(5, 0))
             .unwrap_or_else(|| panic!("MonadInfo: not a MonadInfo: {:?}", self.obj()));
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(4))
-    }
-    fn with_cached_p_unit_unit(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

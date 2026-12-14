@@ -38,8 +38,6 @@ pub trait BitVecValueApi: Sized {
     fn mk(n: lean_obj::Nat, val: crate::init::prelude::BitVec) -> Self;
     /// `n`
     fn n(&self) -> &lean_obj::Nat;
-    /// `{ self with n := v }`
-    fn with_n(self, v: lean_obj::Nat) -> Self;
     /// `val`
     fn val(&self) -> &crate::init::prelude::BitVec;
     /// `{ self with val := v }`
@@ -64,14 +62,6 @@ impl BitVecValueApi for BitVecValue {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("BitVecValue: not a BitVecValue: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_n(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn val(&self) -> &crate::init::prelude::BitVec {
         let c = self
@@ -128,8 +118,6 @@ pub trait FinValueApi: Sized {
     fn mk(n: lean_obj::Nat, val: crate::init::prelude::Fin) -> Self;
     /// `n`
     fn n(&self) -> &lean_obj::Nat;
-    /// `{ self with n := v }`
-    fn with_n(self, v: lean_obj::Nat) -> Self;
     /// `val`
     fn val(&self) -> &crate::init::prelude::Fin;
     /// `{ self with val := v }`
@@ -154,14 +142,6 @@ impl FinValueApi for FinValue {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("FinValue: not a FinValue: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_n(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn val(&self) -> &crate::init::prelude::Fin {
         let c = self

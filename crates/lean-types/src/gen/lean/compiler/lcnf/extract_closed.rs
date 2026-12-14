@@ -37,12 +37,8 @@ pub trait ContextApi: Sized {
     ) -> Self;
     /// `baseName`
     fn base_name(&self) -> &crate::init::prelude::Name;
-    /// `{ self with baseName := v }`
-    fn with_base_name(self, v: crate::init::prelude::Name) -> Self;
     /// `sccDecls`
     fn scc_decls(&self) -> &lean_obj::LArray<crate::lean::compiler::lcnf::basic::Decl>;
-    /// `{ self with sccDecls := v }`
-    fn with_scc_decls(self, v: lean_obj::LArray<crate::lean::compiler::lcnf::basic::Decl>) -> Self;
 }
 
 impl ContextApi for Context {
@@ -70,14 +66,6 @@ impl ContextApi for Context {
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_base_name(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn scc_decls(&self) -> &lean_obj::LArray<crate::lean::compiler::lcnf::basic::Decl> {
         let c = self
             .obj()
@@ -87,14 +75,6 @@ impl ContextApi for Context {
         <lean_obj::LArray<crate::lean::compiler::lcnf::basic::Decl> as lean_obj::Value>::cast_ref(
             c.field(1),
         )
-    }
-    fn with_scc_decls(self, v: lean_obj::LArray<crate::lean::compiler::lcnf::basic::Decl>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

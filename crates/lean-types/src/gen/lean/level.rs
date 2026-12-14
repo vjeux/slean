@@ -163,12 +163,8 @@ pub trait ContextApi: Sized {
     fn mk(mvars: bool, l_index_q: lean_obj::Obj) -> Self;
     /// `mvars`
     fn mvars(&self) -> bool;
-    /// `{ self with mvars := v }`
-    fn with_mvars(self, v: bool) -> Self;
     /// `lIndex?`
     fn l_index_q(&self) -> &lean_obj::Obj;
-    /// `{ self with lIndex? := v }`
-    fn with_l_index_q(self, v: lean_obj::Obj) -> Self;
 }
 
 impl ContextApi for Context {
@@ -187,14 +183,6 @@ impl ContextApi for Context {
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         c.u8(0) != 0
     }
-    fn with_mvars(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn l_index_q(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -202,14 +190,6 @@ impl ContextApi for Context {
             .filter(|c| c.tag() == 0 && c.has_shape(1, 1))
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_l_index_q(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

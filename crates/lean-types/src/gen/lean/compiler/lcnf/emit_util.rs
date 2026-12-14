@@ -56,11 +56,6 @@ pub trait CollectUsedDeclsStateApi: Sized {
     ) -> Self;
     /// `extSigs`
     fn ext_sigs(&self) -> &lean_obj::LArray<crate::lean::compiler::lcnf::basic::Signature>;
-    /// `{ self with extSigs := v }`
-    fn with_ext_sigs(
-        self,
-        v: lean_obj::LArray<crate::lean::compiler::lcnf::basic::Signature>,
-    ) -> Self;
 }
 
 impl CollectUsedDeclsStateApi for CollectUsedDeclsState {
@@ -146,17 +141,6 @@ impl CollectUsedDeclsStateApi for CollectUsedDeclsState {
                 )
             });
         <lean_obj::LArray<crate::lean::compiler::lcnf::basic::Signature> as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_ext_sigs(
-        self,
-        v: lean_obj::LArray<crate::lean::compiler::lcnf::basic::Signature>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

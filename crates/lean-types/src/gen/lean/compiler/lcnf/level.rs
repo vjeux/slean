@@ -76,8 +76,6 @@ pub trait StateApi: Sized {
     ) -> Self;
     /// `paramNames`
     fn param_names(&self) -> &lean_obj::LArray<crate::init::prelude::Name>;
-    /// `{ self with paramNames := v }`
-    fn with_param_names(self, v: lean_obj::LArray<crate::init::prelude::Name>) -> Self;
 }
 
 impl StateApi for State {
@@ -155,14 +153,6 @@ impl StateApi for State {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
         <lean_obj::LArray<crate::init::prelude::Name> as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_param_names(self, v: lean_obj::LArray<crate::init::prelude::Name>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

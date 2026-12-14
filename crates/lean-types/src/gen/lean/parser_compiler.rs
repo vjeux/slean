@@ -40,22 +40,10 @@ pub trait ContextApi<T0>: Sized {
     ) -> Self;
     /// `varName`
     fn var_name(&self) -> &crate::init::prelude::Name;
-    /// `{ self with varName := v }`
-    fn with_var_name(self, v: crate::init::prelude::Name) -> Self;
     /// `categoryAttr`
     fn category_attr(&self) -> &crate::lean::keyed_decls_attribute::KeyedDeclsAttribute<T0>;
-    /// `{ self with categoryAttr := v }`
-    fn with_category_attr(
-        self,
-        v: crate::lean::keyed_decls_attribute::KeyedDeclsAttribute<T0>,
-    ) -> Self;
     /// `combinatorAttr`
     fn combinator_attr(&self) -> &crate::lean::parser_compiler::attribute::CombinatorAttribute;
-    /// `{ self with combinatorAttr := v }`
-    fn with_combinator_attr(
-        self,
-        v: crate::lean::parser_compiler::attribute::CombinatorAttribute,
-    ) -> Self;
 }
 
 impl<T0: lean_obj::Value> ContextApi<T0> for Context<T0> {
@@ -85,14 +73,6 @@ impl<T0: lean_obj::Value> ContextApi<T0> for Context<T0> {
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_var_name(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn category_attr(&self) -> &crate::lean::keyed_decls_attribute::KeyedDeclsAttribute<T0> {
         let c = self
             .obj()
@@ -103,17 +83,6 @@ impl<T0: lean_obj::Value> ContextApi<T0> for Context<T0> {
             c.field(1),
         )
     }
-    fn with_category_attr(
-        self,
-        v: crate::lean::keyed_decls_attribute::KeyedDeclsAttribute<T0>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn combinator_attr(&self) -> &crate::lean::parser_compiler::attribute::CombinatorAttribute {
         let c = self
             .obj()
@@ -123,17 +92,6 @@ impl<T0: lean_obj::Value> ContextApi<T0> for Context<T0> {
         <crate::lean::parser_compiler::attribute::CombinatorAttribute as lean_obj::Value>::cast_ref(
             c.field(2),
         )
-    }
-    fn with_combinator_attr(
-        self,
-        v: crate::lean::parser_compiler::attribute::CombinatorAttribute,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

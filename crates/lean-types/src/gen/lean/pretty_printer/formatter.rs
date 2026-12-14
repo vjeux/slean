@@ -47,8 +47,6 @@ pub trait ContextApi: Sized {
     fn with_options(self, v: crate::lean::data::options::Options) -> Self;
     /// `table`
     fn table(&self) -> &crate::lean::data::trie::Trie<lean_obj::LString>;
-    /// `{ self with table := v }`
-    fn with_table(self, v: crate::lean::data::trie::Trie<lean_obj::LString>) -> Self;
 }
 
 impl ContextApi for Context {
@@ -91,14 +89,6 @@ impl ContextApi for Context {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <crate::lean::data::trie::Trie<lean_obj::LString> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_table(self, v: crate::lean::data::trie::Trie<lean_obj::LString>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

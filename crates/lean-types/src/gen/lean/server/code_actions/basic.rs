@@ -180,12 +180,8 @@ pub trait LazyCodeActionApi: Sized {
     ) -> Self;
     /// `eager`
     fn eager(&self) -> &crate::lean::data::lsp::code_actions::CodeAction;
-    /// `{ self with eager := v }`
-    fn with_eager(self, v: crate::lean::data::lsp::code_actions::CodeAction) -> Self;
     /// `lazy?`
     fn lazy_q(&self) -> &crate::Option<lean_obj::Obj>;
-    /// `{ self with lazy? := v }`
-    fn with_lazy_q(self, v: crate::Option<lean_obj::Obj>) -> Self;
 }
 
 impl LazyCodeActionApi for LazyCodeAction {
@@ -213,14 +209,6 @@ impl LazyCodeActionApi for LazyCodeAction {
             .unwrap_or_else(|| panic!("LazyCodeAction: not a LazyCodeAction: {:?}", self.obj()));
         <crate::lean::data::lsp::code_actions::CodeAction as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_eager(self, v: crate::lean::data::lsp::code_actions::CodeAction) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn lazy_q(&self) -> &crate::Option<lean_obj::Obj> {
         let c = self
             .obj()
@@ -228,14 +216,6 @@ impl LazyCodeActionApi for LazyCodeAction {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("LazyCodeAction: not a LazyCodeAction: {:?}", self.obj()));
         <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_lazy_q(self, v: crate::Option<lean_obj::Obj>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

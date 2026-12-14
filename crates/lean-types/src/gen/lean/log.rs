@@ -56,24 +56,14 @@ pub trait MonadLogApi<T0>: Sized {
     ) -> Self;
     /// `toMonadFileMap`
     fn to_monad_file_map(&self) -> &crate::lean::data::position::MonadFileMap<T0>;
-    /// `{ self with toMonadFileMap := v }`
-    fn with_to_monad_file_map(self, v: crate::lean::data::position::MonadFileMap<T0>) -> Self;
     /// `getRef`
     fn get_ref(&self) -> &T0;
-    /// `{ self with getRef := v }`
-    fn with_get_ref(self, v: T0) -> Self;
     /// `getFileName`
     fn get_file_name(&self) -> &T0;
-    /// `{ self with getFileName := v }`
-    fn with_get_file_name(self, v: T0) -> Self;
     /// `hasErrors`
     fn has_errors(&self) -> &T0;
-    /// `{ self with hasErrors := v }`
-    fn with_has_errors(self, v: T0) -> Self;
     /// `logMessage`
     fn log_message(&self) -> &lean_obj::Obj;
-    /// `{ self with logMessage := v }`
-    fn with_log_message(self, v: lean_obj::Obj) -> Self;
 }
 
 impl<T0: lean_obj::Value> MonadLogApi<T0> for MonadLog<T0> {
@@ -107,14 +97,6 @@ impl<T0: lean_obj::Value> MonadLogApi<T0> for MonadLog<T0> {
             .unwrap_or_else(|| panic!("MonadLog: not a MonadLog: {:?}", self.obj()));
         <crate::lean::data::position::MonadFileMap<T0> as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_to_monad_file_map(self, v: crate::lean::data::position::MonadFileMap<T0>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn get_ref(&self) -> &T0 {
         let c = self
             .obj()
@@ -122,14 +104,6 @@ impl<T0: lean_obj::Value> MonadLogApi<T0> for MonadLog<T0> {
             .filter(|c| c.tag() == 0 && c.has_shape(5, 0))
             .unwrap_or_else(|| panic!("MonadLog: not a MonadLog: {:?}", self.obj()));
         <T0 as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_get_ref(self, v: T0) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn get_file_name(&self) -> &T0 {
         let c = self
@@ -139,14 +113,6 @@ impl<T0: lean_obj::Value> MonadLogApi<T0> for MonadLog<T0> {
             .unwrap_or_else(|| panic!("MonadLog: not a MonadLog: {:?}", self.obj()));
         <T0 as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_get_file_name(self, v: T0) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn has_errors(&self) -> &T0 {
         let c = self
             .obj()
@@ -155,14 +121,6 @@ impl<T0: lean_obj::Value> MonadLogApi<T0> for MonadLog<T0> {
             .unwrap_or_else(|| panic!("MonadLog: not a MonadLog: {:?}", self.obj()));
         <T0 as lean_obj::Value>::cast_ref(c.field(3))
     }
-    fn with_has_errors(self, v: T0) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn log_message(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -170,14 +128,6 @@ impl<T0: lean_obj::Value> MonadLogApi<T0> for MonadLog<T0> {
             .filter(|c| c.tag() == 0 && c.has_shape(5, 0))
             .unwrap_or_else(|| panic!("MonadLog: not a MonadLog: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(4))
-    }
-    fn with_log_message(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

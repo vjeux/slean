@@ -61,8 +61,6 @@ pub trait CtxApi: Sized {
     fn with_config(self, v: crate::init::r#try::Config) -> Self;
     /// `originalMaxHeartbeats`
     fn original_max_heartbeats(&self) -> &lean_obj::Nat;
-    /// `{ self with originalMaxHeartbeats := v }`
-    fn with_original_max_heartbeats(self, v: lean_obj::Nat) -> Self;
 }
 
 impl CtxApi for Ctx {
@@ -141,14 +139,6 @@ impl CtxApi for Ctx {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 1))
             .unwrap_or_else(|| panic!("Ctx: not a Ctx: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_original_max_heartbeats(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

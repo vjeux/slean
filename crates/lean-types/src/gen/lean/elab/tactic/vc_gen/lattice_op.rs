@@ -57,24 +57,14 @@ pub trait LatticeOpApi: Sized {
     ) -> Self;
     /// `head`
     fn head(&self) -> &crate::init::prelude::Name;
-    /// `{ self with head := v }`
-    fn with_head(self, v: crate::init::prelude::Name) -> Self;
     /// `numConst`
     fn num_const(&self) -> &lean_obj::Nat;
-    /// `{ self with numConst := v }`
-    fn with_num_const(self, v: lean_obj::Nat) -> Self;
     /// `rewrites`
     fn rewrites(&self) -> &lean_obj::LArray<crate::init::prelude::Name>;
-    /// `{ self with rewrites := v }`
-    fn with_rewrites(self, v: lean_obj::LArray<crate::init::prelude::Name>) -> Self;
     /// `terminal?`
     fn terminal_q(&self) -> &crate::Option<crate::init::prelude::Name>;
-    /// `{ self with terminal? := v }`
-    fn with_terminal_q(self, v: crate::Option<crate::init::prelude::Name>) -> Self;
     /// `applies?`
     fn applies_q(&self) -> &lean_obj::Obj;
-    /// `{ self with applies? := v }`
-    fn with_applies_q(self, v: lean_obj::Obj) -> Self;
 }
 
 impl LatticeOpApi for LatticeOp {
@@ -108,14 +98,6 @@ impl LatticeOpApi for LatticeOp {
             .unwrap_or_else(|| panic!("LatticeOp: not a LatticeOp: {:?}", self.obj()));
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_head(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn num_const(&self) -> &lean_obj::Nat {
         let c = self
             .obj()
@@ -123,14 +105,6 @@ impl LatticeOpApi for LatticeOp {
             .filter(|c| c.tag() == 0 && c.has_shape(5, 0))
             .unwrap_or_else(|| panic!("LatticeOp: not a LatticeOp: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_num_const(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn rewrites(&self) -> &lean_obj::LArray<crate::init::prelude::Name> {
         let c = self
@@ -140,14 +114,6 @@ impl LatticeOpApi for LatticeOp {
             .unwrap_or_else(|| panic!("LatticeOp: not a LatticeOp: {:?}", self.obj()));
         <lean_obj::LArray<crate::init::prelude::Name> as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_rewrites(self, v: lean_obj::LArray<crate::init::prelude::Name>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn terminal_q(&self) -> &crate::Option<crate::init::prelude::Name> {
         let c = self
             .obj()
@@ -156,14 +122,6 @@ impl LatticeOpApi for LatticeOp {
             .unwrap_or_else(|| panic!("LatticeOp: not a LatticeOp: {:?}", self.obj()));
         <crate::Option<crate::init::prelude::Name> as lean_obj::Value>::cast_ref(c.field(3))
     }
-    fn with_terminal_q(self, v: crate::Option<crate::init::prelude::Name>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn applies_q(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -171,14 +129,6 @@ impl LatticeOpApi for LatticeOp {
             .filter(|c| c.tag() == 0 && c.has_shape(5, 0))
             .unwrap_or_else(|| panic!("LatticeOp: not a LatticeOp: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(4))
-    }
-    fn with_applies_q(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

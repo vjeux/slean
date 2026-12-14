@@ -37,8 +37,6 @@ pub trait ContextApi: Sized {
     ) -> Self;
     /// `isCandidateFn`
     fn is_candidate_fn(&self) -> &lean_obj::Obj;
-    /// `{ self with isCandidateFn := v }`
-    fn with_is_candidate_fn(self, v: lean_obj::Obj) -> Self;
     /// `included`
     fn included(
         &self,
@@ -74,14 +72,6 @@ impl ContextApi for Context {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_is_candidate_fn(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn included(
         &self,

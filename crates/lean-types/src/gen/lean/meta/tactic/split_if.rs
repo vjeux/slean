@@ -39,11 +39,6 @@ pub trait ContextApi: Sized {
     fn exception_set(
         &self,
     ) -> &crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::Expr>;
-    /// `{ self with exceptionSet := v }`
-    fn with_exception_set(
-        self,
-        v: crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::Expr>,
-    ) -> Self;
     /// `kind`
     fn kind(&self) -> crate::lean::meta::tactic::split_if::SplitKind;
     /// `{ self with kind := v }`
@@ -70,17 +65,6 @@ impl ContextApi for Context {
             .filter(|c| c.tag() == 0 && c.has_shape(1, 1))
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_exception_set(
-        self,
-        v: crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::Expr>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn kind(&self) -> crate::lean::meta::tactic::split_if::SplitKind {
         let c = self

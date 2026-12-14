@@ -42,8 +42,6 @@ pub trait DvdSolutionApi: Sized {
     fn with_d(self, v: lean_obj::Int) -> Self;
     /// `b`
     fn b(&self) -> &lean_obj::Int;
-    /// `{ self with b := v }`
-    fn with_b(self, v: lean_obj::Int) -> Self;
 }
 
 impl DvdSolutionApi for DvdSolution {
@@ -80,14 +78,6 @@ impl DvdSolutionApi for DvdSolution {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("DvdSolution: not a DvdSolution: {:?}", self.obj()));
         <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_b(self, v: lean_obj::Int) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

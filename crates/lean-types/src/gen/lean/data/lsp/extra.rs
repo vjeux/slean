@@ -1949,59 +1949,6 @@ impl RpcReleaseParamsApi for RpcReleaseParams {
     }
 }
 
-/// The constructors of [`WaitForDiagnostics`] (`Lean.Lsp.WaitForDiagnostics`), fields borrowed.
-pub enum WaitForDiagnosticsView<'a> {
-    /// `Lean.Lsp.WaitForDiagnostics.mk`
-    Mk,
-    #[doc(hidden)]
-    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
-}
-
-impl lean_obj::Kind for kinds::WaitForDiagnostics {
-    type View<'a> = WaitForDiagnosticsView<'a>;
-    #[allow(unreachable_code)]
-    fn view(o: &lean_obj::Obj) -> WaitForDiagnosticsView<'_> {
-        if let Some(i) = o.unbox() {
-            return match i {
-                0 => WaitForDiagnosticsView::Mk,
-                _ => panic!("WaitForDiagnostics: invalid boxed constructor {i}"),
-            };
-        }
-        let c = o
-            .ctor()
-            .unwrap_or_else(|| panic!("WaitForDiagnostics: not a constructor: {o:?}"));
-        match c.tag() {
-            t => panic!(
-                "WaitForDiagnostics: constructor {t} with {} fields",
-                c.num_objs()
-            ),
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        match o.unbox() {
-            Some(i) => [0usize].contains(&i),
-            None => o.ctor().is_some_and(|c| match c.tag() {
-                _ => false,
-            }),
-        }
-    }
-}
-
-/// `Lean.Lsp.WaitForDiagnostics`
-pub type WaitForDiagnostics = lean_obj::Lean<kinds::WaitForDiagnostics>;
-
-/// Constructors of [`WaitForDiagnostics`].
-pub trait WaitForDiagnosticsApi: Sized {
-    /// `Lean.Lsp.WaitForDiagnostics.mk`
-    fn mk_() -> Self;
-}
-
-impl WaitForDiagnosticsApi for WaitForDiagnostics {
-    fn mk_() -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Obj::boxed(0))
-    }
-}
-
 /// The fields of [`WaitForDiagnosticsParams`] (`Lean.Lsp.WaitForDiagnosticsParams`), borrowed.
 pub struct WaitForDiagnosticsParamsView<'a> {
     /// `uri`
@@ -2431,7 +2378,6 @@ pub mod kinds {
     #[lean(field = "refs", get = refs, ty = lean_obj::LArray<crate::lean::data::json::basic::Json>)]
     #[lean(mk = <crate::lean::data::lsp::extra::RpcReleaseParams as crate::lean::data::lsp::extra::RpcReleaseParamsApi>::mk(uri, session_id, refs))]
     pub struct RpcReleaseParams;
-    pub struct WaitForDiagnostics;
     #[derive(lean_derive::ToJson, lean_derive::FromJson)]
     #[lean(name = "Lean.Lsp.WaitForDiagnosticsParams", rust = crate::lean::data::lsp::extra::WaitForDiagnosticsParams, structure)]
     #[lean(field = "uri", get = uri, ty = lean_obj::LString)]

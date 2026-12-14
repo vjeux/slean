@@ -41,8 +41,6 @@ pub trait OffsetTermResultApi: Sized {
     fn mk(a: crate::lean::expr::Expr, k: lean_obj::Int, h: crate::lean::expr::Expr) -> Self;
     /// `a`
     fn a(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with a := v }`
-    fn with_a(self, v: crate::lean::expr::Expr) -> Self;
     /// `k`
     fn k(&self) -> &lean_obj::Int;
     /// `{ self with k := v }`
@@ -77,14 +75,6 @@ impl OffsetTermResultApi for OffsetTermResult {
                 panic!("OffsetTermResult: not a OffsetTermResult: {:?}", self.obj())
             });
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_a(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn k(&self) -> &lean_obj::Int {
         let c = self

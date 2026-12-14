@@ -30,37 +30,7 @@ impl ContextApi for Context {
     }
 }
 
-/// `Lean.Meta.Grind.Arith.Linear.MonadGetStruct`, represented by its field `getStruct`.
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::MonadGetStruct<T0> {
-    type View<'a> = &'a T0;
-    fn view(o: &lean_obj::Obj) -> &T0 {
-        <T0 as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type MonadGetStruct<T0> = lean_obj::Lean<kinds::MonadGetStruct<T0>>;
-
-/// Constructor and field of [`MonadGetStruct`].
-pub trait MonadGetStructApi<T0>: Sized {
-    /// `Lean.Meta.Grind.Arith.Linear.MonadGetStruct.mk`
-    fn mk(get_struct: T0) -> Self;
-    fn get_struct(&self) -> &T0;
-}
-
-impl<T0: lean_obj::Value> MonadGetStructApi<T0> for MonadGetStruct<T0> {
-    fn mk(get_struct: T0) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(get_struct))
-    }
-    fn get_struct(&self) -> &T0 {
-        self.view()
-    }
-}
-
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct Context;
-    pub struct MonadGetStruct<T0>(core::marker::PhantomData<fn() -> (T0,)>);
 }

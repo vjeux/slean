@@ -163,24 +163,14 @@ pub trait TheoremLikeApi<T0>: Sized {
     ) -> Self;
     /// `getSymbols`
     fn get_symbols(&self) -> &lean_obj::Obj;
-    /// `{ self with getSymbols := v }`
-    fn with_get_symbols(self, v: lean_obj::Obj) -> Self;
     /// `setSymbols`
     fn set_symbols(&self) -> &lean_obj::Obj;
-    /// `{ self with setSymbols := v }`
-    fn with_set_symbols(self, v: lean_obj::Obj) -> Self;
     /// `getOrigin`
     fn get_origin(&self) -> &lean_obj::Obj;
-    /// `{ self with getOrigin := v }`
-    fn with_get_origin(self, v: lean_obj::Obj) -> Self;
     /// `getProof`
     fn get_proof(&self) -> &lean_obj::Obj;
-    /// `{ self with getProof := v }`
-    fn with_get_proof(self, v: lean_obj::Obj) -> Self;
     /// `getLevelParams`
     fn get_level_params(&self) -> &lean_obj::Obj;
-    /// `{ self with getLevelParams := v }`
-    fn with_get_level_params(self, v: lean_obj::Obj) -> Self;
 }
 
 impl<T0: lean_obj::Value> TheoremLikeApi<T0> for TheoremLike<T0> {
@@ -214,14 +204,6 @@ impl<T0: lean_obj::Value> TheoremLikeApi<T0> for TheoremLike<T0> {
             .unwrap_or_else(|| panic!("TheoremLike: not a TheoremLike: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_get_symbols(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn set_symbols(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -229,14 +211,6 @@ impl<T0: lean_obj::Value> TheoremLikeApi<T0> for TheoremLike<T0> {
             .filter(|c| c.tag() == 0 && c.has_shape(5, 0))
             .unwrap_or_else(|| panic!("TheoremLike: not a TheoremLike: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_set_symbols(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn get_origin(&self) -> &lean_obj::Obj {
         let c = self
@@ -246,14 +220,6 @@ impl<T0: lean_obj::Value> TheoremLikeApi<T0> for TheoremLike<T0> {
             .unwrap_or_else(|| panic!("TheoremLike: not a TheoremLike: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_get_origin(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn get_proof(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -262,14 +228,6 @@ impl<T0: lean_obj::Value> TheoremLikeApi<T0> for TheoremLike<T0> {
             .unwrap_or_else(|| panic!("TheoremLike: not a TheoremLike: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(3))
     }
-    fn with_get_proof(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn get_level_params(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -277,14 +235,6 @@ impl<T0: lean_obj::Value> TheoremLikeApi<T0> for TheoremLike<T0> {
             .filter(|c| c.tag() == 0 && c.has_shape(5, 0))
             .unwrap_or_else(|| panic!("TheoremLike: not a TheoremLike: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(4))
-    }
-    fn with_get_level_params(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

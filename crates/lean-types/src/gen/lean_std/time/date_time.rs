@@ -45,23 +45,12 @@ pub trait DateTimeApi: Sized {
     fn date(
         &self,
     ) -> &crate::Thunk<crate::lean_std::time::date_time::plain_date_time::PlainDateTime>;
-    /// `{ self with date := v }`
-    fn with_date(
-        self,
-        v: crate::Thunk<crate::lean_std::time::date_time::plain_date_time::PlainDateTime>,
-    ) -> Self;
     /// `timestamp`
     fn timestamp(&self) -> &crate::lean_std::time::date_time::timestamp::Timestamp;
-    /// `{ self with timestamp := v }`
-    fn with_timestamp(self, v: crate::lean_std::time::date_time::timestamp::Timestamp) -> Self;
     /// `rules`
     fn rules(&self) -> &crate::lean_std::time::zoned::zone_rules::ZoneRules;
-    /// `{ self with rules := v }`
-    fn with_rules(self, v: crate::lean_std::time::zoned::zone_rules::ZoneRules) -> Self;
     /// `timezone`
     fn timezone(&self) -> &crate::lean_std::time::zoned::time_zone::TimeZone;
-    /// `{ self with timezone := v }`
-    fn with_timezone(self, v: crate::lean_std::time::zoned::time_zone::TimeZone) -> Self;
 }
 
 impl DateTimeApi for DateTime {
@@ -95,17 +84,6 @@ impl DateTimeApi for DateTime {
             .unwrap_or_else(|| panic!("DateTime: not a DateTime: {:?}", self.obj()));
         <crate::Thunk<crate::lean_std::time::date_time::plain_date_time::PlainDateTime> as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_date(
-        self,
-        v: crate::Thunk<crate::lean_std::time::date_time::plain_date_time::PlainDateTime>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn timestamp(&self) -> &crate::lean_std::time::date_time::timestamp::Timestamp {
         let c = self
             .obj()
@@ -115,14 +93,6 @@ impl DateTimeApi for DateTime {
         <crate::lean_std::time::date_time::timestamp::Timestamp as lean_obj::Value>::cast_ref(
             c.field(1),
         )
-    }
-    fn with_timestamp(self, v: crate::lean_std::time::date_time::timestamp::Timestamp) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn rules(&self) -> &crate::lean_std::time::zoned::zone_rules::ZoneRules {
         let c = self
@@ -134,14 +104,6 @@ impl DateTimeApi for DateTime {
             c.field(2),
         )
     }
-    fn with_rules(self, v: crate::lean_std::time::zoned::zone_rules::ZoneRules) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn timezone(&self) -> &crate::lean_std::time::zoned::time_zone::TimeZone {
         let c = self
             .obj()
@@ -149,14 +111,6 @@ impl DateTimeApi for DateTime {
             .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
             .unwrap_or_else(|| panic!("DateTime: not a DateTime: {:?}", self.obj()));
         <crate::lean_std::time::zoned::time_zone::TimeZone as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_timezone(self, v: crate::lean_std::time::zoned::time_zone::TimeZone) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

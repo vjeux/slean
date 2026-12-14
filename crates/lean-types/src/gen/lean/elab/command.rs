@@ -528,24 +528,14 @@ pub trait MacroExpandedSnapshotApi: Sized {
     ) -> Self;
     /// `toSnapshot`
     fn to_snapshot(&self) -> &crate::lean::language::basic::Snapshot;
-    /// `{ self with toSnapshot := v }`
-    fn with_to_snapshot(self, v: crate::lean::language::basic::Snapshot) -> Self;
     /// `macroDecl`
     fn macro_decl(&self) -> &crate::init::prelude::Name;
-    /// `{ self with macroDecl := v }`
-    fn with_macro_decl(self, v: crate::init::prelude::Name) -> Self;
     /// `newStx`
     fn new_stx(&self) -> &crate::init::prelude::Syntax;
-    /// `{ self with newStx := v }`
-    fn with_new_stx(self, v: crate::init::prelude::Syntax) -> Self;
     /// `newNextMacroScope`
     fn new_next_macro_scope(&self) -> &lean_obj::Nat;
-    /// `{ self with newNextMacroScope := v }`
-    fn with_new_next_macro_scope(self, v: lean_obj::Nat) -> Self;
     /// `hasTraces`
     fn has_traces(&self) -> bool;
-    /// `{ self with hasTraces := v }`
-    fn with_has_traces(self, v: bool) -> Self;
     /// `next`
     fn next(
         &self,
@@ -605,14 +595,6 @@ impl MacroExpandedSnapshotApi for MacroExpandedSnapshot {
             });
         <crate::lean::language::basic::Snapshot as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_to_snapshot(self, v: crate::lean::language::basic::Snapshot) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn macro_decl(&self) -> &crate::init::prelude::Name {
         let c = self
             .obj()
@@ -625,14 +607,6 @@ impl MacroExpandedSnapshotApi for MacroExpandedSnapshot {
                 )
             });
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_macro_decl(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn new_stx(&self) -> &crate::init::prelude::Syntax {
         let c = self
@@ -647,14 +621,6 @@ impl MacroExpandedSnapshotApi for MacroExpandedSnapshot {
             });
         <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_new_stx(self, v: crate::init::prelude::Syntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn new_next_macro_scope(&self) -> &lean_obj::Nat {
         let c = self
             .obj()
@@ -668,14 +634,6 @@ impl MacroExpandedSnapshotApi for MacroExpandedSnapshot {
             });
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(3))
     }
-    fn with_new_next_macro_scope(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn has_traces(&self) -> bool {
         let c = self
             .obj()
@@ -688,14 +646,6 @@ impl MacroExpandedSnapshotApi for MacroExpandedSnapshot {
                 )
             });
         c.u8(0) != 0
-    }
-    fn with_has_traces(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn next(
         &self,
@@ -1362,8 +1312,6 @@ pub trait StatefulLinterEntryApi: Sized {
     fn mk(init: lean_obj::Obj, pre: lean_obj::Obj, post: lean_obj::Obj) -> Self;
     /// `init`
     fn init(&self) -> &lean_obj::Obj;
-    /// `{ self with init := v }`
-    fn with_init(self, v: lean_obj::Obj) -> Self;
     /// `pre`
     fn pre(&self) -> &lean_obj::Obj;
     /// `{ self with pre := v }`
@@ -1401,14 +1349,6 @@ impl StatefulLinterEntryApi for StatefulLinterEntry {
                 )
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_init(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn pre(&self) -> &lean_obj::Obj {
         let c = self

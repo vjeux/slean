@@ -47,12 +47,8 @@ pub trait KeyedDeclsAttributeApi<T0>: Sized {
     ) -> Self;
     /// `defn`
     fn defn(&self) -> &crate::lean::keyed_decls_attribute::Def<T0>;
-    /// `{ self with defn := v }`
-    fn with_defn(self, v: crate::lean::keyed_decls_attribute::Def<T0>) -> Self;
     /// `tableRef`
     fn table_ref(&self) -> &lean_obj::Obj;
-    /// `{ self with tableRef := v }`
-    fn with_table_ref(self, v: lean_obj::Obj) -> Self;
     /// `ext`
     fn ext(&self) -> &lean_obj::Obj;
     /// `{ self with ext := v }`
@@ -91,14 +87,6 @@ impl<T0: lean_obj::Value> KeyedDeclsAttributeApi<T0> for KeyedDeclsAttribute<T0>
             });
         <crate::lean::keyed_decls_attribute::Def<T0> as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_defn(self, v: crate::lean::keyed_decls_attribute::Def<T0>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn table_ref(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -111,14 +99,6 @@ impl<T0: lean_obj::Value> KeyedDeclsAttributeApi<T0> for KeyedDeclsAttribute<T0>
                 )
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_table_ref(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn ext(&self) -> &lean_obj::Obj {
         let c = self
@@ -190,12 +170,8 @@ pub trait AttributeEntryApi<T0>: Sized {
     ) -> Self;
     /// `toOLeanEntry`
     fn to_o_lean_entry(&self) -> &crate::lean::keyed_decls_attribute::OLeanEntry;
-    /// `{ self with toOLeanEntry := v }`
-    fn with_to_o_lean_entry(self, v: crate::lean::keyed_decls_attribute::OLeanEntry) -> Self;
     /// `isBuiltin`
     fn is_builtin(&self) -> bool;
-    /// `{ self with isBuiltin := v }`
-    fn with_is_builtin(self, v: bool) -> Self;
     /// `value`
     fn value(&self) -> &T0;
     /// `{ self with value := v }`
@@ -229,14 +205,6 @@ impl<T0: lean_obj::Value> AttributeEntryApi<T0> for AttributeEntry<T0> {
             .unwrap_or_else(|| panic!("AttributeEntry: not a AttributeEntry: {:?}", self.obj()));
         <crate::lean::keyed_decls_attribute::OLeanEntry as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_to_o_lean_entry(self, v: crate::lean::keyed_decls_attribute::OLeanEntry) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn is_builtin(&self) -> bool {
         let c = self
             .obj()
@@ -244,14 +212,6 @@ impl<T0: lean_obj::Value> AttributeEntryApi<T0> for AttributeEntry<T0> {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 1))
             .unwrap_or_else(|| panic!("AttributeEntry: not a AttributeEntry: {:?}", self.obj()));
         c.u8(0) != 0
-    }
-    fn with_is_builtin(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn value(&self) -> &T0 {
         let c = self

@@ -54,17 +54,10 @@ pub trait StructProjDeclApi: Sized {
     fn with_ref(self, v: crate::init::prelude::Syntax) -> Self;
     /// `projName`
     fn proj_name(&self) -> &crate::init::prelude::Name;
-    /// `{ self with projName := v }`
-    fn with_proj_name(self, v: crate::init::prelude::Name) -> Self;
     /// `paramInfoOverrides`
     fn param_info_overrides(
         &self,
     ) -> &crate::List<crate::Option<crate::Boxed<crate::lean::expr::BinderInfo>>>;
-    /// `{ self with paramInfoOverrides := v }`
-    fn with_param_info_overrides(
-        self,
-        v: crate::List<crate::Option<crate::Boxed<crate::lean::expr::BinderInfo>>>,
-    ) -> Self;
 }
 
 impl StructProjDeclApi for StructProjDecl {
@@ -112,14 +105,6 @@ impl StructProjDeclApi for StructProjDecl {
             .unwrap_or_else(|| panic!("StructProjDecl: not a StructProjDecl: {:?}", self.obj()));
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_proj_name(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn param_info_overrides(
         &self,
     ) -> &crate::List<crate::Option<crate::Boxed<crate::lean::expr::BinderInfo>>> {
@@ -129,17 +114,6 @@ impl StructProjDeclApi for StructProjDecl {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("StructProjDecl: not a StructProjDecl: {:?}", self.obj()));
         <crate::List<crate::Option<crate::Boxed<crate::lean::expr::BinderInfo>>> as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_param_info_overrides(
-        self,
-        v: crate::List<crate::Option<crate::Boxed<crate::lean::expr::BinderInfo>>>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

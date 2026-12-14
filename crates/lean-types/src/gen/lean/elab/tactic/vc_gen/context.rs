@@ -113,52 +113,28 @@ pub trait BackwardRulesApi: Sized {
     ) -> Self;
     /// `tripleIntro`
     fn triple_intro(&self) -> &crate::lean::meta::sym::apply::BackwardRule;
-    /// `{ self with tripleIntro := v }`
-    fn with_triple_intro(self, v: crate::lean::meta::sym::apply::BackwardRule) -> Self;
     /// `stateArgIntro`
     fn state_arg_intro(&self) -> &crate::lean::meta::sym::apply::BackwardRule;
-    /// `{ self with stateArgIntro := v }`
-    fn with_state_arg_intro(self, v: crate::lean::meta::sym::apply::BackwardRule) -> Self;
     /// `propPreIntro`
     fn prop_pre_intro(&self) -> &crate::lean::meta::sym::apply::BackwardRule;
-    /// `{ self with propPreIntro := v }`
-    fn with_prop_pre_intro(self, v: crate::lean::meta::sym::apply::BackwardRule) -> Self;
     /// `ofPropPreIntro`
     fn of_prop_pre_intro(&self) -> &crate::lean::meta::sym::apply::BackwardRule;
-    /// `{ self with ofPropPreIntro := v }`
-    fn with_of_prop_pre_intro(self, v: crate::lean::meta::sym::apply::BackwardRule) -> Self;
     /// `ofPropMeetPreIntro`
     fn of_prop_meet_pre_intro(&self) -> &crate::lean::meta::sym::apply::BackwardRule;
-    /// `{ self with ofPropMeetPreIntro := v }`
-    fn with_of_prop_meet_pre_intro(self, v: crate::lean::meta::sym::apply::BackwardRule) -> Self;
     /// `iSupPreIntro`
     fn i_sup_pre_intro(&self) -> &crate::lean::meta::sym::apply::BackwardRule;
-    /// `{ self with iSupPreIntro := v }`
-    fn with_i_sup_pre_intro(self, v: crate::lean::meta::sym::apply::BackwardRule) -> Self;
     /// `truePreIntro`
     fn true_pre_intro(&self) -> &crate::lean::meta::sym::apply::BackwardRule;
-    /// `{ self with truePreIntro := v }`
-    fn with_true_pre_intro(self, v: crate::lean::meta::sym::apply::BackwardRule) -> Self;
     /// `elimPre`
     fn elim_pre(&self) -> &crate::lean::meta::sym::apply::BackwardRule;
-    /// `{ self with elimPre := v }`
-    fn with_elim_pre(self, v: crate::lean::meta::sym::apply::BackwardRule) -> Self;
     /// `andIntro`
     fn and_intro(&self) -> &crate::lean::meta::sym::apply::BackwardRule;
-    /// `{ self with andIntro := v }`
-    fn with_and_intro(self, v: crate::lean::meta::sym::apply::BackwardRule) -> Self;
     /// `refl`
     fn refl(&self) -> &crate::lean::meta::sym::apply::BackwardRule;
-    /// `{ self with refl := v }`
-    fn with_refl(self, v: crate::lean::meta::sym::apply::BackwardRule) -> Self;
     /// `meetTop`
     fn meet_top(&self) -> &crate::lean::meta::sym::apply::BackwardRule;
-    /// `{ self with meetTop := v }`
-    fn with_meet_top(self, v: crate::lean::meta::sym::apply::BackwardRule) -> Self;
     /// `forallIntro`
     fn forall_intro(&self) -> &crate::lean::meta::sym::apply::BackwardRule;
-    /// `{ self with forallIntro := v }`
-    fn with_forall_intro(self, v: crate::lean::meta::sym::apply::BackwardRule) -> Self;
 }
 
 impl BackwardRulesApi for BackwardRules {
@@ -206,14 +182,6 @@ impl BackwardRulesApi for BackwardRules {
             .unwrap_or_else(|| panic!("BackwardRules: not a BackwardRules: {:?}", self.obj()));
         <crate::lean::meta::sym::apply::BackwardRule as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_triple_intro(self, v: crate::lean::meta::sym::apply::BackwardRule) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn state_arg_intro(&self) -> &crate::lean::meta::sym::apply::BackwardRule {
         let c = self
             .obj()
@@ -221,14 +189,6 @@ impl BackwardRulesApi for BackwardRules {
             .filter(|c| c.tag() == 0 && c.has_shape(12, 0))
             .unwrap_or_else(|| panic!("BackwardRules: not a BackwardRules: {:?}", self.obj()));
         <crate::lean::meta::sym::apply::BackwardRule as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_state_arg_intro(self, v: crate::lean::meta::sym::apply::BackwardRule) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn prop_pre_intro(&self) -> &crate::lean::meta::sym::apply::BackwardRule {
         let c = self
@@ -238,14 +198,6 @@ impl BackwardRulesApi for BackwardRules {
             .unwrap_or_else(|| panic!("BackwardRules: not a BackwardRules: {:?}", self.obj()));
         <crate::lean::meta::sym::apply::BackwardRule as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_prop_pre_intro(self, v: crate::lean::meta::sym::apply::BackwardRule) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn of_prop_pre_intro(&self) -> &crate::lean::meta::sym::apply::BackwardRule {
         let c = self
             .obj()
@@ -253,14 +205,6 @@ impl BackwardRulesApi for BackwardRules {
             .filter(|c| c.tag() == 0 && c.has_shape(12, 0))
             .unwrap_or_else(|| panic!("BackwardRules: not a BackwardRules: {:?}", self.obj()));
         <crate::lean::meta::sym::apply::BackwardRule as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_of_prop_pre_intro(self, v: crate::lean::meta::sym::apply::BackwardRule) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn of_prop_meet_pre_intro(&self) -> &crate::lean::meta::sym::apply::BackwardRule {
         let c = self
@@ -270,14 +214,6 @@ impl BackwardRulesApi for BackwardRules {
             .unwrap_or_else(|| panic!("BackwardRules: not a BackwardRules: {:?}", self.obj()));
         <crate::lean::meta::sym::apply::BackwardRule as lean_obj::Value>::cast_ref(c.field(4))
     }
-    fn with_of_prop_meet_pre_intro(self, v: crate::lean::meta::sym::apply::BackwardRule) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn i_sup_pre_intro(&self) -> &crate::lean::meta::sym::apply::BackwardRule {
         let c = self
             .obj()
@@ -285,14 +221,6 @@ impl BackwardRulesApi for BackwardRules {
             .filter(|c| c.tag() == 0 && c.has_shape(12, 0))
             .unwrap_or_else(|| panic!("BackwardRules: not a BackwardRules: {:?}", self.obj()));
         <crate::lean::meta::sym::apply::BackwardRule as lean_obj::Value>::cast_ref(c.field(5))
-    }
-    fn with_i_sup_pre_intro(self, v: crate::lean::meta::sym::apply::BackwardRule) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(5, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn true_pre_intro(&self) -> &crate::lean::meta::sym::apply::BackwardRule {
         let c = self
@@ -302,14 +230,6 @@ impl BackwardRulesApi for BackwardRules {
             .unwrap_or_else(|| panic!("BackwardRules: not a BackwardRules: {:?}", self.obj()));
         <crate::lean::meta::sym::apply::BackwardRule as lean_obj::Value>::cast_ref(c.field(6))
     }
-    fn with_true_pre_intro(self, v: crate::lean::meta::sym::apply::BackwardRule) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(6, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn elim_pre(&self) -> &crate::lean::meta::sym::apply::BackwardRule {
         let c = self
             .obj()
@@ -317,14 +237,6 @@ impl BackwardRulesApi for BackwardRules {
             .filter(|c| c.tag() == 0 && c.has_shape(12, 0))
             .unwrap_or_else(|| panic!("BackwardRules: not a BackwardRules: {:?}", self.obj()));
         <crate::lean::meta::sym::apply::BackwardRule as lean_obj::Value>::cast_ref(c.field(7))
-    }
-    fn with_elim_pre(self, v: crate::lean::meta::sym::apply::BackwardRule) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(7, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn and_intro(&self) -> &crate::lean::meta::sym::apply::BackwardRule {
         let c = self
@@ -334,14 +246,6 @@ impl BackwardRulesApi for BackwardRules {
             .unwrap_or_else(|| panic!("BackwardRules: not a BackwardRules: {:?}", self.obj()));
         <crate::lean::meta::sym::apply::BackwardRule as lean_obj::Value>::cast_ref(c.field(8))
     }
-    fn with_and_intro(self, v: crate::lean::meta::sym::apply::BackwardRule) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(8, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn refl(&self) -> &crate::lean::meta::sym::apply::BackwardRule {
         let c = self
             .obj()
@@ -349,14 +253,6 @@ impl BackwardRulesApi for BackwardRules {
             .filter(|c| c.tag() == 0 && c.has_shape(12, 0))
             .unwrap_or_else(|| panic!("BackwardRules: not a BackwardRules: {:?}", self.obj()));
         <crate::lean::meta::sym::apply::BackwardRule as lean_obj::Value>::cast_ref(c.field(9))
-    }
-    fn with_refl(self, v: crate::lean::meta::sym::apply::BackwardRule) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(9, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn meet_top(&self) -> &crate::lean::meta::sym::apply::BackwardRule {
         let c = self
@@ -366,14 +262,6 @@ impl BackwardRulesApi for BackwardRules {
             .unwrap_or_else(|| panic!("BackwardRules: not a BackwardRules: {:?}", self.obj()));
         <crate::lean::meta::sym::apply::BackwardRule as lean_obj::Value>::cast_ref(c.field(10))
     }
-    fn with_meet_top(self, v: crate::lean::meta::sym::apply::BackwardRule) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(10, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn forall_intro(&self) -> &crate::lean::meta::sym::apply::BackwardRule {
         let c = self
             .obj()
@@ -381,14 +269,6 @@ impl BackwardRulesApi for BackwardRules {
             .filter(|c| c.tag() == 0 && c.has_shape(12, 0))
             .unwrap_or_else(|| panic!("BackwardRules: not a BackwardRules: {:?}", self.obj()));
         <crate::lean::meta::sym::apply::BackwardRule as lean_obj::Value>::cast_ref(c.field(11))
-    }
-    fn with_forall_intro(self, v: crate::lean::meta::sym::apply::BackwardRule) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(11, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -455,11 +335,6 @@ pub trait ContextApi: Sized {
     ) -> Self;
     /// `backwardRules`
     fn backward_rules(&self) -> &crate::lean::elab::tactic::vc_gen::context::BackwardRules;
-    /// `{ self with backwardRules := v }`
-    fn with_backward_rules(
-        self,
-        v: crate::lean::elab::tactic::vc_gen::context::BackwardRules,
-    ) -> Self;
     /// `frameProcs`
     fn frame_procs(&self) -> &crate::lean::elab::tactic::vc_gen::frame_proc::FrameProcs;
     /// `{ self with frameProcs := v }`
@@ -549,17 +424,6 @@ impl ContextApi for Context {
         <crate::lean::elab::tactic::vc_gen::context::BackwardRules as lean_obj::Value>::cast_ref(
             c.field(0),
         )
-    }
-    fn with_backward_rules(
-        self,
-        v: crate::lean::elab::tactic::vc_gen::context::BackwardRules,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn frame_procs(&self) -> &crate::lean::elab::tactic::vc_gen::frame_proc::FrameProcs {
         let c = self
@@ -748,8 +612,6 @@ pub trait FrameDBApi: Sized {
     ) -> Self;
     /// `tree`
     fn tree(&self) -> &crate::lean::meta::discr_tree::types::DiscrTree<lean_obj::Nat>;
-    /// `{ self with tree := v }`
-    fn with_tree(self, v: crate::lean::meta::discr_tree::types::DiscrTree<lean_obj::Nat>) -> Self;
     /// `entries`
     fn entries(&self) -> &lean_obj::LArray<crate::lean::elab::tactic::vc_gen::context::FrameEntry>;
     /// `{ self with entries := v }`
@@ -783,14 +645,6 @@ impl FrameDBApi for FrameDB {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("FrameDB: not a FrameDB: {:?}", self.obj()));
         <crate::lean::meta::discr_tree::types::DiscrTree<lean_obj::Nat> as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_tree(self, v: crate::lean::meta::discr_tree::types::DiscrTree<lean_obj::Nat>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn entries(&self) -> &lean_obj::LArray<crate::lean::elab::tactic::vc_gen::context::FrameEntry> {
         let c = self
@@ -1245,17 +1099,6 @@ pub trait StateApi: Sized {
         >,
         crate::lean::meta::sym::apply::BackwardRule,
     >;
-    /// `{ self with specBackwardRuleCache := v }`
-    fn with_spec_backward_rule_cache(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::Prod<
-                crate::init::prelude::Name,
-                crate::Prod<crate::lean::meta::sym::expr_ptr::ExprPtr, lean_obj::Nat>,
-            >,
-            crate::lean::meta::sym::apply::BackwardRule,
-        >,
-    ) -> Self;
     /// `splitBackwardRuleCache`
     fn split_backward_rule_cache(
         &self,
@@ -1266,17 +1109,6 @@ pub trait StateApi: Sized {
         >,
         crate::lean::meta::sym::apply::BackwardRule,
     >;
-    /// `{ self with splitBackwardRuleCache := v }`
-    fn with_split_backward_rule_cache(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::Prod<
-                crate::init::prelude::Name,
-                crate::Prod<crate::lean::meta::sym::expr_ptr::ExprPtr, lean_obj::Nat>,
-            >,
-            crate::lean::meta::sym::apply::BackwardRule,
-        >,
-    ) -> Self;
     /// `latticeBackwardRuleCache`
     fn lattice_backward_rule_cache(
         &self,
@@ -1284,14 +1116,6 @@ pub trait StateApi: Sized {
         crate::Prod<crate::lean::meta::sym::expr_ptr::ExprPtr, lean_obj::Nat>,
         crate::lean::meta::sym::apply::BackwardRule,
     >;
-    /// `{ self with latticeBackwardRuleCache := v }`
-    fn with_lattice_backward_rule_cache(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::Prod<crate::lean::meta::sym::expr_ptr::ExprPtr, lean_obj::Nat>,
-            crate::lean::meta::sym::apply::BackwardRule,
-        >,
-    ) -> Self;
     /// `frameBackwardRuleCache`
     fn frame_backward_rule_cache(
         &self,
@@ -1299,14 +1123,6 @@ pub trait StateApi: Sized {
         crate::Prod<crate::lean::meta::sym::expr_ptr::ExprPtr, lean_obj::Nat>,
         crate::lean::elab::tactic::vc_gen::frame_proc::FrameBackwardRule,
     >;
-    /// `{ self with frameBackwardRuleCache := v }`
-    fn with_frame_backward_rule_cache(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::Prod<crate::lean::meta::sym::expr_ptr::ExprPtr, lean_obj::Nat>,
-            crate::lean::elab::tactic::vc_gen::frame_proc::FrameBackwardRule,
-        >,
-    ) -> Self;
     /// `frameDB`
     fn frame_db(&self) -> &crate::lean::elab::tactic::vc_gen::context::FrameDB;
     /// `{ self with frameDB := v }`
@@ -1411,23 +1227,6 @@ impl StateApi for State {
             crate::lean::meta::sym::apply::BackwardRule,
         > as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_spec_backward_rule_cache(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::Prod<
-                crate::init::prelude::Name,
-                crate::Prod<crate::lean::meta::sym::expr_ptr::ExprPtr, lean_obj::Nat>,
-            >,
-            crate::lean::meta::sym::apply::BackwardRule,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn split_backward_rule_cache(
         &self,
     ) -> &crate::lean_std::data::hash_map::basic::HashMap<
@@ -1450,23 +1249,6 @@ impl StateApi for State {
             crate::lean::meta::sym::apply::BackwardRule,
         > as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_split_backward_rule_cache(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::Prod<
-                crate::init::prelude::Name,
-                crate::Prod<crate::lean::meta::sym::expr_ptr::ExprPtr, lean_obj::Nat>,
-            >,
-            crate::lean::meta::sym::apply::BackwardRule,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn lattice_backward_rule_cache(
         &self,
     ) -> &crate::lean_std::data::hash_map::basic::HashMap<
@@ -1483,20 +1265,6 @@ impl StateApi for State {
             crate::lean::meta::sym::apply::BackwardRule,
         > as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_lattice_backward_rule_cache(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::Prod<crate::lean::meta::sym::expr_ptr::ExprPtr, lean_obj::Nat>,
-            crate::lean::meta::sym::apply::BackwardRule,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn frame_backward_rule_cache(
         &self,
     ) -> &crate::lean_std::data::hash_map::basic::HashMap<
@@ -1512,20 +1280,6 @@ impl StateApi for State {
             crate::Prod<crate::lean::meta::sym::expr_ptr::ExprPtr, lean_obj::Nat>,
             crate::lean::elab::tactic::vc_gen::frame_proc::FrameBackwardRule,
         > as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_frame_backward_rule_cache(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::Prod<crate::lean::meta::sym::expr_ptr::ExprPtr, lean_obj::Nat>,
-            crate::lean::elab::tactic::vc_gen::frame_proc::FrameBackwardRule,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn frame_db(&self) -> &crate::lean::elab::tactic::vc_gen::context::FrameDB {
         let c = self

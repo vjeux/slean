@@ -47,16 +47,10 @@ pub trait AlternativeApi<T0>: Sized {
     ) -> Self;
     /// `toApplicative`
     fn to_applicative(&self) -> &crate::init::prelude::Applicative<T0>;
-    /// `{ self with toApplicative := v }`
-    fn with_to_applicative(self, v: crate::init::prelude::Applicative<T0>) -> Self;
     /// `failure`
     fn failure(&self) -> &lean_obj::Obj;
-    /// `{ self with failure := v }`
-    fn with_failure(self, v: lean_obj::Obj) -> Self;
     /// `orElse`
     fn or_else(&self) -> &lean_obj::Obj;
-    /// `{ self with orElse := v }`
-    fn with_or_else(self, v: lean_obj::Obj) -> Self;
 }
 
 impl<T0: lean_obj::Value> AlternativeApi<T0> for Alternative<T0> {
@@ -86,14 +80,6 @@ impl<T0: lean_obj::Value> AlternativeApi<T0> for Alternative<T0> {
             .unwrap_or_else(|| panic!("Alternative: not a Alternative: {:?}", self.obj()));
         <crate::init::prelude::Applicative<T0> as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_to_applicative(self, v: crate::init::prelude::Applicative<T0>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn failure(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -102,14 +88,6 @@ impl<T0: lean_obj::Value> AlternativeApi<T0> for Alternative<T0> {
             .unwrap_or_else(|| panic!("Alternative: not a Alternative: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_failure(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn or_else(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -117,43 +95,6 @@ impl<T0: lean_obj::Value> AlternativeApi<T0> for Alternative<T0> {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("Alternative: not a Alternative: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_or_else(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-}
-
-/// `ForM`, represented by its field `forM`.
-impl<T0: lean_obj::Value, T1: lean_obj::Value> lean_obj::Kind for kinds::ForM<T0, T1> {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type ForM<T0, T1> = lean_obj::Lean<kinds::ForM<T0, T1>>;
-
-/// Constructor and field of [`ForM`].
-pub trait ForMApi<T0, T1>: Sized {
-    /// `ForM.mk`
-    fn mk(for_m: lean_obj::Obj) -> Self;
-    fn for_m(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value, T1: lean_obj::Value> ForMApi<T0, T1> for ForM<T0, T1> {
-    fn mk(for_m: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(for_m))
-    }
-    fn for_m(&self) -> &lean_obj::Obj {
-        self.view()
     }
 }
 
@@ -194,12 +135,8 @@ pub trait MonadControlApi<T1>: Sized {
     fn mk(lift_with: lean_obj::Obj, restore_m: lean_obj::Obj) -> Self;
     /// `liftWith`
     fn lift_with(&self) -> &lean_obj::Obj;
-    /// `{ self with liftWith := v }`
-    fn with_lift_with(self, v: lean_obj::Obj) -> Self;
     /// `restoreM`
     fn restore_m(&self) -> &lean_obj::Obj;
-    /// `{ self with restoreM := v }`
-    fn with_restore_m(self, v: lean_obj::Obj) -> Self;
 }
 
 impl<T1: lean_obj::Value> MonadControlApi<T1> for MonadControl<T1> {
@@ -224,14 +161,6 @@ impl<T1: lean_obj::Value> MonadControlApi<T1> for MonadControl<T1> {
             .unwrap_or_else(|| panic!("MonadControl: not a MonadControl: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_lift_with(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn restore_m(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -239,14 +168,6 @@ impl<T1: lean_obj::Value> MonadControlApi<T1> for MonadControl<T1> {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("MonadControl: not a MonadControl: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_restore_m(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -287,12 +208,8 @@ pub trait MonadControlTApi<T0, T1>: Sized {
     fn mk(lift_with: lean_obj::Obj, restore_m: lean_obj::Obj) -> Self;
     /// `liftWith`
     fn lift_with(&self) -> &lean_obj::Obj;
-    /// `{ self with liftWith := v }`
-    fn with_lift_with(self, v: lean_obj::Obj) -> Self;
     /// `restoreM`
     fn restore_m(&self) -> &lean_obj::Obj;
-    /// `{ self with restoreM := v }`
-    fn with_restore_m(self, v: lean_obj::Obj) -> Self;
 }
 
 impl<T0: lean_obj::Value, T1: lean_obj::Value> MonadControlTApi<T0, T1> for MonadControlT<T0, T1> {
@@ -317,14 +234,6 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value> MonadControlTApi<T0, T1> for Mona
             .unwrap_or_else(|| panic!("MonadControlT: not a MonadControlT: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_lift_with(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn restore_m(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -333,50 +242,11 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value> MonadControlTApi<T0, T1> for Mona
             .unwrap_or_else(|| panic!("MonadControlT: not a MonadControlT: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_restore_m(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-}
-
-/// `ToBool`, represented by its field `toBool`.
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::ToBool<T0> {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type ToBool<T0> = lean_obj::Lean<kinds::ToBool<T0>>;
-
-/// Constructor and field of [`ToBool`].
-pub trait ToBoolApi<T0>: Sized {
-    /// `ToBool.mk`
-    fn mk(to_bool: lean_obj::Obj) -> Self;
-    fn to_bool(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value> ToBoolApi<T0> for ToBool<T0> {
-    fn mk(to_bool: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(to_bool))
-    }
-    fn to_bool(&self) -> &lean_obj::Obj {
-        self.view()
-    }
 }
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct Alternative<T0>(core::marker::PhantomData<fn() -> (T0,)>);
-    pub struct ForM<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
     pub struct MonadControl<T1>(core::marker::PhantomData<fn() -> (T1,)>);
     pub struct MonadControlT<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
-    pub struct ToBool<T0>(core::marker::PhantomData<fn() -> (T0,)>);
 }

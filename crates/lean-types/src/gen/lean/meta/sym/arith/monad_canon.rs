@@ -38,12 +38,8 @@ pub trait MonadCanonApi<T0>: Sized {
     fn mk(canon_expr: lean_obj::Obj, synth_instance_q: lean_obj::Obj) -> Self;
     /// `canonExpr`
     fn canon_expr(&self) -> &lean_obj::Obj;
-    /// `{ self with canonExpr := v }`
-    fn with_canon_expr(self, v: lean_obj::Obj) -> Self;
     /// `synthInstance?`
     fn synth_instance_q(&self) -> &lean_obj::Obj;
-    /// `{ self with synthInstance? := v }`
-    fn with_synth_instance_q(self, v: lean_obj::Obj) -> Self;
 }
 
 impl<T0: lean_obj::Value> MonadCanonApi<T0> for MonadCanon<T0> {
@@ -68,14 +64,6 @@ impl<T0: lean_obj::Value> MonadCanonApi<T0> for MonadCanon<T0> {
             .unwrap_or_else(|| panic!("MonadCanon: not a MonadCanon: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_canon_expr(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn synth_instance_q(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -83,14 +71,6 @@ impl<T0: lean_obj::Value> MonadCanonApi<T0> for MonadCanon<T0> {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("MonadCanon: not a MonadCanon: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_synth_instance_q(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

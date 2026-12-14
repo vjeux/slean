@@ -53,8 +53,6 @@ pub trait CodeBlockSuggestionApi: Sized {
     fn with_args(self, v: crate::Option<lean_obj::LString>) -> Self;
     /// `moreInfo`
     fn more_info(&self) -> &crate::Option<lean_obj::LString>;
-    /// `{ self with moreInfo := v }`
-    fn with_more_info(self, v: crate::Option<lean_obj::LString>) -> Self;
 }
 
 impl CodeBlockSuggestionApi for CodeBlockSuggestion {
@@ -131,14 +129,6 @@ impl CodeBlockSuggestionApi for CodeBlockSuggestion {
             });
         <crate::Option<lean_obj::LString> as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_more_info(self, v: crate::Option<lean_obj::LString>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
 }
 
 /// The fields of [`CodeSuggestion`] (`Lean.Doc.CodeSuggestion`), borrowed.
@@ -193,8 +183,6 @@ pub trait CodeSuggestionApi: Sized {
     fn with_args(self, v: crate::Option<lean_obj::LString>) -> Self;
     /// `moreInfo`
     fn more_info(&self) -> &crate::Option<lean_obj::LString>;
-    /// `{ self with moreInfo := v }`
-    fn with_more_info(self, v: crate::Option<lean_obj::LString>) -> Self;
 }
 
 impl CodeSuggestionApi for CodeSuggestion {
@@ -256,18 +244,7 @@ impl CodeSuggestionApi for CodeSuggestion {
             .unwrap_or_else(|| panic!("CodeSuggestion: not a CodeSuggestion: {:?}", self.obj()));
         <crate::Option<lean_obj::LString> as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_more_info(self, v: crate::Option<lean_obj::LString>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
 }
-
-/// `Lean.Doc.Context`, represented by its field `suggestionMode`.
-pub type Context = crate::lean::elab::doc_string::SuggestionMode;
 
 /// The constructors of [`DocArg`] (`Lean.Doc.DocArg`), fields borrowed.
 pub enum DocArgView<'a> {
@@ -1165,8 +1142,6 @@ pub trait ElabImageApi: Sized {
     fn mk(alt: lean_obj::LString, name: crate::init::prelude::TSyntax) -> Self;
     /// `alt`
     fn alt(&self) -> &lean_obj::LString;
-    /// `{ self with alt := v }`
-    fn with_alt(self, v: lean_obj::LString) -> Self;
     /// `name`
     fn name(&self) -> &crate::init::prelude::TSyntax;
     /// `{ self with name := v }`
@@ -1194,14 +1169,6 @@ impl ElabImageApi for ElabImage {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("ElabImage: not a ElabImage: {:?}", self.obj()));
         <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_alt(self, v: lean_obj::LString) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn name(&self) -> &crate::init::prelude::TSyntax {
         let c = self

@@ -38,12 +38,8 @@ pub trait ExprDiffApi: Sized {
     fn mk(changes_before: lean_obj::Obj, changes_after: lean_obj::Obj) -> Self;
     /// `changesBefore`
     fn changes_before(&self) -> &lean_obj::Obj;
-    /// `{ self with changesBefore := v }`
-    fn with_changes_before(self, v: lean_obj::Obj) -> Self;
     /// `changesAfter`
     fn changes_after(&self) -> &lean_obj::Obj;
-    /// `{ self with changesAfter := v }`
-    fn with_changes_after(self, v: lean_obj::Obj) -> Self;
 }
 
 impl ExprDiffApi for ExprDiff {
@@ -68,14 +64,6 @@ impl ExprDiffApi for ExprDiff {
             .unwrap_or_else(|| panic!("ExprDiff: not a ExprDiff: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_changes_before(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn changes_after(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -83,14 +71,6 @@ impl ExprDiffApi for ExprDiff {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("ExprDiff: not a ExprDiff: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_changes_after(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

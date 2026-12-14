@@ -41,16 +41,10 @@ pub trait MonadShareCommonApi<T0>: Sized {
     fn mk(share1: lean_obj::Obj, assert_shared: lean_obj::Obj, is_debug_enabled: T0) -> Self;
     /// `share1`
     fn share1(&self) -> &lean_obj::Obj;
-    /// `{ self with share1 := v }`
-    fn with_share1(self, v: lean_obj::Obj) -> Self;
     /// `assertShared`
     fn assert_shared(&self) -> &lean_obj::Obj;
-    /// `{ self with assertShared := v }`
-    fn with_assert_shared(self, v: lean_obj::Obj) -> Self;
     /// `isDebugEnabled`
     fn is_debug_enabled(&self) -> &T0;
-    /// `{ self with isDebugEnabled := v }`
-    fn with_is_debug_enabled(self, v: T0) -> Self;
 }
 
 impl<T0: lean_obj::Value> MonadShareCommonApi<T0> for MonadShareCommon<T0> {
@@ -78,14 +72,6 @@ impl<T0: lean_obj::Value> MonadShareCommonApi<T0> for MonadShareCommon<T0> {
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_share1(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn assert_shared(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -96,14 +82,6 @@ impl<T0: lean_obj::Value> MonadShareCommonApi<T0> for MonadShareCommon<T0> {
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_assert_shared(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn is_debug_enabled(&self) -> &T0 {
         let c = self
             .obj()
@@ -113,14 +91,6 @@ impl<T0: lean_obj::Value> MonadShareCommonApi<T0> for MonadShareCommon<T0> {
                 panic!("MonadShareCommon: not a MonadShareCommon: {:?}", self.obj())
             });
         <T0 as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_is_debug_enabled(self, v: T0) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

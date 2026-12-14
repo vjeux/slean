@@ -167,11 +167,6 @@ pub trait FileWorkerApi: Sized {
     fn with_proc(self, v: crate::init::system::io::Child) -> Self;
     /// `exitCode`
     fn exit_code(&self) -> &crate::lean_std::sync::mutex::Mutex<crate::Option<crate::Boxed<u32>>>;
-    /// `{ self with exitCode := v }`
-    fn with_exit_code(
-        self,
-        v: crate::lean_std::sync::mutex::Mutex<crate::Option<crate::Boxed<u32>>>,
-    ) -> Self;
     /// `commTask?`
     fn comm_task_q(
         &self,
@@ -270,17 +265,6 @@ impl FileWorkerApi for FileWorker {
             .filter(|c| c.tag() == 0 && c.has_shape(5, 0))
             .unwrap_or_else(|| panic!("FileWorker: not a FileWorker: {:?}", self.obj()));
         <crate::lean_std::sync::mutex::Mutex<crate::Option<crate::Boxed<u32>>> as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_exit_code(
-        self,
-        v: crate::lean_std::sync::mutex::Mutex<crate::Option<crate::Boxed<u32>>>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn comm_task_q(
         &self,
@@ -420,14 +404,6 @@ pub trait ImportDataApi: Sized {
         lean_obj::LString,
         crate::lean_std::data::tree_set::basic::TreeSet<lean_obj::LString>,
     >;
-    /// `{ self with importedBy := v }`
-    fn with_imported_by(
-        self,
-        v: crate::lean_std::data::tree_map::basic::TreeMap<
-            lean_obj::LString,
-            crate::lean_std::data::tree_set::basic::TreeSet<lean_obj::LString>,
-        >,
-    ) -> Self;
 }
 
 impl ImportDataApi for ImportData {
@@ -499,20 +475,6 @@ impl ImportDataApi for ImportData {
             crate::lean_std::data::tree_set::basic::TreeSet<lean_obj::LString>,
         > as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_imported_by(
-        self,
-        v: crate::lean_std::data::tree_map::basic::TreeMap<
-            lean_obj::LString,
-            crate::lean_std::data::tree_set::basic::TreeSet<lean_obj::LString>,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
 }
 
 /// The fields of [`LogData`] (`Lean.Server.Watchdog.LogData`), borrowed.
@@ -561,21 +523,12 @@ pub trait LogDataApi: Sized {
     ) -> Self;
     /// `cfg`
     fn cfg(&self) -> &crate::lean::server::logging::LogConfig;
-    /// `{ self with cfg := v }`
-    fn with_cfg(self, v: crate::lean::server::logging::LogConfig) -> Self;
     /// `chan?`
     fn chan_q(
         &self,
     ) -> &crate::Option<
         crate::lean_std::sync::channel::Channel<crate::lean::server::watchdog::LogMsg>,
     >;
-    /// `{ self with chan? := v }`
-    fn with_chan_q(
-        self,
-        v: crate::Option<
-            crate::lean_std::sync::channel::Channel<crate::lean::server::watchdog::LogMsg>,
-        >,
-    ) -> Self;
 }
 
 impl LogDataApi for LogData {
@@ -605,14 +558,6 @@ impl LogDataApi for LogData {
             .unwrap_or_else(|| panic!("LogData: not a LogData: {:?}", self.obj()));
         <crate::lean::server::logging::LogConfig as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_cfg(self, v: crate::lean::server::logging::LogConfig) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn chan_q(
         &self,
     ) -> &crate::Option<
@@ -626,19 +571,6 @@ impl LogDataApi for LogData {
         <crate::Option<
             crate::lean_std::sync::channel::Channel<crate::lean::server::watchdog::LogMsg>,
         > as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_chan_q(
-        self,
-        v: crate::Option<
-            crate::lean_std::sync::channel::Channel<crate::lean::server::watchdog::LogMsg>,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -783,19 +715,12 @@ pub trait ModuleQueryMatchApi: Sized {
     ) -> Self;
     /// `toModuleQueryMatchScore`
     fn to_module_query_match_score(&self) -> &crate::lean::server::watchdog::ModuleQueryMatchScore;
-    /// `{ self with toModuleQueryMatchScore := v }`
-    fn with_to_module_query_match_score(
-        self,
-        v: crate::lean::server::watchdog::ModuleQueryMatchScore,
-    ) -> Self;
     /// `decl`
     fn decl(&self) -> &crate::init::prelude::Name;
     /// `{ self with decl := v }`
     fn with_decl(self, v: crate::init::prelude::Name) -> Self;
     /// `declAsString`
     fn decl_as_string(&self) -> &lean_obj::LString;
-    /// `{ self with declAsString := v }`
-    fn with_decl_as_string(self, v: lean_obj::LString) -> Self;
 }
 
 impl ModuleQueryMatchApi for ModuleQueryMatch {
@@ -829,17 +754,6 @@ impl ModuleQueryMatchApi for ModuleQueryMatch {
             c.field(0),
         )
     }
-    fn with_to_module_query_match_score(
-        self,
-        v: crate::lean::server::watchdog::ModuleQueryMatchScore,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn decl(&self) -> &crate::init::prelude::Name {
         let c = self
             .obj()
@@ -867,14 +781,6 @@ impl ModuleQueryMatchApi for ModuleQueryMatch {
                 panic!("ModuleQueryMatch: not a ModuleQueryMatch: {:?}", self.obj())
             });
         <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_decl_as_string(self, v: lean_obj::LString) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -915,12 +821,8 @@ pub trait ModuleQueryMatchScoreApi: Sized {
     fn mk(is_exact_match: bool, score: f64) -> Self;
     /// `isExactMatch`
     fn is_exact_match(&self) -> bool;
-    /// `{ self with isExactMatch := v }`
-    fn with_is_exact_match(self, v: bool) -> Self;
     /// `score`
     fn score(&self) -> f64;
-    /// `{ self with score := v }`
-    fn with_score(self, v: f64) -> Self;
 }
 
 impl ModuleQueryMatchScoreApi for ModuleQueryMatchScore {
@@ -945,14 +847,6 @@ impl ModuleQueryMatchScoreApi for ModuleQueryMatchScore {
             });
         c.u8(8) != 0
     }
-    fn with_is_exact_match(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(8, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn score(&self) -> f64 {
         let c = self
             .obj()
@@ -965,14 +859,6 @@ impl ModuleQueryMatchScoreApi for ModuleQueryMatchScore {
                 )
             });
         c.f64(0)
-    }
-    fn with_score(self, v: f64) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_f64(0, v);
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -1219,14 +1105,6 @@ pub trait ReferenceRequestContextApi: Sized {
         lean_obj::LString,
         crate::init::prelude::Name,
     >;
-    /// `{ self with fileWorkerMods := v }`
-    fn with_file_worker_mods(
-        self,
-        v: crate::lean_std::data::tree_map::basic::TreeMap<
-            lean_obj::LString,
-            crate::init::prelude::Name,
-        >,
-    ) -> Self;
     /// `references`
     fn references(&self) -> &crate::lean::server::references::References;
     /// `{ self with references := v }`
@@ -1273,20 +1151,6 @@ impl ReferenceRequestContextApi for ReferenceRequestContext {
             lean_obj::LString,
             crate::init::prelude::Name,
         > as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_file_worker_mods(
-        self,
-        v: crate::lean_std::data::tree_map::basic::TreeMap<
-            lean_obj::LString,
-            crate::init::prelude::Name,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn references(&self) -> &crate::lean::server::references::References {
         let c = self
@@ -1523,12 +1387,8 @@ pub trait RequestIDTranslationApi: Sized {
     fn mk(source_uri: lean_obj::LString, local_id: crate::lean::data::json_rpc::RequestID) -> Self;
     /// `sourceUri`
     fn source_uri(&self) -> &lean_obj::LString;
-    /// `{ self with sourceUri := v }`
-    fn with_source_uri(self, v: lean_obj::LString) -> Self;
     /// `localID`
     fn local_id(&self) -> &crate::lean::data::json_rpc::RequestID;
-    /// `{ self with localID := v }`
-    fn with_local_id(self, v: crate::lean::data::json_rpc::RequestID) -> Self;
 }
 
 impl RequestIDTranslationApi for RequestIDTranslation {
@@ -1558,14 +1418,6 @@ impl RequestIDTranslationApi for RequestIDTranslation {
             });
         <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_source_uri(self, v: lean_obj::LString) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn local_id(&self) -> &crate::lean::data::json_rpc::RequestID {
         let c = self
             .obj()
@@ -1578,14 +1430,6 @@ impl RequestIDTranslationApi for RequestIDTranslation {
                 )
             });
         <crate::lean::data::json_rpc::RequestID as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_local_id(self, v: crate::lean::data::json_rpc::RequestID) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -1911,58 +1755,32 @@ pub trait ServerContextApi: Sized {
     ) -> Self;
     /// `hIn`
     fn h_in(&self) -> &crate::init::system::io::Stream;
-    /// `{ self with hIn := v }`
-    fn with_h_in(self, v: crate::init::system::io::Stream) -> Self;
     /// `hOut`
     fn h_out(&self) -> &crate::init::system::io::Stream;
-    /// `{ self with hOut := v }`
-    fn with_h_out(self, v: crate::init::system::io::Stream) -> Self;
     /// `logData`
     fn log_data(&self) -> &crate::lean::server::watchdog::LogData;
-    /// `{ self with logData := v }`
-    fn with_log_data(self, v: crate::lean::server::watchdog::LogData) -> Self;
     /// `args`
     fn args(&self) -> &crate::List<lean_obj::LString>;
     /// `{ self with args := v }`
     fn with_args(self, v: crate::List<lean_obj::LString>) -> Self;
     /// `fileWorkersRef`
     fn file_workers_ref(&self) -> &lean_obj::Obj;
-    /// `{ self with fileWorkersRef := v }`
-    fn with_file_workers_ref(self, v: lean_obj::Obj) -> Self;
     /// `initParams`
     fn init_params(&self) -> &crate::lean::data::lsp::init_shutdown::InitializeParams;
-    /// `{ self with initParams := v }`
-    fn with_init_params(self, v: crate::lean::data::lsp::init_shutdown::InitializeParams) -> Self;
     /// `workerPath`
     fn worker_path(&self) -> &crate::init::system::file_path::FilePath;
-    /// `{ self with workerPath := v }`
-    fn with_worker_path(self, v: crate::init::system::file_path::FilePath) -> Self;
     /// `referenceData`
     fn reference_data(
         &self,
     ) -> &crate::lean_std::sync::mutex::Mutex<crate::lean::server::watchdog::ReferenceData>;
-    /// `{ self with referenceData := v }`
-    fn with_reference_data(
-        self,
-        v: crate::lean_std::sync::mutex::Mutex<crate::lean::server::watchdog::ReferenceData>,
-    ) -> Self;
     /// `serverRequestData`
     fn server_request_data(&self) -> &lean_obj::Obj;
-    /// `{ self with serverRequestData := v }`
-    fn with_server_request_data(self, v: lean_obj::Obj) -> Self;
     /// `importData`
     fn import_data(&self) -> &lean_obj::Obj;
-    /// `{ self with importData := v }`
-    fn with_import_data(self, v: lean_obj::Obj) -> Self;
     /// `requestData`
     fn request_data(
         &self,
     ) -> &crate::lean_std::sync::mutex::Mutex<crate::lean::server::watchdog::RequestData>;
-    /// `{ self with requestData := v }`
-    fn with_request_data(
-        self,
-        v: crate::lean_std::sync::mutex::Mutex<crate::lean::server::watchdog::RequestData>,
-    ) -> Self;
 }
 
 impl ServerContextApi for ServerContext {
@@ -2012,14 +1830,6 @@ impl ServerContextApi for ServerContext {
             .unwrap_or_else(|| panic!("ServerContext: not a ServerContext: {:?}", self.obj()));
         <crate::init::system::io::Stream as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_h_in(self, v: crate::init::system::io::Stream) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn h_out(&self) -> &crate::init::system::io::Stream {
         let c = self
             .obj()
@@ -2028,14 +1838,6 @@ impl ServerContextApi for ServerContext {
             .unwrap_or_else(|| panic!("ServerContext: not a ServerContext: {:?}", self.obj()));
         <crate::init::system::io::Stream as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_h_out(self, v: crate::init::system::io::Stream) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn log_data(&self) -> &crate::lean::server::watchdog::LogData {
         let c = self
             .obj()
@@ -2043,14 +1845,6 @@ impl ServerContextApi for ServerContext {
             .filter(|c| c.tag() == 0 && c.has_shape(11, 0))
             .unwrap_or_else(|| panic!("ServerContext: not a ServerContext: {:?}", self.obj()));
         <crate::lean::server::watchdog::LogData as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_log_data(self, v: crate::lean::server::watchdog::LogData) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn args(&self) -> &crate::List<lean_obj::LString> {
         let c = self
@@ -2076,14 +1870,6 @@ impl ServerContextApi for ServerContext {
             .unwrap_or_else(|| panic!("ServerContext: not a ServerContext: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(4))
     }
-    fn with_file_workers_ref(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn init_params(&self) -> &crate::lean::data::lsp::init_shutdown::InitializeParams {
         let c = self
             .obj()
@@ -2094,14 +1880,6 @@ impl ServerContextApi for ServerContext {
             c.field(5),
         )
     }
-    fn with_init_params(self, v: crate::lean::data::lsp::init_shutdown::InitializeParams) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(5, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn worker_path(&self) -> &crate::init::system::file_path::FilePath {
         let c = self
             .obj()
@@ -2109,14 +1887,6 @@ impl ServerContextApi for ServerContext {
             .filter(|c| c.tag() == 0 && c.has_shape(11, 0))
             .unwrap_or_else(|| panic!("ServerContext: not a ServerContext: {:?}", self.obj()));
         <crate::init::system::file_path::FilePath as lean_obj::Value>::cast_ref(c.field(6))
-    }
-    fn with_worker_path(self, v: crate::init::system::file_path::FilePath) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(6, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn reference_data(
         &self,
@@ -2128,17 +1898,6 @@ impl ServerContextApi for ServerContext {
             .unwrap_or_else(|| panic!("ServerContext: not a ServerContext: {:?}", self.obj()));
         <crate::lean_std::sync::mutex::Mutex<crate::lean::server::watchdog::ReferenceData> as lean_obj::Value>::cast_ref(c.field(7))
     }
-    fn with_reference_data(
-        self,
-        v: crate::lean_std::sync::mutex::Mutex<crate::lean::server::watchdog::ReferenceData>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(7, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn server_request_data(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -2147,14 +1906,6 @@ impl ServerContextApi for ServerContext {
             .unwrap_or_else(|| panic!("ServerContext: not a ServerContext: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(8))
     }
-    fn with_server_request_data(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(8, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn import_data(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -2162,14 +1913,6 @@ impl ServerContextApi for ServerContext {
             .filter(|c| c.tag() == 0 && c.has_shape(11, 0))
             .unwrap_or_else(|| panic!("ServerContext: not a ServerContext: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(9))
-    }
-    fn with_import_data(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(9, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn request_data(
         &self,
@@ -2180,17 +1923,6 @@ impl ServerContextApi for ServerContext {
             .filter(|c| c.tag() == 0 && c.has_shape(11, 0))
             .unwrap_or_else(|| panic!("ServerContext: not a ServerContext: {:?}", self.obj()));
         <crate::lean_std::sync::mutex::Mutex<crate::lean::server::watchdog::RequestData> as lean_obj::Value>::cast_ref(c.field(10))
-    }
-    fn with_request_data(
-        self,
-        v: crate::lean_std::sync::mutex::Mutex<crate::lean::server::watchdog::RequestData>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(10, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -2364,8 +2096,6 @@ pub trait ServerRequestDataApi: Sized {
     ) -> Self;
     /// `freshServerRequestID`
     fn fresh_server_request_id(&self) -> &lean_obj::Nat;
-    /// `{ self with freshServerRequestID := v }`
-    fn with_fresh_server_request_id(self, v: lean_obj::Nat) -> Self;
 }
 
 impl ServerRequestDataApi for ServerRequestData {
@@ -2436,14 +2166,6 @@ impl ServerRequestDataApi for ServerRequestData {
             });
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_fresh_server_request_id(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
 }
 
 /// The fields of [`WaitForILeanRequest`] (`Lean.Server.Watchdog.WaitForILeanRequest`), borrowed.
@@ -2490,8 +2212,6 @@ pub trait WaitForILeanRequestApi: Sized {
     ) -> Self;
     /// `uri`
     fn uri(&self) -> &lean_obj::LString;
-    /// `{ self with uri := v }`
-    fn with_uri(self, v: lean_obj::LString) -> Self;
     /// `id`
     fn id(&self) -> &crate::lean::data::json_rpc::RequestID;
     /// `{ self with id := v }`
@@ -2533,14 +2253,6 @@ impl WaitForILeanRequestApi for WaitForILeanRequest {
                 )
             });
         <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_uri(self, v: lean_obj::LString) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn id(&self) -> &crate::lean::data::json_rpc::RequestID {
         let c = self

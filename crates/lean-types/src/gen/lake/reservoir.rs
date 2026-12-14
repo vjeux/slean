@@ -274,99 +274,6 @@ impl RegistrySrcApi for RegistrySrc {
     }
 }
 
-/// The fields of [`RegistryVer`] (`Lake.RegistryVer`), borrowed.
-pub struct RegistryVerView<'a> {
-    /// `version`
-    pub version: &'a crate::lake::util::version::StdVer,
-    /// `revision`
-    pub revision: &'a lean_obj::LString,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::RegistryVer {
-    type View<'a> = RegistryVerView<'a>;
-    fn view(o: &lean_obj::Obj) -> RegistryVerView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("RegistryVer: not a RegistryVer: {o:?}"));
-        RegistryVerView {
-            version: <crate::lake::util::version::StdVer as lean_obj::Value>::cast_ref(c.field(0)),
-            revision: <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(1)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 0))
-    }
-}
-
-/// `Lake.RegistryVer`
-pub type RegistryVer = lean_obj::Lean<kinds::RegistryVer>;
-
-/// Constructor, fields and updates of [`RegistryVer`].
-pub trait RegistryVerApi: Sized {
-    /// `Lake.RegistryVer.mk`
-    fn mk(version: crate::lake::util::version::StdVer, revision: lean_obj::LString) -> Self;
-    /// `version`
-    fn version(&self) -> &crate::lake::util::version::StdVer;
-    /// `{ self with version := v }`
-    fn with_version(self, v: crate::lake::util::version::StdVer) -> Self;
-    /// `revision`
-    fn revision(&self) -> &lean_obj::LString;
-    /// `{ self with revision := v }`
-    fn with_revision(self, v: lean_obj::LString) -> Self;
-}
-
-impl RegistryVerApi for RegistryVer {
-    fn mk(version: crate::lake::util::version::StdVer, revision: lean_obj::LString) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(version),
-                    lean_obj::Value::into_obj(revision),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn version(&self) -> &crate::lake::util::version::StdVer {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("RegistryVer: not a RegistryVer: {:?}", self.obj()));
-        <crate::lake::util::version::StdVer as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_version(self, v: crate::lake::util::version::StdVer) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn revision(&self) -> &lean_obj::LString {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("RegistryVer: not a RegistryVer: {:?}", self.obj()));
-        <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_revision(self, v: lean_obj::LString) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-}
-
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     #[derive(lean_derive::Inhabited)]
@@ -383,5 +290,4 @@ pub mod kinds {
     #[lean(ctor = "git", variant = Git, mk = <crate::lake::reservoir::RegistrySrc as crate::lake::reservoir::RegistrySrcApi>::git(data, url, github_url_q, default_branch_q, sub_dir_q), fields(data: crate::lean_std::data::tree_map::raw::basic::Raw<lean_obj::LString, crate::lean::data::json::basic::Json> = "data", url: lean_obj::LString = "url", github_url_q: crate::Option<lean_obj::LString> = "githubUrl?", default_branch_q: crate::Option<lean_obj::LString> = "defaultBranch?", sub_dir_q: crate::Option<crate::init::system::file_path::FilePath> = "subDir?"))]
     #[lean(ctor = "other", variant = Other, mk = <crate::lake::reservoir::RegistrySrc as crate::lake::reservoir::RegistrySrcApi>::other(data), fields(data: crate::lean_std::data::tree_map::raw::basic::Raw<lean_obj::LString, crate::lean::data::json::basic::Json> = "data"))]
     pub struct RegistrySrc;
-    pub struct RegistryVer;
 }

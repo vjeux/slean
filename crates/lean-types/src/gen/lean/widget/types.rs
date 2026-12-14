@@ -38,12 +38,8 @@ pub trait ModuleApi: Sized {
     fn mk(javascript: lean_obj::LString, javascript_hash: u64) -> Self;
     /// `javascript`
     fn javascript(&self) -> &lean_obj::LString;
-    /// `{ self with javascript := v }`
-    fn with_javascript(self, v: lean_obj::LString) -> Self;
     /// `javascriptHash`
     fn javascript_hash(&self) -> u64;
-    /// `{ self with javascriptHash := v }`
-    fn with_javascript_hash(self, v: u64) -> Self;
 }
 
 impl ModuleApi for Module {
@@ -62,14 +58,6 @@ impl ModuleApi for Module {
             .unwrap_or_else(|| panic!("Module: not a Module: {:?}", self.obj()));
         <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_javascript(self, v: lean_obj::LString) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn javascript_hash(&self) -> u64 {
         let c = self
             .obj()
@@ -77,141 +65,6 @@ impl ModuleApi for Module {
             .filter(|c| c.tag() == 0 && c.has_shape(1, 8))
             .unwrap_or_else(|| panic!("Module: not a Module: {:?}", self.obj()));
         c.u64(0)
-    }
-    fn with_javascript_hash(self, v: u64) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u64(0, v);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-}
-
-/// The fields of [`_1`] (`Lean.Widget.RpcEncodablePacket._@.Lean.Widget.Types.2243429567._hygCtx._hyg.1`), borrowed.
-pub struct _1View<'a> {
-    /// `id`
-    pub id: &'a crate::lean::data::json::basic::Json,
-    /// `javascriptHash`
-    pub javascript_hash: &'a crate::lean::data::json::basic::Json,
-    /// `props`
-    pub props: &'a crate::lean::data::json::basic::Json,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::_1 {
-    type View<'a> = _1View<'a>;
-    fn view(o: &lean_obj::Obj) -> _1View<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("_1: not a _1: {o:?}"));
-        _1View {
-            id: <crate::lean::data::json::basic::Json as lean_obj::Value>::cast_ref(c.field(0)),
-            javascript_hash: <crate::lean::data::json::basic::Json as lean_obj::Value>::cast_ref(
-                c.field(1),
-            ),
-            props: <crate::lean::data::json::basic::Json as lean_obj::Value>::cast_ref(c.field(2)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(3, 0))
-    }
-}
-
-/// `Lean.Widget.RpcEncodablePacket._@.Lean.Widget.Types.2243429567._hygCtx._hyg.1`
-pub type _1 = lean_obj::Lean<kinds::_1>;
-
-/// Constructor, fields and updates of [`_1`].
-pub trait _1Api: Sized {
-    /// `Lean.Widget.RpcEncodablePacket.mk._@.Lean.Widget.Types.2243429567._hygCtx._hyg.1`
-    fn mk(
-        id: crate::lean::data::json::basic::Json,
-        javascript_hash: crate::lean::data::json::basic::Json,
-        props: crate::lean::data::json::basic::Json,
-    ) -> Self;
-    /// `id`
-    fn id(&self) -> &crate::lean::data::json::basic::Json;
-    /// `{ self with id := v }`
-    fn with_id(self, v: crate::lean::data::json::basic::Json) -> Self;
-    /// `javascriptHash`
-    fn javascript_hash(&self) -> &crate::lean::data::json::basic::Json;
-    /// `{ self with javascriptHash := v }`
-    fn with_javascript_hash(self, v: crate::lean::data::json::basic::Json) -> Self;
-    /// `props`
-    fn props(&self) -> &crate::lean::data::json::basic::Json;
-    /// `{ self with props := v }`
-    fn with_props(self, v: crate::lean::data::json::basic::Json) -> Self;
-}
-
-impl _1Api for _1 {
-    fn mk(
-        id: crate::lean::data::json::basic::Json,
-        javascript_hash: crate::lean::data::json::basic::Json,
-        props: crate::lean::data::json::basic::Json,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(id),
-                    lean_obj::Value::into_obj(javascript_hash),
-                    lean_obj::Value::into_obj(props),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn id(&self) -> &crate::lean::data::json::basic::Json {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("_1: not a _1: {:?}", self.obj()));
-        <crate::lean::data::json::basic::Json as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_id(self, v: crate::lean::data::json::basic::Json) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn javascript_hash(&self) -> &crate::lean::data::json::basic::Json {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("_1: not a _1: {:?}", self.obj()));
-        <crate::lean::data::json::basic::Json as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_javascript_hash(self, v: crate::lean::data::json::basic::Json) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn props(&self) -> &crate::lean::data::json::basic::Json {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("_1: not a _1: {:?}", self.obj()));
-        <crate::lean::data::json::basic::Json as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_props(self, v: crate::lean::data::json::basic::Json) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -259,12 +112,8 @@ pub trait WidgetInstanceApi: Sized {
     fn with_id(self, v: crate::init::prelude::Name) -> Self;
     /// `javascriptHash`
     fn javascript_hash(&self) -> u64;
-    /// `{ self with javascriptHash := v }`
-    fn with_javascript_hash(self, v: u64) -> Self;
     /// `props`
     fn props(&self) -> &lean_obj::Obj;
-    /// `{ self with props := v }`
-    fn with_props(self, v: lean_obj::Obj) -> Self;
 }
 
 impl WidgetInstanceApi for WidgetInstance {
@@ -306,14 +155,6 @@ impl WidgetInstanceApi for WidgetInstance {
             .unwrap_or_else(|| panic!("WidgetInstance: not a WidgetInstance: {:?}", self.obj()));
         c.u64(0)
     }
-    fn with_javascript_hash(self, v: u64) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u64(0, v);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn props(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -322,20 +163,11 @@ impl WidgetInstanceApi for WidgetInstance {
             .unwrap_or_else(|| panic!("WidgetInstance: not a WidgetInstance: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_props(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
 }
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct Module;
-    pub struct _1;
     #[derive(lean_derive::RpcEncodable)]
     #[lean(name = "Lean.Widget.WidgetInstance", rust = crate::lean::widget::types::WidgetInstance, structure)]
     #[lean(field = "id", get = id, ty = crate::init::prelude::Name)]

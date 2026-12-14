@@ -1802,20 +1802,10 @@ pub trait NormalizeStateApi: Sized {
     ) -> Self;
     /// `freshPtr`
     fn fresh_ptr(&self) -> usize;
-    /// `{ self with freshPtr := v }`
-    fn with_fresh_ptr(self, v: usize) -> Self;
     /// `knownPtrs`
     fn known_ptrs(
         &self,
     ) -> &crate::lean_std::data::tree_map::basic::TreeMap<crate::Boxed<usize>, crate::Boxed<usize>>;
-    /// `{ self with knownPtrs := v }`
-    fn with_known_ptrs(
-        self,
-        v: crate::lean_std::data::tree_map::basic::TreeMap<
-            crate::Boxed<usize>,
-            crate::Boxed<usize>,
-        >,
-    ) -> Self;
 }
 
 impl NormalizeStateApi for NormalizeState {
@@ -1840,14 +1830,6 @@ impl NormalizeStateApi for NormalizeState {
             .unwrap_or_else(|| panic!("NormalizeState: not a NormalizeState: {:?}", self.obj()));
         c.usize(0)
     }
-    fn with_fresh_ptr(self, v: usize) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u64(0, v as u64);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn known_ptrs(
         &self,
     ) -> &crate::lean_std::data::tree_map::basic::TreeMap<crate::Boxed<usize>, crate::Boxed<usize>>
@@ -1858,20 +1840,6 @@ impl NormalizeStateApi for NormalizeState {
             .filter(|c| c.tag() == 0 && c.has_shape(1, 8))
             .unwrap_or_else(|| panic!("NormalizeState: not a NormalizeState: {:?}", self.obj()));
         <crate::lean_std::data::tree_map::basic::TreeMap<crate::Boxed<usize>, crate::Boxed<usize>> as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_known_ptrs(
-        self,
-        v: crate::lean_std::data::tree_map::basic::TreeMap<
-            crate::Boxed<usize>,
-            crate::Boxed<usize>,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -2274,8 +2242,6 @@ pub trait RunnerStateApi: Sized {
     ) -> Self;
     /// `uri`
     fn uri(&self) -> &lean_obj::LString;
-    /// `{ self with uri := v }`
-    fn with_uri(self, v: lean_obj::LString) -> Self;
     /// `synced`
     fn synced(&self) -> bool;
     /// `{ self with synced := v }`
@@ -2354,14 +2320,6 @@ impl RunnerStateApi for RunnerState {
             .filter(|c| c.tag() == 0 && c.has_shape(9, 1))
             .unwrap_or_else(|| panic!("RunnerState: not a RunnerState: {:?}", self.obj()));
         <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_uri(self, v: lean_obj::LString) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn synced(&self) -> bool {
         let c = self

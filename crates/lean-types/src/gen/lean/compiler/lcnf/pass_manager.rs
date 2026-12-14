@@ -57,20 +57,14 @@ pub trait PassApi: Sized {
     ) -> Self;
     /// `occurrence`
     fn occurrence(&self) -> &lean_obj::Nat;
-    /// `{ self with occurrence := v }`
-    fn with_occurrence(self, v: lean_obj::Nat) -> Self;
     /// `phase`
     fn phase(&self) -> crate::lean::compiler::lcnf::compiler_m::Phase;
     /// `{ self with phase := v }`
     fn with_phase(self, v: crate::lean::compiler::lcnf::compiler_m::Phase) -> Self;
     /// `phaseOut`
     fn phase_out(&self) -> crate::lean::compiler::lcnf::compiler_m::Phase;
-    /// `{ self with phaseOut := v }`
-    fn with_phase_out(self, v: crate::lean::compiler::lcnf::compiler_m::Phase) -> Self;
     /// `shouldAlwaysRunCheck`
     fn should_always_run_check(&self) -> bool;
-    /// `{ self with shouldAlwaysRunCheck := v }`
-    fn with_should_always_run_check(self, v: bool) -> Self;
     /// `name`
     fn name(&self) -> &crate::init::prelude::Name;
     /// `{ self with name := v }`
@@ -114,14 +108,6 @@ impl PassApi for Pass {
             .unwrap_or_else(|| panic!("Pass: not a Pass: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_occurrence(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn phase(&self) -> crate::lean::compiler::lcnf::compiler_m::Phase {
         let c = self
             .obj()
@@ -146,14 +132,6 @@ impl PassApi for Pass {
             .unwrap_or_else(|| panic!("Pass: not a Pass: {:?}", self.obj()));
         crate::lean::compiler::lcnf::compiler_m::Phase::from_repr(c.u8(1))
     }
-    fn with_phase_out(self, v: crate::lean::compiler::lcnf::compiler_m::Phase) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(1, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn should_always_run_check(&self) -> bool {
         let c = self
             .obj()
@@ -161,14 +139,6 @@ impl PassApi for Pass {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 3))
             .unwrap_or_else(|| panic!("Pass: not a Pass: {:?}", self.obj()));
         c.u8(2) != 0
-    }
-    fn with_should_always_run_check(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(2, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn name(&self) -> &crate::init::prelude::Name {
         let c = self

@@ -39,11 +39,6 @@ pub trait StateApi: Sized {
     fn visited_expr(
         &self,
     ) -> &crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::Expr>;
-    /// `{ self with visitedExpr := v }`
-    fn with_visited_expr(
-        self,
-        v: crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::Expr>,
-    ) -> Self;
     /// `result`
     fn result(&self) -> &lean_obj::LArray<crate::lean::expr::MVarId>;
     /// `{ self with result := v }`
@@ -76,17 +71,6 @@ impl StateApi for State {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
         <crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_visited_expr(
-        self,
-        v: crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::Expr>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn result(&self) -> &lean_obj::LArray<crate::lean::expr::MVarId> {
         let c = self

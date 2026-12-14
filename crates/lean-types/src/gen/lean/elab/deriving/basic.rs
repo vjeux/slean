@@ -49,12 +49,8 @@ pub trait DerivingClassViewApi: Sized {
     fn with_ref(self, v: crate::init::prelude::Syntax) -> Self;
     /// `hasExpose`
     fn has_expose(&self) -> bool;
-    /// `{ self with hasExpose := v }`
-    fn with_has_expose(self, v: bool) -> Self;
     /// `cls`
     fn cls(&self) -> &crate::init::prelude::TSyntax;
-    /// `{ self with cls := v }`
-    fn with_cls(self, v: crate::init::prelude::TSyntax) -> Self;
 }
 
 impl DerivingClassViewApi for DerivingClassView {
@@ -110,14 +106,6 @@ impl DerivingClassViewApi for DerivingClassView {
             });
         c.u8(0) != 0
     }
-    fn with_has_expose(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn cls(&self) -> &crate::init::prelude::TSyntax {
         let c = self
             .obj()
@@ -130,14 +118,6 @@ impl DerivingClassViewApi for DerivingClassView {
                 )
             });
         <crate::init::prelude::TSyntax as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_cls(self, v: crate::init::prelude::TSyntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -178,12 +158,8 @@ pub trait MkInstResultApi: Sized {
     fn mk(inst_type: crate::lean::expr::Expr, inst_val: crate::lean::expr::Expr) -> Self;
     /// `instType`
     fn inst_type(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with instType := v }`
-    fn with_inst_type(self, v: crate::lean::expr::Expr) -> Self;
     /// `instVal`
     fn inst_val(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with instVal := v }`
-    fn with_inst_val(self, v: crate::lean::expr::Expr) -> Self;
 }
 
 impl MkInstResultApi for MkInstResult {
@@ -208,14 +184,6 @@ impl MkInstResultApi for MkInstResult {
             .unwrap_or_else(|| panic!("MkInstResult: not a MkInstResult: {:?}", self.obj()));
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_inst_type(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn inst_val(&self) -> &crate::lean::expr::Expr {
         let c = self
             .obj()
@@ -223,14 +191,6 @@ impl MkInstResultApi for MkInstResult {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("MkInstResult: not a MkInstResult: {:?}", self.obj()));
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_inst_val(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

@@ -123,99 +123,6 @@ impl PosIteratorApi for PosIterator {
     }
 }
 
-/// The fields of [`RevByteIterator`] (`String.Slice.RevByteIterator`), borrowed.
-pub struct RevByteIteratorView<'a> {
-    /// `s`
-    pub s: &'a crate::init::data::string::defs::Slice,
-    /// `offset`
-    pub offset: &'a crate::init::prelude::PosRaw,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::RevByteIterator {
-    type View<'a> = RevByteIteratorView<'a>;
-    fn view(o: &lean_obj::Obj) -> RevByteIteratorView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("RevByteIterator: not a RevByteIterator: {o:?}"));
-        RevByteIteratorView {
-            s: <crate::init::data::string::defs::Slice as lean_obj::Value>::cast_ref(c.field(0)),
-            offset: <crate::init::prelude::PosRaw as lean_obj::Value>::cast_ref(c.field(1)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 0))
-    }
-}
-
-/// `String.Slice.RevByteIterator`
-pub type RevByteIterator = lean_obj::Lean<kinds::RevByteIterator>;
-
-/// Constructor, fields and updates of [`RevByteIterator`].
-pub trait RevByteIteratorApi: Sized {
-    /// `String.Slice.RevByteIterator.mk`
-    fn mk(s: crate::init::data::string::defs::Slice, offset: crate::init::prelude::PosRaw) -> Self;
-    /// `s`
-    fn s(&self) -> &crate::init::data::string::defs::Slice;
-    /// `{ self with s := v }`
-    fn with_s(self, v: crate::init::data::string::defs::Slice) -> Self;
-    /// `offset`
-    fn offset(&self) -> &crate::init::prelude::PosRaw;
-    /// `{ self with offset := v }`
-    fn with_offset(self, v: crate::init::prelude::PosRaw) -> Self;
-}
-
-impl RevByteIteratorApi for RevByteIterator {
-    fn mk(s: crate::init::data::string::defs::Slice, offset: crate::init::prelude::PosRaw) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(s),
-                    lean_obj::Value::into_obj(offset),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn s(&self) -> &crate::init::data::string::defs::Slice {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("RevByteIterator: not a RevByteIterator: {:?}", self.obj()));
-        <crate::init::data::string::defs::Slice as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_s(self, v: crate::init::data::string::defs::Slice) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn offset(&self) -> &crate::init::prelude::PosRaw {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("RevByteIterator: not a RevByteIterator: {:?}", self.obj()));
-        <crate::init::prelude::PosRaw as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_offset(self, v: crate::init::prelude::PosRaw) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-}
-
 /// `String.Slice.RevPosIterator`, represented by its field `currPos`.
 impl lean_obj::Kind for kinds::RevPosIterator {
     type View<'a> = &'a crate::init::data::string::defs::SlicePos;
@@ -258,7 +165,6 @@ pub mod kinds {
     #[lean(name = "String.Slice.PosIterator", rust = crate::init::data::string::iterate::PosIterator, structure)]
     #[lean(field = "currPos", get = curr_pos, ty = crate::init::data::string::defs::SlicePos)]
     pub struct PosIterator;
-    pub struct RevByteIterator;
     #[derive(lean_derive::Inhabited)]
     #[lean(default = <crate::init::data::string::iterate::RevPosIterator as crate::init::data::string::iterate::RevPosIteratorApi>::mk(<crate::init::data::string::defs::SlicePos as crate::init::data::string::defs::SlicePosApi>::mk(<crate::init::prelude::PosRaw as crate::init::prelude::PosRawApi>::mk(lean_obj::Nat::from_u64(0)))))]
     #[lean(name = "String.Slice.RevPosIterator", rust = crate::init::data::string::iterate::RevPosIterator, structure)]

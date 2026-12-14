@@ -718,16 +718,10 @@ pub trait CtorHeaderResultApi: Sized {
     ) -> Self;
     /// `ctorFn`
     fn ctor_fn(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with ctorFn := v }`
-    fn with_ctor_fn(self, v: crate::lean::expr::Expr) -> Self;
     /// `ctorFnType`
     fn ctor_fn_type(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with ctorFnType := v }`
-    fn with_ctor_fn_type(self, v: crate::lean::expr::Expr) -> Self;
     /// `structType`
     fn struct_type(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with structType := v }`
-    fn with_struct_type(self, v: crate::lean::expr::Expr) -> Self;
     /// `levels`
     fn levels(&self) -> &crate::List<crate::lean::level::Level>;
     /// `{ self with levels := v }`
@@ -771,14 +765,6 @@ impl CtorHeaderResultApi for CtorHeaderResult {
             });
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_ctor_fn(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn ctor_fn_type(&self) -> &crate::lean::expr::Expr {
         let c = self
             .obj()
@@ -789,14 +775,6 @@ impl CtorHeaderResultApi for CtorHeaderResult {
             });
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_ctor_fn_type(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn struct_type(&self) -> &crate::lean::expr::Expr {
         let c = self
             .obj()
@@ -806,14 +784,6 @@ impl CtorHeaderResultApi for CtorHeaderResult {
                 panic!("CtorHeaderResult: not a CtorHeaderResult: {:?}", self.obj())
             });
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_struct_type(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn levels(&self) -> &crate::List<crate::lean::level::Level> {
         let c = self
@@ -1177,16 +1147,10 @@ pub trait PendingFieldApi: Sized {
     ) -> Self;
     /// `fieldName`
     fn field_name(&self) -> &crate::init::prelude::Name;
-    /// `{ self with fieldName := v }`
-    fn with_field_name(self, v: crate::init::prelude::Name) -> Self;
     /// `fieldType`
     fn field_type(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with fieldType := v }`
-    fn with_field_type(self, v: crate::lean::expr::Expr) -> Self;
     /// `required`
     fn required(&self) -> bool;
-    /// `{ self with required := v }`
-    fn with_required(self, v: bool) -> Self;
     /// `val?`
     fn val_q(
         &self,
@@ -1242,14 +1206,6 @@ impl PendingFieldApi for PendingField {
             .unwrap_or_else(|| panic!("PendingField: not a PendingField: {:?}", self.obj()));
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_field_name(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn field_type(&self) -> &crate::lean::expr::Expr {
         let c = self
             .obj()
@@ -1258,14 +1214,6 @@ impl PendingFieldApi for PendingField {
             .unwrap_or_else(|| panic!("PendingField: not a PendingField: {:?}", self.obj()));
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_field_type(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn required(&self) -> bool {
         let c = self
             .obj()
@@ -1273,14 +1221,6 @@ impl PendingFieldApi for PendingField {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 1))
             .unwrap_or_else(|| panic!("PendingField: not a PendingField: {:?}", self.obj()));
         c.u8(0) != 0
-    }
-    fn with_required(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn val_q(
         &self,
@@ -1365,8 +1305,6 @@ pub trait SavedStateApi: Sized {
     ) -> Self;
     /// `termState`
     fn term_state(&self) -> &crate::lean::elab::term::term_elab_m::TermSavedState;
-    /// `{ self with termState := v }`
-    fn with_term_state(self, v: crate::lean::elab::term::term_elab_m::TermSavedState) -> Self;
     /// `state`
     fn state(&self) -> &crate::lean::elab::struct_inst::StructInstState;
     /// `{ self with state := v }`
@@ -1399,14 +1337,6 @@ impl SavedStateApi for SavedState {
         <crate::lean::elab::term::term_elab_m::TermSavedState as lean_obj::Value>::cast_ref(
             c.field(0),
         )
-    }
-    fn with_term_state(self, v: crate::lean::elab::term::term_elab_m::TermSavedState) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn state(&self) -> &crate::lean::elab::struct_inst::StructInstState {
         let c = self
@@ -1512,28 +1442,16 @@ pub trait StructInstContextApi: Sized {
     fn with_view_(self, v: crate::lean::elab::struct_inst::StructInstView) -> Self;
     /// `useParentInstanceFields`
     fn use_parent_instance_fields(&self) -> bool;
-    /// `{ self with useParentInstanceFields := v }`
-    fn with_use_parent_instance_fields(self, v: bool) -> Self;
     /// `useDefaults`
     fn use_defaults(&self) -> bool;
-    /// `{ self with useDefaults := v }`
-    fn with_use_defaults(self, v: bool) -> Self;
     /// `useInhabited`
     fn use_inhabited(&self) -> bool;
-    /// `{ self with useInhabited := v }`
-    fn with_use_inhabited(self, v: bool) -> Self;
     /// `unsynthesizedAsMVars`
     fn unsynthesized_as_m_vars(&self) -> bool;
-    /// `{ self with unsynthesizedAsMVars := v }`
-    fn with_unsynthesized_as_m_vars(self, v: bool) -> Self;
     /// `structName`
     fn struct_name(&self) -> &crate::init::prelude::Name;
-    /// `{ self with structName := v }`
-    fn with_struct_name(self, v: crate::init::prelude::Name) -> Self;
     /// `structType`
     fn struct_type(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with structType := v }`
-    fn with_struct_type(self, v: crate::lean::expr::Expr) -> Self;
     /// `levels`
     fn levels(&self) -> &crate::List<crate::lean::level::Level>;
     /// `{ self with levels := v }`
@@ -1548,8 +1466,6 @@ pub trait StructInstContextApi: Sized {
     fn with_val(self, v: crate::lean::expr::Expr) -> Self;
     /// `fieldViews`
     fn field_views(&self) -> &lean_obj::Obj;
-    /// `{ self with fieldViews := v }`
-    fn with_field_views(self, v: lean_obj::Obj) -> Self;
 }
 
 impl StructInstContextApi for StructInstContext {
@@ -1621,14 +1537,6 @@ impl StructInstContextApi for StructInstContext {
             });
         c.u8(0) != 0
     }
-    fn with_use_parent_instance_fields(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn use_defaults(&self) -> bool {
         let c = self
             .obj()
@@ -1641,14 +1549,6 @@ impl StructInstContextApi for StructInstContext {
                 )
             });
         c.u8(1) != 0
-    }
-    fn with_use_defaults(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(1, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn use_inhabited(&self) -> bool {
         let c = self
@@ -1663,14 +1563,6 @@ impl StructInstContextApi for StructInstContext {
             });
         c.u8(2) != 0
     }
-    fn with_use_inhabited(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(2, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn unsynthesized_as_m_vars(&self) -> bool {
         let c = self
             .obj()
@@ -1683,14 +1575,6 @@ impl StructInstContextApi for StructInstContext {
                 )
             });
         c.u8(3) != 0
-    }
-    fn with_unsynthesized_as_m_vars(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(3, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn struct_name(&self) -> &crate::init::prelude::Name {
         let c = self
@@ -1705,14 +1589,6 @@ impl StructInstContextApi for StructInstContext {
             });
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_struct_name(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn struct_type(&self) -> &crate::lean::expr::Expr {
         let c = self
             .obj()
@@ -1725,14 +1601,6 @@ impl StructInstContextApi for StructInstContext {
                 )
             });
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_struct_type(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn levels(&self) -> &crate::List<crate::lean::level::Level> {
         let c = self
@@ -1809,14 +1677,6 @@ impl StructInstContextApi for StructInstContext {
                 )
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(6))
-    }
-    fn with_field_views(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(6, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

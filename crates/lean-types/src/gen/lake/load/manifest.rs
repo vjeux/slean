@@ -50,23 +50,12 @@ pub trait ManifestApi: Sized {
     fn with_name(self, v: crate::init::prelude::Name) -> Self;
     /// `lakeDir`
     fn lake_dir(&self) -> &crate::init::system::file_path::FilePath;
-    /// `{ self with lakeDir := v }`
-    fn with_lake_dir(self, v: crate::init::system::file_path::FilePath) -> Self;
     /// `fixedToolchain`
     fn fixed_toolchain(&self) -> bool;
-    /// `{ self with fixedToolchain := v }`
-    fn with_fixed_toolchain(self, v: bool) -> Self;
     /// `packagesDir?`
     fn packages_dir_q(&self) -> &crate::Option<crate::init::system::file_path::FilePath>;
-    /// `{ self with packagesDir? := v }`
-    fn with_packages_dir_q(
-        self,
-        v: crate::Option<crate::init::system::file_path::FilePath>,
-    ) -> Self;
     /// `packages`
     fn packages(&self) -> &lean_obj::LArray<crate::lake::load::manifest::PackageEntry>;
-    /// `{ self with packages := v }`
-    fn with_packages(self, v: lean_obj::LArray<crate::lake::load::manifest::PackageEntry>) -> Self;
 }
 
 impl ManifestApi for Manifest {
@@ -116,14 +105,6 @@ impl ManifestApi for Manifest {
             .unwrap_or_else(|| panic!("Manifest: not a Manifest: {:?}", self.obj()));
         <crate::init::system::file_path::FilePath as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_lake_dir(self, v: crate::init::system::file_path::FilePath) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn fixed_toolchain(&self) -> bool {
         let c = self
             .obj()
@@ -131,14 +112,6 @@ impl ManifestApi for Manifest {
             .filter(|c| c.tag() == 0 && c.has_shape(4, 1))
             .unwrap_or_else(|| panic!("Manifest: not a Manifest: {:?}", self.obj()));
         c.u8(0) != 0
-    }
-    fn with_fixed_toolchain(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn packages_dir_q(&self) -> &crate::Option<crate::init::system::file_path::FilePath> {
         let c = self
@@ -150,17 +123,6 @@ impl ManifestApi for Manifest {
             c.field(2),
         )
     }
-    fn with_packages_dir_q(
-        self,
-        v: crate::Option<crate::init::system::file_path::FilePath>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn packages(&self) -> &lean_obj::LArray<crate::lake::load::manifest::PackageEntry> {
         let c = self
             .obj()
@@ -170,14 +132,6 @@ impl ManifestApi for Manifest {
         <lean_obj::LArray<crate::lake::load::manifest::PackageEntry> as lean_obj::Value>::cast_ref(
             c.field(3),
         )
-    }
-    fn with_packages(self, v: lean_obj::LArray<crate::lake::load::manifest::PackageEntry>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

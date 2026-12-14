@@ -49,20 +49,12 @@ pub trait ElabAppArgsContextApi: Sized {
     ) -> Self;
     /// `ellipsis`
     fn ellipsis(&self) -> bool;
-    /// `{ self with ellipsis := v }`
-    fn with_ellipsis(self, v: bool) -> Self;
     /// `explicit`
     fn explicit(&self) -> bool;
-    /// `{ self with explicit := v }`
-    fn with_explicit(self, v: bool) -> Self;
     /// `resultIsOutParamSupport`
     fn result_is_out_param_support(&self) -> bool;
-    /// `{ self with resultIsOutParamSupport := v }`
-    fn with_result_is_out_param_support(self, v: bool) -> Self;
     /// `numImplicitParams`
     fn num_implicit_params(&self) -> &lean_obj::Nat;
-    /// `{ self with numImplicitParams := v }`
-    fn with_num_implicit_params(self, v: lean_obj::Nat) -> Self;
 }
 
 impl ElabAppArgsContextApi for ElabAppArgsContext {
@@ -93,14 +85,6 @@ impl ElabAppArgsContextApi for ElabAppArgsContext {
             });
         c.u8(0) != 0
     }
-    fn with_ellipsis(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn explicit(&self) -> bool {
         let c = self
             .obj()
@@ -113,14 +97,6 @@ impl ElabAppArgsContextApi for ElabAppArgsContext {
                 )
             });
         c.u8(1) != 0
-    }
-    fn with_explicit(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(1, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn result_is_out_param_support(&self) -> bool {
         let c = self
@@ -135,14 +111,6 @@ impl ElabAppArgsContextApi for ElabAppArgsContext {
             });
         c.u8(2) != 0
     }
-    fn with_result_is_out_param_support(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(2, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn num_implicit_params(&self) -> &lean_obj::Nat {
         let c = self
             .obj()
@@ -155,14 +123,6 @@ impl ElabAppArgsContextApi for ElabAppArgsContext {
                 )
             });
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_num_implicit_params(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -626,8 +586,6 @@ pub trait ElabElimContextApi: Sized {
     ) -> Self;
     /// `elimInfo`
     fn elim_info(&self) -> &crate::lean::elab::app::ElabElimInfo;
-    /// `{ self with elimInfo := v }`
-    fn with_elim_info(self, v: crate::lean::elab::app::ElabElimInfo) -> Self;
     /// `expectedType`
     fn expected_type(&self) -> &crate::lean::expr::Expr;
     /// `{ self with expectedType := v }`
@@ -658,14 +616,6 @@ impl ElabElimContextApi for ElabElimContext {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("ElabElimContext: not a ElabElimContext: {:?}", self.obj()));
         <crate::lean::elab::app::ElabElimInfo as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_elim_info(self, v: crate::lean::elab::app::ElabElimInfo) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn expected_type(&self) -> &crate::lean::expr::Expr {
         let c = self

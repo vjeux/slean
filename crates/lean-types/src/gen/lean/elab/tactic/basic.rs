@@ -124,8 +124,6 @@ pub trait EvalTacticFailureApi: Sized {
     ) -> Self;
     /// `exception`
     fn exception(&self) -> &crate::lean::exception::Exception;
-    /// `{ self with exception := v }`
-    fn with_exception(self, v: crate::lean::exception::Exception) -> Self;
     /// `state`
     fn state(&self) -> &crate::lean::elab::term::term_elab_m::TacticSavedState;
     /// `{ self with state := v }`
@@ -161,14 +159,6 @@ impl EvalTacticFailureApi for EvalTacticFailure {
                 )
             });
         <crate::lean::exception::Exception as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_exception(self, v: crate::lean::exception::Exception) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn state(&self) -> &crate::lean::elab::term::term_elab_m::TacticSavedState {
         let c = self

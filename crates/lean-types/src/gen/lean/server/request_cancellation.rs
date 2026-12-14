@@ -145,30 +145,13 @@ pub trait RequestCancellationTokenApi: Sized {
     ) -> Self;
     /// `cancelledByCancelRequest`
     fn cancelled_by_cancel_request(&self) -> &crate::init::system::cancel_token::CancelToken;
-    /// `{ self with cancelledByCancelRequest := v }`
-    fn with_cancelled_by_cancel_request(
-        self,
-        v: crate::init::system::cancel_token::CancelToken,
-    ) -> Self;
     /// `cancelledByEdit`
     fn cancelled_by_edit(&self) -> &crate::init::system::cancel_token::CancelToken;
-    /// `{ self with cancelledByEdit := v }`
-    fn with_cancelled_by_edit(self, v: crate::init::system::cancel_token::CancelToken) -> Self;
     /// `requestCancellationPromise`
     fn request_cancellation_promise(&self)
     -> &crate::init::system::promise::Promise<lean_obj::Obj>;
-    /// `{ self with requestCancellationPromise := v }`
-    fn with_request_cancellation_promise(
-        self,
-        v: crate::init::system::promise::Promise<lean_obj::Obj>,
-    ) -> Self;
     /// `editCancellationPromise`
     fn edit_cancellation_promise(&self) -> &crate::init::system::promise::Promise<lean_obj::Obj>;
-    /// `{ self with editCancellationPromise := v }`
-    fn with_edit_cancellation_promise(
-        self,
-        v: crate::init::system::promise::Promise<lean_obj::Obj>,
-    ) -> Self;
 }
 
 impl RequestCancellationTokenApi for RequestCancellationToken {
@@ -205,17 +188,6 @@ impl RequestCancellationTokenApi for RequestCancellationToken {
             });
         <crate::init::system::cancel_token::CancelToken as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_cancelled_by_cancel_request(
-        self,
-        v: crate::init::system::cancel_token::CancelToken,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn cancelled_by_edit(&self) -> &crate::init::system::cancel_token::CancelToken {
         let c = self
             .obj()
@@ -228,14 +200,6 @@ impl RequestCancellationTokenApi for RequestCancellationToken {
                 )
             });
         <crate::init::system::cancel_token::CancelToken as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_cancelled_by_edit(self, v: crate::init::system::cancel_token::CancelToken) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn request_cancellation_promise(
         &self,
@@ -254,17 +218,6 @@ impl RequestCancellationTokenApi for RequestCancellationToken {
             c.field(2),
         )
     }
-    fn with_request_cancellation_promise(
-        self,
-        v: crate::init::system::promise::Promise<lean_obj::Obj>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn edit_cancellation_promise(&self) -> &crate::init::system::promise::Promise<lean_obj::Obj> {
         let c = self
             .obj()
@@ -279,17 +232,6 @@ impl RequestCancellationTokenApi for RequestCancellationToken {
         <crate::init::system::promise::Promise<lean_obj::Obj> as lean_obj::Value>::cast_ref(
             c.field(3),
         )
-    }
-    fn with_edit_cancellation_promise(
-        self,
-        v: crate::init::system::promise::Promise<lean_obj::Obj>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

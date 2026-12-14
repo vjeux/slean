@@ -186,11 +186,6 @@ pub trait InfoApi: Sized {
     ) -> Self;
     /// `revDeps`
     fn rev_deps(&self) -> &lean_obj::LArray<lean_obj::LArray<lean_obj::LArray<lean_obj::Nat>>>;
-    /// `{ self with revDeps := v }`
-    fn with_rev_deps(
-        self,
-        v: lean_obj::LArray<lean_obj::LArray<lean_obj::LArray<lean_obj::Nat>>>,
-    ) -> Self;
 }
 
 impl InfoApi for Info {
@@ -246,17 +241,6 @@ impl InfoApi for Info {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("Info: not a Info: {:?}", self.obj()));
         <lean_obj::LArray<lean_obj::LArray<lean_obj::LArray<lean_obj::Nat>>> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_rev_deps(
-        self,
-        v: lean_obj::LArray<lean_obj::LArray<lean_obj::LArray<lean_obj::Nat>>>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

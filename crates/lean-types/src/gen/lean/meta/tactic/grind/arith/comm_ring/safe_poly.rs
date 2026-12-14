@@ -57,16 +57,10 @@ pub trait SimpResultApi: Sized {
     fn with_p(self, v: crate::init::grind::ring::comm_solver::Poly) -> Self;
     /// `k₁`
     fn k1(&self) -> &lean_obj::Int;
-    /// `{ self with k₁ := v }`
-    fn with_k1(self, v: lean_obj::Int) -> Self;
     /// `k₂`
     fn k2(&self) -> &lean_obj::Int;
-    /// `{ self with k₂ := v }`
-    fn with_k2(self, v: lean_obj::Int) -> Self;
     /// `m₂`
     fn m2(&self) -> &crate::init::grind::ring::comm_solver::Mon;
-    /// `{ self with m₂ := v }`
-    fn with_m2(self, v: crate::init::grind::ring::comm_solver::Mon) -> Self;
 }
 
 impl SimpResultApi for SimpResult {
@@ -114,14 +108,6 @@ impl SimpResultApi for SimpResult {
             .unwrap_or_else(|| panic!("SimpResult: not a SimpResult: {:?}", self.obj()));
         <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_k1(self, v: lean_obj::Int) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn k2(&self) -> &lean_obj::Int {
         let c = self
             .obj()
@@ -130,14 +116,6 @@ impl SimpResultApi for SimpResult {
             .unwrap_or_else(|| panic!("SimpResult: not a SimpResult: {:?}", self.obj()));
         <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_k2(self, v: lean_obj::Int) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn m2(&self) -> &crate::init::grind::ring::comm_solver::Mon {
         let c = self
             .obj()
@@ -145,14 +123,6 @@ impl SimpResultApi for SimpResult {
             .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
             .unwrap_or_else(|| panic!("SimpResult: not a SimpResult: {:?}", self.obj()));
         <crate::init::grind::ring::comm_solver::Mon as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_m2(self, v: crate::init::grind::ring::comm_solver::Mon) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

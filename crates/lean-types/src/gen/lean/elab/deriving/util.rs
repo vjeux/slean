@@ -43,20 +43,12 @@ pub trait ContextApi: Sized {
     ) -> Self;
     /// `instName`
     fn inst_name(&self) -> &crate::init::prelude::Name;
-    /// `{ self with instName := v }`
-    fn with_inst_name(self, v: crate::init::prelude::Name) -> Self;
     /// `typeInfos`
     fn type_infos(&self) -> &lean_obj::LArray<crate::lean::declaration::InductiveVal>;
-    /// `{ self with typeInfos := v }`
-    fn with_type_infos(self, v: lean_obj::LArray<crate::lean::declaration::InductiveVal>) -> Self;
     /// `auxFunNames`
     fn aux_fun_names(&self) -> &lean_obj::LArray<crate::init::prelude::Name>;
-    /// `{ self with auxFunNames := v }`
-    fn with_aux_fun_names(self, v: lean_obj::LArray<crate::init::prelude::Name>) -> Self;
     /// `usePartial`
     fn use_partial(&self) -> bool;
-    /// `{ self with usePartial := v }`
-    fn with_use_partial(self, v: bool) -> Self;
 }
 
 impl ContextApi for Context {
@@ -88,14 +80,6 @@ impl ContextApi for Context {
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_inst_name(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn type_infos(&self) -> &lean_obj::LArray<crate::lean::declaration::InductiveVal> {
         let c = self
             .obj()
@@ -106,14 +90,6 @@ impl ContextApi for Context {
             c.field(1),
         )
     }
-    fn with_type_infos(self, v: lean_obj::LArray<crate::lean::declaration::InductiveVal>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn aux_fun_names(&self) -> &lean_obj::LArray<crate::init::prelude::Name> {
         let c = self
             .obj()
@@ -122,14 +98,6 @@ impl ContextApi for Context {
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <lean_obj::LArray<crate::init::prelude::Name> as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_aux_fun_names(self, v: lean_obj::LArray<crate::init::prelude::Name>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn use_partial(&self) -> bool {
         let c = self
             .obj()
@@ -137,14 +105,6 @@ impl ContextApi for Context {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 1))
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         c.u8(0) != 0
-    }
-    fn with_use_partial(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -207,16 +167,10 @@ pub trait HeaderApi: Sized {
     fn with_binders(self, v: lean_obj::LArray<crate::init::prelude::TSyntax>) -> Self;
     /// `argNames`
     fn arg_names(&self) -> &lean_obj::LArray<crate::init::prelude::Name>;
-    /// `{ self with argNames := v }`
-    fn with_arg_names(self, v: lean_obj::LArray<crate::init::prelude::Name>) -> Self;
     /// `targetNames`
     fn target_names(&self) -> &lean_obj::LArray<crate::init::prelude::Name>;
-    /// `{ self with targetNames := v }`
-    fn with_target_names(self, v: lean_obj::LArray<crate::init::prelude::Name>) -> Self;
     /// `targetType`
     fn target_type(&self) -> &crate::init::prelude::TSyntax;
-    /// `{ self with targetType := v }`
-    fn with_target_type(self, v: crate::init::prelude::TSyntax) -> Self;
 }
 
 impl HeaderApi for Header {
@@ -264,14 +218,6 @@ impl HeaderApi for Header {
             .unwrap_or_else(|| panic!("Header: not a Header: {:?}", self.obj()));
         <lean_obj::LArray<crate::init::prelude::Name> as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_arg_names(self, v: lean_obj::LArray<crate::init::prelude::Name>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn target_names(&self) -> &lean_obj::LArray<crate::init::prelude::Name> {
         let c = self
             .obj()
@@ -280,14 +226,6 @@ impl HeaderApi for Header {
             .unwrap_or_else(|| panic!("Header: not a Header: {:?}", self.obj()));
         <lean_obj::LArray<crate::init::prelude::Name> as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_target_names(self, v: lean_obj::LArray<crate::init::prelude::Name>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn target_type(&self) -> &crate::init::prelude::TSyntax {
         let c = self
             .obj()
@@ -295,14 +233,6 @@ impl HeaderApi for Header {
             .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
             .unwrap_or_else(|| panic!("Header: not a Header: {:?}", self.obj()));
         <crate::init::prelude::TSyntax as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_target_type(self, v: crate::init::prelude::TSyntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

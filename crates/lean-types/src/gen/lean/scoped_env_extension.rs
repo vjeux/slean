@@ -239,40 +239,22 @@ pub trait ScopedEnvExtensionDescrApi<T0, T1, T2>: Sized {
     fn with_name(self, v: crate::init::prelude::Name) -> Self;
     /// `mkInitial`
     fn mk_initial(&self) -> &lean_obj::Obj;
-    /// `{ self with mkInitial := v }`
-    fn with_mk_initial(self, v: lean_obj::Obj) -> Self;
     /// `ofOLeanEntry`
     fn of_o_lean_entry(&self) -> &lean_obj::Obj;
-    /// `{ self with ofOLeanEntry := v }`
-    fn with_of_o_lean_entry(self, v: lean_obj::Obj) -> Self;
     /// `toOLeanEntry`
     fn to_o_lean_entry(&self) -> &lean_obj::Obj;
-    /// `{ self with toOLeanEntry := v }`
-    fn with_to_o_lean_entry(self, v: lean_obj::Obj) -> Self;
     /// `addEntry`
     fn add_entry(&self) -> &lean_obj::Obj;
-    /// `{ self with addEntry := v }`
-    fn with_add_entry(self, v: lean_obj::Obj) -> Self;
     /// `finalizeImport`
     fn finalize_import(&self) -> &lean_obj::Obj;
-    /// `{ self with finalizeImport := v }`
-    fn with_finalize_import(self, v: lean_obj::Obj) -> Self;
     /// `exportEntry?`
     fn export_entry_q(&self) -> &lean_obj::Obj;
-    /// `{ self with exportEntry? := v }`
-    fn with_export_entry_q(self, v: lean_obj::Obj) -> Self;
     /// `trackGen`
     fn track_gen(&self) -> bool;
-    /// `{ self with trackGen := v }`
-    fn with_track_gen(self, v: bool) -> Self;
     /// `logWrites`
     fn log_writes(&self) -> bool;
-    /// `{ self with logWrites := v }`
-    fn with_log_writes(self, v: bool) -> Self;
     /// `entryDecl?`
     fn entry_decl_q(&self) -> &crate::Option<lean_obj::Obj>;
-    /// `{ self with entryDecl? := v }`
-    fn with_entry_decl_q(self, v: crate::Option<lean_obj::Obj>) -> Self;
 }
 
 impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value>
@@ -344,14 +326,6 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value>
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_mk_initial(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn of_o_lean_entry(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -364,14 +338,6 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value>
                 )
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_of_o_lean_entry(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn to_o_lean_entry(&self) -> &lean_obj::Obj {
         let c = self
@@ -386,14 +352,6 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value>
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(3))
     }
-    fn with_to_o_lean_entry(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn add_entry(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -406,14 +364,6 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value>
                 )
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(4))
-    }
-    fn with_add_entry(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn finalize_import(&self) -> &lean_obj::Obj {
         let c = self
@@ -428,14 +378,6 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value>
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(5))
     }
-    fn with_finalize_import(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(5, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn export_entry_q(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -448,14 +390,6 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value>
                 )
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(6))
-    }
-    fn with_export_entry_q(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(6, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn track_gen(&self) -> bool {
         let c = self
@@ -470,14 +404,6 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value>
             });
         c.u8(0) != 0
     }
-    fn with_track_gen(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn log_writes(&self) -> bool {
         let c = self
             .obj()
@@ -491,14 +417,6 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value>
             });
         c.u8(1) != 0
     }
-    fn with_log_writes(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(1, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn entry_decl_q(&self) -> &crate::Option<lean_obj::Obj> {
         let c = self
             .obj()
@@ -511,14 +429,6 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value>
                 )
             });
         <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(7))
-    }
-    fn with_entry_decl_q(self, v: crate::Option<lean_obj::Obj>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(7, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -1037,32 +947,18 @@ pub trait SimpleScopedEnvExtensionDescrApi<T0, T1>: Sized {
     fn with_name(self, v: crate::init::prelude::Name) -> Self;
     /// `addEntry`
     fn add_entry(&self) -> &lean_obj::Obj;
-    /// `{ self with addEntry := v }`
-    fn with_add_entry(self, v: lean_obj::Obj) -> Self;
     /// `initial`
     fn initial(&self) -> &T1;
-    /// `{ self with initial := v }`
-    fn with_initial(self, v: T1) -> Self;
     /// `finalizeImport`
     fn finalize_import(&self) -> &lean_obj::Obj;
-    /// `{ self with finalizeImport := v }`
-    fn with_finalize_import(self, v: lean_obj::Obj) -> Self;
     /// `exportEntry?`
     fn export_entry_q(&self) -> &lean_obj::Obj;
-    /// `{ self with exportEntry? := v }`
-    fn with_export_entry_q(self, v: lean_obj::Obj) -> Self;
     /// `trackGen`
     fn track_gen(&self) -> bool;
-    /// `{ self with trackGen := v }`
-    fn with_track_gen(self, v: bool) -> Self;
     /// `logWrites`
     fn log_writes(&self) -> bool;
-    /// `{ self with logWrites := v }`
-    fn with_log_writes(self, v: bool) -> Self;
     /// `entryDecl?`
     fn entry_decl_q(&self) -> &crate::Option<lean_obj::Obj>;
-    /// `{ self with entryDecl? := v }`
-    fn with_entry_decl_q(self, v: crate::Option<lean_obj::Obj>) -> Self;
 }
 
 impl<T0: lean_obj::Value, T1: lean_obj::Value> SimpleScopedEnvExtensionDescrApi<T0, T1>
@@ -1130,14 +1026,6 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value> SimpleScopedEnvExtensionDescrApi<
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_add_entry(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn initial(&self) -> &T1 {
         let c = self
             .obj()
@@ -1150,14 +1038,6 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value> SimpleScopedEnvExtensionDescrApi<
                 )
             });
         <T1 as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_initial(self, v: T1) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn finalize_import(&self) -> &lean_obj::Obj {
         let c = self
@@ -1172,14 +1052,6 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value> SimpleScopedEnvExtensionDescrApi<
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(3))
     }
-    fn with_finalize_import(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn export_entry_q(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -1192,14 +1064,6 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value> SimpleScopedEnvExtensionDescrApi<
                 )
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(4))
-    }
-    fn with_export_entry_q(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn track_gen(&self) -> bool {
         let c = self
@@ -1214,14 +1078,6 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value> SimpleScopedEnvExtensionDescrApi<
             });
         c.u8(0) != 0
     }
-    fn with_track_gen(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn log_writes(&self) -> bool {
         let c = self
             .obj()
@@ -1235,14 +1091,6 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value> SimpleScopedEnvExtensionDescrApi<
             });
         c.u8(1) != 0
     }
-    fn with_log_writes(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(1, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn entry_decl_q(&self) -> &crate::Option<lean_obj::Obj> {
         let c = self
             .obj()
@@ -1255,14 +1103,6 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value> SimpleScopedEnvExtensionDescrApi<
                 )
             });
         <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(5))
-    }
-    fn with_entry_decl_q(self, v: crate::Option<lean_obj::Obj>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(5, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

@@ -61,8 +61,6 @@ pub trait ResultApi: Sized {
     ) -> Self;
     /// `unmatchedFrames`
     fn unmatched_frames(&self) -> &lean_obj::LArray<crate::init::prelude::Syntax>;
-    /// `{ self with unmatchedFrames := v }`
-    fn with_unmatched_frames(self, v: lean_obj::LArray<crate::init::prelude::Syntax>) -> Self;
 }
 
 impl ResultApi for Result {
@@ -147,121 +145,9 @@ impl ResultApi for Result {
             .unwrap_or_else(|| panic!("Result: not a Result: {:?}", self.obj()));
         <lean_obj::LArray<crate::init::prelude::Syntax> as lean_obj::Value>::cast_ref(c.field(3))
     }
-    fn with_unmatched_frames(self, v: lean_obj::LArray<crate::init::prelude::Syntax>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-}
-
-/// The fields of [`WorkItem`] (`_private.Lean.Elab.Tactic.VCGen.Driver.0.Lean.Elab.Tactic.VCGen.WorkItem`), borrowed.
-pub struct WorkItemView<'a> {
-    /// `goal`
-    pub goal: &'a crate::lean::meta::tactic::grind::types::Goal,
-    /// `scope`
-    pub scope: &'a crate::lean::elab::tactic::vc_gen::context::Scope,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::WorkItem {
-    type View<'a> = WorkItemView<'a>;
-    fn view(o: &lean_obj::Obj) -> WorkItemView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("WorkItem: not a WorkItem: {o:?}"));
-        WorkItemView {
-            goal: <crate::lean::meta::tactic::grind::types::Goal as lean_obj::Value>::cast_ref(
-                c.field(0),
-            ),
-            scope: <crate::lean::elab::tactic::vc_gen::context::Scope as lean_obj::Value>::cast_ref(
-                c.field(1),
-            ),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 0))
-    }
-}
-
-/// `_private.Lean.Elab.Tactic.VCGen.Driver.0.Lean.Elab.Tactic.VCGen.WorkItem`
-pub type WorkItem = lean_obj::Lean<kinds::WorkItem>;
-
-/// Constructor, fields and updates of [`WorkItem`].
-pub trait WorkItemApi: Sized {
-    /// `_private.Lean.Elab.Tactic.VCGen.Driver.0.Lean.Elab.Tactic.VCGen.WorkItem.mk`
-    fn mk(
-        goal: crate::lean::meta::tactic::grind::types::Goal,
-        scope: crate::lean::elab::tactic::vc_gen::context::Scope,
-    ) -> Self;
-    /// `goal`
-    fn goal(&self) -> &crate::lean::meta::tactic::grind::types::Goal;
-    /// `{ self with goal := v }`
-    fn with_goal(self, v: crate::lean::meta::tactic::grind::types::Goal) -> Self;
-    /// `scope`
-    fn scope(&self) -> &crate::lean::elab::tactic::vc_gen::context::Scope;
-    /// `{ self with scope := v }`
-    fn with_scope(self, v: crate::lean::elab::tactic::vc_gen::context::Scope) -> Self;
-}
-
-impl WorkItemApi for WorkItem {
-    fn mk(
-        goal: crate::lean::meta::tactic::grind::types::Goal,
-        scope: crate::lean::elab::tactic::vc_gen::context::Scope,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(goal),
-                    lean_obj::Value::into_obj(scope),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn goal(&self) -> &crate::lean::meta::tactic::grind::types::Goal {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("WorkItem: not a WorkItem: {:?}", self.obj()));
-        <crate::lean::meta::tactic::grind::types::Goal as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_goal(self, v: crate::lean::meta::tactic::grind::types::Goal) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn scope(&self) -> &crate::lean::elab::tactic::vc_gen::context::Scope {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("WorkItem: not a WorkItem: {:?}", self.obj()));
-        <crate::lean::elab::tactic::vc_gen::context::Scope as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_scope(self, v: crate::lean::elab::tactic::vc_gen::context::Scope) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
 }
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct Result;
-    pub struct WorkItem;
 }

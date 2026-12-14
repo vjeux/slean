@@ -367,16 +367,12 @@ pub trait ContextApi: Sized {
     ) -> Self;
     /// `ctxs`
     fn ctxs(&self) -> &lean_obj::LArray<crate::lean::expr::Expr>;
-    /// `{ self with ctxs := v }`
-    fn with_ctxs(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self;
     /// `epoch`
     fn epoch(&self) -> &lean_obj::Nat;
     /// `{ self with epoch := v }`
     fn with_epoch(self, v: lean_obj::Nat) -> Self;
     /// `ringCtx`
     fn ring_ctx(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with ringCtx := v }`
-    fn with_ring_ctx(self, v: crate::lean::expr::Expr) -> Self;
 }
 
 impl ContextApi for Context {
@@ -406,14 +402,6 @@ impl ContextApi for Context {
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <lean_obj::LArray<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_ctxs(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn epoch(&self) -> &lean_obj::Nat {
         let c = self
             .obj()
@@ -437,14 +425,6 @@ impl ContextApi for Context {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_ring_ctx(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

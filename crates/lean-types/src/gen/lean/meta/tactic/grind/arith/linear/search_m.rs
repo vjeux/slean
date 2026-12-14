@@ -163,11 +163,6 @@ pub trait StateApi: Sized {
     fn dec_vars(
         &self,
     ) -> &crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::FVarId>;
-    /// `{ self with decVars := v }`
-    fn with_dec_vars(
-        self,
-        v: crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::FVarId>,
-    ) -> Self;
 }
 
 impl StateApi for State {
@@ -212,17 +207,6 @@ impl StateApi for State {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
         <crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::FVarId> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_dec_vars(
-        self,
-        v: crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::FVarId>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

@@ -41,16 +41,10 @@ pub trait AtomApi: Sized {
     fn mk(width: lean_obj::Nat, atom_number: lean_obj::Nat, synthetic: bool) -> Self;
     /// `width`
     fn width(&self) -> &lean_obj::Nat;
-    /// `{ self with width := v }`
-    fn with_width(self, v: lean_obj::Nat) -> Self;
     /// `atomNumber`
     fn atom_number(&self) -> &lean_obj::Nat;
-    /// `{ self with atomNumber := v }`
-    fn with_atom_number(self, v: lean_obj::Nat) -> Self;
     /// `synthetic`
     fn synthetic(&self) -> bool;
-    /// `{ self with synthetic := v }`
-    fn with_synthetic(self, v: bool) -> Self;
 }
 
 impl AtomApi for Atom {
@@ -76,14 +70,6 @@ impl AtomApi for Atom {
             .unwrap_or_else(|| panic!("Atom: not a Atom: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_width(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn atom_number(&self) -> &lean_obj::Nat {
         let c = self
             .obj()
@@ -92,14 +78,6 @@ impl AtomApi for Atom {
             .unwrap_or_else(|| panic!("Atom: not a Atom: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_atom_number(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn synthetic(&self) -> bool {
         let c = self
             .obj()
@@ -107,14 +85,6 @@ impl AtomApi for Atom {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 1))
             .unwrap_or_else(|| panic!("Atom: not a Atom: {:?}", self.obj()));
         c.u8(0) != 0
-    }
-    fn with_synthetic(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -263,12 +233,8 @@ pub trait FunAtomApi: Sized {
     fn mk(fun_expr: crate::lean::expr::Expr, is_bool_atom: bool) -> Self;
     /// `funExpr`
     fn fun_expr(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with funExpr := v }`
-    fn with_fun_expr(self, v: crate::lean::expr::Expr) -> Self;
     /// `isBoolAtom`
     fn is_bool_atom(&self) -> bool;
-    /// `{ self with isBoolAtom := v }`
-    fn with_is_bool_atom(self, v: bool) -> Self;
 }
 
 impl FunAtomApi for FunAtom {
@@ -287,14 +253,6 @@ impl FunAtomApi for FunAtom {
             .unwrap_or_else(|| panic!("FunAtom: not a FunAtom: {:?}", self.obj()));
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_fun_expr(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn is_bool_atom(&self) -> bool {
         let c = self
             .obj()
@@ -302,14 +260,6 @@ impl FunAtomApi for FunAtom {
             .filter(|c| c.tag() == 0 && c.has_shape(1, 1))
             .unwrap_or_else(|| panic!("FunAtom: not a FunAtom: {:?}", self.obj()));
         c.u8(0) != 0
-    }
-    fn with_is_bool_atom(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -772,8 +722,6 @@ pub trait ReifiedBVExprApi: Sized {
     ) -> Self;
     /// `width`
     fn width(&self) -> &lean_obj::Nat;
-    /// `{ self with width := v }`
-    fn with_width(self, v: lean_obj::Nat) -> Self;
     /// `bvExpr`
     fn bv_expr(&self) -> &crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVExpr;
     /// `{ self with bvExpr := v }`
@@ -783,12 +731,8 @@ pub trait ReifiedBVExprApi: Sized {
     ) -> Self;
     /// `originalExpr`
     fn original_expr(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with originalExpr := v }`
-    fn with_original_expr(self, v: crate::lean::expr::Expr) -> Self;
     /// `evalsAtAtoms'`
     fn evals_at_atoms_prime(&self) -> &lean_obj::Obj;
-    /// `{ self with evalsAtAtoms' := v }`
-    fn with_evals_at_atoms_prime(self, v: lean_obj::Obj) -> Self;
     /// `expr`
     fn expr(&self) -> &crate::lean::expr::Expr;
     /// `{ self with expr := v }`
@@ -826,14 +770,6 @@ impl ReifiedBVExprApi for ReifiedBVExpr {
             .unwrap_or_else(|| panic!("ReifiedBVExpr: not a ReifiedBVExpr: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_width(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn bv_expr(&self) -> &crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVExpr {
         let c = self
             .obj()
@@ -861,14 +797,6 @@ impl ReifiedBVExprApi for ReifiedBVExpr {
             .unwrap_or_else(|| panic!("ReifiedBVExpr: not a ReifiedBVExpr: {:?}", self.obj()));
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_original_expr(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn evals_at_atoms_prime(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -876,14 +804,6 @@ impl ReifiedBVExprApi for ReifiedBVExpr {
             .filter(|c| c.tag() == 0 && c.has_shape(5, 0))
             .unwrap_or_else(|| panic!("ReifiedBVExpr: not a ReifiedBVExpr: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_evals_at_atoms_prime(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn expr(&self) -> &crate::lean::expr::Expr {
         let c = self
@@ -970,12 +890,8 @@ pub trait ReifiedBVLogicalApi: Sized {
     ) -> Self;
     /// `originalExpr`
     fn original_expr(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with originalExpr := v }`
-    fn with_original_expr(self, v: crate::lean::expr::Expr) -> Self;
     /// `evalsAtAtoms'`
     fn evals_at_atoms_prime(&self) -> &lean_obj::Obj;
-    /// `{ self with evalsAtAtoms' := v }`
-    fn with_evals_at_atoms_prime(self, v: lean_obj::Obj) -> Self;
     /// `expr`
     fn expr(&self) -> &crate::lean::expr::Expr;
     /// `{ self with expr := v }`
@@ -1044,14 +960,6 @@ impl ReifiedBVLogicalApi for ReifiedBVLogical {
             });
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_original_expr(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn evals_at_atoms_prime(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -1061,14 +969,6 @@ impl ReifiedBVLogicalApi for ReifiedBVLogical {
                 panic!("ReifiedBVLogical: not a ReifiedBVLogical: {:?}", self.obj())
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_evals_at_atoms_prime(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn expr(&self) -> &crate::lean::expr::Expr {
         let c = self
@@ -1132,19 +1032,10 @@ pub trait ReifiedBVPredApi: Sized {
     ) -> Self;
     /// `bvPred`
     fn bv_pred(&self) -> &crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVPred;
-    /// `{ self with bvPred := v }`
-    fn with_bv_pred(
-        self,
-        v: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVPred,
-    ) -> Self;
     /// `originalExpr`
     fn original_expr(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with originalExpr := v }`
-    fn with_original_expr(self, v: crate::lean::expr::Expr) -> Self;
     /// `evalsAtAtoms'`
     fn evals_at_atoms_prime(&self) -> &lean_obj::Obj;
-    /// `{ self with evalsAtAtoms' := v }`
-    fn with_evals_at_atoms_prime(self, v: lean_obj::Obj) -> Self;
     /// `expr`
     fn expr(&self) -> &crate::lean::expr::Expr;
     /// `{ self with expr := v }`
@@ -1180,17 +1071,6 @@ impl ReifiedBVPredApi for ReifiedBVPred {
             .unwrap_or_else(|| panic!("ReifiedBVPred: not a ReifiedBVPred: {:?}", self.obj()));
         <crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVPred as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_bv_pred(
-        self,
-        v: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVPred,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn original_expr(&self) -> &crate::lean::expr::Expr {
         let c = self
             .obj()
@@ -1199,14 +1079,6 @@ impl ReifiedBVPredApi for ReifiedBVPred {
             .unwrap_or_else(|| panic!("ReifiedBVPred: not a ReifiedBVPred: {:?}", self.obj()));
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_original_expr(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn evals_at_atoms_prime(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -1214,14 +1086,6 @@ impl ReifiedBVPredApi for ReifiedBVPred {
             .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
             .unwrap_or_else(|| panic!("ReifiedBVPred: not a ReifiedBVPred: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_evals_at_atoms_prime(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn expr(&self) -> &crate::lean::expr::Expr {
         let c = self
@@ -1304,8 +1168,6 @@ pub trait SatAtBVLogicalApi: Sized {
     ) -> Self;
     /// `satAtAtoms`
     fn sat_at_atoms(&self) -> &lean_obj::Obj;
-    /// `{ self with satAtAtoms := v }`
-    fn with_sat_at_atoms(self, v: lean_obj::Obj) -> Self;
     /// `expr`
     fn expr(&self) -> &crate::lean::expr::Expr;
     /// `{ self with expr := v }`
@@ -1367,14 +1229,6 @@ impl SatAtBVLogicalApi for SatAtBVLogical {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("SatAtBVLogical: not a SatAtBVLogical: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_sat_at_atoms(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn expr(&self) -> &crate::lean::expr::Expr {
         let c = self

@@ -61,49 +61,28 @@ pub trait RecursorInfoApi: Sized {
     ) -> Self;
     /// `recursorName`
     fn recursor_name(&self) -> &crate::init::prelude::Name;
-    /// `{ self with recursorName := v }`
-    fn with_recursor_name(self, v: crate::init::prelude::Name) -> Self;
     /// `typeName`
     fn type_name(&self) -> &crate::init::prelude::Name;
-    /// `{ self with typeName := v }`
-    fn with_type_name(self, v: crate::init::prelude::Name) -> Self;
     /// `univLevelPos`
     fn univ_level_pos(
         &self,
     ) -> &crate::List<crate::lean::meta::recursor_info::RecursorUnivLevelPos>;
-    /// `{ self with univLevelPos := v }`
-    fn with_univ_level_pos(
-        self,
-        v: crate::List<crate::lean::meta::recursor_info::RecursorUnivLevelPos>,
-    ) -> Self;
     /// `depElim`
     fn dep_elim(&self) -> bool;
-    /// `{ self with depElim := v }`
-    fn with_dep_elim(self, v: bool) -> Self;
     /// `recursive`
     fn recursive(&self) -> bool;
     /// `{ self with recursive := v }`
     fn with_recursive(self, v: bool) -> Self;
     /// `numArgs`
     fn num_args(&self) -> &lean_obj::Nat;
-    /// `{ self with numArgs := v }`
-    fn with_num_args(self, v: lean_obj::Nat) -> Self;
     /// `majorPos`
     fn major_pos(&self) -> &lean_obj::Nat;
-    /// `{ self with majorPos := v }`
-    fn with_major_pos(self, v: lean_obj::Nat) -> Self;
     /// `paramsPos`
     fn params_pos(&self) -> &crate::List<crate::Option<lean_obj::Nat>>;
-    /// `{ self with paramsPos := v }`
-    fn with_params_pos(self, v: crate::List<crate::Option<lean_obj::Nat>>) -> Self;
     /// `indicesPos`
     fn indices_pos(&self) -> &crate::List<lean_obj::Nat>;
-    /// `{ self with indicesPos := v }`
-    fn with_indices_pos(self, v: crate::List<lean_obj::Nat>) -> Self;
     /// `produceMotive`
     fn produce_motive(&self) -> &crate::List<crate::Boxed<bool>>;
-    /// `{ self with produceMotive := v }`
-    fn with_produce_motive(self, v: crate::List<crate::Boxed<bool>>) -> Self;
 }
 
 impl RecursorInfoApi for RecursorInfo {
@@ -147,14 +126,6 @@ impl RecursorInfoApi for RecursorInfo {
             .unwrap_or_else(|| panic!("RecursorInfo: not a RecursorInfo: {:?}", self.obj()));
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_recursor_name(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn type_name(&self) -> &crate::init::prelude::Name {
         let c = self
             .obj()
@@ -162,14 +133,6 @@ impl RecursorInfoApi for RecursorInfo {
             .filter(|c| c.tag() == 0 && c.has_shape(8, 2))
             .unwrap_or_else(|| panic!("RecursorInfo: not a RecursorInfo: {:?}", self.obj()));
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_type_name(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn univ_level_pos(
         &self,
@@ -181,17 +144,6 @@ impl RecursorInfoApi for RecursorInfo {
             .unwrap_or_else(|| panic!("RecursorInfo: not a RecursorInfo: {:?}", self.obj()));
         <crate::List<crate::lean::meta::recursor_info::RecursorUnivLevelPos> as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_univ_level_pos(
-        self,
-        v: crate::List<crate::lean::meta::recursor_info::RecursorUnivLevelPos>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn dep_elim(&self) -> bool {
         let c = self
             .obj()
@@ -199,14 +151,6 @@ impl RecursorInfoApi for RecursorInfo {
             .filter(|c| c.tag() == 0 && c.has_shape(8, 2))
             .unwrap_or_else(|| panic!("RecursorInfo: not a RecursorInfo: {:?}", self.obj()));
         c.u8(0) != 0
-    }
-    fn with_dep_elim(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn recursive(&self) -> bool {
         let c = self
@@ -232,14 +176,6 @@ impl RecursorInfoApi for RecursorInfo {
             .unwrap_or_else(|| panic!("RecursorInfo: not a RecursorInfo: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(3))
     }
-    fn with_num_args(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn major_pos(&self) -> &lean_obj::Nat {
         let c = self
             .obj()
@@ -247,14 +183,6 @@ impl RecursorInfoApi for RecursorInfo {
             .filter(|c| c.tag() == 0 && c.has_shape(8, 2))
             .unwrap_or_else(|| panic!("RecursorInfo: not a RecursorInfo: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(4))
-    }
-    fn with_major_pos(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn params_pos(&self) -> &crate::List<crate::Option<lean_obj::Nat>> {
         let c = self
@@ -264,14 +192,6 @@ impl RecursorInfoApi for RecursorInfo {
             .unwrap_or_else(|| panic!("RecursorInfo: not a RecursorInfo: {:?}", self.obj()));
         <crate::List<crate::Option<lean_obj::Nat>> as lean_obj::Value>::cast_ref(c.field(5))
     }
-    fn with_params_pos(self, v: crate::List<crate::Option<lean_obj::Nat>>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(5, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn indices_pos(&self) -> &crate::List<lean_obj::Nat> {
         let c = self
             .obj()
@@ -280,14 +200,6 @@ impl RecursorInfoApi for RecursorInfo {
             .unwrap_or_else(|| panic!("RecursorInfo: not a RecursorInfo: {:?}", self.obj()));
         <crate::List<lean_obj::Nat> as lean_obj::Value>::cast_ref(c.field(6))
     }
-    fn with_indices_pos(self, v: crate::List<lean_obj::Nat>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(6, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn produce_motive(&self) -> &crate::List<crate::Boxed<bool>> {
         let c = self
             .obj()
@@ -295,14 +207,6 @@ impl RecursorInfoApi for RecursorInfo {
             .filter(|c| c.tag() == 0 && c.has_shape(8, 2))
             .unwrap_or_else(|| panic!("RecursorInfo: not a RecursorInfo: {:?}", self.obj()));
         <crate::List<crate::Boxed<bool>> as lean_obj::Value>::cast_ref(c.field(7))
-    }
-    fn with_produce_motive(self, v: crate::List<crate::Boxed<bool>>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(7, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

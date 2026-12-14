@@ -230,11 +230,6 @@ pub trait ElabSimpArgsResultApi: Sized {
     fn with_ctx(self, v: crate::lean::meta::tactic::simp::types::Context) -> Self;
     /// `simprocs`
     fn simprocs(&self) -> &lean_obj::LArray<crate::lean::meta::tactic::simp::types::Simprocs>;
-    /// `{ self with simprocs := v }`
-    fn with_simprocs(
-        self,
-        v: lean_obj::LArray<crate::lean::meta::tactic::simp::types::Simprocs>,
-    ) -> Self;
     /// `simpArgs`
     fn simp_args(
         &self,
@@ -244,16 +239,6 @@ pub trait ElabSimpArgsResultApi: Sized {
             crate::lean::elab::tactic::simp::ElabSimpArgResult,
         >,
     >;
-    /// `{ self with simpArgs := v }`
-    fn with_simp_args(
-        self,
-        v: lean_obj::LArray<
-            crate::Prod<
-                crate::init::prelude::Syntax,
-                crate::lean::elab::tactic::simp::ElabSimpArgResult,
-            >,
-        >,
-    ) -> Self;
 }
 
 impl ElabSimpArgsResultApi for ElabSimpArgsResult {
@@ -314,17 +299,6 @@ impl ElabSimpArgsResultApi for ElabSimpArgsResult {
             });
         <lean_obj::LArray<crate::lean::meta::tactic::simp::types::Simprocs> as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_simprocs(
-        self,
-        v: lean_obj::LArray<crate::lean::meta::tactic::simp::types::Simprocs>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn simp_args(
         &self,
     ) -> &lean_obj::LArray<
@@ -349,22 +323,6 @@ impl ElabSimpArgsResultApi for ElabSimpArgsResult {
                 crate::lean::elab::tactic::simp::ElabSimpArgResult,
             >,
         > as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_simp_args(
-        self,
-        v: lean_obj::LArray<
-            crate::Prod<
-                crate::init::prelude::Syntax,
-                crate::lean::elab::tactic::simp::ElabSimpArgResult,
-            >,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -424,15 +382,8 @@ pub trait MkSimpContextResultApi: Sized {
     fn with_ctx(self, v: crate::lean::meta::tactic::simp::types::Context) -> Self;
     /// `simprocs`
     fn simprocs(&self) -> &lean_obj::LArray<crate::lean::meta::tactic::simp::types::Simprocs>;
-    /// `{ self with simprocs := v }`
-    fn with_simprocs(
-        self,
-        v: lean_obj::LArray<crate::lean::meta::tactic::simp::types::Simprocs>,
-    ) -> Self;
     /// `dischargeWrapper`
     fn discharge_wrapper(&self) -> &crate::lean::elab::tactic::simp::DischargeWrapper;
-    /// `{ self with dischargeWrapper := v }`
-    fn with_discharge_wrapper(self, v: crate::lean::elab::tactic::simp::DischargeWrapper) -> Self;
     /// `simpArgs`
     fn simp_args(
         &self,
@@ -442,16 +393,6 @@ pub trait MkSimpContextResultApi: Sized {
             crate::lean::elab::tactic::simp::ElabSimpArgResult,
         >,
     >;
-    /// `{ self with simpArgs := v }`
-    fn with_simp_args(
-        self,
-        v: lean_obj::LArray<
-            crate::Prod<
-                crate::init::prelude::Syntax,
-                crate::lean::elab::tactic::simp::ElabSimpArgResult,
-            >,
-        >,
-    ) -> Self;
 }
 
 impl MkSimpContextResultApi for MkSimpContextResult {
@@ -514,17 +455,6 @@ impl MkSimpContextResultApi for MkSimpContextResult {
             });
         <lean_obj::LArray<crate::lean::meta::tactic::simp::types::Simprocs> as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_simprocs(
-        self,
-        v: lean_obj::LArray<crate::lean::meta::tactic::simp::types::Simprocs>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn discharge_wrapper(&self) -> &crate::lean::elab::tactic::simp::DischargeWrapper {
         let c = self
             .obj()
@@ -537,14 +467,6 @@ impl MkSimpContextResultApi for MkSimpContextResult {
                 )
             });
         <crate::lean::elab::tactic::simp::DischargeWrapper as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_discharge_wrapper(self, v: crate::lean::elab::tactic::simp::DischargeWrapper) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn simp_args(
         &self,
@@ -570,22 +492,6 @@ impl MkSimpContextResultApi for MkSimpContextResult {
                 crate::lean::elab::tactic::simp::ElabSimpArgResult,
             >,
         > as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_simp_args(
-        self,
-        v: lean_obj::LArray<
-            crate::Prod<
-                crate::init::prelude::Syntax,
-                crate::lean::elab::tactic::simp::ElabSimpArgResult,
-            >,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -841,35 +747,6 @@ impl crate::BoxedScalar for SimpKind {
     }
 }
 
-/// `Lean.Elab.Tactic.UnusedSimpArgsInfo`, represented by its field `mask`.
-impl lean_obj::Kind for kinds::UnusedSimpArgsInfo {
-    type View<'a> = &'a lean_obj::LArray<crate::Boxed<bool>>;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::LArray<crate::Boxed<bool>> {
-        <lean_obj::LArray<crate::Boxed<bool>> as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type UnusedSimpArgsInfo = lean_obj::Lean<kinds::UnusedSimpArgsInfo>;
-
-/// Constructor and field of [`UnusedSimpArgsInfo`].
-pub trait UnusedSimpArgsInfoApi: Sized {
-    /// `Lean.Elab.Tactic.UnusedSimpArgsInfo.mk`
-    fn mk(mask: lean_obj::LArray<crate::Boxed<bool>>) -> Self;
-    fn mask(&self) -> &lean_obj::LArray<crate::Boxed<bool>>;
-}
-
-impl UnusedSimpArgsInfoApi for UnusedSimpArgsInfo {
-    fn mk(mask: lean_obj::LArray<crate::Boxed<bool>>) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(mask))
-    }
-    fn mask(&self) -> &lean_obj::LArray<crate::Boxed<bool>> {
-        self.view()
-    }
-}
-
 /// The fields of [`DSimpConfigWithOptions`] (`Lean.Meta.DSimp.ConfigWithOptions`), borrowed.
 pub struct DSimpConfigWithOptionsView<'a> {
     /// `config`
@@ -1101,7 +978,6 @@ pub mod kinds {
     pub struct MkSimpContextResult;
     pub struct ResolveSimpIdResult;
     pub struct DischargeWrapper;
-    pub struct UnusedSimpArgsInfo;
     #[derive(lean_derive::LeanConfig)]
     #[lean(name = "Lean.Meta.DSimp.ConfigWithOptions", rust = crate::lean::elab::tactic::simp::DSimpConfigWithOptions, structure)]
     #[lean(field = "zeta", get = config.zeta, ty = bool)]

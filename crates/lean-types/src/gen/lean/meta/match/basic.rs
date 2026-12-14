@@ -519,25 +519,14 @@ pub trait MatcherResultApi: Sized {
     ) -> Self;
     /// `matcher`
     fn matcher(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with matcher := v }`
-    fn with_matcher(self, v: crate::lean::expr::Expr) -> Self;
     /// `counterExamples`
     fn counter_examples(
         &self,
     ) -> &lean_obj::LArray<crate::List<crate::lean::meta::r#match::basic::Example>>;
-    /// `{ self with counterExamples := v }`
-    fn with_counter_examples(
-        self,
-        v: lean_obj::LArray<crate::List<crate::lean::meta::r#match::basic::Example>>,
-    ) -> Self;
     /// `unusedAltIdxs`
     fn unused_alt_idxs(&self) -> &crate::List<lean_obj::Nat>;
-    /// `{ self with unusedAltIdxs := v }`
-    fn with_unused_alt_idxs(self, v: crate::List<lean_obj::Nat>) -> Self;
     /// `addMatcher`
     fn add_matcher(&self) -> &lean_obj::Obj;
-    /// `{ self with addMatcher := v }`
-    fn with_add_matcher(self, v: lean_obj::Obj) -> Self;
 }
 
 impl MatcherResultApi for MatcherResult {
@@ -569,14 +558,6 @@ impl MatcherResultApi for MatcherResult {
             .unwrap_or_else(|| panic!("MatcherResult: not a MatcherResult: {:?}", self.obj()));
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_matcher(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn counter_examples(
         &self,
     ) -> &lean_obj::LArray<crate::List<crate::lean::meta::r#match::basic::Example>> {
@@ -587,17 +568,6 @@ impl MatcherResultApi for MatcherResult {
             .unwrap_or_else(|| panic!("MatcherResult: not a MatcherResult: {:?}", self.obj()));
         <lean_obj::LArray<crate::List<crate::lean::meta::r#match::basic::Example>> as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_counter_examples(
-        self,
-        v: lean_obj::LArray<crate::List<crate::lean::meta::r#match::basic::Example>>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn unused_alt_idxs(&self) -> &crate::List<lean_obj::Nat> {
         let c = self
             .obj()
@@ -606,14 +576,6 @@ impl MatcherResultApi for MatcherResult {
             .unwrap_or_else(|| panic!("MatcherResult: not a MatcherResult: {:?}", self.obj()));
         <crate::List<lean_obj::Nat> as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_unused_alt_idxs(self, v: crate::List<lean_obj::Nat>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn add_matcher(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -621,14 +583,6 @@ impl MatcherResultApi for MatcherResult {
             .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
             .unwrap_or_else(|| panic!("MatcherResult: not a MatcherResult: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_add_matcher(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

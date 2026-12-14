@@ -140,32 +140,18 @@ pub trait SimplePersistentEnvExtensionDescrApi<T0, T1>: Sized {
     fn with_name(self, v: crate::init::prelude::Name) -> Self;
     /// `addEntryFn`
     fn add_entry_fn(&self) -> &lean_obj::Obj;
-    /// `{ self with addEntryFn := v }`
-    fn with_add_entry_fn(self, v: lean_obj::Obj) -> Self;
     /// `addImportedFn`
     fn add_imported_fn(&self) -> &lean_obj::Obj;
-    /// `{ self with addImportedFn := v }`
-    fn with_add_imported_fn(self, v: lean_obj::Obj) -> Self;
     /// `toArrayFn`
     fn to_array_fn(&self) -> &lean_obj::Obj;
-    /// `{ self with toArrayFn := v }`
-    fn with_to_array_fn(self, v: lean_obj::Obj) -> Self;
     /// `exportEntriesFnEx?`
     fn export_entries_fn_ex_q(&self) -> &crate::Option<lean_obj::Obj>;
-    /// `{ self with exportEntriesFnEx? := v }`
-    fn with_export_entries_fn_ex_q(self, v: crate::Option<lean_obj::Obj>) -> Self;
     /// `asyncMode`
     fn async_mode(&self) -> &crate::lean::environment::AsyncMode;
-    /// `{ self with asyncMode := v }`
-    fn with_async_mode(self, v: crate::lean::environment::AsyncMode) -> Self;
     /// `replay?`
     fn replay_q(&self) -> &crate::Option<lean_obj::Obj>;
-    /// `{ self with replay? := v }`
-    fn with_replay_q(self, v: crate::Option<lean_obj::Obj>) -> Self;
     /// `logWrites`
     fn log_writes(&self) -> bool;
-    /// `{ self with logWrites := v }`
-    fn with_log_writes(self, v: bool) -> Self;
 }
 
 impl<T0: lean_obj::Value, T1: lean_obj::Value> SimplePersistentEnvExtensionDescrApi<T0, T1>
@@ -215,85 +201,29 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value> SimplePersistentEnvExtensionDescr
         let c = self.obj().ctor().filter(|c| c.tag() == 0 && c.has_shape(7, 1)).unwrap_or_else(|| panic!("SimplePersistentEnvExtensionDescr: not a SimplePersistentEnvExtensionDescr: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_add_entry_fn(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn add_imported_fn(&self) -> &lean_obj::Obj {
         let c = self.obj().ctor().filter(|c| c.tag() == 0 && c.has_shape(7, 1)).unwrap_or_else(|| panic!("SimplePersistentEnvExtensionDescr: not a SimplePersistentEnvExtensionDescr: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_add_imported_fn(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn to_array_fn(&self) -> &lean_obj::Obj {
         let c = self.obj().ctor().filter(|c| c.tag() == 0 && c.has_shape(7, 1)).unwrap_or_else(|| panic!("SimplePersistentEnvExtensionDescr: not a SimplePersistentEnvExtensionDescr: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(3))
     }
-    fn with_to_array_fn(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn export_entries_fn_ex_q(&self) -> &crate::Option<lean_obj::Obj> {
         let c = self.obj().ctor().filter(|c| c.tag() == 0 && c.has_shape(7, 1)).unwrap_or_else(|| panic!("SimplePersistentEnvExtensionDescr: not a SimplePersistentEnvExtensionDescr: {:?}", self.obj()));
         <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(4))
-    }
-    fn with_export_entries_fn_ex_q(self, v: crate::Option<lean_obj::Obj>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn async_mode(&self) -> &crate::lean::environment::AsyncMode {
         let c = self.obj().ctor().filter(|c| c.tag() == 0 && c.has_shape(7, 1)).unwrap_or_else(|| panic!("SimplePersistentEnvExtensionDescr: not a SimplePersistentEnvExtensionDescr: {:?}", self.obj()));
         <crate::lean::environment::AsyncMode as lean_obj::Value>::cast_ref(c.field(5))
     }
-    fn with_async_mode(self, v: crate::lean::environment::AsyncMode) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(5, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn replay_q(&self) -> &crate::Option<lean_obj::Obj> {
         let c = self.obj().ctor().filter(|c| c.tag() == 0 && c.has_shape(7, 1)).unwrap_or_else(|| panic!("SimplePersistentEnvExtensionDescr: not a SimplePersistentEnvExtensionDescr: {:?}", self.obj()));
         <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(6))
     }
-    fn with_replay_q(self, v: crate::Option<lean_obj::Obj>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(6, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn log_writes(&self) -> bool {
         let c = self.obj().ctor().filter(|c| c.tag() == 0 && c.has_shape(7, 1)).unwrap_or_else(|| panic!("SimplePersistentEnvExtensionDescr: not a SimplePersistentEnvExtensionDescr: {:?}", self.obj()));
         c.u8(0) != 0
-    }
-    fn with_log_writes(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

@@ -349,12 +349,8 @@ pub trait TryThisInfoApi: Sized {
     ) -> Self;
     /// `edit`
     fn edit(&self) -> &crate::lean::data::lsp::basic::TextEdit;
-    /// `{ self with edit := v }`
-    fn with_edit(self, v: crate::lean::data::lsp::basic::TextEdit) -> Self;
     /// `codeActionTitle`
     fn code_action_title(&self) -> &lean_obj::LString;
-    /// `{ self with codeActionTitle := v }`
-    fn with_code_action_title(self, v: lean_obj::LString) -> Self;
     /// `suggestion`
     fn suggestion(&self) -> &crate::lean::meta::try_this::Suggestion;
     /// `{ self with suggestion := v }`
@@ -388,14 +384,6 @@ impl TryThisInfoApi for TryThisInfo {
             .unwrap_or_else(|| panic!("TryThisInfo: not a TryThisInfo: {:?}", self.obj()));
         <crate::lean::data::lsp::basic::TextEdit as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_edit(self, v: crate::lean::data::lsp::basic::TextEdit) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn code_action_title(&self) -> &lean_obj::LString {
         let c = self
             .obj()
@@ -403,14 +391,6 @@ impl TryThisInfoApi for TryThisInfo {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("TryThisInfo: not a TryThisInfo: {:?}", self.obj()));
         <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_code_action_title(self, v: lean_obj::LString) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn suggestion(&self) -> &crate::lean::meta::try_this::Suggestion {
         let c = self

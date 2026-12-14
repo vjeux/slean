@@ -152,16 +152,10 @@ pub trait ContextApi: Sized {
     fn with_kind(self, v: crate::lean::meta::sym::arith::norm::Kind) -> Self;
     /// `distrib`
     fn distrib(&self) -> bool;
-    /// `{ self with distrib := v }`
-    fn with_distrib(self, v: bool) -> Self;
     /// `polyCfg`
     fn poly_cfg(&self) -> &crate::lean::meta::sym::arith::safe_poly::PolyConfig;
-    /// `{ self with polyCfg := v }`
-    fn with_poly_cfg(self, v: crate::lean::meta::sym::arith::safe_poly::PolyConfig) -> Self;
     /// `charZero`
     fn char_zero(&self) -> bool;
-    /// `{ self with charZero := v }`
-    fn with_char_zero(self, v: bool) -> Self;
 }
 
 impl ContextApi for Context {
@@ -209,14 +203,6 @@ impl ContextApi for Context {
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         c.u8(0) != 0
     }
-    fn with_distrib(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn poly_cfg(&self) -> &crate::lean::meta::sym::arith::safe_poly::PolyConfig {
         let c = self
             .obj()
@@ -227,14 +213,6 @@ impl ContextApi for Context {
             c.field(1),
         )
     }
-    fn with_poly_cfg(self, v: crate::lean::meta::sym::arith::safe_poly::PolyConfig) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn char_zero(&self) -> bool {
         let c = self
             .obj()
@@ -242,14 +220,6 @@ impl ContextApi for Context {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 2))
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         c.u8(1) != 0
-    }
-    fn with_char_zero(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(1, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -684,99 +654,6 @@ impl NodeApi for Node {
     }
 }
 
-/// The fields of [`Visitor`] (`_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.Visitor`), borrowed.
-pub struct VisitorView<'a, T0> {
-    /// `simpAtom`
-    pub simp_atom: &'a lean_obj::Obj,
-    /// `discharge?`
-    pub discharge_q: &'a lean_obj::Obj,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a (T0,)>,
-}
-
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::Visitor<T0> {
-    type View<'a> = VisitorView<'a, T0>;
-    fn view(o: &lean_obj::Obj) -> VisitorView<'_, T0> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("Visitor: not a Visitor: {o:?}"));
-        VisitorView {
-            simp_atom: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)),
-            discharge_q: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 0))
-    }
-}
-
-/// `_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.Visitor`
-pub type Visitor<T0> = lean_obj::Lean<kinds::Visitor<T0>>;
-
-/// Constructor, fields and updates of [`Visitor`].
-pub trait VisitorApi<T0>: Sized {
-    /// `_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.Visitor.mk`
-    fn mk(simp_atom: lean_obj::Obj, discharge_q: lean_obj::Obj) -> Self;
-    /// `simpAtom`
-    fn simp_atom(&self) -> &lean_obj::Obj;
-    /// `{ self with simpAtom := v }`
-    fn with_simp_atom(self, v: lean_obj::Obj) -> Self;
-    /// `discharge?`
-    fn discharge_q(&self) -> &lean_obj::Obj;
-    /// `{ self with discharge? := v }`
-    fn with_discharge_q(self, v: lean_obj::Obj) -> Self;
-}
-
-impl<T0: lean_obj::Value> VisitorApi<T0> for Visitor<T0> {
-    fn mk(simp_atom: lean_obj::Obj, discharge_q: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(simp_atom),
-                    lean_obj::Value::into_obj(discharge_q),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn simp_atom(&self) -> &lean_obj::Obj {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("Visitor: not a Visitor: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_simp_atom(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn discharge_q(&self) -> &lean_obj::Obj {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("Visitor: not a Visitor: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_discharge_q(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-}
-
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     #[derive(lean_derive::Inhabited)]
@@ -798,5 +675,4 @@ pub mod kinds {
     #[lean(field = "p", get = p, ty = crate::init::grind::ring::comm_solver::Poly)]
     #[lean(field = "kept", get = kept, ty = bool)]
     pub struct Node;
-    pub struct Visitor<T0>(core::marker::PhantomData<fn() -> (T0,)>);
 }

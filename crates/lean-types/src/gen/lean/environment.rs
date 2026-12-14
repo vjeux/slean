@@ -1455,16 +1455,10 @@ pub trait AddConstAsyncResultApi: Sized {
     ) -> Self;
     /// `mainEnv`
     fn main_env(&self) -> &crate::lean::environment::LeanEnvironment;
-    /// `{ self with mainEnv := v }`
-    fn with_main_env(self, v: crate::lean::environment::LeanEnvironment) -> Self;
     /// `asyncEnv`
     fn async_env(&self) -> &crate::lean::environment::LeanEnvironment;
-    /// `{ self with asyncEnv := v }`
-    fn with_async_env(self, v: crate::lean::environment::LeanEnvironment) -> Self;
     /// `constName`
     fn const_name(&self) -> &crate::init::prelude::Name;
-    /// `{ self with constName := v }`
-    fn with_const_name(self, v: crate::init::prelude::Name) -> Self;
     /// `kind`
     fn kind(&self) -> crate::lean::environment::ConstantKind;
     /// `{ self with kind := v }`
@@ -1473,45 +1467,20 @@ pub trait AddConstAsyncResultApi: Sized {
     fn exported_kind_q(
         &self,
     ) -> &crate::Option<crate::Boxed<crate::lean::environment::ConstantKind>>;
-    /// `{ self with exportedKind? := v }`
-    fn with_exported_kind_q(
-        self,
-        v: crate::Option<crate::Boxed<crate::lean::environment::ConstantKind>>,
-    ) -> Self;
     /// `sigPromise`
     fn sig_promise(
         &self,
     ) -> &crate::init::system::promise::Promise<crate::lean::declaration::ConstantVal>;
-    /// `{ self with sigPromise := v }`
-    fn with_sig_promise(
-        self,
-        v: crate::init::system::promise::Promise<crate::lean::declaration::ConstantVal>,
-    ) -> Self;
     /// `constPromise`
     fn const_promise(
         &self,
     ) -> &crate::init::system::promise::Promise<crate::lean::environment::ConstPromiseVal>;
-    /// `{ self with constPromise := v }`
-    fn with_const_promise(
-        self,
-        v: crate::init::system::promise::Promise<crate::lean::environment::ConstPromiseVal>,
-    ) -> Self;
     /// `checkedEnvPromise`
     fn checked_env_promise(
         &self,
     ) -> &crate::init::system::promise::Promise<crate::lean::environment::KernelEnvironment>;
-    /// `{ self with checkedEnvPromise := v }`
-    fn with_checked_env_promise(
-        self,
-        v: crate::init::system::promise::Promise<crate::lean::environment::KernelEnvironment>,
-    ) -> Self;
     /// `allRealizationsPromise`
     fn all_realizations_promise(&self) -> &crate::init::system::promise::Promise<lean_obj::Obj>;
-    /// `{ self with allRealizationsPromise := v }`
-    fn with_all_realizations_promise(
-        self,
-        v: crate::init::system::promise::Promise<lean_obj::Obj>,
-    ) -> Self;
 }
 
 impl AddConstAsyncResultApi for AddConstAsyncResult {
@@ -1562,14 +1531,6 @@ impl AddConstAsyncResultApi for AddConstAsyncResult {
             });
         <crate::lean::environment::LeanEnvironment as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_main_env(self, v: crate::lean::environment::LeanEnvironment) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn async_env(&self) -> &crate::lean::environment::LeanEnvironment {
         let c = self
             .obj()
@@ -1583,14 +1544,6 @@ impl AddConstAsyncResultApi for AddConstAsyncResult {
             });
         <crate::lean::environment::LeanEnvironment as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_async_env(self, v: crate::lean::environment::LeanEnvironment) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn const_name(&self) -> &crate::init::prelude::Name {
         let c = self
             .obj()
@@ -1603,14 +1556,6 @@ impl AddConstAsyncResultApi for AddConstAsyncResult {
                 )
             });
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_const_name(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn kind(&self) -> crate::lean::environment::ConstantKind {
         let c = self
@@ -1648,17 +1593,6 @@ impl AddConstAsyncResultApi for AddConstAsyncResult {
             });
         <crate::Option<crate::Boxed<crate::lean::environment::ConstantKind>> as lean_obj::Value>::cast_ref(c.field(3))
     }
-    fn with_exported_kind_q(
-        self,
-        v: crate::Option<crate::Boxed<crate::lean::environment::ConstantKind>>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn sig_promise(
         &self,
     ) -> &crate::init::system::promise::Promise<crate::lean::declaration::ConstantVal> {
@@ -1673,17 +1607,6 @@ impl AddConstAsyncResultApi for AddConstAsyncResult {
                 )
             });
         <crate::init::system::promise::Promise<crate::lean::declaration::ConstantVal> as lean_obj::Value>::cast_ref(c.field(4))
-    }
-    fn with_sig_promise(
-        self,
-        v: crate::init::system::promise::Promise<crate::lean::declaration::ConstantVal>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn const_promise(
         &self,
@@ -1700,17 +1623,6 @@ impl AddConstAsyncResultApi for AddConstAsyncResult {
             });
         <crate::init::system::promise::Promise<crate::lean::environment::ConstPromiseVal> as lean_obj::Value>::cast_ref(c.field(5))
     }
-    fn with_const_promise(
-        self,
-        v: crate::init::system::promise::Promise<crate::lean::environment::ConstPromiseVal>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(5, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn checked_env_promise(
         &self,
     ) -> &crate::init::system::promise::Promise<crate::lean::environment::KernelEnvironment> {
@@ -1726,17 +1638,6 @@ impl AddConstAsyncResultApi for AddConstAsyncResult {
             });
         <crate::init::system::promise::Promise<crate::lean::environment::KernelEnvironment> as lean_obj::Value>::cast_ref(c.field(6))
     }
-    fn with_checked_env_promise(
-        self,
-        v: crate::init::system::promise::Promise<crate::lean::environment::KernelEnvironment>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(6, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn all_realizations_promise(&self) -> &crate::init::system::promise::Promise<lean_obj::Obj> {
         let c = self
             .obj()
@@ -1751,17 +1652,6 @@ impl AddConstAsyncResultApi for AddConstAsyncResult {
         <crate::init::system::promise::Promise<lean_obj::Obj> as lean_obj::Value>::cast_ref(
             c.field(7),
         )
-    }
-    fn with_all_realizations_promise(
-        self,
-        v: crate::init::system::promise::Promise<lean_obj::Obj>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(7, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -1818,21 +1708,12 @@ pub trait PromiseCheckedResultApi: Sized {
     ) -> Self;
     /// `mainEnv`
     fn main_env(&self) -> &crate::lean::environment::LeanEnvironment;
-    /// `{ self with mainEnv := v }`
-    fn with_main_env(self, v: crate::lean::environment::LeanEnvironment) -> Self;
     /// `asyncEnv`
     fn async_env(&self) -> &crate::lean::environment::LeanEnvironment;
-    /// `{ self with asyncEnv := v }`
-    fn with_async_env(self, v: crate::lean::environment::LeanEnvironment) -> Self;
     /// `checkedEnvPromise`
     fn checked_env_promise(
         &self,
     ) -> &crate::init::system::promise::Promise<crate::lean::environment::KernelEnvironment>;
-    /// `{ self with checkedEnvPromise := v }`
-    fn with_checked_env_promise(
-        self,
-        v: crate::init::system::promise::Promise<crate::lean::environment::KernelEnvironment>,
-    ) -> Self;
 }
 
 impl PromiseCheckedResultApi for PromiseCheckedResult {
@@ -1869,14 +1750,6 @@ impl PromiseCheckedResultApi for PromiseCheckedResult {
             });
         <crate::lean::environment::LeanEnvironment as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_main_env(self, v: crate::lean::environment::LeanEnvironment) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn async_env(&self) -> &crate::lean::environment::LeanEnvironment {
         let c = self
             .obj()
@@ -1889,14 +1762,6 @@ impl PromiseCheckedResultApi for PromiseCheckedResult {
                 )
             });
         <crate::lean::environment::LeanEnvironment as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_async_env(self, v: crate::lean::environment::LeanEnvironment) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn checked_env_promise(
         &self,
@@ -1912,17 +1777,6 @@ impl PromiseCheckedResultApi for PromiseCheckedResult {
                 )
             });
         <crate::init::system::promise::Promise<crate::lean::environment::KernelEnvironment> as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_checked_env_promise(
-        self,
-        v: crate::init::system::promise::Promise<crate::lean::environment::KernelEnvironment>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -2042,42 +1896,18 @@ pub trait EnvironmentHeaderApi: Sized {
     fn with_imports(self, v: lean_obj::LArray<crate::lean::setup::Import>) -> Self;
     /// `regions`
     fn regions(&self) -> &lean_obj::LArray<crate::lean::compacted_region::CompactedRegion>;
-    /// `{ self with regions := v }`
-    fn with_regions(
-        self,
-        v: lean_obj::LArray<crate::lean::compacted_region::CompactedRegion>,
-    ) -> Self;
     /// `modules`
     fn modules(&self) -> &lean_obj::LArray<crate::lean::environment::EffectiveImport>;
-    /// `{ self with modules := v }`
-    fn with_modules(self, v: lean_obj::LArray<crate::lean::environment::EffectiveImport>) -> Self;
     /// `moduleNames`
     fn module_names(&self) -> &lean_obj::LArray<crate::init::prelude::Name>;
-    /// `{ self with moduleNames := v }`
-    fn with_module_names(self, v: lean_obj::LArray<crate::init::prelude::Name>) -> Self;
     /// `moduleName2Idx`
     fn module_name2_idx(
         &self,
     ) -> &crate::lean_std::data::hash_map::basic::HashMap<crate::init::prelude::Name, lean_obj::Nat>;
-    /// `{ self with moduleName2Idx := v }`
-    fn with_module_name2_idx(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::init::prelude::Name,
-            lean_obj::Nat,
-        >,
-    ) -> Self;
     /// `importAllModules`
     fn import_all_modules(&self) -> &lean_obj::LArray<crate::lean::environment::EffectiveImport>;
-    /// `{ self with importAllModules := v }`
-    fn with_import_all_modules(
-        self,
-        v: lean_obj::LArray<crate::lean::environment::EffectiveImport>,
-    ) -> Self;
     /// `moduleData`
     fn module_data(&self) -> &lean_obj::LArray<crate::lean::environment::ModuleData>;
-    /// `{ self with moduleData := v }`
-    fn with_module_data(self, v: lean_obj::LArray<crate::lean::environment::ModuleData>) -> Self;
 }
 
 impl EnvironmentHeaderApi for EnvironmentHeader {
@@ -2213,17 +2043,6 @@ impl EnvironmentHeaderApi for EnvironmentHeader {
             });
         <lean_obj::LArray<crate::lean::compacted_region::CompactedRegion> as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_regions(
-        self,
-        v: lean_obj::LArray<crate::lean::compacted_region::CompactedRegion>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn modules(&self) -> &lean_obj::LArray<crate::lean::environment::EffectiveImport> {
         let c = self
             .obj()
@@ -2239,14 +2058,6 @@ impl EnvironmentHeaderApi for EnvironmentHeader {
             c.field(3),
         )
     }
-    fn with_modules(self, v: lean_obj::LArray<crate::lean::environment::EffectiveImport>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn module_names(&self) -> &lean_obj::LArray<crate::init::prelude::Name> {
         let c = self
             .obj()
@@ -2259,14 +2070,6 @@ impl EnvironmentHeaderApi for EnvironmentHeader {
                 )
             });
         <lean_obj::LArray<crate::init::prelude::Name> as lean_obj::Value>::cast_ref(c.field(4))
-    }
-    fn with_module_names(self, v: lean_obj::LArray<crate::init::prelude::Name>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn module_name2_idx(
         &self,
@@ -2284,20 +2087,6 @@ impl EnvironmentHeaderApi for EnvironmentHeader {
             });
         <crate::lean_std::data::hash_map::basic::HashMap<crate::init::prelude::Name, lean_obj::Nat> as lean_obj::Value>::cast_ref(c.field(5))
     }
-    fn with_module_name2_idx(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::init::prelude::Name,
-            lean_obj::Nat,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(5, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn import_all_modules(&self) -> &lean_obj::LArray<crate::lean::environment::EffectiveImport> {
         let c = self
             .obj()
@@ -2313,17 +2102,6 @@ impl EnvironmentHeaderApi for EnvironmentHeader {
             c.field(6),
         )
     }
-    fn with_import_all_modules(
-        self,
-        v: lean_obj::LArray<crate::lean::environment::EffectiveImport>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(6, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn module_data(&self) -> &lean_obj::LArray<crate::lean::environment::ModuleData> {
         let c = self
             .obj()
@@ -2338,14 +2116,6 @@ impl EnvironmentHeaderApi for EnvironmentHeader {
         <lean_obj::LArray<crate::lean::environment::ModuleData> as lean_obj::Value>::cast_ref(
             c.field(7),
         )
-    }
-    fn with_module_data(self, v: lean_obj::LArray<crate::lean::environment::ModuleData>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(7, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -2793,14 +2563,6 @@ pub trait KernelEnvironmentApi: Sized {
     fn const2_mod_idx(
         &self,
     ) -> &crate::lean_std::data::hash_map::basic::HashMap<crate::init::prelude::Name, lean_obj::Nat>;
-    /// `{ self with const2ModIdx := v }`
-    fn with_const2_mod_idx(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::init::prelude::Name,
-            lean_obj::Nat,
-        >,
-    ) -> Self;
     /// `extensions`
     fn extensions(&self) -> &lean_obj::LArray<lean_obj::Obj>;
     /// `{ self with extensions := v }`
@@ -2813,8 +2575,6 @@ pub trait KernelEnvironmentApi: Sized {
     ) -> Self;
     /// `irBaseExts`
     fn ir_base_exts(&self) -> &lean_obj::LArray<lean_obj::Obj>;
-    /// `{ self with irBaseExts := v }`
-    fn with_ir_base_exts(self, v: lean_obj::LArray<lean_obj::Obj>) -> Self;
     /// `extGens`
     fn ext_gens(&self) -> &lean_obj::LArray<lean_obj::Nat>;
     /// `{ self with extGens := v }`
@@ -2827,8 +2587,6 @@ pub trait KernelEnvironmentApi: Sized {
     ) -> Self;
     /// `trackedGen`
     fn tracked_gen(&self) -> &lean_obj::Nat;
-    /// `{ self with trackedGen := v }`
-    fn with_tracked_gen(self, v: lean_obj::Nat) -> Self;
     /// `{ self with trackedGen := f self.trackedGen }`, in place: the field is taken out of the object
     /// (copied first only when shared), so `f` gets it exclusive when nothing else holds it.
     fn update_tracked_gen(self, f: impl FnOnce(lean_obj::Nat) -> lean_obj::Nat) -> Self;
@@ -2968,20 +2726,6 @@ impl KernelEnvironmentApi for KernelEnvironment {
             });
         <crate::lean_std::data::hash_map::basic::HashMap<crate::init::prelude::Name, lean_obj::Nat> as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_const2_mod_idx(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::init::prelude::Name,
-            lean_obj::Nat,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn extensions(&self) -> &lean_obj::LArray<lean_obj::Obj> {
         let c = self
             .obj()
@@ -3026,14 +2770,6 @@ impl KernelEnvironmentApi for KernelEnvironment {
             });
         <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(4))
     }
-    fn with_ir_base_exts(self, v: lean_obj::LArray<lean_obj::Obj>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn ext_gens(&self) -> &lean_obj::LArray<lean_obj::Nat> {
         let c = self
             .obj()
@@ -3077,14 +2813,6 @@ impl KernelEnvironmentApi for KernelEnvironment {
                 )
             });
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(6))
-    }
-    fn with_tracked_gen(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(6, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn update_tracked_gen(self, f: impl FnOnce(lean_obj::Nat) -> lean_obj::Nat) -> Self {
         let mut o = self.into_obj();
@@ -3943,12 +3671,8 @@ pub trait MonadEnvApi<T0>: Sized {
     fn mk(get_env: T0, modify_env: lean_obj::Obj) -> Self;
     /// `getEnv`
     fn get_env(&self) -> &T0;
-    /// `{ self with getEnv := v }`
-    fn with_get_env(self, v: T0) -> Self;
     /// `modifyEnv`
     fn modify_env(&self) -> &lean_obj::Obj;
-    /// `{ self with modifyEnv := v }`
-    fn with_modify_env(self, v: lean_obj::Obj) -> Self;
 }
 
 impl<T0: lean_obj::Value> MonadEnvApi<T0> for MonadEnv<T0> {
@@ -3973,14 +3697,6 @@ impl<T0: lean_obj::Value> MonadEnvApi<T0> for MonadEnv<T0> {
             .unwrap_or_else(|| panic!("MonadEnv: not a MonadEnv: {:?}", self.obj()));
         <T0 as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_get_env(self, v: T0) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn modify_env(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -3988,14 +3704,6 @@ impl<T0: lean_obj::Value> MonadEnvApi<T0> for MonadEnv<T0> {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("MonadEnv: not a MonadEnv: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_modify_env(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -4224,33 +3932,18 @@ pub trait PersistentEnvExtensionApi<T0, T1, T2>: Sized {
     ) -> &crate::lean::environment::EnvExtension<
         crate::lean::environment::PersistentEnvExtensionState<T0, T2>,
     >;
-    /// `{ self with toEnvExtension := v }`
-    fn with_to_env_extension(
-        self,
-        v: crate::lean::environment::EnvExtension<
-            crate::lean::environment::PersistentEnvExtensionState<T0, T2>,
-        >,
-    ) -> Self;
     /// `name`
     fn name(&self) -> &crate::init::prelude::Name;
     /// `{ self with name := v }`
     fn with_name(self, v: crate::init::prelude::Name) -> Self;
     /// `addImportedFn`
     fn add_imported_fn(&self) -> &lean_obj::Obj;
-    /// `{ self with addImportedFn := v }`
-    fn with_add_imported_fn(self, v: lean_obj::Obj) -> Self;
     /// `addEntryFn`
     fn add_entry_fn(&self) -> &lean_obj::Obj;
-    /// `{ self with addEntryFn := v }`
-    fn with_add_entry_fn(self, v: lean_obj::Obj) -> Self;
     /// `exportEntriesFn`
     fn export_entries_fn(&self) -> &lean_obj::Obj;
-    /// `{ self with exportEntriesFn := v }`
-    fn with_export_entries_fn(self, v: lean_obj::Obj) -> Self;
     /// `statsFn`
     fn stats_fn(&self) -> &lean_obj::Obj;
-    /// `{ self with statsFn := v }`
-    fn with_stats_fn(self, v: lean_obj::Obj) -> Self;
 }
 
 impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value>
@@ -4301,19 +3994,6 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value>
             crate::lean::environment::PersistentEnvExtensionState<T0, T2>,
         > as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_to_env_extension(
-        self,
-        v: crate::lean::environment::EnvExtension<
-            crate::lean::environment::PersistentEnvExtensionState<T0, T2>,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn name(&self) -> &crate::init::prelude::Name {
         let c = self
             .obj()
@@ -4348,14 +4028,6 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value>
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_add_imported_fn(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn add_entry_fn(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -4368,14 +4040,6 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value>
                 )
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_add_entry_fn(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn export_entries_fn(&self) -> &lean_obj::Obj {
         let c = self
@@ -4390,14 +4054,6 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value>
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(4))
     }
-    fn with_export_entries_fn(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn stats_fn(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -4410,14 +4066,6 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value>
                 )
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(5))
-    }
-    fn with_stats_fn(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(5, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -4465,15 +4113,8 @@ pub trait PersistentEnvExtensionDescrApi<T0, T1, T2>: Sized {
     fn to_persistent_env_extension_descr_core(
         &self,
     ) -> &crate::lean::environment::PersistentEnvExtensionDescrCore<T0, T1, T2>;
-    /// `{ self with toPersistentEnvExtensionDescrCore := v }`
-    fn with_to_persistent_env_extension_descr_core(
-        self,
-        v: crate::lean::environment::PersistentEnvExtensionDescrCore<T0, T1, T2>,
-    ) -> Self;
     /// `exportEntriesFn`
     fn export_entries_fn(&self) -> &lean_obj::Obj;
-    /// `{ self with exportEntriesFn := v }`
-    fn with_export_entries_fn(self, v: lean_obj::Obj) -> Self;
 }
 
 impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value>
@@ -4510,17 +4151,6 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value>
             });
         <crate::lean::environment::PersistentEnvExtensionDescrCore<T0, T1, T2> as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_to_persistent_env_extension_descr_core(
-        self,
-        v: crate::lean::environment::PersistentEnvExtensionDescrCore<T0, T1, T2>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn export_entries_fn(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -4533,14 +4163,6 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value>
                 )
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_export_entries_fn(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -4629,40 +4251,22 @@ pub trait PersistentEnvExtensionDescrCoreApi<T0, T1, T2>: Sized {
     fn with_name(self, v: crate::init::prelude::Name) -> Self;
     /// `mkInitial`
     fn mk_initial(&self) -> &lean_obj::Obj;
-    /// `{ self with mkInitial := v }`
-    fn with_mk_initial(self, v: lean_obj::Obj) -> Self;
     /// `addImportedFn`
     fn add_imported_fn(&self) -> &lean_obj::Obj;
-    /// `{ self with addImportedFn := v }`
-    fn with_add_imported_fn(self, v: lean_obj::Obj) -> Self;
     /// `addEntryFn`
     fn add_entry_fn(&self) -> &lean_obj::Obj;
-    /// `{ self with addEntryFn := v }`
-    fn with_add_entry_fn(self, v: lean_obj::Obj) -> Self;
     /// `exportEntriesFnEx`
     fn export_entries_fn_ex(&self) -> &lean_obj::Obj;
-    /// `{ self with exportEntriesFnEx := v }`
-    fn with_export_entries_fn_ex(self, v: lean_obj::Obj) -> Self;
     /// `statsFn`
     fn stats_fn(&self) -> &lean_obj::Obj;
-    /// `{ self with statsFn := v }`
-    fn with_stats_fn(self, v: lean_obj::Obj) -> Self;
     /// `asyncMode`
     fn async_mode(&self) -> &crate::lean::environment::AsyncMode;
-    /// `{ self with asyncMode := v }`
-    fn with_async_mode(self, v: crate::lean::environment::AsyncMode) -> Self;
     /// `replay?`
     fn replay_q(&self) -> &crate::Option<lean_obj::Obj>;
-    /// `{ self with replay? := v }`
-    fn with_replay_q(self, v: crate::Option<lean_obj::Obj>) -> Self;
     /// `trackGen`
     fn track_gen(&self) -> bool;
-    /// `{ self with trackGen := v }`
-    fn with_track_gen(self, v: bool) -> Self;
     /// `logWrites`
     fn log_writes(&self) -> bool;
-    /// `{ self with logWrites := v }`
-    fn with_log_writes(self, v: bool) -> Self;
 }
 
 impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value>
@@ -4734,14 +4338,6 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value>
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_mk_initial(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn add_imported_fn(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -4754,14 +4350,6 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value>
                 )
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_add_imported_fn(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn add_entry_fn(&self) -> &lean_obj::Obj {
         let c = self
@@ -4776,14 +4364,6 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value>
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(3))
     }
-    fn with_add_entry_fn(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn export_entries_fn_ex(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -4796,14 +4376,6 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value>
                 )
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(4))
-    }
-    fn with_export_entries_fn_ex(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn stats_fn(&self) -> &lean_obj::Obj {
         let c = self
@@ -4818,14 +4390,6 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value>
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(5))
     }
-    fn with_stats_fn(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(5, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn async_mode(&self) -> &crate::lean::environment::AsyncMode {
         let c = self
             .obj()
@@ -4838,14 +4402,6 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value>
                 )
             });
         <crate::lean::environment::AsyncMode as lean_obj::Value>::cast_ref(c.field(6))
-    }
-    fn with_async_mode(self, v: crate::lean::environment::AsyncMode) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(6, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn replay_q(&self) -> &crate::Option<lean_obj::Obj> {
         let c = self
@@ -4860,14 +4416,6 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value>
             });
         <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(7))
     }
-    fn with_replay_q(self, v: crate::Option<lean_obj::Obj>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(7, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn track_gen(&self) -> bool {
         let c = self
             .obj()
@@ -4881,14 +4429,6 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value>
             });
         c.u8(0) != 0
     }
-    fn with_track_gen(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn log_writes(&self) -> bool {
         let c = self
             .obj()
@@ -4901,14 +4441,6 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value>
                 )
             });
         c.u8(1) != 0
-    }
-    fn with_log_writes(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(1, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -5082,16 +4614,12 @@ pub trait AsyncConstApi: Sized {
     ) -> Self;
     /// `constInfo`
     fn const_info(&self) -> &crate::lean::environment::AsyncConstantInfo;
-    /// `{ self with constInfo := v }`
-    fn with_const_info(self, v: crate::lean::environment::AsyncConstantInfo) -> Self;
     /// `exts?`
     fn exts_q(&self) -> &crate::Option<crate::Task<lean_obj::LArray<lean_obj::Obj>>>;
     /// `{ self with exts? := v }`
     fn with_exts_q(self, v: crate::Option<crate::Task<lean_obj::LArray<lean_obj::Obj>>>) -> Self;
     /// `aconstsImpl`
     fn aconsts_impl(&self) -> &crate::Task<lean_obj::Obj>;
-    /// `{ self with aconstsImpl := v }`
-    fn with_aconsts_impl(self, v: crate::Task<lean_obj::Obj>) -> Self;
     /// `isRealized`
     fn is_realized(&self) -> bool;
     /// `{ self with isRealized := v }`
@@ -5127,14 +4655,6 @@ impl AsyncConstApi for AsyncConst {
             .unwrap_or_else(|| panic!("AsyncConst: not a AsyncConst: {:?}", self.obj()));
         <crate::lean::environment::AsyncConstantInfo as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_const_info(self, v: crate::lean::environment::AsyncConstantInfo) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn exts_q(&self) -> &crate::Option<crate::Task<lean_obj::LArray<lean_obj::Obj>>> {
         let c = self
             .obj()
@@ -5160,14 +4680,6 @@ impl AsyncConstApi for AsyncConst {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 1))
             .unwrap_or_else(|| panic!("AsyncConst: not a AsyncConst: {:?}", self.obj()));
         <crate::Task<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_aconsts_impl(self, v: crate::Task<lean_obj::Obj>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn is_realized(&self) -> bool {
         let c = self
@@ -5383,12 +4895,8 @@ pub trait AsyncContextApi: Sized {
     ) -> Self;
     /// `declPrefix`
     fn decl_prefix(&self) -> &crate::init::prelude::Name;
-    /// `{ self with declPrefix := v }`
-    fn with_decl_prefix(self, v: crate::init::prelude::Name) -> Self;
     /// `realizingStack`
     fn realizing_stack(&self) -> &crate::List<crate::init::prelude::Name>;
-    /// `{ self with realizingStack := v }`
-    fn with_realizing_stack(self, v: crate::List<crate::init::prelude::Name>) -> Self;
 }
 
 impl AsyncContextApi for AsyncContext {
@@ -5416,14 +4924,6 @@ impl AsyncContextApi for AsyncContext {
             .unwrap_or_else(|| panic!("AsyncContext: not a AsyncContext: {:?}", self.obj()));
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_decl_prefix(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn realizing_stack(&self) -> &crate::List<crate::init::prelude::Name> {
         let c = self
             .obj()
@@ -5431,14 +4931,6 @@ impl AsyncContextApi for AsyncContext {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("AsyncContext: not a AsyncContext: {:?}", self.obj()));
         <crate::List<crate::init::prelude::Name> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_realizing_stack(self, v: crate::List<crate::init::prelude::Name>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -5497,25 +4989,14 @@ pub trait ConstPromiseValApi: Sized {
     ) -> Self;
     /// `privateConstInfo`
     fn private_const_info(&self) -> &crate::lean::declaration::ConstantInfo;
-    /// `{ self with privateConstInfo := v }`
-    fn with_private_const_info(self, v: crate::lean::declaration::ConstantInfo) -> Self;
     /// `exportedConstInfo`
     fn exported_const_info(&self) -> &crate::lean::declaration::ConstantInfo;
-    /// `{ self with exportedConstInfo := v }`
-    fn with_exported_const_info(self, v: crate::lean::declaration::ConstantInfo) -> Self;
     /// `exts`
     fn exts(&self) -> &lean_obj::LArray<lean_obj::Obj>;
-    /// `{ self with exts := v }`
-    fn with_exts(self, v: lean_obj::LArray<lean_obj::Obj>) -> Self;
     /// `nestedConsts`
     fn nested_consts(
         &self,
     ) -> &crate::lean::environment::VisibilityMap<crate::lean::environment::AsyncConsts>;
-    /// `{ self with nestedConsts := v }`
-    fn with_nested_consts(
-        self,
-        v: crate::lean::environment::VisibilityMap<crate::lean::environment::AsyncConsts>,
-    ) -> Self;
 }
 
 impl ConstPromiseValApi for ConstPromiseVal {
@@ -5549,14 +5030,6 @@ impl ConstPromiseValApi for ConstPromiseVal {
             .unwrap_or_else(|| panic!("ConstPromiseVal: not a ConstPromiseVal: {:?}", self.obj()));
         <crate::lean::declaration::ConstantInfo as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_private_const_info(self, v: crate::lean::declaration::ConstantInfo) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn exported_const_info(&self) -> &crate::lean::declaration::ConstantInfo {
         let c = self
             .obj()
@@ -5565,14 +5038,6 @@ impl ConstPromiseValApi for ConstPromiseVal {
             .unwrap_or_else(|| panic!("ConstPromiseVal: not a ConstPromiseVal: {:?}", self.obj()));
         <crate::lean::declaration::ConstantInfo as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_exported_const_info(self, v: crate::lean::declaration::ConstantInfo) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn exts(&self) -> &lean_obj::LArray<lean_obj::Obj> {
         let c = self
             .obj()
@@ -5580,14 +5045,6 @@ impl ConstPromiseValApi for ConstPromiseVal {
             .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
             .unwrap_or_else(|| panic!("ConstPromiseVal: not a ConstPromiseVal: {:?}", self.obj()));
         <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_exts(self, v: lean_obj::LArray<lean_obj::Obj>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn nested_consts(
         &self,
@@ -5598,17 +5055,6 @@ impl ConstPromiseValApi for ConstPromiseVal {
             .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
             .unwrap_or_else(|| panic!("ConstPromiseVal: not a ConstPromiseVal: {:?}", self.obj()));
         <crate::lean::environment::VisibilityMap<crate::lean::environment::AsyncConsts> as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_nested_consts(
-        self,
-        v: crate::lean::environment::VisibilityMap<crate::lean::environment::AsyncConsts>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -5693,21 +5139,10 @@ pub trait RealizeConstResultApi: Sized {
     fn new_consts(
         &self,
     ) -> &crate::lean::environment::VisibilityMap<crate::List<crate::lean::environment::AsyncConst>>;
-    /// `{ self with newConsts := v }`
-    fn with_new_consts(
-        self,
-        v: crate::lean::environment::VisibilityMap<
-            crate::List<crate::lean::environment::AsyncConst>,
-        >,
-    ) -> Self;
     /// `replayKernel`
     fn replay_kernel(&self) -> &lean_obj::Obj;
-    /// `{ self with replayKernel := v }`
-    fn with_replay_kernel(self, v: lean_obj::Obj) -> Self;
     /// `dyn`
     fn r#dyn(&self) -> &lean_obj::Obj;
-    /// `{ self with dyn := v }`
-    fn with_dyn(self, v: lean_obj::Obj) -> Self;
 }
 
 impl RealizeConstResultApi for RealizeConstResult {
@@ -5747,19 +5182,6 @@ impl RealizeConstResultApi for RealizeConstResult {
             });
         <crate::lean::environment::VisibilityMap<crate::List<crate::lean::environment::AsyncConst>> as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_new_consts(
-        self,
-        v: crate::lean::environment::VisibilityMap<
-            crate::List<crate::lean::environment::AsyncConst>,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn replay_kernel(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -5773,14 +5195,6 @@ impl RealizeConstResultApi for RealizeConstResult {
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_replay_kernel(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn r#dyn(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -5793,14 +5207,6 @@ impl RealizeConstResultApi for RealizeConstResult {
                 )
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_dyn(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -5913,20 +5319,8 @@ pub trait ImportedModuleApi: Sized {
             crate::lean::compacted_region::CompactedRegion,
         >,
     >;
-    /// `{ self with irParts := v }`
-    fn with_ir_parts(
-        self,
-        v: lean_obj::LArray<
-            crate::Prod<
-                crate::lean::environment::ModuleData,
-                crate::lean::compacted_region::CompactedRegion,
-            >,
-        >,
-    ) -> Self;
     /// `needsIRTrans`
     fn needs_ir_trans(&self) -> bool;
-    /// `{ self with needsIRTrans := v }`
-    fn with_needs_ir_trans(self, v: bool) -> Self;
 }
 
 impl ImportedModuleApi for ImportedModule {
@@ -6032,22 +5426,6 @@ impl ImportedModuleApi for ImportedModule {
             >,
         > as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_ir_parts(
-        self,
-        v: lean_obj::LArray<
-            crate::Prod<
-                crate::lean::environment::ModuleData,
-                crate::lean::compacted_region::CompactedRegion,
-            >,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn needs_ir_trans(&self) -> bool {
         let c = self
             .obj()
@@ -6055,14 +5433,6 @@ impl ImportedModuleApi for ImportedModule {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 1))
             .unwrap_or_else(|| panic!("ImportedModule: not a ImportedModule: {:?}", self.obj()));
         c.u8(0) != 0
-    }
-    fn with_needs_ir_trans(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -6118,8 +5488,6 @@ pub trait RealizationContextApi: Sized {
     fn with_opts(self, v: crate::lean::data::options::Options) -> Self;
     /// `realizeMapRef`
     fn realize_map_ref(&self) -> &lean_obj::Obj;
-    /// `{ self with realizeMapRef := v }`
-    fn with_realize_map_ref(self, v: lean_obj::Obj) -> Self;
 }
 
 impl RealizationContextApi for RealizationContext {
@@ -6195,14 +5563,6 @@ impl RealizationContextApi for RealizationContext {
                 )
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_realize_map_ref(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

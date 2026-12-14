@@ -45,16 +45,10 @@ pub trait ProjInfoApi: Sized {
     ) -> Self;
     /// `arity`
     fn arity(&self) -> &lean_obj::Nat;
-    /// `{ self with arity := v }`
-    fn with_arity(self, v: lean_obj::Nat) -> Self;
     /// `offset`
     fn offset(&self) -> &lean_obj::Nat;
-    /// `{ self with offset := v }`
-    fn with_offset(self, v: lean_obj::Nat) -> Self;
     /// `ctorName`
     fn ctor_name(&self) -> &crate::init::prelude::Name;
-    /// `{ self with ctorName := v }`
-    fn with_ctor_name(self, v: crate::init::prelude::Name) -> Self;
 }
 
 impl ProjInfoApi for ProjInfo {
@@ -84,14 +78,6 @@ impl ProjInfoApi for ProjInfo {
             .unwrap_or_else(|| panic!("ProjInfo: not a ProjInfo: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_arity(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn offset(&self) -> &lean_obj::Nat {
         let c = self
             .obj()
@@ -100,14 +86,6 @@ impl ProjInfoApi for ProjInfo {
             .unwrap_or_else(|| panic!("ProjInfo: not a ProjInfo: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_offset(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn ctor_name(&self) -> &crate::init::prelude::Name {
         let c = self
             .obj()
@@ -115,14 +93,6 @@ impl ProjInfoApi for ProjInfo {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("ProjInfo: not a ProjInfo: {:?}", self.obj()));
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_ctor_name(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

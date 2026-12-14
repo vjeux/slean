@@ -345,24 +345,14 @@ pub trait MonadPrettyFormatApi<T0>: Sized {
     ) -> Self;
     /// `pushOutput`
     fn push_output(&self) -> &lean_obj::Obj;
-    /// `{ self with pushOutput := v }`
-    fn with_push_output(self, v: lean_obj::Obj) -> Self;
     /// `pushNewline`
     fn push_newline(&self) -> &lean_obj::Obj;
-    /// `{ self with pushNewline := v }`
-    fn with_push_newline(self, v: lean_obj::Obj) -> Self;
     /// `currColumn`
     fn curr_column(&self) -> &T0;
-    /// `{ self with currColumn := v }`
-    fn with_curr_column(self, v: T0) -> Self;
     /// `startTag`
     fn start_tag(&self) -> &lean_obj::Obj;
-    /// `{ self with startTag := v }`
-    fn with_start_tag(self, v: lean_obj::Obj) -> Self;
     /// `endTags`
     fn end_tags(&self) -> &lean_obj::Obj;
-    /// `{ self with endTags := v }`
-    fn with_end_tags(self, v: lean_obj::Obj) -> Self;
 }
 
 impl<T0: lean_obj::Value> MonadPrettyFormatApi<T0> for MonadPrettyFormat<T0> {
@@ -401,14 +391,6 @@ impl<T0: lean_obj::Value> MonadPrettyFormatApi<T0> for MonadPrettyFormat<T0> {
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_push_output(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn push_newline(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -421,14 +403,6 @@ impl<T0: lean_obj::Value> MonadPrettyFormatApi<T0> for MonadPrettyFormat<T0> {
                 )
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_push_newline(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn curr_column(&self) -> &T0 {
         let c = self
@@ -443,14 +417,6 @@ impl<T0: lean_obj::Value> MonadPrettyFormatApi<T0> for MonadPrettyFormat<T0> {
             });
         <T0 as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_curr_column(self, v: T0) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn start_tag(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -464,14 +430,6 @@ impl<T0: lean_obj::Value> MonadPrettyFormatApi<T0> for MonadPrettyFormat<T0> {
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(3))
     }
-    fn with_start_tag(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn end_tags(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -484,14 +442,6 @@ impl<T0: lean_obj::Value> MonadPrettyFormatApi<T0> for MonadPrettyFormat<T0> {
                 )
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(4))
-    }
-    fn with_end_tags(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -635,348 +585,6 @@ impl SpaceResultApi for SpaceResult {
     }
 }
 
-/// The fields of [`State`] (`_private.Init.Data.Format.Basic.0.Std.Format.State`), borrowed.
-pub struct StateView<'a> {
-    /// `out`
-    pub out: &'a lean_obj::LString,
-    /// `column`
-    pub column: &'a lean_obj::Nat,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::State {
-    type View<'a> = StateView<'a>;
-    fn view(o: &lean_obj::Obj) -> StateView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("State: not a State: {o:?}"));
-        StateView {
-            out: <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(0)),
-            column: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 0))
-    }
-}
-
-/// `_private.Init.Data.Format.Basic.0.Std.Format.State`
-pub type State = lean_obj::Lean<kinds::State>;
-
-/// Constructor, fields and updates of [`State`].
-pub trait StateApi: Sized {
-    /// `_private.Init.Data.Format.Basic.0.Std.Format.State.mk`
-    fn mk(out: lean_obj::LString, column: lean_obj::Nat) -> Self;
-    /// `out`
-    fn out(&self) -> &lean_obj::LString;
-    /// `{ self with out := v }`
-    fn with_out(self, v: lean_obj::LString) -> Self;
-    /// `column`
-    fn column(&self) -> &lean_obj::Nat;
-    /// `{ self with column := v }`
-    fn with_column(self, v: lean_obj::Nat) -> Self;
-}
-
-impl StateApi for State {
-    fn mk(out: lean_obj::LString, column: lean_obj::Nat) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(out),
-                    lean_obj::Value::into_obj(column),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn out(&self) -> &lean_obj::LString {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
-        <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_out(self, v: lean_obj::LString) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn column(&self) -> &lean_obj::Nat {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_column(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-}
-
-/// The fields of [`WorkGroup`] (`_private.Init.Data.Format.Basic.0.Std.Format.WorkGroup`), borrowed.
-pub struct WorkGroupView<'a> {
-    /// `fla`
-    pub fla: &'a crate::init::data::format::basic::FlattenAllowability,
-    /// `flb`
-    pub flb: crate::init::data::format::basic::FlattenBehavior,
-    /// `items`
-    pub items: &'a crate::List<crate::init::data::format::basic::WorkItem>,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::WorkGroup {
-    type View<'a> = WorkGroupView<'a>;
-    fn view(o: &lean_obj::Obj) -> WorkGroupView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 1))
-            .unwrap_or_else(|| panic!("WorkGroup: not a WorkGroup: {o:?}"));
-        WorkGroupView { fla: <crate::init::data::format::basic::FlattenAllowability as lean_obj::Value>::cast_ref(c.field(0)), flb: crate::init::data::format::basic::FlattenBehavior::from_repr(c.u8(0)), items: <crate::List<crate::init::data::format::basic::WorkItem> as lean_obj::Value>::cast_ref(c.field(1)), _p: core::marker::PhantomData }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 1))
-    }
-}
-
-/// `_private.Init.Data.Format.Basic.0.Std.Format.WorkGroup`
-pub type WorkGroup = lean_obj::Lean<kinds::WorkGroup>;
-
-/// Constructor, fields and updates of [`WorkGroup`].
-pub trait WorkGroupApi: Sized {
-    /// `_private.Init.Data.Format.Basic.0.Std.Format.WorkGroup.mk`
-    fn mk(
-        fla: crate::init::data::format::basic::FlattenAllowability,
-        flb: crate::init::data::format::basic::FlattenBehavior,
-        items: crate::List<crate::init::data::format::basic::WorkItem>,
-    ) -> Self;
-    /// `fla`
-    fn fla(&self) -> &crate::init::data::format::basic::FlattenAllowability;
-    /// `{ self with fla := v }`
-    fn with_fla(self, v: crate::init::data::format::basic::FlattenAllowability) -> Self;
-    /// `flb`
-    fn flb(&self) -> crate::init::data::format::basic::FlattenBehavior;
-    /// `{ self with flb := v }`
-    fn with_flb(self, v: crate::init::data::format::basic::FlattenBehavior) -> Self;
-    /// `items`
-    fn items(&self) -> &crate::List<crate::init::data::format::basic::WorkItem>;
-    /// `{ self with items := v }`
-    fn with_items(self, v: crate::List<crate::init::data::format::basic::WorkItem>) -> Self;
-}
-
-impl WorkGroupApi for WorkGroup {
-    fn mk(
-        fla: crate::init::data::format::basic::FlattenAllowability,
-        flb: crate::init::data::format::basic::FlattenBehavior,
-        items: crate::List<crate::init::data::format::basic::WorkItem>,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(fla),
-                    lean_obj::Value::into_obj(items),
-                ],
-                1,
-            )
-            .u8(0, flb as u8)
-            .finish(),
-        )
-    }
-    fn fla(&self) -> &crate::init::data::format::basic::FlattenAllowability {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 1))
-            .unwrap_or_else(|| panic!("WorkGroup: not a WorkGroup: {:?}", self.obj()));
-        <crate::init::data::format::basic::FlattenAllowability as lean_obj::Value>::cast_ref(
-            c.field(0),
-        )
-    }
-    fn with_fla(self, v: crate::init::data::format::basic::FlattenAllowability) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn flb(&self) -> crate::init::data::format::basic::FlattenBehavior {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 1))
-            .unwrap_or_else(|| panic!("WorkGroup: not a WorkGroup: {:?}", self.obj()));
-        crate::init::data::format::basic::FlattenBehavior::from_repr(c.u8(0))
-    }
-    fn with_flb(self, v: crate::init::data::format::basic::FlattenBehavior) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn items(&self) -> &crate::List<crate::init::data::format::basic::WorkItem> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 1))
-            .unwrap_or_else(|| panic!("WorkGroup: not a WorkGroup: {:?}", self.obj()));
-        <crate::List<crate::init::data::format::basic::WorkItem> as lean_obj::Value>::cast_ref(
-            c.field(1),
-        )
-    }
-    fn with_items(self, v: crate::List<crate::init::data::format::basic::WorkItem>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-}
-
-/// The fields of [`WorkItem`] (`_private.Init.Data.Format.Basic.0.Std.Format.WorkItem`), borrowed.
-pub struct WorkItemView<'a> {
-    /// `f`
-    pub f: &'a crate::init::data::format::basic::Format,
-    /// `indent`
-    pub indent: &'a lean_obj::Int,
-    /// `activeTags`
-    pub active_tags: &'a lean_obj::Nat,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::WorkItem {
-    type View<'a> = WorkItemView<'a>;
-    fn view(o: &lean_obj::Obj) -> WorkItemView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("WorkItem: not a WorkItem: {o:?}"));
-        WorkItemView {
-            f: <crate::init::data::format::basic::Format as lean_obj::Value>::cast_ref(c.field(0)),
-            indent: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(1)),
-            active_tags: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(2)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(3, 0))
-    }
-}
-
-/// `_private.Init.Data.Format.Basic.0.Std.Format.WorkItem`
-pub type WorkItem = lean_obj::Lean<kinds::WorkItem>;
-
-/// Constructor, fields and updates of [`WorkItem`].
-pub trait WorkItemApi: Sized {
-    /// `_private.Init.Data.Format.Basic.0.Std.Format.WorkItem.mk`
-    fn mk(
-        f: crate::init::data::format::basic::Format,
-        indent: lean_obj::Int,
-        active_tags: lean_obj::Nat,
-    ) -> Self;
-    /// `f`
-    fn f(&self) -> &crate::init::data::format::basic::Format;
-    /// `{ self with f := v }`
-    fn with_f(self, v: crate::init::data::format::basic::Format) -> Self;
-    /// `indent`
-    fn indent(&self) -> &lean_obj::Int;
-    /// `{ self with indent := v }`
-    fn with_indent(self, v: lean_obj::Int) -> Self;
-    /// `activeTags`
-    fn active_tags(&self) -> &lean_obj::Nat;
-    /// `{ self with activeTags := v }`
-    fn with_active_tags(self, v: lean_obj::Nat) -> Self;
-}
-
-impl WorkItemApi for WorkItem {
-    fn mk(
-        f: crate::init::data::format::basic::Format,
-        indent: lean_obj::Int,
-        active_tags: lean_obj::Nat,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(f),
-                    lean_obj::Value::into_obj(indent),
-                    lean_obj::Value::into_obj(active_tags),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn f(&self) -> &crate::init::data::format::basic::Format {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("WorkItem: not a WorkItem: {:?}", self.obj()));
-        <crate::init::data::format::basic::Format as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_f(self, v: crate::init::data::format::basic::Format) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn indent(&self) -> &lean_obj::Int {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("WorkItem: not a WorkItem: {:?}", self.obj()));
-        <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_indent(self, v: lean_obj::Int) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn active_tags(&self) -> &lean_obj::Nat {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("WorkItem: not a WorkItem: {:?}", self.obj()));
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_active_tags(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-}
-
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     #[derive(lean_derive::Inhabited)]
@@ -1005,7 +613,4 @@ pub mod kinds {
     #[lean(field = "foundFlattenedHardLine", get = found_flattened_hard_line, ty = bool)]
     #[lean(field = "space", get = space, ty = lean_obj::Nat)]
     pub struct SpaceResult;
-    pub struct State;
-    pub struct WorkGroup;
-    pub struct WorkItem;
 }

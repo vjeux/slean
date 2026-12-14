@@ -55,13 +55,6 @@ pub trait RawApi<T0, T1>: Sized {
     ) -> &lean_obj::LArray<
         crate::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocList<T0, T1>,
     >;
-    /// `{ self with buckets := v }`
-    fn with_buckets(
-        self,
-        v: lean_obj::LArray<
-            crate::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocList<T0, T1>,
-        >,
-    ) -> Self;
 }
 
 impl<T0: lean_obj::Value, T1: lean_obj::Value> RawApi<T0, T1> for Raw<T0, T1> {
@@ -112,19 +105,6 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value> RawApi<T0, T1> for Raw<T0, T1> {
         <lean_obj::LArray<
             crate::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocList<T0, T1>,
         > as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_buckets(
-        self,
-        v: lean_obj::LArray<
-            crate::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocList<T0, T1>,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

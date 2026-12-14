@@ -44,12 +44,8 @@ pub trait AvailableImportsCacheApi: Sized {
     ) -> Self;
     /// `availableImports`
     fn available_imports(&self) -> &lean_obj::LArray<crate::init::prelude::Name>;
-    /// `{ self with availableImports := v }`
-    fn with_available_imports(self, v: lean_obj::LArray<crate::init::prelude::Name>) -> Self;
     /// `lastRequestTimestampMs`
     fn last_request_timestamp_ms(&self) -> &lean_obj::Nat;
-    /// `{ self with lastRequestTimestampMs := v }`
-    fn with_last_request_timestamp_ms(self, v: lean_obj::Nat) -> Self;
 }
 
 impl AvailableImportsCacheApi for AvailableImportsCache {
@@ -82,14 +78,6 @@ impl AvailableImportsCacheApi for AvailableImportsCache {
             });
         <lean_obj::LArray<crate::init::prelude::Name> as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_available_imports(self, v: lean_obj::LArray<crate::init::prelude::Name>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn last_request_timestamp_ms(&self) -> &lean_obj::Nat {
         let c = self
             .obj()
@@ -102,14 +90,6 @@ impl AvailableImportsCacheApi for AvailableImportsCache {
                 )
             });
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_last_request_timestamp_ms(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -489,20 +469,8 @@ pub trait PendingRequestApi: Sized {
     ) -> &crate::lean::server::server_task::ServerTask<
         crate::init::prelude::Except<crate::init::system::io_error::Error, lean_obj::Obj>,
     >;
-    /// `{ self with requestTask := v }`
-    fn with_request_task(
-        self,
-        v: crate::lean::server::server_task::ServerTask<
-            crate::init::prelude::Except<crate::init::system::io_error::Error, lean_obj::Obj>,
-        >,
-    ) -> Self;
     /// `cancelTk`
     fn cancel_tk(&self) -> &crate::lean::server::request_cancellation::RequestCancellationToken;
-    /// `{ self with cancelTk := v }`
-    fn with_cancel_tk(
-        self,
-        v: crate::lean::server::request_cancellation::RequestCancellationToken,
-    ) -> Self;
 }
 
 impl PendingRequestApi for PendingRequest {
@@ -538,19 +506,6 @@ impl PendingRequestApi for PendingRequest {
             crate::init::prelude::Except<crate::init::system::io_error::Error, lean_obj::Obj>,
         > as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_request_task(
-        self,
-        v: crate::lean::server::server_task::ServerTask<
-            crate::init::prelude::Except<crate::init::system::io_error::Error, lean_obj::Obj>,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn cancel_tk(&self) -> &crate::lean::server::request_cancellation::RequestCancellationToken {
         let c = self
             .obj()
@@ -558,17 +513,6 @@ impl PendingRequestApi for PendingRequest {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("PendingRequest: not a PendingRequest: {:?}", self.obj()));
         <crate::lean::server::request_cancellation::RequestCancellationToken as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_cancel_tk(
-        self,
-        v: crate::lean::server::request_cancellation::RequestCancellationToken,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -612,12 +556,8 @@ pub trait RefreshInfoApi: Sized {
     ) -> Self;
     /// `lastRefreshTimestamp`
     fn last_refresh_timestamp(&self) -> &lean_obj::Nat;
-    /// `{ self with lastRefreshTimestamp := v }`
-    fn with_last_refresh_timestamp(self, v: lean_obj::Nat) -> Self;
     /// `successiveRefreshAttempts`
     fn successive_refresh_attempts(&self) -> &lean_obj::Nat;
-    /// `{ self with successiveRefreshAttempts := v }`
-    fn with_successive_refresh_attempts(self, v: lean_obj::Nat) -> Self;
 }
 
 impl RefreshInfoApi for RefreshInfo {
@@ -645,14 +585,6 @@ impl RefreshInfoApi for RefreshInfo {
             .unwrap_or_else(|| panic!("RefreshInfo: not a RefreshInfo: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_last_refresh_timestamp(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn successive_refresh_attempts(&self) -> &lean_obj::Nat {
         let c = self
             .obj()
@@ -660,14 +592,6 @@ impl RefreshInfoApi for RefreshInfo {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("RefreshInfo: not a RefreshInfo: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_successive_refresh_attempts(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -737,47 +661,24 @@ pub trait WorkerContextApi: Sized {
     fn chan_out(
         &self,
     ) -> &crate::lean_std::sync::channel::Channel<crate::lean::server::file_worker::OutputMessage>;
-    /// `{ self with chanOut := v }`
-    fn with_chan_out(
-        self,
-        v: crate::lean_std::sync::channel::Channel<crate::lean::server::file_worker::OutputMessage>,
-    ) -> Self;
     /// `maxDocVersionRef`
     fn max_doc_version_ref(&self) -> &lean_obj::Obj;
-    /// `{ self with maxDocVersionRef := v }`
-    fn with_max_doc_version_ref(self, v: lean_obj::Obj) -> Self;
     /// `freshRequestIdRef`
     fn fresh_request_id_ref(&self) -> &lean_obj::Obj;
-    /// `{ self with freshRequestIdRef := v }`
-    fn with_fresh_request_id_ref(self, v: lean_obj::Obj) -> Self;
     /// `partialHandlersRef`
     fn partial_handlers_ref(&self) -> &lean_obj::Obj;
-    /// `{ self with partialHandlersRef := v }`
-    fn with_partial_handlers_ref(self, v: lean_obj::Obj) -> Self;
     /// `pendingServerRequestsRef`
     fn pending_server_requests_ref(&self) -> &lean_obj::Obj;
-    /// `{ self with pendingServerRequestsRef := v }`
-    fn with_pending_server_requests_ref(self, v: lean_obj::Obj) -> Self;
     /// `hLog`
     fn h_log(&self) -> &crate::init::system::io::Stream;
-    /// `{ self with hLog := v }`
-    fn with_h_log(self, v: crate::init::system::io::Stream) -> Self;
     /// `initParams`
     fn init_params(&self) -> &crate::lean::data::lsp::init_shutdown::InitializeParams;
-    /// `{ self with initParams := v }`
-    fn with_init_params(self, v: crate::lean::data::lsp::init_shutdown::InitializeParams) -> Self;
     /// `processor`
     fn processor(&self) -> &lean_obj::Obj;
-    /// `{ self with processor := v }`
-    fn with_processor(self, v: lean_obj::Obj) -> Self;
     /// `clientHasWidgets`
     fn client_has_widgets(&self) -> bool;
-    /// `{ self with clientHasWidgets := v }`
-    fn with_client_has_widgets(self, v: bool) -> Self;
     /// `cmdlineOpts`
     fn cmdline_opts(&self) -> &crate::lean::data::options::Options;
-    /// `{ self with cmdlineOpts := v }`
-    fn with_cmdline_opts(self, v: crate::lean::data::options::Options) -> Self;
 }
 
 impl WorkerContextApi for WorkerContext {
@@ -826,17 +727,6 @@ impl WorkerContextApi for WorkerContext {
             .unwrap_or_else(|| panic!("WorkerContext: not a WorkerContext: {:?}", self.obj()));
         <crate::lean_std::sync::channel::Channel<crate::lean::server::file_worker::OutputMessage> as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_chan_out(
-        self,
-        v: crate::lean_std::sync::channel::Channel<crate::lean::server::file_worker::OutputMessage>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn max_doc_version_ref(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -844,14 +734,6 @@ impl WorkerContextApi for WorkerContext {
             .filter(|c| c.tag() == 0 && c.has_shape(9, 1))
             .unwrap_or_else(|| panic!("WorkerContext: not a WorkerContext: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_max_doc_version_ref(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn fresh_request_id_ref(&self) -> &lean_obj::Obj {
         let c = self
@@ -861,14 +743,6 @@ impl WorkerContextApi for WorkerContext {
             .unwrap_or_else(|| panic!("WorkerContext: not a WorkerContext: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_fresh_request_id_ref(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn partial_handlers_ref(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -876,14 +750,6 @@ impl WorkerContextApi for WorkerContext {
             .filter(|c| c.tag() == 0 && c.has_shape(9, 1))
             .unwrap_or_else(|| panic!("WorkerContext: not a WorkerContext: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_partial_handlers_ref(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn pending_server_requests_ref(&self) -> &lean_obj::Obj {
         let c = self
@@ -893,14 +759,6 @@ impl WorkerContextApi for WorkerContext {
             .unwrap_or_else(|| panic!("WorkerContext: not a WorkerContext: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(4))
     }
-    fn with_pending_server_requests_ref(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn h_log(&self) -> &crate::init::system::io::Stream {
         let c = self
             .obj()
@@ -908,14 +766,6 @@ impl WorkerContextApi for WorkerContext {
             .filter(|c| c.tag() == 0 && c.has_shape(9, 1))
             .unwrap_or_else(|| panic!("WorkerContext: not a WorkerContext: {:?}", self.obj()));
         <crate::init::system::io::Stream as lean_obj::Value>::cast_ref(c.field(5))
-    }
-    fn with_h_log(self, v: crate::init::system::io::Stream) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(5, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn init_params(&self) -> &crate::lean::data::lsp::init_shutdown::InitializeParams {
         let c = self
@@ -927,14 +777,6 @@ impl WorkerContextApi for WorkerContext {
             c.field(6),
         )
     }
-    fn with_init_params(self, v: crate::lean::data::lsp::init_shutdown::InitializeParams) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(6, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn processor(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -942,14 +784,6 @@ impl WorkerContextApi for WorkerContext {
             .filter(|c| c.tag() == 0 && c.has_shape(9, 1))
             .unwrap_or_else(|| panic!("WorkerContext: not a WorkerContext: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(7))
-    }
-    fn with_processor(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(7, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn client_has_widgets(&self) -> bool {
         let c = self
@@ -959,14 +793,6 @@ impl WorkerContextApi for WorkerContext {
             .unwrap_or_else(|| panic!("WorkerContext: not a WorkerContext: {:?}", self.obj()));
         c.u8(0) != 0
     }
-    fn with_client_has_widgets(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn cmdline_opts(&self) -> &crate::lean::data::options::Options {
         let c = self
             .obj()
@@ -974,14 +800,6 @@ impl WorkerContextApi for WorkerContext {
             .filter(|c| c.tag() == 0 && c.has_shape(9, 1))
             .unwrap_or_else(|| panic!("WorkerContext: not a WorkerContext: {:?}", self.obj()));
         <crate::lean::data::options::Options as lean_obj::Value>::cast_ref(c.field(8))
-    }
-    fn with_cmdline_opts(self, v: crate::lean::data::options::Options) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(8, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

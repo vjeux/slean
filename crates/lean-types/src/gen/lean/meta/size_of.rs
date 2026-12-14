@@ -66,16 +66,10 @@ pub trait ContextApi: Sized {
     ) -> Self;
     /// `indInfo`
     fn ind_info(&self) -> &crate::lean::declaration::InductiveVal;
-    /// `{ self with indInfo := v }`
-    fn with_ind_info(self, v: crate::lean::declaration::InductiveVal) -> Self;
     /// `sizeOfFns`
     fn size_of_fns(&self) -> &lean_obj::LArray<crate::init::prelude::Name>;
-    /// `{ self with sizeOfFns := v }`
-    fn with_size_of_fns(self, v: lean_obj::LArray<crate::init::prelude::Name>) -> Self;
     /// `ctorName`
     fn ctor_name(&self) -> &crate::init::prelude::Name;
-    /// `{ self with ctorName := v }`
-    fn with_ctor_name(self, v: crate::init::prelude::Name) -> Self;
     /// `params`
     fn params(&self) -> &lean_obj::LArray<crate::lean::expr::Expr>;
     /// `{ self with params := v }`
@@ -86,8 +80,6 @@ pub trait ContextApi: Sized {
     fn with_local_insts(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self;
     /// `recMap`
     fn rec_map(&self) -> &lean_obj::Obj;
-    /// `{ self with recMap := v }`
-    fn with_rec_map(self, v: lean_obj::Obj) -> Self;
 }
 
 impl ContextApi for Context {
@@ -123,14 +115,6 @@ impl ContextApi for Context {
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <crate::lean::declaration::InductiveVal as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_ind_info(self, v: crate::lean::declaration::InductiveVal) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn size_of_fns(&self) -> &lean_obj::LArray<crate::init::prelude::Name> {
         let c = self
             .obj()
@@ -139,14 +123,6 @@ impl ContextApi for Context {
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <lean_obj::LArray<crate::init::prelude::Name> as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_size_of_fns(self, v: lean_obj::LArray<crate::init::prelude::Name>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn ctor_name(&self) -> &crate::init::prelude::Name {
         let c = self
             .obj()
@@ -154,14 +130,6 @@ impl ContextApi for Context {
             .filter(|c| c.tag() == 0 && c.has_shape(6, 0))
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_ctor_name(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn params(&self) -> &lean_obj::LArray<crate::lean::expr::Expr> {
         let c = self
@@ -202,14 +170,6 @@ impl ContextApi for Context {
             .filter(|c| c.tag() == 0 && c.has_shape(6, 0))
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(5))
-    }
-    fn with_rec_map(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(5, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

@@ -55,8 +55,6 @@ pub trait JpCasesAltApi: Sized {
     fn with_default(self, v: bool) -> Self;
     /// `dependsOnDiscr`
     fn depends_on_discr(&self) -> bool;
-    /// `{ self with dependsOnDiscr := v }`
-    fn with_depends_on_discr(self, v: bool) -> Self;
 }
 
 impl JpCasesAltApi for JpCasesAlt {
@@ -111,14 +109,6 @@ impl JpCasesAltApi for JpCasesAlt {
             .filter(|c| c.tag() == 0 && c.has_shape(1, 2))
             .unwrap_or_else(|| panic!("JpCasesAlt: not a JpCasesAlt: {:?}", self.obj()));
         c.u8(1) != 0
-    }
-    fn with_depends_on_discr(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(1, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

@@ -41,8 +41,6 @@ pub trait InterpContextApi: Sized {
     fn with_decls(self, v: lean_obj::LArray<crate::lean::compiler::lcnf::basic::Decl>) -> Self;
     /// `currFnIdx`
     fn curr_fn_idx(&self) -> &lean_obj::Nat;
-    /// `{ self with currFnIdx := v }`
-    fn with_curr_fn_idx(self, v: lean_obj::Nat) -> Self;
 }
 
 impl InterpContextApi for InterpContext {
@@ -87,14 +85,6 @@ impl InterpContextApi for InterpContext {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("InterpContext: not a InterpContext: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_curr_fn_idx(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -151,24 +141,9 @@ pub trait InterpStateApi: Sized {
             crate::lean::compiler::lcnf::elim_dead_branches::Value,
         >,
     >;
-    /// `{ self with assignments := v }`
-    fn with_assignments(
-        self,
-        v: lean_obj::LArray<
-            crate::lean_std::data::hash_map::basic::HashMap<
-                crate::lean::expr::FVarId,
-                crate::lean::compiler::lcnf::elim_dead_branches::Value,
-            >,
-        >,
-    ) -> Self;
     /// `funVals`
     fn fun_vals(&self)
     -> &lean_obj::LArray<crate::lean::compiler::lcnf::elim_dead_branches::Value>;
-    /// `{ self with funVals := v }`
-    fn with_fun_vals(
-        self,
-        v: lean_obj::LArray<crate::lean::compiler::lcnf::elim_dead_branches::Value>,
-    ) -> Self;
 }
 
 impl InterpStateApi for InterpState {
@@ -213,22 +188,6 @@ impl InterpStateApi for InterpState {
             >,
         > as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_assignments(
-        self,
-        v: lean_obj::LArray<
-            crate::lean_std::data::hash_map::basic::HashMap<
-                crate::lean::expr::FVarId,
-                crate::lean::compiler::lcnf::elim_dead_branches::Value,
-            >,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn fun_vals(
         &self,
     ) -> &lean_obj::LArray<crate::lean::compiler::lcnf::elim_dead_branches::Value> {
@@ -238,17 +197,6 @@ impl InterpStateApi for InterpState {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("InterpState: not a InterpState: {:?}", self.obj()));
         <lean_obj::LArray<crate::lean::compiler::lcnf::elim_dead_branches::Value> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_fun_vals(
-        self,
-        v: lean_obj::LArray<crate::lean::compiler::lcnf::elim_dead_branches::Value>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

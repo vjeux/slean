@@ -142,8 +142,6 @@ pub trait SeenCallsApi: Sized {
     ) -> Self;
     /// `calls`
     fn calls(&self) -> &lean_obj::LArray<crate::lean::expr::Expr>;
-    /// `{ self with calls := v }`
-    fn with_calls(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self;
     /// `seen`
     fn seen(
         &self,
@@ -185,14 +183,6 @@ impl SeenCallsApi for SeenCalls {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("SeenCalls: not a SeenCalls: {:?}", self.obj()));
         <lean_obj::LArray<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_calls(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn seen(
         &self,

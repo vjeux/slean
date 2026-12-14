@@ -47,16 +47,10 @@ pub trait EqDataApi: Sized {
     ) -> Self;
     /// `e`
     fn e(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with e := v }`
-    fn with_e(self, v: crate::lean::expr::Expr) -> Self;
     /// `r`
     fn r(&self) -> &crate::init::grind::ac::Expr;
-    /// `{ self with r := v }`
-    fn with_r(self, v: crate::init::grind::ac::Expr) -> Self;
     /// `c`
     fn c(&self) -> &crate::lean::meta::tactic::grind::ac::types::EqCnstr;
-    /// `{ self with c := v }`
-    fn with_c(self, v: crate::lean::meta::tactic::grind::ac::types::EqCnstr) -> Self;
 }
 
 impl EqDataApi for EqData {
@@ -86,14 +80,6 @@ impl EqDataApi for EqData {
             .unwrap_or_else(|| panic!("EqData: not a EqData: {:?}", self.obj()));
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_e(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn r(&self) -> &crate::init::grind::ac::Expr {
         let c = self
             .obj()
@@ -101,14 +87,6 @@ impl EqDataApi for EqData {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("EqData: not a EqData: {:?}", self.obj()));
         <crate::init::grind::ac::Expr as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_r(self, v: crate::init::grind::ac::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn c(&self) -> &crate::lean::meta::tactic::grind::ac::types::EqCnstr {
         let c = self
@@ -119,14 +97,6 @@ impl EqDataApi for EqData {
         <crate::lean::meta::tactic::grind::ac::types::EqCnstr as lean_obj::Value>::cast_ref(
             c.field(2),
         )
-    }
-    fn with_c(self, v: crate::lean::meta::tactic::grind::ac::types::EqCnstr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

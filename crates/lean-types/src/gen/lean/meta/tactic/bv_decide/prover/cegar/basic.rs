@@ -55,8 +55,6 @@ pub trait CegarCertApi: Sized {
     ) -> Self;
     /// `lratCert`
     fn lrat_cert(&self) -> &crate::Option<lean_obj::LString>;
-    /// `{ self with lratCert := v }`
-    fn with_lrat_cert(self, v: crate::Option<lean_obj::LString>) -> Self;
 }
 
 impl CegarCertApi for CegarCert {
@@ -108,14 +106,6 @@ impl CegarCertApi for CegarCert {
             .unwrap_or_else(|| panic!("CegarCert: not a CegarCert: {:?}", self.obj()));
         <crate::Option<lean_obj::LString> as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_lrat_cert(self, v: crate::Option<lean_obj::LString>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
 }
 
 /// The fields of [`CegarHyp`] (`Lean.Meta.Tactic.BVDecide.CegarHyp`), borrowed.
@@ -157,16 +147,10 @@ pub trait CegarHypApi: Sized {
     ) -> Self;
     /// `hyp`
     fn hyp(&self) -> &crate::lean::meta::tactic::bv_decide::normalize::basic::Hyp;
-    /// `{ self with hyp := v }`
-    fn with_hyp(self, v: crate::lean::meta::tactic::bv_decide::normalize::basic::Hyp) -> Self;
     /// `tacticProof`
     fn tactic_proof(&self) -> &lean_obj::Obj;
-    /// `{ self with tacticProof := v }`
-    fn with_tactic_proof(self, v: lean_obj::Obj) -> Self;
     /// `grindProof`
     fn grind_proof(&self) -> &lean_obj::Obj;
-    /// `{ self with grindProof := v }`
-    fn with_grind_proof(self, v: lean_obj::Obj) -> Self;
 }
 
 impl CegarHypApi for CegarHyp {
@@ -198,14 +182,6 @@ impl CegarHypApi for CegarHyp {
             c.field(0),
         )
     }
-    fn with_hyp(self, v: crate::lean::meta::tactic::bv_decide::normalize::basic::Hyp) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn tactic_proof(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -214,14 +190,6 @@ impl CegarHypApi for CegarHyp {
             .unwrap_or_else(|| panic!("CegarHyp: not a CegarHyp: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_tactic_proof(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn grind_proof(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -229,14 +197,6 @@ impl CegarHypApi for CegarHyp {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("CegarHyp: not a CegarHyp: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_grind_proof(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -292,35 +252,16 @@ pub trait BitVecStateApi: Sized {
     ) -> &crate::lean_std::sat::aig::basic::AIG<
         crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit,
     >;
-    /// `{ self with aig := v }`
-    fn with_aig(
-        self,
-        v: crate::lean_std::sat::aig::basic::AIG<
-            crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit,
-        >,
-    ) -> Self;
     /// `blastCache`
     fn blast_cache(
         &self,
     ) -> &crate::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::expr::Cache;
-    /// `{ self with blastCache := v }`
-    fn with_blast_cache(
-        self,
-        v: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::expr::Cache,
-    ) -> Self;
     /// `cnfCache`
     fn cnf_cache(
         &self,
     ) -> &crate::lean_std::sat::aig::cnf::State<
         crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit,
     >;
-    /// `{ self with cnfCache := v }`
-    fn with_cnf_cache(
-        self,
-        v: crate::lean_std::sat::aig::cnf::State<
-            crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit,
-        >,
-    ) -> Self;
 }
 
 impl BitVecStateApi for BitVecState {
@@ -360,19 +301,6 @@ impl BitVecStateApi for BitVecState {
             crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit,
         > as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_aig(
-        self,
-        v: crate::lean_std::sat::aig::basic::AIG<
-            crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn blast_cache(
         &self,
     ) -> &crate::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::expr::Cache {
@@ -382,17 +310,6 @@ impl BitVecStateApi for BitVecState {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("BitVecState: not a BitVecState: {:?}", self.obj()));
         <crate::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::expr::Cache as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_blast_cache(
-        self,
-        v: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::expr::Cache,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn cnf_cache(
         &self,
@@ -407,19 +324,6 @@ impl BitVecStateApi for BitVecState {
         <crate::lean_std::sat::aig::cnf::State<
             crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit,
         > as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_cnf_cache(
-        self,
-        v: crate::lean_std::sat::aig::cnf::State<
-            crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -466,21 +370,12 @@ pub trait ContextApi: Sized {
     ) -> Self;
     /// `goal`
     fn goal(&self) -> &crate::lean::expr::MVarId;
-    /// `{ self with goal := v }`
-    fn with_goal(self, v: crate::lean::expr::MVarId) -> Self;
     /// `unusedHypotheses`
     fn unused_hypotheses(
         &self,
     ) -> &crate::lean_std::data::hash_set::basic::HashSet<
         crate::lean::meta::tactic::bv_decide::normalize::basic::Hyp,
     >;
-    /// `{ self with unusedHypotheses := v }`
-    fn with_unused_hypotheses(
-        self,
-        v: crate::lean_std::data::hash_set::basic::HashSet<
-            crate::lean::meta::tactic::bv_decide::normalize::basic::Hyp,
-        >,
-    ) -> Self;
     /// `tacticContext`
     fn tactic_context(
         &self,
@@ -521,14 +416,6 @@ impl ContextApi for Context {
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <crate::lean::expr::MVarId as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_goal(self, v: crate::lean::expr::MVarId) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn unused_hypotheses(
         &self,
     ) -> &crate::lean_std::data::hash_set::basic::HashSet<
@@ -542,19 +429,6 @@ impl ContextApi for Context {
         <crate::lean_std::data::hash_set::basic::HashSet<
             crate::lean::meta::tactic::bv_decide::normalize::basic::Hyp,
         > as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_unused_hypotheses(
-        self,
-        v: crate::lean_std::data::hash_set::basic::HashSet<
-            crate::lean::meta::tactic::bv_decide::normalize::basic::Hyp,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn tactic_context(
         &self,
@@ -642,14 +516,6 @@ pub trait CounterExampleApi: Sized {
         crate::lean::expr::Expr,
         crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec,
     >;
-    /// `{ self with exprCex := v }`
-    fn with_expr_cex(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::lean::expr::Expr,
-            crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec,
-        >,
-    ) -> Self;
     /// `atomCex`
     fn atom_cex(
         &self,
@@ -657,14 +523,6 @@ pub trait CounterExampleApi: Sized {
         lean_obj::Nat,
         crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec,
     >;
-    /// `{ self with atomCex := v }`
-    fn with_atom_cex(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            lean_obj::Nat,
-            crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec,
-        >,
-    ) -> Self;
 }
 
 impl CounterExampleApi for CounterExample {
@@ -706,20 +564,6 @@ impl CounterExampleApi for CounterExample {
             crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec,
         > as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_expr_cex(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::lean::expr::Expr,
-            crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn atom_cex(
         &self,
     ) -> &crate::lean_std::data::hash_map::basic::HashMap<
@@ -735,20 +579,6 @@ impl CounterExampleApi for CounterExample {
             lean_obj::Nat,
             crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec,
         > as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_atom_cex(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            lean_obj::Nat,
-            crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -1145,8 +975,6 @@ pub trait TheoryStateApi: Sized {
     ) -> Self;
     /// `satSolver`
     fn sat_solver(&self) -> &crate::lean::cadical::basic::Solver;
-    /// `{ self with satSolver := v }`
-    fn with_sat_solver(self, v: crate::lean::cadical::basic::Solver) -> Self;
 }
 
 impl TheoryStateApi for TheoryState {
@@ -1238,14 +1066,6 @@ impl TheoryStateApi for TheoryState {
             .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
             .unwrap_or_else(|| panic!("TheoryState: not a TheoryState: {:?}", self.obj()));
         <crate::lean::cadical::basic::Solver as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_sat_solver(self, v: crate::lean::cadical::basic::Solver) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

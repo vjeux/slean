@@ -55,8 +55,6 @@ pub trait UnifyEqResultApi: Sized {
     fn with_subst(self, v: crate::lean::meta::tactic::f_var_subst::FVarSubst) -> Self;
     /// `numNewEqs`
     fn num_new_eqs(&self) -> &lean_obj::Nat;
-    /// `{ self with numNewEqs := v }`
-    fn with_num_new_eqs(self, v: lean_obj::Nat) -> Self;
 }
 
 impl UnifyEqResultApi for UnifyEqResult {
@@ -117,14 +115,6 @@ impl UnifyEqResultApi for UnifyEqResult {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("UnifyEqResult: not a UnifyEqResult: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_num_new_eqs(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

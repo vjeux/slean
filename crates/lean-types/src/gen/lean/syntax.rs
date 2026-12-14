@@ -160,8 +160,6 @@ pub trait TopDownApi: Sized {
     fn mk(first_choice_only: bool, stx: crate::init::prelude::Syntax) -> Self;
     /// `firstChoiceOnly`
     fn first_choice_only(&self) -> bool;
-    /// `{ self with firstChoiceOnly := v }`
-    fn with_first_choice_only(self, v: bool) -> Self;
     /// `stx`
     fn stx(&self) -> &crate::init::prelude::Syntax;
     /// `{ self with stx := v }`
@@ -183,14 +181,6 @@ impl TopDownApi for TopDown {
             .filter(|c| c.tag() == 0 && c.has_shape(1, 1))
             .unwrap_or_else(|| panic!("TopDown: not a TopDown: {:?}", self.obj()));
         c.u8(0) != 0
-    }
-    fn with_first_choice_only(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn stx(&self) -> &crate::init::prelude::Syntax {
         let c = self
@@ -264,8 +254,6 @@ pub trait TraverserApi: Sized {
     fn with_parents(self, v: lean_obj::LArray<crate::init::prelude::Syntax>) -> Self;
     /// `idxs`
     fn idxs(&self) -> &lean_obj::LArray<lean_obj::Nat>;
-    /// `{ self with idxs := v }`
-    fn with_idxs(self, v: lean_obj::LArray<lean_obj::Nat>) -> Self;
 }
 
 impl TraverserApi for Traverser {
@@ -326,14 +314,6 @@ impl TraverserApi for Traverser {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("Traverser: not a Traverser: {:?}", self.obj()));
         <lean_obj::LArray<lean_obj::Nat> as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_idxs(self, v: lean_obj::LArray<lean_obj::Nat>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

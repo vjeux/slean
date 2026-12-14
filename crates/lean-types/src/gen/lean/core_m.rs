@@ -542,8 +542,6 @@ pub trait ColdApi: Sized {
     fn with_max_heartbeats(self, v: lean_obj::Nat) -> Self;
     /// `quotContext`
     fn quot_context(&self) -> &crate::init::prelude::Name;
-    /// `{ self with quotContext := v }`
-    fn with_quot_context(self, v: crate::init::prelude::Name) -> Self;
     /// `currMacroScope`
     fn curr_macro_scope(&self) -> &lean_obj::Nat;
     /// `{ self with currMacroScope := v }`
@@ -743,14 +741,6 @@ impl ColdApi for Cold {
             .unwrap_or_else(|| panic!("Cold: not a Cold: {:?}", self.obj()));
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(8))
     }
-    fn with_quot_context(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(8, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn curr_macro_scope(&self) -> &lean_obj::Nat {
         let c = self
             .obj()
@@ -852,8 +842,6 @@ pub trait SavedStateApi: Sized {
     fn with_to_state(self, v: crate::lean::core_m::State) -> Self;
     /// `passedHeartbeats`
     fn passed_heartbeats(&self) -> &lean_obj::Nat;
-    /// `{ self with passedHeartbeats := v }`
-    fn with_passed_heartbeats(self, v: lean_obj::Nat) -> Self;
 }
 
 impl SavedStateApi for SavedState {
@@ -893,14 +881,6 @@ impl SavedStateApi for SavedState {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("SavedState: not a SavedState: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_passed_heartbeats(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -1535,12 +1515,8 @@ pub trait MonadDeclNameGeneratorApi<T0>: Sized {
     fn mk(get_decl_n_gen: T0, set_decl_n_gen: lean_obj::Obj) -> Self;
     /// `getDeclNGen`
     fn get_decl_n_gen(&self) -> &T0;
-    /// `{ self with getDeclNGen := v }`
-    fn with_get_decl_n_gen(self, v: T0) -> Self;
     /// `setDeclNGen`
     fn set_decl_n_gen(&self) -> &lean_obj::Obj;
-    /// `{ self with setDeclNGen := v }`
-    fn with_set_decl_n_gen(self, v: lean_obj::Obj) -> Self;
 }
 
 impl<T0: lean_obj::Value> MonadDeclNameGeneratorApi<T0> for MonadDeclNameGenerator<T0> {
@@ -1570,14 +1546,6 @@ impl<T0: lean_obj::Value> MonadDeclNameGeneratorApi<T0> for MonadDeclNameGenerat
             });
         <T0 as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_get_decl_n_gen(self, v: T0) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn set_decl_n_gen(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -1590,43 +1558,6 @@ impl<T0: lean_obj::Value> MonadDeclNameGeneratorApi<T0> for MonadDeclNameGenerat
                 )
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_set_decl_n_gen(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-}
-
-/// `Lean.MonadRuntimeException`, represented by its field `tryCatchRuntimeEx`.
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::MonadRuntimeException<T0> {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type MonadRuntimeException<T0> = lean_obj::Lean<kinds::MonadRuntimeException<T0>>;
-
-/// Constructor and field of [`MonadRuntimeException`].
-pub trait MonadRuntimeExceptionApi<T0>: Sized {
-    /// `Lean.MonadRuntimeException.mk`
-    fn mk(try_catch_runtime_ex: lean_obj::Obj) -> Self;
-    fn try_catch_runtime_ex(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value> MonadRuntimeExceptionApi<T0> for MonadRuntimeException<T0> {
-    fn mk(try_catch_runtime_ex: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(try_catch_runtime_ex))
-    }
-    fn try_catch_runtime_ex(&self) -> &lean_obj::Obj {
-        self.view()
     }
 }
 
@@ -1850,7 +1781,6 @@ pub mod kinds {
     #[lean(field = "parentIdxs", get = parent_idxs, ty = crate::List<lean_obj::Nat>)]
     pub struct DeclNameGenerator;
     pub struct MonadDeclNameGenerator<T0>(core::marker::PhantomData<fn() -> (T0,)>);
-    pub struct MonadRuntimeException<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     #[derive(lean_derive::Inhabited)]
     #[lean(default = <crate::lean::core_m::RecordedDeps as crate::lean::core_m::RecordedDepsApi>::mk(lean_obj::LArray::from_vec(vec![]), <crate::lean::data::options::Options as crate::lean::data::options::OptionsApi>::mk(lean_obj::Value::into_obj(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf()), false), lean_obj::LArray::from_vec(vec![]), lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0)))]
     #[lean(name = "Lean.RecordedDeps", rust = crate::lean::core_m::RecordedDeps, structure)]

@@ -43,12 +43,8 @@ pub trait ShapeApi: Sized {
     ) -> Self;
     /// `variablesKept`
     fn variables_kept(&self) -> &crate::List<crate::Boxed<bool>>;
-    /// `{ self with variablesKept := v }`
-    fn with_variables_kept(self, v: crate::List<crate::Boxed<bool>>) -> Self;
     /// `neqs`
     fn neqs(&self) -> &crate::Option<lean_obj::Nat>;
-    /// `{ self with neqs := v }`
-    fn with_neqs(self, v: crate::Option<lean_obj::Nat>) -> Self;
 }
 
 impl ShapeApi for Shape {
@@ -76,14 +72,6 @@ impl ShapeApi for Shape {
             .unwrap_or_else(|| panic!("Shape: not a Shape: {:?}", self.obj()));
         <crate::List<crate::Boxed<bool>> as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_variables_kept(self, v: crate::List<crate::Boxed<bool>>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn neqs(&self) -> &crate::Option<lean_obj::Nat> {
         let c = self
             .obj()
@@ -91,14 +79,6 @@ impl ShapeApi for Shape {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("Shape: not a Shape: {:?}", self.obj()));
         <crate::Option<lean_obj::Nat> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_neqs(self, v: crate::Option<lean_obj::Nat>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

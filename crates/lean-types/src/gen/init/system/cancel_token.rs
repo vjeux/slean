@@ -44,12 +44,8 @@ pub trait CancelTokenApi: Sized {
     ) -> Self;
     /// `promise`
     fn promise(&self) -> &crate::init::system::promise::Promise<lean_obj::Obj>;
-    /// `{ self with promise := v }`
-    fn with_promise(self, v: crate::init::system::promise::Promise<lean_obj::Obj>) -> Self;
     /// `setRef`
     fn set_ref(&self) -> &lean_obj::Obj;
-    /// `{ self with setRef := v }`
-    fn with_set_ref(self, v: lean_obj::Obj) -> Self;
 }
 
 impl CancelTokenApi for CancelToken {
@@ -79,14 +75,6 @@ impl CancelTokenApi for CancelToken {
             c.field(0),
         )
     }
-    fn with_promise(self, v: crate::init::system::promise::Promise<lean_obj::Obj>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn set_ref(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -94,14 +82,6 @@ impl CancelTokenApi for CancelToken {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("CancelToken: not a CancelToken: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_set_ref(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

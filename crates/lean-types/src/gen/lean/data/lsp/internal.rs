@@ -71,36 +71,20 @@ pub trait DeclInfoApi: Sized {
     ) -> Self;
     /// `rangeStartPosLine`
     fn range_start_pos_line(&self) -> &lean_obj::Nat;
-    /// `{ self with rangeStartPosLine := v }`
-    fn with_range_start_pos_line(self, v: lean_obj::Nat) -> Self;
     /// `rangeStartPosCharacter`
     fn range_start_pos_character(&self) -> &lean_obj::Nat;
-    /// `{ self with rangeStartPosCharacter := v }`
-    fn with_range_start_pos_character(self, v: lean_obj::Nat) -> Self;
     /// `rangeEndPosLine`
     fn range_end_pos_line(&self) -> &lean_obj::Nat;
-    /// `{ self with rangeEndPosLine := v }`
-    fn with_range_end_pos_line(self, v: lean_obj::Nat) -> Self;
     /// `rangeEndPosCharacter`
     fn range_end_pos_character(&self) -> &lean_obj::Nat;
-    /// `{ self with rangeEndPosCharacter := v }`
-    fn with_range_end_pos_character(self, v: lean_obj::Nat) -> Self;
     /// `selectionRangeStartPosLine`
     fn selection_range_start_pos_line(&self) -> &lean_obj::Nat;
-    /// `{ self with selectionRangeStartPosLine := v }`
-    fn with_selection_range_start_pos_line(self, v: lean_obj::Nat) -> Self;
     /// `selectionRangeStartPosCharacter`
     fn selection_range_start_pos_character(&self) -> &lean_obj::Nat;
-    /// `{ self with selectionRangeStartPosCharacter := v }`
-    fn with_selection_range_start_pos_character(self, v: lean_obj::Nat) -> Self;
     /// `selectionRangeEndPosLine`
     fn selection_range_end_pos_line(&self) -> &lean_obj::Nat;
-    /// `{ self with selectionRangeEndPosLine := v }`
-    fn with_selection_range_end_pos_line(self, v: lean_obj::Nat) -> Self;
     /// `selectionRangeEndPosCharacter`
     fn selection_range_end_pos_character(&self) -> &lean_obj::Nat;
-    /// `{ self with selectionRangeEndPosCharacter := v }`
-    fn with_selection_range_end_pos_character(self, v: lean_obj::Nat) -> Self;
 }
 
 impl DeclInfoApi for DeclInfo {
@@ -140,14 +124,6 @@ impl DeclInfoApi for DeclInfo {
             .unwrap_or_else(|| panic!("DeclInfo: not a DeclInfo: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_range_start_pos_line(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn range_start_pos_character(&self) -> &lean_obj::Nat {
         let c = self
             .obj()
@@ -155,14 +131,6 @@ impl DeclInfoApi for DeclInfo {
             .filter(|c| c.tag() == 0 && c.has_shape(8, 0))
             .unwrap_or_else(|| panic!("DeclInfo: not a DeclInfo: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_range_start_pos_character(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn range_end_pos_line(&self) -> &lean_obj::Nat {
         let c = self
@@ -172,14 +140,6 @@ impl DeclInfoApi for DeclInfo {
             .unwrap_or_else(|| panic!("DeclInfo: not a DeclInfo: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_range_end_pos_line(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn range_end_pos_character(&self) -> &lean_obj::Nat {
         let c = self
             .obj()
@@ -187,14 +147,6 @@ impl DeclInfoApi for DeclInfo {
             .filter(|c| c.tag() == 0 && c.has_shape(8, 0))
             .unwrap_or_else(|| panic!("DeclInfo: not a DeclInfo: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_range_end_pos_character(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn selection_range_start_pos_line(&self) -> &lean_obj::Nat {
         let c = self
@@ -204,14 +156,6 @@ impl DeclInfoApi for DeclInfo {
             .unwrap_or_else(|| panic!("DeclInfo: not a DeclInfo: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(4))
     }
-    fn with_selection_range_start_pos_line(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn selection_range_start_pos_character(&self) -> &lean_obj::Nat {
         let c = self
             .obj()
@@ -219,14 +163,6 @@ impl DeclInfoApi for DeclInfo {
             .filter(|c| c.tag() == 0 && c.has_shape(8, 0))
             .unwrap_or_else(|| panic!("DeclInfo: not a DeclInfo: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(5))
-    }
-    fn with_selection_range_start_pos_character(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(5, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn selection_range_end_pos_line(&self) -> &lean_obj::Nat {
         let c = self
@@ -236,14 +172,6 @@ impl DeclInfoApi for DeclInfo {
             .unwrap_or_else(|| panic!("DeclInfo: not a DeclInfo: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(6))
     }
-    fn with_selection_range_end_pos_line(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(6, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn selection_range_end_pos_character(&self) -> &lean_obj::Nat {
         let c = self
             .obj()
@@ -251,14 +179,6 @@ impl DeclInfoApi for DeclInfo {
             .filter(|c| c.tag() == 0 && c.has_shape(8, 0))
             .unwrap_or_else(|| panic!("DeclInfo: not a DeclInfo: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(7))
-    }
-    fn with_selection_range_end_pos_character(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(7, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -1744,11 +1664,6 @@ pub trait RefInfoApi: Sized {
     ) -> Self;
     /// `definition?`
     fn definition_q(&self) -> &crate::Option<crate::lean::data::lsp::internal::Location>;
-    /// `{ self with definition? := v }`
-    fn with_definition_q(
-        self,
-        v: crate::Option<crate::lean::data::lsp::internal::Location>,
-    ) -> Self;
     /// `usages`
     fn usages(&self) -> &lean_obj::LArray<crate::lean::data::lsp::internal::Location>;
     /// `{ self with usages := v }`
@@ -1781,17 +1696,6 @@ impl RefInfoApi for RefInfo {
         <crate::Option<crate::lean::data::lsp::internal::Location> as lean_obj::Value>::cast_ref(
             c.field(0),
         )
-    }
-    fn with_definition_q(
-        self,
-        v: crate::Option<crate::lean::data::lsp::internal::Location>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn usages(&self) -> &lean_obj::LArray<crate::lean::data::lsp::internal::Location> {
         let c = self

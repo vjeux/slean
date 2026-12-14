@@ -473,12 +473,8 @@ pub trait DiseqCnstrApi: Sized {
     fn with_rhs(self, v: crate::lean::expr::Expr) -> Self;
     /// `rlhs`
     fn rlhs(&self) -> &crate::init::grind::ring::comm_solver::Expr;
-    /// `{ self with rlhs := v }`
-    fn with_rlhs(self, v: crate::init::grind::ring::comm_solver::Expr) -> Self;
     /// `rrhs`
     fn rrhs(&self) -> &crate::init::grind::ring::comm_solver::Expr;
-    /// `{ self with rrhs := v }`
-    fn with_rrhs(self, v: crate::init::grind::ring::comm_solver::Expr) -> Self;
     /// `d`
     fn d(&self) -> &crate::lean::meta::tactic::grind::arith::comm_ring::types::PolyDerivation;
     /// `{ self with d := v }`
@@ -495,16 +491,6 @@ pub trait DiseqCnstrApi: Sized {
             crate::init::grind::ring::comm_solver::Expr,
         >,
     >;
-    /// `{ self with ofSemiring? := v }`
-    fn with_of_semiring_q(
-        self,
-        v: crate::Option<
-            crate::Prod<
-                crate::init::grind::ring::comm_solver::Expr,
-                crate::init::grind::ring::comm_solver::Expr,
-            >,
-        >,
-    ) -> Self;
 }
 
 impl DiseqCnstrApi for DiseqCnstr {
@@ -577,14 +563,6 @@ impl DiseqCnstrApi for DiseqCnstr {
             .unwrap_or_else(|| panic!("DiseqCnstr: not a DiseqCnstr: {:?}", self.obj()));
         <crate::init::grind::ring::comm_solver::Expr as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_rlhs(self, v: crate::init::grind::ring::comm_solver::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn rrhs(&self) -> &crate::init::grind::ring::comm_solver::Expr {
         let c = self
             .obj()
@@ -592,14 +570,6 @@ impl DiseqCnstrApi for DiseqCnstr {
             .filter(|c| c.tag() == 0 && c.has_shape(6, 0))
             .unwrap_or_else(|| panic!("DiseqCnstr: not a DiseqCnstr: {:?}", self.obj()));
         <crate::init::grind::ring::comm_solver::Expr as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_rrhs(self, v: crate::init::grind::ring::comm_solver::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn d(&self) -> &crate::lean::meta::tactic::grind::arith::comm_ring::types::PolyDerivation {
         let c = self
@@ -639,22 +609,6 @@ impl DiseqCnstrApi for DiseqCnstr {
                 crate::init::grind::ring::comm_solver::Expr,
             >,
         > as lean_obj::Value>::cast_ref(c.field(5))
-    }
-    fn with_of_semiring_q(
-        self,
-        v: crate::Option<
-            crate::Prod<
-                crate::init::grind::ring::comm_solver::Expr,
-                crate::init::grind::ring::comm_solver::Expr,
-            >,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(5, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -711,8 +665,6 @@ pub trait EqCnstrApi: Sized {
     ) -> Self;
     /// `sugar`
     fn sugar(&self) -> &lean_obj::Nat;
-    /// `{ self with sugar := v }`
-    fn with_sugar(self, v: lean_obj::Nat) -> Self;
     /// `id`
     fn id(&self) -> &lean_obj::Nat;
     /// `{ self with id := v }`
@@ -782,14 +734,6 @@ impl EqCnstrApi for EqCnstr {
             .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
             .unwrap_or_else(|| panic!("EqCnstr: not a EqCnstr: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_sugar(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn id(&self) -> &lean_obj::Nat {
         let c = self
@@ -1130,305 +1074,6 @@ impl EqCnstrProofApi for EqCnstrProof {
             )
             .finish(),
         )
-    }
-}
-
-/// The fields of [`MonadCommRingState`] (`Lean.Meta.Grind.Arith.CommRing.MonadCommRingState`), borrowed.
-pub struct MonadCommRingStateView<'a, T0> {
-    /// `getCommRingState`
-    pub get_comm_ring_state: &'a T0,
-    /// `modifyCommRingState`
-    pub modify_comm_ring_state: &'a lean_obj::Obj,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a (T0,)>,
-}
-
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::MonadCommRingState<T0> {
-    type View<'a> = MonadCommRingStateView<'a, T0>;
-    fn view(o: &lean_obj::Obj) -> MonadCommRingStateView<'_, T0> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("MonadCommRingState: not a MonadCommRingState: {o:?}"));
-        MonadCommRingStateView {
-            get_comm_ring_state: <T0 as lean_obj::Value>::cast_ref(c.field(0)),
-            modify_comm_ring_state: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 0))
-    }
-}
-
-/// `Lean.Meta.Grind.Arith.CommRing.MonadCommRingState`
-pub type MonadCommRingState<T0> = lean_obj::Lean<kinds::MonadCommRingState<T0>>;
-
-/// Constructor, fields and updates of [`MonadCommRingState`].
-pub trait MonadCommRingStateApi<T0>: Sized {
-    /// `Lean.Meta.Grind.Arith.CommRing.MonadCommRingState.mk`
-    fn mk(get_comm_ring_state: T0, modify_comm_ring_state: lean_obj::Obj) -> Self;
-    /// `getCommRingState`
-    fn get_comm_ring_state(&self) -> &T0;
-    /// `{ self with getCommRingState := v }`
-    fn with_get_comm_ring_state(self, v: T0) -> Self;
-    /// `modifyCommRingState`
-    fn modify_comm_ring_state(&self) -> &lean_obj::Obj;
-    /// `{ self with modifyCommRingState := v }`
-    fn with_modify_comm_ring_state(self, v: lean_obj::Obj) -> Self;
-}
-
-impl<T0: lean_obj::Value> MonadCommRingStateApi<T0> for MonadCommRingState<T0> {
-    fn mk(get_comm_ring_state: T0, modify_comm_ring_state: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(get_comm_ring_state),
-                    lean_obj::Value::into_obj(modify_comm_ring_state),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn get_comm_ring_state(&self) -> &T0 {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| {
-                panic!(
-                    "MonadCommRingState: not a MonadCommRingState: {:?}",
-                    self.obj()
-                )
-            });
-        <T0 as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_get_comm_ring_state(self, v: T0) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn modify_comm_ring_state(&self) -> &lean_obj::Obj {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| {
-                panic!(
-                    "MonadCommRingState: not a MonadCommRingState: {:?}",
-                    self.obj()
-                )
-            });
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_modify_comm_ring_state(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-}
-
-/// The fields of [`MonadRingState`] (`Lean.Meta.Grind.Arith.CommRing.MonadRingState`), borrowed.
-pub struct MonadRingStateView<'a, T0> {
-    /// `getRingState`
-    pub get_ring_state: &'a T0,
-    /// `modifyRingState`
-    pub modify_ring_state: &'a lean_obj::Obj,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a (T0,)>,
-}
-
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::MonadRingState<T0> {
-    type View<'a> = MonadRingStateView<'a, T0>;
-    fn view(o: &lean_obj::Obj) -> MonadRingStateView<'_, T0> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("MonadRingState: not a MonadRingState: {o:?}"));
-        MonadRingStateView {
-            get_ring_state: <T0 as lean_obj::Value>::cast_ref(c.field(0)),
-            modify_ring_state: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 0))
-    }
-}
-
-/// `Lean.Meta.Grind.Arith.CommRing.MonadRingState`
-pub type MonadRingState<T0> = lean_obj::Lean<kinds::MonadRingState<T0>>;
-
-/// Constructor, fields and updates of [`MonadRingState`].
-pub trait MonadRingStateApi<T0>: Sized {
-    /// `Lean.Meta.Grind.Arith.CommRing.MonadRingState.mk`
-    fn mk(get_ring_state: T0, modify_ring_state: lean_obj::Obj) -> Self;
-    /// `getRingState`
-    fn get_ring_state(&self) -> &T0;
-    /// `{ self with getRingState := v }`
-    fn with_get_ring_state(self, v: T0) -> Self;
-    /// `modifyRingState`
-    fn modify_ring_state(&self) -> &lean_obj::Obj;
-    /// `{ self with modifyRingState := v }`
-    fn with_modify_ring_state(self, v: lean_obj::Obj) -> Self;
-}
-
-impl<T0: lean_obj::Value> MonadRingStateApi<T0> for MonadRingState<T0> {
-    fn mk(get_ring_state: T0, modify_ring_state: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(get_ring_state),
-                    lean_obj::Value::into_obj(modify_ring_state),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn get_ring_state(&self) -> &T0 {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("MonadRingState: not a MonadRingState: {:?}", self.obj()));
-        <T0 as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_get_ring_state(self, v: T0) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn modify_ring_state(&self) -> &lean_obj::Obj {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("MonadRingState: not a MonadRingState: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_modify_ring_state(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-}
-
-/// The fields of [`MonadSemiringState`] (`Lean.Meta.Grind.Arith.CommRing.MonadSemiringState`), borrowed.
-pub struct MonadSemiringStateView<'a, T0> {
-    /// `getSemiringState`
-    pub get_semiring_state: &'a T0,
-    /// `modifySemiringState`
-    pub modify_semiring_state: &'a lean_obj::Obj,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a (T0,)>,
-}
-
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::MonadSemiringState<T0> {
-    type View<'a> = MonadSemiringStateView<'a, T0>;
-    fn view(o: &lean_obj::Obj) -> MonadSemiringStateView<'_, T0> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("MonadSemiringState: not a MonadSemiringState: {o:?}"));
-        MonadSemiringStateView {
-            get_semiring_state: <T0 as lean_obj::Value>::cast_ref(c.field(0)),
-            modify_semiring_state: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 0))
-    }
-}
-
-/// `Lean.Meta.Grind.Arith.CommRing.MonadSemiringState`
-pub type MonadSemiringState<T0> = lean_obj::Lean<kinds::MonadSemiringState<T0>>;
-
-/// Constructor, fields and updates of [`MonadSemiringState`].
-pub trait MonadSemiringStateApi<T0>: Sized {
-    /// `Lean.Meta.Grind.Arith.CommRing.MonadSemiringState.mk`
-    fn mk(get_semiring_state: T0, modify_semiring_state: lean_obj::Obj) -> Self;
-    /// `getSemiringState`
-    fn get_semiring_state(&self) -> &T0;
-    /// `{ self with getSemiringState := v }`
-    fn with_get_semiring_state(self, v: T0) -> Self;
-    /// `modifySemiringState`
-    fn modify_semiring_state(&self) -> &lean_obj::Obj;
-    /// `{ self with modifySemiringState := v }`
-    fn with_modify_semiring_state(self, v: lean_obj::Obj) -> Self;
-}
-
-impl<T0: lean_obj::Value> MonadSemiringStateApi<T0> for MonadSemiringState<T0> {
-    fn mk(get_semiring_state: T0, modify_semiring_state: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(get_semiring_state),
-                    lean_obj::Value::into_obj(modify_semiring_state),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn get_semiring_state(&self) -> &T0 {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| {
-                panic!(
-                    "MonadSemiringState: not a MonadSemiringState: {:?}",
-                    self.obj()
-                )
-            });
-        <T0 as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_get_semiring_state(self, v: T0) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn modify_semiring_state(&self) -> &lean_obj::Obj {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| {
-                panic!(
-                    "MonadSemiringState: not a MonadSemiringState: {:?}",
-                    self.obj()
-                )
-            });
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_modify_semiring_state(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -2214,9 +1859,6 @@ pub mod kinds {
     pub struct DiseqCnstr;
     pub struct EqCnstr;
     pub struct EqCnstrProof;
-    pub struct MonadCommRingState<T0>(core::marker::PhantomData<fn() -> (T0,)>);
-    pub struct MonadRingState<T0>(core::marker::PhantomData<fn() -> (T0,)>);
-    pub struct MonadSemiringState<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct PolyDerivation;
     #[derive(lean_derive::Inhabited)]
     #[lean(default = <crate::lean::meta::tactic::grind::arith::comm_ring::types::RingState as crate::lean::meta::tactic::grind::arith::comm_ring::types::RingStateApi>::mk(lean_obj::Value::into_obj(<crate::lean::data::persistent_array::PersistentArray<lean_obj::Obj> as crate::lean::data::persistent_array::PersistentArrayApi<lean_obj::Obj>>::mk(<crate::lean::data::persistent_array::PersistentArrayNode<lean_obj::Obj> as crate::lean::data::persistent_array::PersistentArrayNodeApi<lean_obj::Obj>>::node(<lean_obj::LArray<crate::lean::data::persistent_array::PersistentArrayNode<lean_obj::Obj>>>::new()), <lean_obj::LArray<lean_obj::Obj>>::new(), lean_obj::Nat::from_u64(0), 5usize, lean_obj::Nat::from_u64(0))), lean_obj::Value::into_obj(<crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj> as crate::lean::data::persistent_hash_map::NodeApi<lean_obj::Obj, lean_obj::Obj>>::entries(lean_obj::LArray::from_vec(vec![<crate::lean::data::persistent_hash_map::Entry<lean_obj::Obj, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>> as crate::lean::data::persistent_hash_map::EntryApi<lean_obj::Obj, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>>>::null(); 32]))), lean_obj::Value::into_obj(<crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj> as crate::lean::data::persistent_hash_map::NodeApi<lean_obj::Obj, lean_obj::Obj>>::entries(lean_obj::LArray::from_vec(vec![<crate::lean::data::persistent_hash_map::Entry<lean_obj::Obj, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>> as crate::lean::data::persistent_hash_map::EntryApi<lean_obj::Obj, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>>>::null(); 32])))))]

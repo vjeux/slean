@@ -567,8 +567,6 @@ pub trait BlockquoteViewApi: Sized {
     fn with_stx(self, v: crate::init::prelude::TSyntax) -> Self;
     /// `marker`
     fn marker(&self) -> &crate::init::prelude::Syntax;
-    /// `{ self with marker := v }`
-    fn with_marker(self, v: crate::init::prelude::Syntax) -> Self;
     /// `content`
     fn content(&self) -> &lean_obj::Obj;
     /// `{ self with content := v }`
@@ -617,14 +615,6 @@ impl BlockquoteViewApi for BlockquoteView {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("BlockquoteView: not a BlockquoteView: {:?}", self.obj()));
         <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_marker(self, v: crate::init::prelude::Syntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn content(&self) -> &lean_obj::Obj {
         let c = self
@@ -696,16 +686,12 @@ pub trait BoldViewApi: Sized {
     fn with_stx(self, v: crate::init::prelude::TSyntax) -> Self;
     /// `opener`
     fn opener(&self) -> &crate::init::prelude::TSyntax;
-    /// `{ self with opener := v }`
-    fn with_opener(self, v: crate::init::prelude::TSyntax) -> Self;
     /// `content`
     fn content(&self) -> &lean_obj::Obj;
     /// `{ self with content := v }`
     fn with_content(self, v: lean_obj::Obj) -> Self;
     /// `closer`
     fn closer(&self) -> &crate::init::prelude::TSyntax;
-    /// `{ self with closer := v }`
-    fn with_closer(self, v: crate::init::prelude::TSyntax) -> Self;
 }
 
 impl BoldViewApi for BoldView {
@@ -753,14 +739,6 @@ impl BoldViewApi for BoldView {
             .unwrap_or_else(|| panic!("BoldView: not a BoldView: {:?}", self.obj()));
         <crate::init::prelude::TSyntax as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_opener(self, v: crate::init::prelude::TSyntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn content(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -784,14 +762,6 @@ impl BoldViewApi for BoldView {
             .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
             .unwrap_or_else(|| panic!("BoldView: not a BoldView: {:?}", self.obj()));
         <crate::init::prelude::TSyntax as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_closer(self, v: crate::init::prelude::TSyntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -857,12 +827,8 @@ pub trait CodeBlockViewApi: Sized {
     fn with_stx(self, v: crate::init::prelude::TSyntax) -> Self;
     /// `openFence`
     fn open_fence(&self) -> &crate::init::prelude::TSyntax;
-    /// `{ self with openFence := v }`
-    fn with_open_fence(self, v: crate::init::prelude::TSyntax) -> Self;
     /// `name?`
     fn name_q(&self) -> &crate::Option<crate::init::prelude::TSyntax>;
-    /// `{ self with name? := v }`
-    fn with_name_q(self, v: crate::Option<crate::init::prelude::TSyntax>) -> Self;
     /// `args`
     fn args(&self) -> &lean_obj::Obj;
     /// `{ self with args := v }`
@@ -873,8 +839,6 @@ pub trait CodeBlockViewApi: Sized {
     fn with_content(self, v: crate::init::prelude::TSyntax) -> Self;
     /// `closeFence`
     fn close_fence(&self) -> &crate::init::prelude::TSyntax;
-    /// `{ self with closeFence := v }`
-    fn with_close_fence(self, v: crate::init::prelude::TSyntax) -> Self;
 }
 
 impl CodeBlockViewApi for CodeBlockView {
@@ -926,14 +890,6 @@ impl CodeBlockViewApi for CodeBlockView {
             .unwrap_or_else(|| panic!("CodeBlockView: not a CodeBlockView: {:?}", self.obj()));
         <crate::init::prelude::TSyntax as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_open_fence(self, v: crate::init::prelude::TSyntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn name_q(&self) -> &crate::Option<crate::init::prelude::TSyntax> {
         let c = self
             .obj()
@@ -941,14 +897,6 @@ impl CodeBlockViewApi for CodeBlockView {
             .filter(|c| c.tag() == 0 && c.has_shape(6, 0))
             .unwrap_or_else(|| panic!("CodeBlockView: not a CodeBlockView: {:?}", self.obj()));
         <crate::Option<crate::init::prelude::TSyntax> as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_name_q(self, v: crate::Option<crate::init::prelude::TSyntax>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn args(&self) -> &lean_obj::Obj {
         let c = self
@@ -989,14 +937,6 @@ impl CodeBlockViewApi for CodeBlockView {
             .filter(|c| c.tag() == 0 && c.has_shape(6, 0))
             .unwrap_or_else(|| panic!("CodeBlockView: not a CodeBlockView: {:?}", self.obj()));
         <crate::init::prelude::TSyntax as lean_obj::Value>::cast_ref(c.field(5))
-    }
-    fn with_close_fence(self, v: crate::init::prelude::TSyntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(5, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -1052,16 +992,12 @@ pub trait CodeViewApi: Sized {
     fn with_stx(self, v: crate::init::prelude::TSyntax) -> Self;
     /// `opener`
     fn opener(&self) -> &crate::init::prelude::TSyntax;
-    /// `{ self with opener := v }`
-    fn with_opener(self, v: crate::init::prelude::TSyntax) -> Self;
     /// `content`
     fn content(&self) -> &crate::init::prelude::TSyntax;
     /// `{ self with content := v }`
     fn with_content(self, v: crate::init::prelude::TSyntax) -> Self;
     /// `closer`
     fn closer(&self) -> &crate::init::prelude::TSyntax;
-    /// `{ self with closer := v }`
-    fn with_closer(self, v: crate::init::prelude::TSyntax) -> Self;
 }
 
 impl CodeViewApi for CodeView {
@@ -1109,14 +1045,6 @@ impl CodeViewApi for CodeView {
             .unwrap_or_else(|| panic!("CodeView: not a CodeView: {:?}", self.obj()));
         <crate::init::prelude::TSyntax as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_opener(self, v: crate::init::prelude::TSyntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn content(&self) -> &crate::init::prelude::TSyntax {
         let c = self
             .obj()
@@ -1140,14 +1068,6 @@ impl CodeViewApi for CodeView {
             .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
             .unwrap_or_else(|| panic!("CodeView: not a CodeView: {:?}", self.obj()));
         <crate::init::prelude::TSyntax as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_closer(self, v: crate::init::prelude::TSyntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -1207,8 +1127,6 @@ pub trait CommandViewApi: Sized {
     fn with_stx(self, v: crate::init::prelude::TSyntax) -> Self;
     /// `braceOpen`
     fn brace_open(&self) -> &crate::init::prelude::Syntax;
-    /// `{ self with braceOpen := v }`
-    fn with_brace_open(self, v: crate::init::prelude::Syntax) -> Self;
     /// `name`
     fn name(&self) -> &crate::init::prelude::TSyntax;
     /// `{ self with name := v }`
@@ -1219,8 +1137,6 @@ pub trait CommandViewApi: Sized {
     fn with_args(self, v: lean_obj::Obj) -> Self;
     /// `braceClose`
     fn brace_close(&self) -> &crate::init::prelude::Syntax;
-    /// `{ self with braceClose := v }`
-    fn with_brace_close(self, v: crate::init::prelude::Syntax) -> Self;
 }
 
 impl CommandViewApi for CommandView {
@@ -1270,14 +1186,6 @@ impl CommandViewApi for CommandView {
             .unwrap_or_else(|| panic!("CommandView: not a CommandView: {:?}", self.obj()));
         <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_brace_open(self, v: crate::init::prelude::Syntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn name(&self) -> &crate::init::prelude::TSyntax {
         let c = self
             .obj()
@@ -1317,14 +1225,6 @@ impl CommandViewApi for CommandView {
             .filter(|c| c.tag() == 0 && c.has_shape(5, 0))
             .unwrap_or_else(|| panic!("CommandView: not a CommandView: {:?}", self.obj()));
         <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(4))
-    }
-    fn with_brace_close(self, v: crate::init::prelude::Syntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -1380,16 +1280,12 @@ pub trait DescItemViewApi: Sized {
     fn with_stx(self, v: crate::init::prelude::TSyntax) -> Self;
     /// `marker`
     fn marker(&self) -> &crate::init::prelude::Syntax;
-    /// `{ self with marker := v }`
-    fn with_marker(self, v: crate::init::prelude::Syntax) -> Self;
     /// `term`
     fn term(&self) -> &lean_obj::Obj;
     /// `{ self with term := v }`
     fn with_term(self, v: lean_obj::Obj) -> Self;
     /// `desc`
     fn desc(&self) -> &lean_obj::Obj;
-    /// `{ self with desc := v }`
-    fn with_desc(self, v: lean_obj::Obj) -> Self;
 }
 
 impl DescItemViewApi for DescItemView {
@@ -1437,14 +1333,6 @@ impl DescItemViewApi for DescItemView {
             .unwrap_or_else(|| panic!("DescItemView: not a DescItemView: {:?}", self.obj()));
         <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_marker(self, v: crate::init::prelude::Syntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn term(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -1468,14 +1356,6 @@ impl DescItemViewApi for DescItemView {
             .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
             .unwrap_or_else(|| panic!("DescItemView: not a DescItemView: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_desc(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -1636,8 +1516,6 @@ pub trait DirectiveViewApi: Sized {
     fn with_stx(self, v: crate::init::prelude::TSyntax) -> Self;
     /// `opener`
     fn opener(&self) -> &crate::init::prelude::TSyntax;
-    /// `{ self with opener := v }`
-    fn with_opener(self, v: crate::init::prelude::TSyntax) -> Self;
     /// `name`
     fn name(&self) -> &crate::init::prelude::TSyntax;
     /// `{ self with name := v }`
@@ -1652,8 +1530,6 @@ pub trait DirectiveViewApi: Sized {
     fn with_content(self, v: lean_obj::Obj) -> Self;
     /// `closer`
     fn closer(&self) -> &crate::init::prelude::TSyntax;
-    /// `{ self with closer := v }`
-    fn with_closer(self, v: crate::init::prelude::TSyntax) -> Self;
 }
 
 impl DirectiveViewApi for DirectiveView {
@@ -1704,14 +1580,6 @@ impl DirectiveViewApi for DirectiveView {
             .filter(|c| c.tag() == 0 && c.has_shape(6, 0))
             .unwrap_or_else(|| panic!("DirectiveView: not a DirectiveView: {:?}", self.obj()));
         <crate::init::prelude::TSyntax as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_opener(self, v: crate::init::prelude::TSyntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn name(&self) -> &crate::init::prelude::TSyntax {
         let c = self
@@ -1769,14 +1637,6 @@ impl DirectiveViewApi for DirectiveView {
             .unwrap_or_else(|| panic!("DirectiveView: not a DirectiveView: {:?}", self.obj()));
         <crate::init::prelude::TSyntax as lean_obj::Value>::cast_ref(c.field(5))
     }
-    fn with_closer(self, v: crate::init::prelude::TSyntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(5, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
 }
 
 /// The fields of [`EmphView`] (`Lean.Doc.EmphView`), borrowed.
@@ -1831,16 +1691,12 @@ pub trait EmphViewApi: Sized {
     fn with_stx(self, v: crate::init::prelude::TSyntax) -> Self;
     /// `opener`
     fn opener(&self) -> &crate::init::prelude::TSyntax;
-    /// `{ self with opener := v }`
-    fn with_opener(self, v: crate::init::prelude::TSyntax) -> Self;
     /// `content`
     fn content(&self) -> &lean_obj::Obj;
     /// `{ self with content := v }`
     fn with_content(self, v: lean_obj::Obj) -> Self;
     /// `closer`
     fn closer(&self) -> &crate::init::prelude::TSyntax;
-    /// `{ self with closer := v }`
-    fn with_closer(self, v: crate::init::prelude::TSyntax) -> Self;
 }
 
 impl EmphViewApi for EmphView {
@@ -1888,14 +1744,6 @@ impl EmphViewApi for EmphView {
             .unwrap_or_else(|| panic!("EmphView: not a EmphView: {:?}", self.obj()));
         <crate::init::prelude::TSyntax as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_opener(self, v: crate::init::prelude::TSyntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn content(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -1919,14 +1767,6 @@ impl EmphViewApi for EmphView {
             .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
             .unwrap_or_else(|| panic!("EmphView: not a EmphView: {:?}", self.obj()));
         <crate::init::prelude::TSyntax as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_closer(self, v: crate::init::prelude::TSyntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -1986,16 +1826,12 @@ pub trait FootnoteRefViewApi: Sized {
     fn with_stx(self, v: crate::init::prelude::TSyntax) -> Self;
     /// `opener`
     fn opener(&self) -> &crate::init::prelude::Syntax;
-    /// `{ self with opener := v }`
-    fn with_opener(self, v: crate::init::prelude::Syntax) -> Self;
     /// `name`
     fn name(&self) -> &crate::init::prelude::TSyntax;
     /// `{ self with name := v }`
     fn with_name(self, v: crate::init::prelude::TSyntax) -> Self;
     /// `closer`
     fn closer(&self) -> &crate::init::prelude::Syntax;
-    /// `{ self with closer := v }`
-    fn with_closer(self, v: crate::init::prelude::Syntax) -> Self;
     /// `content`
     fn content(&self) -> &lean_obj::Obj;
     /// `{ self with content := v }`
@@ -2049,14 +1885,6 @@ impl FootnoteRefViewApi for FootnoteRefView {
             .unwrap_or_else(|| panic!("FootnoteRefView: not a FootnoteRefView: {:?}", self.obj()));
         <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_opener(self, v: crate::init::prelude::Syntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn name(&self) -> &crate::init::prelude::TSyntax {
         let c = self
             .obj()
@@ -2080,14 +1908,6 @@ impl FootnoteRefViewApi for FootnoteRefView {
             .filter(|c| c.tag() == 0 && c.has_shape(5, 0))
             .unwrap_or_else(|| panic!("FootnoteRefView: not a FootnoteRefView: {:?}", self.obj()));
         <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_closer(self, v: crate::init::prelude::Syntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn content(&self) -> &lean_obj::Obj {
         let c = self
@@ -2159,16 +1979,12 @@ pub trait FootnoteViewApi: Sized {
     fn with_stx(self, v: crate::init::prelude::TSyntax) -> Self;
     /// `opener`
     fn opener(&self) -> &crate::init::prelude::Syntax;
-    /// `{ self with opener := v }`
-    fn with_opener(self, v: crate::init::prelude::Syntax) -> Self;
     /// `name`
     fn name(&self) -> &crate::init::prelude::TSyntax;
     /// `{ self with name := v }`
     fn with_name(self, v: crate::init::prelude::TSyntax) -> Self;
     /// `closer`
     fn closer(&self) -> &crate::init::prelude::Syntax;
-    /// `{ self with closer := v }`
-    fn with_closer(self, v: crate::init::prelude::Syntax) -> Self;
 }
 
 impl FootnoteViewApi for FootnoteView {
@@ -2216,14 +2032,6 @@ impl FootnoteViewApi for FootnoteView {
             .unwrap_or_else(|| panic!("FootnoteView: not a FootnoteView: {:?}", self.obj()));
         <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_opener(self, v: crate::init::prelude::Syntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn name(&self) -> &crate::init::prelude::TSyntax {
         let c = self
             .obj()
@@ -2247,14 +2055,6 @@ impl FootnoteViewApi for FootnoteView {
             .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
             .unwrap_or_else(|| panic!("FootnoteView: not a FootnoteView: {:?}", self.obj()));
         <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_closer(self, v: crate::init::prelude::Syntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -2310,12 +2110,8 @@ pub trait HeaderViewApi: Sized {
     fn with_stx(self, v: crate::init::prelude::TSyntax) -> Self;
     /// `marker`
     fn marker(&self) -> &crate::init::prelude::TSyntax;
-    /// `{ self with marker := v }`
-    fn with_marker(self, v: crate::init::prelude::TSyntax) -> Self;
     /// `level`
     fn level(&self) -> &lean_obj::Nat;
-    /// `{ self with level := v }`
-    fn with_level(self, v: lean_obj::Nat) -> Self;
     /// `content`
     fn content(&self) -> &lean_obj::Obj;
     /// `{ self with content := v }`
@@ -2367,14 +2163,6 @@ impl HeaderViewApi for HeaderView {
             .unwrap_or_else(|| panic!("HeaderView: not a HeaderView: {:?}", self.obj()));
         <crate::init::prelude::TSyntax as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_marker(self, v: crate::init::prelude::TSyntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn level(&self) -> &lean_obj::Nat {
         let c = self
             .obj()
@@ -2382,14 +2170,6 @@ impl HeaderViewApi for HeaderView {
             .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
             .unwrap_or_else(|| panic!("HeaderView: not a HeaderView: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_level(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn content(&self) -> &lean_obj::Obj {
         let c = self
@@ -2467,16 +2247,10 @@ pub trait ImageViewApi: Sized {
     fn with_stx(self, v: crate::init::prelude::TSyntax) -> Self;
     /// `opener`
     fn opener(&self) -> &crate::init::prelude::Syntax;
-    /// `{ self with opener := v }`
-    fn with_opener(self, v: crate::init::prelude::Syntax) -> Self;
     /// `alt`
     fn alt(&self) -> &crate::init::prelude::TSyntax;
-    /// `{ self with alt := v }`
-    fn with_alt(self, v: crate::init::prelude::TSyntax) -> Self;
     /// `closer`
     fn closer(&self) -> &crate::init::prelude::Syntax;
-    /// `{ self with closer := v }`
-    fn with_closer(self, v: crate::init::prelude::Syntax) -> Self;
     /// `target`
     fn target(&self) -> &crate::lean::doc_string::view::LinkTargetView;
     /// `{ self with target := v }`
@@ -2530,14 +2304,6 @@ impl ImageViewApi for ImageView {
             .unwrap_or_else(|| panic!("ImageView: not a ImageView: {:?}", self.obj()));
         <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_opener(self, v: crate::init::prelude::Syntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn alt(&self) -> &crate::init::prelude::TSyntax {
         let c = self
             .obj()
@@ -2546,14 +2312,6 @@ impl ImageViewApi for ImageView {
             .unwrap_or_else(|| panic!("ImageView: not a ImageView: {:?}", self.obj()));
         <crate::init::prelude::TSyntax as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_alt(self, v: crate::init::prelude::TSyntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn closer(&self) -> &crate::init::prelude::Syntax {
         let c = self
             .obj()
@@ -2561,14 +2319,6 @@ impl ImageViewApi for ImageView {
             .filter(|c| c.tag() == 0 && c.has_shape(5, 0))
             .unwrap_or_else(|| panic!("ImageView: not a ImageView: {:?}", self.obj()));
         <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_closer(self, v: crate::init::prelude::Syntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn target(&self) -> &crate::lean::doc_string::view::LinkTargetView {
         let c = self
@@ -2841,8 +2591,6 @@ pub trait LinebreakViewApi: Sized {
     fn with_stx(self, v: crate::init::prelude::TSyntax) -> Self;
     /// `newline`
     fn newline(&self) -> &crate::init::prelude::Syntax;
-    /// `{ self with newline := v }`
-    fn with_newline(self, v: crate::init::prelude::Syntax) -> Self;
 }
 
 impl LinebreakViewApi for LinebreakView {
@@ -2882,14 +2630,6 @@ impl LinebreakViewApi for LinebreakView {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("LinebreakView: not a LinebreakView: {:?}", self.obj()));
         <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_newline(self, v: crate::init::prelude::Syntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -2949,20 +2689,14 @@ pub trait LinkRefViewApi: Sized {
     fn with_stx(self, v: crate::init::prelude::TSyntax) -> Self;
     /// `opener`
     fn opener(&self) -> &crate::init::prelude::Syntax;
-    /// `{ self with opener := v }`
-    fn with_opener(self, v: crate::init::prelude::Syntax) -> Self;
     /// `name`
     fn name(&self) -> &crate::init::prelude::TSyntax;
     /// `{ self with name := v }`
     fn with_name(self, v: crate::init::prelude::TSyntax) -> Self;
     /// `closer`
     fn closer(&self) -> &crate::init::prelude::Syntax;
-    /// `{ self with closer := v }`
-    fn with_closer(self, v: crate::init::prelude::Syntax) -> Self;
     /// `url`
     fn url(&self) -> &crate::init::prelude::TSyntax;
-    /// `{ self with url := v }`
-    fn with_url(self, v: crate::init::prelude::TSyntax) -> Self;
 }
 
 impl LinkRefViewApi for LinkRefView {
@@ -3012,14 +2746,6 @@ impl LinkRefViewApi for LinkRefView {
             .unwrap_or_else(|| panic!("LinkRefView: not a LinkRefView: {:?}", self.obj()));
         <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_opener(self, v: crate::init::prelude::Syntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn name(&self) -> &crate::init::prelude::TSyntax {
         let c = self
             .obj()
@@ -3044,14 +2770,6 @@ impl LinkRefViewApi for LinkRefView {
             .unwrap_or_else(|| panic!("LinkRefView: not a LinkRefView: {:?}", self.obj()));
         <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(3))
     }
-    fn with_closer(self, v: crate::init::prelude::Syntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn url(&self) -> &crate::init::prelude::TSyntax {
         let c = self
             .obj()
@@ -3059,14 +2777,6 @@ impl LinkRefViewApi for LinkRefView {
             .filter(|c| c.tag() == 0 && c.has_shape(5, 0))
             .unwrap_or_else(|| panic!("LinkRefView: not a LinkRefView: {:?}", self.obj()));
         <crate::init::prelude::TSyntax as lean_obj::Value>::cast_ref(c.field(4))
-    }
-    fn with_url(self, v: crate::init::prelude::TSyntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -3255,16 +2965,12 @@ pub trait LinkViewApi: Sized {
     fn with_stx(self, v: crate::init::prelude::TSyntax) -> Self;
     /// `opener`
     fn opener(&self) -> &crate::init::prelude::Syntax;
-    /// `{ self with opener := v }`
-    fn with_opener(self, v: crate::init::prelude::Syntax) -> Self;
     /// `content`
     fn content(&self) -> &lean_obj::Obj;
     /// `{ self with content := v }`
     fn with_content(self, v: lean_obj::Obj) -> Self;
     /// `closer`
     fn closer(&self) -> &crate::init::prelude::Syntax;
-    /// `{ self with closer := v }`
-    fn with_closer(self, v: crate::init::prelude::Syntax) -> Self;
     /// `target`
     fn target(&self) -> &crate::lean::doc_string::view::LinkTargetView;
     /// `{ self with target := v }`
@@ -3318,14 +3024,6 @@ impl LinkViewApi for LinkView {
             .unwrap_or_else(|| panic!("LinkView: not a LinkView: {:?}", self.obj()));
         <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_opener(self, v: crate::init::prelude::Syntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn content(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -3349,14 +3047,6 @@ impl LinkViewApi for LinkView {
             .filter(|c| c.tag() == 0 && c.has_shape(5, 0))
             .unwrap_or_else(|| panic!("LinkView: not a LinkView: {:?}", self.obj()));
         <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_closer(self, v: crate::init::prelude::Syntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn target(&self) -> &crate::lean::doc_string::view::LinkTargetView {
         let c = self
@@ -3430,12 +3120,8 @@ pub trait MathViewApi: Sized {
     fn with_stx(self, v: crate::init::prelude::TSyntax) -> Self;
     /// `mode`
     fn mode(&self) -> crate::lean::doc_string::types::MathMode;
-    /// `{ self with mode := v }`
-    fn with_mode(self, v: crate::lean::doc_string::types::MathMode) -> Self;
     /// `marker`
     fn marker(&self) -> &crate::init::prelude::TSyntax;
-    /// `{ self with marker := v }`
-    fn with_marker(self, v: crate::init::prelude::TSyntax) -> Self;
     /// `code`
     fn code(&self) -> &crate::lean::doc_string::view::CodeView;
     /// `{ self with code := v }`
@@ -3487,14 +3173,6 @@ impl MathViewApi for MathView {
             .unwrap_or_else(|| panic!("MathView: not a MathView: {:?}", self.obj()));
         crate::lean::doc_string::types::MathMode::from_repr(c.u8(0))
     }
-    fn with_mode(self, v: crate::lean::doc_string::types::MathMode) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn marker(&self) -> &crate::init::prelude::TSyntax {
         let c = self
             .obj()
@@ -3502,14 +3180,6 @@ impl MathViewApi for MathView {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 1))
             .unwrap_or_else(|| panic!("MathView: not a MathView: {:?}", self.obj()));
         <crate::init::prelude::TSyntax as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_marker(self, v: crate::init::prelude::TSyntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn code(&self) -> &crate::lean::doc_string::view::CodeView {
         let c = self
@@ -3581,16 +3251,10 @@ pub trait MetadataViewApi: Sized {
     fn with_stx(self, v: crate::init::prelude::TSyntax) -> Self;
     /// `opener`
     fn opener(&self) -> &crate::init::prelude::Syntax;
-    /// `{ self with opener := v }`
-    fn with_opener(self, v: crate::init::prelude::Syntax) -> Self;
     /// `contents`
     fn contents(&self) -> &crate::init::prelude::TSyntax;
-    /// `{ self with contents := v }`
-    fn with_contents(self, v: crate::init::prelude::TSyntax) -> Self;
     /// `closer`
     fn closer(&self) -> &crate::init::prelude::Syntax;
-    /// `{ self with closer := v }`
-    fn with_closer(self, v: crate::init::prelude::Syntax) -> Self;
 }
 
 impl MetadataViewApi for MetadataView {
@@ -3638,14 +3302,6 @@ impl MetadataViewApi for MetadataView {
             .unwrap_or_else(|| panic!("MetadataView: not a MetadataView: {:?}", self.obj()));
         <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_opener(self, v: crate::init::prelude::Syntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn contents(&self) -> &crate::init::prelude::TSyntax {
         let c = self
             .obj()
@@ -3654,14 +3310,6 @@ impl MetadataViewApi for MetadataView {
             .unwrap_or_else(|| panic!("MetadataView: not a MetadataView: {:?}", self.obj()));
         <crate::init::prelude::TSyntax as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_contents(self, v: crate::init::prelude::TSyntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn closer(&self) -> &crate::init::prelude::Syntax {
         let c = self
             .obj()
@@ -3669,14 +3317,6 @@ impl MetadataViewApi for MetadataView {
             .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
             .unwrap_or_else(|| panic!("MetadataView: not a MetadataView: {:?}", self.obj()));
         <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_closer(self, v: crate::init::prelude::Syntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -3728,12 +3368,8 @@ pub trait OrderedListItemViewApi: Sized {
     fn with_stx(self, v: crate::init::prelude::TSyntax) -> Self;
     /// `marker`
     fn marker(&self) -> &crate::init::prelude::TSyntax;
-    /// `{ self with marker := v }`
-    fn with_marker(self, v: crate::init::prelude::TSyntax) -> Self;
     /// `contents`
     fn contents(&self) -> &lean_obj::Obj;
-    /// `{ self with contents := v }`
-    fn with_contents(self, v: lean_obj::Obj) -> Self;
 }
 
 impl OrderedListItemViewApi for OrderedListItemView {
@@ -3789,14 +3425,6 @@ impl OrderedListItemViewApi for OrderedListItemView {
             });
         <crate::init::prelude::TSyntax as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_marker(self, v: crate::init::prelude::TSyntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn contents(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -3809,14 +3437,6 @@ impl OrderedListItemViewApi for OrderedListItemView {
                 )
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_contents(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -4108,8 +3728,6 @@ pub trait RoleViewApi: Sized {
     fn with_stx(self, v: crate::init::prelude::TSyntax) -> Self;
     /// `braceOpen`
     fn brace_open(&self) -> &crate::init::prelude::Syntax;
-    /// `{ self with braceOpen := v }`
-    fn with_brace_open(self, v: crate::init::prelude::Syntax) -> Self;
     /// `name`
     fn name(&self) -> &crate::init::prelude::TSyntax;
     /// `{ self with name := v }`
@@ -4120,17 +3738,10 @@ pub trait RoleViewApi: Sized {
     fn with_args(self, v: lean_obj::Obj) -> Self;
     /// `braceClose`
     fn brace_close(&self) -> &crate::init::prelude::Syntax;
-    /// `{ self with braceClose := v }`
-    fn with_brace_close(self, v: crate::init::prelude::Syntax) -> Self;
     /// `brackets`
     fn brackets(
         &self,
     ) -> &crate::Option<crate::Prod<crate::init::prelude::Syntax, crate::init::prelude::Syntax>>;
-    /// `{ self with brackets := v }`
-    fn with_brackets(
-        self,
-        v: crate::Option<crate::Prod<crate::init::prelude::Syntax, crate::init::prelude::Syntax>>,
-    ) -> Self;
     /// `content`
     fn content(&self) -> &lean_obj::Obj;
     /// `{ self with content := v }`
@@ -4190,14 +3801,6 @@ impl RoleViewApi for RoleView {
             .unwrap_or_else(|| panic!("RoleView: not a RoleView: {:?}", self.obj()));
         <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_brace_open(self, v: crate::init::prelude::Syntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn name(&self) -> &crate::init::prelude::TSyntax {
         let c = self
             .obj()
@@ -4238,14 +3841,6 @@ impl RoleViewApi for RoleView {
             .unwrap_or_else(|| panic!("RoleView: not a RoleView: {:?}", self.obj()));
         <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(4))
     }
-    fn with_brace_close(self, v: crate::init::prelude::Syntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn brackets(
         &self,
     ) -> &crate::Option<crate::Prod<crate::init::prelude::Syntax, crate::init::prelude::Syntax>>
@@ -4256,17 +3851,6 @@ impl RoleViewApi for RoleView {
             .filter(|c| c.tag() == 0 && c.has_shape(7, 0))
             .unwrap_or_else(|| panic!("RoleView: not a RoleView: {:?}", self.obj()));
         <crate::Option<crate::Prod<crate::init::prelude::Syntax, crate::init::prelude::Syntax>> as lean_obj::Value>::cast_ref(c.field(5))
-    }
-    fn with_brackets(
-        self,
-        v: crate::Option<crate::Prod<crate::init::prelude::Syntax, crate::init::prelude::Syntax>>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(5, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn content(&self) -> &lean_obj::Obj {
         let c = self
@@ -4427,12 +4011,8 @@ pub trait UnorderedListItemViewApi: Sized {
     fn with_stx(self, v: crate::init::prelude::TSyntax) -> Self;
     /// `marker`
     fn marker(&self) -> &crate::init::prelude::TSyntax;
-    /// `{ self with marker := v }`
-    fn with_marker(self, v: crate::init::prelude::TSyntax) -> Self;
     /// `contents`
     fn contents(&self) -> &lean_obj::Obj;
-    /// `{ self with contents := v }`
-    fn with_contents(self, v: lean_obj::Obj) -> Self;
 }
 
 impl UnorderedListItemViewApi for UnorderedListItemView {
@@ -4488,14 +4068,6 @@ impl UnorderedListItemViewApi for UnorderedListItemView {
             });
         <crate::init::prelude::TSyntax as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_marker(self, v: crate::init::prelude::TSyntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn contents(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -4508,14 +4080,6 @@ impl UnorderedListItemViewApi for UnorderedListItemView {
                 )
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_contents(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

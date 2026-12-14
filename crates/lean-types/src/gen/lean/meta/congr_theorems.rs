@@ -121,11 +121,6 @@ pub trait CongrTheoremApi: Sized {
     fn arg_kinds(
         &self,
     ) -> &lean_obj::LArray<crate::Boxed<crate::lean::meta::congr_theorems::CongrArgKind>>;
-    /// `{ self with argKinds := v }`
-    fn with_arg_kinds(
-        self,
-        v: lean_obj::LArray<crate::Boxed<crate::lean::meta::congr_theorems::CongrArgKind>>,
-    ) -> Self;
 }
 
 impl CongrTheoremApi for CongrTheorem {
@@ -188,17 +183,6 @@ impl CongrTheoremApi for CongrTheorem {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("CongrTheorem: not a CongrTheorem: {:?}", self.obj()));
         <lean_obj::LArray<crate::Boxed<crate::lean::meta::congr_theorems::CongrArgKind>> as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_arg_kinds(
-        self,
-        v: lean_obj::LArray<crate::Boxed<crate::lean::meta::congr_theorems::CongrArgKind>>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

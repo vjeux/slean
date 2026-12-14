@@ -38,12 +38,8 @@ pub trait ExprWithAnchorApi: Sized {
     fn mk(e: crate::lean::expr::Expr, anchor: u64) -> Self;
     /// `e`
     fn e(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with e := v }`
-    fn with_e(self, v: crate::lean::expr::Expr) -> Self;
     /// `anchor`
     fn anchor(&self) -> u64;
-    /// `{ self with anchor := v }`
-    fn with_anchor(self, v: u64) -> Self;
 }
 
 impl ExprWithAnchorApi for ExprWithAnchor {
@@ -62,14 +58,6 @@ impl ExprWithAnchorApi for ExprWithAnchor {
             .unwrap_or_else(|| panic!("ExprWithAnchor: not a ExprWithAnchor: {:?}", self.obj()));
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_e(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn anchor(&self) -> u64 {
         let c = self
             .obj()
@@ -77,14 +65,6 @@ impl ExprWithAnchorApi for ExprWithAnchor {
             .filter(|c| c.tag() == 0 && c.has_shape(1, 8))
             .unwrap_or_else(|| panic!("ExprWithAnchor: not a ExprWithAnchor: {:?}", self.obj()));
         c.u64(0)
-    }
-    fn with_anchor(self, v: u64) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u64(0, v);
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

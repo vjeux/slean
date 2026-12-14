@@ -55,16 +55,12 @@ pub trait StateApi: Sized {
     fn with_mvar_id(self, v: crate::lean::expr::MVarId) -> Self;
     /// `xs`
     fn xs(&self) -> &crate::List<crate::lean::expr::FVarId>;
-    /// `{ self with xs := v }`
-    fn with_xs(self, v: crate::List<crate::lean::expr::FVarId>) -> Self;
     /// `eqs`
     fn eqs(&self) -> &crate::List<crate::lean::expr::FVarId>;
     /// `{ self with eqs := v }`
     fn with_eqs(self, v: crate::List<crate::lean::expr::FVarId>) -> Self;
     /// `eqsNew`
     fn eqs_new(&self) -> &crate::List<crate::lean::expr::FVarId>;
-    /// `{ self with eqsNew := v }`
-    fn with_eqs_new(self, v: crate::List<crate::lean::expr::FVarId>) -> Self;
 }
 
 impl StateApi for State {
@@ -112,14 +108,6 @@ impl StateApi for State {
             .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
         <crate::List<crate::lean::expr::FVarId> as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_xs(self, v: crate::List<crate::lean::expr::FVarId>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn eqs(&self) -> &crate::List<crate::lean::expr::FVarId> {
         let c = self
             .obj()
@@ -143,14 +131,6 @@ impl StateApi for State {
             .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
             .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
         <crate::List<crate::lean::expr::FVarId> as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_eqs_new(self, v: crate::List<crate::lean::expr::FVarId>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

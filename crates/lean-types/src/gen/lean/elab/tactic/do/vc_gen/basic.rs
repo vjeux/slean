@@ -64,19 +64,12 @@ pub trait ContextApi: Sized {
     fn with_simp_ctx(self, v: crate::lean::meta::tactic::simp::types::Context) -> Self;
     /// `simprocs`
     fn simprocs(&self) -> &lean_obj::LArray<crate::lean::meta::tactic::simp::types::Simprocs>;
-    /// `{ self with simprocs := v }`
-    fn with_simprocs(
-        self,
-        v: lean_obj::LArray<crate::lean::meta::tactic::simp::types::Simprocs>,
-    ) -> Self;
     /// `jps`
     fn jps(&self) -> &lean_obj::Obj;
     /// `{ self with jps := v }`
     fn with_jps(self, v: lean_obj::Obj) -> Self;
     /// `initialCtxSize`
     fn initial_ctx_size(&self) -> &lean_obj::Nat;
-    /// `{ self with initialCtxSize := v }`
-    fn with_initial_ctx_size(self, v: lean_obj::Nat) -> Self;
 }
 
 impl ContextApi for Context {
@@ -165,17 +158,6 @@ impl ContextApi for Context {
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <lean_obj::LArray<crate::lean::meta::tactic::simp::types::Simprocs> as lean_obj::Value>::cast_ref(c.field(3))
     }
-    fn with_simprocs(
-        self,
-        v: lean_obj::LArray<crate::lean::meta::tactic::simp::types::Simprocs>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn jps(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -199,14 +181,6 @@ impl ContextApi for Context {
             .filter(|c| c.tag() == 0 && c.has_shape(6, 0))
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(5))
-    }
-    fn with_initial_ctx_size(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(5, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -331,28 +305,18 @@ pub trait JumpSiteInfoApi: Sized {
     ) -> Self;
     /// `numJoinParams`
     fn num_join_params(&self) -> &lean_obj::Nat;
-    /// `{ self with numJoinParams := v }`
-    fn with_num_join_params(self, v: lean_obj::Nat) -> Self;
     /// `altIdx`
     fn alt_idx(&self) -> &lean_obj::Nat;
-    /// `{ self with altIdx := v }`
-    fn with_alt_idx(self, v: lean_obj::Nat) -> Self;
     /// `altParams`
     fn alt_params(&self) -> &lean_obj::LArray<crate::lean::expr::Expr>;
-    /// `{ self with altParams := v }`
-    fn with_alt_params(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self;
     /// `altLCtxIdx`
     fn alt_l_ctx_idx(&self) -> &lean_obj::Nat;
-    /// `{ self with altLCtxIdx := v }`
-    fn with_alt_l_ctx_idx(self, v: lean_obj::Nat) -> Self;
     /// `hyps`
     fn hyps(&self) -> &crate::lean::expr::MVarId;
     /// `{ self with hyps := v }`
     fn with_hyps(self, v: crate::lean::expr::MVarId) -> Self;
     /// `joinPrf`
     fn join_prf(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with joinPrf := v }`
-    fn with_join_prf(self, v: crate::lean::expr::Expr) -> Self;
 }
 
 impl JumpSiteInfoApi for JumpSiteInfo {
@@ -388,14 +352,6 @@ impl JumpSiteInfoApi for JumpSiteInfo {
             .unwrap_or_else(|| panic!("JumpSiteInfo: not a JumpSiteInfo: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_num_join_params(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn alt_idx(&self) -> &lean_obj::Nat {
         let c = self
             .obj()
@@ -403,14 +359,6 @@ impl JumpSiteInfoApi for JumpSiteInfo {
             .filter(|c| c.tag() == 0 && c.has_shape(6, 0))
             .unwrap_or_else(|| panic!("JumpSiteInfo: not a JumpSiteInfo: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_alt_idx(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn alt_params(&self) -> &lean_obj::LArray<crate::lean::expr::Expr> {
         let c = self
@@ -420,14 +368,6 @@ impl JumpSiteInfoApi for JumpSiteInfo {
             .unwrap_or_else(|| panic!("JumpSiteInfo: not a JumpSiteInfo: {:?}", self.obj()));
         <lean_obj::LArray<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_alt_params(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn alt_l_ctx_idx(&self) -> &lean_obj::Nat {
         let c = self
             .obj()
@@ -435,14 +375,6 @@ impl JumpSiteInfoApi for JumpSiteInfo {
             .filter(|c| c.tag() == 0 && c.has_shape(6, 0))
             .unwrap_or_else(|| panic!("JumpSiteInfo: not a JumpSiteInfo: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_alt_l_ctx_idx(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn hyps(&self) -> &crate::lean::expr::MVarId {
         let c = self
@@ -467,14 +399,6 @@ impl JumpSiteInfoApi for JumpSiteInfo {
             .filter(|c| c.tag() == 0 && c.has_shape(6, 0))
             .unwrap_or_else(|| panic!("JumpSiteInfo: not a JumpSiteInfo: {:?}", self.obj()));
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(5))
-    }
-    fn with_join_prf(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(5, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

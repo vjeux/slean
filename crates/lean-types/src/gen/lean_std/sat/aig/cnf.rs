@@ -75,8 +75,6 @@ pub trait StateApi<T0>: Sized {
     ) -> Self;
     /// `cnf`
     fn cnf(&self) -> &crate::lean_std::sat::cnf::basic::CNF<lean_obj::Nat>;
-    /// `{ self with cnf := v }`
-    fn with_cnf(self, v: crate::lean_std::sat::cnf::basic::CNF<lean_obj::Nat>) -> Self;
     /// `cache`
     fn cache(&self) -> &crate::lean_std::sat::aig::cnf::Cache<T0>;
     /// `{ self with cache := v }`
@@ -109,14 +107,6 @@ impl<T0: lean_obj::Value> StateApi<T0> for State<T0> {
         <crate::lean_std::sat::cnf::basic::CNF<lean_obj::Nat> as lean_obj::Value>::cast_ref(
             c.field(0),
         )
-    }
-    fn with_cnf(self, v: crate::lean_std::sat::cnf::basic::CNF<lean_obj::Nat>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn cache(&self) -> &crate::lean_std::sat::aig::cnf::Cache<T0> {
         let c = self

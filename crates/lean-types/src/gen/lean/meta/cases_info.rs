@@ -136,34 +136,16 @@ pub trait CasesInfoApi: Sized {
     fn with_decl_name(self, v: crate::init::prelude::Name) -> Self;
     /// `indName`
     fn ind_name(&self) -> &crate::init::prelude::Name;
-    /// `{ self with indName := v }`
-    fn with_ind_name(self, v: crate::init::prelude::Name) -> Self;
     /// `arity`
     fn arity(&self) -> &lean_obj::Nat;
-    /// `{ self with arity := v }`
-    fn with_arity(self, v: lean_obj::Nat) -> Self;
     /// `discrPos`
     fn discr_pos(&self) -> &lean_obj::Nat;
-    /// `{ self with discrPos := v }`
-    fn with_discr_pos(self, v: lean_obj::Nat) -> Self;
     /// `motivePos`
     fn motive_pos(&self) -> &lean_obj::Nat;
-    /// `{ self with motivePos := v }`
-    fn with_motive_pos(self, v: lean_obj::Nat) -> Self;
     /// `altsRange`
     fn alts_range(&self) -> &crate::init::data::range::polymorphic::p_range::Rco<lean_obj::Nat>;
-    /// `{ self with altsRange := v }`
-    fn with_alts_range(
-        self,
-        v: crate::init::data::range::polymorphic::p_range::Rco<lean_obj::Nat>,
-    ) -> Self;
     /// `altNumParams`
     fn alt_num_params(&self) -> &lean_obj::LArray<crate::lean::meta::cases_info::CasesAltInfo>;
-    /// `{ self with altNumParams := v }`
-    fn with_alt_num_params(
-        self,
-        v: lean_obj::LArray<crate::lean::meta::cases_info::CasesAltInfo>,
-    ) -> Self;
 }
 
 impl CasesInfoApi for CasesInfo {
@@ -217,14 +199,6 @@ impl CasesInfoApi for CasesInfo {
             .unwrap_or_else(|| panic!("CasesInfo: not a CasesInfo: {:?}", self.obj()));
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_ind_name(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn arity(&self) -> &lean_obj::Nat {
         let c = self
             .obj()
@@ -232,14 +206,6 @@ impl CasesInfoApi for CasesInfo {
             .filter(|c| c.tag() == 0 && c.has_shape(7, 0))
             .unwrap_or_else(|| panic!("CasesInfo: not a CasesInfo: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_arity(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn discr_pos(&self) -> &lean_obj::Nat {
         let c = self
@@ -249,14 +215,6 @@ impl CasesInfoApi for CasesInfo {
             .unwrap_or_else(|| panic!("CasesInfo: not a CasesInfo: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(3))
     }
-    fn with_discr_pos(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn motive_pos(&self) -> &lean_obj::Nat {
         let c = self
             .obj()
@@ -265,14 +223,6 @@ impl CasesInfoApi for CasesInfo {
             .unwrap_or_else(|| panic!("CasesInfo: not a CasesInfo: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(4))
     }
-    fn with_motive_pos(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn alts_range(&self) -> &crate::init::data::range::polymorphic::p_range::Rco<lean_obj::Nat> {
         let c = self
             .obj()
@@ -280,17 +230,6 @@ impl CasesInfoApi for CasesInfo {
             .filter(|c| c.tag() == 0 && c.has_shape(7, 0))
             .unwrap_or_else(|| panic!("CasesInfo: not a CasesInfo: {:?}", self.obj()));
         <crate::init::data::range::polymorphic::p_range::Rco<lean_obj::Nat> as lean_obj::Value>::cast_ref(c.field(5))
-    }
-    fn with_alts_range(
-        self,
-        v: crate::init::data::range::polymorphic::p_range::Rco<lean_obj::Nat>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(5, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn alt_num_params(&self) -> &lean_obj::LArray<crate::lean::meta::cases_info::CasesAltInfo> {
         let c = self
@@ -301,17 +240,6 @@ impl CasesInfoApi for CasesInfo {
         <lean_obj::LArray<crate::lean::meta::cases_info::CasesAltInfo> as lean_obj::Value>::cast_ref(
             c.field(6),
         )
-    }
-    fn with_alt_num_params(
-        self,
-        v: lean_obj::LArray<crate::lean::meta::cases_info::CasesAltInfo>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(6, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

@@ -66,12 +66,8 @@ pub trait RewriteResultApi: Sized {
     fn with_expr(self, v: crate::lean::expr::Expr) -> Self;
     /// `symm`
     fn symm(&self) -> bool;
-    /// `{ self with symm := v }`
-    fn with_symm(self, v: bool) -> Self;
     /// `weight`
     fn weight(&self) -> &lean_obj::Nat;
-    /// `{ self with weight := v }`
-    fn with_weight(self, v: lean_obj::Nat) -> Self;
     /// `result`
     fn result(&self) -> &crate::lean::meta::tactic::rewrite::RewriteResult;
     /// `{ self with result := v }`
@@ -82,8 +78,6 @@ pub trait RewriteResultApi: Sized {
     fn with_mctx(self, v: crate::lean::metavar_context::MetavarContext) -> Self;
     /// `rfl?`
     fn rfl_q(&self) -> bool;
-    /// `{ self with rfl? := v }`
-    fn with_rfl_q(self, v: bool) -> Self;
 }
 
 impl RewriteResultApi for RewriteResult {
@@ -135,14 +129,6 @@ impl RewriteResultApi for RewriteResult {
             .unwrap_or_else(|| panic!("RewriteResult: not a RewriteResult: {:?}", self.obj()));
         c.u8(0) != 0
     }
-    fn with_symm(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn weight(&self) -> &lean_obj::Nat {
         let c = self
             .obj()
@@ -150,14 +136,6 @@ impl RewriteResultApi for RewriteResult {
             .filter(|c| c.tag() == 0 && c.has_shape(4, 2))
             .unwrap_or_else(|| panic!("RewriteResult: not a RewriteResult: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_weight(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn result(&self) -> &crate::lean::meta::tactic::rewrite::RewriteResult {
         let c = self
@@ -198,14 +176,6 @@ impl RewriteResultApi for RewriteResult {
             .filter(|c| c.tag() == 0 && c.has_shape(4, 2))
             .unwrap_or_else(|| panic!("RewriteResult: not a RewriteResult: {:?}", self.obj()));
         c.u8(1) != 0
-    }
-    fn with_rfl_q(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(1, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -271,28 +241,18 @@ pub trait RewriteResultConfigApi: Sized {
     ) -> Self;
     /// `stopAtRfl`
     fn stop_at_rfl(&self) -> bool;
-    /// `{ self with stopAtRfl := v }`
-    fn with_stop_at_rfl(self, v: bool) -> Self;
     /// `max`
     fn max(&self) -> &lean_obj::Nat;
-    /// `{ self with max := v }`
-    fn with_max(self, v: lean_obj::Nat) -> Self;
     /// `minHeartbeats`
     fn min_heartbeats(&self) -> &lean_obj::Nat;
-    /// `{ self with minHeartbeats := v }`
-    fn with_min_heartbeats(self, v: lean_obj::Nat) -> Self;
     /// `goal`
     fn goal(&self) -> &crate::lean::expr::MVarId;
-    /// `{ self with goal := v }`
-    fn with_goal(self, v: crate::lean::expr::MVarId) -> Self;
     /// `target`
     fn target(&self) -> &crate::lean::expr::Expr;
     /// `{ self with target := v }`
     fn with_target(self, v: crate::lean::expr::Expr) -> Self;
     /// `side`
     fn side(&self) -> crate::lean::meta::tactic::rewrites::SideConditions;
-    /// `{ self with side := v }`
-    fn with_side(self, v: crate::lean::meta::tactic::rewrites::SideConditions) -> Self;
     /// `mctx`
     fn mctx(&self) -> &crate::lean::metavar_context::MetavarContext;
     /// `{ self with mctx := v }`
@@ -339,14 +299,6 @@ impl RewriteResultConfigApi for RewriteResultConfig {
             });
         c.u8(0) != 0
     }
-    fn with_stop_at_rfl(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn max(&self) -> &lean_obj::Nat {
         let c = self
             .obj()
@@ -359,14 +311,6 @@ impl RewriteResultConfigApi for RewriteResultConfig {
                 )
             });
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_max(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn min_heartbeats(&self) -> &lean_obj::Nat {
         let c = self
@@ -381,14 +325,6 @@ impl RewriteResultConfigApi for RewriteResultConfig {
             });
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_min_heartbeats(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn goal(&self) -> &crate::lean::expr::MVarId {
         let c = self
             .obj()
@@ -401,14 +337,6 @@ impl RewriteResultConfigApi for RewriteResultConfig {
                 )
             });
         <crate::lean::expr::MVarId as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_goal(self, v: crate::lean::expr::MVarId) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn target(&self) -> &crate::lean::expr::Expr {
         let c = self
@@ -443,14 +371,6 @@ impl RewriteResultConfigApi for RewriteResultConfig {
                 )
             });
         crate::lean::meta::tactic::rewrites::SideConditions::from_repr(c.u8(1))
-    }
-    fn with_side(self, v: crate::lean::meta::tactic::rewrites::SideConditions) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(1, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn mctx(&self) -> &crate::lean::metavar_context::MetavarContext {
         let c = self

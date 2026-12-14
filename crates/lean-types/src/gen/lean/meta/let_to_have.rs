@@ -174,8 +174,6 @@ pub trait StateApi: Sized {
     ) -> Self;
     /// `count`
     fn count(&self) -> &lean_obj::Nat;
-    /// `{ self with count := v }`
-    fn with_count(self, v: lean_obj::Nat) -> Self;
     /// `results`
     fn results(
         &self,
@@ -183,14 +181,6 @@ pub trait StateApi: Sized {
         crate::lean::expr::ExprStructEq,
         crate::lean::meta::let_to_have::Result,
     >;
-    /// `{ self with results := v }`
-    fn with_results(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::lean::expr::ExprStructEq,
-            crate::lean::meta::let_to_have::Result,
-        >,
-    ) -> Self;
 }
 
 impl StateApi for State {
@@ -221,14 +211,6 @@ impl StateApi for State {
             .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_count(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn results(
         &self,
     ) -> &crate::lean_std::data::hash_map::basic::HashMap<
@@ -244,20 +226,6 @@ impl StateApi for State {
             crate::lean::expr::ExprStructEq,
             crate::lean::meta::let_to_have::Result,
         > as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_results(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::lean::expr::ExprStructEq,
-            crate::lean::meta::let_to_have::Result,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
