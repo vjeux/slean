@@ -255,10 +255,12 @@ pub extern "C" fn lean_cadical_solver_resize(s: Obj, min_max_var: u32) -> Obj {
     unit()
 }
 
-/// `Solver.isValidOption (opt : @& String) : Bool`.
+/// `Solver.isValidOption (opt : @& String) : Bool`; `quiet` and `verbose` are valid, as in Lean's
+/// CaDiCaL (cadical-sys's `QUIET` build leaves them out: [`crate::quiet_option`]).
 #[unsafe(no_mangle)]
 pub extern "C" fn lean_cadical_solver_is_valid_option(opt: Obj) -> u8 {
-    ffi::is_valid_option(string(opt)) as u8
+    let opt = string(opt);
+    (crate::quiet_option_value(&opt, 0).is_some() || ffi::is_valid_option(opt)) as u8
 }
 
 /// `Solver.isPreprocessingOption (opt : @& String) : Bool`.
@@ -267,30 +269,43 @@ pub extern "C" fn lean_cadical_solver_is_preprocessing_option(opt: Obj) -> u8 {
     ffi::is_preprocessing_option(string(opt)) as u8
 }
 
-/// `Solver.isValidLongOption (opt : @& String) : Bool`.
+/// `Solver.isValidLongOption (opt : @& String) : Bool` (a [`crate::quiet_option`] is valid).
 #[unsafe(no_mangle)]
 pub extern "C" fn lean_cadical_solver_is_valid_long_option(opt: Obj) -> u8 {
-    ffi::is_valid_long_option(string(opt)) as u8
+    let opt = string(opt);
+    (crate::quiet_option(&opt) || ffi::is_valid_long_option(opt)) as u8
 }
 
-/// `Solver.get (s : @& Solver) (opt : @& String) : BaseIO Int32`.
+/// `Solver.get (s : @& Solver) (opt : @& String) : BaseIO Int32`. `quiet` and `verbose` read 0,
+/// their defaults, whatever was set (spec 028 DEC-3: cadical-sys's `QUIET` build has neither).
 #[unsafe(no_mangle)]
 pub extern "C" fn lean_cadical_solver_get(s: Obj, opt: Obj) -> u32 {
     let opt = string(opt);
+    if crate::quiet_option_value(&opt, 0).is_some() {
+        return 0;
+    }
     to_int32(with_solver(s, |p| ffi::get(p, opt)))
 }
 
-/// `Solver.set (s : @& Solver) (opt : @& String) (val : Int32) : BaseIO Bool`.
+/// `Solver.set (s : @& Solver) (opt : @& String) (val : Int32) : BaseIO Bool` (`quiet` and
+/// `verbose` in their ranges accepted and ignored: [`crate::quiet_option`]).
 #[unsafe(no_mangle)]
 pub extern "C" fn lean_cadical_solver_set(s: Obj, opt: Obj, val: u32) -> u8 {
     let opt = string(opt);
+    if let Some(ok) = crate::quiet_option_value(&opt, to_lit(val)) {
+        return ok as u8;
+    }
     with_solver(s, |p| ffi::set(p, opt, to_lit(val))) as u8
 }
 
-/// `Solver.setLongOption (s : @& Solver) (opt : @& String) : BaseIO Bool`.
+/// `Solver.setLongOption (s : @& Solver) (opt : @& String) : BaseIO Bool` (a
+/// [`crate::quiet_option`] accepted and ignored).
 #[unsafe(no_mangle)]
 pub extern "C" fn lean_cadical_solver_set_long_option(s: Obj, opt: Obj) -> u8 {
     let opt = string(opt);
+    if crate::quiet_option(&opt) {
+        return 1;
+    }
     with_solver(s, |p| ffi::set_long_option(p, opt)) as u8
 }
 
@@ -491,6 +506,36 @@ mod tests {
         assert_eq!(lean_cadical_solver_inconsistent(t), 1);
         // SAFETY: as above.
         unsafe { lean_dec_ref(t) };
+    }
+
+    /// spec 028 DEC-3: the options cadical-sys's `QUIET` build leaves out are accepted as Lean's
+    /// CaDiCaL accepts them (`bv_decide` passes `--quiet`), in their ranges only.
+    #[test]
+    fn quiet_options_are_accepted_as_lean_s_cadical_accepts_them() {
+        for a in [
+            "--quiet",
+            "--no-quiet",
+            "--quiet=0",
+            "--quiet=1",
+            "--quiet=true",
+            "--verbose=3",
+        ] {
+            assert!(crate::quiet_option(a), "{a}");
+        }
+        for a in [
+            "--quiet=2",
+            "--verbose=4",
+            "--quiets",
+            "-q",
+            "quiet",
+            "--no-quiet=1",
+            "--lrat",
+        ] {
+            assert!(!crate::quiet_option(a), "{a}");
+        }
+        assert_eq!(crate::quiet_option_value("verbose", 2), Some(true));
+        assert_eq!(crate::quiet_option_value("quiet", 2), Some(false));
+        assert_eq!(crate::quiet_option_value("phase", 0), None);
     }
 
     /// spec 028 DEC-3: `Lean.Cadical.Internal.Status`'s constructor for CaDiCaL's codes.
