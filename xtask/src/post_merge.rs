@@ -409,6 +409,34 @@ pub fn proof_cache_verdict(cold: &str, warm: &str) -> Result<String, String> {
         }
         m
     };
+    // With the store's decisions logged (`stored`), the check is exact: each theorem the cold pass
+    // stored hits when warm, per name and as often (perf-meta, Dec 14: "stored cold, missed warm"
+    // shouldn't happen; the reverse can).
+    let cold_stored = counts(cold, "stored");
+    if !cold_stored.is_empty() {
+        let warm_hits = counts(warm, "hit");
+        let missed: Vec<&str> = cold_stored
+            .iter()
+            .filter(|(d, n)| warm_hits.get(*d).copied().unwrap_or(0) < **n)
+            .map(|(d, _)| d.as_str())
+            .collect();
+        let (stored, hits): (usize, usize) = (cold_stored.values().sum(), warm_hits.values().sum());
+        if !missed.is_empty() {
+            return Err(format!(
+                "proof-cache check: {} theorem(s) the cold pass stored missed when warm: {}",
+                missed.len(),
+                missed
+                    .iter()
+                    .take(10)
+                    .copied()
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ));
+        }
+        return Ok(format!(
+            "post-merge: proof-cache check: Lake's and pkg's tests pass cold and warm, {stored} stored, {hits} hit, every stored theorem hit"
+        ));
+    }
     let (cold_miss, cold_pend) = (counts(cold, "miss"), counts(cold, "pend"));
     let warm_miss = counts(warm, "miss");
     let hits: usize = counts(warm, "hit").values().sum();
@@ -595,6 +623,29 @@ fn image_settled(images: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 004 FR6: with `stored` events, every theorem the cold pass stored must hit when warm,
+    /// per name and as often (positive control: all stored theorems hitting, plus a theorem stored
+    /// only when warm, passes).
+    #[test]
+    fn every_stored_theorem_must_hit_when_warm() {
+        let cold = "proof-cache stored A 0us\nproof-cache stored A 0us\nproof-cache stored B 0us\nproof-cache miss C 1us\n";
+        let ok = super::proof_cache_verdict(
+            cold,
+            "proof-cache hit A 3us\nproof-cache hit-cost(lookup=1) A 1us\nproof-cache hit A 3us\nproof-cache hit B 2us\nproof-cache stored C 0us\n",
+        )
+        .unwrap();
+        assert!(
+            ok.contains("3 stored, 3 hit, every stored theorem hit"),
+            "{ok}"
+        );
+        let e = super::proof_cache_verdict(cold, "proof-cache hit A 3us\nproof-cache hit B 2us\n")
+            .unwrap_err();
+        assert!(
+            e.contains("1 theorem(s) the cold pass stored missed when warm: A"),
+            "{e}"
+        );
+    }
 
     /// spec 004 FR6: the warm pass must hit; a theorem name missing when warm more often than the
     /// cold pass left it unstored is named (positive control: a name whose warm misses are the
