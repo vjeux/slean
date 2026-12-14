@@ -36,6 +36,17 @@ pub extern "C" fn l_Std_Format_pretty(
     unsafe { slean_rt::lean::lean_mk_string_from_bytes(c"".as_ptr(), 0) }
 }
 
+/// Lean's compiled `IO.Error.toString`, which this test is linked without: the language server's
+/// framing puts an error's text into its own, and an empty text serves (the owned argument is
+/// left alone).
+#[unsafe(no_mangle)]
+pub extern "C" fn lean_io_error_to_string(
+    _e: *mut slean_rt::lean::lean_object,
+) -> *mut slean_rt::lean::lean_object {
+    // SAFETY: zero bytes of text, and the runtime's allocator needs no setup in this process.
+    unsafe { slean_rt::lean::lean_mk_string_from_bytes(c"".as_ptr(), 0) }
+}
+
 /// The mutations per suite: `SLEAN_FUZZ_CASES`, else `default`.
 fn cases(default: usize) -> usize {
     std::env::var("SLEAN_FUZZ_CASES")
@@ -231,6 +242,7 @@ fn replay() {
         "image_sealed" => Box::new(targets::image_sealed),
         "json" => Box::new(targets::json),
         "repl" => Box::new(targets::repl),
+        "lsp" => Box::new(targets::lsp),
         s => panic!("no suite {s}"),
     };
     let input = match which.parse::<usize>() {
@@ -246,6 +258,7 @@ fn replay() {
                 "image_section" => seeds::image_sections(&f.oleans),
                 "image_sealed" => seeds::image_trailers(&f.oleans).1,
                 "json" => seeds::json(),
+                "lsp" => seeds::lsp(),
                 _ => seeds::repl(),
             };
             let input = slean_fuzz::run::input(suite, &seeds, case);
@@ -293,4 +306,14 @@ fn json_nesting_stays_off_the_stack() {
         .join()
         .unwrap();
     assert_eq!(outcomes, [Outcome::Accepted; 3]);
+}
+
+/// spec 003 FR18: a language server's input: framed messages (header fields, `Content-Length`,
+/// the JSON-RPC message) read one after another, or refused with an error.
+#[test]
+fn lsp_messages_read_or_refuse() {
+    let seeds = seeds::lsp();
+    let start = std::time::Instant::now();
+    let r = run("lsp", &seeds, cases(3000), targets::lsp);
+    report("lsp", &r, seeds.len(), start);
 }

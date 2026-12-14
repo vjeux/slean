@@ -228,3 +228,21 @@ pub fn repl() -> Vec<Vec<u8>> {
     .map(|s| s.as_bytes().to_vec())
     .collect()
 }
+
+/// Language server input: the JSON seeds that are JSON-RPC messages, each framed with its
+/// `Content-Length` (one with a `Content-Type` too), and all of them in one input.
+pub fn lsp() -> Vec<Vec<u8>> {
+    let frame = |body: &[u8], extra: &str| {
+        let mut v = format!("Content-Length: {}\r\n{extra}\r\n", body.len()).into_bytes();
+        v.extend_from_slice(body);
+        v
+    };
+    let messages: Vec<Vec<u8>> = json().into_iter().take(3).collect();
+    let mut out: Vec<Vec<u8>> = messages.iter().map(|m| frame(m, "")).collect();
+    out.push(frame(
+        &messages[0],
+        "Content-Type: application/vscode-jsonrpc; charset=utf-8\r\n",
+    ));
+    out.push(out.iter().flatten().copied().collect());
+    out
+}

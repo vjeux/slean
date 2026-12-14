@@ -241,3 +241,66 @@ pub fn repl(bytes: &[u8]) -> Outcome {
         }
     }
 }
+
+/// A language server's input as its watchdog and file workers frame it (slean-data's
+/// `read_lsp_message_as_string`): header fields up to an empty line, a `Content-Length`, that
+/// many bytes of UTF-8, then parsed as JSON ([`json`]); message after message to the input's end
+/// (at most 64). Decoding a parsed message as JSON-RPC is Lean's compiled `FromJson Message`
+/// instance, which test processes are linked without.
+pub fn lsp(bytes: &[u8]) -> Outcome {
+    let stream = byte_stream(bytes);
+    let mut any = false;
+    for _ in 0..64 {
+        match slean_data::data::stream_io::read_lsp_message_as_string(stream.clone()) {
+            Ok(text) => any |= json(text.as_str().as_bytes()) == Outcome::Accepted,
+            Err(_) => break,
+        }
+    }
+    Outcome::of(any)
+}
+
+/// An `IO.FS.Stream` over `bytes`: `read n` and `getLine` take from them (an empty result at
+/// their end), writes and flushes do nothing, and it is no terminal.
+fn byte_stream(bytes: &[u8]) -> lean_types::init::system::io::Stream {
+    use lean_obj::closure::{Closure, est_out};
+    use lean_obj::ffi::FromBoxed;
+    use lean_obj::{LByteArray, LString, Obj, Value};
+    use lean_types::init::system::io::{Stream, StreamApi};
+    let input = Arc::new(std::sync::Mutex::new((bytes.to_vec(), 0usize)));
+    let nothing = |arity| Closure::from_fn(arity, |_| est_out(Ok(Obj::boxed(0)))).into_obj();
+    let read = {
+        let input = input.clone();
+        Closure::from_fn(2, move |args| {
+            let n = args.into_iter().next().map_or(0, usize::from_boxed);
+            est_out(Ok(
+                LByteArray::from_slice(&take(&input, n, false)).into_obj()
+            ))
+        })
+    };
+    let get_line = Closure::from_fn(1, move |_| {
+        let line = take(&input, usize::MAX, true);
+        est_out(Ok(LString::new(&String::from_utf8_lossy(&line)).into_obj()))
+    });
+    Stream::mk(
+        nothing(1),
+        read.into_obj(),
+        nothing(2),
+        get_line.into_obj(),
+        nothing(2),
+        nothing(1),
+    )
+}
+
+/// Up to `max` of `input`'s next bytes (through the first newline, if `line`).
+fn take(input: &std::sync::Mutex<(Vec<u8>, usize)>, max: usize, line: bool) -> Vec<u8> {
+    let mut g = input.lock().unwrap_or_else(|e| e.into_inner());
+    let (bytes, pos) = &mut *g;
+    let rest = &bytes[*pos..];
+    let mut n = rest.len().min(max);
+    if line && let Some(i) = rest[..n].iter().position(|&b| b == b'\n') {
+        n = i + 1;
+    }
+    let out = rest[..n].to_vec();
+    *pos += n;
+    out
+}

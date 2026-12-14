@@ -39,6 +39,7 @@ fn main() -> Result<(), String> {
     write(&dir, "image_sealed", &seeds::image_trailers(&oleans).1)?;
     write(&dir, "json", &seeds::json())?;
     write(&dir, "repl", &seeds::repl())?;
+    write(&dir, "lsp", &seeds::lsp())?;
     let _ = std::fs::remove_dir_all(&scratch);
     Ok(())
 }
