@@ -128,19 +128,41 @@ pub fn verdict_in(measured: u64, baseline: Option<u64>, name: &str) -> Result<St
 /// The landing gate's check: `slean` on an empty file against the baseline under `root`, then
 /// `import Lean` without import images against its own baseline (spec 004 FR2).
 pub fn check(slean: &Path, root: &Path) -> Result<String, String> {
-    let measured = measure(slean)?;
     let name = baseline_for(slean);
     let baseline = std::fs::read_to_string(root.join(name))
         .ok()
         .and_then(|t| read_baseline(&t));
-    let empty = verdict_in(measured, baseline, name)?;
-    let import = measure_import(slean)?;
+    let empty = remeasured(|| measure(slean), |m| verdict_in(m, baseline, name))?;
     let iname = import_baseline_for(slean);
     let ibase = std::fs::read_to_string(root.join(iname))
         .ok()
         .and_then(|t| read_baseline(&t));
-    let import = import_verdict(import, ibase, iname)?;
+    let import = remeasured(
+        || measure_import(slean),
+        |m| import_verdict(m, ibase, iname),
+    )?;
     Ok(format!("{empty}\n{import}"))
+}
+
+/// spec 004 FR2: a count over its allowance is measured once more, and only a second count over
+/// it fails the gate: one build's counts hold to about 1%, so a lone outlier is the box's, not
+/// the build's (Dec 14: a post-merge cycle's image-less `import Lean` counted 2.150 G, and the
+/// same build counted 0.839 G when measured again at once).
+fn remeasured(
+    measure: impl Fn() -> Result<u64, String>,
+    judge: impl Fn(u64) -> Result<String, String>,
+) -> Result<String, String> {
+    let first = measure()?;
+    if let Ok(line) = judge(first) {
+        return Ok(line);
+    }
+    let second = measure()?;
+    judge(second).map(|line| {
+        format!(
+            "{line} (measured again: the first count, {:.3} G, was over)",
+            first as f64 / 1e9
+        )
+    })
 }
 
 /// The allowed growth of an image-less `import Lean` over main's count, in percent.
@@ -313,6 +335,25 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 004 FR2: a count over its allowance is measured again, and passes when the second
+    /// count is within it; two counts over it fail; a first count within it is never re-measured.
+    #[test]
+    fn an_outlier_count_is_measured_again() {
+        let judge = |m: u64| verdict_in(m, Some(1_000), "base");
+        let seq = |v: Vec<u64>| {
+            let v = std::cell::RefCell::new(v.into_iter());
+            move || Ok(v.borrow_mut().next().expect("measured too often"))
+        };
+        let r = remeasured(seq(vec![2_000, 1_000]), judge).unwrap();
+        assert!(r.contains("measured again"), "{r}");
+        assert!(remeasured(seq(vec![2_000, 2_000]), judge).is_err());
+        assert!(
+            !remeasured(seq(vec![1_000]), judge)
+                .unwrap()
+                .contains("measured again")
+        );
+    }
 
     /// spec 004 FR2: the empty-file runs save their import image in their own process, so a
     /// measured run never imports without one because a background save is still running.

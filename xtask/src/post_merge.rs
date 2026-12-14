@@ -203,6 +203,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // This run's own report: the shared reports directory also holds every other gate's on the box.
     let report = state_path().with_file_name("post-merge-lean-tests.json");
     let report_s = report.to_string_lossy().to_string();
+    // A gate that stops before writing its report (a startup check) leaves no stale one behind
+    // (Dec 14: cycle 90 read the previous cycle's report after its startup check failed).
+    let _ = std::fs::remove_file(&report);
     let ok = xtask(
         &root,
         &[
