@@ -105,7 +105,7 @@ fn univ_level_pos_string(
     match p.view() {
         RecursorUnivLevelPosView::Motive => LString::new("<motive-univ>"),
         RecursorUnivLevelPosView::MajorType { idx } => {
-            lean_calls::init::data::repr::repr_fast(idx.clone())
+            slean_init::core_data::init::data::repr::nat_repr_fast(idx.clone())
         }
         _ => unreachable!(),
     }
@@ -170,10 +170,9 @@ pub fn key_to_expr(k: &Key) -> Expr {
 
 /// `format n` for a name: `ToFormat Name`'s `n.toString` as text.
 fn name_format(n: &Name) -> Format {
-    Format::text(lean_calls::init::data::to_string::name::to_string(
-        n.clone(),
-        true,
-    ))
+    Format::text(
+        slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true),
+    )
 }
 
 use lean_types::lean::meta::try_this::{Suggestion as TryThisSuggestion, SuggestionText};

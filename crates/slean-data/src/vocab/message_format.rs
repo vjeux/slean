@@ -34,10 +34,9 @@ fn join_sep(fs: Vec<Format>, sep: &Format) -> Format {
     }
 }
 fn name_text(n: &Name) -> Format {
-    Format::text(lean_calls::init::data::to_string::name::to_string(
-        n.clone(),
-        true,
-    ))
+    Format::text(
+        slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true),
+    )
 }
 /// `toString (x : Float)`: C's `%f`.
 fn float_text(x: f64) -> String {
@@ -457,7 +456,8 @@ fn text_with_no_infos(s: LString) -> MessageData {
 /// printed as a term in context.
 pub fn of_syntax(stx: lean_types::init::prelude::Syntax) -> MessageData {
     let missing = lean_types::init::prelude::Syntax::missing();
-    let stx = lean_calls::init::meta::defs::copy_head_tail_info_from(stx, &missing);
+    let stx =
+        slean_init::core_data::init::meta::defs::syntax_copy_head_tail_info_from(stx, &missing);
     MessageData::of_lazy(
         syntax_lam_1_pap(type_name(), stx.into_obj()).into_obj(),
         NO_SORRY.get().clone(),
@@ -553,9 +553,11 @@ pub mod lazy_lambdas {
     pub fn const_lam_1(tn: Obj, c: Obj, full_names: u8, ctx_q: Obj) -> Obj {
         let const_name = Name::from_obj(c);
         let msg = match LOption::<PPContext>::cast_ref(&ctx_q).get() {
-            None => text_with_no_infos(lean_calls::init::data::to_string::name::to_string(
-                const_name, true,
-            )),
+            None => text_with_no_infos(
+                slean_init::core_data::init::data::to_string::name::name_to_string(
+                    const_name, true,
+                ),
+            ),
             Some(ctx) => {
                 let ctx = if full_names != 0 {
                     let opts = crate::data::options::set_bool(
@@ -603,7 +605,7 @@ fn nat_string(n: &Nat) -> String {
     n.to_string()
 }
 fn name_string(n: &Name) -> String {
-    lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
         .as_str()
         .to_owned()
 }

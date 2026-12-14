@@ -1386,7 +1386,7 @@ fn combine_get(tasks: &[lean_obj::LTask<InitResults<Obj>>]) -> InitResults<Obj> 
 /// `getChildNgen` in `CoreM`: a child of the name generator, which moves on.
 fn get_child_ngen(core: &mut slean_core::rt::core_m::CoreM<'_>) -> NameGenerator {
     let ngen = core.get_state().ngen().clone();
-    let p = lean_calls::init::meta::defs::mk_child(ngen);
+    let p = slean_init::core_data::init::meta::defs::name_generator_mk_child(ngen);
     let next = p.snd().clone();
     core.state().update(|s| s.with_ngen(next));
     p.fst().clone()
@@ -1432,7 +1432,7 @@ fn create_imported_init_results(
         };
         cnt += mdata.constants().len();
         if cnt > cpt {
-            let p = lean_calls::init::meta::defs::mk_child(ngen);
+            let p = slean_init::core_data::init::meta::defs::name_generator_mk_child(ngen);
             ngen = p.snd().clone();
             tasks.push(spawn_imported_environment_seq(
                 cctx,
@@ -1448,7 +1448,7 @@ fn create_imported_init_results(
         }
     }
     if start < n {
-        let p = lean_calls::init::meta::defs::mk_child(ngen);
+        let p = slean_init::core_data::init::meta::defs::name_generator_mk_child(ngen);
         tasks.push(spawn_imported_environment_seq(
             cctx,
             p.fst().clone(),

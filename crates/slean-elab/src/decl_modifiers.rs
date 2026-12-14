@@ -146,13 +146,15 @@ pub fn expand_decl_id(
     use lean_types::{ListApi as _, ProdApi as _};
     let core = expand_decl_id_core(decl_id);
     let (short_name, opt_univ) = (core.fst().clone(), core.snd().clone());
-    let level_names = if lean_calls::init::meta::defs::is_none(&opt_univ) {
+    let level_names = if slean_init::core_data::init::meta::defs::syntax_is_none(&opt_univ) {
         curr_level_names
     } else {
-        let args = lean_calls::init::prelude::get_args(&lean_calls::init::prelude::get_arg(
-            &opt_univ,
-            &lean_obj::Nat::from_u64(1),
-        ));
+        let args = slean_init::core_data::init::prelude::syntax_get_args(
+            &slean_init::core_data::init::prelude::syntax_get_arg(
+                &opt_univ,
+                &lean_obj::Nat::from_u64(1),
+            ),
+        );
         let mut level_names = curr_level_names;
         for id_stx in args.iter().step_by(2) {
             let id = get_id(id_stx);
@@ -264,7 +266,10 @@ pub fn inst_to_format_modifiers_lam_0(attr: lean_obj::Obj) -> lean_obj::Obj {
         AttributeKind::Local => "local ",
         _ => "scoped ",
     };
-    let name = lean_calls::init::data::to_string::name::to_string(attr.name().clone(), true);
+    let name = slean_init::core_data::init::data::to_string::name::name_to_string(
+        attr.name().clone(),
+        true,
+    );
     let stx = lean_calls::init::data::format::basic::pretty(
         lean_calls::init::data::format::syntax::format_stx(
             attr.stx().clone(),
@@ -382,7 +387,7 @@ fn term_set_env(m: &mut lean_types::monad::TermM<'_>, env: LeanEnvironment) {
 }
 
 fn root_name() -> Name {
-    lean_calls::init::prelude::mk_simple(lean_obj::LString::new("_root_"))
+    slean_init::core_data::init::prelude::name_mk_simple(lean_obj::LString::new("_root_"))
 }
 
 /// `checkNotAlreadyDeclared declName` at `TermElabM`: no declaration, private or not, already has
@@ -515,7 +520,7 @@ pub fn check_if_shadowing_structure_field_term(
             slean_env::structure::get_structure_fields_flattened(term_env(m), pre.clone(), true);
         for field in fields.iter() {
             if lean_calls::init::prelude::name_beq(
-                &lean_calls::init::prelude::name_append(pre.clone(), field.clone()),
+                &slean_init::core_data::init::prelude::name_append(pre.clone(), field.clone()),
                 decl_name,
             ) {
                 return term_throw(
@@ -551,7 +556,7 @@ pub fn mk_decl_name_term(
     use lean_types::init::prelude::MacroScopesViewApi as _;
     let mut short_name = short_name;
     let mut curr_namespace = curr_namespace;
-    let view = lean_calls::init::prelude::extract_macro_scopes(short_name.clone());
+    let view = slean_init::core_data::init::prelude::extract_macro_scopes(short_name.clone());
     let name = view.name().clone();
     let root = root_name();
     let is_root_name = slean_data::data::name::is_prefix_of(&root, &name);
@@ -564,11 +569,17 @@ pub fn mk_decl_name_term(
         );
     }
     let decl_name = if is_root_name {
-        let stripped =
-            lean_calls::init::meta::defs::replace_prefix(name.clone(), &root, &Name::anonymous());
-        lean_calls::init::prelude::review(view.with_name(stripped))
+        let stripped = slean_init::core_data::init::meta::defs::name_replace_prefix(
+            name.clone(),
+            &root,
+            &Name::anonymous(),
+        );
+        slean_init::core_data::init::prelude::macro_scopes_view_review(view.with_name(stripped))
     } else {
-        lean_calls::init::prelude::name_append(curr_namespace.clone(), short_name.clone())
+        slean_init::core_data::init::prelude::name_append(
+            curr_namespace.clone(),
+            short_name.clone(),
+        )
     };
     if is_root_name {
         let NameView::Str { pre: p, str: s } = name.view() else {
@@ -581,17 +592,20 @@ pub fn mk_decl_name_term(
                 ),
             );
         };
-        short_name = lean_calls::init::prelude::mk_simple(s.clone());
-        curr_namespace =
-            lean_calls::init::meta::defs::replace_prefix(p.clone(), &root, &Name::anonymous());
+        short_name = slean_init::core_data::init::prelude::name_mk_simple(s.clone());
+        curr_namespace = slean_init::core_data::init::meta::defs::name_replace_prefix(
+            p.clone(),
+            &root,
+            &Name::anonymous(),
+        );
     }
     check_if_shadowing_structure_field_term(m, &decl_name)?;
     let decl_name = apply_visibility_term(m, modifiers, decl_name)?;
     if modifiers.is_protected() {
         match curr_namespace.view() {
             NameView::Str { str: s, .. } => {
-                let short = lean_calls::init::prelude::name_append(
-                    lean_calls::init::prelude::mk_simple(s.clone()),
+                let short = slean_init::core_data::init::prelude::name_append(
+                    slean_init::core_data::init::prelude::name_mk_simple(s.clone()),
                     short_name,
                 );
                 Ok((decl_name, short))
@@ -685,7 +699,9 @@ fn elab_modifiers_with<H>(
     use crate::quot::{arg, get_optional, is_none};
     use lean_types::init::prelude::{TSyntax, TSyntaxApi as _};
     let raw = stx.raw().clone();
-    let kind_is = |s: &Syntax, k: &Name| &lean_calls::init::prelude::get_kind(s.clone()) == k;
+    let kind_is = |s: &Syntax, k: &Name| {
+        &slean_init::core_data::init::prelude::syntax_get_kind(s.clone()) == k
+    };
     let compute_kind = if is_none(&arg(&raw, 4)) {
         ComputeKind::Regular
     } else if kind_is(&arg(&arg(&raw, 4), 0), META_KIND.get()) {

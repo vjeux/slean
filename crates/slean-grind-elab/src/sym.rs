@@ -155,7 +155,7 @@ pub fn eval_sym_internalize(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<()> {
     let num = if num_args(&opt) == 0 {
         Nat::small(1)
     } else {
-        lean_calls::init::meta::defs::to_nat(&arg(&opt, 0))
+        slean_init::core_data::init::meta::defs::syntax_to_nat(&arg(&opt, 0))
     };
     let goal = lift_grind_m(t, move |g| {
         slean_sym::grind::entry_goal_internalize(g, goal, num)
@@ -313,8 +313,8 @@ pub fn get_or_create_backward_rule_from_term(
             .map(|p| p.byte_idx().clone())
             .unwrap_or_else(|| Nat::small(0))
     };
-    let start = pos_of(lean_calls::init::prelude::syntax_get_pos_q(term, false));
-    let end = pos_of(lean_calls::init::prelude::syntax_get_tail_pos_q(
+    let start = pos_of(slean_init::core_data::init::prelude::syntax_get_pos_q(term, false));
+    let end = pos_of(slean_init::core_data::init::prelude::syntax_get_tail_pos_q(
         term, false,
     ));
     let pos = lean_types::Prod::new(start, end);

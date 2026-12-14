@@ -36,7 +36,7 @@ lean_obj::global! {
 }
 
 fn kind(stx: &Syntax) -> Name {
-    lean_calls::init::prelude::get_kind(stx.clone())
+    slean_init::core_data::init::prelude::syntax_get_kind(stx.clone())
 }
 
 /// `getLinterDocsOnAlt o` (private).
@@ -113,10 +113,9 @@ pub fn run(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
                         return Ok(());
                     };
                     let ti_stx = ti.to_elab_info().stx().clone();
-                    if !names
-                        .iter()
-                        .any(|n| lean_calls::init::meta::defs::struct_eq(n, &ti_stx))
-                    {
+                    if !names.iter().any(|n| {
+                        slean_init::core_data::init::meta::defs::syntax_struct_eq(n, &ti_stx)
+                    }) {
                         return Ok(());
                     }
                     let ExprView::Const { decl_name: x, .. } = ti.expr().view() else {

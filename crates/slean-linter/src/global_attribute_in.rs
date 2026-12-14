@@ -20,7 +20,7 @@ fn log_error_at(m: &mut CommandM<'_>, r#ref: Syntax, msg: MessageData) -> Result
 }
 
 fn kind(stx: &Syntax) -> Name {
-    lean_calls::init::prelude::get_kind(stx.clone())
+    slean_init::core_data::init::prelude::syntax_get_kind(stx.clone())
 }
 
 fn arg(stx: &Syntax, i: usize) -> Syntax {

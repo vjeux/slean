@@ -29,7 +29,7 @@ impl Q {
     pub fn new(core: &CoreContext) -> Q {
         let cold = core.to_cold();
         Q {
-            info: lean_calls::init::prelude::from_ref(core.r#ref(), false),
+            info: slean_init::core_data::init::prelude::source_info_from_ref(core.r#ref(), false),
             quot_context: cold.quot_context().clone(),
             scope: cold.curr_macro_scope().clone(),
         }
@@ -59,7 +59,7 @@ impl Q {
     /// true)` (Lean.Elab.Quotation), not `r` itself.
     pub fn token(&self, s: &str, r: &Syntax) -> Syntax {
         Syntax::atom(
-            lean_calls::init::prelude::from_ref(r, true),
+            slean_init::core_data::init::prelude::source_info_from_ref(r, true),
             LString::new(s),
         )
     }
@@ -67,7 +67,7 @@ impl Q {
     /// An identifier written in the quotation: `raw` is its text, `name` the name it denotes
     /// (scoped here) and `pre` the declarations and namespaces it resolved to.
     pub fn ident(&self, raw: &str, name: &Name, pre: Vec<Preresolved>) -> Syntax {
-        let scoped = lean_calls::init::prelude::lean_add_macro_scope(
+        let scoped = slean_init::core_data::init::prelude::add_macro_scope(
             self.quot_context.clone(),
             name.clone(),
             self.scope.clone(),
@@ -143,7 +143,7 @@ impl Q {
             None => slean_env::environment::main_module(&c.with_state(|s| s.env().clone())),
         };
         Q {
-            info: lean_calls::init::prelude::from_ref(ctx.r#ref(), false),
+            info: slean_init::core_data::init::prelude::source_info_from_ref(ctx.r#ref(), false),
             quot_context,
             scope: ctx.curr_macro_scope().clone(),
         }
@@ -156,7 +156,7 @@ impl Q {
     pub fn from_macro(ctx: &lean_types::init::prelude::Context) -> Q {
         use lean_types::init::prelude::ContextApi as _;
         Q {
-            info: lean_calls::init::prelude::from_ref(ctx.r#ref(), false),
+            info: slean_init::core_data::init::prelude::source_info_from_ref(ctx.r#ref(), false),
             quot_context: ctx.quot_context().clone(),
             scope: ctx.curr_macro_scope().clone(),
         }
@@ -165,7 +165,7 @@ impl Q {
     /// The same quotation context at another reference (`withRef r`).
     pub fn at_ref(&self, r: &Syntax) -> Q {
         Q {
-            info: lean_calls::init::prelude::from_ref(r, false),
+            info: slean_init::core_data::init::prelude::source_info_from_ref(r, false),
             quot_context: self.quot_context.clone(),
             scope: self.scope.clone(),
         }

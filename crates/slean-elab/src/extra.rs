@@ -618,10 +618,9 @@ pub fn elab_default_or_nonempty(
         Err(e) if uncatchable(&e) => return Err(e),
         Err(_) => {}
     }
-    if lean_calls::init::meta::defs::is_none(&lean_calls::init::prelude::get_arg(
-        stx,
-        &Nat::from_u64(1),
-    )) {
+    if slean_init::core_data::init::meta::defs::syntax_is_none(
+        &slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::from_u64(1)),
+    ) {
         let msg = compose_all(vec![
             text("failed to synthesize '"),
             slean_data::vocab::message_format::of_const_name_port(name_of(&["Inhabited"]), false),
@@ -692,7 +691,7 @@ pub fn elab_bin_rel_core(
         .get()
         .cloned()
     else {
-        let id = lean_calls::init::prelude::get_id(&f_stx);
+        let id = slean_init::core_data::init::prelude::syntax_get_id(&f_stx);
         return throw_unknown_constant_at(m.inner_mut(), &f_stx, id);
     };
     let (lhs_stx, rhs_stx) = (arg(2), arg(3));
@@ -893,7 +892,7 @@ pub fn to_tree_go(m: &mut TermM<'_>, s: Syntax) -> Result<Tree> {
             let h = arg(&lparen, 1);
             if is_of_kind(&h, &name_of(&["hygieneInfo"])) {
                 let e = arg(&s, 1);
-                let info = lean_calls::init::meta::defs::get_hygiene_info(
+                let info = slean_init::core_data::init::meta::defs::tsyntax_get_hygiene_info(
                     &lean_types::init::prelude::TSyntax::from_obj(h.into_obj()),
                 );
                 return if crate::builtin_notation::has_cdot_entry(e.clone(), &LOption::some(info)) {
@@ -974,7 +973,7 @@ fn to_tree_process_bin_op(
         .get()
         .cloned()
     else {
-        let id = lean_calls::init::prelude::get_id(&f);
+        let id = slean_init::core_data::init::prelude::syntax_get_id(&f);
         return throw_unknown_constant_at(m.inner_mut(), &f, id);
     };
     let lhs = if kind == BinOpKind::Leftact {
@@ -996,7 +995,7 @@ fn to_tree_process_un_op(m: &mut TermM<'_>, r: &Syntax, f: Syntax, a: Syntax) ->
         .get()
         .cloned()
     else {
-        let id = lean_calls::init::prelude::get_id(&f);
+        let id = slean_init::core_data::init::prelude::syntax_get_id(&f);
         return throw_unknown_constant_at(m.inner_mut(), &f, id);
     };
     let arg = to_tree_go(m, a)?;

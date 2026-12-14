@@ -78,7 +78,7 @@ pub fn global_decl_to_grind_lemma_syntax(
     };
     let eqn = slean_meta::eqns::exports::is_eqn_thm_q(m.inner_mut(), &decl_name)?;
     let r = slean_core::rt::core_m::CoreOps::ref_(m.inner_mut());
-    let i = lean_calls::init::prelude::from_ref(&r, false);
+    let i = slean_init::core_data::init::prelude::source_info_from_ref(&r, false);
     if let Some(eqn) = eqn.get().cloned() {
         let n = unresolve(m, eqn)?;
         let decl = Syntax::from_obj(lean_calls::init::meta::defs::lean_mk_ident(n).into_obj());

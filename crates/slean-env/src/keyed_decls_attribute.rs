@@ -647,7 +647,7 @@ pub fn eval_ident_key(
     use lean_types::lean::core_m::StateApi as _;
     use lean_types::lean::elab::info_tree::types::InfoStateApi as _;
     let stx = crate::attributes::get_ident(m, stx)?;
-    let kind = lean_calls::init::prelude::get_id(&stx);
+    let kind = slean_init::core_data::init::prelude::syntax_get_id(&stx);
     let env = m.with_state(|s| s.env().clone());
     if crate::environment::contains(env, kind.clone(), true) {
         crate::extra_mod_uses::record_extra_mod_use_from_decl(m, &kind, false)?;

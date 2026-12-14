@@ -648,10 +648,9 @@ fn eval_definition_syntax(
         Syntax::node(info.clone(), name(k), lean_obj::LArray::from_vec(args))
     };
     let null = node(&["null"], vec![]);
-    let id = lean_calls::init::meta::defs::lean_mk_ident(lean_calls::init::prelude::name_append(
-        name(&["_root_"]),
-        decl_name.clone(),
-    ));
+    let id = lean_calls::init::meta::defs::lean_mk_ident(
+        slean_init::core_data::init::prelude::name_append(name(&["_root_"]), decl_name.clone()),
+    );
     let id = <Syntax as lean_obj::Value>::from_obj(lean_obj::Value::into_obj(id));
     let decl_id = Syntax::node(
         SourceInfo::none(),
@@ -710,7 +709,7 @@ pub fn add_and_compile_expr_for_eval(
         use lean_types::lean::core_m::ContextApi as _;
         m.inner().inner().ctx().r#ref().clone()
     };
-    let info = lean_calls::init::prelude::from_ref(&r, false);
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(&r, false);
     let stx = eval_definition_syntax(
         &info,
         &decl_name,

@@ -224,7 +224,7 @@ pub fn get_actuals(m: &mut MacroM, discr: &TSyntax, alt: &Alt) -> MResult<Vec<Sy
 /// `toDoubleQuotedName ident`: ``` ``ident ``` (atoms without position).
 pub fn to_double_quoted_name(ident: &TSyntax) -> Syntax {
     let atom = || Syntax::atom(SourceInfo::none(), LString::new("`"));
-    lean_calls::init::prelude::mk_node(
+    slean_init::core_data::init::prelude::mk_node(
         term("doubleQuotedName"),
         LArray::from_vec(vec![atom(), atom(), raw(ident)]),
     )

@@ -23,7 +23,7 @@ pub fn throw_error_at<'a, M: TraceM<'a>, T>(
     r: &Syntax,
     msg: MessageData,
 ) -> CoreResult<T> {
-    let r = lean_calls::init::prelude::replace_ref(r, &m.trace_core().ref_());
+    let r = slean_init::core_data::init::prelude::replace_ref(r, &m.trace_core().ref_());
     let msg = m.add_message_context(msg)?;
     Err(Exception::error(r, msg))
 }
@@ -36,7 +36,7 @@ pub fn io_user_error<T>(msg: &str) -> Result<T, lean_types::init::system::io_err
 
 /// `toString n` for a name (`Name.toString n (escape := true)`).
 pub fn name_to_string(n: &lean_types::init::prelude::Name) -> String {
-    lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
         .as_str()
         .to_string()
 }

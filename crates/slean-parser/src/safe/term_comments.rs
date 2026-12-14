@@ -90,7 +90,7 @@ pub fn verso_comment_body_fn(c: &ParserContext, s: ParserState) -> ParserState {
     let open_pos = if state_stack_size(&s) == 0 {
         None
     } else {
-        lean_calls::init::prelude::syntax_get_pos_q(&stack_back(s.stx_stack()), false)
+        slean_init::core_data::init::prelude::syntax_get_pos_q(&stack_back(s.stx_stack()), false)
             .get()
             .map(pos_usize)
     };

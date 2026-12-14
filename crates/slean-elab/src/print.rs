@@ -105,7 +105,7 @@ fn with_ref<T>(
     f: impl FnOnce(&mut CommandM<'_>) -> R<T>,
 ) -> R<T> {
     let ctx = m.ctx().clone();
-    let new_ref = lean_calls::init::prelude::replace_ref(r, ctx.r#ref());
+    let new_ref = slean_init::core_data::init::prelude::replace_ref(r, ctx.r#ref());
     let ctx = ctx.with_ref(new_ref);
     m.with_ctx(&ctx, f)
 }
@@ -320,7 +320,7 @@ pub fn print_induct(
         msg,
         line(),
         text("number of parameters: "),
-        text(lean_calls::init::data::repr::repr_fast(num_params.clone()).as_str()),
+        text(slean_init::core_data::init::data::repr::nat_repr_fast(num_params.clone()).as_str()),
     ]);
     msg = cat(vec![msg, line(), text("constructors:")]);
     for ctor in ctors.iter() {
@@ -484,7 +484,7 @@ fn print_id_with(m: &mut CommandM<'_>, id: &Syntax, sig_only: bool) -> R<()> {
     use lean_types::lean::elab::info_tree::types::{CompletionInfo, CompletionInfoApi as _};
     let info = CompletionInfo::id(
         id.clone(),
-        lean_calls::init::prelude::get_id(id),
+        slean_init::core_data::init::prelude::syntax_get_id(id),
         false,
         slean_data::lean_globals::lean::local_context::EMPTY
             .get()
@@ -510,11 +510,11 @@ pub fn print_id_sig(m: &mut CommandM<'_>, id: &Syntax) -> R<()> {
 }
 
 fn is_of_kind(stx: &Syntax, k: &[&str]) -> bool {
-    lean_calls::init::prelude::is_of_kind(stx.clone(), &name(k))
+    slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), &name(k))
 }
 
 fn arg(stx: &Syntax, i: usize) -> Syntax {
-    lean_calls::init::prelude::get_arg(stx, &Nat::small(i))
+    slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::small(i))
 }
 
 /// `elabPrint`: `#print id` or `#print "text"`.
@@ -532,7 +532,7 @@ pub fn elab_print(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
     }
     if is_of_kind(&x, &["str"]) {
         let msg = text(
-            lean_calls::init::meta::defs::get_string(
+            slean_init::core_data::init::meta::defs::tsyntax_get_string(
                 &lean_types::init::prelude::TSyntax::from_obj(x.into_obj()),
             )
             .as_str(),
@@ -659,7 +659,7 @@ pub fn positions_string(first_index: &Nat, count: &Nat) -> LString {
 }
 
 fn nat_msg(n: &Nat) -> MessageData {
-    text(lean_calls::init::data::repr::repr_fast(n.clone()).as_str())
+    text(slean_init::core_data::init::data::repr::nat_repr_fast(n.clone()).as_str())
 }
 
 /// `printRecursor sigOnly recInfo` (private): the recursor's signature and, unless `sigOnly`, its

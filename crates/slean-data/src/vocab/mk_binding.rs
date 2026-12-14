@@ -492,10 +492,11 @@ impl Mk<'_> {
                         &pf,
                         generalize_nondep_let,
                     ) {
-                        let var_name = lean_calls::init::data::to_string::name::to_string(
-                            decl_user_name(&prev_decl),
-                            true,
-                        );
+                        let var_name =
+                            slean_init::core_data::init::data::to_string::name::name_to_string(
+                                decl_user_name(&prev_decl),
+                                true,
+                            );
                         return Err(Exception::mk(
                             self.st.mctx.clone(),
                             lctx.clone(),
@@ -751,7 +752,8 @@ impl Mk<'_> {
             new_kind,
             num_scope_args,
         );
-        self.st.ngen = lean_calls::init::meta::defs::next(self.st.ngen.clone());
+        self.st.ngen =
+            slean_init::core_data::init::meta::defs::name_generator_next(self.st.ngen.clone());
         if mdecl.kind() != MetavarKind::SyntheticOpaque {
             let mctx = take_mctx(&mut self.st.mctx);
             self.st.mctx =

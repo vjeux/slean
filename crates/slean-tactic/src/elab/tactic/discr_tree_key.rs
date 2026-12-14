@@ -59,8 +59,8 @@ pub fn mk_key(m: &mut MetaM<'_>, e: &Expr, simp: bool) -> MetaResult<LArray<Key>
 
 /// `getType t`: the type of the local or global constant `t` names, else of the term `t`.
 pub fn get_type(t: &mut TermM<'_>, stx: &Syntax) -> MetaResult<Expr> {
-    if lean_calls::init::prelude::is_ident(stx) {
-        let id = lean_calls::init::prelude::get_id(stx);
+    if slean_init::core_data::init::prelude::syntax_is_ident(stx) {
+        let id = slean_init::core_data::init::prelude::syntax_get_id(stx);
         let lctx = t.inner().lctx().clone();
         if let Some(ldecl) =
             slean_data::vocab::local_context::find_from_user_name_q(&lctx, &id).get()

@@ -647,7 +647,7 @@ pub fn rspe_stats_lam(s: Obj) -> Obj {
     use lean_types::init::data::format::basic::{Format, FormatApi};
     let s = Prod::<List<Obj>, Obj>::from_obj(s);
     let n = Nat::from_u64(s.fst().iter().count() as u64);
-    let text = Format::text(lean_calls::init::data::repr::repr_fast(n));
+    let text = Format::text(slean_init::core_data::init::data::repr::nat_repr_fast(n));
     Format::append(Format::from_obj(RSPE_STATS_PREFIX.get().clone()), text).into_obj()
 }
 

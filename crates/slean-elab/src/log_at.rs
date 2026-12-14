@@ -104,14 +104,14 @@ pub fn log_at_cmd(
         severity
     };
     let current = crate::command::get_ref(m)?;
-    let r = lean_calls::init::prelude::replace_ref(r, &current);
-    let pos = lean_calls::init::prelude::syntax_get_pos_q(&r, false)
+    let r = slean_init::core_data::init::prelude::replace_ref(r, &current);
+    let pos = slean_init::core_data::init::prelude::syntax_get_pos_q(&r, false)
         .get()
         .cloned()
         .unwrap_or_else(|| {
             lean_types::init::prelude::PosRaw::from_obj(lean_obj::Nat::small(0).into_obj())
         });
-    let end_pos = lean_calls::init::prelude::syntax_get_tail_pos_q(&r, false)
+    let end_pos = slean_init::core_data::init::prelude::syntax_get_tail_pos_q(&r, false)
         .get()
         .cloned()
         .unwrap_or_else(|| pos.clone());

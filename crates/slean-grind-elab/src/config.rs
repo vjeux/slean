@@ -201,7 +201,7 @@ pub fn elab_grobner_config(
 
 /// `elabConfigItems init items`: the items applied to `init`, nothing logged.
 pub fn elab_config_items(m: &mut TermM<'_>, init: Config, items: LArray<Syntax>) -> Res<Config> {
-    let cfg = lean_calls::init::prelude::mk_null_node(items);
+    let cfg = slean_init::core_data::init::prelude::mk_null_node(items);
     elab_grind_config_core(
         m,
         config_paps::eval_grind_config().into_obj(),

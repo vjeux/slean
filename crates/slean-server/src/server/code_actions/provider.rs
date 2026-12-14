@@ -68,7 +68,7 @@ pub fn visit(range: &Range, stx: &Syntax, prev: Option<&PosRaw>) -> Option<bool>
     if !pos_le(prev.unwrap_or(&left), range.start()) {
         return None;
     }
-    let info = lean_calls::init::meta::defs::get_tail_info(stx);
+    let info = slean_init::core_data::init::meta::defs::syntax_get_tail_info(stx);
     let SourceInfoView::Original {
         trailing,
         end_pos: right,

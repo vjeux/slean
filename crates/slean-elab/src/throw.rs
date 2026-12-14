@@ -25,7 +25,7 @@ pub fn throw_error_at<'a, H: TraceM<'a>, T>(
     msg: MessageData,
 ) -> Result<T, Exception> {
     let current = h.trace_core().ctx().r#ref().clone();
-    let r = lean_calls::init::prelude::replace_ref(r, &current);
+    let r = slean_init::core_data::init::prelude::replace_ref(r, &current);
     let msg = h.add_message_context(msg)?;
     Err(Exception::error(r, msg))
 }

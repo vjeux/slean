@@ -337,7 +337,7 @@ pub fn rec_fetch_with_index(
 
 /// `toString n` of a name (`Name.toString`, escaped).
 fn name_str(n: &Name) -> LString {
-    lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
 }
 
 /// `Job.pure (kind := kind) a`: a finished job of the value in a new state (`{}`), with no

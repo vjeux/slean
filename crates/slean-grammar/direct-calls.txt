@@ -1,6 +1,7 @@
 # slean-grammar's generated code calls these Lean declarations through the Rust functions named here,
 # not through lean-calls (spec 016 FR54). Written by `cargo xtask direct-calls --crate slean-grammar
 # --write --record` (only calls that compiled), read by the crate's generators.
+Char.ofNat = slean_init::core_data::init::prelude::char_of_nat
 Lean.Doc.Parser.ifVerso = slean_parser::safe::doc_entries::if_verso
 Lean.Doc.Parser.ifVerso.formatter = slean_parser::safe::doc::if_verso_formatter
 Lean.Doc.Parser.ifVerso.parenthesizer = slean_parser::safe::doc::if_verso_parenthesizer
@@ -10,6 +11,7 @@ Lean.Doc.Parser.ifVersoModuleDocs.parenthesizer = slean_parser::safe::doc::if_ve
 Lean.Doc.Parser.withoutVersoSyntax = slean_parser::safe::doc_entries::without_verso_syntax
 Lean.Doc.Parser.withoutVersoSyntax.formatter = slean_parser::gen_pp_doc_parser::lean_doc_parser_without_verso_syntax_formatter
 Lean.Doc.Parser.withoutVersoSyntax.parenthesizer = slean_parser::gen_pp_doc_parser::lean_doc_parser_without_verso_syntax_parenthesizer
+Lean.Name.append = slean_init::core_data::init::prelude::name_append
 Lean.Parser.Command.commentBody.formatter = slean_pp::formatter::comment_body_formatter
 Lean.Parser.Command.commentBody.parenthesizer = crate::gen_pp::term::command_comment_body_parenthesizer
 Lean.Parser.Command.docComment.formatter = crate::gen_pp::term::command_doc_comment_formatter
@@ -219,6 +221,7 @@ Lean.Parser.ppSpace.parenthesizer = crate::gen_pp::extra::pp_space_parenthesizer
 Lean.Parser.priorityParser = crate::attr::priority_parser
 Lean.Parser.priorityParser.formatter = crate::gen_pp::attr::priority_parser_formatter_entry
 Lean.Parser.priorityParser.parenthesizer = crate::gen_pp::attr::priority_parser_parenthesizer
+Lean.Parser.rawCh = slean_parser::safe::entries::raw_ch
 Lean.Parser.rawIdent.formatter = crate::gen_pp::extra::raw_ident_formatter
 Lean.Parser.rawIdent.parenthesizer = crate::gen_pp::extra::raw_ident_parenthesizer
 Lean.Parser.recover = slean_parser::safe::entries::recover
@@ -338,6 +341,7 @@ Lean.PrettyPrinter.Formatter.parserOfStack.formatter = slean_pp::entries::parser
 Lean.PrettyPrinter.Formatter.pushLine = slean_pp::entries::push_line
 Lean.PrettyPrinter.Formatter.pushNone.formatter = slean_pp::entries::push_none_formatter
 Lean.PrettyPrinter.Formatter.pushWhitespace = slean_pp::entries::push_whitespace
+Lean.PrettyPrinter.Formatter.rawCh.formatter = slean_pp::formatter::entries2::raw_ch_formatter
 Lean.PrettyPrinter.Formatter.rawIdentNoAntiquot.formatter = slean_pp::entries::raw_ident_no_antiquot_formatter
 Lean.PrettyPrinter.Formatter.recover.formatter = slean_pp::entries::recover_formatter
 Lean.PrettyPrinter.Formatter.registerAlias = slean_pp::formatter::entries7::register_alias
@@ -387,6 +391,7 @@ Lean.PrettyPrinter.Parenthesizer.numLitNoAntiquot.parenthesizer = slean_pp::pare
 Lean.PrettyPrinter.Parenthesizer.optionalNoAntiquot.parenthesizer = slean_pp::paren_entries::optional_no_antiquot_parenthesizer
 Lean.PrettyPrinter.Parenthesizer.parserOfStack.parenthesizer = slean_pp::paren_entries::parser_of_stack_parenthesizer
 Lean.PrettyPrinter.Parenthesizer.pushNone.parenthesizer = slean_pp::paren_entries::push_none_parenthesizer
+Lean.PrettyPrinter.Parenthesizer.rawCh.parenthesizer = slean_pp::paren_entries::raw_ch_parenthesizer
 Lean.PrettyPrinter.Parenthesizer.rawIdentNoAntiquot.parenthesizer = slean_pp::paren_entries::raw_ident_no_antiquot_parenthesizer
 Lean.PrettyPrinter.Parenthesizer.recover.parenthesizer = slean_pp::paren_entries::recover_parenthesizer
 Lean.PrettyPrinter.Parenthesizer.registerAlias = slean_pp::parenthesizer::entries6::register_alias

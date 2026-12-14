@@ -57,7 +57,7 @@ fn throw_core<T>(c: &mut CoreM<'_>, msg: MessageData) -> R<T> {
 fn throw_core_at<T>(c: &mut CoreM<'_>, stx: &Syntax, msg: MessageData) -> R<T> {
     use lean_types::lean::core_m::ContextApi as _;
     use slean_core::rt::trace::TraceM as _;
-    let r = lean_calls::init::prelude::replace_ref(stx, c.ctx().r#ref());
+    let r = slean_init::core_data::init::prelude::replace_ref(stx, c.ctx().r#ref());
     let msg = c.add_message_context(msg)?;
     Err(Exception::error(r, msg))
 }
@@ -105,11 +105,11 @@ fn add_entry(c: &mut CoreM<'_>, ext: &Obj, entry: Obj) {
 
 /// `stx[1]` when `stx` is of kind `Lean.Parser.Attr.<attr>`.
 fn attr_arg(stx: &Syntax, attr: &str) -> Option<Syntax> {
-    if !lean_calls::init::prelude::is_of_kind(stx.clone(), &name(&["Lean", "Parser", "Attr", attr]))
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), &name(&["Lean", "Parser", "Attr", attr]))
     {
         return None;
     }
-    Some(lean_calls::init::prelude::get_arg(stx, &Nat::small(1)))
+    Some(slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::small(1)))
 }
 
 fn invalid_syntax<T>(c: &mut CoreM<'_>, attr: &Name) -> R<T> {
@@ -346,7 +346,7 @@ fn tactic_tag_add(c: &mut CoreM<'_>, decl: Name, stx: Syntax, kind: AttributeKin
     let Some(tags) = attr_arg(&stx, "tactic_tag") else {
         return invalid_syntax(c, &attr);
     };
-    let tags: Vec<Syntax> = lean_calls::init::prelude::get_args(&tags)
+    let tags: Vec<Syntax> = slean_init::core_data::init::prelude::syntax_get_args(&tags)
         .iter()
         .cloned()
         .collect();
@@ -378,7 +378,7 @@ fn tactic_tag_add(c: &mut CoreM<'_>, decl: Name, stx: Syntax, kind: AttributeKin
         );
     }
     for t in &tags {
-        let tag_name = lean_calls::init::prelude::get_id(t);
+        let tag_name = slean_init::core_data::init::prelude::syntax_get_id(t);
         if doc::tag_info_in(env(c), &tag_name).is_some() {
             add_entry(
                 c,
@@ -424,16 +424,16 @@ fn tactic_name_add(c: &mut CoreM<'_>, decl: Name, stx: Syntax, kind: AttributeKi
     }
     // `(«tactic_name»|tactic_name $name:str)` or `(«tactic_name»|tactic_name $name:ident)`
     let custom: LString = match attr_arg(&stx, "tactic_name") {
-        Some(arg) if lean_calls::init::prelude::is_of_kind(arg.clone(), &name(&["str"])) => {
+        Some(arg) if slean_init::core_data::init::prelude::syntax_is_of_kind(arg.clone(), &name(&["str"])) => {
             // `name.getString`: `s.raw.isStrLit?.getD ""`
-            lean_calls::init::meta::defs::is_str_lit_q(&arg)
+            slean_init::core_data::init::meta::defs::syntax_is_str_lit_q(&arg)
                 .get()
                 .cloned()
                 .unwrap_or_else(|| LString::new(""))
         }
-        Some(arg) if lean_calls::init::prelude::is_of_kind(arg.clone(), &name(&["ident"])) => {
-            lean_calls::init::data::to_string::name::to_string(
-                lean_calls::init::prelude::get_id(&arg),
+        Some(arg) if slean_init::core_data::init::prelude::syntax_is_of_kind(arg.clone(), &name(&["ident"])) => {
+            slean_init::core_data::init::data::to_string::name::name_to_string(
+                slean_init::core_data::init::prelude::syntax_get_id(&arg),
                 false,
             )
         }

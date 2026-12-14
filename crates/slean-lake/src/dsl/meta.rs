@@ -57,7 +57,7 @@ pub fn elab_meta_if(
     let c = quote::arg(&stx, 2);
     let t = quote::arg(&stx, 4);
     let else_part = quote::arg(&stx, 5);
-    let e = if lean_calls::init::meta::defs::is_none(&else_part) {
+    let e = if slean_init::core_data::init::meta::defs::syntax_is_none(&else_part) {
         None
     } else if quote::is_of_kind(&else_part, &name("null")) && quote::args(&else_part).len() == 2 {
         Some(quote::arg(&else_part, 1))
@@ -65,7 +65,7 @@ pub fn elab_meta_if(
         return ill_formed(m, &stx);
     };
     // `withRef c <| runTermElabM fun _ => unsafe evalTerm Bool (toTypeExpr Bool) c .unsafe`
-    let r = lean_calls::init::prelude::replace_ref(&c, m.ctx().r#ref());
+    let r = slean_init::core_data::init::prelude::replace_ref(&c, m.ctx().r#ref());
     let ctx = m.ctx().clone().with_ref(r);
     let c0 = lean_obj::Shared::new(c.clone());
     let eval = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
@@ -135,7 +135,7 @@ pub fn elab_run_io(
     let t = quote::arg(&stx, 1);
     // `withRef t`
     let core_ctx = m.inner().inner().ctx().clone();
-    let r = lean_calls::init::prelude::replace_ref(&t, core_ctx.r#ref());
+    let r = slean_init::core_data::init::prelude::replace_ref(&t, core_ctx.r#ref());
     let core_ctx = core_ctx.with_ref(r.clone());
     m.with_inner(
         |meta| meta.map_inner(|core| core.rebind(&core_ctx)),
@@ -163,7 +163,7 @@ pub fn elab_run_io(
             let ty = expected.get().cloned().unwrap_or(mvar);
             let expected_type = slean_data::vocab::expr::mk_app(io_const.clone(), ty);
             // `(do $t)`
-            let info = lean_calls::init::prelude::from_ref(&r, false);
+            let info = slean_init::core_data::init::prelude::source_info_from_ref(&r, false);
             use lean_types::init::prelude::SyntaxApi;
             let do_stx = Syntax::node(
                 info.clone(),

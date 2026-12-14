@@ -238,10 +238,12 @@ pub mod entries2 {
             SyntaxView::Node { args, .. } if args.len() == 1 => {
                 ident_string(args.iter().next().cloned().unwrap())
             }
-            SyntaxView::Ident { val, .. } => lean_calls::init::data::to_string::name::to_string(
-                lean_calls::init::prelude::erase_macro_scopes(val),
-                true,
-            ),
+            SyntaxView::Ident { val, .. } => {
+                slean_init::core_data::init::data::to_string::name::name_to_string(
+                    slean_init::core_data::init::prelude::name_erase_macro_scopes(val),
+                    true,
+                )
+            }
             _ => LString::new(&format!("NON-IDENT {}", stx_string(&stx))),
         }
     }

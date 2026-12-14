@@ -42,12 +42,12 @@ pub fn mk_parser_error_message(ictx: InputContext, s: &ParserState, e: ParserErr
 pub fn mk_exception_message(ictx: InputContext, e: Exception) -> Message {
     let r = slean_env::exception::get_ref(&e);
     let fmap = ictx.file_map();
-    let start = match lean_calls::init::prelude::syntax_get_pos_q(&r, false).get() {
+    let start = match slean_init::core_data::init::prelude::syntax_get_pos_q(&r, false).get() {
         Some(p) => p.clone(),
         None => PosRaw::mk(lean_obj::Nat::from_u64(0)),
     };
     let pos = slean_data::data::position::to_position(fmap.clone(), &start);
-    let end_pos = lean_calls::init::prelude::syntax_get_tail_pos_q(&r, false)
+    let end_pos = slean_init::core_data::init::prelude::syntax_get_tail_pos_q(&r, false)
         .get()
         .map(|p| slean_data::data::position::to_position(fmap.clone(), p));
     Message::mk(

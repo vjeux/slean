@@ -196,7 +196,8 @@ pub fn name_map_to_json(inst: ToJson<Obj>, m: Obj) -> Json {
     let inst = &Closure::from_obj(inst.into_obj());
     let m = TreeMap::<Name, Obj>::from_obj(m);
     let o = m.foldl(TreeMap::<LString, Json>::empty(), |o, k, v| {
-        let key = lean_calls::init::data::to_string::name::to_string(k.clone(), true);
+        let key =
+            slean_init::core_data::init::data::to_string::name::name_to_string(k.clone(), true);
         o.insert(str_cmp, key, to_json(inst, v.clone()))
     });
     Json::obj_(Raw::from_obj(o.into_obj()))
@@ -207,7 +208,7 @@ pub fn bignum_from_json_q(j: Json) -> Ex<Nat> {
         ExceptView::Ok { a0 } => a0.clone(),
         ExceptView::Error { a0 } => return Except::error(a0.clone()),
     };
-    match lean_calls::init::meta::defs::decode_nat_lit_val_q(&s).get() {
+    match slean_init::core_data::init::meta::defs::decode_nat_lit_val_q(&s).get() {
         Some(v) => Except::ok(v.clone()),
         None => err(format!(
             "expected a string-encoded number, got '{}'",
@@ -675,7 +676,8 @@ closed_inst!(
 );
 /// `instToJsonName`'s `fun n => toString n`.
 pub fn to_json_name_lam_0(n: Obj) -> Obj {
-    let s = lean_calls::init::data::to_string::name::to_string(Name::from_obj(n), true);
+    let s =
+        slean_init::core_data::init::data::to_string::name::name_to_string(Name::from_obj(n), true);
     Json::str(s).into_obj()
 }
 closed_inst!(

@@ -47,7 +47,9 @@ pub fn open_decl_inst_to_string_lam_0(_beq: Obj, _to_string: Obj, decl: Obj) -> 
     use lean_types::ListApi as _;
     use lean_types::init::prelude::Name;
     use lean_types::lean::data::open_decl::{OpenDecl, OpenDeclView};
-    let s = |n: &Name| lean_calls::init::data::to_string::name::to_string(n.clone(), true);
+    let s = |n: &Name| {
+        slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
+    };
     let decl = <OpenDecl as Value>::from_obj(decl);
     let out = match decl.view() {
         OpenDeclView::Explicit { id, decl_name } => {

@@ -23,15 +23,15 @@ static K_LOCAL: LeanLazy<Name> =
 )]
 pub fn check_binder_predicate(m: &mut CommandM<'_>, stx: &Syntax) -> Result<(), Exception> {
     use crate::quot::arg;
-    let kind = lean_calls::init::prelude::get_kind(arg(&arg(&arg(stx, 2), 0), 0));
-    if !lean_calls::init::meta::defs::is_none(&arg(stx, 0))
+    let kind = slean_init::core_data::init::prelude::syntax_get_kind(arg(&arg(&arg(stx, 2), 0), 0));
+    if !slean_init::core_data::init::meta::defs::syntax_is_none(&arg(stx, 0))
         || lean_calls::init::prelude::name_beq(&kind, K_LOCAL.get())
     {
         return Ok(());
     }
     let msg = LString::new("binder predicate");
     let name = arg(stx, 4);
-    if lean_calls::init::meta::defs::is_none(&name) {
+    if slean_init::core_data::init::meta::defs::syntax_is_none(&name) {
         lean_calls::lean::linter::missing_docs::lint(m, arg(stx, 3), msg)?;
     } else {
         lean_calls::lean::linter::missing_docs::lint_named(m, arg(&arg(&name, 0), 3), msg)?;
@@ -126,7 +126,7 @@ pub fn elab_binder_pred(m: &mut CommandM<'_>, stx: Syntax) -> Result<(), Excepti
         pat_args.push(p);
     }
     // `syntax%$tk` / `macro_rules%$tk`: the keyword atoms carry `tk`'s canonical position.
-    let tk_info = lean_calls::init::prelude::from_ref(&tk, true);
+    let tk_info = slean_init::core_data::init::prelude::source_info_from_ref(&tk, true);
     let q = crate::macro_arg_util::command_quot(m);
     let opt = |q: &crate::quot::Quot, x: Option<Syntax>| q.null(x.into_iter().collect());
     let attrs_part = match attrs {

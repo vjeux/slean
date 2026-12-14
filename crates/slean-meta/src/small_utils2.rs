@@ -107,7 +107,7 @@ fn throw_error_at<X>(m: &mut MetaM<'_>, stx: &Syntax, msg: MessageData) -> R<X> 
     );
     let msg = MessageData::with_context(ctx, msg);
     Err(Exception::error(
-        lean_calls::init::prelude::replace_ref(stx, m.inner().ctx().r#ref()),
+        slean_init::core_data::init::prelude::replace_ref(stx, m.inner().ctx().r#ref()),
         msg,
     ))
 }

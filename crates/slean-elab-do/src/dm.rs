@@ -123,7 +123,7 @@ pub fn with_core_ctx<T>(
 
 /// `withRef ref k`: the reference replaced (`replaceRef ref (← getRef)`).
 pub fn with_ref<T>(m: &mut DoElabM<'_>, r: &Syntax, k: impl FnOnce(&mut DoElabM<'_>) -> T) -> T {
-    let r = lean_calls::init::prelude::replace_ref(r, core_ctx(m).r#ref());
+    let r = slean_init::core_data::init::prelude::replace_ref(r, core_ctx(m).r#ref());
     let ctx = slean_core::rt::core_m::copy_of(core_ctx(m)).with_ref(r);
     with_core_ctx(m, &ctx, k)
 }
@@ -527,7 +527,7 @@ pub fn term_closure(
 
 /// `withRef ref k` in `TermElabM`.
 pub fn term_with_ref<T>(m: &mut TermM<'_>, r: &Syntax, k: impl FnOnce(&mut TermM<'_>) -> T) -> T {
-    let r = lean_calls::init::prelude::replace_ref(r, m.inner().inner().ctx().r#ref());
+    let r = slean_init::core_data::init::prelude::replace_ref(r, m.inner().inner().ctx().r#ref());
     let ctx = slean_core::rt::core_m::copy_of(m.inner().inner().ctx()).with_ref(r);
     let mut t = m.map_inner(|meta| meta.map_inner(|core| core.rebind(&ctx)));
     k(&mut t)
@@ -537,7 +537,7 @@ pub fn term_with_ref<T>(m: &mut TermM<'_>, r: &Syntax, k: impl FnOnce(&mut TermM
 /// (`Core.Context.quotContext`, `<module>.<uniq>._hygCtx` within a command).
 pub fn add_macro_scope(m: &DoElabM<'_>, n: Name) -> Name {
     let cold = core_ctx(m).to_cold();
-    lean_calls::init::prelude::lean_add_macro_scope(
+    slean_init::core_data::init::prelude::add_macro_scope(
         cold.quot_context().clone(),
         n,
         cold.curr_macro_scope().clone(),

@@ -40,14 +40,14 @@ pub fn find_line_end(s: LString, p: &PosRaw) -> PosRaw {
 
 /// `stx.getPos?` (not only canonical positions).
 fn pos(stx: &Syntax) -> Option<PosRaw> {
-    lean_calls::init::prelude::syntax_get_pos_q(stx, false)
+    slean_init::core_data::init::prelude::syntax_get_pos_q(stx, false)
         .get()
         .cloned()
 }
 
 /// `stx.getTailPos?` (not only canonical positions).
 fn tail_pos(stx: &Syntax) -> Option<PosRaw> {
-    lean_calls::init::prelude::syntax_get_tail_pos_q(stx, false)
+    slean_init::core_data::init::prelude::syntax_get_tail_pos_q(stx, false)
         .get()
         .cloned()
 }
@@ -56,11 +56,11 @@ fn tail_pos(stx: &Syntax) -> Option<PosRaw> {
 /// structure instance notation (`none` for synthetic or malformed syntax).
 pub fn mk_fields_hint_view_q(stx: &Syntax) -> Option<FieldsHintView> {
     // `stx.getHeadInfo matches .original ..`
-    let info = lean_calls::init::prelude::get_head_info(stx);
+    let info = slean_init::core_data::init::prelude::syntax_get_head_info(stx);
     if info.as_obj().ctor().map(|c| c.tag()) != Some(0) {
         return None;
     }
-    if lean_calls::init::prelude::get_kind(stx.clone())
+    if slean_init::core_data::init::prelude::syntax_get_kind(stx.clone())
         != name(&["Lean", "Parser", "Term", "structInst"])
     {
         return None;
@@ -72,7 +72,8 @@ pub fn mk_fields_hint_view_q(stx: &Syntax) -> Option<FieldsHintView> {
     } else {
         (with_src, true)
     };
-    let fields = lean_calls::init::meta::defs::get_sep_args(&arg(&arg(stx, 2), 0));
+    let fields =
+        slean_init::core_data::init::meta::defs::syntax_get_sep_args(&arg(&arg(stx, 2), 0));
     let fields: Vec<Syntax> = fields.iter().cloned().collect();
     let leader_pos = pos(&leader)?;
     let leader_tail_pos = tail_pos(&leader)?;
@@ -129,7 +130,7 @@ pub fn is_single_line_style(
     let n = crate::quot::num_args(&raw);
     // A trailing separator is possible (natural subtraction throughout).
     let sep = n.saturating_sub(2).saturating_sub((n + 1) % 2);
-    if lean_calls::init::prelude::get_kind(arg(&raw, sep)) != name(&[","]) {
+    if slean_init::core_data::init::prelude::syntax_get_kind(arg(&raw, sep)) != name(&[","]) {
         return Ok(false);
     }
     let Some(penultimate) = pos(&arg(&raw, sep.saturating_sub(1))) else {
@@ -489,7 +490,8 @@ fn map_fields(
             }
             None => LString::new("_"),
         };
-        let n = lean_calls::init::data::to_string::name::to_string(field_name, true);
+        let n =
+            slean_init::core_data::init::data::to_string::name::name_to_string(field_name, true);
         out.push(LString::new(&format!(
             "{} := {}",
             n.as_str(),

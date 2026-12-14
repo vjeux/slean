@@ -152,13 +152,14 @@ pub fn elab_set_option<M: SetOptionM>(
     let first3: Vec<Syntax> = args(&r).into_iter().take(3).collect();
     add_completion_info(
         m,
-        CompletionInfo::option(lean_calls::init::syntax::set_args(
+        CompletionInfo::option(slean_init::core_data::init::syntax::syntax_set_args(
             r.clone(),
             LArray::from_vec(first3),
         )),
     );
-    let option_name =
-        lean_calls::init::prelude::erase_macro_scopes(&lean_calls::init::prelude::get_id(id));
+    let option_name = slean_init::core_data::init::prelude::name_erase_macro_scopes(
+        &slean_init::core_data::init::prelude::syntax_get_id(id),
+    );
     // `IO.toEIO (fun ex => Exception.error ref ex.toString) (getOptionDecl optionName)`
     let decl = slean_data::data::options::get_option_decl(option_name.clone()).map_err(|ex| {
         Exception::error(
@@ -176,10 +177,10 @@ pub fn elab_set_option<M: SetOptionM>(
             decl.decl_name().clone(),
         )),
     );
-    if let Some(s) = lean_calls::init::meta::defs::is_str_lit_q(val).get() {
+    if let Some(s) = slean_init::core_data::init::meta::defs::syntax_is_str_lit_q(val).get() {
         return elab_set_option_set_option(m, &option_name, &decl, DataValue::of_string(s.clone()));
     }
-    if let Some(n) = lean_calls::init::meta::defs::is_nat_lit_q(val).get() {
+    if let Some(n) = slean_init::core_data::init::meta::defs::syntax_is_nat_lit_q(val).get() {
         return elab_set_option_set_option(m, &option_name, &decl, DataValue::of_nat(n.clone()));
     }
     if let SyntaxView::Atom { val: a, .. } = val.view() {

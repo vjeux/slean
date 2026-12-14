@@ -620,7 +620,7 @@ pub fn erase_quote_macro_scopes_from_syntax(stx: &Syntax) -> Syntax {
                 Syntax::ident(
                     info.clone(),
                     raw_val.clone(),
-                    lean_calls::init::prelude::erase_macro_scopes(val),
+                    slean_init::core_data::init::prelude::name_erase_macro_scopes(val),
                     preresolved.clone(),
                 )
             }
@@ -748,7 +748,7 @@ impl Quot {
     fn new(m: &MetaM<'_>) -> Quot {
         use lean_types::lean::core_m::ContextApi as CoreContextApi;
         let core_ctx = m.inner().ctx().clone();
-        let info = lean_calls::init::prelude::from_ref(core_ctx.r#ref(), false);
+        let info = slean_init::core_data::init::prelude::source_info_from_ref(core_ctx.r#ref(), false);
         Quot { info, core_ctx }
     }
     fn atom(&self, v: &str) -> Syntax {
@@ -766,8 +766,8 @@ impl Quot {
             .collect();
         Syntax::ident(
             self.info.clone(),
-            lean_calls::init::prelude::to_raw_substring_prime(lean_obj::LString::new(raw)),
-            lean_calls::init::prelude::lean_add_macro_scope(
+            slean_init::core_data::init::prelude::string_to_raw_substring_prime(lean_obj::LString::new(raw)),
+            slean_init::core_data::init::prelude::add_macro_scope(
                 self.core_ctx.to_cold().quot_context().clone(),
                 n.clone(),
                 self.core_ctx.to_cold().curr_macro_scope().clone(),
@@ -786,7 +786,7 @@ pub fn post_cond_with_multiple_conditions(
     default: &lean_types::lean::elab::tactic::r#do::vc_gen::suggest_invariant::ExceptCondsDefault,
 ) -> MetaResult<Syntax> {
     use lean_types::lean::elab::tactic::r#do::vc_gen::suggest_invariant::ExceptCondsDefaultView;
-    let elems = lean_calls::init::meta::defs::sep_array_of_elems(
+    let elems = slean_init::core_data::init::meta::defs::sep_array_of_elems(
         lean_obj::LString::new(","),
         &LArray::from_vec(handlers.to_vec()),
     );

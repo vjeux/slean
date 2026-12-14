@@ -25,11 +25,11 @@ static TERM_SYNTHETIC_HOLE: LeanLazy<Name> =
 static H: LeanLazy<Name> = LeanLazy::new(|| name_of(&["h"]));
 
 fn arg(stx: &Syntax, i: u64) -> Syntax {
-    lean_calls::init::prelude::get_arg(stx, &Nat::from_u64(i))
+    slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::from_u64(i))
 }
 
 fn is_of_kind(stx: &Syntax, k: &Name) -> bool {
-    lean_calls::init::prelude::is_of_kind(stx.clone(), k)
+    slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), k)
 }
 
 /// `mkUserNameFor e`: a fresh user name for a discriminant, after the variable's own name.
@@ -59,7 +59,7 @@ pub fn is_atomic_discr(m: &mut TermM<'_>, discr: Syntax) -> Result<bool> {
     {
         return Ok(true);
     }
-    if lean_calls::init::prelude::is_missing(&discr) {
+    if slean_init::core_data::init::prelude::syntax_is_missing(&discr) {
         return Err(crate::exception::abort_term_exception());
     }
     Ok(false)
@@ -160,7 +160,7 @@ fn num_args(stx: &Syntax) -> usize {
 }
 
 fn get_args(stx: &Syntax) -> LArray<Syntax> {
-    lean_calls::init::prelude::get_args(stx)
+    slean_init::core_data::init::prelude::syntax_get_args(stx)
 }
 
 fn is_none_stx(stx: &Syntax) -> bool {
@@ -610,7 +610,7 @@ pub fn with_pattern_vars_loop(
         lean_types::lean::metavar_context::MetavarKind::Natural,
         Name::anonymous(),
     )?;
-    let n = lean_calls::init::prelude::get_id(&p);
+    let n = slean_init::core_data::init::prelude::syntax_get_id(&p);
     let kind = slean_core::rt::compat::local_decl_kind_of_binder_name(&n);
     with_local_decl_t(
         m,
@@ -1739,7 +1739,7 @@ pub fn with_eqs_go(
             discr.expr().clone(),
             p_expr,
         )?;
-        let n = lean_calls::init::prelude::get_id(&h);
+        let n = slean_init::core_data::init::prelude::syntax_get_id(&h);
         with_local_decl_t(
             m,
             n,
@@ -1902,10 +1902,12 @@ pub fn generalize(
                     m.inner_mut().inner_mut(),
                     y_user_name,
                 )?;
-            } else if pattern_vars
-                .iter()
-                .any(|x| name_beq(&lean_calls::init::prelude::get_id(x), &y_user_name))
-            {
+            } else if pattern_vars.iter().any(|x| {
+                name_beq(
+                    &slean_init::core_data::init::prelude::syntax_get_id(x),
+                    &y_user_name,
+                )
+            }) {
                 y_user_name = slean_env::core_m_ops::mk_fresh_user_name(
                     m.inner_mut().inner_mut(),
                     y_user_name,
@@ -2503,9 +2505,9 @@ pub fn is_pattern_var(m: &mut TermM<'_>, stx: Syntax) -> Result<bool> {
 pub fn is_atomic_ident(stx: &Syntax) -> bool {
     use lean_types::init::prelude::SyntaxView;
     match stx.view() {
-        SyntaxView::Ident { val, .. } => {
-            slean_data::data::name::is_atomic(&lean_calls::init::prelude::erase_macro_scopes(val))
-        }
+        SyntaxView::Ident { val, .. } => slean_data::data::name::is_atomic(
+            &slean_init::core_data::init::prelude::name_erase_macro_scopes(val),
+        ),
         _ => false,
     }
 }
@@ -3216,7 +3218,10 @@ pub fn report_matcher_result_errors(
             );
         }
         let r = m.inner().inner().ref_();
-        match lean_calls::init::meta::defs::get_head_q(r).get().cloned() {
+        match slean_init::core_data::init::meta::defs::syntax_get_head_q(r)
+            .get()
+            .cloned()
+        {
             None => {
                 slean_core::rt::log::log_error(m, msg)?;
             }
@@ -3518,9 +3523,12 @@ fn save_pattern_info_go(m: &mut TermM<'_>, p: Expr, inaccessible: bool) -> Resul
 /// `` `(_) `` at the current reference: `Lean.Parser.Term.hole` with the atom `_`.
 fn quote_hole(m: &TermM<'_>) -> Syntax {
     use slean_core::rt::CoreOps;
-    let info = lean_calls::init::prelude::from_ref(&m.inner().inner().ref_(), false);
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(
+        &m.inner().inner().ref_(),
+        false,
+    );
     let atom = Syntax::atom(info.clone(), LString::new("_"));
-    lean_calls::init::prelude::node1(info, TERM_HOLE.get().clone(), atom)
+    slean_init::core_data::init::prelude::syntax_node1(info, TERM_HOLE.get().clone(), atom)
 }
 
 /// `checkNumPatterns numDiscrs patternStxs`: too few patterns are logged and padded with holes,
@@ -3619,7 +3627,10 @@ pub fn expand_simple_match(
     use lean_types::init::prelude::SyntaxApi;
     use slean_core::rt::CoreOps;
     // `(let $lhsVar := $discr; $rhs)
-    let info = lean_calls::init::prelude::from_ref(&m.inner().inner().ref_(), false);
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(
+        &m.inner().inner().ref_(),
+        false,
+    );
     let empty = <Syntax as SyntaxApi>::node(info.clone(), NULL_KIND.get().clone(), LArray::new());
     let let_config = node1(info.clone(), TERM_LET_CONFIG.get().clone(), empty.clone());
     let let_id = node1(info.clone(), TERM_LET_ID.get().clone(), lhs_var);
@@ -3681,17 +3692,17 @@ fn quote_synthetic_hole_x(
     use lean_types::lean::core_m::{ColdApi, ContextApi as CoreContextApi};
     use slean_core::rt::CoreOps;
     let core = m.inner().inner();
-    let info = lean_calls::init::prelude::from_ref(&core.ref_(), false);
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(&core.ref_(), false);
     let q = Syntax::atom(info.clone(), LString::new("?"));
     let ctx = CoreContextApi::to_cold(core.ctx());
-    let val = lean_calls::init::prelude::lean_add_macro_scope(
+    let val = slean_init::core_data::init::prelude::add_macro_scope(
         ctx.quot_context().clone(),
         X_NAME.get().clone(),
         ctx.curr_macro_scope().clone(),
     );
     let id = <Syntax as SyntaxApi>::ident(
         info.clone(),
-        lean_calls::init::prelude::to_raw_substring_prime(LString::new("x")),
+        slean_init::core_data::init::prelude::string_to_raw_substring_prime(LString::new("x")),
         val,
         LList::from_vec(Vec::new()),
     );
@@ -3731,11 +3742,14 @@ fn expand_non_atomic_discrs_loop(
     use lean_calls::init::prelude::node2;
     let Some((discr, rest)) = discrs.split_first() else {
         let sep = Syntax::atom(
-            lean_calls::init::prelude::from_ref(match_stx, false),
+            slean_init::core_data::init::prelude::source_info_from_ref(match_stx, false),
             LString::new(", "),
         );
-        let discrs = lean_calls::init::meta::defs::mk_sep(&LArray::from_vec(discrs_new), sep);
-        return Ok(lean_calls::init::syntax::set_arg(
+        let discrs = slean_init::core_data::init::meta::defs::syntax_mk_sep(
+            &LArray::from_vec(discrs_new),
+            sep,
+        );
+        return Ok(slean_init::core_data::init::syntax::syntax_set_arg(
             match_stx.clone(),
             &Nat::from_u64(3),
             discrs,
@@ -3754,10 +3768,14 @@ fn expand_non_atomic_discrs_loop(
             q.clone(),
             id.clone(),
         );
-        let discr_new = lean_calls::init::syntax::set_arg(discr.clone(), &Nat::from_u64(1), hole);
+        let discr_new = slean_init::core_data::init::syntax::syntax_set_arg(
+            discr.clone(),
+            &Nat::from_u64(1),
+            hole,
+        );
         discrs_new.push(discr_new);
         let r = expand_non_atomic_discrs_loop(m, match_stx, rest, discrs_new)?;
-        Ok(lean_calls::init::prelude::node7(
+        Ok(slean_init::core_data::init::prelude::syntax_node7(
             info.clone(),
             TERM_LET_MVAR.get().clone(),
             Syntax::atom(info.clone(), LString::new("let_mvar%")),
@@ -3864,11 +3882,14 @@ fn elab_no_match_loop(
     use lean_calls::init::prelude::node2;
     let Some((discr, rest)) = discrs.split_first() else {
         let sep = Syntax::atom(
-            lean_calls::init::prelude::from_ref(stx, false),
+            slean_init::core_data::init::prelude::source_info_from_ref(stx, false),
             LString::new(", "),
         );
-        let discrs = lean_calls::init::meta::defs::mk_sep(&LArray::from_vec(discrs_new), sep);
-        return Ok(lean_calls::init::syntax::set_arg(
+        let discrs = slean_init::core_data::init::meta::defs::syntax_mk_sep(
+            &LArray::from_vec(discrs_new),
+            sep,
+        );
+        return Ok(slean_init::core_data::init::syntax::syntax_set_arg(
             stx.clone(),
             &Nat::from_u64(1),
             discrs,
@@ -3888,7 +3909,7 @@ fn elab_no_match_loop(
         );
         discrs_new.push(discr_new);
         let r = elab_no_match_loop(m, stx, rest, discrs_new)?;
-        Ok(lean_calls::init::prelude::node7(
+        Ok(slean_init::core_data::init::prelude::syntax_node7(
             info.clone(),
             TERM_LET_MVAR.get().clone(),
             Syntax::atom(info.clone(), LString::new("let_mvar%")),
@@ -3933,16 +3954,19 @@ pub fn elab_no_fun(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr
         let b = with_fresh_macro_scope_t(m, |m| {
             // `(a)
             let core = m.inner().inner();
-            let info = lean_calls::init::prelude::from_ref(&core.ref_(), false);
+            let info =
+                slean_init::core_data::init::prelude::source_info_from_ref(&core.ref_(), false);
             let cold = CoreContextApi::to_cold(core.ctx());
-            let val = lean_calls::init::prelude::lean_add_macro_scope(
+            let val = slean_init::core_data::init::prelude::add_macro_scope(
                 cold.quot_context().clone(),
                 A_NAME.get().clone(),
                 cold.curr_macro_scope().clone(),
             );
             Ok(<Syntax as SyntaxApi>::ident(
                 info,
-                lean_calls::init::prelude::to_raw_substring_prime(LString::new("a")),
+                slean_init::core_data::init::prelude::string_to_raw_substring_prime(LString::new(
+                    "a",
+                )),
                 val,
                 LList::from_vec(Vec::new()),
             ))
@@ -3950,8 +3974,11 @@ pub fn elab_no_fun(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr
         binders.push(b);
     }
     // `(fun%$tk $binders* => nomatch%$tk $binders,*)
-    let info = lean_calls::init::prelude::from_ref(&m.inner().inner().ref_(), false);
-    let tk_info = lean_calls::init::prelude::from_ref(&stx, true);
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(
+        &m.inner().inner().ref_(),
+        false,
+    );
+    let tk_info = slean_init::core_data::init::prelude::source_info_from_ref(&stx, true);
     let fun_atom = Syntax::atom(tk_info.clone(), LString::new("fun"));
     let binders_node = null_node(info.clone(), binders.clone());
     let empty = null_node(info.clone(), Vec::new());
@@ -3961,7 +3988,8 @@ pub fn elab_no_fun(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr
         lean_types::init::prelude::SourceInfo::none(),
         LString::new(","),
     );
-    let discrs = lean_calls::init::meta::defs::mk_sep_array(&LArray::from_vec(binders), sep);
+    let discrs =
+        slean_init::core_data::init::meta::defs::mk_sep_array(&LArray::from_vec(binders), sep);
     let discrs_node = null_node(info.clone(), discrs.iter().cloned().collect());
     let nomatch = node2(
         info.clone(),
@@ -4104,7 +4132,7 @@ pub fn elab_match_alt_views_loop(
     })?;
     let mk_hole = |r: &Syntax| -> Syntax {
         let atom = Syntax::atom(
-            lean_calls::init::prelude::from_ref(r, false),
+            slean_init::core_data::init::prelude::source_info_from_ref(r, false),
             LString::new("_"),
         );
         <Syntax as SyntaxApi>::node(
@@ -4119,15 +4147,18 @@ pub fn elab_match_alt_views_loop(
             let local_decl =
                 slean_meta::meta_basic::exports::fvar_id_get_decl(m.inner_mut(), fvar_id.clone())?;
             let user_name = slean_data::vocab::local_context::user_name(&local_decl);
-            if lean_calls::init::prelude::has_macro_scopes(&user_name) {
+            if slean_init::core_data::init::prelude::name_has_macro_scopes(&user_name) {
                 wildcards.push(mk_hole(&r));
             } else {
                 let id = lean_calls::init::meta::defs::mk_ident_from(&r, user_name, false)
                     .raw()
                     .clone();
                 // `(?$id)
-                let info = lean_calls::init::prelude::from_ref(&m.inner().inner().ref_(), false);
-                wildcards.push(lean_calls::init::prelude::node2(
+                let info = slean_init::core_data::init::prelude::source_info_from_ref(
+                    &m.inner().inner().ref_(),
+                    false,
+                );
+                wildcards.push(slean_init::core_data::init::prelude::syntax_node2(
                     info.clone(),
                     TERM_SYNTHETIC_HOLE_KIND.get().clone(),
                     Syntax::atom(info, LString::new("?")),

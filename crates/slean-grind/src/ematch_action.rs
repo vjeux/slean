@@ -230,7 +230,7 @@ fn global_param(m: &mut GrindM<'_>, decl_name: &Name, thm: &EMatchTheorem) -> Re
 
 fn ref_info(m: &mut CoreM<'_>) -> SourceInfo {
     let r = slean_core::rt::core_m::CoreOps::ref_(m);
-    lean_calls::init::prelude::from_ref(&r, false)
+    slean_init::core_data::init::prelude::source_info_from_ref(&r, false)
 }
 
 fn node(info: &SourceInfo, kind: &Name, args: Vec<Syntax>) -> Syntax {

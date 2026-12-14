@@ -25,15 +25,15 @@ pub fn get_linter_suspicious_unexpander_patterns(o: &LinterOptions) -> bool {
 }
 
 fn arg(s: &Syntax, i: usize) -> Syntax {
-    lean_calls::init::prelude::get_arg(s, &Nat::small(i))
+    slean_init::core_data::init::prelude::syntax_get_arg(s, &Nat::small(i))
 }
 
 fn kind_is(s: &Syntax, k: &[&str]) -> bool {
-    lean_calls::init::prelude::is_of_kind(s.clone(), &name(k))
+    slean_init::core_data::init::prelude::syntax_is_of_kind(s.clone(), &name(k))
 }
 
 fn matches_null(s: &Syntax, n: usize) -> bool {
-    lean_calls::init::prelude::matches_null(s.clone(), &Nat::small(n))
+    slean_init::core_data::init::prelude::syntax_matches_null(s.clone(), &Nat::small(n))
 }
 
 /// The command's `@[$[$attrs:attr],*]` attributes and `| $pat => _` patterns when it has the
@@ -63,7 +63,7 @@ fn match_unexpander_def(cmd: &Syntax) -> Option<(Vec<Syntax>, Vec<Syntax>)> {
     }
     // `$[$attrs:attr],*`: every attribute instance has no `scoped`/`local` kind.
     let mut attrs = Vec::new();
-    for inst in lean_calls::init::prelude::get_args(&arg(&attrs_node, 1))
+    for inst in slean_init::core_data::init::prelude::syntax_get_args(&arg(&attrs_node, 1))
         .iter()
         .step_by(2)
     {
@@ -108,7 +108,7 @@ fn match_unexpander_def(cmd: &Syntax) -> Option<(Vec<Syntax>, Vec<Syntax>)> {
         return None;
     }
     let mut pats = Vec::new();
-    for alt in lean_calls::init::prelude::get_args(&arg(&alts, 0)).iter() {
+    for alt in slean_init::core_data::init::prelude::syntax_get_args(&arg(&alts, 0)).iter() {
         if !kind_is(alt, &["Lean", "Parser", "Term", "matchAlt"]) {
             return None;
         }
@@ -147,7 +147,10 @@ pub fn run(m: &mut CommandM<'_>, cmd: &Syntax) -> R<()> {
     // `attrs.any (· matches `(attr| app_unexpander $_))`.
     let is_unexpander = attrs.iter().any(|a| {
         kind_is(a, &["Lean", "Parser", "Attr", "simple"])
-            && lean_calls::init::prelude::matches_ident(&arg(a, 0), &name(&["app_unexpander"]))
+            && slean_init::core_data::init::prelude::syntax_matches_ident(
+                &arg(a, 0),
+                &name(&["app_unexpander"]),
+            )
             && matches_null(&arg(a, 1), 1)
     });
     if !is_unexpander {

@@ -243,7 +243,7 @@ fn contains_num(n: &Name) -> bool {
 
 /// `TopDownAnalyze.nameNotRoundtrippable n`.
 pub fn name_not_roundtrippable(n: &Name) -> bool {
-    lean_calls::init::prelude::has_macro_scopes(n)
+    slean_init::core_data::init::prelude::name_has_macro_scopes(n)
         || slean_core::private_name::is_private_name(n)
         || contains_num(n)
 }
@@ -702,7 +702,7 @@ fn annotate_bool_at(m: &mut MetaM<'_>, st: &mut AState, n: Name, pos: &Nat) -> R
     let text = format!(
         "{} {}",
         pos_to_string(pos),
-        lean_calls::init::data::to_string::name::to_string(n, true).as_str()
+        slean_init::core_data::init::data::to_string::name::name_to_string(n, true).as_str()
     );
     slean_core::rt::trace::trace(m, &cls, move || slean_core::rt::message::of_str(&text))?;
     let a = std::mem::replace(&mut st.annotations, Annotations::empty());

@@ -576,7 +576,7 @@ pub fn propagate_bv_of_nat(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
         let Some(n) = get_nat_value_q(g, r)? else {
             return Ok(None);
         };
-        let v = lean_calls::init::prelude::bit_vec_of_nat(&w, &n);
+        let v = slean_init::core_data::init::prelude::bit_vec_of_nat(&w, &n);
         Ok(Some(mk_bv_lit(g, &w, &v)?))
     })
 }

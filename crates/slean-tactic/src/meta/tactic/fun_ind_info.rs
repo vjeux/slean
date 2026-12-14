@@ -12,7 +12,7 @@ use lean_types::prelude::*;
 use slean_meta::imports::MetaResult;
 
 fn suffixed(decl_name: &Name, s: &str) -> Name {
-    lean_calls::init::prelude::name_append(decl_name.clone(), names::simple(s))
+    slean_init::core_data::init::prelude::name_append(decl_name.clone(), names::simple(s))
 }
 
 /// `getFunInductName declName unfolding`.

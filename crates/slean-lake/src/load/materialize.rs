@@ -505,7 +505,7 @@ fn pkg_not_indexed(dep: &Obj) -> String {
 
 /// `repr` of a string (`String.quote`).
 fn quote(s: &str) -> String {
-    lean_calls::init::data::repr::string_quote(lstr(s))
+    slean_init::core_data::init::data::repr::string_quote(lstr(s))
         .as_str()
         .to_string()
 }

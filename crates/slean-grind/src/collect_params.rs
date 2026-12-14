@@ -90,7 +90,7 @@ fn sep_elems(v: Vec<Syntax>) -> Vec<Syntax> {
 
 fn ref_info(m: &mut CoreM<'_>) -> SourceInfo {
     let r = slean_core::rt::core_m::CoreOps::ref_(m);
-    lean_calls::init::prelude::from_ref(&r, false)
+    slean_init::core_data::init::prelude::source_info_from_ref(&r, false)
 }
 
 fn node(info: &SourceInfo, k: &Name, args: Vec<Syntax>) -> Syntax {
@@ -114,7 +114,7 @@ fn push_param(s: &mut State, p: Syntax) {
     if !s
         .params
         .iter()
-        .any(|q| lean_calls::init::meta::defs::struct_eq(q, &p))
+        .any(|q| slean_init::core_data::init::meta::defs::syntax_struct_eq(q, &p))
     {
         s.params.push(p);
     }
@@ -125,7 +125,7 @@ fn push_anchor(s: &mut State, a: Syntax) {
     if !s
         .anchors
         .iter()
-        .any(|q| lean_calls::init::meta::defs::struct_eq(q, &a))
+        .any(|q| slean_init::core_data::init::meta::defs::syntax_struct_eq(q, &a))
     {
         s.anchors.push(a);
     }

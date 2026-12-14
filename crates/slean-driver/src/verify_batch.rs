@@ -933,9 +933,10 @@ fn file_axioms(env: &lean_types::lean::environment::LeanEnvironment) -> (Vec<Str
             env.clone().into_obj(),
         );
         for a in lean_obj::LArray::<Name>::from_obj(r).iter() {
-            let s = lean_calls::init::data::to_string::name::to_string(a.clone(), true)
-                .as_str()
-                .to_string();
+            let s =
+                slean_init::core_data::init::data::to_string::name::name_to_string(a.clone(), true)
+                    .as_str()
+                    .to_string();
             if s == "sorryAx" {
                 sorry_ax = true;
             } else if !STANDARD.contains(&s.as_str()) {

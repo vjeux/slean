@@ -104,7 +104,7 @@ pub fn eval_have_silent(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
         } else {
             get_id(&arg(&id_opt, 0))
         };
-        let id = if lean_calls::init::prelude::has_macro_scopes(&id) {
+        let id = if slean_init::core_data::init::prelude::name_has_macro_scopes(&id) {
             id
         } else {
             slean_grind::mark_accessible::mark_grind_name(id)

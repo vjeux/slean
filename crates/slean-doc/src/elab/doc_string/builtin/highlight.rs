@@ -67,7 +67,7 @@ fn deepest_nodes_at(trees: &PersistentArray<InfoTree>, stx: &Syntax) -> Vec<(Con
         args.pop();
         let i = Info::from_obj(args.pop().expect("the info"));
         let ci = args.pop().expect("the context info");
-        if lean_calls::init::meta::defs::struct_eq(
+        if slean_init::core_data::init::meta::defs::syntax_struct_eq(
             &slean_elab::info_tree::basic::info_stx(&i),
             Syntax::cast_ref(&caps[0]),
         ) {
@@ -267,7 +267,7 @@ fn go(m: &mut DocM<'_>, trees: &PersistentArray<InfoTree>, stx: &Syntax, out: &m
             {
                 // `hygieneInfo` nodes contain no source text: their whitespace only.
                 for a in args.iter() {
-                    let hi = lean_calls::init::prelude::get_head_info(a);
+                    let hi = slean_init::core_data::init::prelude::syntax_get_head_info(a);
                     emit_leading(out, &hi);
                     emit_trailing(out, &hi);
                 }

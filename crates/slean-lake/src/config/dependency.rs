@@ -41,7 +41,7 @@ pub fn input_ver_to_string_q(v: Obj) -> LOption<LString> {
 
 fn unescaped_name(dep: &Obj) -> LString {
     let name = Name::cast_ref(field(dep, 0)).clone();
-    lean_calls::init::data::to_string::name::to_string(name, false)
+    slean_init::core_data::init::data::to_string::name::name_to_string(name, false)
 }
 
 /// `Lake.Dependency.dirName`: the name, unescaped.

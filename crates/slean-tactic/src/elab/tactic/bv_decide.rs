@@ -709,7 +709,7 @@ fn log_warning_meta(m: &mut MetaM<'_>, msg: MessageData) -> Result<Obj, Exceptio
 /// `` `(tactic| bv_normalize $cfgStx $[$typesStx:bvTypes]?) ``, at the current reference.
 fn bv_normalize_stx(ref_: &Syntax, cfg_stx: &Syntax, types: Option<Syntax>) -> Syntax {
     use lean_types::init::prelude::SyntaxApi;
-    let info = lean_calls::init::prelude::from_ref(ref_, false);
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(ref_, false);
     let types: Vec<Syntax> = types.into_iter().collect();
     Syntax::node(
         info.clone(),
@@ -802,7 +802,7 @@ pub fn eval_bv_check_tactic(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<(
         opt_tsyntax(types_stx.clone()),
         &cfg,
     )?;
-    let lrat = lean_calls::init::meta::defs::get_string(&TSyntax::from_obj(path.into_obj()));
+    let lrat = slean_init::core_data::init::meta::defs::tsyntax_get_string(&TSyntax::from_obj(path.into_obj()));
     let ctx = bv_check_mk_context(t.inner_mut(), FilePath::mk(lrat), cfg, types)?;
     let g = crate::elab::tactic::basic::get_main_goal(t)?;
     let params = lean_calls::lean::meta::tactic::grind::main::mk_default_params(
@@ -899,7 +899,7 @@ pub fn get_lrat_file_name(m: &mut TermM<'_>) -> TacticResult<FilePath> {
     };
     // `getRefPos`: the reference's position, `0` without one.
     let r = m.inner().inner().ctx().r#ref().clone();
-    let pos = lean_calls::init::prelude::syntax_get_pos_q(&r, false)
+    let pos = slean_init::core_data::init::prelude::syntax_get_pos_q(&r, false)
         .get()
         .cloned()
         .unwrap_or_else(|| {
@@ -910,7 +910,7 @@ pub fn get_lrat_file_name(m: &mut TermM<'_>) -> TacticResult<FilePath> {
     let s = format!(
         "{}-{}-{}-{}.lrat",
         base.as_str(),
-        lean_calls::init::data::to_string::name::to_string(decl_name, true).as_str(),
+        slean_init::core_data::init::data::to_string::name::name_to_string(decl_name, true).as_str(),
         p.line(),
         p.column()
     );
@@ -1067,10 +1067,10 @@ fn have_stx(m: &MetaM<'_>, lemma_stx: Syntax, proof_stx: Syntax) -> Syntax {
     use lean_types::init::prelude::{Preresolved, PreresolvedApi, SyntaxApi};
     use lean_types::lean::core_m::{ColdApi, ContextApi};
     let ctx = m.inner().ctx();
-    let info = lean_calls::init::prelude::from_ref(ctx.r#ref(), false);
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(ctx.r#ref(), false);
     let cold = ctx.to_cold();
     let null = stx_node(&info, "null", Vec::new());
-    let val = lean_calls::init::prelude::lean_add_macro_scope(
+    let val = slean_init::core_data::init::prelude::add_macro_scope(
         cold.quot_context().clone(),
         Name::anonymous(),
         cold.curr_macro_scope().clone(),
@@ -1087,7 +1087,7 @@ fn have_stx(m: &MetaM<'_>, lemma_stx: Syntax, proof_stx: Syntax) -> Syntax {
     .collect();
     let this = Syntax::ident(
         info.clone(),
-        lean_calls::init::prelude::to_raw_substring_prime(LString::new("")),
+        slean_init::core_data::init::prelude::string_to_raw_substring_prime(LString::new("")),
         val,
         List::from_vec(preresolved),
     );
@@ -1348,8 +1348,8 @@ fn bv_trace_run(
     // (`SepArray.ofElems`).
     let mut seq = haves;
     seq.push(final_tac);
-    let info = lean_calls::init::prelude::from_ref(&ref_, false);
-    let elems = lean_calls::init::meta::defs::mk_sep_array(&LArray::from_vec(seq), {
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(&ref_, false);
+    let elems = slean_init::core_data::init::meta::defs::mk_sep_array(&LArray::from_vec(seq), {
         use lean_types::init::prelude::{SourceInfo, SourceInfoApi, SyntaxApi};
         Syntax::node(
             SourceInfo::none(),

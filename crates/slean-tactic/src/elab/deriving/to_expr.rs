@@ -170,8 +170,10 @@ fn quote_name(n: &Name) -> Syntax {
         Some(ss) => {
             let parts: Vec<String> = ss.iter().map(|s| s.as_str().to_string()).collect();
             let lit = format!("`{}", parts.join("."));
-            let name_lit =
-                lean_calls::init::meta::defs::mk_name_lit(LString::new(&lit), SourceInfo::none());
+            let name_lit = slean_init::core_data::init::meta::defs::syntax_mk_name_lit(
+                LString::new(&lit),
+                SourceInfo::none(),
+            );
             Syntax::node(
                 SourceInfo::none(),
                 K_QUOTED_NAME.get().clone(),
@@ -252,7 +254,9 @@ pub fn update_ind_type(
         if is(&f_part, k_explicit, 2) {
             let f = crate::syntax::arg(&f_part, 1);
             let args_node = crate::syntax::arg(t, 1);
-            if lean_calls::init::prelude::is_ident(&f) && null_args(&args_node).is_some() {
+            if slean_init::core_data::init::prelude::syntax_is_ident(&f)
+                && null_args(&args_node).is_some()
+            {
                 let args: Vec<Syntax> = null_args(&args_node).unwrap_or_default();
                 let q = mkq(m);
                 let univ = q.node(
@@ -823,7 +827,7 @@ pub fn mk_to_expr_instance_handler(
             Ok(LArray::from_vec(mk_to_expr_instance_cmds(t, &names)?))
         })
     })?;
-    let stx = lean_calls::init::prelude::mk_null_node(cmds);
+    let stx = slean_init::core_data::init::prelude::mk_null_node(cmds);
     // `withScope (fun scope => { scope with opts := autoImplicit.set scope.opts true })`
     let scopes = c.with_state(|s| s.scopes().clone());
     let lean_types::containers::ListView::Cons { head: h, tail: t } = scopes.view() else {

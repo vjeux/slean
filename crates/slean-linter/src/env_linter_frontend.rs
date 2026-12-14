@@ -112,7 +112,7 @@ fn cat(parts: Vec<MessageData>) -> MessageData {
 /// `toMessageData n` for a `Nat`: its decimal text.
 fn nat_msg(n: &Nat) -> MessageData {
     slean_data::vocab::message::message_of_format(Format::text(
-        lean_calls::init::data::repr::repr_fast(n.clone()),
+        slean_init::core_data::init::data::repr::nat_repr_fast(n.clone()),
     ))
 }
 
@@ -301,7 +301,7 @@ pub fn sort_results<V: lean_obj::Value>(
     let mut arr = to_vec(results);
     let mut key: std::collections::HashMap<String, u64> = std::collections::HashMap::new();
     let name_key = |n: &Name| {
-        lean_calls::init::data::to_string::name::to_string(n.clone(), false)
+        slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), false)
             .as_str()
             .to_string()
     };
@@ -433,7 +433,9 @@ pub fn grouped_by_filename(
         grouped = grouped.insert(module, entry);
     }
     let mut arr = to_vec(&grouped);
-    let s = |n: &Name| lean_calls::init::data::to_string::name::to_string(n.clone(), true);
+    let s = |n: &Name| {
+        slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
+    };
     qsort(&mut arr, &mut |a: &(
         Name,
         Prod<FilePath, HashMapOf<MessageData>>,
@@ -1026,20 +1028,26 @@ pub mod builtin_env_linter_attr {
         // `(attr| builtin_env_linter $id:ident)`
         let kind_name = name(&["Lean", "Linter", "EnvLinter", "builtin_env_linter"]);
         let opt_name = {
-            if !lean_calls::init::prelude::is_of_kind(stx.clone(), &kind_name) {
+            if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), &kind_name) {
                 return throw_core(
                     c,
                     s("invalid `builtin_env_linter` syntax: expected an option name argument"),
                 );
             }
-            let id = lean_calls::init::prelude::get_arg(&stx, &lean_obj::Nat::small(1));
-            if !lean_calls::init::prelude::is_of_kind(id.clone(), &name(&["ident"])) {
+            let id = slean_init::core_data::init::prelude::syntax_get_arg(
+                &stx,
+                &lean_obj::Nat::small(1),
+            );
+            if !slean_init::core_data::init::prelude::syntax_is_of_kind(
+                id.clone(),
+                &name(&["ident"]),
+            ) {
                 return throw_core(
                     c,
                     s("invalid `builtin_env_linter` syntax: expected an option name argument"),
                 );
             }
-            lean_calls::init::prelude::get_id(&id)
+            slean_init::core_data::init::prelude::syntax_get_id(&id)
         };
         let env = c.with_state(|st| st.env().clone());
         if !slean_env::environment::contains(env.clone(), opt_name.clone(), true) {

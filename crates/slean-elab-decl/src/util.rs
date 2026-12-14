@@ -186,7 +186,7 @@ pub(crate) fn cat(a: MessageData, b: MessageData) -> MessageData {
 
 /// `replaceRef ref oldRef`: `ref` when it has a position, `oldRef` otherwise.
 pub(crate) fn replace_ref(r: &Syntax, old: &Syntax) -> Syntax {
-    lean_calls::init::prelude::replace_ref(r, old)
+    slean_init::core_data::init::prelude::replace_ref(r, old)
 }
 
 /// `throwError msg` in a monad at or above `MetaM` (its `MonadError` instance:

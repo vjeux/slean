@@ -20,7 +20,7 @@ fn s(o: &Obj) -> &str {
 /// `Name.toString (escape := false)`.
 fn name(o: &Obj) -> String {
     let n = Name::cast_ref(o).clone();
-    lean_calls::init::data::to_string::name::to_string(n, false)
+    slean_init::core_data::init::data::to_string::name::name_to_string(n, false)
         .as_str()
         .to_string()
 }

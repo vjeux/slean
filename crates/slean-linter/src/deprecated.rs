@@ -359,7 +359,7 @@ pub fn mk_since_hint(c: &mut slean_core::rt::core_m::CoreM<'_>, stx: Syntax) -> 
         return Ok(slean_data::lean_globals::lean::message::NIL.get().clone());
     }
     use lean_types::lean::syntax::{Range, RangeApi};
-    let Some(insert_pos) = lean_calls::init::prelude::syntax_get_tail_pos_q(&stx, true)
+    let Some(insert_pos) = slean_init::core_data::init::prelude::syntax_get_tail_pos_q(&stx, true)
         .get()
         .cloned()
     else {
@@ -437,7 +437,7 @@ pub fn mk_deprecation_hint_q(
         return Ok(None);
     };
     let written = written.clone();
-    if lean_calls::init::prelude::has_macro_scopes(&written) {
+    if slean_init::core_data::init::prelude::name_has_macro_scopes(&written) {
         return Ok(None);
     }
     if slean_data::vocab::syntax::get_range_q(&r, true)
@@ -462,7 +462,8 @@ pub fn mk_deprecation_hint_q(
     else {
         return Ok(None);
     };
-    let text = lean_calls::init::data::to_string::name::to_string(replacement, true);
+    let text =
+        slean_init::core_data::init::data::to_string::name::name_to_string(replacement, true);
     let sugg = hint_suggestion(
         text,
         None,

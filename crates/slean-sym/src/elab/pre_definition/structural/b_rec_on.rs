@@ -484,7 +484,7 @@ pub(crate) fn with_ref<R>(
 ) -> R {
     use lean_types::lean::core_m::ContextApi;
     let core = m.inner().ctx();
-    let r = lean_calls::init::prelude::replace_ref(stx, core.r#ref());
+    let r = slean_init::core_data::init::prelude::replace_ref(stx, core.r#ref());
     let ctx = core.clone().with_ref(r);
     m.with_inner(|cm| cm.rebind(&ctx), x)
 }

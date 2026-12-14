@@ -69,9 +69,9 @@ pub fn mutual_name(
     }
     let n = slean_meta::args_packer::exports::num_funcs(args_packer);
     if n.to_usize().is_none_or(|n| n > 1) {
-        lean_calls::init::prelude::name_append(first, MUTUAL.get().clone())
+        slean_init::core_data::init::prelude::name_append(first, MUTUAL.get().clone())
     } else {
-        lean_calls::init::prelude::name_append(first, UNARY.get().clone())
+        slean_init::core_data::init::prelude::name_append(first, UNARY.get().clone())
     }
 }
 

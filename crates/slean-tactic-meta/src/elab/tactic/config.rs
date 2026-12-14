@@ -152,11 +152,12 @@ pub fn expand_field_name(
         );
     };
     let prefix = path.iter().fold(Name::anonymous(), |acc, s| {
-        let simple =
-            lean_calls::init::prelude::mk_simple(slean_data::data::name::get_string_bang(s));
-        lean_calls::init::prelude::name_append_core(&acc, simple)
+        let simple = slean_init::core_data::init::prelude::name_mk_simple(
+            slean_data::data::name::get_string_bang(s),
+        );
+        slean_init::core_data::init::prelude::name_append_core(&acc, simple)
     });
-    let field = lean_calls::init::prelude::name_append(prefix, field_name.clone());
+    let field = slean_init::core_data::init::prelude::name_append(prefix, field_name.clone());
     let info = slean_env::structure::get_field_info_q(env, base_struct_name, field_name);
     let info = info
         .get()
@@ -176,7 +177,7 @@ pub fn expand_field(
     use slean_core::rt::core_m::CoreOps as _;
     match field.view() {
         NameView::Str { pre, str } if matches!(pre.view(), NameView::Anonymous) => {
-            let simple = lean_calls::init::prelude::mk_simple(str.clone());
+            let simple = slean_init::core_data::init::prelude::name_mk_simple(str.clone());
             expand_field_name(m, struct_name, simple)
         }
         NameView::Str { pre, str } => {
@@ -210,10 +211,10 @@ pub fn expand_field(
             if !slean_env::structure::is_structure(m.inner().env(), struct_name2.clone()) {
                 return not_structure(m);
             }
-            let simple = lean_calls::init::prelude::mk_simple(str.clone());
+            let simple = slean_init::core_data::init::prelude::name_mk_simple(str.clone());
             let p2 = expand_field_name(m, struct_name2, simple)?;
             Ok(lean_types::Prod::new(
-                lean_calls::init::prelude::name_append(field1, p2.fst().clone()),
+                slean_init::core_data::init::prelude::name_append(field1, p2.fst().clone()),
                 p2.snd().clone(),
             ))
         }
@@ -265,8 +266,8 @@ fn quot(t: &lean_types::monad::TermM<'_>, with_ref: Option<&Syntax>) -> slean_ta
     use lean_types::lean::core_m::ContextApi as _;
     let mut q = slean_tactic::quote::Q::new(core_ctx(t));
     if let Some(r) = with_ref {
-        let r = lean_calls::init::prelude::replace_ref(r, core_ctx(t).r#ref());
-        q.info = lean_calls::init::prelude::from_ref(&r, false);
+        let r = slean_init::core_data::init::prelude::replace_ref(r, core_ctx(t).r#ref());
+        q.info = slean_init::core_data::init::prelude::source_info_from_ref(&r, false);
     }
     q
 }
@@ -352,7 +353,8 @@ fn elab_config_item(
     use lean_types::lean::core_m::ContextApi as _;
     let option_stx = Syntax::from_obj(item.option().clone().into_obj());
     let value = Syntax::from_obj(item.value().clone().into_obj());
-    let option = lean_calls::init::prelude::erase_macro_scopes(&syntax::get_id(&option_stx));
+    let option =
+        slean_init::core_data::init::prelude::name_erase_macro_scopes(&syntax::get_id(&option_stx));
     if &option == N_CONFIG.get() {
         if !st.fields.is_empty() {
             st.flush(t, struct_name);
@@ -424,7 +426,7 @@ fn elab_config_item(
     );
     slean_elab::info_tree::main::add_completion_info(t, info);
     // `withRef item.option <| expandField structName option`.
-    let r = lean_calls::init::prelude::replace_ref(&option_stx, core_ctx(t).r#ref());
+    let r = slean_init::core_data::init::prelude::replace_ref(&option_stx, core_ctx(t).r#ref());
     let p = {
         let ctx = core_ctx(t).clone().with_ref(r);
         let m = t.inner_mut();

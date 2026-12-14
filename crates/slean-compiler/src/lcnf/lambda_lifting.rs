@@ -103,11 +103,11 @@ impl Lift<'_> {
         loop {
             let idx = self.next_idx;
             self.next_idx += 1;
-            let suffix = lean_calls::init::meta::defs::append_index_after(
+            let suffix = slean_init::core_data::init::meta::defs::name_append_index_after(
                 self.suffix.clone(),
                 Nat::from_u64(idx),
             );
-            let name_new = lean_calls::init::prelude::name_append(
+            let name_new = slean_init::core_data::init::prelude::name_append(
                 self.main_decl.to_signature().name().clone(),
                 suffix,
             );

@@ -183,7 +183,7 @@ slean_core::static_name! {
 fn with_ref<R>(m: &mut MetaM<'_>, r: &Syntax, f: impl FnOnce(&mut MetaM<'_>) -> R) -> R {
     use lean_types::lean::core_m::ContextApi as _;
     let core_ctx = m.inner().ctx().clone();
-    let new_ref = lean_calls::init::prelude::replace_ref(r, core_ctx.r#ref());
+    let new_ref = slean_init::core_data::init::prelude::replace_ref(r, core_ctx.r#ref());
     let core_ctx = core_ctx.with_ref(new_ref);
     m.with_inner(|core| core.rebind(&core_ctx), |m| f(m))
 }

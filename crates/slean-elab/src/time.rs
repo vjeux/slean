@@ -25,17 +25,17 @@ static TIME_CMD: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "
 )]
 pub fn elab_time_cmd(m: &mut CommandM<'_>, stx: Syntax) -> Result<(), Exception> {
     // `(#time%$tk $stx:command)`
-    if !lean_calls::init::prelude::is_of_kind(stx.clone(), TIME_CMD.get()) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), TIME_CMD.get()) {
         return Err(crate::exception::unsupported_syntax_exception());
     }
-    let tk = lean_calls::init::prelude::get_arg(&stx, &Nat::from_u64(0));
-    let cmd = lean_calls::init::prelude::get_arg(&stx, &Nat::from_u64(1));
+    let tk = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &Nat::from_u64(0));
+    let cmd = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &Nat::from_u64(1));
     let start = lean_calls::init::system::io::mono_ms_now();
     elab_command(m, cmd)?;
     let now = lean_calls::init::system::io::mono_ms_now();
     // `m!"time: {(← IO.monoMsNow) - start}ms"`
     let ms = lean_obj::Nat::sub(&now, &start);
-    let fmt = Format::text(lean_calls::init::data::repr::repr_fast(ms));
+    let fmt = Format::text(slean_init::core_data::init::data::repr::nat_repr_fast(ms));
     let msg = MessageData::compose(
         MessageData::compose(
             slean_data::vocab::message_format::string_to_message_data_port(LString::new("time: ")),

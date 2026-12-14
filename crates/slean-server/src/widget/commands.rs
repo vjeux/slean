@@ -227,7 +227,8 @@ fn show_widget_spec(m: &mut TermM<'_>, w: &Syntax) -> R<()> {
         return Ok(());
     }
     let h = wi.javascript_hash();
-    let base = lean_calls::init::prelude::name_append(wi.id().clone(), qn(&["_instance"]));
+    let base =
+        slean_init::core_data::init::prelude::name_append(wi.id().clone(), qn(&["_instance"]));
     let name = slean_env::core_m_ops::mk_fresh_user_name(m.inner_mut().inner_mut(), base)?;
     let wi_expr = m.inner_mut().instantiate_mvars(wi_expr);
     if slean_data::vocab::expr::has_mvar(&wi_expr) {

@@ -7,6 +7,8 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+# Init and Std in Rust (spec 002 FR29): their ports called directly.
+slean-init = { path = "../slean-init" }
 slean-hash = { path = "../slean-hash" }
 slean-version = { path = "../slean-version" }
 lean-obj = { path = "../lean-obj" }

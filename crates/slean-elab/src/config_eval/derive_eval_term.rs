@@ -76,7 +76,7 @@ pub fn resolve_atomic_name_for_const_namespace(
     c: &Name,
     id: &Syntax,
 ) -> R<LString> {
-    let n = lean_calls::init::prelude::erase_macro_scopes(&crate::quot::get_id(id));
+    let n = slean_init::core_data::init::prelude::name_erase_macro_scopes(&crate::quot::get_id(id));
     if let NameView::Str { pre, str: s } = n.view() {
         if *pre == Name::anonymous() {
             let n2 = Name::str(c.clone(), s.clone());
@@ -109,7 +109,7 @@ pub fn resolve_atomic_name_for_const_namespace(
         use lean_types::lean::linter::deprecated::{DeprecationHint, DeprecationHintApi as _};
         check_deprecated_at_v437(m.inner_mut(), id, n.clone(), DeprecationHint::ident())?;
     }}
-    if !lean_calls::init::prelude::has_macro_scopes(&n) && get_prefix(&n) == *c {
+    if !slean_init::core_data::init::prelude::name_has_macro_scopes(&n) && get_prefix(&n) == *c {
         if let NameView::Str { str: s, .. } = n.view() {
             return Ok(s.clone());
         }
@@ -126,7 +126,7 @@ pub fn resolve_dotted_atomic_name_for_const_namespace(
     id: &Syntax,
 ) -> R<LString> {
     use lean_types::lean::elab::info_tree::types::{CompletionInfo, CompletionInfoApi as _};
-    let n = lean_calls::init::prelude::erase_macro_scopes(&crate::quot::get_id(id));
+    let n = slean_init::core_data::init::prelude::name_erase_macro_scopes(&crate::quot::get_id(id));
     let NameView::Str { pre, str: s } = n.view() else {
         return unsupported();
     };
@@ -586,7 +586,10 @@ fn ensure_eval_term_cmd(
             inst_ty,
         )?;
         let eval_term_def = lean_calls::init::meta::defs::lean_mk_ident(
-            lean_calls::init::prelude::name_append(inst_name.clone(), name(&["evalTerm"])),
+            slean_init::core_data::init::prelude::name_append(
+                inst_name.clone(),
+                name(&["evalTerm"]),
+            ),
         )
         .raw()
         .clone();
@@ -717,7 +720,7 @@ fn ensure_eval_term_cmd(
             vec![none(), none(), vis(), none(), none(), none(), none()],
         );
         let inst_tk = Syntax::atom(
-            lean_calls::init::prelude::from_ref(&cmd_ref, true),
+            slean_init::core_data::init::prelude::source_info_from_ref(&cmd_ref, true),
             LString::new("instance"),
         );
         let inst_id = lean_calls::init::meta::defs::mk_ident_from(

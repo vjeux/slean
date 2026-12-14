@@ -739,14 +739,16 @@ pub fn local_decl_replace_fvar_id(f: &FVarId, e: &Expr, d: LocalDecl) -> LocalDe
 /// `getUnusedName lctx suggestion`: the suggestion without macro scopes, indexed (`_1`, `_2`, …)
 /// past the names the context uses.
 pub fn get_unused_name(l: &LocalContext, suggestion: &Name) -> Name {
-    let suggestion = lean_calls::init::prelude::erase_macro_scopes(suggestion);
+    let suggestion = slean_init::core_data::init::prelude::name_erase_macro_scopes(suggestion);
     if !uses_user_name(l, &suggestion) {
         return suggestion;
     }
     let mut i = 1u64;
     loop {
-        let curr =
-            lean_calls::init::meta::defs::append_index_after(suggestion.clone(), Nat::from_u64(i));
+        let curr = slean_init::core_data::init::meta::defs::name_append_index_after(
+            suggestion.clone(),
+            Nat::from_u64(i),
+        );
         if !uses_user_name(l, &curr) {
             return curr;
         }

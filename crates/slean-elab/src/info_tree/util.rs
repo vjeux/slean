@@ -824,7 +824,10 @@ fn lean_block(f: Format) -> Format {
 pub fn fmt_module_q(m: &mut MetaM<'_>, decl: Name) -> Result<LOption<Format>, Exception> {
     let module = find_module_of(m, decl)?;
     Ok(LOption::from_option(module.get().map(|module| {
-        let name = lean_calls::init::data::to_string::name::to_string(module.clone(), true);
+        let name = slean_init::core_data::init::data::to_string::name::name_to_string(
+            module.clone(),
+            true,
+        );
         append(append(text("*import "), Format::text(name)), text("*"))
     })))
 }
@@ -876,7 +879,7 @@ pub fn fmt_term_and_module_q(
                 || if let ExprView::Fvar { .. } = e.view() {
                     let lctx = m.ctx().lctx().clone();
                     match slean_data::vocab::local_context::find_fvar_q(lctx, &e).get() {
-                        Some(decl) => !lean_calls::init::prelude::has_macro_scopes(
+                        Some(decl) => !slean_init::core_data::init::prelude::name_has_macro_scopes(
                             &slean_data::vocab::local_context::user_name(decl),
                         ),
                         None => false,
@@ -895,8 +898,10 @@ pub fn fmt_term_and_module_q(
         InfoView::OfFieldInfo { i: fi } => {
             let tp = slean_meta::infer_type::exports::infer_type_imp(m, fi.val().clone())?;
             let tp_fmt = slean_meta::basic_misc::exports::pp_expr(m, tp)?;
-            let name =
-                lean_calls::init::data::to_string::name::to_string(fi.field_name().clone(), true);
+            let name = slean_init::core_data::init::data::to_string::name::name_to_string(
+                fi.field_name().clone(),
+                true,
+            );
             // One `f!` with two holes: the appends nest to the left.
             let fmt = append(
                 append(

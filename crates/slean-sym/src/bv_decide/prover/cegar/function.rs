@@ -678,7 +678,7 @@ pub fn congr_tactic_proof_lam_0(
     use lean_types::lean::core_m::ContextApi as _;
     let tactic = LString::from_obj(tactic);
     let r = m.inner().ctx().r#ref().clone();
-    let si = lean_calls::init::prelude::from_ref(&r, false);
+    let si = slean_init::core_data::init::prelude::source_info_from_ref(&r, false);
     let k = |s: &str| {
         Name::str(
             Name::str(

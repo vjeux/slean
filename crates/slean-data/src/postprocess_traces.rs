@@ -399,7 +399,7 @@ pub fn contains_string(
     t: TraceTree,
 ) -> CoreResult<bool> {
     if let Some(c) = cls_q(&t).get() {
-        let s = lean_calls::init::data::to_string::name::to_string(c.clone(), true);
+        let s = slean_init::core_data::init::data::to_string::name::name_to_string(c.clone(), true);
         if s.as_str().contains(pat.as_str()) {
             return Ok(true);
         }
@@ -622,14 +622,17 @@ lean_obj::import! {
 /// scope and the declarations and open namespaces its site preresolves.
 fn postprocessor_syntax(m: &mut TermM<'_>, post: Syntax) -> Syntax {
     let core = m.inner().inner().ctx();
-    let info: SourceInfo = lean_calls::init::prelude::from_ref(core.r#ref(), false);
+    let info: SourceInfo =
+        slean_init::core_data::init::prelude::source_info_from_ref(core.r#ref(), false);
     let quot = core.to_cold().quot_context().clone();
     let scope = core.to_cold().curr_macro_scope().clone();
     let atom = |s: &str| Syntax::atom(info.clone(), lean_obj::LString::new(s));
     let ident = |raw: &str, val: Name, pre: Vec<Preresolved>| {
         Syntax::ident(
             info.clone(),
-            lean_calls::init::prelude::to_raw_substring_prime(lean_obj::LString::new(raw)),
+            slean_init::core_data::init::prelude::string_to_raw_substring_prime(
+                lean_obj::LString::new(raw),
+            ),
             add_macro_scope(quot.clone(), val, scope.clone()),
             lean_types::List::from_vec(pre),
         )

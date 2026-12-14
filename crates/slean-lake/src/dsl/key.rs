@@ -197,7 +197,7 @@ pub fn expand_package_target_key_lit(
     let tk = quote::arg(&stx, 0);
     let pkg = quote::arg(&stx, 1);
     let tgt_part = quote::arg(&stx, 2);
-    let tgt = if lean_calls::init::meta::defs::is_none(&tgt_part) {
+    let tgt = if slean_init::core_data::init::meta::defs::syntax_is_none(&tgt_part) {
         None
     } else if super::script::matches_null(&tgt_part, 2) {
         Some(quote::arg(&tgt_part, 1))

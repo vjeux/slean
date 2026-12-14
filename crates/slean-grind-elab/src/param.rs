@@ -82,9 +82,9 @@ pub fn params_erase_cases_types(c: &mut CoreM<'_>, params: Params, decl_name: Na
         .iter()
         .any(|ext| slean_grind::cases::cases_types_contains(ext.cases_types(), &decl_name));
     if !marked {
-        return lean_calls::lean::meta::tactic::grind::extension::throw_not_marked_with_grind_attribute(
+        return ::lean_obj::retype_result(slean_grind::extension::throw_not_marked_with_grind_attribute(
             c, decl_name,
-        );
+        ));
     }
     Ok(modify_ext0(params, move |ext| {
         let ct = slean_grind::cases::cases_types_erase(ext.cases_types().clone(), &decl_name);
@@ -1418,7 +1418,7 @@ pub fn process_term_param(
             let mk_thm = |m: &mut lean_types::monad::TermM<'_>,
                           kind: EMatchTheoremKind|
              -> Res<EMatchTheorem> {
-                let id = lean_calls::init::meta::defs::append_index_after(
+                let id = slean_init::core_data::init::meta::defs::name_append_index_after(
                     EXTRA.get().clone(),
                     lean_obj::Nat::small(idx),
                 );

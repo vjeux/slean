@@ -28,7 +28,7 @@ pub(crate) fn pkg_id(pkg: &Obj) -> LOption<LString> {
         LOption::none()
     } else {
         let orig = Name::cast_ref(field(pkg, 3)).clone();
-        LOption::some(lean_calls::init::data::to_string::name::to_string(
+        LOption::some(slean_init::core_data::init::data::to_string::name::name_to_string(
             orig, false,
         ))
     }

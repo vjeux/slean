@@ -52,10 +52,9 @@ fn format_nat(n: &Nat) -> Format {
 
 /// `format (n : Name)`: `n.toString`.
 fn format_name(n: &Name) -> Format {
-    Format::text(lean_calls::init::data::to_string::name::to_string(
-        n.clone(),
-        true,
-    ))
+    Format::text(
+        slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true),
+    )
 }
 
 /// `Lean.IR.formatArg` (private).
@@ -82,9 +81,9 @@ pub fn format_args(args: &LArray<Arg>) -> Format {
 pub fn format_lit_val(v: &LitVal) -> Format {
     match v.view() {
         LitValView::Num { v } => format_nat(v),
-        LitValView::Str { v } => {
-            Format::text(lean_calls::init::data::repr::string_quote(v.clone()))
-        }
+        LitValView::Str { v } => Format::text(
+            slean_init::core_data::init::data::repr::string_quote(v.clone()),
+        ),
         LitValView::_Phantom(..) => unreachable!(),
     }
 }

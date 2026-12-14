@@ -949,11 +949,13 @@ fn legacy_parts(
     stx: &Syntax,
     kind: &Name,
 ) -> Result<(Option<Syntax>, Syntax, Syntax), MacroException> {
-    if !lean_calls::init::prelude::is_of_kind(stx.clone(), kind) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), kind) {
         return Err(MacroException::unsupported_syntax());
     }
-    let arg = |i: usize| lean_calls::init::prelude::get_arg(stx, &lean_obj::Nat::small(i));
-    let doc = lean_calls::init::prelude::get_optional_q(&arg(0))
+    let arg = |i: usize| {
+        slean_init::core_data::init::prelude::syntax_get_arg(stx, &lean_obj::Nat::small(i))
+    };
+    let doc = slean_init::core_data::init::prelude::syntax_get_optional_q(&arg(0))
         .get()
         .cloned();
     Ok((doc, arg(2), arg(3)))

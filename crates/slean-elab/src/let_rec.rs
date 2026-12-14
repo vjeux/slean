@@ -205,7 +205,8 @@ pub fn mk_let_rec_decl_view(
     let name = |s: &[&str]| crate::options::name_of(s);
     let mut decls: Vec<LetRecDeclView> = Vec::new();
     for attr_decl_stx in
-        lean_calls::init::meta::defs::get_sep_args(&arg(&arg(let_rec, 1), 0)).iter()
+        slean_init::core_data::init::meta::defs::syntax_get_sep_args(&arg(&arg(let_rec, 1), 0))
+            .iter()
     {
         let doc_str_q = match get_optional(&arg(attr_decl_stx, 0)) {
             Some(d) => LOption::some(TSyntax::from_obj(d.into_obj())),
@@ -230,13 +231,14 @@ pub fn mk_let_rec_decl_view(
             return Err(crate::exception::unsupported_syntax_exception());
         }
         let decl_id = arg(&arg(&decl, 0), 0);
-        if !lean_calls::init::prelude::is_ident(&decl_id) {
+        if !slean_init::core_data::init::prelude::syntax_is_ident(&decl_id) {
             return throw_error_at(m, &decl_id, text("'let rec' expressions must be named"));
         }
-        let short_decl_name = lean_calls::init::prelude::get_id(&decl_id);
+        let short_decl_name = slean_init::core_data::init::prelude::syntax_get_id(&decl_id);
         let parent_name_q = crate::term::term_elab_m::get_decl_name_q(m)?;
         let parent = parent_name_q.get().cloned().unwrap_or_else(Name::anonymous);
-        let mut decl_name = lean_calls::init::prelude::name_append(parent, short_decl_name.clone());
+        let mut decl_name =
+            slean_init::core_data::init::prelude::name_append(parent, short_decl_name.clone());
         let env = {
             use lean_types::lean::core_m::StateApi as _;
             m.inner().inner().with_state(|s| s.env().clone())
@@ -271,7 +273,7 @@ pub fn mk_let_rec_decl_view(
             &decl,
             (&decl_id).clone(),
         )?;
-        let binders = lean_calls::init::prelude::get_args(&binder_stx);
+        let binders = slean_init::core_data::init::prelude::syntax_get_args(&binder_stx);
         let type_stx = crate::binders_util::expand_opt_type(&decl_id, &arg(&decl, 2));
         let ts = type_stx.clone();
         let (k, _scope_k) = crate::scoped::scoped_monadic_fn::<TermFamily>(1, move |m, args| {

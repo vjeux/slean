@@ -159,7 +159,7 @@ fn num_args(stx: &Syntax) -> usize {
 }
 /// `stx.isOfKind k`: a node's kind (`missing`, atoms and identifiers have their own kinds).
 fn is_of_kind(stx: &Syntax, k: &Name) -> bool {
-    lean_calls::init::prelude::is_of_kind(stx.clone(), k)
+    slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), k)
 }
 fn get_id(stx: &Syntax) -> Name {
     match stx.view() {
@@ -1329,7 +1329,10 @@ pub fn ident_components(stx: Syntax, n_fields: &LOption<Nat>) -> List<Syntax> {
         name_comps(&val, k)
             .into_iter()
             .map(|n| {
-                let s = lean_calls::init::data::to_string::name::to_string(n.clone(), true);
+                let s = slean_init::core_data::init::data::to_string::name::name_to_string(
+                    n.clone(),
+                    true,
+                );
                 let len = s.as_str().len();
                 Syntax::ident(info.clone(), sub(&s, 0, len), n, List::nil())
             })

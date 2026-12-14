@@ -145,8 +145,8 @@ pub fn get_verso_code_line(s: &TSyntax) -> String {
 
 /// `TSyntax.getVersoCodeLines` / `getVersoCodeBlockLines`: the lines under the node's first child.
 pub fn code_lines(s: &TSyntax) -> LArray<Syntax> {
-    let first = lean_calls::init::prelude::get_arg(s.raw(), &Nat::small(0));
-    lean_calls::init::prelude::get_args(&first)
+    let first = slean_init::core_data::init::prelude::syntax_get_arg(s.raw(), &Nat::small(0));
+    slean_init::core_data::init::prelude::syntax_get_args(&first)
 }
 
 /// `TSyntax.getVersoCode` / `getVersoCodeBlock`: the lines concatenated.

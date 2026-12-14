@@ -816,7 +816,8 @@ fn mk_size_of_aux_lemma(m: &mut MetaM<'_>, cx: &Ctx, lhs: &Expr, rhs: &Expr) -> 
                 _ => return throw_failed(m, cx),
             }
         }
-        let thm_name = lean_calls::init::meta::defs::append_after(f_name, LString::new("_eq"));
+        let thm_name =
+            slean_init::core_data::init::meta::defs::name_append_after(f_name, LString::new("_eq"));
         if has_const(m, &thm_name) {
             return Ok(mk_app_n(mk_const(thm_name, us), &get_app_args(lhs)));
         }
@@ -918,7 +919,7 @@ fn grind_eq_attr_syntax(m: &MetaM<'_>) -> lean_types::init::prelude::Syntax {
     use lean_types::init::prelude::{SourceInfo, Syntax, SyntaxApi};
     use lean_types::lean::core_m::ContextApi;
     let r = m.inner().ctx().r#ref().clone();
-    let info: SourceInfo = lean_calls::init::prelude::from_ref(&r, false);
+    let info: SourceInfo = slean_init::core_data::init::prelude::source_info_from_ref(&r, false);
     let atom = |s: &str| Syntax::atom(info.clone(), LString::new(s));
     let node =
         |k: &Name, args: Vec<Syntax>| Syntax::node(info.clone(), k.clone(), LArray::from_vec(args));

@@ -83,7 +83,7 @@ pub fn def_view_mark_def_eq(view: DefView) -> DefView {
 
 /// `mkNullNode stx.getArgs[*...n]`: the first `n` arguments as a null node.
 fn header_ref(stx: &Syntax, n: usize) -> Syntax {
-    let args = lean_calls::init::prelude::get_args(stx);
+    let args = slean_init::core_data::init::prelude::syntax_get_args(stx);
     let v: Vec<Syntax> = args.iter().take(n).cloned().collect();
     mk_null_node(LArray::from_vec(v))
 }
@@ -144,10 +144,10 @@ pub fn mk_def_view_of_def(modifiers: Modifiers, stx: Syntax) -> DefView {
     let stx = &stx;
     let sig = expand_opt_decl_sig(&arg(stx, 2));
     let d = arg(stx, 4);
-    let deriving_q = if lean_calls::init::meta::defs::is_none(&d) {
+    let deriving_q = if slean_init::core_data::init::meta::defs::syntax_is_none(&d) {
         LOption::none()
     } else {
-        LOption::some(lean_calls::init::meta::defs::get_sep_args(&arg(&d, 1)))
+        LOption::some(slean_init::core_data::init::meta::defs::syntax_get_sep_args(&arg(&d, 1)))
     };
     def_view(
         DefKind::Def,
@@ -187,7 +187,7 @@ pub fn mk_def_view_of_example(modifiers: Modifiers, stx: Syntax) -> DefView {
         lean_calls::init::meta::defs::mk_ident_from(&arg(stx, 0), EXAMPLE_NAME.get().clone(), true)
             .raw()
             .clone();
-    let decl_id = lean_calls::init::prelude::mk_node(
+    let decl_id = slean_init::core_data::init::prelude::mk_node(
         DECL_ID.get().clone(),
         LArray::from_vec(vec![id, mk_null_node(LArray::new())]),
     )
@@ -209,7 +209,7 @@ pub fn mk_def_view_of_example(modifiers: Modifiers, stx: Syntax) -> DefView {
 /// `isDefLike stx`: whether `stx` is a definition-like command.
 pub fn is_def_like(stx: Syntax) -> bool {
     let stx = &stx;
-    let k = lean_calls::init::prelude::get_kind(stx.clone());
+    let k = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
     [
         &ABBREV,
         &DEFINITION,
@@ -230,7 +230,7 @@ pub fn mk_def_view(
     stx: Syntax,
 ) -> CommandResult<DefView> {
     use lean_types::lean::elab::command::scope::ScopeApi;
-    let k = lean_calls::init::prelude::get_kind(stx.clone());
+    let k = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
     let is_meta_scope = crate::command::get_scope(m)?.is_meta();
     let modifiers = if modifiers.compute_kind() == ComputeKind::Regular
         && is_meta_scope
@@ -280,7 +280,7 @@ pub fn mk_def_view_of_opaque(
     use lean_types::init::prelude::SyntaxApi as _;
     let stx = &stx;
     let sig = expand_decl_sig(&arg(stx, 2));
-    let val = match lean_calls::init::prelude::get_optional_q(&arg(stx, 3))
+    let val = match slean_init::core_data::init::prelude::syntax_get_optional_q(&arg(stx, 3))
         .get()
         .cloned()
     {
@@ -295,7 +295,7 @@ pub fn mk_def_view_of_opaque(
             };
             // `(default_or_ofNonempty%)` or `(default_or_ofNonempty% unsafe)`
             let r = crate::command::get_ref(m)?;
-            let info = lean_calls::init::prelude::from_ref(&r, false);
+            let info = slean_init::core_data::init::prelude::source_info_from_ref(&r, false);
             let opt = if modifiers.is_unsafe() {
                 node(&info, NULL_KIND.get(), vec![atom(&info, "unsafe")])
             } else {
@@ -308,7 +308,7 @@ pub fn mk_def_view_of_opaque(
             );
             // `(Parser.Command.declValSimple| := $val)`
             let r = crate::command::get_ref(m)?;
-            let info = lean_calls::init::prelude::from_ref(&r, false);
+            let info = slean_init::core_data::init::prelude::source_info_from_ref(&r, false);
             let empty = node(&info, NULL_KIND.get(), vec![]);
             let suffix = node(
                 &info,
@@ -410,7 +410,7 @@ fn generated_msg(
         slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(t))
     };
     let ns = crate::command::get_scope(m)?.curr_namespace().clone();
-    let full = lean_calls::init::prelude::name_append(ns, id.clone());
+    let full = slean_init::core_data::init::prelude::name_append(ns, id.clone());
     let msg = MessageData::compose(
         s("generated "),
         slean_data::vocab::message::message_of_name(full),
@@ -448,8 +448,8 @@ pub fn mk_def_view_of_instance(
     )?);
     // `(attr| instance $(quote prio):num)`
     let r = crate::command::get_ref(m)?;
-    let info = lean_calls::init::prelude::from_ref(&r, false);
-    let num = lean_calls::init::meta::defs::mk_num_lit(
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(&r, false);
+    let num = slean_init::core_data::init::meta::defs::syntax_mk_num_lit(
         lean_obj::LString::new(&prio.to_string()),
         SourceInfo::none(),
     )
@@ -469,7 +469,7 @@ pub fn mk_def_view_of_instance(
     );
     let sig = expand_decl_sig(&arg(stx, 4));
     let (binders, ty) = (sig.fst().clone(), sig.snd().clone());
-    let decl_id = match lean_calls::init::prelude::get_optional_q(&arg(stx, 3))
+    let decl_id = match slean_init::core_data::init::prelude::syntax_get_optional_q(&arg(stx, 3))
         .get()
         .cloned()
     {
@@ -477,7 +477,7 @@ pub fn mk_def_view_of_instance(
             if cmd_tracing_enabled(m, TRACE_MK_INSTANCE_NAME.get())? {
                 let id = crate::decl_name_gen::mk_instance_name(
                     m,
-                    lean_calls::init::prelude::get_args(&binders),
+                    slean_init::core_data::init::prelude::syntax_get_args(&binders),
                     ty.clone(),
                 )?;
                 let msg = generated_msg(m, &id, Some(&decl_id))?;
@@ -488,7 +488,7 @@ pub fn mk_def_view_of_instance(
         None => {
             let id = crate::decl_name_gen::mk_instance_name(
                 m,
-                lean_calls::init::prelude::get_args(&binders),
+                slean_init::core_data::init::prelude::syntax_get_args(&binders),
                 ty.clone(),
             )?;
             if cmd_tracing_enabled(m, TRACE_MK_INSTANCE_NAME.get())? {

@@ -157,7 +157,7 @@ pub fn throw_unknown_constant_at_with<'a, H: TraceM<'a>, T>(
     n: Name,
     add: AddErrorContext<'_, H>,
 ) -> CoreResult<T> {
-    let r = lean_calls::init::prelude::replace_ref(r, h.trace_core().ctx().r#ref());
+    let r = slean_init::core_data::init::prelude::replace_ref(r, h.trace_core().ctx().r#ref());
     let msg = MessageData::compose(
         MessageData::compose(
             str_msg("Unknown constant `"),
@@ -498,7 +498,7 @@ pub fn throw_error_at<'a, H: TraceM<'a>, T>(
     r: &lean_types::init::prelude::Syntax,
     msg: MessageData,
 ) -> CoreResult<T> {
-    let r = lean_calls::init::prelude::replace_ref(r, h.trace_core().ctx().r#ref());
+    let r = slean_init::core_data::init::prelude::replace_ref(r, h.trace_core().ctx().r#ref());
     let msg = h.add_message_context(msg)?;
     Err(Exception::error(r, msg))
 }

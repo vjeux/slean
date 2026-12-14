@@ -257,14 +257,14 @@ fn argument_range(m: &DocM<'_>, xs: &LArray<TSyntax>) -> Syntax {
             let mut args: Vec<Syntax> = vec![b.fst().clone()];
             args.extend(xs.iter().map(|x| x.raw().clone()));
             args.push(b.snd().clone());
-            return lean_calls::init::prelude::mk_null_node(LArray::from_vec(args));
+            return slean_init::core_data::init::prelude::mk_null_node(LArray::from_vec(args));
         }
         let _: &RoleView = &v;
     }
     if xs.iter().all(|x| argument_range_is_blank(x.clone())) {
         return r;
     }
-    lean_calls::init::prelude::mk_null_node(LArray::from_vec(
+    slean_init::core_data::init::prelude::mk_null_node(LArray::from_vec(
         xs.iter().map(|x| x.raw().clone()).collect(),
     ))
 }
@@ -299,8 +299,12 @@ fn get_bang(o: LOption<PosRaw>) -> PosRaw {
 
 /// `strLitRange s`: the literal's canonical position and tail position (both `get!`).
 fn str_lit_range(s: &Syntax) -> (PosRaw, PosRaw) {
-    let pos = get_bang(lean_calls::init::prelude::syntax_get_pos_q(s, true));
-    let end_pos = get_bang(lean_calls::init::prelude::syntax_get_tail_pos_q(s, true));
+    let pos = get_bang(slean_init::core_data::init::prelude::syntax_get_pos_q(
+        s, true,
+    ));
+    let end_pos = get_bang(slean_init::core_data::init::prelude::syntax_get_tail_pos_q(
+        s, true,
+    ));
     (pos, end_pos)
 }
 
@@ -403,7 +407,7 @@ fn file_input<M: ParseM>(m: &M, end_pos: PosRaw) -> (LString, InputContext) {
 /// `parseContent p tok contents` at `DocM`: `contents` parsed in place in the file (or on its
 /// own when `tok` has no position), errors thrown.
 pub fn parse_content<M: ParseM>(m: &mut M, p: &Obj, tok: &Syntax, contents: &LString) -> R<Syntax> {
-    if lean_calls::init::prelude::syntax_get_pos_q(tok, true)
+    if slean_init::core_data::init::prelude::syntax_get_pos_q(tok, true)
         .get()
         .is_none()
     {
@@ -422,11 +426,11 @@ pub fn parse_content<M: ParseM>(m: &mut M, p: &Obj, tok: &Syntax, contents: &LSt
 pub fn parse_quoted_str_lit<M: ParseM>(m: &mut M, p: &Obj, str_lit: &TSyntax) -> R<Syntax> {
     use lean_types::lean::data::position::FileMapApi as _;
     let raw = str_lit.raw();
-    if lean_calls::init::prelude::syntax_get_pos_q(raw, true)
+    if slean_init::core_data::init::prelude::syntax_get_pos_q(raw, true)
         .get()
         .is_none()
     {
-        let s = lean_calls::init::meta::defs::get_string(str_lit);
+        let s = slean_init::core_data::init::meta::defs::tsyntax_get_string(str_lit);
         return parse_from_contents(m, p, &s);
     }
     let text = m.pm_file_map();
@@ -444,7 +448,7 @@ pub fn parse_quoted_str_lit<M: ParseM>(m: &mut M, p: &Obj, str_lit: &TSyntax) ->
     } else {
         return m.pm_throw_error_at(raw, msg("Not a quoted string literal"));
     };
-    let str = lean_calls::init::meta::defs::get_string(str_lit);
+    let str = slean_init::core_data::init::meta::defs::tsyntax_get_string(str_lit);
     let ictx = input_context(m, &str);
     let s = slean_parser::safe::entries2::mk_parser_state(&str);
     let s = run_parser(m, p, &ictx, s);
@@ -502,7 +506,7 @@ pub fn parse_content_prime<M: ParseM>(
     tok: &Syntax,
     contents: &LString,
 ) -> R<Prod<Syntax, lean_types::Boxed<bool>>> {
-    if lean_calls::init::prelude::syntax_get_pos_q(tok, true)
+    if slean_init::core_data::init::prelude::syntax_get_pos_q(tok, true)
         .get()
         .is_none()
     {
@@ -511,9 +515,13 @@ pub fn parse_content_prime<M: ParseM>(
         let st = run_parser(m, p, &ictx, st);
         return finish_parse_prime(m, &ictx, st);
     }
-    let end_pos = get_bang(lean_calls::init::prelude::syntax_get_tail_pos_q(tok, true));
+    let end_pos = get_bang(slean_init::core_data::init::prelude::syntax_get_tail_pos_q(
+        tok, true,
+    ));
     let (source, ictx) = file_input(m, end_pos);
-    let start = get_bang(lean_calls::init::prelude::syntax_get_pos_q(tok, true));
+    let start = get_bang(slean_init::core_data::init::prelude::syntax_get_pos_q(
+        tok, true,
+    ));
     let s = slean_parser::safe::entries2::mk_parser_state(&source);
     let s = slean_parser::safe::entries::parser_state_set_pos(s, start);
     let s = run_parser(m, p, &ictx, s);
@@ -544,7 +552,7 @@ pub fn parse_verso_code_prime(
 
 /// `parseStrLit p s` at `DocM`: a string literal argument's contents parsed.
 pub fn parse_str_lit(m: &mut DocM<'_>, p: &Obj, s: &TSyntax) -> R<Syntax> {
-    let contents = lean_calls::init::meta::defs::get_string(s);
+    let contents = slean_init::core_data::init::meta::defs::tsyntax_get_string(s);
     parse_content(m, p, s.raw(), &contents)
 }
 
@@ -554,7 +562,7 @@ pub fn parse_str_lit_prime(
     p: &Obj,
     s: &TSyntax,
 ) -> R<Prod<Syntax, lean_types::Boxed<bool>>> {
-    let contents = lean_calls::init::meta::defs::get_string(s);
+    let contents = slean_init::core_data::init::meta::defs::tsyntax_get_string(s);
     parse_content_prime(m, p, s.raw(), &contents)
 }
 
@@ -626,11 +634,11 @@ pub fn parse_quoted_str_lit_generic(
     use lean_obj::{Obj, Value};
     use lean_types::lean::environment::MonadEnvApi as _;
     let raw = Syntax::from_obj(str_lit.clone().into_obj());
-    if lean_calls::init::prelude::syntax_get_pos_q(&raw, true)
+    if slean_init::core_data::init::prelude::syntax_get_pos_q(&raw, true)
         .get()
         .is_none()
     {
-        let contents = lean_calls::init::meta::defs::get_string(&str_lit);
+        let contents = slean_init::core_data::init::meta::defs::tsyntax_get_string(&str_lit);
         return parse_from_contents_generic(
             inst_monad, inst_env, inst_err, inst_log, inst_opts, p, contents,
         );
@@ -716,7 +724,7 @@ fn parse_quoted_str_lit_run(c: &[lean_obj::Obj], opts: lean_obj::Obj) -> lean_ob
     let env = lean_types::lean::environment::LeanEnvironment::from_obj(c[9].clone());
     let pos_of_str = PosRaw::from_obj(c[10].clone());
     let file_name = LString::from_obj(c[11].clone());
-    let str = lean_calls::init::meta::defs::get_string(TSyntax::cast_ref(&c[7]));
+    let str = slean_init::core_data::init::meta::defs::tsyntax_get_string(TSyntax::cast_ref(&c[7]));
     let end = PosRaw::mk(Nat::from_u64(str.as_str().len() as u64));
     let ictx = slean_parser::safe::extension::ext_entries3::mk_input_context(
         str.clone(),

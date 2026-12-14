@@ -441,7 +441,7 @@ pub fn is_antiquots(stx: &Syntax) -> bool {
 
 /// `stx.isOfKind k`.
 pub fn is_of_kind(stx: &Syntax, k: &Name) -> bool {
-    lean_calls::init::prelude::is_of_kind(stx.clone(), k)
+    slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), k)
 }
 
 /// The arguments of a node (empty otherwise).
@@ -1304,7 +1304,7 @@ pub fn mk_node_token(
         s
     };
     let info = original_info(c, start_pos, stop_pos, state_pos(&s), &val);
-    let lit = lean_calls::init::meta::defs::mk_lit(n.clone(), val, info);
+    let lit = slean_init::core_data::init::meta::defs::syntax_mk_lit(n.clone(), val, info);
     push_syntax(s, lean_types::init::prelude::TSyntaxApi::raw(&lit).clone())
 }
 
@@ -2146,7 +2146,7 @@ fn pick_non_none(stack: &SyntaxStack) -> Syntax {
     let n = stack_size(stack);
     for i in (0..n).rev() {
         let stx = stack_get(stack, i);
-        if !lean_calls::init::meta::defs::is_none(&stx) {
+        if !slean_init::core_data::init::meta::defs::syntax_is_none(&stx) {
             return stx;
         }
     }
@@ -2155,7 +2155,7 @@ fn pick_non_none(stack: &SyntaxStack) -> Syntax {
 
 /// The trailing whitespace of `prev`'s tail info, if `original`.
 fn tail_trailing(prev: &Syntax) -> Option<SubstringRaw> {
-    let info = lean_calls::init::meta::defs::get_tail_info(prev);
+    let info = slean_init::core_data::init::meta::defs::syntax_get_tail_info(prev);
     match info.view() {
         SourceInfoView::Original { trailing, .. } => Some(trailing.clone()),
         _ => None,
@@ -2376,7 +2376,10 @@ pub fn ident_eq_fn(id: &Name, c: &ParserContext, s: ParserState) -> ParserState 
     match ident_view(&back) {
         Some((_, _, val)) => {
             if val != id {
-                let name = lean_calls::init::data::to_string::name::to_string(id.clone(), true);
+                let name = slean_init::core_data::init::data::to_string::name::name_to_string(
+                    id.clone(),
+                    true,
+                );
                 mk_unexpected_token_error(s, &format!("identifier '{}'", name.as_str()), 0)
             } else {
                 s
@@ -2402,7 +2405,7 @@ pub fn hygiene_info_fn(c: &ParserContext, s: ParserState) -> ParserState {
     };
     if state_stack_size(&s) != 0 {
         let prev = stack_back(s.stx_stack());
-        let tail = lean_calls::init::meta::defs::get_tail_info(&prev);
+        let tail = slean_init::core_data::init::meta::defs::syntax_get_tail_info(&prev);
         if let SourceInfoView::Original {
             leading,
             pos: p,
@@ -2414,7 +2417,10 @@ pub fn hygiene_info_fn(c: &ParserContext, s: ParserState) -> ParserState {
             // steal the trailing whitespace from the last node and use it for this node
             let new_info =
                 SourceInfo::original(leading.clone(), p.clone(), str.clone(), end_pos.clone());
-            let prev2 = lean_calls::init::meta::defs::set_tail_info(prev.clone(), new_info);
+            let prev2 = slean_init::core_data::init::meta::defs::syntax_set_tail_info(
+                prev.clone(),
+                new_info,
+            );
             let (end_pos, trailing) = (end_pos.clone(), trailing.clone());
             let s = push_syntax(pop_syntax(s), prev2);
             return finish(end_pos, str, trailing, s);
@@ -2945,7 +2951,7 @@ pub fn set_expected(expected: List<LString>, p: Parser) -> Parser {
 
 /// `pushNone`'s function.
 pub fn push_none_fn(s: ParserState) -> ParserState {
-    let none = lean_calls::init::prelude::mk_null_node(lean_obj::LArray::new());
+    let none = slean_init::core_data::init::prelude::mk_null_node(lean_obj::LArray::new());
     push_syntax(s, none)
 }
 
@@ -3004,7 +3010,7 @@ pub fn unicode_symbol(sym: &LString, ascii_sym: &LString) -> Parser {
 
 /// `name₁ ++ name₂`.
 fn name_append(a: Name, b: Name) -> Name {
-    lean_calls::init::prelude::name_append(a, b)
+    slean_init::core_data::init::prelude::name_append(a, b)
 }
 
 /// `setExpected [] "$" >> manyNoAntiquot (checkNoWsBefore "" >> "$") >> checkNoWsBefore "no space
@@ -3219,7 +3225,8 @@ pub fn leading_parser_aux(
     let ps = append(tables.leading_parsers(), &as_parser_list(ps));
     if ps.iter().next().is_none() {
         // if there are no applicable parsers, consume the leading token and flag it as unexpected at this position
-        let k = lean_calls::init::data::to_string::name::to_string(kind.clone(), true);
+        let k =
+            slean_init::core_data::init::data::to_string::name::name_to_string(kind.clone(), true);
         let s = token_fn(&List::from_vec(vec![k.clone()]), c, s);
         if has_error(&s) {
             return s;

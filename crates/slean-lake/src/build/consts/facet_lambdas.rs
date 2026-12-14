@@ -221,7 +221,7 @@ fn fetch_art_core(
         lean_types::init::prelude::Name::cast_ref(m.ctor().expect("a Module").field(1)).clone();
     let caption = format!(
         "{}:{facet}",
-        lean_calls::init::data::to_string::name::to_string(name, true).as_str()
+        slean_init::core_data::init::data::to_string::name::name_to_string(name, true).as_str()
     );
     let info = crate::build::infos::module_facet_core(src.clone(), m);
     let pkg = lean_types::Option::<Obj>::cast_ref(pkg);
@@ -737,7 +737,7 @@ pub fn lean_lib_static_export_fetch_lam_0(
 fn name_str(n: &Obj) -> String {
     use lean_obj::Value;
     let n = lean_types::init::prelude::Name::cast_ref(n).clone();
-    lean_calls::init::data::to_string::name::to_string(n, true)
+    slean_init::core_data::init::data::to_string::name::name_to_string(n, true)
         .as_str()
         .to_string()
 }

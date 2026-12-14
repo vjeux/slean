@@ -56,7 +56,7 @@ fn info_range(stx: &Syntax) -> Option<(usize, usize)> {
 }
 
 fn is_original_head(stx: &Syntax) -> bool {
-    let info = lean_calls::init::prelude::get_head_info(stx);
+    let info = slean_init::core_data::init::prelude::syntax_get_head_info(stx);
     matches!(info.view(), SourceInfoView::Original { .. })
 }
 
@@ -133,7 +133,9 @@ pub fn run(m: &mut CommandM<'_>, cmd_stx: &Syntax) -> R<()> {
                     };
                     let contains = cmd_start <= range.0 && range.0 < cmd_stop;
                     if !contains
-                        || lean_calls::init::prelude::has_macro_scopes(local_decl_user_name(&ldecl))
+                        || slean_init::core_data::init::prelude::name_has_macro_scopes(
+                            local_decl_user_name(&ldecl),
+                        )
                     {
                         return Ok(());
                     }
@@ -142,7 +144,7 @@ pub fn run(m: &mut CommandM<'_>, cmd_stx: &Syntax) -> R<()> {
                     if !crate::init::get_linter_value(&opt_name, true, &opts) {
                         return Ok(());
                     }
-                    let n = lean_calls::init::prelude::get_id(&stx);
+                    let n = slean_init::core_data::init::prelude::syntax_get_id(&stx);
                     let NameView::Str { pre, str: sname } = n.view() else {
                         return Ok(());
                     };

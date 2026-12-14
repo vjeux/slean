@@ -163,7 +163,7 @@ pub fn get_unused_level_param(s: &State, pre: Name) -> Level {
 
 /// `Name.appendIndexAfter n idx` (Init/Meta, Lean's).
 fn append_index_after(n: &Name, idx: u64) -> Name {
-    lean_calls::init::meta::defs::append_index_after(n.clone(), Nat::from_u64(idx))
+    slean_init::core_data::init::meta::defs::name_append_index_after(n.clone(), Nat::from_u64(idx))
 }
 
 /// `instance : Inhabited State := ⟨{}⟩`: empty visited level and expression sets (one

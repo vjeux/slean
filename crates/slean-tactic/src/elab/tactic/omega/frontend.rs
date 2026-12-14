@@ -2129,7 +2129,8 @@ pub fn omega_tactic(
                 hyp_types.push(m.infer_type(h.clone())?);
             }
             slean_core::rt::trace::trace(m, N_TRACE_OMEGA.get(), || {
-                let n = lean_calls::init::data::repr::repr_fast(Nat::small(hyps.len()));
+                let n =
+                    slean_init::core_data::init::data::repr::nat_repr_fast(Nat::small(hyps.len()));
                 let types: Vec<lean_types::lean::message::MessageData> = hyp_types
                     .iter()
                     .map(|e| slean_data::vocab::message_format::of_expr_port(e.clone()))
@@ -2181,14 +2182,14 @@ pub fn eval_omega(
     stx: &lean_types::init::prelude::Syntax,
 ) -> crate::runtime::TacticResult<()> {
     use crate::runtime::TacticCtxOps;
-    if !lean_calls::init::prelude::is_of_kind(stx.clone(), K_OMEGA.get()) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), K_OMEGA.get()) {
         return crate::elab::tactic::elab_term::throw_unsupported_syntax();
     }
-    let cfg = lean_calls::init::prelude::get_arg(stx, &Nat::small(1));
-    if !lean_calls::init::prelude::is_of_kind(cfg.clone(), K_OPT_CONFIG.get()) {
+    let cfg = slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::small(1));
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(cfg.clone(), K_OPT_CONFIG.get()) {
         return crate::elab::tactic::elab_term::throw_unsupported_syntax();
     }
-    let tk = lean_calls::init::prelude::get_arg(stx, &Nat::small(0));
+    let tk = slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::small(0));
     let unit =
         |r: crate::runtime::TacticResult<()>| r.map(|()| Obj::boxed(0)).map_err(|e| e.into_obj());
     let first = Closure::from_monadic_fn_with::<lean_types::monad::TacticFamily>(

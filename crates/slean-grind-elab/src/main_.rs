@@ -55,18 +55,18 @@ pub fn set_grind_params(stx: TSyntax, params: &LArray<Syntax>) -> TSyntax {
     let s = Syntax::from_obj(stx.into_obj());
     let pos = Nat::small(GRIND_PARAMS_POS);
     let node = if params.len() == 0 {
-        lean_calls::init::prelude::mk_null_node(LArray::new())
+        slean_init::core_data::init::prelude::mk_null_node(LArray::new())
     } else {
-        let sep = lean_calls::init::meta::defs::mk_sep(params, atom(","));
-        lean_calls::init::prelude::mk_null_node(LArray::from_vec(vec![atom("["), sep, atom("]")]))
+        let sep = slean_init::core_data::init::meta::defs::syntax_mk_sep(params, atom(","));
+        slean_init::core_data::init::prelude::mk_null_node(LArray::from_vec(vec![atom("["), sep, atom("]")]))
     };
-    TSyntax::from_obj(lean_calls::init::syntax::set_arg(s, &pos, node).into_obj())
+    TSyntax::from_obj(slean_init::core_data::init::syntax::syntax_set_arg(s, &pos, node).into_obj())
 }
 
 /// `getGrindParams stx`.
 pub fn get_grind_params(stx: &TSyntax) -> LArray<Syntax> {
     let s = Syntax::from_obj(stx.clone().into_obj());
-    lean_calls::init::meta::defs::get_sep_args(&arg(&arg(&s, GRIND_PARAMS_POS), 1))
+    slean_init::core_data::init::meta::defs::syntax_get_sep_args(&arg(&arg(&s, GRIND_PARAMS_POS), 1))
 }
 
 /// `filterSuggestionsAndLocalsFromGrindConfig config`: `+suggestions` and `+locals` dropped.
@@ -81,14 +81,14 @@ pub fn filter_suggestions_and_locals_from_grind_config(config: TSyntax) -> TSynt
             // `configItem[0]?` and `posConfigItem[1]?` are always `some` (`Syntax`'s `GetElem`
             // has a trivially true domain): a missing child reads as `missing`.
             let pos = arg(item, 0);
-            let id = lean_calls::init::prelude::erase_macro_scopes(&get_id(&arg(&pos, 1)));
+            let id = slean_init::core_data::init::prelude::name_erase_macro_scopes(&get_id(&arg(&pos, 1)));
             !(&kind(&pos) == POS_CONFIG_ITEM.get()
                 && (&id == SUGGESTIONS.get() || &id == LOCALS.get()))
         })
         .cloned()
         .collect();
-    let node = lean_calls::init::syntax::set_args(null_node, LArray::from_vec(kept));
-    TSyntax::from_obj(lean_calls::init::syntax::set_arg(c, &Nat::small(0), node).into_obj())
+    let node = slean_init::core_data::init::syntax::syntax_set_args(null_node, LArray::from_vec(kept));
+    TSyntax::from_obj(slean_init::core_data::init::syntax::syntax_set_arg(c, &Nat::small(0), node).into_obj())
 }
 
 slean_sym::name! {
@@ -655,7 +655,7 @@ fn grind_syntax(stx: &Syntax, with_arrow: bool) -> GrindSyntax {
 
 /// `mkNullNode #[a, b]`.
 fn null_node2(a: Syntax, b: Syntax) -> Syntax {
-    lean_calls::init::prelude::mk_null_node(LArray::from_vec(vec![a, b]))
+    slean_init::core_data::init::prelude::mk_null_node(LArray::from_vec(vec![a, b]))
 }
 
 /// `elabGrindConfig' config interactive`.
@@ -1102,7 +1102,7 @@ fn quote_params(q: &crate::quote::Quote, ps: &LArray<TSyntax>) -> Syntax {
     let mut elems = Vec::new();
     for (i, p) in ps.iter().enumerate() {
         if i > 0 {
-            elems.push(lean_calls::init::prelude::mk_atom(lean_obj::LString::new(
+            elems.push(slean_init::core_data::init::prelude::mk_atom(lean_obj::LString::new(
                 ",",
             )));
         }
@@ -1623,7 +1623,7 @@ pub fn elab_grind_pattern_elab_cnstrs(
     let Some(cnstrs) = cnstrs else {
         return Ok(lean_types::List::nil());
     };
-    let to_nat = |s: &Syntax| lean_calls::init::meta::defs::to_nat(s);
+    let to_nat = |s: &Syntax| slean_init::core_data::init::meta::defs::syntax_to_nat(s);
     let mut out = Vec::new();
     for c in args(&arg(cnstrs, 1)).iter() {
         let k = kind(c);

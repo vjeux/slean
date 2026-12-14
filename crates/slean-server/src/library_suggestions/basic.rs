@@ -1057,13 +1057,13 @@ pub fn elab_set_library_suggestions(
     use lean_types::lean::elab::command::{ContextApi as _, StateApi as _};
 
     use slean_elab::quot::{Quot, name as qn};
-    if !lean_calls::init::prelude::is_of_kind(
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(
         stx.clone(),
         &qn(&["Lean", "setLibrarySuggestionsCmd"]),
     ) {
         return Err(slean_elab::exception::unsupported_syntax_exception());
     }
-    let selector = lean_calls::init::prelude::get_arg(&stx, &Nat::small(1));
+    let selector = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &Nat::small(1));
     let env = m.with_state(|s| s.env().clone());
     let basic = qn(&["Lean", "LibrarySuggestions", "Basic"]);
     let header = slean_env::environment::header(&env);
@@ -1087,7 +1087,7 @@ pub fn elab_set_library_suggestions(
         Some(q) => q.clone(),
         None => slean_env::environment::main_module(&env),
     };
-    let name = lean_calls::init::prelude::lean_add_macro_scope(
+    let name = slean_init::core_data::init::prelude::add_macro_scope(
         main_module.clone(),
         qn(&["_librarySuggestions"]),
         scp.clone(),

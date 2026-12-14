@@ -43,7 +43,7 @@ pub(crate) fn throw_error_at<'a, M: TraceM<'a>, T>(
     r: &Syntax,
     msg: MessageData,
 ) -> R<T> {
-    let r = lean_calls::init::prelude::replace_ref(r, &m.trace_core().ref_());
+    let r = slean_init::core_data::init::prelude::replace_ref(r, &m.trace_core().ref_());
     let msg = m.add_message_context(msg)?;
     Err(Exception::error(r, msg))
 }
@@ -176,12 +176,12 @@ pub(crate) fn get_optional(stx: &Syntax) -> Option<Syntax> {
 
 /// `stx[i]`.
 pub(crate) fn arg(stx: &Syntax, i: u64) -> Syntax {
-    lean_calls::init::prelude::get_arg(stx, &lean_obj::Nat::from_u64(i))
+    slean_init::core_data::init::prelude::syntax_get_arg(stx, &lean_obj::Nat::from_u64(i))
 }
 
 /// `stx.isOfKind k`.
 pub(crate) fn is_of_kind(stx: &Syntax, k: &lean_types::init::prelude::Name) -> bool {
-    lean_calls::init::prelude::is_of_kind(stx.clone(), k)
+    slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), k)
 }
 
 /// `stx.isNone`.

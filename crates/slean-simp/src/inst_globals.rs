@@ -48,10 +48,9 @@ mod paps {
 
 /// `format n` for a name: `ToFormat Name`'s `n.toString` as text.
 fn name_format(n: &Name) -> Format {
-    Format::text(lean_calls::init::data::to_string::name::to_string(
-        n.clone(),
-        true,
-    ))
+    Format::text(
+        slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true),
+    )
 }
 
 /// The lambdas, as entries (`ports.txt`: `<instance>._lam_N`), with their compiled signatures.
@@ -73,7 +72,7 @@ pub mod lams {
         let prio = Format::append(
             Format::append(
                 Format::text(LString::new(":")),
-                Format::text(lean_calls::init::data::repr::repr_fast(
+                Format::text(slean_init::core_data::init::data::repr::nat_repr_fast(
                     s.priority().clone(),
                 )),
             ),

@@ -50,7 +50,10 @@ pub fn starts_with_followed_by_number(s: &str, p: &str) -> bool {
 
 /// `isSpecThmLikeSuffix fieldName s`.
 pub fn is_spec_thm_like_suffix(field_name: &Name, s: &str) -> bool {
-    let f = lean_calls::init::data::to_string::name::to_string(field_name.clone(), true);
+    let f = slean_init::core_data::init::data::to_string::name::name_to_string(
+        field_name.clone(),
+        true,
+    );
     let f = f.as_str();
     s == format!("{f}_spec") || starts_with_followed_by_number(s, &format!("{f}_spec_"))
 }
@@ -519,8 +522,10 @@ fn gen_specs_do_realize(m: &mut MetaM<'_>, inst_name: &Name) -> R<()> {
         let env = m.env().clone();
         for p in info.field_impls().iter() {
             let (field_name, impl_name) = (p.fst().clone(), p.snd().clone());
-            let field =
-                lean_calls::init::data::to_string::name::to_string(field_name.clone(), true);
+            let field = slean_init::core_data::init::data::to_string::name::name_to_string(
+                field_name.clone(),
+                true,
+            );
             let Some(unfold_thm) = crate::eqns::get_unfold_eqn_for_q(m, &impl_name, true)? else {
                 return throw(
                     m,
@@ -575,7 +580,7 @@ pub fn gen_specs(m: &mut MetaM<'_>, inst_name: &Name) -> R<()> {
             d.fst().clone()
         }
     };
-    let field = lean_calls::init::data::to_string::name::to_string(first, true);
+    let field = slean_init::core_data::init::data::to_string::name::name_to_string(first, true);
     let key = mk_spec_theorem_name(
         &m.env(),
         inst_name,

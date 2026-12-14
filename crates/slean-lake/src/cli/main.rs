@@ -2648,7 +2648,7 @@ fn lake_reservoir_config_cmd(c: &mut Cli) -> R<()> {
             })
             .cloned()
             .collect();
-        let name = lean_calls::init::data::to_string::name::to_string(
+        let name = slean_init::core_data::init::data::to_string::name::name_to_string(
             Name::cast_ref(field(&pkg, 1)).clone(),
             true,
         );
@@ -2823,7 +2823,7 @@ fn lake_check_export_cmd(c: &mut Cli) -> R<()> {
 
 /// `toString n` of a name (escaped).
 fn name_string(n: &Name) -> String {
-    lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
         .as_str()
         .to_string()
 }

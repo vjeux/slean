@@ -39,7 +39,7 @@ pub fn run(m: &mut CommandM<'_>) -> R<()> {
     use lean_types::lean::elab::info_tree::types::CustomInfoApi as _;
     use lean_types::lean::elab::term::term_elab_m::{CoeExpansionTrace, CoeExpansionTraceApi as _};
     let main_module = get_main_module(m)?;
-    let root = lean_calls::init::meta::defs::get_root(&main_module);
+    let root = slean_init::core_data::init::meta::defs::name_get_root(&main_module);
     let is_core = main_module == name(&["elab", "linterCoe"])
         || root == name(&["Init"])
         || root == name(&["Std"]);

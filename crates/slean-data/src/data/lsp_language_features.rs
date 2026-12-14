@@ -103,16 +103,22 @@ pub fn to_json_completion_identifier(id: Obj) -> Obj {
         lf::CompletionIdentifierView::Const { decl_name } => {
             format!(
                 "c{}",
-                lean_calls::init::data::to_string::name::to_string(decl_name.clone(), true)
-                    .as_str()
+                slean_init::core_data::init::data::to_string::name::name_to_string(
+                    decl_name.clone(),
+                    true
+                )
+                .as_str()
             )
         }
         lf::CompletionIdentifierView::Fvar { id } => {
             use lean_types::lean::expr::FVarIdApi as _;
             format!(
                 "f{}",
-                lean_calls::init::data::to_string::name::to_string(id.name().clone(), true)
-                    .as_str()
+                slean_init::core_data::init::data::to_string::name::name_to_string(
+                    id.name().clone(),
+                    true
+                )
+                .as_str()
             )
         }
         _ => unreachable!(),

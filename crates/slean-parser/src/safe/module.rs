@@ -34,7 +34,8 @@ pub fn update_tokens(tokens: Trie<LString>) -> Trie<LString> {
 /// original info.
 fn last_trailing(stack: &SyntaxStack) -> Option<SubstringRaw> {
     (0..stack_size(stack)).rev().find_map(|i| {
-        let info = lean_calls::init::meta::defs::get_tail_info(&stack_get(stack, i));
+        let info =
+            slean_init::core_data::init::meta::defs::syntax_get_tail_info(&stack_get(stack, i));
         match info.view() {
             SourceInfoView::Original { trailing, .. } => Some(trailing.clone()),
             _ => None,
@@ -102,7 +103,7 @@ pub fn set_start_of_file_leading(stx: Syntax) -> (Syntax, bool) {
 /// `setLeadingStart stx startPos` (v4.37): the leading whitespace of the head token extended back
 /// to `startPos`, and whether there was such a token.
 pub fn set_leading_start(stx: Syntax, start_pos: PosRaw) -> (Syntax, bool) {
-    let Some(info) = lean_calls::init::prelude::get_head_info_q(&stx)
+    let Some(info) = slean_init::core_data::init::prelude::syntax_get_head_info_q(&stx)
         .get()
         .cloned()
     else {
@@ -119,7 +120,10 @@ pub fn set_leading_start(stx: Syntax, start_pos: PosRaw) -> (Syntax, bool) {
     };
     let leading = leading.clone().with_start_pos(start_pos);
     let info = SourceInfo::original(leading, p.clone(), trailing.clone(), end_pos.clone());
-    (lean_calls::init::meta::defs::set_head_info(stx, info), true)
+    (
+        slean_init::core_data::init::meta::defs::syntax_set_head_info(stx, info),
+        true,
+    )
 }
 
 /// `mkEOI inputCtx pos`.
@@ -234,7 +238,7 @@ pub fn parse_command(
                 // command containing no token or identifier is irrelevant for intellisense and
                 // should be ignored.
                 let ignore = state_stack_size(&s) == 0
-                    || lean_calls::init::prelude::syntax_get_pos_q(
+                    || slean_init::core_data::init::prelude::syntax_get_pos_q(
                         &stack_back(s.stx_stack()),
                         false,
                     )
@@ -277,11 +281,11 @@ fn header_error(
     r#ref: &Syntax,
     msg: &str,
 ) -> BaseMessage<lean_types::lean::message::MessageData> {
-    let p = lean_calls::init::prelude::syntax_get_pos_q(r#ref, false)
+    let p = slean_init::core_data::init::prelude::syntax_get_pos_q(r#ref, false)
         .get()
         .cloned()
         .unwrap_or_else(|| pos(0));
-    let end = lean_calls::init::prelude::syntax_get_tail_pos_q(r#ref, false)
+    let end = slean_init::core_data::init::prelude::syntax_get_tail_pos_q(r#ref, false)
         .get()
         .cloned()
         .unwrap_or_else(|| p.clone());
@@ -382,8 +386,8 @@ pub fn parse_header(
                     messages = add(messages, tk, "cannot use `import all` without `module`");
                 }
             } else if let (Some(tk), Some(_)) = (&all_tk, &pub_tk) {
-                let m = lean_calls::init::data::to_string::name::to_string(
-                    lean_calls::init::prelude::get_id(&i[4]),
+                let m = slean_init::core_data::init::data::to_string::name::name_to_string(
+                    slean_init::core_data::init::prelude::syntax_get_id(&i[4]),
                     true,
                 );
                 let msg = format!(

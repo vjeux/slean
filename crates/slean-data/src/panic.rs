@@ -28,7 +28,7 @@ pub fn panic_with_pos<T: Value>(
 
 /// `toString n` for a `Name` inside an interpolated panic message (`Name.toString n`, escaped).
 pub fn name_str(n: &lean_types::init::prelude::Name) -> String {
-    lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
         .as_str()
         .to_string()
 }

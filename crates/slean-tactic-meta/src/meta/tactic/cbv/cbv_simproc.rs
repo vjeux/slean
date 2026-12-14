@@ -448,12 +448,12 @@ pub fn cbv_simproc_dispatch(
             continue;
         }
         let simproc_name = slean_core::private_name::private_to_user_name(decl_name);
-        let simproc_name = lean_calls::init::meta::defs::replace_prefix(
+        let simproc_name = slean_init::core_data::init::meta::defs::name_replace_prefix(
             simproc_name,
             PREFIX_SYM_SIMP.get(),
             &crate::ext::anonymous(),
         );
-        let simproc_name = lean_calls::init::meta::defs::replace_prefix(
+        let simproc_name = slean_init::core_data::init::meta::defs::name_replace_prefix(
             simproc_name,
             PREFIX_CBV.get(),
             &crate::ext::anonymous(),

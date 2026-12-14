@@ -139,7 +139,8 @@ pub fn has_quoted_ident(stx: &Syntax) -> bool {
     if slean_data::vocab::syntax::is_any_antiquot(stx.clone()) {
         return false;
     }
-    if lean_calls::init::prelude::is_of_kind(stx.clone(), &name(&["hygieneInfo"])) {
+    if slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), &name(&["hygieneInfo"]))
+    {
         return false;
     }
     match stx.view() {
@@ -350,11 +351,11 @@ pub fn precheck_ident(m: &mut PrecheckM<'_>, stx: &Syntax) -> R<()> {
 
 /// `stx[i]`.
 fn arg(stx: &Syntax, i: usize) -> Syntax {
-    lean_calls::init::prelude::get_arg(stx, &lean_obj::Nat::small(i))
+    slean_init::core_data::init::prelude::syntax_get_arg(stx, &lean_obj::Nat::small(i))
 }
 
 fn is_of_kind(stx: &Syntax, k: &[&str]) -> bool {
-    lean_calls::init::prelude::is_of_kind(stx.clone(), &name(k))
+    slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), &name(k))
 }
 
 /// `precheckApp`: `$f $args*`: the function and every argument (a named argument's value; `..`
@@ -364,7 +365,7 @@ pub fn precheck_app(m: &mut PrecheckM<'_>, stx: &Syntax) -> R<()> {
         return unsupported();
     }
     let f = arg(stx, 0);
-    let args = lean_calls::init::prelude::get_args(&arg(stx, 1));
+    let args = slean_init::core_data::init::prelude::syntax_get_args(&arg(stx, 1));
     precheck(m, &f)?;
     for a in args.iter() {
         if is_of_kind(a, &["Lean", "Parser", "Term", "namedArgument"]) {
@@ -378,7 +379,7 @@ pub fn precheck_app(m: &mut PrecheckM<'_>, stx: &Syntax) -> R<()> {
 }
 
 fn matches_null(stx: &Syntax, n: usize) -> bool {
-    lean_calls::init::prelude::matches_null(stx.clone(), &lean_obj::Nat::small(n))
+    slean_init::core_data::init::prelude::syntax_matches_null(stx.clone(), &lean_obj::Nat::small(n))
 }
 
 /// `precheckTypeAscription`: `($e : $type)` (both) or `($e :)`.
@@ -395,7 +396,10 @@ pub fn precheck_type_ascription(m: &mut PrecheckM<'_>, stx: &Syntax) -> R<()> {
     if !is_of_kind(&info, &["hygieneInfo"]) {
         return unsupported();
     }
-    if !lean_calls::init::prelude::matches_ident(&arg(&info, 0), &Name::anonymous()) {
+    if !slean_init::core_data::init::prelude::syntax_matches_ident(
+        &arg(&info, 0),
+        &Name::anonymous(),
+    ) {
         return unsupported();
     }
     let e = arg(stx, 1);
@@ -422,7 +426,7 @@ pub fn precheck_explicit(m: &mut PrecheckM<'_>, stx: &Syntax) -> R<()> {
 /// exceptions not); the failed ones reported together.
 pub fn precheck_choice(m: &mut PrecheckM<'_>, stx: &Syntax) -> R<()> {
     use lean_obj::except::LeanException as _;
-    let args = lean_calls::init::prelude::get_args(stx);
+    let args = slean_init::core_data::init::prelude::syntax_get_args(stx);
     let mut fails: Vec<MessageData> = Vec::new();
     let mut checks: Vec<Option<Exception>> = Vec::new();
     for a in args.iter() {

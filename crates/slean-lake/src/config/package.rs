@@ -144,7 +144,7 @@ fn lean_byte(pkg: &Obj, i: usize) -> u8 {
 }
 
 fn plain(n: &Obj) -> LString {
-    lean_calls::init::data::to_string::name::to_string(Name::cast_ref(n).clone(), false)
+    slean_init::core_data::init::data::to_string::name::name_to_string(Name::cast_ref(n).clone(), false)
 }
 
 fn under(base: FilePath, sub: &str) -> FilePath {
@@ -515,7 +515,7 @@ pub fn package_inst_query_json_lam_0(p: Obj) -> Obj {
     let n = Name::cast_ref(p.ctor().expect("a Package").field(2)).clone();
     Obj::new_ctor(
         3,
-        [lean_calls::init::data::to_string::name::to_string(n, true).into_obj()],
+        [slean_init::core_data::init::data::to_string::name::name_to_string(n, true).into_obj()],
         0,
     )
     .finish()
@@ -524,5 +524,5 @@ pub fn package_inst_query_json_lam_0(p: Obj) -> Obj {
 /// `Lake.Package.instQueryText._lam_0`: `pkg.prettyName` (`baseName.toString false`).
 pub fn package_inst_query_text_lam_0(p: Obj) -> Obj {
     let n = Name::cast_ref(p.ctor().expect("a Package").field(1)).clone();
-    lean_calls::init::data::to_string::name::to_string(n, false).into_obj()
+    slean_init::core_data::init::data::to_string::name::name_to_string(n, false).into_obj()
 }

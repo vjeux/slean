@@ -56,7 +56,7 @@ fn raw_end_pos(s: &LString) -> PosRaw {
 
 /// `stx.getPos? (canonicalOnly := true)`.
 fn canonical_pos(stx: &Syntax) -> Option<PosRaw> {
-    lean_calls::init::prelude::syntax_get_pos_q(stx, true)
+    slean_init::core_data::init::prelude::syntax_get_pos_q(stx, true)
         .get()
         .cloned()
 }
@@ -345,10 +345,9 @@ pub fn exec_verso_blocks(
     blocks: Obj,
     file_map_q: LOption<lean_types::lean::data::position::FileMap>,
 ) -> R<VersoDocResult> {
-    use lean_calls::lean::core_m as cm;
     use lean_types::lean::elab::doc_string::SuggestionMode;
     use lean_types::lean::message::BaseMessageApi as _;
-    let msgs = cm::get_and_empty_message_log(t.inner_mut().inner_mut())?;
+    let msgs = slean_env::core_m_ops::get_and_empty_message_log(t.inner_mut().inner_mut())?;
     let r = (|| -> R<_> {
         let run = |t: &mut TermM<'_>| {
             ds::doc_m_exec(t, decl_name.clone(), binders, SuggestionMode::Batch, |m| {
@@ -514,7 +513,7 @@ pub fn verso_doc_string(
             deferred,
         ));
     }
-    if lean_calls::init::prelude::is_of_kind(body, VERSO_COMMENT_BODY.get()) {
+    if slean_init::core_data::init::prelude::syntax_is_of_kind(body, VERSO_COMMENT_BODY.get()) {
         return slean_version::if_else_ge_4_36!({
             {
                 let view = verso_docstring_view_of(doc_comment);
@@ -537,7 +536,7 @@ pub fn verso_doc_string(
             }
         });
     }
-    let text = lean_calls::init::meta::defs::get_doc_string(doc_comment);
+    let text = slean_init::core_data::init::meta::defs::tsyntax_get_doc_string(doc_comment);
     verso_doc_string_of_text(t, decl_name, binders, text)
 }
 
@@ -573,7 +572,7 @@ pub fn verso_doc_string_from_string(
     decl_name: lean_types::init::prelude::Name,
     doc_comment: LString,
 ) -> R<VersoDocResult> {
-    let binders = lean_calls::init::prelude::mk_null_node(LArray::new());
+    let binders = slean_init::core_data::init::prelude::mk_null_node(LArray::new());
     verso_doc_string_of_text(t, decl_name, binders, doc_comment)
 }
 
@@ -795,7 +794,7 @@ pub(crate) fn term_with_ref<T>(
     f: impl FnOnce(&mut TermM<'_>) -> T,
 ) -> T {
     let core_ctx = t.inner().inner().ctx().clone();
-    let new_ref = lean_calls::init::prelude::replace_ref(r, core_ctx.r#ref());
+    let new_ref = slean_init::core_data::init::prelude::replace_ref(r, core_ctx.r#ref());
     let core_ctx = core_ctx.with_ref(new_ref);
     t.with_inner(|meta| meta.map_inner(|core| core.rebind(&core_ctx)), f)
 }
@@ -846,12 +845,13 @@ pub fn get_doc_string_text_term(t: &mut TermM<'_>, stx: &TSyntax) -> R<LString> 
 /// `validateDocComment docstring` in `TermElabM`: each invalid manual link logged, at its own
 /// position when the comment has one.
 pub fn validate_doc_comment_term(t: &mut TermM<'_>, docstring: &TSyntax) -> R<()> {
-    let str = lean_calls::init::meta::defs::get_doc_string(docstring);
-    let body = lean_calls::init::prelude::get_arg(docstring.raw(), &Nat::small(1));
-    let pos_q: Option<PosRaw> = lean_calls::init::prelude::get_head_info_q(&body)
+    let str = slean_init::core_data::init::meta::defs::tsyntax_get_doc_string(docstring);
+    let body =
+        slean_init::core_data::init::prelude::syntax_get_arg(docstring.raw(), &Nat::small(1));
+    let pos_q: Option<PosRaw> = slean_init::core_data::init::prelude::syntax_get_head_info_q(&body)
         .get()
         .and_then(|info| {
-            lean_calls::init::prelude::source_info_get_pos_q(info, false)
+            slean_init::core_data::init::prelude::source_info_get_pos_q(info, false)
                 .get()
                 .cloned()
         });
@@ -917,7 +917,8 @@ pub fn add_markdown_doc_string_term(
     }
     validate_doc_comment_term(t, doc_comment)?;
     let doc_string = get_doc_string_text_term(t, doc_comment)?;
-    let doc_string = lean_calls::init::data::string::extra::remove_leading_spaces(doc_string);
+    let doc_string =
+        slean_init::core_data::init::data::string::extra::string_remove_leading_spaces(doc_string);
     term_modify_env(t, |env| {
         slean_core::rt::compat::map_ext_insert(
             slean_parser::lean_globals::lean::doc_string::extension::DOC_STRING_EXT
@@ -1129,14 +1130,14 @@ pub fn add_inherited_doc_string_term(
             .async_mode()
             .clone();
         let inhabited = Inhabited::mk(Name::anonymous());
-        lean_calls::lean::env_extension::find_q(
+        slean_env::env_extension::map_find(
             // v4.37's compiled `MapDeclarationExtension.find?` borrows the instance.
             slean_version::if_else_ge_4_37!({ &inhabited } else { inhabited }),
             &ext,
             env,
             n.clone(),
             &mode,
-            1,
+            lean_types::lean::environment::OLeanLevel::from_repr(1),
         )
     };
     let attr_msg = |suffix: &str| {
@@ -1147,7 +1148,7 @@ pub fn add_inherited_doc_string_term(
         )
     };
     let env = t.inner().inner().env();
-    if lean_calls::lean::environment::get_module_idx_for_q(&env, &decl_name)
+    if slean_env::environment::get_module_idx_for_q(&env, &decl_name)
         .get()
         .is_some()
     {
@@ -1165,7 +1166,7 @@ pub fn add_inherited_doc_string_term(
         ));
         return term_throw_error(t, msg);
     }
-    let is_private = |n: &Name| lean_calls::lean::private_name::is_private_name(n);
+    let is_private = |n: &Name| slean_core::private_name::is_private_name(n);
     let insert_inherit = |t: &mut TermM<'_>| {
         term_modify_env(t, |env| {
             slean_core::rt::compat::map_ext_insert(

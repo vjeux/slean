@@ -64,7 +64,7 @@ pub fn to_result(l: &Level, mvars: bool, l_index: &Obj) -> PResult {
                 // `n.name.replacePrefix `_uniq (Name.mkSimple "?_mvar")`
                 None => {
                     use lean_types::lean::level::LevelMVarIdApi as _;
-                    let n = lean_calls::init::meta::defs::replace_prefix(
+                    let n = slean_init::core_data::init::meta::defs::name_replace_prefix(
                         a0.name().clone(),
                         &name(&["_uniq"]),
                         &name(&["?_mvar"]),
@@ -88,9 +88,10 @@ fn atom(val: &str) -> Syntax {
 
 /// `Syntax.mkNumLit (toString n)` (`quote n`).
 fn num_lit(n: &Nat) -> Syntax {
-    let digits = lean_calls::init::data::repr::repr_fast(n.clone());
+    let digits = slean_init::core_data::init::data::repr::nat_repr_fast(n.clone());
     Syntax::from_obj(
-        lean_calls::init::meta::defs::mk_num_lit(digits, SourceInfo::none()).into_obj(),
+        slean_init::core_data::init::meta::defs::syntax_mk_num_lit(digits, SourceInfo::none())
+            .into_obj(),
     )
 }
 
@@ -201,7 +202,7 @@ pub fn result_format(r: &PResult, top: bool) -> lean_types::init::data::format::
     };
     match r.view() {
         ResultView::Leaf { a0 } => Format::text(
-            lean_calls::init::data::to_string::name::to_string(a0.clone(), true),
+            slean_init::core_data::init::data::to_string::name::name_to_string(a0.clone(), true),
         ),
         ResultView::Num { a0 } => t(&a0.to_string()),
         ResultView::Offset { a0, a1 } if a1.to_u64() == Some(0) => result_format(a0, top),

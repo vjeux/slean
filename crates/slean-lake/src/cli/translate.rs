@@ -20,7 +20,7 @@ pub fn descope_syntax(stx: Syntax) -> Syntax {
         } => Syntax::ident(
             info.clone(),
             raw_val.clone(),
-            lean_calls::init::prelude::erase_macro_scopes(val),
+            slean_init::core_data::init::prelude::name_erase_macro_scopes(val),
             preresolved.clone(),
         ),
         SyntaxView::Node { info, kind, args } => {

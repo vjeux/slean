@@ -859,7 +859,8 @@ pub fn derive_partial_correctness(
     } else {
         PARTIAL_CORRECTNESS.get()
     };
-    let induct_name = lean_calls::init::prelude::name_append(name.clone(), suffix.clone());
+    let induct_name =
+        slean_init::core_data::init::prelude::name_append(name.clone(), suffix.clone());
     // run by realizeConst, maybe elsewhere: its Lean values are captures (spec 003 FR13)
     let caps = vec![
         name.clone().into_obj(),
@@ -895,7 +896,8 @@ fn derive_partial_correctness_act(
     } else {
         FIXPOINT_INDUCT.get()
     };
-    let fixpoint_induct_thm = lean_calls::init::prelude::name_append(name.clone(), suffix.clone());
+    let fixpoint_induct_thm =
+        slean_init::core_data::init::prelude::name_append(name.clone(), suffix.clone());
     let env = m.inner().env();
     if !slean_env::environment::contains(env, fixpoint_induct_thm.clone(), true) {
         call_derive_induction(m, name.clone(), is_conclusion_mutual, false)?;
@@ -1018,7 +1020,7 @@ fn derive_partial_correctness_body(
                 } else {
                     format!("motive_{}", i + 1)
                 };
-                (lean_calls::init::prelude::mk_simple(lean_obj::LString::new(&n)), mt.clone())
+                (slean_init::core_data::init::prelude::name_mk_simple(lean_obj::LString::new(&n)), mt.clone())
             })
             .collect();
         with_local_decls_d(m, &decls, 0, Vec::new(), &mut |m, motives| {
@@ -1264,7 +1266,7 @@ pub(crate) fn call_derive_induction(
 pub fn derive_induction(m: &mut MetaM<'_>, name: Name, is_mutual: bool, strong: bool) -> Res<()> {
     use lean_obj::Value;
     let post_fix = get_induction_principle_postfix(m, &name, is_mutual, strong)?;
-    let induct_name = lean_calls::init::prelude::name_append(name.clone(), post_fix);
+    let induct_name = slean_init::core_data::init::prelude::name_append(name.clone(), post_fix);
     // run by realizeConst, maybe elsewhere: its Lean values are captures (spec 003 FR13)
     let caps = vec![
         name.clone().into_obj(),
@@ -1760,7 +1762,7 @@ fn derive_induction_body(
                         .iter()
                         .map(|info| match info.name.view() {
                             lean_types::init::prelude::NameView::Str { str: s, .. } => {
-                                lean_calls::init::prelude::mk_simple(s.clone())
+                                slean_init::core_data::init::prelude::name_mk_simple(s.clone())
                             }
                             _ => F_NAME.get().clone(),
                         })

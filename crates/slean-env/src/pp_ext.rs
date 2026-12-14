@@ -135,7 +135,9 @@ pub fn pp_const_name_with_infos(ctx: PPContext, n: Name) -> FormatWithInfos {
     match run(fns.pp_const_name_with_infos(), &ctx, n.clone().into_obj()) {
         Ok(f) => FormatWithInfos::from_obj(f),
         Err(ex) => with_infos(fallback(&ctx, "constant", ex, || {
-            Format::text(lean_calls::init::data::to_string::name::to_string(n, true))
+            Format::text(
+                slean_init::core_data::init::data::to_string::name::name_to_string(n, true),
+            )
         })),
     }
 }

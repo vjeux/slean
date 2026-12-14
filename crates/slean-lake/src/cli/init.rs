@@ -15,14 +15,14 @@ use lean_types::init::prelude::{Inhabited, InhabitedApi, Name, NameView};
 
 /// `toString` of a name (`Name.toString`, escaping by default).
 fn name_str(n: &Name, escape: bool) -> String {
-    lean_calls::init::data::to_string::name::to_string(n.clone(), escape)
+    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), escape)
         .as_str()
         .to_string()
 }
 
 /// `repr` of a string (`String.quote`).
 fn repr(s: &str) -> String {
-    lean_calls::init::data::repr::string_quote(LString::new(s))
+    slean_init::core_data::init::data::repr::string_quote(LString::new(s))
         .as_str()
         .to_string()
 }

@@ -26,7 +26,7 @@ fn cmd_kind(k: &str) -> Name {
 /// Markdown doc comment's body (`commentBody #[.atom _ text, _]`), else `throwErrorAt stx
 /// "unexpected doc string{indentD stx}"`.
 fn get_doc_string_text(m: &mut CommandM<'_>, stx: Syntax) -> Result<LString, Exception> {
-    let body = lean_calls::init::prelude::get_arg(&stx, &lean_obj::Nat::small(1));
+    let body = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &lean_obj::Nat::small(1));
     slean_version::if_ge_4_36! {
         if let SyntaxView::Node { kind, args, .. } = body.view()
             && *kind == cmd_kind("commentBody")
@@ -99,7 +99,7 @@ fn args(stx: &Syntax) -> Vec<Syntax> {
 
 /// `stx.getKind`.
 fn kind(stx: &Syntax) -> Name {
-    lean_calls::init::prelude::get_kind(stx.clone())
+    slean_init::core_data::init::prelude::syntax_get_kind(stx.clone())
 }
 
 /// `stx.isNone`: an empty null node, or `missing`.
@@ -115,11 +115,11 @@ fn is_none(stx: &Syntax) -> bool {
 }
 
 fn get_id(stx: &Syntax) -> Name {
-    lean_calls::init::prelude::get_id(stx)
+    slean_init::core_data::init::prelude::syntax_get_id(stx)
 }
 
 fn name_str(n: &Name) -> String {
-    lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
         .as_str()
         .to_string()
 }
@@ -294,7 +294,8 @@ pub fn has_inherit_doc(attrs: &Syntax) -> bool {
     attr_instances(attrs).iter().any(|attr| {
         let a = arg(attr, 1);
         kind(&a) == simple
-            && lean_calls::init::prelude::erase_macro_scopes(&get_id(&arg(&a, 0))) == inherit
+            && slean_init::core_data::init::prelude::name_erase_macro_scopes(&get_id(&arg(&a, 0)))
+                == inherit
     })
 }
 
@@ -1071,7 +1072,10 @@ pub fn mk_handler_unsafe(
     use lean_types::lean::expr::ExprView;
     let env = ctx.env().clone();
     let opts = ctx.opts().clone();
-    let shown = lean_calls::init::data::to_string::name::to_string(const_name.clone(), true);
+    let shown = slean_init::core_data::init::data::to_string::name::name_to_string(
+        const_name.clone(),
+        true,
+    );
     let Some(info) = slean_env::environment::find_q(env.clone(), const_name.clone(), false)
         .get()
         .cloned()

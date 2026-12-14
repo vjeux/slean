@@ -153,7 +153,7 @@ pub fn lean_lib_rec_build_default_facets(
 }
 
 fn name_str(n: &Obj) -> String {
-    lean_calls::init::data::to_string::name::to_string(
+    slean_init::core_data::init::data::to_string::name::name_to_string(
         lean_types::init::prelude::Name::cast_ref(n).clone(),
         true,
     )

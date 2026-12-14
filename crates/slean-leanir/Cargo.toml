@@ -10,6 +10,8 @@ repository.workspace = true
 path = "src/lib.rs"
 
 [dependencies]
+# Init and Std in Rust (spec 002 FR29): their ports called directly.
+slean-init = { path = "../slean-init" }
 lean-obj = { path = "../lean-obj" }
 lean-types = { path = "../lean-types" }
 lean-calls = { path = "../lean-calls" }

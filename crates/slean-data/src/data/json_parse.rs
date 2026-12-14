@@ -292,7 +292,7 @@ impl P<'_> {
         let k = LString::new(&self.str()?);
         self.ws();
         if kvs.contains(cmp, &k) {
-            let q = lean_calls::init::data::repr::string_quote(k);
+            let q = slean_init::core_data::init::data::repr::string_quote(k);
             return fail(&format!("duplicate object key {}", q.as_str()));
         }
         self.lookahead(|c| c == ':', ":")?;

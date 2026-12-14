@@ -10,6 +10,8 @@ repository.workspace = true
 path = "src/lib.rs"
 
 [dependencies]
+# Init and Std in Rust (spec 002 FR29): their ports called directly.
+slean-init = { path = "../slean-init" }
 # spec 016 FR56: crates whose ports slean-lake calls directly (all already reached through
 # slean-frontend, so the build order is unchanged).
 slean-compiler-ir = { path = "../slean-compiler-ir" }

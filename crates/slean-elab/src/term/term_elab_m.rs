@@ -500,7 +500,7 @@ pub fn elab_type(m: &mut TermM<'_>, stx: Syntax) -> TermResult<Expr> {
 /// a position).
 pub(crate) fn with_ref<R>(m: &mut TermM<'_>, r: &Syntax, f: impl FnOnce(&mut TermM<'_>) -> R) -> R {
     let core_ctx = m.inner().inner().ctx().clone();
-    let new_ref = lean_calls::init::prelude::replace_ref(r, core_ctx.r#ref());
+    let new_ref = slean_init::core_data::init::prelude::replace_ref(r, core_ctx.r#ref());
     let core_ctx = core_ctx.with_ref(new_ref);
     m.with_inner(
         |meta| meta.map_inner(|core| core.rebind(&core_ctx)),
@@ -1469,7 +1469,7 @@ pub fn elab_using_elab_fns(
 ) -> TermResult<Expr> {
     use lean_types::lean::core_m::StateApi as _;
     let s = crate::term::term_elab_m::save_state(m)?;
-    let k = lean_calls::init::prelude::get_kind(stx.clone());
+    let k = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
     let env = m.inner().inner().with_state(|st| st.env().clone());
     let attr = crate::lean_globals::lean::elab::term::term_elab_m::TERM_ELAB_ATTRIBUTE
         .get()
@@ -1830,7 +1830,7 @@ pub fn resolve_name(
     use lean_types::init::prelude::PreresolvedView;
     use lean_types::lean::elab::info_tree::types::{CompletionInfo, CompletionInfoApi};
     let lctx = m.inner().ctx().lctx().clone();
-    let id = lean_calls::init::prelude::get_id(&stx);
+    let id = slean_init::core_data::init::prelude::syntax_get_id(&stx);
     crate::info_tree::main::add_completion_info(
         m,
         CompletionInfo::id(stx, id, false, lctx, expected_type_q),
@@ -2187,7 +2187,7 @@ pub fn mvar_error_info_log_error(
             None => msg,
             Some(arg_name) => {
                 let arg_name = Name::cast_ref(arg_name).clone();
-                if lean_calls::init::prelude::has_macro_scopes(&arg_name) {
+                if slean_init::core_data::init::prelude::name_has_macro_scopes(&arg_name) {
                     msg
                 } else {
                     MessageData::compose(
@@ -2419,11 +2419,11 @@ static K_NO_IMPLICIT_LAMBDA: LeanLazy<Name> = LeanLazy::new(|| term_kind("noImpl
 static K_TYPE_ASCRIPTION: LeanLazy<Name> = LeanLazy::new(|| term_kind("typeAscription"));
 
 fn stx_is_of_kind(stx: &Syntax, k: &Name) -> bool {
-    lean_calls::init::prelude::is_of_kind(stx.clone(), k)
+    slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), k)
 }
 
 fn stx_arg(stx: &Syntax, i: u64) -> Syntax {
-    lean_calls::init::prelude::get_arg(stx, &lean_obj::Nat::from_u64(i))
+    slean_init::core_data::init::prelude::syntax_get_arg(stx, &lean_obj::Nat::from_u64(i))
 }
 
 /// `isExplicit stx`: `@f`.
@@ -2434,7 +2434,7 @@ pub fn is_explicit(stx: Syntax) -> bool {
 /// `isExplicitApp stx`: `@f a ...`.
 pub fn is_explicit_app(stx: Syntax) -> bool {
     lean_calls::init::prelude::name_beq(
-        &lean_calls::init::prelude::get_kind(stx.clone()),
+        &slean_init::core_data::init::prelude::syntax_get_kind(stx.clone()),
         K_APP.get(),
     ) && is_explicit(stx_arg(&stx, 0))
 }
@@ -2448,10 +2448,13 @@ pub fn is_lambda_with_implicit(stx: Syntax) -> bool {
     if !stx_is_of_kind(&basic, K_BASIC_FUN.get()) {
         return false;
     }
-    if !lean_calls::init::prelude::matches_null(stx_arg(&basic, 1), &lean_obj::Nat::from_u64(0)) {
+    if !slean_init::core_data::init::prelude::syntax_matches_null(
+        stx_arg(&basic, 1),
+        &lean_obj::Nat::from_u64(0),
+    ) {
         return false;
     }
-    lean_calls::init::prelude::get_args(&stx_arg(&basic, 0))
+    slean_init::core_data::init::prelude::syntax_get_args(&stx_arg(&basic, 0))
         .iter()
         .any(|b| {
             stx_is_of_kind(b, K_IMPLICIT_BINDER.get()) || stx_is_of_kind(b, K_INST_BINDER.get())
@@ -2637,7 +2640,7 @@ pub fn elab_implicit_lambda_loop(
     let (n, d, b) = (n.clone(), d.clone(), b.clone());
     with_fresh_macro_scope_r(m, move |m| {
         let core_ctx = m.inner().inner().ctx().clone();
-        let n = lean_calls::init::prelude::lean_add_macro_scope(
+        let n = slean_init::core_data::init::prelude::add_macro_scope(
             core_ctx.to_cold().quot_context().clone(),
             n,
             core_ctx.to_cold().curr_macro_scope().clone(),
@@ -2906,21 +2909,26 @@ pub fn expr_to_syntax(m: &mut TermM<'_>, e: Expr) -> TermResult<Syntax> {
     use lean_types::init::prelude::{PosRaw, PosRawApi, SubstringRaw, SubstringRawApi, SyntaxApi};
     with_fresh_macro_scope_r(m, move |m| {
         let core_ctx = m.inner().inner().ctx().clone();
-        let info = lean_calls::init::prelude::from_ref(core_ctx.r#ref(), false);
+        let info =
+            slean_init::core_data::init::prelude::source_info_from_ref(core_ctx.r#ref(), false);
         let atom = Syntax::atom(info.clone(), LString::new("?"));
         let raw = SubstringRaw::mk(
             LString::new("m"),
             PosRaw::mk(lean_obj::Nat::small(0)),
             PosRaw::mk(lean_obj::Nat::small(1)),
         );
-        let val = lean_calls::init::prelude::lean_add_macro_scope(
+        let val = slean_init::core_data::init::prelude::add_macro_scope(
             core_ctx.to_cold().quot_context().clone(),
             crate::options::name_of(&["m"]),
             core_ctx.to_cold().curr_macro_scope().clone(),
         );
         let ident = Syntax::ident(info.clone(), raw, val, List::from_vec(vec![]));
-        let result =
-            lean_calls::init::prelude::node2(info, K_SYNTHETIC_HOLE.get().clone(), atom, ident);
+        let result = slean_init::core_data::init::prelude::syntax_node2(
+            info,
+            K_SYNTHETIC_HOLE.get().clone(),
+            atom,
+            ident,
+        );
         let e_type = slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), e.clone())?;
         let mvar = elab_term(m, result.clone(), LOption::some(e_type), true, true)?;
         crate::builtin_term::mvar_id_assign_spec(
@@ -3995,8 +4003,10 @@ pub fn quoted_ident(
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     let cold = m.inner().inner().ctx().to_cold().clone();
     let n = crate::options::name_of(parts);
-    let raw = lean_calls::init::prelude::to_raw_substring_prime(LString::new(&parts.join(".")));
-    let val = lean_calls::init::prelude::lean_add_macro_scope(
+    let raw = slean_init::core_data::init::prelude::string_to_raw_substring_prime(LString::new(
+        &parts.join("."),
+    ));
+    let val = slean_init::core_data::init::prelude::add_macro_scope(
         cold.quot_context().clone(),
         n.clone(),
         cold.curr_macro_scope().clone(),
@@ -4565,7 +4575,7 @@ pub fn add_auto_bound_implicits_inlay_hint_deferred(
             m,
             slean_data::vocab::expr::fvar_id_bang(a),
         )?;
-        let name = lean_calls::init::data::to_string::name::to_string(n, true)
+        let name = slean_init::core_data::init::data::to_string::name::name_to_string(n, true)
             .as_str()
             .to_string();
         let ty = slean_meta::infer_type::exports::infer_type_imp(m, a.clone())?;
@@ -4614,7 +4624,7 @@ pub fn add_auto_bound_implicits_inlay_hint(
             slean_data::vocab::expr::fvar_id_bang(a),
         )?;
         names.push(
-            lean_calls::init::data::to_string::name::to_string(n, true)
+            slean_init::core_data::init::data::to_string::name::name_to_string(n, true)
                 .as_str()
                 .to_string(),
         );
@@ -5060,7 +5070,7 @@ pub fn mvar_error_info_log_error_add_arg_name(
     let Some(arg_name) = found else {
         return Ok(msg);
     };
-    if lean_calls::init::prelude::has_macro_scopes(&arg_name) {
+    if slean_init::core_data::init::prelude::name_has_macro_scopes(&arg_name) {
         return Ok(msg);
     }
     use lean_types::init::data::format::basic::FormatApi as _;
@@ -5196,8 +5206,8 @@ pub fn elab_fixed_term_elab(
 ) -> TermResult<Expr> {
     use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
     use lean_types::lean::message::MessageDataApi as _;
-    let Some(idx) = lean_calls::init::meta::defs::is_nat_lit_q(
-        &lean_calls::init::prelude::get_arg(stx, &lean_obj::Nat::from_u64(1)),
+    let Some(idx) = slean_init::core_data::init::meta::defs::syntax_is_nat_lit_q(
+        &slean_init::core_data::init::prelude::syntax_get_arg(stx, &lean_obj::Nat::from_u64(1)),
     )
     .get()
     .cloned() else {
@@ -5278,14 +5288,14 @@ pub fn elab_to_syntax(
     let ctx = m.ctx().clone();
     let elabs = ctx.fixed_term_elabs().clone();
     let f = elab_to_syntax_paps::fixed_term_elab(hint_q.into_obj(), fixed_term_elab);
-    let info = lean_calls::init::prelude::from_ref(r#ref, false);
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(r#ref, false);
     let none = lean_types::init::prelude::SourceInfo::from_obj(lean_obj::Obj::boxed(2));
     let stx = Syntax::node(
         info,
         crate::quot::name(&["Lean", "Parser", "Term", "elabToSyntax"]),
         LArray::from_vec(vec![
             Syntax::atom(none.clone(), LString::new("elabToSyntax% ")),
-            lean_calls::init::meta::defs::mk_nat_lit(
+            slean_init::core_data::init::meta::defs::syntax_mk_nat_lit(
                 lean_obj::Nat::from_u64(elabs.len() as u64),
                 none,
             )
@@ -5922,13 +5932,15 @@ pub fn nested_exception_to_message_data(m: &mut TermM<'_>, ex: &Exception) -> Me
     use lean_types::lean::message::MessageDataApi as _;
     // getRefPos
     let core_ctx = m.inner().inner().ctx().clone();
-    let pos = lean_calls::init::prelude::syntax_get_pos_q(core_ctx.r#ref(), false);
+    let pos = slean_init::core_data::init::prelude::syntax_get_pos_q(core_ctx.r#ref(), false);
     let pos = pos
         .get()
         .map(|p| p.byte_idx().clone())
         .unwrap_or_else(|| lean_obj::Nat::from_u64(0));
-    let ex_pos =
-        lean_calls::init::prelude::syntax_get_pos_q(&slean_env::exception::get_ref(ex), false);
+    let ex_pos = slean_init::core_data::init::prelude::syntax_get_pos_q(
+        &slean_env::exception::get_ref(ex),
+        false,
+    );
     let msg = slean_env::exception::to_message_data(ex.clone());
     match ex_pos.get() {
         Some(p) if *p.byte_idx() != pos => {
@@ -6513,7 +6525,7 @@ pub fn mk_fresh_binder_name_red_arg(inst_monad: Obj, inst_quot: Obj) -> Obj {
             let k2 = Closure::from_fn_with(vec![caps[0].clone(), main_module], 1, |caps, args| {
                 let scp =
                     lean_obj::Nat::from_obj(args.into_iter().next().expect("the macro scope"));
-                let n = lean_calls::init::prelude::lean_add_macro_scope(
+                let n = slean_init::core_data::init::prelude::add_macro_scope(
                     Name::from_obj(caps[1].clone()),
                     crate::options::name_of(&["x"]),
                     scp,
@@ -6606,7 +6618,7 @@ pub fn use_trace_synth_msg_lam_2(ctx: &Obj) -> Obj {
     }
     let s = format!(
         "Type class instance resolution failures can be inspected with the `set_option {} true` command.",
-        lean_calls::init::data::to_string::name::to_string(name, true).as_str()
+        slean_init::core_data::init::data::to_string::name::name_to_string(name, true).as_str()
     );
     let msg = slean_data::vocab::message::message_of_format(Format::text(LString::new(&s)));
     slean_data::vocab::message::message_hint_prime(msg).into_obj()

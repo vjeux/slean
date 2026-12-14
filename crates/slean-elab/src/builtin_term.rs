@@ -34,7 +34,7 @@ fn throw_ill_formed<T>(m: &mut TermM<'_>) -> Result<T> {
 }
 
 fn arg(stx: &Syntax, i: u64) -> Syntax {
-    lean_calls::init::prelude::get_arg(stx, &Nat::from_u64(i))
+    slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::from_u64(i))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -185,7 +185,7 @@ pub fn elab_prop(
 
 /// `elabOptLevel stx`: the level, or `0` when absent.
 pub fn elab_opt_level(m: &mut TermM<'_>, stx: &Syntax) -> Result<Level> {
-    if lean_calls::init::meta::defs::is_none(stx) {
+    if slean_init::core_data::init::meta::defs::syntax_is_none(stx) {
         Ok(Level::zero())
     } else {
         tem::elab_level(m, arg(stx, 0))
@@ -270,7 +270,10 @@ pub fn elab_wait_for_expected_type(
     stx: Syntax,
     expected_type_q: LOption<Expr>,
 ) -> Result<Expr> {
-    if !lean_calls::init::prelude::is_of_kind(stx.clone(), WAIT_FOR_EXPECTED_TYPE.get()) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(
+        stx.clone(),
+        WAIT_FOR_EXPECTED_TYPE.get(),
+    ) {
         return Err(crate::exception::unsupported_syntax_exception());
     }
     let e = arg(&stx, 1);
@@ -364,7 +367,7 @@ pub fn elab_str_lit(
     stx: &Syntax,
     _expected_type_q: &LOption<Expr>,
 ) -> Result<Expr> {
-    match lean_calls::init::meta::defs::is_str_lit_q(stx).get() {
+    match slean_init::core_data::init::meta::defs::syntax_is_str_lit_q(stx).get() {
         Some(val) => Ok(slean_data::vocab::expr::mk_str_lit(val.clone())),
         None => throw_ill_formed(m),
     }
@@ -407,7 +410,7 @@ pub fn elab_num_lit(
     stx: Syntax,
     expected_type_q: LOption<Expr>,
 ) -> Result<Expr> {
-    let Some(val) = lean_calls::init::meta::defs::is_nat_lit_q(&stx)
+    let Some(val) = slean_init::core_data::init::meta::defs::syntax_is_nat_lit_q(&stx)
         .get()
         .cloned()
     else {
@@ -505,7 +508,7 @@ pub fn elab_raw_nat_lit(
     stx: &Syntax,
     _expected_type_q: &LOption<Expr>,
 ) -> Result<Expr> {
-    match lean_calls::init::meta::defs::is_nat_lit_q(&arg(stx, 1)).get() {
+    match slean_init::core_data::init::meta::defs::syntax_is_nat_lit_q(&arg(stx, 1)).get() {
         Some(val) => Ok(slean_data::vocab::expr::mk_raw_nat_lit(val.clone())),
         None => throw_ill_formed(m),
     }
@@ -525,7 +528,7 @@ pub fn elab_scientific_lit(
     expected_type_q: LOption<Expr>,
 ) -> Result<Expr> {
     use lean_types::ProdApi;
-    let Some(p) = lean_calls::init::meta::defs::is_scientific_lit_q(&stx)
+    let Some(p) = slean_init::core_data::init::meta::defs::syntax_is_scientific_lit_q(&stx)
         .get()
         .cloned()
     else {
@@ -582,7 +585,7 @@ pub fn elab_char_lit(
     stx: &Syntax,
     _expected_type_q: &LOption<Expr>,
 ) -> Result<Expr> {
-    match lean_calls::init::meta::defs::is_char_lit_q(stx).get() {
+    match slean_init::core_data::init::meta::defs::syntax_is_char_lit_q(stx).get() {
         Some(c) => Ok(Expr::app(
             Expr::r#const(
                 CHAR_OF_NAT.get().clone(),
@@ -656,7 +659,7 @@ pub fn elab_ensure_type_of(
     stx: &Syntax,
     _expected_type_q: &LOption<Expr>,
 ) -> Result<Expr> {
-    let Some(msg) = lean_calls::init::meta::defs::is_str_lit_q(&arg(stx, 2))
+    let Some(msg) = slean_init::core_data::init::meta::defs::syntax_is_str_lit_q(&arg(stx, 2))
         .get()
         .cloned()
     else {
@@ -688,7 +691,7 @@ pub fn elab_ensure_expected_type(
     stx: &Syntax,
     expected_type_q: LOption<Expr>,
 ) -> Result<Expr> {
-    let Some(msg) = lean_calls::init::meta::defs::is_str_lit_q(&arg(stx, 1))
+    let Some(msg) = slean_init::core_data::init::meta::defs::syntax_is_str_lit_q(&arg(stx, 1))
         .get()
         .cloned()
     else {
@@ -743,8 +746,8 @@ pub fn elab_synthetic_hole(
     use lean_types::lean::meta::basic::{ContextApi as _, StateApi as _};
     use lean_types::lean::metavar_context::{MetavarDeclApi as _, MetavarKind};
     let a = arg(&stx, 1);
-    let user_name = if lean_calls::init::prelude::is_ident(&a) {
-        lean_calls::init::prelude::get_id(&a)
+    let user_name = if slean_init::core_data::init::prelude::syntax_is_ident(&a) {
+        slean_init::core_data::init::prelude::syntax_get_id(&a)
     } else {
         Name::anonymous()
     };
@@ -871,7 +874,7 @@ pub fn get_mvar_from_user_name(
     ident: &Syntax,
 ) -> Result<Expr> {
     use lean_types::lean::meta::basic::StateApi as _;
-    let id = lean_calls::init::prelude::get_id(ident);
+    let id = slean_init::core_data::init::prelude::syntax_get_id(ident);
     let mctx = m.with_state(|s| s.mctx().clone());
     match slean_data::vocab::metavar_context::find_user_name_q(&mctx, &id)
         .get()
@@ -904,7 +907,10 @@ pub fn elab_wait_if_type_mvar(
     stx: Syntax,
     expected_type_q: LOption<Expr>,
 ) -> Result<Expr> {
-    if !lean_calls::init::prelude::is_of_kind(stx.clone(), WAIT_IF_TYPE_MVAR.get()) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(
+        stx.clone(),
+        WAIT_IF_TYPE_MVAR.get(),
+    ) {
         return unsupported();
     }
     let (n, b) = (arg(&stx, 2), arg(&stx, 4));
@@ -927,7 +933,10 @@ pub fn elab_wait_if_type_contains_mvar(
     stx: Syntax,
     expected_type_q: LOption<Expr>,
 ) -> Result<Expr> {
-    if !lean_calls::init::prelude::is_of_kind(stx.clone(), WAIT_IF_TYPE_CONTAINS_MVAR.get()) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(
+        stx.clone(),
+        WAIT_IF_TYPE_CONTAINS_MVAR.get(),
+    ) {
         return unsupported();
     }
     let (n, b) = (arg(&stx, 2), arg(&stx, 4));
@@ -953,7 +962,10 @@ pub fn elab_wait_if_contains_mvar(
     stx: Syntax,
     expected_type_q: LOption<Expr>,
 ) -> Result<Expr> {
-    if !lean_calls::init::prelude::is_of_kind(stx.clone(), WAIT_IF_CONTAINS_MVAR.get()) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(
+        stx.clone(),
+        WAIT_IF_CONTAINS_MVAR.get(),
+    ) {
         return unsupported();
     }
     let (n, b) = (arg(&stx, 2), arg(&stx, 4));
@@ -979,11 +991,11 @@ pub fn elab_let_mvar(
 ) -> Result<Expr> {
     use lean_types::lean::meta::basic::StateApi as _;
     use lean_types::lean::metavar_context::MetavarKind;
-    if !lean_calls::init::prelude::is_of_kind(stx.clone(), LET_MVAR.get()) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), LET_MVAR.get()) {
         return unsupported();
     }
     let (n, e, b) = (arg(&stx, 2), arg(&stx, 4), arg(&stx, 6));
-    let id = lean_calls::init::prelude::get_id(&n);
+    let id = slean_init::core_data::init::prelude::syntax_get_id(&n);
     let mctx = m.inner().with_state(|s| s.mctx().clone());
     if slean_data::vocab::metavar_context::find_user_name_q(&mctx, &id)
         .get()
@@ -1028,7 +1040,10 @@ pub fn elab_with_annotate_term(
     stx: Syntax,
     expected_type_q: LOption<Expr>,
 ) -> Result<Expr> {
-    if !lean_calls::init::prelude::is_of_kind(stx.clone(), WITH_ANNOTATE_TERM.get()) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(
+        stx.clone(),
+        WITH_ANNOTATE_TERM.get(),
+    ) {
         return unsupported();
     }
     let (s, e) = (arg(&stx, 1), arg(&stx, 2));
@@ -1095,12 +1110,12 @@ pub fn elab_with_decl_name(
     expected_type_q: LOption<Expr>,
 ) -> Result<Expr> {
     use lean_types::lean::core_m::ContextApi as _;
-    let id = lean_calls::init::prelude::get_id(&arg(&stx, 2));
-    let id = if lean_calls::init::meta::defs::is_none(&arg(&stx, 1)) {
+    let id = slean_init::core_data::init::prelude::syntax_get_id(&arg(&stx, 2));
+    let id = if slean_init::core_data::init::meta::defs::syntax_is_none(&arg(&stx, 1)) {
         id
     } else {
         let ns = m.inner().inner().ctx().to_cold().curr_namespace().clone();
-        lean_calls::init::prelude::name_append(ns, id)
+        slean_init::core_data::init::prelude::name_append(ns, id)
     };
     let e = arg(&stx, 3);
     // `withDeclName id <| elabTerm e expectedType?`: `withDeclName` also saves the parent
@@ -1195,7 +1210,7 @@ pub fn elab_pipe_completion(
     let n = |i: u64| Nat::from_u64(i);
     let e = tem::elab_term(
         m,
-        lean_calls::init::prelude::get_arg(&stx, &n(0)),
+        slean_init::core_data::init::prelude::syntax_get_arg(&stx, &n(0)),
         LOption::none(),
         true,
         true,
@@ -1205,7 +1220,7 @@ pub fn elab_pipe_completion(
     }
     crate::log::term_throw_error_at::<lean_obj::Obj>(
         m,
-        &lean_calls::init::prelude::get_arg(&stx, &n(1)),
+        &slean_init::core_data::init::prelude::syntax_get_arg(&stx, &n(1)),
         slean_data::vocab::message_format::string_to_message_data_port(LString::new(
             FIELD_NOTATION_ERROR,
         )),
@@ -1230,14 +1245,14 @@ pub fn elab_completion(
     use lean_types::lean::elab::info_tree::types::{CompletionInfo, CompletionInfoApi};
     use lean_types::lean::meta::basic::ContextApi as _;
     let n = |i: u64| Nat::from_u64(i);
-    let a0 = lean_calls::init::prelude::get_arg(&stx, &n(0));
-    if !lean_calls::init::prelude::is_ident(&a0) {
+    let a0 = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &n(0));
+    if !slean_init::core_data::init::prelude::syntax_is_ident(&a0) {
         return elab_pipe_completion(m, stx, expected_type_q);
     }
     let lctx = m.inner().ctx().lctx().clone();
     let info = CompletionInfo::id(
         stx.clone(),
-        lean_calls::init::prelude::get_id(&a0),
+        slean_init::core_data::init::prelude::syntax_get_id(&a0),
         true,
         lctx,
         expected_type_q.clone(),
@@ -1260,7 +1275,7 @@ pub fn elab_completion(
     }
     crate::log::term_throw_error_at::<lean_obj::Obj>(
         m,
-        &lean_calls::init::prelude::get_arg(&stx, &n(1)),
+        &slean_init::core_data::init::prelude::syntax_get_arg(&stx, &n(1)),
         slean_data::vocab::message_format::string_to_message_data_port(LString::new(
             FIELD_NOTATION_ERROR,
         )),
@@ -1324,12 +1339,12 @@ pub fn elab_value_of(
     _expected_type_q: &LOption<Expr>,
 ) -> Result<Expr> {
     use lean_types::lean::expr::ExprView;
-    let ident = lean_calls::init::prelude::get_arg(stx, &Nat::from_u64(1));
+    let ident = slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::from_u64(1));
     let Some(e) = tem::resolve_id_q(m, ident.clone(), LString::new("term"), true)?
         .get()
         .cloned()
     else {
-        let n = lean_calls::init::prelude::get_id(&ident);
+        let n = slean_init::core_data::init::prelude::syntax_get_id(&ident);
         return crate::term_ops::throw_unknown_constant_at(m, ident.clone(), n);
     };
     match e.view() {
@@ -1399,7 +1414,7 @@ pub fn elab_clear(m: &mut TermM<'_>, stx: &Syntax, expected_type_q: LOption<Expr
     use lean_types::lean::expr::ExprView;
     use lean_types::lean::meta::basic::ContextApi as _;
     let n = |i: u64| Nat::from_u64(i);
-    let a1 = lean_calls::init::prelude::get_arg(stx, &n(1));
+    let a1 = slean_init::core_data::init::prelude::syntax_get_arg(stx, &n(1));
     let fvar_id = match tem::is_local_ident_q(m, a1.clone())?
         .get()
         .map(|e| e.view())
@@ -1416,7 +1431,7 @@ pub fn elab_clear(m: &mut TermM<'_>, stx: &Syntax, expected_type_q: LOption<Expr
             unreachable!("throwErrorAt returns no value");
         }
     };
-    let body = lean_calls::init::prelude::get_arg(stx, &n(3));
+    let body = slean_init::core_data::init::prelude::syntax_get_arg(stx, &n(3));
     let can_clear = (|| -> Result<bool> {
         if let Some(et) = expected_type_q.get().cloned() {
             if slean_meta::expr_def_eq::expr_depends_on(m.inner_mut(), &et, &fvar_id)? {
@@ -1465,7 +1480,7 @@ pub fn elab_double_quoted_name(
     stx: &Syntax,
     _expected_type_q: &LOption<Expr>,
 ) -> Result<Expr> {
-    let id = lean_calls::init::prelude::get_arg(stx, &Nat::from_u64(2));
+    let id = slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::from_u64(2));
     let k = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
         vec![id.into_obj()],
         0,
@@ -1504,11 +1519,11 @@ static TERM_OPEN: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", 
 )]
 pub fn elab_open(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -> Result<Expr> {
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
-    if !lean_calls::init::prelude::is_of_kind(stx.clone(), TERM_OPEN.get()) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), TERM_OPEN.get()) {
         return Err(crate::exception::unsupported_syntax_exception());
     }
-    let decl = lean_calls::init::prelude::get_arg(&stx, &Nat::from_u64(1));
-    let e = lean_calls::init::prelude::get_arg(&stx, &Nat::from_u64(3));
+    let decl = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &Nat::from_u64(1));
+    let e = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &Nat::from_u64(3));
     let r = (|| -> Result<Expr> {
         term_push_pop_scope(m, true);
         let open_decls = crate::open::elab_open_decl(m, &decl)?;
@@ -1616,13 +1631,13 @@ pub fn elab_private_decl(
 ) -> core::result::Result<Expr, Exception> {
     use lean_types::lean::core_m::StateApi as _;
     use lean_types::lean::environment::LeanEnvironmentApi as _;
-    if !lean_calls::init::prelude::is_of_kind(
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(
         stx.clone(),
         &name_of(&["Lean", "Parser", "Term", "privateDecl"]),
     ) {
         return Err(crate::exception::unsupported_syntax_exception());
     }
-    let e = lean_calls::init::prelude::get_arg(&stx, &Nat::from_u64(1));
+    let e = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &Nat::from_u64(1));
     let env = m.inner().inner().with_state(|s| s.env().clone());
     if !env.is_exporting() {
         return tem::elab_term(m, e, expected_type_q, true, true);
@@ -1710,9 +1725,9 @@ pub fn elab_infer_instance_as(
     use lean_types::init::prelude::{Preresolved, PreresolvedApi, SyntaxApi};
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _, StateApi as _};
     use lean_types::lean::elab::synthetic_m_vars::PostponeBehavior;
-    let n = lean_calls::init::prelude::get_num_args(stx);
+    let n = slean_init::core_data::init::prelude::syntax_get_num_args(stx);
     let last = n.to_u64().unwrap_or(0).saturating_sub(1);
-    let type_stx = lean_calls::init::prelude::get_arg(stx, &Nat::from_u64(last));
+    let type_stx = slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::from_u64(last));
     let opts = slean_env::core_m_ops::checked_options(m.inner().inner().ctx());
     let wrap = slean_core::rt::options::get_bool(
         &opts,
@@ -1722,9 +1737,9 @@ pub fn elab_infer_instance_as(
     if !wrap {
         // `(_root_.inferInstanceAs $typeStx)`
         let r#ref = m.inner().inner().ctx().r#ref().clone();
-        let info = lean_calls::init::prelude::from_ref(&r#ref, false);
+        let info = slean_init::core_data::init::prelude::source_info_from_ref(&r#ref, false);
         let cold = m.inner().inner().ctx().to_cold().clone();
-        let val = lean_calls::init::prelude::lean_add_macro_scope(
+        let val = slean_init::core_data::init::prelude::add_macro_scope(
             cold.quot_context().clone(),
             name_of(&["_root_", "inferInstanceAs"]),
             cold.curr_macro_scope().clone(),
@@ -1733,12 +1748,16 @@ pub fn elab_infer_instance_as(
             name_of(&["inferInstanceAs"]),
             lean_types::List::from_vec(vec![]),
         )]);
-        let raw = lean_calls::init::prelude::to_raw_substring_prime(LString::new(
-            "_root_.inferInstanceAs",
-        ));
+        let raw = slean_init::core_data::init::prelude::string_to_raw_substring_prime(
+            LString::new("_root_.inferInstanceAs"),
+        );
         let ident = Syntax::ident(info.clone(), raw, val, pre);
-        let args = lean_calls::init::prelude::node1(info.clone(), name_of(&["null"]), type_stx);
-        let app = lean_calls::init::prelude::node2(
+        let args = slean_init::core_data::init::prelude::syntax_node1(
+            info.clone(),
+            name_of(&["null"]),
+            type_stx,
+        );
+        let app = slean_init::core_data::init::prelude::syntax_node2(
             info,
             name_of(&["Lean", "Parser", "Term", "app"]),
             ident,
@@ -1868,8 +1887,8 @@ pub fn elab_set_option(
     use lean_obj::closure::Closure;
     let (id, val) = (crate::quot::arg(stx, 1), crate::quot::arg(stx, 3));
     let (options, decl) = crate::set_option::elab_set_option(m, &id, &val)?;
-    let name = lean_calls::init::prelude::get_id(&id);
-    let erased = lean_calls::init::prelude::erase_macro_scopes(&name);
+    let name = slean_init::core_data::init::prelude::syntax_get_id(&id);
+    let erased = slean_init::core_data::init::prelude::name_erase_macro_scopes(&name);
     tem::with_ref(m, &id, |m| {
         crate::set_option::check_deprecated_option(m, &erased, &decl)
     })?;
@@ -1932,7 +1951,7 @@ pub fn elab_include_str_red_arg(m: &mut TermM<'_>, stx: lean_obj::Obj) -> Result
 fn elab_include_str_core(m: &mut TermM<'_>, stx: Syntax) -> Result<Expr> {
     use lean_types::init::data::format::basic::FormatApi as _;
     use lean_types::lean::exception::ExceptionApi as _;
-    if !lean_calls::init::prelude::is_of_kind(stx.clone(), INCLUDE_STR.get()) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), INCLUDE_STR.get()) {
         return Err(crate::exception::unsupported_syntax_exception());
     }
     let path = eval_file_path_unsafe(m, arg(&stx, 1))?;

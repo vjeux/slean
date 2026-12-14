@@ -50,7 +50,7 @@ pub fn get_antiquotation_ids(m: &mut TermM<'_>, stx: Syntax) -> Result<LArray<TS
             && !slean_data::vocab::syntax::is_escaped_antiquot(&s)
         {
             let anti = slean_data::vocab::syntax::get_antiquot_term(&s);
-            if lean_calls::init::prelude::is_ident(&anti) {
+            if slean_init::core_data::init::prelude::syntax_is_ident(&anti) {
                 ids.push(TSyntax::from_obj(lean_obj::Value::into_obj(anti)));
             } else if is_of_kind(&anti, HOLE.get()) {
             } else {
@@ -112,7 +112,7 @@ pub fn get_patterns_vars(
 /// `getAntiquotKindSpec? antiquot`: the `"term"` atom of `$e:term`, if present.
 pub fn get_antiquot_kind_spec_q(antiquot: &Syntax) -> LOption<Syntax> {
     let n = arg(&arg(antiquot, 3), 1);
-    if lean_calls::init::prelude::is_missing(&n) {
+    if slean_init::core_data::init::prelude::syntax_is_missing(&n) {
         LOption::none()
     } else {
         LOption::some(n)

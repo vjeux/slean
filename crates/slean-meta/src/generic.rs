@@ -1956,7 +1956,7 @@ fn freshen_user_names_since_idx(
             continue;
         };
         let user_name = slean_data::vocab::local_context::user_name(&decl);
-        if !lean_calls::init::prelude::has_macro_scopes(&user_name) {
+        if !slean_init::core_data::init::prelude::name_has_macro_scopes(&user_name) {
             let fresh = slean_env::core_m_ops::mk_fresh_user_name(m.core_mut(), user_name)?;
             use crate::basic::LocalDeclExt as _;
             lctx = slean_data::vocab::local_context::lctx_set_user_name(
@@ -3519,7 +3519,7 @@ fn vs_coord_aux(
             "Invalid coordinate ",
             slean_core::rt::message::of_format(
                 lean_types::init::data::format::basic::Format::text(
-                    lean_calls::init::data::repr::repr_fast(n.clone())
+                    slean_init::core_data::init::data::repr::nat_repr_fast(n.clone())
                 )
             ),
             " for ",

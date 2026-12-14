@@ -107,7 +107,9 @@ pub fn mk_antiquot_node(m: &mut CommandM<'_>, stx: &Syntax, term: &Syntax) -> R<
             }
             Some(V::Category { cat }) => return Ok(antiquot(cat.clone(), term.clone(), true)),
             Some(V::Alias { .. }) => {
-                let a = lean_calls::init::prelude::erase_macro_scopes(&crate::quot::get_id(&id));
+                let a = slean_init::core_data::init::prelude::name_erase_macro_scopes(
+                    &crate::quot::get_id(&id),
+                );
                 let k = slean_parser::safe::extension::alias_entries::get_syntax_kind_of_parser_alias_q(&a)
                     .map_err(io_to_exception(m))?;
                 return Ok(antiquot(
@@ -194,7 +196,7 @@ pub fn mk_splice_pat(
     let a = mk_antiquot_node(m, stx, id)?;
     let s =
         slean_data::vocab::syntax::mk_antiquot_suffix_splice_node(kind, a, LString::new(suffix));
-    Ok(lean_calls::init::prelude::mk_null_node(
+    Ok(slean_init::core_data::init::prelude::mk_null_node(
         lean_obj::LArray::from_vec(vec![s]),
     ))
 }
@@ -246,8 +248,8 @@ pub fn mk_syntax_and_pat(
     };
     let pat = if let Some(s) = s {
         let p = imports::lift_macro_m(m, imports::str_lit_to_pattern_pap(s).into_obj())?;
-        let mk = |t: &str| lean_calls::init::prelude::mk_atom(LString::new(t));
-        lean_calls::init::prelude::mk_node(
+        let mk = |t: &str| slean_init::core_data::init::prelude::mk_atom(LString::new(t));
+        slean_init::core_data::init::prelude::mk_node(
             name(&["token_antiquot"]),
             lean_obj::LArray::from_vec(vec![Syntax::from_obj(p), mk("%"), mk("$"), id.clone()]),
         )
@@ -260,7 +262,7 @@ pub fn mk_syntax_and_pat(
     } else if let Some((inner, sep)) =
         sep_by_parts(stx, "sepBy").or_else(|| sep_by_parts(stx, "sepBy1"))
     {
-        let sep_s = lean_calls::init::meta::defs::is_str_lit_q(&sep)
+        let sep_s = slean_init::core_data::init::meta::defs::syntax_is_str_lit_q(&sep)
             .get()
             .cloned()
             .unwrap_or_else(|| LString::new(""));

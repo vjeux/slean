@@ -169,9 +169,12 @@ impl Builder {
                     return;
                 }
                 let mut func_name =
-                    lean_calls::init::data::to_string::name::to_string(data.cls().clone(), true)
-                        .as_str()
-                        .to_owned();
+                    slean_init::core_data::init::data::to_string::name::name_to_string(
+                        data.cls().clone(),
+                        true,
+                    )
+                    .as_str()
+                    .to_owned();
                 if !data.tag().as_str().is_empty() {
                     func_name = format!("{func_name}: {}", data.tag().as_str());
                 }

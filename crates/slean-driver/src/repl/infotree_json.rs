@@ -108,12 +108,15 @@ fn info_kind(i: &Info) -> &'static str {
 
 /// `toJson n` for a name: its escaped string.
 fn name_json(n: &Name) -> Json {
-    jstr(lean_calls::init::data::to_string::name::to_string(n.clone(), true).as_str())
+    jstr(
+        slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
+            .as_str(),
+    )
 }
 
 /// An elaborator's name, `null` for the anonymous one.
 fn elaborator_json(n: &Name) -> Json {
-    if lean_calls::init::data::to_string::name::to_string(n.clone(), false).as_str()
+    if slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), false).as_str()
         == "[anonymous]"
     {
         Json::null()
@@ -134,7 +137,7 @@ fn position_json(p: &lean_types::lean::data::position::Position) -> Json {
 fn range_json(stx: &Syntax, ctx: &ContextInfo) -> Json {
     let (start, finish) = super::infotree::stx_range(ctx.to_command_context_info().file_map(), stx);
     let synthetic = !matches!(
-        lean_calls::init::prelude::get_head_info(stx).view(),
+        slean_init::core_data::init::prelude::syntax_get_head_info(stx).view(),
         lean_types::init::prelude::SourceInfoView::Original { .. }
     );
     mk_obj(vec![
@@ -146,13 +149,15 @@ fn range_json(stx: &Syntax, ctx: &ContextInfo) -> Json {
 
 /// `stx.getKind.toString`.
 fn kind_string(stx: &Syntax) -> Json {
-    name_json(&lean_calls::init::prelude::get_kind(stx.clone()))
+    name_json(&slean_init::core_data::init::prelude::syntax_get_kind(
+        stx.clone(),
+    ))
 }
 
 /// `stx.argKinds`.
 fn arg_kinds(stx: &Syntax) -> Json {
     Json::arr(LArray::from_vec(
-        lean_calls::init::prelude::get_args(stx)
+        slean_init::core_data::init::prelude::syntax_get_args(stx)
             .iter()
             .map(kind_string)
             .collect(),

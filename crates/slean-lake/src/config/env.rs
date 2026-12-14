@@ -400,7 +400,7 @@ fn name_map_json(m: &Obj) -> lean_types::lean::data::json::basic::Json {
             walk(c.field(3), out);
             let k = lean_types::init::prelude::Name::cast_ref(c.field(1)).clone();
             out.push((
-                lean_calls::init::data::to_string::name::to_string(k, true),
+                slean_init::core_data::init::data::to_string::name::name_to_string(k, true),
                 c.field(2).clone(),
             ));
             walk(c.field(4), out);

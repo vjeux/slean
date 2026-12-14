@@ -396,7 +396,7 @@ pub fn find_references(text: FileMap, trees: &LArray<InfoTree>) -> LArray<Refere
             let stx = slean_elab::info_tree::basic::info_stx(info);
             // Only original syntax: canonical syntax is not a reference.
             if matches!(
-                lean_calls::init::prelude::get_head_info(&stx).view(),
+                slean_init::core_data::init::prelude::syntax_get_head_info(&stx).view(),
                 SourceInfoView::Original { .. }
             ) {
                 refs.push(Reference::mk(
@@ -1324,7 +1324,7 @@ pub mod combine {
 
     /// `Name.toString n` (escaped).
     pub(crate) fn name_to_string(n: &Name) -> LString {
-        lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+        slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
     }
 
     /// `combineIdents.useConstRepresentatives idMap`: every identifier of a class mapped to its

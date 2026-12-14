@@ -53,9 +53,9 @@ pub fn elab_extra_term(
 
 /// `mkIdentFrom' src val`: an identifier for `val` with `src`'s head info.
 pub fn mk_ident_from_prime(src: &Syntax, val: Name) -> TSyntax {
-    let info = lean_calls::init::prelude::get_head_info(src);
+    let info = slean_init::core_data::init::prelude::syntax_get_head_info(src);
     let s = ds::name_to_string(&val);
-    let raw = lean_calls::init::prelude::to_raw_substring(s);
+    let raw = slean_init::core_data::init::prelude::string_to_raw_substring(s);
     TSyntax::mk(Syntax::ident(info, raw, val, List::nil()))
 }
 
@@ -175,12 +175,12 @@ pub fn name_r(m: &mut DocM<'_>, full: LOption<TSyntax>, scope: Obj, xs: Obj) -> 
         return ds::throw_error_at(m, s.raw(), m!("Not a valid name.", h));
     }
     let n = mk_ident_from_prime(s.raw(), x.clone());
-    let n_id = lean_calls::init::prelude::get_id(n.raw());
+    let n_id = slean_init::core_data::init::prelude::syntax_get_id(n.raw());
     match full.get() {
         Some(r) => {
             if !slean_data::data::name::is_suffix_of(
                 &x,
-                &lean_calls::init::prelude::get_id(r.raw()),
+                &slean_init::core_data::init::prelude::syntax_get_id(r.raw()),
             ) {
                 ds::log_error_at(
                     m,
@@ -330,7 +330,7 @@ pub fn name_r(m: &mut DocM<'_>, full: LOption<TSyntax>, scope: Obj, xs: Obj) -> 
                 PostponedName, PostponedNameApi,
             };
             let nm = match full.get() {
-                Some(r) => lean_calls::init::prelude::get_id(r.raw()),
+                Some(r) => slean_init::core_data::init::prelude::syntax_get_id(r.raw()),
                 None => x,
             };
             let inst = crate::lean_globals::lean::elab::doc_string::builtin::postponed::INST_TYPE_NAME_POSTPONED_NAME.get();
@@ -423,16 +423,16 @@ pub fn module_r(m: &mut DocM<'_>, checked: bool, xs: Obj) -> R<Inl> {
                             name: flag,
                             is_on: true,
                             ..
-                        }) if lean_calls::init::prelude::matches_ident(
+                        }) if slean_init::core_data::init::prelude::syntax_matches_ident(
                             flag.raw(),
                             CHECKED.get(),
                         ) =>
                         {
-                            let b = lean_calls::init::prelude::syntax_get_tail_pos_q(
+                            let b = slean_init::core_data::init::prelude::syntax_get_tail_pos_q(
                                 view_.name().raw(),
                                 false,
                             );
-                            let e = lean_calls::init::prelude::syntax_get_pos_q(
+                            let e = slean_init::core_data::init::prelude::syntax_get_pos_q(
                                 view_.brace_close(),
                                 false,
                             );
@@ -599,7 +599,7 @@ pub fn suggest_name_r(m: &mut DocM<'_>, code: TSyntax) -> R<LArray<Obj>> {
     if resolved {
         suggestions.push(code_suggestion(NAME_ROLE.get()));
     } else {
-        let id = lean_calls::init::prelude::get_id(&stx);
+        let id = slean_init::core_data::init::prelude::syntax_get_id(&stx);
         let local = {
             let id = id.clone();
             ds::lift(m, |t| {
@@ -742,7 +742,7 @@ fn introduce_antiquotes_visit(m: &mut DocM<'_>, stx: &Syntax) -> R<()> {
     let lctx = slean_data::vocab::local_context::mk_local_decl(
         lctx,
         fv.clone(),
-        lean_calls::init::prelude::get_id(&name),
+        slean_init::core_data::init::prelude::syntax_get_id(&name),
         ty.clone(),
         lean_types::lean::expr::BinderInfo::from_repr(0),
         lean_types::lean::local_context::LocalDeclKind::from_repr(0),
@@ -820,7 +820,7 @@ pub fn only_ident_is_empty(stx: &Syntax) -> bool {
 pub fn validate_cat_r(m: &mut DocM<'_>, x: &TSyntax) -> R<bool> {
     use lean_containers::PersistentHashMapExt;
     use lean_types::lean::parser::extension::StateApi;
-    let c = lean_calls::init::prelude::get_id(x.raw());
+    let c = slean_init::core_data::init::prelude::syntax_get_id(x.raw());
     let env = ds::get_env(m);
     let parsers = slean_parser::safe::extension::ext_state(&env);
     if parsers.categories().contains(&c) {
@@ -863,7 +863,7 @@ pub fn syntax_cat(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
     let s = keywords::only_code(m, xs)?;
     let p = parser_fn(|c, s| slean_parser::safe::entries::raw_ident_fn(true, c, s));
     let x = parse_verso_code(m, p, &s)?;
-    let c_name = lean_calls::init::prelude::get_id(&x);
+    let c_name = slean_init::core_data::init::prelude::syntax_get_id(&x);
     let text = ds::name_to_string(&c_name);
     if validate_cat_r(m, &TSyntax::mk(x))? {
         let inst =
@@ -893,7 +893,7 @@ pub fn syntax(m: &mut DocM<'_>, cat: TSyntax, xs: Obj) -> R<Inl> {
     let s = keywords::only_code(m, xs)?;
     let code = slean_parser::safe::doc_syntax::entries::get_verso_code(&s);
     if validate_cat_r(m, &cat)? {
-        let cat = lean_calls::init::prelude::get_id(cat.raw());
+        let cat = slean_init::core_data::init::prelude::syntax_get_id(cat.raw());
         let stx = parse_verso_code(m, category_parser_fn(cat.clone()), &s)?;
         introduce_antiquotes_r(m, &stx)?;
         let inst =
@@ -964,7 +964,7 @@ fn at(stx: &Syntax, i: usize) -> Syntax {
 
 /// The even-indexed arguments of a separated list's node (`getArgs.mapIdx Prod.mk |>.filterMap`).
 fn even_args(stx: &Syntax) -> Vec<Syntax> {
-    lean_calls::init::prelude::get_args(stx)
+    slean_init::core_data::init::prelude::syntax_get_args(stx)
         .iter()
         .enumerate()
         .filter(|(n, _)| n % 2 == 0)
@@ -1027,7 +1027,7 @@ pub fn given_r(
         let x = at(stx, 0);
         let ty: Option<Syntax> = {
             let ty_stx = at(&at(stx, 2), 1);
-            if lean_calls::init::prelude::is_missing(&ty_stx) {
+            if slean_init::core_data::init::prelude::syntax_is_missing(&ty_stx) {
                 match r#type.get() {
                     Some(type_str) => {
                         let p = andthen(parser_fn(lean_calls::lean::parser::basic::whitespace), {
@@ -1051,13 +1051,15 @@ pub fn given_r(
                 Some(ty_stx)
             }
         };
-        let x_id = lean_calls::init::prelude::get_id(&x);
+        let x_id = slean_init::core_data::init::prelude::syntax_get_id(&x);
         let ty2 = match ty {
             Some(ty_stx) => {
                 if type_is_meta {
-                    if lean_calls::init::prelude::get_kind(ty_stx.clone()) == *IDENT_KIND.get() {
+                    if slean_init::core_data::init::prelude::syntax_get_kind(ty_stx.clone())
+                        == *IDENT_KIND.get()
+                    {
                         let xt = ty_stx.clone();
-                        let xt_id = lean_calls::init::prelude::get_id(&xt);
+                        let xt_id = slean_init::core_data::init::prelude::syntax_get_id(&xt);
                         let u = ds::lift(m, |t| {
                             slean_meta::meta_basic::exports::mk_fresh_level_mvar(t.inner_mut())
                         })?;
@@ -1119,7 +1121,7 @@ pub fn given_r(
         };
         let val = {
             let val_stx = at(&at(stx, 1), 1);
-            if lean_calls::init::prelude::is_missing(&val_stx) {
+            if slean_init::core_data::init::prelude::syntax_is_missing(&val_stx) {
                 None
             } else {
                 let ty5 = ty2.clone();
@@ -1236,15 +1238,19 @@ pub fn given_instance_r(m: &mut DocM<'_>, show: bool, xs: Obj) -> R<Inl> {
             let msg = m!("Expected a type class, but got `", msg::of_expr(&ty2), "`");
             return ds::throw_error(m, msg);
         };
-        let (user_name, has_user_name) = if lean_calls::init::prelude::is_missing(&name_colon_opt) {
-            let base = ds::name_append(INST.get(), &class_name);
-            let n = ds::lift(m, |t| {
-                slean_env::core_m_ops::mk_fresh_user_name(t.inner_mut().inner_mut(), base)
-            })?;
-            (n, false)
-        } else {
-            (lean_calls::init::prelude::get_id(&name_colon_opt), true)
-        };
+        let (user_name, has_user_name) =
+            if slean_init::core_data::init::prelude::syntax_is_missing(&name_colon_opt) {
+                let base = ds::name_append(INST.get(), &class_name);
+                let n = ds::lift(m, |t| {
+                    slean_env::core_m_ops::mk_fresh_user_name(t.inner_mut().inner_mut(), base)
+                })?;
+                (n, false)
+            } else {
+                (
+                    slean_init::core_data::init::prelude::syntax_get_id(&name_colon_opt),
+                    true,
+                )
+            };
         let fv = ds::lift(m, |t| crate::elab::doc_string::mk_fresh_fvar_id_term(t))?;
         lctx = slean_data::vocab::local_context::mk_local_decl(
             lctx,
@@ -1287,7 +1293,7 @@ pub fn given_instance_r(m: &mut DocM<'_>, show: bool, xs: Obj) -> R<Inl> {
         let Some((b2, e2)) = ds::get_range(&at(stx, 1)) else {
             return Ok(Inl::code(code));
         };
-        if lean_calls::init::prelude::is_missing(&name_colon_opt) {
+        if slean_init::core_data::init::prelude::syntax_is_missing(&name_colon_opt) {
             out.push(ds::extract(text.source(), &b2, &e2));
         } else {
             let Some((b, e)) = ds::get_range(&at(&name_colon_opt, 0)) else {
@@ -1481,7 +1487,7 @@ pub fn get_conv_tactic(m: &mut DocM<'_>, tok: &Syntax, text: LString) -> R<Name>
         tok,
         &text,
     )?;
-    let name = lean_calls::init::prelude::get_id(&stx);
+    let name = slean_init::core_data::init::prelude::syntax_get_id(&stx);
     let env = ds::get_env(m);
     let parser_state = slean_parser::safe::extension::ext_state(&env);
     let Some(convs) = parser_state.categories().find(CONV_CAT.get()).cloned() else {
@@ -1653,7 +1659,10 @@ pub fn attr(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
                     .r#fn()
                     .clone();
                 let stx = parse_verso_code(m, p, &s)?;
-                if !lean_calls::init::prelude::is_of_kind(stx.clone(), ATTRIBUTES_KIND.get()) {
+                if !slean_init::core_data::init::prelude::syntax_is_of_kind(
+                    stx.clone(),
+                    ATTRIBUTES_KIND.get(),
+                ) {
                     return ds::throw_error(m, msg::of_str("Not `@[attribute]` syntax"));
                 }
                 for a in even_args(&at(&stx, 1)).iter() {
@@ -1712,11 +1721,12 @@ pub fn attr(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
 /// `attr.validateAttr stx`: an error, with a hint of the nearest attribute names, for a simple
 /// attribute that does not exist.
 pub fn attr_validate_attr(m: &mut DocM<'_>, stx: Syntax) -> R<()> {
-    if lean_calls::init::prelude::get_kind(stx.clone()) != *ATTR_SIMPLE_KIND.get() {
+    if slean_init::core_data::init::prelude::syntax_get_kind(stx.clone()) != *ATTR_SIMPLE_KIND.get()
+    {
         return Ok(());
     }
-    let attr_name = lean_calls::init::prelude::erase_macro_scopes(
-        &lean_calls::init::prelude::get_id(&at(&stx, 0)),
+    let attr_name = slean_init::core_data::init::prelude::name_erase_macro_scopes(
+        &slean_init::core_data::init::prelude::syntax_get_id(&at(&stx, 0)),
     );
     let env = ds::get_env(m);
     if slean_env::attributes::is_attribute(env.clone(), &attr_name) {
@@ -1762,9 +1772,12 @@ pub fn option_name_and_val(
     let val = at(stx, 3);
     let is_atom =
         |v: &Syntax, s: &str| matches!(v.view(), SyntaxView::Atom { val, .. } if val.as_str() == s);
-    let dv = if let Some(s) = lean_calls::init::meta::defs::is_str_lit_q(&val).get() {
+    let dv = if let Some(s) =
+        slean_init::core_data::init::meta::defs::syntax_is_str_lit_q(&val).get()
+    {
         DataValue::of_string(s.clone())
-    } else if let Some(n) = lean_calls::init::meta::defs::is_nat_lit_q(&val).get() {
+    } else if let Some(n) = slean_init::core_data::init::meta::defs::syntax_is_nat_lit_q(&val).get()
+    {
         DataValue::of_nat(n.clone())
     } else if is_atom(&val, "true") {
         DataValue::of_bool(true)
@@ -1853,7 +1866,7 @@ pub fn open(m: &mut DocM<'_>, n: TSyntax, scoped: u8, only: &Obj) -> R<Blk> {
                 id_stx.raw().clone(),
             )?;
             let d = OpenDecl::explicit(
-                lean_calls::init::prelude::get_id(id_stx.raw()),
+                slean_init::core_data::init::prelude::syntax_get_id(id_stx.raw()),
                 decl_name.clone(),
             );
             ds::modify_state(m, |st| {
@@ -1894,7 +1907,7 @@ pub fn set_option(
         CompletionInfo, CompletionInfoApi, Info, InfoApi, OptionInfo, OptionInfoApi,
     };
     crate::elab::doc_string::add_completion_info(m, CompletionInfo::option(option.raw().clone()))?;
-    let option_name = lean_calls::init::prelude::get_id(option.raw());
+    let option_name = slean_init::core_data::init::prelude::syntax_get_id(option.raw());
     let r = option.raw().clone();
     let decl = {
         let n = option_name.clone();
@@ -1932,7 +1945,9 @@ names! {
 )]
 pub fn manual(m: &mut DocM<'_>, domain: TSyntax, name: &LString, content: Obj) -> R<Inl> {
     let content = LArray::<TSyntax>::from_obj(content);
-    let dom_str = ds::name_to_string(&lean_calls::init::prelude::get_id(domain.raw()));
+    let dom_str = ds::name_to_string(&slean_init::core_data::init::prelude::syntax_get_id(
+        domain.raw(),
+    ));
     let domains = slean_parser::lean_globals::lean::doc_string::links::MANUAL_DOMAINS.get();
     if !domains.iter().any(|d| d.as_str() == dom_str.as_str()) {
         let suggs = domains.iter().cloned().map(ds::hint_suggestion).collect();
@@ -1974,8 +1989,8 @@ pub fn manual(m: &mut DocM<'_>, domain: TSyntax, name: &LString, content: Obj) -
 )]
 pub fn suggest_given(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
     let stx = parse_verso_code(m, parser_fn(contents::given_contents), code)?;
-    if lean_calls::init::prelude::is_missing(&at(&at(&stx, 1), 1))
-        && lean_calls::init::prelude::is_missing(&at(&at(&stx, 2), 1))
+    if slean_init::core_data::init::prelude::syntax_is_missing(&at(&at(&stx, 1), 1))
+        && slean_init::core_data::init::prelude::syntax_is_missing(&at(&at(&stx, 2), 1))
     {
         Ok(LArray::new())
     } else {
@@ -2004,10 +2019,9 @@ pub fn suggest_attr(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
                 .r#fn()
                 .clone();
             let stx = parse_verso_code(m, p, code)?;
-            Ok(Some(lean_calls::init::prelude::is_of_kind(
-                stx,
-                ATTRIBUTES_KIND.get(),
-            )))
+            Ok(Some(
+                slean_init::core_data::init::prelude::syntax_is_of_kind(stx, ATTRIBUTES_KIND.get()),
+            ))
         },
         |_, _| Ok(None),
     )?;
@@ -2023,9 +2037,11 @@ pub fn suggest_attr(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
                 .r#fn()
                 .clone();
             let stx = parse_verso_code(m, p, code)?;
-            if lean_calls::init::prelude::get_kind(stx.clone()) == *ATTR_SIMPLE_KIND.get() {
-                let attr_name = lean_calls::init::prelude::erase_macro_scopes(
-                    &lean_calls::init::prelude::get_id(&at(&stx, 0)),
+            if slean_init::core_data::init::prelude::syntax_get_kind(stx.clone())
+                == *ATTR_SIMPLE_KIND.get()
+            {
+                let attr_name = slean_init::core_data::init::prelude::name_erase_macro_scopes(
+                    &slean_init::core_data::init::prelude::syntax_get_id(&at(&stx, 0)),
                 );
                 let env = ds::get_env(m);
                 Ok(Some(slean_env::attributes::is_attribute(env, &attr_name)))
@@ -2065,8 +2081,8 @@ pub fn suggest_option(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
                 |m| {
                     let p = parser_fn(|c, s| slean_parser::safe::entries::raw_ident_fn(true, c, s));
                     let stx = parse_verso_code(m, p, code)?;
-                    let name = lean_calls::init::prelude::erase_macro_scopes(
-                        &lean_calls::init::prelude::get_id(&stx),
+                    let name = slean_init::core_data::init::prelude::name_erase_macro_scopes(
+                        &slean_init::core_data::init::prelude::syntax_get_id(&stx),
                     );
                     get_option_decl(m, name).map(|_| true)
                 },
@@ -2205,7 +2221,7 @@ fn lean_term_type(m: &mut DocM<'_>, stx: &Syntax) -> R<LOption<lean_types::lean:
     let ty_stx = at(&at(stx, 1), 1);
     ds::lift(m, |t| {
         without_err_to_sorry(t, |t| {
-            if lean_calls::init::prelude::is_missing(&ty_stx) {
+            if slean_init::core_data::init::prelude::syntax_is_missing(&ty_stx) {
                 Ok(LOption::none())
             } else {
                 slean_elab::term::term_elab_m::elab_type(t, ty_stx).map(LOption::some)
@@ -2444,7 +2460,7 @@ pub fn lean_role(m: &mut DocM<'_>, r#type: LOption<TSyntax>, xs: Obj) -> R<Inl> 
     let stx = parse_verso_code(m, term_contents_parser(), &s)?;
     let (_, trees) = with_highlighting_info_trees(m, |m| {
         let ty_stx = at(&at(&stx, 1), 1);
-        let ty_q = if lean_calls::init::prelude::is_missing(&ty_stx) {
+        let ty_q = if slean_init::core_data::init::prelude::syntax_is_missing(&ty_stx) {
             match r#type.get() {
                 Some(ty_str) => {
                     use lean_types::lean::parser::types::ParserApi;
@@ -2613,7 +2629,7 @@ pub fn option(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
         )?;
         let on_error = |m: &mut DocM<'_>, e: Exception| -> R<Inl> {
             let r0 = slean_env::exception::get_ref(&e);
-            let r1 = if lean_calls::init::prelude::is_missing(&r0) {
+            let r1 = if slean_init::core_data::init::prelude::syntax_is_missing(&r0) {
                 ds::get_ref(m)
             } else {
                 r0
@@ -2626,16 +2642,19 @@ pub fn option(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
                 let stx = stx.clone();
                 let nv = option_name_and_val(m, &stx)?;
                 let (id, val) = (nv.fst().clone(), nv.snd().clone());
-                let first3: Vec<Syntax> = lean_calls::init::prelude::get_args(&stx)
-                    .iter()
-                    .take(3)
-                    .cloned()
-                    .collect();
-                let cstx =
-                    lean_calls::init::syntax::set_args(stx.clone(), LArray::from_vec(first3));
+                let first3: Vec<Syntax> =
+                    slean_init::core_data::init::prelude::syntax_get_args(&stx)
+                        .iter()
+                        .take(3)
+                        .cloned()
+                        .collect();
+                let cstx = slean_init::core_data::init::syntax::syntax_set_args(
+                    stx.clone(),
+                    LArray::from_vec(first3),
+                );
                 crate::elab::doc_string::add_completion_info(m, CompletionInfo::option(cstx))?;
-                let option_name = lean_calls::init::prelude::erase_macro_scopes(
-                    &lean_calls::init::prelude::get_id(id.raw()),
+                let option_name = slean_init::core_data::init::prelude::name_erase_macro_scopes(
+                    &slean_init::core_data::init::prelude::syntax_get_id(id.raw()),
                 );
                 lean_obj::except::try_catch(
                     m,
@@ -2652,7 +2671,7 @@ pub fn option(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
                         validate_option_value(m, option_name.clone(), &decl, val.clone())?;
                         let val_str = match val.view() {
                             DataValueView::OfString { v } => {
-                                lean_calls::init::data::repr::string_quote(v.clone())
+                                slean_init::core_data::init::data::repr::string_quote(v.clone())
                             }
                             _ => slean_data::data::kv_map::data_value_str(val.clone()),
                         };
@@ -2672,7 +2691,7 @@ pub fn option(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
                                 DocHighlight::r#const(const_name, sig.fmt_().clone())
                             }
                             _ => DocHighlight::literal(
-                                lean_calls::init::prelude::get_kind(at(&stx, 3)),
+                                slean_init::core_data::init::prelude::syntax_get_kind(at(&stx, 3)),
                                 LOption::none(),
                             ),
                         };
@@ -2704,8 +2723,8 @@ pub fn option(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
             }
             lean_types::init::core::SumView::Inr { val: stx } => {
                 let stx = stx.clone();
-                let option_name = lean_calls::init::prelude::erase_macro_scopes(
-                    &lean_calls::init::prelude::get_id(&stx),
+                let option_name = slean_init::core_data::init::prelude::name_erase_macro_scopes(
+                    &slean_init::core_data::init::prelude::syntax_get_id(&stx),
                 );
                 lean_obj::except::try_catch(
                     m,
@@ -2808,7 +2827,7 @@ pub fn output(
         Name::anonymous(),
         false,
     );
-    let name_id = lean_calls::init::prelude::get_id(name.raw());
+    let name_id = slean_init::core_data::init::prelude::syntax_get_id(name.raw());
     let Some(outs) = ds::name_map_get(&all_out, &name_id) else {
         let keys: Vec<Name> =
             lean_containers::tree_map::raw::foldl(&all_out, Vec::new(), |mut acc, k, _| {
@@ -3188,7 +3207,7 @@ pub fn lean_flag_hint(
     let null_node = |name: &TSyntax, args: &Obj| -> Syntax {
         let mut v = vec![name.raw().clone()];
         v.extend(LArray::<Syntax>::cast_ref(args).iter().cloned());
-        lean_calls::init::prelude::mk_null_node(LArray::from_vec(v))
+        slean_init::core_data::init::prelude::mk_null_node(LArray::from_vec(v))
     };
     let block = slean_parser::safe::view::block_view_of(&r);
     let from_block = match block.as_ref().map(|b| b.view()) {
@@ -3360,43 +3379,45 @@ pub fn lean(
     };
     let env = ds::get_env(m);
     let file_name = ds::get_file_name(m);
-    let (text, ictx, pos) = match lean_calls::init::prelude::syntax_get_pos_q(code.raw(), true)
-        .get()
-        .cloned()
-    {
-        Some(pos) => {
-            let text = ds::get_file_map(m);
-            let source = text.source().clone();
-            let src_end = PosRaw::mk(Nat::small(source.as_str().len()));
-            let end_pos = lean_calls::init::prelude::syntax_get_tail_pos_q(code.raw(), true)
-                .get()
-                .cloned()
-                .unwrap_or_else(|| src_end.clone());
-            let end_pos = if end_pos.byte_idx() <= src_end.byte_idx() {
-                end_pos
-            } else {
-                src_end
-            };
-            let ictx = slean_parser::safe::extension::ext_entries3::mk_input_context(
-                source,
-                file_name.clone(),
-                true,
-                end_pos,
-            );
-            (text, ictx, pos)
-        }
-        None => {
-            let s = slean_parser::safe::doc_syntax::entries::get_verso_code_block(code);
-            let end = PosRaw::mk(Nat::small(s.as_str().len()));
-            let ictx = slean_parser::safe::extension::ext_entries3::mk_input_context(
-                s,
-                file_name.clone(),
-                true,
-                end,
-            );
-            (ictx.file_map().clone(), ictx, PosRaw::mk(Nat::small(0)))
-        }
-    };
+    let (text, ictx, pos) =
+        match slean_init::core_data::init::prelude::syntax_get_pos_q(code.raw(), true)
+            .get()
+            .cloned()
+        {
+            Some(pos) => {
+                let text = ds::get_file_map(m);
+                let source = text.source().clone();
+                let src_end = PosRaw::mk(Nat::small(source.as_str().len()));
+                let end_pos =
+                    slean_init::core_data::init::prelude::syntax_get_tail_pos_q(code.raw(), true)
+                        .get()
+                        .cloned()
+                        .unwrap_or_else(|| src_end.clone());
+                let end_pos = if end_pos.byte_idx() <= src_end.byte_idx() {
+                    end_pos
+                } else {
+                    src_end
+                };
+                let ictx = slean_parser::safe::extension::ext_entries3::mk_input_context(
+                    source,
+                    file_name.clone(),
+                    true,
+                    end_pos,
+                );
+                (text, ictx, pos)
+            }
+            None => {
+                let s = slean_parser::safe::doc_syntax::entries::get_verso_code_block(code);
+                let end = PosRaw::mk(Nat::small(s.as_str().len()));
+                let ictx = slean_parser::safe::extension::ext_entries3::mk_input_context(
+                    s,
+                    file_name.clone(),
+                    true,
+                    end,
+                );
+                (ictx.file_map().clone(), ictx, PosRaw::mk(Nat::small(0)))
+            }
+        };
     let cctx = lean_types::compat::command_context_mk(
         file_name,
         text.clone(),
@@ -3536,7 +3557,7 @@ pub fn lean(
             }
         }
         if let Some(x) = name.get() {
-            let key = lean_calls::init::meta::defs::get_id(x);
+            let key = slean_init::core_data::init::meta::defs::tsyntax_get_id(x);
             let out = LArray::from_vec(output.clone());
             let f = lean_obj::closure::Closure::from_fn_with(
                 vec![key.into_obj(), out.into_obj()],
@@ -3574,7 +3595,7 @@ pub fn lean(
     let block = slean_parser::safe::doc_syntax::entries::get_verso_code_block(code);
     if show {
         if lean_containers::persistent_array::PersistentArrayExt::size(&trees) > 0 {
-            let null = lean_calls::init::prelude::mk_null_node(LArray::from_vec(cmds));
+            let null = slean_init::core_data::init::prelude::mk_null_node(LArray::from_vec(cmds));
             let hl = LeanBlock::mk(highlight::highlight_syntax(m, trees, null)?);
             let inst =
                 crate::lean_globals::lean::elab::doc_string::builtin::INST_TYPE_NAME_LEAN_BLOCK

@@ -232,7 +232,7 @@ fn collect_imports_aux(
                     }
                     r.get().clone()
                 } else {
-                    let name = lean_calls::init::data::to_string::name::to_string(
+                    let name = slean_init::core_data::init::data::to_string::name::name_to_string(
                         Name::cast_ref(field(imp_s.get(), 1)).clone(),
                         true,
                     );
@@ -868,7 +868,7 @@ pub fn fetch_import_info(
                     );
                 } else {
                     let im =
-                        lean_calls::init::data::to_string::name::to_string(imp_mod.clone(), true);
+                        slean_init::core_data::init::data::to_string::name::name_to_string(imp_mod.clone(), true);
                     log.push(
                         2,
                         &format!(
@@ -942,7 +942,7 @@ pub fn fetch_import_info(
                     let h0 = crate::build::module_misc::disambiguation_hash(infos.get(0).expect("an export info"), non_module, lean_types::lean::setup::Import::cast_ref(imp));
                     let all_equiv = infos.iter().skip(1).all(|e| crate::build::module_misc::disambiguation_hash(e, non_module, lean_types::lean::setup::Import::cast_ref(imp)) == h0);
                     if !all_equiv {
-                        let im = lean_calls::init::data::to_string::name::to_string(
+                        let im = slean_init::core_data::init::data::to_string::name::name_to_string(
                             Name::cast_ref(field(imp, 0)).clone(),
                             true,
                         );
@@ -1003,7 +1003,7 @@ pub fn fetch_import_info(
 // ----- Export information.
 
 fn mod_name_str(m: &Obj) -> String {
-    lean_calls::init::data::to_string::name::to_string(Name::cast_ref(field(m, 1)).clone(), true)
+    slean_init::core_data::init::data::to_string::name::name_to_string(Name::cast_ref(field(m, 1)).clone(), true)
         .as_str()
         .to_string()
 }
@@ -1338,7 +1338,7 @@ fn string_hash(s: &str) -> u64 {
 /// string and mixed, in name order, into `.nil caption`.
 fn trace_options(opts: &Obj, caption: &str) -> Obj {
     lean_containers::tree_map::raw::foldl(opts, nil_t(caption), |t, n, v| {
-        let n = lean_calls::init::data::to_string::name::to_string(Name::cast_ref(n).clone(), true);
+        let n = slean_init::core_data::init::data::to_string::name::name_to_string(Name::cast_ref(n).clone(), true);
         let opt = format!(
             "-D{}={}",
             n.as_str(),
@@ -1652,7 +1652,7 @@ fn pre_setup_body(
     jm.set_trace(nil_t("<nil>"));
     let extra_trace = crate::build::job_basic::get_trace(extra_job.clone());
     let dep_trace = tmix(tmix(nil_t("deps"), extra_trace), field(info, 1).clone());
-    let name = lean_calls::init::data::to_string::name::to_string(
+    let name = slean_init::core_data::init::data::to_string::name::name_to_string(
         Name::cast_ref(field(m, 1)).clone(),
         true,
     );

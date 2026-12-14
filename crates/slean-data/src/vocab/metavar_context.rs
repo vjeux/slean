@@ -2941,7 +2941,7 @@ pub mod mk_binding_exception {
 
     fn quoted_user_name(lctx: &LocalContext, x: &Expr) -> String {
         let d = crate::vocab::local_context::get_fvar_bang(lctx.clone(), x);
-        let n = lean_calls::init::data::to_string::name::to_string(
+        let n = slean_init::core_data::init::data::to_string::name::name_to_string(
             crate::vocab::local_context::user_name(&d),
             true,
         );

@@ -593,14 +593,14 @@ pub fn pos_string(
         m.inner().ctx().to_cold().file_map().clone()
     };
     let r = rcc.r#ref();
-    let Some(pos) = lean_calls::init::prelude::syntax_get_pos_q(r, false)
+    let Some(pos) = slean_init::core_data::init::prelude::syntax_get_pos_q(r, false)
         .get()
         .cloned()
     else {
         return Ok(String::new());
     };
     let position = slean_data::data::position::to_position(file_map.clone(), &pos);
-    let end = match lean_calls::init::prelude::syntax_get_tail_pos_q(r, false)
+    let end = match slean_init::core_data::init::prelude::syntax_get_tail_pos_q(r, false)
         .get()
         .cloned()
     {
@@ -708,7 +708,10 @@ pub fn explain_mutual_failure(
         }
     };
     let fmt_name = |n: &Name| {
-        ftext(lean_calls::init::data::to_string::name::to_string(n.clone(), true).as_str())
+        ftext(
+            slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
+                .as_str(),
+        )
     };
     let len_at = |j: usize| match measuress.get(j) {
         Some(x) => x.len(),
@@ -1198,9 +1201,10 @@ pub fn entry_rec_call_cache_mk(
 pub fn nary_var_names(m: &mut MetaM<'_>, xs: &LArray<Name>) -> Res<LArray<Name>> {
     let mut ns: Vec<Name> = Vec::with_capacity(xs.len());
     for (i, n) in xs.iter().enumerate() {
-        let n = if lean_calls::init::prelude::has_macro_scopes(n) {
-            let simple =
-                lean_calls::init::prelude::mk_str1(lean_obj::LString::new(&format!("x{}", i + 1)));
+        let n = if slean_init::core_data::init::prelude::name_has_macro_scopes(n) {
+            let simple = slean_init::core_data::init::prelude::name_mk_str1(
+                lean_obj::LString::new(&format!("x{}", i + 1)),
+            );
             nary_var_names_freshen(m, &LArray::from_vec(ns.clone()), simple)?
         } else {
             n.clone()
@@ -1223,7 +1227,10 @@ pub fn nary_var_names_freshen(m: &mut MetaM<'_>, ns: &LArray<Name>, n: Name) -> 
         if !elem && resolved.iter().next().is_none() {
             return Ok(n);
         }
-        n = lean_calls::init::meta::defs::append_after(n, lean_obj::LString::new("'"));
+        n = slean_init::core_data::init::meta::defs::name_append_after(
+            n,
+            lean_obj::LString::new("'"),
+        );
     }
 }
 
@@ -2118,8 +2125,8 @@ fn eval_rec_call_tactic(
         let stx = match decr_tactic_q.get() {
             None => {
                 let r = t.inner().inner().inner().ctx().r#ref().clone();
-                let info = lean_calls::init::prelude::from_ref(&r, false);
-                lean_calls::init::prelude::node1(
+                let info = slean_init::core_data::init::prelude::source_info_from_ref(&r, false);
+                slean_init::core_data::init::prelude::syntax_node1(
                     info.clone(),
                     TACTIC_DECREASING_TACTIC_KIND.get().clone(),
                     Syntax::atom(info, lean_obj::LString::new("decreasing_tactic")),

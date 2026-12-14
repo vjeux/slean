@@ -294,8 +294,7 @@ fn finalize_body(m: &mut StructInstM<'_>) -> Result<Expr> {
     let val = eta_struct_reduce_prime(m, val)?;
     let lifted = m.with_state(|s| s.lifted_f_vars().clone());
     if m.inner().ctx().in_pattern() {
-        let val =
-            lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m.inner_mut(), val)?;
+        let val = crate::term::term_elab_m::instantiate_mvars_spec(m.inner_mut(), val)?;
         let fvar_ids: Vec<lean_types::lean::expr::FVarId> = lifted
             .iter()
             .map(|x| match x.view() {
@@ -590,18 +589,21 @@ static STRUCT_INST_ARRAY_REF: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "structInstArrayRef"]));
 
 fn sarg(stx: &Syntax, i: u64) -> Syntax {
-    lean_calls::init::prelude::get_arg(stx, &lean_obj::Nat::from_u64(i))
+    slean_init::core_data::init::prelude::syntax_get_arg(stx, &lean_obj::Nat::from_u64(i))
 }
 
 fn kind_is(stx: &Syntax, k: &Name) -> bool {
-    lean_calls::init::prelude::name_beq(&lean_calls::init::prelude::get_kind(stx.clone()), k)
+    lean_calls::init::prelude::name_beq(
+        &slean_init::core_data::init::prelude::syntax_get_kind(stx.clone()),
+        k,
+    )
 }
 
 /// `mkSourcesWithSyntax sources`: the `s₁, ..., sₙ with` part of structure instance notation.
 pub fn mk_sources_with_syntax(sources: &lean_obj::LArray<Syntax>) -> Syntax {
     use lean_calls::init::prelude::{mk_atom_from, mk_null_node};
     let r = sources.get(0).cloned().unwrap_or_else(Syntax::missing);
-    let stx = lean_calls::init::meta::defs::mk_sep(
+    let stx = slean_init::core_data::init::meta::defs::syntax_mk_sep(
         sources,
         mk_atom_from(&r, lean_obj::LString::new(", "), false),
     );
@@ -624,8 +626,12 @@ pub fn get_struct_sources(
         let explicit_source = sarg(struct_stx, 1);
         let implicit_source = sarg(struct_stx, 3);
         let mut explicit = Vec::new();
-        if !lean_calls::init::meta::defs::is_none(&explicit_source) {
-            for stx in lean_calls::init::meta::defs::get_sep_args(&sarg(&explicit_source, 0)).iter()
+        if !slean_init::core_data::init::meta::defs::syntax_is_none(&explicit_source) {
+            for stx in slean_init::core_data::init::meta::defs::syntax_get_sep_args(&sarg(
+                &explicit_source,
+                0,
+            ))
+            .iter()
             {
                 let src = crate::term::term_elab_m::is_local_ident_q(m, stx.clone())?
                     .get()
@@ -650,7 +656,10 @@ pub fn get_struct_sources(
                 explicit.push(ExplicitSourceView::mk(stx.clone(), src, struct_name));
             }
         }
-        let implicit = if lean_calls::init::meta::defs::is_none(&sarg(&implicit_source, 0)) {
+        let implicit = if slean_init::core_data::init::meta::defs::syntax_is_none(&sarg(
+            &implicit_source,
+            0,
+        )) {
             LOption::none()
         } else {
             LOption::some(implicit_source)
@@ -676,7 +685,9 @@ pub fn is_modify_op_q(
             unreachable!("throwErrorAt returns no value")
         };
     let mut s_q: Option<Syntax> = None;
-    for arg in lean_calls::init::meta::defs::get_sep_args(&sarg(&sarg(stx, 2), 0)).iter() {
+    for arg in
+        slean_init::core_data::init::meta::defs::syntax_get_sep_args(&sarg(&sarg(stx, 2), 0)).iter()
+    {
         if !kind_is(&sarg(&sarg(arg, 1), 2), STRUCT_INST_FIELD_DEF.get()) {
             continue;
         }
@@ -923,7 +934,7 @@ pub fn expand_fields(
             match lhs.first().map(|h| h.view()) {
                 Some(FieldLHSView::FieldName { ident }) => {
                     let ident = ident.clone();
-                    let name = lean_calls::init::prelude::get_id(&ident);
+                    let name = slean_init::core_data::init::prelude::syntax_get_id(&ident);
                     let rest_empty = lhs.len() == 1;
                     if let Some(field) = find_q::<ExpandedField>(&fields, &name).get().cloned() {
                         let nested =
@@ -1131,7 +1142,7 @@ pub fn normalize_field(
             }
             Some(FieldLHSView::FieldName { ident }) => {
                 let ident = ident.clone();
-                let name = lean_calls::init::prelude::get_id(&ident);
+                let name = slean_init::core_data::init::prelude::syntax_get_id(&ident);
                 let lctx = m.ctx().lctx().clone();
                 let info = CompletionInfo::field_id(
                     ident.clone(),
@@ -1197,7 +1208,7 @@ pub fn field_lhs_to_syntax(
     use lean_calls::init::prelude::mk_atom_from;
     use lean_types::lean::elab::struct_inst::FieldLHSView;
     let dot_group = |r: &Syntax, s: Syntax| {
-        lean_calls::init::meta::defs::mk_group_node(lean_obj::LArray::from_vec(vec![
+        slean_init::core_data::init::meta::defs::mk_group_node(lean_obj::LArray::from_vec(vec![
             mk_atom_from(r, lean_obj::LString::new("."), false),
             s,
         ]))
@@ -1250,11 +1261,11 @@ pub fn field_view_to_syntax(field: lean_types::lean::elab::struct_inst::FieldVie
         .iter()
         .map(|l| field_lhs_to_syntax(false, l.clone()))
         .collect();
-    let lval = lean_calls::init::prelude::mk_node(
+    let lval = slean_init::core_data::init::prelude::mk_node(
         STRUCT_INST_LVAL.get().clone(),
         lean_obj::LArray::from_vec(vec![
             field_lhs_to_syntax(true, first.clone()),
-            lean_calls::init::prelude::mk_null_node(lean_obj::LArray::from_vec(rest)),
+            slean_init::core_data::init::prelude::mk_null_node(lean_obj::LArray::from_vec(rest)),
         ]),
     );
     set_arg(stx, &n(0), lval.raw().clone())
@@ -1801,7 +1812,7 @@ fn reduce_self_projs_parent_proj_info_in(
     let parent = slean_env::structure::is_subobject_field_q(
         env,
         cval.induct().clone(),
-        lean_calls::init::prelude::mk_simple(field.clone()),
+        slean_init::core_data::init::prelude::name_mk_simple(field.clone()),
     )
     .get()
     .cloned()?;
@@ -2039,9 +2050,9 @@ fn sep_elems(elems: Vec<Syntax>) -> Vec<Syntax> {
     let mut out = Vec::with_capacity(elems.len() * 2);
     for (i, e) in elems.into_iter().enumerate() {
         if i > 0 {
-            out.push(lean_calls::init::prelude::mk_atom(lean_obj::LString::new(
-                ",",
-            )));
+            out.push(slean_init::core_data::init::prelude::mk_atom(
+                lean_obj::LString::new(","),
+            ));
         }
         out.push(e);
     }
@@ -2057,7 +2068,7 @@ fn struct_inst_quote(
     ellipsis: Option<&Syntax>,
 ) -> Syntax {
     use lean_types::init::prelude::SyntaxApi;
-    let info = lean_calls::init::prelude::from_ref(r, false);
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(r, false);
     let atom = |s: &str| Syntax::atom(info.clone(), lean_obj::LString::new(s));
     let node = |k: &Name, args: Vec<Syntax>| {
         Syntax::node(info.clone(), k.clone(), lean_obj::LArray::from_vec(args))
@@ -2072,7 +2083,7 @@ fn struct_inst_quote(
     );
     let dots: Vec<Syntax> = match ellipsis {
         Some(e) => vec![Syntax::atom(
-            lean_calls::init::prelude::from_ref(e, true),
+            slean_init::core_data::init::prelude::source_info_from_ref(e, true),
             lean_obj::LString::new(".."),
         )],
         None => Vec::new(),
@@ -2371,7 +2382,8 @@ fn process_field_proj(
             fvar_id2,
         );
     }
-    let parent_struct_name2 = lean_calls::init::prelude::erase_macro_scopes(&parent_struct_name);
+    let parent_struct_name2 =
+        slean_init::core_data::init::prelude::name_erase_macro_scopes(&parent_struct_name);
     let decl_name_str = match parent_struct_name2.view() {
         NameView::Str { .. } => {
             format!(
@@ -2383,7 +2395,9 @@ fn process_field_proj(
     };
     let decl_name = slean_env::core_m_ops::mk_fresh_user_name(
         m.inner_mut().inner_mut().inner_mut(),
-        lean_calls::init::prelude::mk_simple(lean_obj::LString::new(&decl_name_str)),
+        slean_init::core_data::init::prelude::name_mk_simple(lean_obj::LString::new(
+            &decl_name_str,
+        )),
     )?;
     let decl = LocalDecl::ldecl(
         lean_obj::Nat::small(0),
@@ -2478,16 +2492,16 @@ pub fn process_no_field(
             };
             // `(by $tacticSyntax)`, then every node's info replaced (`rewriteBottomUp`).
             let r#ref = get_ref(m);
-            let info0 = lean_calls::init::prelude::from_ref(&r#ref, false);
+            let info0 = slean_init::core_data::init::prelude::source_info_from_ref(&r#ref, false);
             let by_atom = Syntax::atom(info0.clone(), lean_obj::LString::new("by"));
-            let stx = lean_calls::init::prelude::node2(
+            let stx = slean_init::core_data::init::prelude::syntax_node2(
                 info0,
                 TERM_BY_TACTIC_SI.get().clone(),
                 by_atom,
                 tactic_syntax,
             );
             let info = slean_data::vocab::syntax::non_canonical_synthetic(
-                lean_calls::init::prelude::get_head_info(&r#ref),
+                slean_init::core_data::init::prelude::syntax_get_head_info(&r#ref),
             );
             let stx = crate::app::rewrite_bottom_up_set_info(&info, &stx);
             let field_type = normalize_expr(m, field_type, true)?;
@@ -3245,8 +3259,11 @@ fn synth_opt_param_fields_handle_stuck_r(
         .map(|p| {
             format!(
                 "`{}`",
-                lean_calls::init::data::to_string::name::to_string(p.field_name.clone(), true)
-                    .as_str()
+                slean_init::core_data::init::data::to_string::name::name_to_string(
+                    p.field_name.clone(),
+                    true
+                )
+                .as_str()
             )
         })
         .collect();
@@ -3326,22 +3343,26 @@ fn to_field_lhs_r(
 ) -> core::result::Result<Vec<lean_types::lean::elab::struct_inst::FieldLHS>, MacroException> {
     use lean_types::init::prelude::ExceptionApi as _;
     use lean_types::lean::elab::struct_inst::{FieldLHS, FieldLHSApi as _};
-    if lean_calls::init::prelude::get_kind(stx.clone()) == *STRUCT_INST_ARRAY_REF.get() {
+    if slean_init::core_data::init::prelude::syntax_get_kind(stx.clone())
+        == *STRUCT_INST_ARRAY_REF.get()
+    {
         return Ok(vec![FieldLHS::modify_op(stx.clone(), sarg(stx, 1))]);
     }
-    let stx = if lean_calls::init::prelude::get_kind(stx.clone()) == *GROUP_KIND.get() {
+    let stx = if slean_init::core_data::init::prelude::syntax_get_kind(stx.clone())
+        == *GROUP_KIND.get()
+    {
         sarg(stx, 1)
     } else {
         stx.clone()
     };
-    if lean_calls::init::prelude::is_ident(&stx) {
+    if slean_init::core_data::init::prelude::syntax_is_ident(&stx) {
         let comps = slean_data::vocab::syntax::ident_components(stx, &LOption::none());
         return Ok(comps
             .iter()
             .map(|c| FieldLHS::field_name(c.clone()))
             .collect());
     }
-    match lean_calls::init::meta::defs::is_field_idx_q(&stx)
+    match slean_init::core_data::init::meta::defs::syntax_is_field_idx_q(&stx)
         .get()
         .cloned()
     {
@@ -3379,13 +3400,19 @@ pub fn mk_struct_view(
         FieldView, FieldViewApi as _, StructInstView, StructInstViewApi as _,
     };
     let is = |s: &Syntax, k: &'static LeanLazy<Name>| {
-        lean_calls::init::prelude::is_of_kind(s.clone(), k.get())
+        slean_init::core_data::init::prelude::syntax_is_of_kind(s.clone(), k.get())
     };
     let null = |s: &Syntax, n: usize| {
-        lean_calls::init::prelude::matches_null(s.clone(), &lean_obj::Nat::small(n))
+        slean_init::core_data::init::prelude::syntax_matches_null(
+            s.clone(),
+            &lean_obj::Nat::small(n),
+        )
     };
     let mut fields = Vec::new();
-    for field_stx in lean_calls::init::meta::defs::get_sep_args(&sarg(&sarg(&stx, 2), 0)).iter() {
+    for field_stx in
+        slean_init::core_data::init::meta::defs::syntax_get_sep_args(&sarg(&sarg(&stx, 2), 0))
+            .iter()
+    {
         // `(Parser.Term.structInstField| $lval:structInstLVal := $val)`
         let lval = sarg(field_stx, 0);
         let rest = sarg(field_stx, 1);
@@ -3405,7 +3432,7 @@ pub fn mk_struct_view(
             Err(e) => return MacroResult::error(e, st),
         };
         let mut rest_lhs: Vec<lean_types::lean::elab::struct_inst::FieldLHS> = Vec::new();
-        let more = lean_calls::init::prelude::get_args(&sarg(&lval, 1));
+        let more = slean_init::core_data::init::prelude::syntax_get_args(&sarg(&lval, 1));
         for s in more.iter().collect::<Vec<_>>().into_iter().rev() {
             match to_field_lhs_r(s) {
                 Ok(mut v) => {
@@ -3533,28 +3560,37 @@ fn go_r(
     use lean_types::init::prelude::{SubstringRaw, SubstringRawApi as _, SyntaxApi as _};
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     let Some(source) = rest_rev.pop() else {
-        let sources = lean_calls::init::meta::defs::mk_sep(
+        let sources = slean_init::core_data::init::meta::defs::syntax_mk_sep(
             &sources_new,
-            lean_calls::init::prelude::mk_atom_from(stx, lean_obj::LString::new(", "), false),
+            slean_init::core_data::init::prelude::mk_atom_from(
+                stx,
+                lean_obj::LString::new(", "),
+                false,
+            ),
         );
         let one = lean_obj::Nat::small(1);
         let zero = lean_obj::Nat::small(0);
-        let a1 = lean_calls::init::syntax::set_arg(sarg(stx, 1), &zero, sources);
-        return Ok(lean_calls::init::syntax::set_arg(stx.clone(), &one, a1));
+        let a1 = slean_init::core_data::init::syntax::syntax_set_arg(sarg(stx, 1), &zero, sources);
+        return Ok(slean_init::core_data::init::syntax::syntax_set_arg(
+            stx.clone(),
+            &one,
+            a1,
+        ));
     };
     if expand_non_atomic_explicit_sources_is_suitable_local_ident(m, source.clone())? {
         return go_r(m, stx, rest_rev, sources_new.push(source));
     }
     crate::term::term_elab_m::with_fresh_macro_scope_r(m, |m| {
         let core_ctx = m.inner().inner().ctx().clone();
-        let info = lean_calls::init::prelude::from_ref(core_ctx.r#ref(), false);
+        let info =
+            slean_init::core_data::init::prelude::source_info_from_ref(core_ctx.r#ref(), false);
         let cold = core_ctx.to_cold();
         let raw = SubstringRaw::mk(
             lean_obj::LString::new("__src"),
             lean_types::init::prelude::PosRaw::from_obj(lean_obj::Nat::small(0).into_obj()),
             lean_types::init::prelude::PosRaw::from_obj(lean_obj::Nat::small(5).into_obj()),
         );
-        let val = lean_calls::init::prelude::lean_add_macro_scope(
+        let val = slean_init::core_data::init::prelude::add_macro_scope(
             cold.quot_context().clone(),
             SRC_NAME.get().clone(),
             cold.curr_macro_scope().clone(),
@@ -3596,14 +3632,14 @@ pub fn expand_non_atomic_explicit_sources(
     stx: Syntax,
 ) -> Result<LOption<Syntax>> {
     let sources_opt = sarg(&stx, 1);
-    if lean_calls::init::meta::defs::is_none(&sources_opt) {
+    if slean_init::core_data::init::meta::defs::syntax_is_none(&sources_opt) {
         return Ok(LOption::none());
     }
     let sources = sarg(&sources_opt, 0);
-    if lean_calls::init::prelude::is_missing(&sources) {
+    if slean_init::core_data::init::prelude::syntax_is_missing(&sources) {
         return Err(crate::exception::abort_term_exception());
     }
-    let sources = lean_calls::init::meta::defs::get_sep_args(&sources);
+    let sources = slean_init::core_data::init::meta::defs::syntax_get_sep_args(&sources);
     let mut all_local = true;
     for source in sources.iter() {
         if crate::term::term_elab_m::is_local_ident_q(m, source.clone())?
@@ -3673,7 +3709,7 @@ pub fn expand_struct_inst_expected_type(
         ContextApi as _, ExceptionApi as _, ResultApi as _, SourceInfoApi as _, SyntaxApi as _,
     };
     let expected_arg = sarg(&stx, 4);
-    if lean_calls::init::meta::defs::is_none(&expected_arg) {
+    if slean_init::core_data::init::meta::defs::syntax_is_none(&expected_arg) {
         return MacroResult::error(MacroException::unsupported_syntax(), st);
     }
     let expected = sarg(&expected_arg, 1);
@@ -3682,7 +3718,8 @@ pub fn expand_struct_inst_expected_type(
         NULL_KIND.get().clone(),
         lean_obj::LArray::new(),
     );
-    let stx_new = lean_calls::init::syntax::set_arg(stx, &lean_obj::Nat::small(4), null);
+    let stx_new =
+        slean_init::core_data::init::syntax::syntax_set_arg(stx, &lean_obj::Nat::small(4), null);
     let q = crate::quot::Quot::new(
         ctx.r#ref(),
         ctx.quot_context().clone(),
@@ -3767,7 +3804,8 @@ pub fn expand_struct_inst_fields(
 ) -> MacroResult<Syntax> {
     use lean_types::init::prelude::{ExceptionApi as _, ResultApi as _, ResultView};
     let struct_inst_fields = sarg(&stx, 2);
-    let fields = lean_calls::init::meta::defs::get_sep_args(&sarg(&struct_inst_fields, 0));
+    let fields =
+        slean_init::core_data::init::meta::defs::syntax_get_sep_args(&sarg(&struct_inst_fields, 0));
     let mut st = st;
     let mut fields_q: Vec<Option<Syntax>> = Vec::new();
     for f in fields.iter() {
@@ -3789,14 +3827,25 @@ pub fn expand_struct_inst_fields(
         .zip(fields.iter())
         .map(|(n, o)| n.unwrap_or_else(|| o.clone()))
         .collect();
-    let sep = lean_calls::init::meta::defs::mk_sep(
+    let sep = slean_init::core_data::init::meta::defs::syntax_mk_sep(
         &lean_obj::LArray::from_vec(fields),
-        lean_calls::init::prelude::mk_atom_from(&stx, lean_obj::LString::new(", "), false),
+        slean_init::core_data::init::prelude::mk_atom_from(
+            &stx,
+            lean_obj::LString::new(", "),
+            false,
+        ),
     );
-    let struct_inst_fields =
-        lean_calls::init::syntax::set_arg(struct_inst_fields, &lean_obj::Nat::small(0), sep);
+    let struct_inst_fields = slean_init::core_data::init::syntax::syntax_set_arg(
+        struct_inst_fields,
+        &lean_obj::Nat::small(0),
+        sep,
+    );
     MacroResult::ok(
-        lean_calls::init::syntax::set_arg(stx, &lean_obj::Nat::small(2), struct_inst_fields),
+        slean_init::core_data::init::syntax::syntax_set_arg(
+            stx,
+            &lean_obj::Nat::small(2),
+            struct_inst_fields,
+        ),
         st,
     )
 }
@@ -3915,9 +3964,14 @@ pub fn expand_struct_inst_field(
     use lean_types::init::prelude::{ContextApi as _, ResultApi as _, ResultView};
     let unsupported = |st: MacroState| MacroResult::error(MacroException::unsupported_syntax(), st);
     let term = |s: &str| name_of(&["Lean", "Parser", "Term", s]);
-    let is = |s: &Syntax, k: &Name| lean_calls::init::prelude::is_of_kind(s.clone(), k);
+    let is = |s: &Syntax, k: &Name| {
+        slean_init::core_data::init::prelude::syntax_is_of_kind(s.clone(), k)
+    };
     let null_n = |s: &Syntax, n: u64| {
-        lean_calls::init::prelude::matches_null(s.clone(), &lean_obj::Nat::small(n as usize))
+        slean_init::core_data::init::prelude::syntax_matches_null(
+            s.clone(),
+            &lean_obj::Nat::small(n as usize),
+        )
     };
     if !is(&stx, &term("structInstField")) {
         return unsupported(st);
@@ -3929,7 +3983,10 @@ pub fn expand_struct_inst_field(
     // `withRef stx`
     let ctx = ctx
         .clone()
-        .with_ref(lean_calls::init::prelude::replace_ref(&stx, ctx.r#ref()));
+        .with_ref(slean_init::core_data::init::prelude::replace_ref(
+            &stx,
+            ctx.r#ref(),
+        ));
     let ctx = &ctx;
     let some =
         |r: MacroResult<lean_types::init::prelude::TSyntax>| -> MacroResult<LOption<Syntax>> {
@@ -3953,9 +4010,9 @@ pub fn expand_struct_inst_field(
         {
             return MacroResult::ok(LOption::none(), st);
         }
-        let binders = lean_calls::init::prelude::get_args(&binders);
+        let binders = slean_init::core_data::init::prelude::syntax_get_args(&binders);
         let ty_q: LOption<lean_types::init::prelude::TSyntax> =
-            if lean_calls::init::meta::defs::is_none(&ty) {
+            if slean_init::core_data::init::meta::defs::syntax_is_none(&ty) {
                 LOption::none()
             } else if null_n(&ty, 1) && is(&sarg(&ty, 0), &term("typeSpec")) {
                 LOption::some(lean_types::init::prelude::TSyntax::from_obj(
@@ -3967,7 +4024,7 @@ pub fn expand_struct_inst_field(
         // `$[private%$privateTk?]?` at `decl[i]`.
         let private_at = |i: u64| -> Option<bool> {
             let p = sarg(&decl, i);
-            if lean_calls::init::meta::defs::is_none(&p) {
+            if slean_init::core_data::init::meta::defs::syntax_is_none(&p) {
                 Some(false)
             } else if null_n(&p, 1) {
                 Some(true)
@@ -4033,7 +4090,7 @@ pub fn expand_struct_inst_field(
                 st,
             ));
         }
-        let r = lean_calls::init::prelude::replace_ref(&lval, ctx.r#ref());
+        let r = slean_init::core_data::init::prelude::replace_ref(&lval, ctx.r#ref());
         return MacroResult::error(
             MacroException::error(
                 r,
@@ -4068,9 +4125,9 @@ fn comma_line() -> MessageData {
 pub fn field_lhs_message(lhs: &lean_types::lean::elab::struct_inst::FieldLHS) -> MessageData {
     use lean_types::lean::elab::struct_inst::FieldLHSView;
     match lhs.view() {
-        FieldLHSView::FieldName { ident } => {
-            slean_data::vocab::message::message_of_name(lean_calls::init::prelude::get_id(ident))
-        }
+        FieldLHSView::FieldName { ident } => slean_data::vocab::message::message_of_name(
+            slean_init::core_data::init::prelude::syntax_get_id(ident),
+        ),
         FieldLHSView::ParentFieldName { name, .. } => {
             slean_data::vocab::message::message_of_name(name.clone())
         }
@@ -4346,7 +4403,7 @@ fn quot_ctx(
 ) -> (lean_types::init::prelude::SourceInfo, Name, lean_obj::Nat) {
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     let ctx = m.inner().inner().ctx();
-    let info = lean_calls::init::prelude::from_ref(ctx.r#ref(), false);
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(ctx.r#ref(), false);
     let cold = ctx.to_cold();
     (
         info,
@@ -4375,7 +4432,8 @@ fn quot_ident(
     } else {
         name_of(&[n])
     };
-    let val = lean_calls::init::prelude::lean_add_macro_scope(main.clone(), name, scope.clone());
+    let val =
+        slean_init::core_data::init::prelude::add_macro_scope(main.clone(), name, scope.clone());
     Syntax::ident(info.clone(), raw, val, preresolved)
 }
 
@@ -4418,7 +4476,7 @@ pub fn elab_modify_op(
         .expect("exactly one explicit source");
     let null = name_of(&["null"]);
     let rest = sarg(&sarg(&modify_op, 0), 1);
-    let val = if lean_calls::init::meta::defs::is_none(&rest) {
+    let val = if slean_init::core_data::init::meta::defs::syntax_is_none(&rest) {
         let a = sarg(&modify_op, 1);
         sarg(&sarg(&a, 2), 2)
     } else {
@@ -4431,7 +4489,7 @@ pub fn elab_modify_op(
         } else {
             sarg(&val_first, 1)
         };
-        let rest_args: Vec<Syntax> = lean_calls::init::prelude::get_args(&rest)
+        let rest_args: Vec<Syntax> = slean_init::core_data::init::prelude::syntax_get_args(&rest)
             .iter()
             .cloned()
             .collect();
@@ -4440,7 +4498,7 @@ pub fn elab_modify_op(
             null.clone(),
             lean_obj::LArray::from_vec(rest_args.into_iter().skip(1).collect()),
         );
-        let val_field = lean_calls::init::syntax::set_arg(
+        let val_field = slean_init::core_data::init::syntax::syntax_set_arg(
             modify_op.clone(),
             &lean_obj::Nat::small(0),
             Syntax::node(
@@ -4450,9 +4508,12 @@ pub fn elab_modify_op(
             ),
         );
         let val_source = mk_sources_with_syntax(&lean_obj::LArray::from_vec(vec![s]));
-        let val =
-            lean_calls::init::syntax::set_arg(stx.clone(), &lean_obj::Nat::small(1), val_source);
-        let val = lean_calls::init::syntax::set_arg(
+        let val = slean_init::core_data::init::syntax::syntax_set_arg(
+            stx.clone(),
+            &lean_obj::Nat::small(1),
+            val_source,
+        );
+        let val = slean_init::core_data::init::syntax::syntax_set_arg(
             val,
             &lean_obj::Nat::small(2),
             Syntax::node(

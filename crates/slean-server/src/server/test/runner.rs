@@ -1016,15 +1016,17 @@ fn process_edit_(s: &mut St, child: &Child) -> R<()> {
         }
         _ => unreachable!(),
     };
-    let Some(delete) = lean_calls::init::meta::defs::decode_str_lit(LString::new(&delete))
-        .get()
-        .cloned()
+    let Some(delete) =
+        slean_init::core_data::init::meta::defs::decode_str_lit(LString::new(&delete))
+            .get()
+            .cloned()
     else {
         return Err(user_error(format!("failed to parse {}", delete)));
     };
-    let Some(insert) = lean_calls::init::meta::defs::decode_str_lit(LString::new(&insert))
-        .get()
-        .cloned()
+    let Some(insert) =
+        slean_init::core_data::init::meta::defs::decode_str_lit(LString::new(&insert))
+            .get()
+            .cloned()
     else {
         return Err(user_error(format!("failed to parse {}", insert)));
     };
@@ -1177,7 +1179,8 @@ pub fn wait_for_message(msg: LString, child: &Child) -> R<()> {
                         .iter()
                         .any(|i| matches!(i.kind(), LeanFileProgressKind::FatalError))
                     {
-                        let repr = lean_calls::init::data::repr::string_quote(msg.clone());
+                        let repr =
+                            slean_init::core_data::init::data::repr::string_quote(msg.clone());
                         return Err(user_error(format!(
                             "waitForMessage: server reported fatalError before message {} was emitted",
                             repr.as_str()

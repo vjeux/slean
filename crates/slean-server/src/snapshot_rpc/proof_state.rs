@@ -467,13 +467,13 @@ fn term_sorry_at(
         let hit = match info.view() {
             lean_types::lean::elab::info_tree::types::InfoView::OfTermInfo { i } => {
                 let stx = i.to_elab_info().stx();
-                let kind = lean_calls::init::prelude::get_kind(stx.clone());
+                let kind = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
                 kind == *sorry_kind.get()
                     && covers(
-                        lean_calls::init::prelude::syntax_get_pos_q(stx, true)
+                        slean_init::core_data::init::prelude::syntax_get_pos_q(stx, true)
                             .get()
                             .cloned(),
-                        lean_calls::init::prelude::syntax_get_tail_pos_q(stx, true)
+                        slean_init::core_data::init::prelude::syntax_get_tail_pos_q(stx, true)
                             .get()
                             .cloned(),
                         at,
@@ -555,9 +555,9 @@ fn parse_tactic(env: &LeanEnvironment, candidate: &str) -> Result<ParsedCandidat
         let wrapped = format!("by\n{}", lines.join("\n"));
         if let Ok(by) = ok(parse("term", &wrapped)) {
             let by_kind = crate::support::name(&["Lean", "Parser", "Term", "byTactic"]);
-            if lean_calls::init::prelude::get_kind(by.clone()) == by_kind {
+            if slean_init::core_data::init::prelude::syntax_get_kind(by.clone()) == by_kind {
                 return Ok(ParsedCandidate {
-                    stx: lean_calls::init::prelude::get_arg(&by, &Nat::small(1)),
+                    stx: slean_init::core_data::init::prelude::syntax_get_arg(&by, &Nat::small(1)),
                     wrapped: Some(wrapped),
                 });
             }

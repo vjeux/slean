@@ -117,12 +117,16 @@ use lean_types::lean_std::data::hash_set::basic::HashSet;
 
 /// `Name.getRoot`.
 fn get_root(n: &Name) -> Name {
-    lean_calls::init::meta::defs::get_root(n)
+    slean_init::core_data::init::meta::defs::name_get_root(n)
 }
 
 /// `n.replacePrefix root .anonymous`.
 fn drop_root(n: &Name, root: &Name) -> Name {
-    lean_calls::init::meta::defs::replace_prefix(n.clone(), root, &Name::anonymous())
+    slean_init::core_data::init::meta::defs::name_replace_prefix(
+        n.clone(),
+        root,
+        &Name::anonymous(),
+    )
 }
 
 fn name_eq(a: &Name, b: &Name) -> bool {
@@ -152,7 +156,10 @@ pub fn handler_trie_find_q(
             .snd()
             .clone();
         let (key2, h) = handler_trie_find_q(&child, &drop_root(key, &root), kind)?;
-        Some((lean_calls::init::prelude::name_append_core(&root, key2), h))
+        Some((
+            slean_init::core_data::init::prelude::name_append_core(&root, key2),
+            h,
+        ))
     })();
     match found {
         Some(r) => Some(r),
@@ -547,7 +554,10 @@ fn visit_struct_body(
     crate::term::term_elab_m::with_meta_ctx(m, &ctx, move |m| {
         let mut trie = trie;
         for field in fields.iter() {
-            let key = lean_calls::init::prelude::name_append(key_prefix.clone(), field.clone());
+            let key = slean_init::core_data::init::prelude::name_append(
+                key_prefix.clone(),
+                field.clone(),
+            );
             let proj = slean_meta::app_builder::exports::mk_projection(
                 m.inner_mut(),
                 self_.clone(),

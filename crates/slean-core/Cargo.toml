@@ -6,6 +6,8 @@ license = "Apache-2.0"
 description = "The monad runtime every port builds on, and Lean's small core modules (Lean.PrivateName, Lean.Runtime, Lean.HeadIndex, ...) ported to safe Rust over lean-types (SAFETY.md tier 3; frontend track)"
 
 [dependencies]
+# Init and Std in Rust (spec 002 FR29): their ports called directly.
+slean-init = { path = "../slean-init" }
 slean-rt = { path = "../slean-rt" }
 slean-leanobj = { path = "../slean-leanobj" }
 lean-obj = { path = "../lean-obj" }

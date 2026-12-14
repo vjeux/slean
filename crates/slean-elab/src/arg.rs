@@ -149,7 +149,8 @@ pub fn inst_to_message_data_arg_fn(a: lean_obj::Obj) -> lean_obj::Obj {
 /// The function of `instToStringNamedArg`: `(name := val)`.
 pub fn inst_to_string_named_arg_fn(s: lean_obj::Obj) -> lean_obj::Obj {
     let s = NamedArg::from_obj(s);
-    let n = lean_calls::init::data::to_string::name::to_string(s.name().clone(), true);
+    let n =
+        slean_init::core_data::init::data::to_string::name::name_to_string(s.name().clone(), true);
     LString::new(&format!(
         "({} := {})",
         n.as_str(),

@@ -705,7 +705,7 @@ fn mk_let_of_map(
     let mut e = slean_leanobj::abstract_::abstract_(&e, &fvars);
     let mut i = entries.len();
     for (p, _) in entries.iter().rev() {
-        let n = lean_calls::init::meta::defs::append_index_after(var_prefix.clone(), Nat::small(i));
+        let n = slean_init::core_data::init::meta::defs::name_append_index_after(var_prefix.clone(), Nat::small(i));
         e = Expr::let_e(n, var_type.clone(), to_expr(p), e, false);
         i -= 1;
     }

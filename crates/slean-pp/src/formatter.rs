@@ -105,7 +105,7 @@ pub fn args_len(stx: &Syntax) -> usize {
 }
 
 fn kind(stx: &Syntax) -> Name {
-    lean_calls::init::prelude::get_kind(stx.clone())
+    slean_init::core_data::init::prelude::syntax_get_kind(stx.clone())
 }
 
 // The names the formatters compare with on every call, built once (compiled code hoists them as
@@ -527,7 +527,7 @@ pub fn parser_of_stack_formatter(m: &mut FormatterM<'_>, offset: &Nat) -> FResul
             .to_small()
             .unwrap_or(0)
             .saturating_sub(offset.to_small().unwrap_or(usize::MAX));
-        lean_calls::init::prelude::get_arg(&parent, &Nat::small(i))
+        slean_init::core_data::init::prelude::syntax_get_arg(&parent, &Nat::small(i))
     };
     orig::formatter_for_kind_unsafe(m, kind(&stx))
 }
@@ -626,7 +626,7 @@ pub fn interpolated_str_formatter(m: &mut FormatterM<'_>, p: Obj) -> FResult<Obj
     let p = closure(&p);
     visit_args_with(m, |m| {
         for chunk in chunks.iter().rev() {
-            match lean_calls::init::meta::defs::is_lit_q(&lit_kind, chunk)
+            match slean_init::core_data::init::meta::defs::syntax_is_lit_q(&lit_kind, chunk)
                 .get()
                 .cloned()
             {
@@ -826,11 +826,13 @@ pub fn ident_no_antiquot_formatter(m: &mut FormatterM<'_>) -> FResult<Obj> {
     };
     let (info, id) = (
         info.clone(),
-        lean_calls::init::prelude::simp_macro_scopes(val.clone()),
+        slean_init::core_data::init::prelude::name_simp_macro_scopes(val.clone()),
     );
     let table = m.ctx().table().clone();
     let is_token = token_table_contains_closure(table.into_obj());
-    let s = lean_calls::init::data::to_string::name::to_string_with_token(id, true, is_token);
+    let s = slean_init::core_data::init::data::to_string::name::name_to_string_with_token(
+        id, true, is_token,
+    );
     with_maybe_tag_with(m, get_expr_pos(&stx), |m| push_token(m, info, s, true))?;
     go_left(m);
     unit()
@@ -857,7 +859,7 @@ pub fn raw_ident_no_antiquot_formatter(m: &mut FormatterM<'_>) -> FResult<Obj> {
     };
     let (info, s) = (
         info.clone(),
-        lean_calls::init::data::to_string::name::to_string(val.clone(), true),
+        slean_init::core_data::init::data::to_string::name::name_to_string(val.clone(), true),
     );
     with_maybe_tag_with(m, get_expr_pos(&stx), |m| push_token(m, info, s, true))?;
     go_left(m);
@@ -1041,7 +1043,10 @@ pub fn check_kind(m: &mut FormatterM<'_>, k: &Name) -> FResult<Obj> {
         slean_core::rt::trace::trace(m.inner_mut(), &cls, || {
             let n = |n: &Name| {
                 slean_core::rt::message::of_format(Format::text(
-                    lean_calls::init::data::to_string::name::to_string(n.clone(), true),
+                    slean_init::core_data::init::data::to_string::name::name_to_string(
+                        n.clone(),
+                        true,
+                    ),
                 ))
             };
             msg_concat(vec![
@@ -1115,7 +1120,8 @@ fn category_formatter_core_body(m: &mut FormatterM<'_>, cat: &Name) -> FResult<O
             orig::formatter_for_kind_unsafe(m, k)
         })?;
     } else {
-        let s = lean_calls::init::data::to_string::name::to_string(cat.clone(), true);
+        let s =
+            slean_init::core_data::init::data::to_string::name::name_to_string(cat.clone(), true);
         let anti = mk_antiquot_formatter_pap(
             s.into_obj(),
             cat.clone().into_obj(),

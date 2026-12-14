@@ -891,7 +891,7 @@ pub fn check_computable(m: &mut ToLcnfM<'_>, r: Name) -> Res<()> {
         use lean_types::init::data::format::basic::{Format, FormatApi as _};
         // `f!"`{ref}` not supported by code generator; …"`, as a message
         let text = |s: &str| Format::text(LString::new(s));
-        let shown = lean_calls::init::data::to_string::name::to_string(r.clone(), true);
+        let shown = slean_init::core_data::init::data::to_string::name::name_to_string(r.clone(), true);
         let f = Format::append(
             Format::append(text("`"), Format::text(shown)),
             text(
@@ -1668,8 +1668,8 @@ pub fn cleanup_binder_name(
     m: &mut lean_types::monad::CompilerM<'_>,
     binder_name: Name,
 ) -> Res<Name> {
-    if lean_calls::init::prelude::has_macro_scopes(&binder_name) {
-        let n = lean_calls::init::prelude::erase_macro_scopes(&binder_name);
+    if slean_init::core_data::init::prelude::name_has_macro_scopes(&binder_name) {
+        let n = slean_init::core_data::init::prelude::name_erase_macro_scopes(&binder_name);
         return crate::lcnf::compiler_m_ports::entries::mk_fresh_binder_name(m, n);
     }
     Ok(binder_name)
