@@ -4557,8 +4557,9 @@ fn snake_decl(n: &str) -> String {
 /// over slean-data's JSON runtime) and their entries, in a generated section of the crate's
 /// ports.txt, pending until their landing gate switches them on (an entry switched on stays on).
 /// A module's exports all live in one crate, so a derived instance goes to the crate with the
-/// module's hand-written ports (slean-data when none has them); one whose crate has no `derived`
-/// module, or in Init or Std (which stay Lean), is listed and left out.
+/// module's hand-written ports (slean-data when none has them; for Init and Std, slean-init once a
+/// lane ports the module, spec 002 FR29); one whose crate has no `derived` module is listed and
+/// left out.
 /// spec 002 FR17: the declarations Lean's deriving handlers made, each derived instance function
 /// (`<namespace>.inst<Class><Type>.<method>`, an Inhabited default included) and its instance object.
 fn fr17_derived_decls<'a>(fns: impl Iterator<Item = &'a str>) -> std::collections::HashSet<String> {
@@ -4765,12 +4766,14 @@ fn derived_exports(
         let module = tdb.module_of(&decl).unwrap_or_default();
         let owner = if hand_ported.contains(&decl) {
             Err(format!("{decl} (hand-ported)"))
-        } else if let Some(lib) = ["Init", "Std"]
-            .into_iter()
-            .find(|l| module == *l || module.starts_with(&format!("{l}.")))
-        {
-            // Init and Std stay Lean: their modules are never defined in Rust.
-            Err(format!("{decl} ({lib})"))
+        } else if init_std_package(&module).is_some() {
+            // spec 002 FR29: a module of Init's or Std's is slean-init's once one of its lanes
+            // ports it (its derived instances join its hand-written ports); until then it waits
+            // for that lane, its compiled original running.
+            match owners.get(&module) {
+                Some(c) => Ok(c.clone()),
+                None => Err(format!("{decl} (no slean-init lane ports {module} yet)")),
+            }
         } else {
             // A module no crate defines yet goes to slean-data only within olean/db's share
             // (Lean.Data.*, Lean.Util.*, Lean.PostprocessTraces.*, Lean.<M>): swapping another
@@ -4802,7 +4805,9 @@ fn derived_exports(
     let mut runtime: std::collections::BTreeMap<&str, &str> = Default::default();
     let mut entries: std::collections::BTreeMap<&str, Vec<String>> = Default::default();
     for c in derived_crates.iter().map(|s| s.as_str()) {
-        let rt = if c == "slean-data" {
+        // slean-init's derived code runs on its own runtime (spec 002 FR29: it depends on no crate
+        // that calls Init or Std, slean-data included).
+        let rt = if c == "slean-data" || c == "slean-init" {
             "crate"
         } else {
             "slean_data"
@@ -7338,7 +7343,7 @@ fn add_derived_module(c: &str) -> Result<(), String> {
     std::fs::write(&lib, text).map_err(|e| format!("{}: {e}", lib.display()))?;
     let gen_dir = PathBuf::from(format!("crates/{c}/src/gen"));
     std::fs::create_dir_all(&gen_dir).map_err(|e| format!("{}: {e}", gen_dir.display()))?;
-    if c != "slean-data" {
+    if c != "slean-data" && c != "slean-init" {
         let toml = PathBuf::from(format!("crates/{c}/Cargo.toml"));
         let t = std::fs::read_to_string(&toml).map_err(|e| format!("{}: {e}", toml.display()))?;
         if !t.lines().any(|l| l.starts_with("slean-data ")) {
