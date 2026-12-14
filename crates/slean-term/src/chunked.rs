@@ -337,11 +337,11 @@ mod tests {
     #[test]
     fn chunk_tables_take_memory_only_where_written() {
         // Measured alone, in a child process: the other tests' allocations would count here.
-        if std::env::var_os("SLEAN_TERM_TABLE_PROBE").is_none() {
+        if std::env::var_os("SLEAN_INTERNAL_TERM_TABLE_PROBE").is_none() {
             let name = "chunked::tests::chunk_tables_take_memory_only_where_written";
             let out = std::process::Command::new(std::env::current_exe().expect("test binary"))
                 .args(["--exact", name, "--test-threads=1", "--nocapture"])
-                .env("SLEAN_TERM_TABLE_PROBE", "1")
+                .env("SLEAN_INTERNAL_TERM_TABLE_PROBE", "1")
                 .output()
                 .expect("run the probe");
             assert!(

@@ -118,6 +118,10 @@ pub const INTERNAL_VARS: &[Entry] = &[
         "A file of the modules slean-build compiled natively, which a child `lean` must not interpret.",
     ),
     e(
+        "SLEAN_INTERNAL_TERM_TABLE_PROBE",
+        "Set by slean-term's chunk-table memory test for the child process it measures alone.",
+    ),
+    e(
         "SLEAN_INTERNAL_TRACE",
         "A file every slean invocation appends its arguments to: the oracle's record of what ran.",
     ),
