@@ -101,7 +101,30 @@ impl ObjGraph for LiveGraph<'_> {
                         fixed: (0..n as usize).map(|i| child(*args.add(i))).collect(),
                     }
                 }
-                LeanExternal => return Err(err("external objects cannot be compacted")),
+                LeanExternal => {
+                    // `SLEAN_COMPACT_DEBUG=1`: which native value it is, by the symbol of its
+                    // class's finalizer (the message stays Lean's otherwise)
+                    if std::env::var_os("SLEAN_COMPACT_DEBUG").is_none() {
+                        return Err(err("external objects cannot be compacted"));
+                    }
+                    let fin = (*lean_get_external_class(o))
+                        .m_finalize
+                        .map_or(core::ptr::null(), |f| f as *const libc::c_void);
+                    let mut info: libc::Dl_info = core::mem::zeroed();
+                    let class = if !fin.is_null()
+                        && libc::dladdr(fin, &mut info) != 0
+                        && !info.dli_sname.is_null()
+                    {
+                        std::ffi::CStr::from_ptr(info.dli_sname)
+                            .to_string_lossy()
+                            .into_owned()
+                    } else {
+                        format!("{fin:?}")
+                    };
+                    return Err(err(format!(
+                        "external objects cannot be compacted (an external object whose class finalizes with {class})"
+                    )));
+                }
                 t => return Err(err(format!("cannot compact an object with tag {t}"))),
             })
         }
