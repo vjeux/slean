@@ -45,7 +45,7 @@ pub trait JitEnv: Env {
     /// here (its C signature), if any.
     fn jitted(&self, f: &Name) -> Option<usize> {
         let code = self.code(intern(f))?;
-        code.jit_code().map(|j| j.unboxed)
+        code.jit.get().copied().flatten().map(|j| j.unboxed)
     }
 }
 
@@ -157,7 +157,7 @@ fn entry_slot(code: &Arc<crate::code::Code>) -> &'static EntrySlot {
     slots.entry(Arc::as_ptr(code) as usize).or_insert_with(|| {
         // Under the lock: `publish_entry` runs after `Code::jit` is set, so either it finds this
         // slot or the code is compiled already.
-        let addr = code.jit_code().map_or(0, |j| j.unboxed);
+        let addr = code.jit.get().copied().flatten().map_or(0, |j| j.unboxed);
         Box::leak(Box::new(EntrySlot {
             _code: code.clone(),
             addr: std::sync::atomic::AtomicUsize::new(addr),
@@ -208,16 +208,10 @@ pub fn compile_hot(
         Ok(None) => unreachable!(),
         Err(e) => format!("slean-ir jit: {}: {e}", code.name),
     };
-    jit_log(&line);
-    let _ = code.jit.set(None);
-}
-
-/// Reports a compilation on stderr (`SLEAN_JIT_VERBOSE=1`) and in the file `SLEAN_JIT_LOG` names,
-/// a log outside the program's output, to check that compilation happened.
-fn jit_log(line: &str) {
     if std::env::var_os("SLEAN_JIT_VERBOSE").is_some_and(|v| v == "1") {
         eprintln!("{line}");
     }
+    // A log outside the program's output, to check that compilation happened.
     if let Some(path) = std::env::var_os("SLEAN_JIT_LOG") {
         use std::io::Write;
         if let Ok(mut f) = std::fs::OpenOptions::new()
@@ -228,6 +222,7 @@ fn jit_log(line: &str) {
             let _ = writeln!(f, "{line}");
         }
     }
+    let _ = code.jit.set(None);
 }
 
 /// The number of IR instructions of `b`, nested bodies included.
@@ -322,8 +317,7 @@ fn hot_batch(
     if names.is_empty() {
         return Ok(Some((0, 0)));
     }
-    let quick = tier2_runs() > 0;
-    let compiled = Jit::new_tier(env.clone(), env.clone(), quick).and_then(|mut jit| {
+    let compiled = Jit::new(env.clone(), env.clone()).and_then(|mut jit| {
         jit.inline_rc = rc_inline_for(size);
         let compiled = jit.compile_unregistered(&names)?;
         Ok((jit, compiled))
@@ -341,13 +335,6 @@ fn hot_batch(
         }
     };
     let addr: HashMap<Name, usize> = compiled.into_iter().collect();
-    // Every entry slot first: quick code calls its own batch through them, and none of it runs
-    // before its `Code::jit` is set below.
-    for n in &names {
-        if let (Some(&unboxed), Some(c)) = (addr.get(n), env.code(intern(n))) {
-            publish_entry(&c, unboxed);
-        }
-    }
     // Functions compiled, a function and its boxed version counting once.
     let mut n_compiled = 0;
     for n in &names {
@@ -366,97 +353,12 @@ fn hot_batch(
             addr.get(&n.str("_boxed")).copied()
         };
         let _ = c.jit.set(Some(crate::code::JitCode { unboxed, boxed }));
+        publish_entry(&c, unboxed);
     }
-    if quick {
-        let batch = Arc::new(QuickBatch {
-            env: env.clone(),
-            names: names.clone(),
-            size,
-            started: std::sync::atomic::AtomicBool::new(false),
-        });
-        let mut batches = quick_batches().lock().unwrap();
-        for n in &names {
-            batches.insert(intern(n), batch.clone());
-        }
-    }
-    keep(jit);
-    Ok(Some((n_compiled, size)))
-}
-
-/// Keeps `jit`, and so the code it compiled, as long as the process.
-fn keep(jit: Jit) {
+    // The compiled code lives as long as the process.
     static LIVE: std::sync::Mutex<Vec<Jit>> = std::sync::Mutex::new(Vec::new());
     LIVE.lock().unwrap().push(jit);
-}
-
-/// A batch compiled with the quick register allocator (spec 015 FR12's first tier): what
-/// compiling it again thoroughly needs.
-struct QuickBatch {
-    env: Arc<dyn JitEnv>,
-    names: Vec<Name>,
-    size: usize,
-    /// Whether it is being or was compiled again (once, by the first of its functions to get hot).
-    started: std::sync::atomic::AtomicBool,
-}
-
-/// The batches compiled quickly, by each of their functions.
-fn quick_batches() -> &'static std::sync::Mutex<crate::code::FxMap<FnId, Arc<QuickBatch>>> {
-    static B: std::sync::OnceLock<std::sync::Mutex<crate::code::FxMap<FnId, Arc<QuickBatch>>>> =
-        std::sync::OnceLock::new();
-    B.get_or_init(Default::default)
-}
-
-/// spec 015 FR12: compiles the batch of `f`, which ran [`tier2_runs`] times in code compiled
-/// quickly, again with the thorough register allocator, once; its functions' callers use the new
-/// code from then on (their entry slots, and [`Code::jit_code`](crate::code::Code::jit_code) for
-/// interpreters resolving them), while running frames finish in the old (kept, like all
-/// compiled code). A failure leaves the quick code in place. Logged as `tier 2: <f> (...)` like
-/// [`compile_hot`]'s batches. Returns whether `f` has its thorough code now.
-fn tier_up(f: FnId) -> bool {
-    let Some(batch) = quick_batches().lock().unwrap().get(&f).cloned() else {
-        return false;
-    };
-    let thorough = |b: &QuickBatch| b.env.code(f).is_some_and(|c| c.tier2.get().is_some());
-    if batch
-        .started
-        .swap(true, std::sync::atomic::Ordering::AcqRel)
-    {
-        return thorough(&batch);
-    }
-    let start = std::time::Instant::now();
-    let env = &batch.env;
-    let r = Jit::new_tier(env.clone(), env.clone(), false).and_then(|mut jit| {
-        jit.inline_rc = rc_inline_for(batch.size);
-        let compiled = jit.compile_unregistered(&batch.names)?;
-        Ok((jit, compiled))
-    });
-    let line = match r {
-        Ok((jit, compiled)) => {
-            let addr: HashMap<Name, usize> = compiled.into_iter().collect();
-            for n in &batch.names {
-                let (Some(&unboxed), Some(c)) = (addr.get(n), env.code(intern(n))) else {
-                    continue;
-                };
-                let boxed = if is_boxed_name(n) {
-                    None
-                } else {
-                    addr.get(&n.str("_boxed")).copied()
-                };
-                let _ = c.tier2.set(crate::code::JitCode { unboxed, boxed });
-                publish_entry(&c, unboxed);
-            }
-            keep(jit);
-            format!(
-                "slean-ir jit: tier 2: {} ({:.2} ms, {} functions)",
-                name_of(f),
-                start.elapsed().as_secs_f64() * 1e3,
-                addr.len()
-            )
-        }
-        Err(e) => format!("slean-ir jit: tier 2: {}: {e}", name_of(f)),
-    };
-    jit_log(&line);
-    thorough(&batch)
+    Ok(Some((n_compiled, size)))
 }
 
 /// Runtime entry points of compiled code that slean-ir implements.
@@ -545,12 +447,6 @@ mod rt {
         unsafe { interp::slean_ir_throw(msg, len) }
     }
 
-    /// Compiles the batch of `f`, which ran often in code compiled quickly, again thoroughly (spec
-    /// 015 FR12), once; 1 if `f` has its thorough code now.
-    pub extern "C-unwind" fn tier_up(f: u32) -> u32 {
-        u32::from(super::tier_up(f))
-    }
-
     /// Symbol names and addresses of the entry points.
     pub fn symbols() -> Vec<(&'static str, *const u8)> {
         vec![
@@ -560,7 +456,6 @@ mod rt {
             ("slean_ir_rt_unreachable", unreachable as *const u8),
             ("slean_ir_rt_incomplete_case", incomplete_case as *const u8),
             ("slean_ir_rt_throw", throw as *const u8),
-            ("slean_ir_rt_tier_up", tier_up as *const u8),
         ]
     }
 }
@@ -635,13 +530,8 @@ enum Callee {
     Inline { cname: String, decl: Arc<Decl> },
     /// A function only the interpreter can run.
     Interp(Arc<Decl>),
-    /// A function compiled just in time earlier, at this address (its C signature), or, when it may
-    /// be compiled again (spec 015 FR12's two tiers), at the address its entry slot holds then.
-    Absolute {
-        addr: usize,
-        decl: Arc<Decl>,
-        slot: Option<usize>,
-    },
+    /// A function compiled just in time earlier, at this address (its C signature).
+    Absolute { addr: usize, decl: Arc<Decl> },
     /// An `extern` without an implementation, in object code: a call raises the interpreter's
     /// error with this message (`slean_ir_throw`).
     Missing(String),
@@ -684,12 +574,6 @@ pub struct Jit {
     /// Whether reference counting is compiled inline, as in object code, rather than as calls
     /// of the shared helpers ([`rc_inline_for`]: large JIT batches).
     inline_rc: bool,
-    /// Whether each function counts its runs, and has its batch compiled again thoroughly once it
-    /// ran [`tier2_runs`] times (spec 015 FR12's first tier, compiled quickly).
-    counts_runs: bool,
-    /// The run count of the function being defined, when it counts them: never freed, as compiled
-    /// code is not.
-    counter: Option<&'static std::sync::atomic::AtomicU32>,
 }
 
 // SAFETY: the compiler is used by one thread at a time; the handle is immutable.
@@ -732,39 +616,6 @@ pub(crate) fn host_isa(pic: bool) -> Result<cranelift_codegen::isa::OwnedTargetI
         .map_err(|e| format!("host not supported by cranelift: {e}"))?
         .finish(settings::Flags::new(flags))
         .map_err(|e| e.to_string())
-}
-
-/// The ISA of code compiled just in time: [`host_isa`]'s, with Cranelift's single-pass register
-/// allocator when `quick` (spec 015 FR12's first tier: compiled cheaply, run until it is hot).
-fn jit_isa(quick: bool) -> Result<cranelift_codegen::isa::OwnedTargetIsa, String> {
-    let mut flags = settings::builder();
-    for (k, v) in cranelift_settings(false, verify_ir()) {
-        flags
-            .set(k, v)
-            .map_err(|e| format!("cranelift flag {k}: {e}"))?;
-    }
-    if quick {
-        flags
-            .set("regalloc_algorithm", "single_pass")
-            .map_err(|e| format!("cranelift flag regalloc_algorithm: {e}"))?;
-    }
-    cranelift_native::builder()
-        .map_err(|e| format!("host not supported by cranelift: {e}"))?
-        .finish(settings::Flags::new(flags))
-        .map_err(|e| e.to_string())
-}
-
-/// spec 015 FR12: the runs (calls and loop iterations) of a function compiled with the quick
-/// register allocator ([`jit_isa`]) before its batch is compiled again with the thorough one
-/// (`SLEAN_JIT_TIER2`, default 16384; 0 compiles thoroughly from the start, in one tier).
-pub(crate) fn tier2_runs() -> u32 {
-    static T: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
-    *T.get_or_init(|| {
-        std::env::var("SLEAN_JIT_TIER2")
-            .ok()
-            .and_then(|s| s.parse().ok())
-            .unwrap_or(16384)
-    })
 }
 
 /// The amount of a reference count increment: a constant at an IR `inc`, a parameter in the
@@ -979,18 +830,7 @@ fn build_rc_helpers() -> Result<RcHelpers, String> {
 
 impl Jit {
     pub fn new(env: Arc<dyn JitEnv>, interp_env: Arc<dyn Env>) -> Result<Jit, String> {
-        Jit::new_tier(env, interp_env, false)
-    }
-
-    /// [`Jit::new`], compiling with the quick register allocator when `quick` (spec 015 FR12's
-    /// first tier), in which case each function counts its runs and has its batch compiled again
-    /// thoroughly once one ran [`tier2_runs`] times.
-    pub fn new_tier(
-        env: Arc<dyn JitEnv>,
-        interp_env: Arc<dyn Env>,
-        quick: bool,
-    ) -> Result<Jit, String> {
-        let isa = jit_isa(quick)?;
+        let isa = host_isa(false)?;
         let mut builder = JITBuilder::with_isa(isa, default_libcall_names());
         for (name, p) in rt::symbols() {
             builder.symbol(name, p);
@@ -1017,8 +857,6 @@ impl Jit {
             rt: HashMap::new(),
             defined: HashMap::new(),
             inline_rc: true,
-            counts_runs: quick,
-            counter: None,
         };
         jit.declare_runtime()?;
         Ok(jit)
@@ -1052,7 +890,6 @@ impl Jit {
             ("slean_ir_rt_unreachable", &[], &[]),
             ("slean_ir_rt_incomplete_case", &[], &[]),
             ("slean_ir_rt_throw", &[I64, I64], &[]),
-            ("slean_ir_rt_tier_up", &[I32], &[I32]),
         ];
         for (name, ps, rs) in sigs {
             let mut s = self.m().make_signature();
@@ -1111,19 +948,6 @@ impl Jit {
             )));
         };
         if let Some((func, _)) = self.defined.get(&intern(f)) {
-            // spec 015 FR12: quick code calls the functions of its own batch through their entry
-            // slots too (filled before any of it runs), so that a recursion or loop of them already
-            // running reaches their thorough code once it exists.
-            if self.counts_runs
-                && let Some(c) = self.env.code(intern(f))
-            {
-                let slot = entry_slot(&c).addr.as_ptr() as usize;
-                return Ok(Callee::Absolute {
-                    addr: 0,
-                    decl,
-                    slot: Some(slot),
-                });
-            }
             return Ok(Callee::Direct {
                 func: *func,
                 decl,
@@ -1188,13 +1012,7 @@ impl Jit {
         }
         self.probe_miss(f, &sym, caller);
         if let Some(addr) = self.env.jitted(f) {
-            // spec 015 FR12: through its entry slot when its batch may be compiled again, so that
-            // callers compiled before call the thorough code too.
-            let slot = (tier2_runs() > 0)
-                .then(|| self.env.code(intern(f)))
-                .flatten()
-                .map(|c| entry_slot(&c).addr.as_ptr() as usize);
-            return Ok(Callee::Absolute { addr, decl, slot });
+            return Ok(Callee::Absolute { addr, decl });
         }
         Ok(Callee::Interp(decl))
     }
@@ -1320,9 +1138,6 @@ impl Jit {
         let mut ctx = std::mem::replace(&mut self.ctx, fresh);
         ctx.func.signature = sig;
         ctx.func.name = UserFuncName::user(0, func.as_u32());
-        self.counter = self
-            .counts_runs
-            .then(|| &*Box::leak(Box::new(std::sync::atomic::AtomicU32::new(0))));
         {
             let b = FunctionBuilder::new(&mut ctx.func, &mut fctx);
             let mut t = Translator {
@@ -1658,9 +1473,6 @@ impl Translator<'_, '_> {
         self.b.ins().jump(header, &[]);
         self.b.switch_to_block(header);
         self.header = Some(header);
-        if let Some(counter) = self.jit.counter {
-            self.count_run(counter);
-        }
         let mut work: Vec<(ir::Block, &FnBody, JpScope)> = Vec::new();
         self.body(body, JpScope::new(), &mut work)?;
         while let Some((blk, b, scope)) = work.pop() {
@@ -1668,68 +1480,6 @@ impl Translator<'_, '_> {
             self.body(b, scope, &mut work)?;
         }
         Ok(())
-    }
-
-    /// spec 015 FR12: counts a run (a call, or a loop iteration: the header is where self tail
-    /// calls jump) in `counter`, and has the function's batch compiled again thoroughly at the
-    /// [`tier2_runs`]th. The count is a plain load and store: a lost increment only delays it.
-    fn count_run(&mut self, counter: &'static std::sync::atomic::AtomicU32) {
-        let addr = self
-            .b
-            .ins()
-            .iconst(types::I64, counter as *const _ as usize as i64);
-        let n = self.b.ins().load(types::I32, NOTRAP, addr, 0);
-        let n = self.b.ins().iadd_imm_u(n, 1);
-        self.b.ins().store(NOTRAP, n, addr, 0);
-        let hot = self
-            .b
-            .ins()
-            .icmp_imm_u(ir::condcodes::IntCC::Equal, n, i64::from(tier2_runs()));
-        let tier_up = self.b.create_block();
-        let body = self.b.create_block();
-        self.b.set_cold_block(tier_up);
-        self.b.ins().brif(hot, tier_up, &[], body, &[]);
-        self.b.switch_to_block(tier_up);
-        let f = self.b.ins().iconst(types::I32, i64::from(self.self_id));
-        let thorough = self.call_rt("slean_ir_rt_tier_up", &[f]).unwrap();
-        // The rest of this run, and of its loop, in the thorough code: called with the parameters
-        // as they are now (owned ones passed on, borrowed ones still held by this frame).
-        let rest = self.b.create_block();
-        self.b.set_cold_block(rest);
-        self.b.ins().brif(thorough, rest, &[], body, &[]);
-        self.b.switch_to_block(rest);
-        let slot = self
-            .jit
-            .env
-            .code(self.self_id)
-            .map(|c| entry_slot(&c).addr.as_ptr() as usize);
-        let decl = self.jit.decl(&name_of(self.self_id));
-        match (slot, decl) {
-            (Some(slot), Some(decl)) => {
-                let mut args = Vec::new();
-                for p in decl.params() {
-                    if !matches!(p.ty, IrType::Void) {
-                        args.push(self.get(p.x));
-                    }
-                }
-                let args = if takes_array(decl.name(), args.len()) {
-                    vec![self.spill(&args)]
-                } else {
-                    args
-                };
-                let sig = self.jit.signature(&decl, false);
-                let sig = self.b.import_signature(sig);
-                let cell = self.b.ins().iconst(types::I64, slot as i64);
-                let target = self.b.ins().load(types::I64, NOTRAP, cell, 0);
-                let c = self.b.ins().call_indirect(sig, target, &args);
-                let r = self.b.inst_results(c)[0];
-                self.b.ins().return_(&[r]);
-            }
-            _ => {
-                self.b.ins().jump(body, &[]);
-            }
-        }
-        self.b.switch_to_block(body);
     }
 
     /// Emits `b` into the current block; nested bodies (join points, alternatives) are queued.
@@ -2106,7 +1856,7 @@ impl Translator<'_, '_> {
                 self.charge_heartbeats(after)?;
                 Ok(r)
             }
-            Callee::Absolute { addr, decl, slot } => {
+            Callee::Absolute { addr, decl } => {
                 let mut args = Vec::new();
                 for (p, a) in decl.params().iter().zip(ys) {
                     if matches!(p.ty, IrType::Void) {
@@ -2121,13 +1871,7 @@ impl Translator<'_, '_> {
                 };
                 let sig = self.jit.signature(&decl, false);
                 let sig = self.b.import_signature(sig);
-                let target = match slot {
-                    Some(s) => {
-                        let cell = self.b.ins().iconst(types::I64, s as i64);
-                        self.b.ins().load(types::I64, NOTRAP, cell, 0)
-                    }
-                    None => self.b.ins().iconst(types::I64, addr as i64),
-                };
+                let target = self.b.ins().iconst(types::I64, addr as i64);
                 let c = self.b.ins().call_indirect(sig, target, &args);
                 Ok(self.b.inst_results(c)[0])
             }
@@ -2578,7 +2322,6 @@ mod runtime_import_tests {
         "slean_ir_rt_load",
         "slean_ir_rt_pap",
         "slean_ir_rt_throw",
-        "slean_ir_rt_tier_up",
         "slean_ir_rt_unreachable",
         "slean_jit_rc_dec_slow",
     ];

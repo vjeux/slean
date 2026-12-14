@@ -296,22 +296,8 @@ pub struct Code {
     /// ran often enough in the interpreter (`calls`).
     pub jit: std::sync::OnceLock<Option<JitCode>>,
     pub calls: std::sync::atomic::AtomicU32,
-    /// The same code compiled again with the thorough register allocator once its quickly compiled
-    /// version ran often (spec 015 FR12), which callers use from then on ([`Code::jit_code`]).
-    pub tier2: std::sync::OnceLock<JitCode>,
     body: std::sync::OnceLock<Body>,
     source: Option<BodySource>,
-}
-
-impl Code {
-    /// The native code callers should use: the thoroughly compiled version once there is one, else
-    /// the code compiled just in time, if any.
-    pub fn jit_code(&self) -> Option<JitCode> {
-        self.tier2
-            .get()
-            .copied()
-            .or_else(|| self.jit.get().copied().flatten())
-    }
 }
 
 /// Native code compiled for a declaration just in time: the function (its C signature) and its
@@ -373,7 +359,6 @@ impl Code {
             body_is_unreachable,
             origin,
             jit: std::sync::OnceLock::new(),
-            tier2: std::sync::OnceLock::new(),
             calls: std::sync::atomic::AtomicU32::new(0),
             body: std::sync::OnceLock::new(),
             source: Some(source),
@@ -676,7 +661,6 @@ pub fn compile(d: &Decl) -> Result<Code, String> {
             body_is_unreachable: false,
             origin: 0,
             jit: std::sync::OnceLock::new(),
-            tier2: std::sync::OnceLock::new(),
             calls: std::sync::atomic::AtomicU32::new(0),
             body: std::sync::OnceLock::new(),
             source: None,
@@ -694,7 +678,6 @@ pub fn compile(d: &Decl) -> Result<Code, String> {
                 body_is_unreachable: unreachable,
                 origin: 0,
                 jit: std::sync::OnceLock::new(),
-                tier2: std::sync::OnceLock::new(),
                 calls: std::sync::atomic::AtomicU32::new(0),
                 body: std::sync::OnceLock::from(compiled),
                 source: None,
