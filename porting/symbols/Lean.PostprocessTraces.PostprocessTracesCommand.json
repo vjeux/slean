@@ -1,3 +1,0 @@
-{"module": "Lean.PostprocessTraces.PostprocessTracesCommand", "symbols": [
-{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.PostprocessTraces.PostprocessTracesCommand","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_PostprocessTraces_PostprocessTracesCommand"}
-]}

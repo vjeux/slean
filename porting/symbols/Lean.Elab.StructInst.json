@@ -1,3 +1,0 @@
-{"module": "Lean.Elab.StructInst", "symbols": [
-{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Elab.StructInst","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Elab_StructInst"}
-]}

@@ -1,3 +1,0 @@
-{"module": "Lean.Compiler.NameDemangling", "symbols": [
-{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Compiler.NameDemangling","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Compiler_NameDemangling"}
-]}

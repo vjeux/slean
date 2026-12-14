@@ -1,3 +1,0 @@
-{"module": "Lean.Linter.CodeQuality.Frontend", "symbols": [
-{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Linter.CodeQuality.Frontend","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Linter_CodeQuality_Frontend"}
-]}
