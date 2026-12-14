@@ -14,6 +14,7 @@ const QUOT: &str = "fast_kernel_quot.lean";
 const LAZY: &str = "fast_kernel_lazy.lean";
 const OWN_TERMS: &str = "fast_kernel_own_terms.lean";
 const BIG_NUMERAL: &str = "fast_kernel_big_numeral.lean";
+const LAZY_VALUES: &str = "fast_kernel_lazy_values.lean";
 
 /// spec 014 FR15: a numeral of some 2 M bits in a declaration's terms is decoded for the fast
 /// kernel from its limbs: both kernels accept the two theorems over it, and the fast kernel's
@@ -57,6 +58,48 @@ fn a_big_numeral_is_decoded_in_linear_time() {
                 && l.contains("reference=accept fast=accept")),
         "{text}"
     );
+}
+
+/// spec 014 FR15: the constants a check loads come without their definitions' values, which the
+/// fast kernel asks the loader for when it unfolds one: a theorem that unfolds a definition of the
+/// file asks for its value, one that needs only another's type asks for none, and both kernels
+/// accept both.
+#[test]
+fn a_definition_value_is_decoded_when_a_check_unfolds_it() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let log = std::env::temp_dir().join(format!(
+        "slean-fast-kernel-values-{}.log",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_file(&log);
+    let out = run(
+        &lean,
+        LAZY_VALUES,
+        &[
+            ("SLEAN_FAST_KERNEL_CHECK", "1".into()),
+            ("SLEAN_FAST_KERNEL_LOG_ALL", "1".into()),
+            ("SLEAN_FAST_KERNEL_LOG", log.display().to_string()),
+        ],
+    );
+    let text = std::fs::read_to_string(&log).unwrap_or_else(|e| panic!("the log: {e}\n{out}"));
+    let _ = std::fs::remove_file(&log);
+    assert!(out.trim().is_empty(), "{out}");
+    let values = |name: &str| -> usize {
+        let line = text
+            .lines()
+            .find(|l| l.starts_with(&format!("slean-kernel: {name} ")))
+            .unwrap_or_else(|| panic!("no {name} line in the log:\n{text}"));
+        assert!(line.contains("reference=accept fast=accept"), "{line}");
+        line.split(' ')
+            .find_map(|w| w.strip_prefix("values="))
+            .and_then(|v| v.parse().ok())
+            .unwrap_or_else(|| panic!("no values= in {line}"))
+    };
+    assert!(values("fkUnfolds") >= 1, "{text}");
+    assert_eq!(values("fkTypeOnly"), 0, "{text}");
 }
 
 /// spec 014 FR15: a check decodes its declaration's own terms into its checker's overlay, where

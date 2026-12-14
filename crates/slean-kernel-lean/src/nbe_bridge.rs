@@ -25,8 +25,9 @@
 //! type, value and rules into the checker's overlay, the constants they name left for their own
 //! first use. A constant loaded is then decoded into the thread's store for the checks after it:
 //! an imported one for good, one of this file's for the checks whose environment holds the same
-//! object. Theorems' values are left out: the fast kernel declines in the rare check that would
-//! unfold one.
+//! object. Definitions', theorems' and opaque constants' values are left out of what is loaded and
+//! kept: the kernel asks for one when a check unfolds the constant ([`Loader`]'s
+//! `EnvLoader::value`), decoded into the checker's overlay for that check.
 
 use crate::declaration::{
     ConstantInfo as LConstantInfo, ConstantInfoKind, DeclKind, DefinitionSafety as LSafety,
@@ -280,7 +281,7 @@ pub(crate) fn add_checked(
                 ));
             } else if log_all() {
                 log_line(&format!(
-                    "slean-kernel: {} reference={ref_label} fast={} ref_ms={:.3} fast_ms={:.3} decode_ms={:.3} setup_ms={:.3} check_ms={:.3} thaw_ms={:.3} dec_ms={:.3} freeze_ms={:.3} loaded={} held={} store={}",
+                    "slean-kernel: {} reference={ref_label} fast={} ref_ms={:.3} fast_ms={:.3} decode_ms={:.3} setup_ms={:.3} check_ms={:.3} thaw_ms={:.3} dec_ms={:.3} freeze_ms={:.3} loaded={} values={} held={} store={}",
                     decl_label(d),
                     v.label(),
                     t_ref.as_secs_f64() * 1e3,
@@ -292,6 +293,7 @@ pub(crate) fn add_checked(
                     DECODE_PHASES.with(|p| p.get()[1]),
                     DECODE_PHASES.with(|p| p.get()[2]),
                     LOADED.with(|n| n.get()),
+                    VALUES.with(|n| n.get()),
                     HELD.with(|n| n.get()),
                     STORE.with(|n| n.get()),
                 ));
@@ -412,6 +414,9 @@ struct Dec<'s, B: TermsMut> {
     /// Decoding the declaration's own terms: their memo entries are dropped after it, so the
     /// objects need not be kept.
     scratch: bool,
+    /// Definitions' values too: a constant loaded or kept for later checks leaves them out, for
+    /// the kernel to ask when it unfolds one ([`Loader`], slean-kernel's `EnvLoader::value`).
+    values: bool,
     /// Constants named by the decoded terms and not yet looked up.
     pending: Vec<Obj>,
     /// Constants already queued or looked up.
@@ -426,6 +431,7 @@ impl<'s, B: TermsMut> Dec<'s, B> {
             theorems,
             max_depth: 0,
             scratch: false,
+            values: true,
             pending: Vec::new(),
             queued: FxHashSet::default(),
         }
@@ -663,7 +669,7 @@ impl<'s, B: TermsMut> Dec<'s, B> {
         let v = crate::declaration::Val(o);
         td::DefinitionVal {
             cval: self.cval(v),
-            value: if with_value {
+            value: if with_value && self.values {
                 self.expr(v.get_value())
             } else {
                 ExprId::NONE
@@ -687,7 +693,7 @@ impl<'s, B: TermsMut> Dec<'s, B> {
             ConstantInfoKind::Definition => ConstantInfo::Defn(self.defn(o, true)),
             ConstantInfoKind::Theorem => ConstantInfo::Thm(td::TheoremVal {
                 cval: self.cval(v),
-                value: if self.theorems {
+                value: if self.theorems && self.values {
                     self.expr(v.get_value())
                 } else {
                     ExprId::NONE
@@ -834,6 +840,10 @@ struct Loader<'e> {
     /// This file's constants loaded without one held for their object, for the thread's store
     /// after the check (name, constant).
     fresh: std::cell::RefCell<Vec<(Obj, Obj)>>,
+    /// The values the kernel asked for ([`Loader::value`], for `SLEAN_FAST_KERNEL_LOG_ALL`).
+    values: std::cell::Cell<usize>,
+    /// Their constants (name, constant), for the thread's store after the check.
+    asked: std::cell::RefCell<Vec<(Obj, Obj)>>,
 }
 
 impl<'e> Loader<'e> {
@@ -852,6 +862,8 @@ impl<'e> Loader<'e> {
             names,
             imported: Default::default(),
             fresh: Default::default(),
+            values: Default::default(),
+            asked: Default::default(),
         }
     }
 }
@@ -906,6 +918,7 @@ impl slean_kernel::EnvLoader for Loader<'_> {
         // A memo of this load's own: the overlay's ids may not outlive the session.
         let mut dec = Dec::new(local, Memo::default(), self.theorems);
         dec.scratch = true;
+        dec.values = false;
         let c = dec.constant(&ci);
         if let Some(limit) = DEPTH_LIMIT.with(|c| c.get())
             && dec.max_depth > limit / 2
@@ -918,6 +931,32 @@ impl slean_kernel::EnvLoader for Loader<'_> {
             self.imported.borrow_mut().push(n);
         }
         Ok(Some(c))
+    }
+
+    /// The value of the definition, theorem or opaque constant `name` the kernel unfolds, which
+    /// its record left out (`Dec::values`): decoded from Lean's environment into the overlay.
+    fn value(&self, name: NameId, local: &mut slean_term::Local<'_>) -> Result<ExprId, String> {
+        let n = lean_name(name, &*local, self.names);
+        let Some(ci) = self.env.find(&n) else {
+            return Err("a value of a constant the environment no longer has".into());
+        };
+        if !matches!(
+            ci.kind(),
+            ConstantInfoKind::Definition | ConstantInfoKind::Theorem | ConstantInfoKind::Opaque
+        ) {
+            return Err("a value of a constant without one".into());
+        }
+        let mut dec = Dec::new(local, Memo::default(), self.theorems);
+        dec.scratch = true;
+        let e = dec.expr(crate::declaration::Val(ci.0.field(0)).get_value());
+        if let Some(limit) = DEPTH_LIMIT.with(|c| c.get())
+            && dec.max_depth > limit / 2
+        {
+            return Err("a term nested near the reference's depth limit".into());
+        }
+        self.values.set(self.values.get() + 1);
+        self.asked.borrow_mut().push((n, ci.0.clone()));
+        Ok(e)
     }
 }
 
@@ -977,6 +1016,9 @@ struct Known {
     /// This file's constants the last checks loaded with none held for their object (name,
     /// constant), decoded into the store before the next check.
     locals_next: Vec<(Obj, Obj)>,
+    /// The constants whose values the last checks' kernel asked for (name, constant): each value
+    /// decoded into the store before the next check, with its constant's record there.
+    values_next: Vec<(Obj, Obj)>,
     /// Lean's names of the store's name ids, made for the loads ([`Loader`]).
     names: std::cell::RefCell<FxHashMap<NameId, Obj>>,
 }
@@ -997,6 +1039,7 @@ impl Drop for Known {
             std::mem::forget(std::mem::take(&mut self.persist));
             std::mem::forget(std::mem::take(&mut self.locals_held));
             std::mem::forget(std::mem::take(&mut self.locals_next));
+            std::mem::forget(std::mem::take(&mut self.values_next));
             std::mem::forget(std::mem::take(self.names.get_mut()));
         }
     }
@@ -1010,6 +1053,9 @@ thread_local! {
     static DECODE_PHASES: std::cell::Cell<[f64; 3]> = const { std::cell::Cell::new([0.0; 3]) };
     /// The constants the last check loaded ([`Loader`], for `SLEAN_FAST_KERNEL_LOG_ALL`).
     static LOADED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// The values of constants the last check asked for ([`Loader::value`], for
+    /// `SLEAN_FAST_KERNEL_LOG_ALL`).
+    static VALUES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     /// The constants the thread's store held after the last check (for
     /// `SLEAN_FAST_KERNEL_LOG_ALL`).
     static HELD: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
@@ -1039,6 +1085,7 @@ impl Known {
             persist: Vec::new(),
             locals_held: FxHashMap::default(),
             locals_next: Vec::new(),
+            values_next: Vec::new(),
             names: Default::default(),
         }
     }
@@ -1176,14 +1223,17 @@ fn check_with(
     });
     // The imported constants the check loaded go to the store before the next.
     LOADED.with(|n| n.set(loading.loaded()));
+    VALUES.with(|n| n.set(loading.loader().values.get()));
     HELD.with(|n| n.set(known.objs.len()));
     STORE.with(|n| n.set(frozen.expr_capacity() as usize));
     known
         .persist
         .extend(std::mem::take(&mut *loading.loader().imported.borrow_mut()));
     let fresh = std::mem::take(&mut *loading.loader().fresh.borrow_mut());
+    let asked = std::mem::take(&mut *loading.loader().asked.borrow_mut());
     drop(loading);
     known.locals_next.extend(fresh);
+    known.values_next.extend(asked);
     let r = match r {
         Ok((r, buffers, mismatch)) => {
             // What one large check grew the buffers to is not kept for every check after it.
@@ -1229,6 +1279,7 @@ fn decode(
 ) -> Result<FxHashSet<NameId>, Verdict> {
     let mut b = store.builder();
     let mut dec = Dec::new(&mut b, std::mem::take(&mut known.memo), known.theorems);
+    dec.values = false;
     let r = decode_with(env, d, kind, &mut dec, known);
     known.memo = std::mem::take(&mut dec.m);
     // The builder reserved blocks of ids (up to 1,024 expressions): what this check did not use
@@ -1436,11 +1487,48 @@ fn decode_with<B: TermsMut>(
         let c = dec.constant(&LConstantInfo(o.clone()));
         known.locals_held.insert(id, (o, c));
     }
+    // The values the last checks' kernel asked for go to the store with their constants' records,
+    // for the checks after this one to unfold them without decoding them again: a value the
+    // kernel needed once it tends to need again, and most it never needs.
+    for (n, o) in std::mem::take(&mut known.values_next) {
+        let id = dec.name(&n);
+        if skip.contains(&id) {
+            continue;
+        }
+        let imported = known.objs.get(&id).is_some_and(|h| h.ptr_eq(&o));
+        let local = known
+            .locals_held
+            .get(&id)
+            .is_some_and(|(h, _)| h.ptr_eq(&o));
+        if !imported && !local {
+            continue;
+        }
+        let value = dec.expr(crate::declaration::Val(o.field(0)).get_value());
+        if imported {
+            if let Some(e) = known.env.get(id) {
+                let mut c = e.info.clone();
+                set_value(&mut c, value);
+                known.env.replace(c);
+            }
+        } else if let Some((_, c)) = known.locals_held.get_mut(&id) {
+            set_value(c, value);
+        }
+    }
     dec.pending.clear();
     if !known.builtins && builtins.iter().all(|n| known.objs.contains_key(n)) {
         known.builtins = true;
     }
     Ok(skip)
+}
+
+/// `c`'s value, for a definition, theorem or opaque constant.
+fn set_value(c: &mut ConstantInfo, value: ExprId) {
+    match c {
+        ConstantInfo::Defn(d) => d.value = value,
+        ConstantInfo::Thm(t) => t.value = value,
+        ConstantInfo::Opaque(o) => o.value = value,
+        _ => {}
+    }
 }
 
 /// The constants the reference kernel generated for the inductive declaration `d`, found in
@@ -2027,9 +2115,11 @@ fn nbe_inductive(env: &Environment, d: &Obj) -> IndOutcome {
         // What the check loaded goes to the store before the next, as for any other check.
         let imported = std::mem::take(&mut *loading.loader().imported.borrow_mut());
         let fresh = std::mem::take(&mut *loading.loader().fresh.borrow_mut());
+        let asked = std::mem::take(&mut *loading.loader().asked.borrow_mut());
         drop(loading);
         known.persist.extend(imported);
         known.locals_next.extend(fresh);
+        known.values_next.extend(asked);
         outcome
     })
 }
