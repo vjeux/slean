@@ -1040,3 +1040,15 @@ fn syntax_formats_as_lean_does() {
         .collect();
     assert_eq!(to_string(&big), want);
 }
+
+/// spec 002 FR29: `panic` returns its instance's default (after the runtime reports the message),
+/// and `ByteArray.empty` is empty.
+#[test]
+fn panic_and_empty_byte_array() {
+    let inst =
+        lean_types::init::prelude::Inhabited::<lean_obj::Obj>::from_obj(Nat::small(5).into_obj());
+    let v = p::panic(&inst, s("PANIC at test"));
+    assert_eq!(nat_of(&v), 5);
+    let e = p::byte_array_empty();
+    assert!(LByteArray::cast_ref(e.as_obj()).as_slice().is_empty());
+}

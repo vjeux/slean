@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 2541f98c39f920a3
+//! ports.txt fingerprint: 91327ba0c6370775
 
 lean_obj::export! {
     module init_control_basic = "Init.Control.Basic";
@@ -6135,11 +6135,7 @@ lean_obj::export! {
         l_namedPattern___boxed(O, O, O, O) -> O; // namedPattern (boxed)
         l_namedPattern___redArg(O) -> O; // namedPattern._redArg def (@& TObject) : TObject
         l_namedPattern___redArg___boxed(O) -> O; // namedPattern._redArg (boxed)
-        l_panic(O, O, O) -> O; // panic def (Erased, @& TObject, Object) : TObject
         l_panic___at___00__private_Init_Prelude_0__Lean_assembleParts_spec__0(O) -> O; // panic._at_._private.Init.Prelude.0.Lean.assembleParts.spec_0 def (Object) : TObject
-        l_panic___boxed(O, O, O) -> O; // panic (boxed)
-        l_panic___redArg(O, O) -> O; // panic._redArg def (@& TObject, Object) : TObject
-        l_panic___redArg___boxed(O, O) -> O; // panic._redArg (boxed)
         l_readThe(O, O, O) -> O; // readThe def (Erased, Erased, @& TObject) : TObject
         l_readThe___boxed(O, O, O) -> O; // readThe (boxed)
         l_readThe___redArg(O) -> O; // readThe._redArg def (@& TObject) : TObject
@@ -6173,7 +6169,7 @@ lean_obj::export! {
         l_sorryAx___boxed = lean_sorry(void, u8) -> O; // sorryAx (boxed, over its extern symbol)
     ];
     aliases [l_Lean_Macro_instInhabitedMethods, l_Lean_Macro_instInhabitedMethodsRef, l_Lean_Macro_instInhabitedMethods_default, l_Lean_Macro_instInhabitedState, l_Lean_Macro_instInhabitedState_default, l_Lean_Macro_instMonadQuotationMacroM, l_Lean_Macro_instMonadRefMacroM, l_Lean_PrettyPrinter_instMonadQuotationUnexpandM, l_Lean_instAppendName, l_Lean_instInhabitedMacroScopesView, l_Lean_instInhabitedParserDescr, l_Nat_instDiv, l_Nat_instMod, l_instAddNat, l_instInhabitedRaw__1, l_instMaxUInt32, l_instMinNat, l_instMinUInt32, l_instMulNat, l_instNatPowNat, l_instSubNat];
-    globals [l_ByteArray_empty, l_Lean_Macro_MethodsRefPointed, l_Lean_defaultMaxRecDepth, l_Lean_instInhabitedSourceInfo, l_Lean_reservedMacroScope, l_UInt16_size, l_UInt32_size, l_UInt64_size, l_UInt8_size, l_USize_size, l_Unit_unit, l_instInhabitedNat, l_instInhabitedNonemptyType, l_instInhabitedRaw, l_instInhabitedSort, l_instLENat, l_instLEUInt32, l_instLEUInt8, l_instLTNat, l_instLTUInt32, l_instLTUInt8, l_Lean_Name_anonymous___override];
+    globals [l_Lean_Macro_MethodsRefPointed, l_Lean_defaultMaxRecDepth, l_Lean_instInhabitedSourceInfo, l_Lean_reservedMacroScope, l_UInt16_size, l_UInt32_size, l_UInt64_size, l_UInt8_size, l_USize_size, l_Unit_unit, l_instInhabitedNat, l_instInhabitedNonemptyType, l_instInhabitedRaw, l_instInhabitedSort, l_instLENat, l_instLEUInt32, l_instLEUInt8, l_instLTNat, l_instLTUInt32, l_instLTUInt8, l_Lean_Name_anonymous___override];
     scalar_globals [l_instInhabitedBool: u8, l_instInhabitedBool_default: u8, l_instInhabitedUInt16: u16, l_instInhabitedUInt32: u32, l_instInhabitedUInt64: u64, l_instInhabitedUInt8: u8, l_instInhabitedUSize: usize];
     global l_Lean_choiceKind = crate::core_data::init::prelude::choice_kind;
     global l_Lean_nullKind = crate::core_data::init::prelude::null_kind;
@@ -6391,6 +6387,12 @@ lean_obj::export! {
         fn l_instBEqOfDecidableEq(x0: _ O, x1: lean_obj::Obj) -> lean_types::init::prelude::BEq<lean_obj::Obj>;
         red_arg l_instBEqOfDecidableEq___redArg(x1);
     }
+    port "panic" = crate::core_data::init::prelude::panic {
+        fn l_panic(x0: _ O, x1: &lean_types::init::prelude::Inhabited<lean_obj::Obj>, x2: lean_obj::LString) -> lean_obj::Obj;
+        boxed l_panic___boxed;
+        red_arg l_panic___redArg(x1 borrowed, x2) boxed l_panic___redArg___boxed;
+    }
+    global l_ByteArray_empty = crate::core_data::init::prelude::byte_array_empty;
     port "ReaderT.instMonadFunctor._redArg._lam_0" = crate::gen_constants::d_l_readert_instmonadfunctor_redarg_lam_0 {
         fn l_ReaderT_instMonadFunctor___redArg___lam__0(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
     }
