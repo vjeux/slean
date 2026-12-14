@@ -19,3 +19,6 @@ slean-hash = { path = "../slean-hash" }
 # The export glue's runtime entry points and swap machinery (`lean_obj::export!`).
 slean-rt = { path = "../slean-rt" }
 slean-leanobj = { path = "../slean-leanobj" }
+
+[dev-dependencies]
+slean-rt = { path = "../slean-rt", features = ["abi"] }

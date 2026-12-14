@@ -239,7 +239,7 @@ fn check_bit_vec_body(d: &mut CegarM<'_>) -> Res<Except<CexArray, LString>> {
             )
         },
         |_| {
-            Ok(lean_calls::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::substructure::bitblast_with_cache(
+            Ok(slean_init::sat::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::substructure::bitblast_with_cache(
                 bv_expr,
                 aig,
                 bb_cache,
@@ -266,13 +266,13 @@ fn check_bit_vec_body(d: &mut CegarM<'_>) -> Res<Except<CexArray, LString>> {
             lean_calls::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::INST_HASHABLE_BV_BIT
                 .get()
                 .clone();
-        let gv = lean_calls::lean_std::sat::aig::basic::to_graphviz(
+        let gv = slean_init::sat::lean_std::sat::aig::basic::to_graphviz(
             &dec_eq_bv_bit().into_obj(),
-            lean_calls::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::INST_TO_STRING_BV_BIT
+            ::lean_obj::retype(lean_calls::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::INST_TO_STRING_BV_BIT
                 .get()
-                .clone(),
-            &hashable,
-            entry.clone(),
+                .clone()),
+            ::lean_obj::retype_ref(&hashable),
+            ::lean_obj::retype(entry.clone()),
         );
         use lean_types::init::system::file_path::{FilePath, FilePathApi};
         let path = lean_calls::init::system::file_path::join(

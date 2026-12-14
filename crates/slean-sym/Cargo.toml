@@ -10,6 +10,7 @@ repository.workspace = true
 slean-hash = { path = "../slean-hash" }
 slean-version = { path = "../slean-version" }
 lean-calls = { path = "../lean-calls" }
+slean-init = { path = "../slean-init" }
 lean-containers = { path = "../lean-containers" }
 lean-obj = { path = "../lean-obj" }
 lean-types = { path = "../lean-types" }

@@ -1004,7 +1004,7 @@ pub fn eval_bv_trace(
     });
     if cfg.trim_proofs() {
         let proof =
-            lean_calls::lean_std::tactic::bv_decide::lrat::parser::load_lrat_proof(ctx.lrat_path());
+            slean_init::sat::lean_std::tactic::bv_decide::lrat::parser::load_lrat_proof(ctx.lrat_path());
         let proof = lift_io_grind(g, proof)?;
         let trimmed = match lrat_trim(proof).view() {
             lean_types::init::prelude::ExceptView::Ok { a0 } => Ok(a0.clone()),
@@ -1013,7 +1013,7 @@ pub fn eval_bv_trace(
             }
         };
         let trimmed = lift_io_grind(g, trimmed)?;
-        let r = lean_calls::lean_std::tactic::bv_decide::lrat::parser::dump_lrat_proof(
+        let r = slean_init::sat::lean_std::tactic::bv_decide::lrat::parser::dump_lrat_proof(
             ctx.lrat_path(),
             &trimmed,
             cfg.binary_proofs(),
