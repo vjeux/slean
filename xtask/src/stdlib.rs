@@ -929,6 +929,8 @@ pub const MULTICALL_TOOLS: &[&str] = &[
     "leanchecker",
     "leanir",
     "kcheck",
+    // leanprover-community/repl's executable (spec 034 FR12): `lean repl`.
+    "repl",
 ];
 
 /// Makes each of `tools` in `bin` a link to `target` in the same directory (replacing whatever

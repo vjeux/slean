@@ -97,6 +97,14 @@ fn run_as_tool() {
     hide_packages(LEAN_HIDES);
 }
 
+/// spec 034 FR12: whether this process was started as `repl` (the toolchain's `bin/repl`, a link to
+/// this binary): then it is leanprover-community/repl's executable, `lean repl` with its arguments,
+/// for the harnesses that start the REPL by its path (Kimina Lean Server's `lake env <repl>`).
+fn started_as_repl(args: &[std::ffi::OsString]) -> bool {
+    args.first()
+        .is_some_and(|p| slean_rt::io::tool_named(p, &["repl"]).is_some())
+}
+
 /// The modules of Lean's implementation and whether a Rust port replaces each (`module\tported`
 /// lines), as the binary's link arguments recorded them: [`main`]'s argument.
 static PORTED: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
@@ -148,6 +156,13 @@ pub fn main(ported: &'static str) {
                 .collect();
             let _ = writeln!(f, "{}", line.join(" "));
         }
+    }
+    if started_as_repl(&args) {
+        let rest: Vec<String> = args[1..]
+            .iter()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        std::process::exit(repl::main(&rest));
     }
     match args.get(1).and_then(|a| a.to_str()) {
         Some("--slean-version") => {
@@ -469,4 +484,20 @@ pub fn carry_frames_to_tasks() -> bool {
     }
     #[cfg(not(feature = "slean-runtime"))]
     false
+}
+
+#[cfg(test)]
+mod repl_name_tests {
+    /// spec 034 FR12: a process started through a `repl` link (any directory) is the REPL; through
+    /// `lean` or another tool's link it is not.
+    #[test]
+    fn a_repl_link_runs_the_repl() {
+        let args = |p: &str| vec![std::ffi::OsString::from(p), "x".into()];
+        assert!(super::started_as_repl(&args("repl")));
+        assert!(super::started_as_repl(&args("/opt/slean/bin/repl")));
+        assert!(!super::started_as_repl(&args("/opt/slean/bin/lean")));
+        assert!(!super::started_as_repl(&args("lake")));
+        assert!(!super::started_as_repl(&args("repl-old")));
+        assert!(!super::started_as_repl(&[]));
+    }
 }

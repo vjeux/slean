@@ -25,6 +25,7 @@ Most AI provers drive Lean through the community REPL (leanprover-community/repl
 - **FR9 — Time limits.** A request (or a batch item) given a wall-clock limit MUST, once it runs longer, be stopped and answered with a timeout error, and the session with its existing environments and proof states MUST stay usable.
 - **FR10 — Cheat checks.** When asked, a response MUST add, for the declarations the request added: the axioms they depend on beyond `propext`, `Classical.choice` and `Quot.sound` (spec 033 FR8), the result of replaying them through the kernel (spec 033 FR9), and whether they depend on a `sorry` that drew no warning (spec 033 FR10).
 - **FR11 — Crash isolation.** When enabled, a command or tactic that crashes the checker or goes over a memory limit MUST be answered with an error response for that request instead of ending the process, and the session's other environments and proof states MUST stay usable.
+- **FR12 — The REPL's executable.** The toolchain's `bin/repl` MUST be a link to its `lean` (spec 004 FR26), and a process started through it MUST be `slean repl` with the arguments it was given: harnesses that start leanprover-community/repl's executable by its path (Kimina Lean Server runs `lake env <repl path>` in its Mathlib project) then run slean unchanged.
 
 **Extension API.** The extensions' fields (FR4). A request's `slean` object holds them; a request without one, or with an empty one, is a reference request and gets the reference response. A field `slean repl` does not know, or one of the wrong type, gets `{"message": "slean: …"}`.
 
@@ -61,6 +62,7 @@ Most AI provers drive Lean through the community REPL (leanprover-community/repl
 | FR9 | `xtask repl diff --suites extensions` (a tactic and a command of seconds given 300 ms, alone and in a batch, the ids after them, the session time) | integration |
 | FR10 | `xtask repl diff --suites extensions` (a theorem, an axiom, a `sorry`, a proof through a `sorry` lemma, and a declaration added without the kernel: each response against the reference's without the check, and the expected report) | integration |
 | FR11 | `xtask repl diff --suites extensions` (an isolated exit from `#eval`, stack overflow and allocation over its memory limit, and the ids after each); `--suites generated` (`process-exit`: an exit from `#eval` without isolation ends the session as the reference's) | integration |
+| FR12 | `a_repl_link_runs_the_repl`; `tools_are_links_to_the_multicall_binary`; `cargo xtask repl diff --candidate target/slean-toolchain/bin/repl` | unit, integration |
 
 ## Decision log
 
