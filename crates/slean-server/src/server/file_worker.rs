@@ -2330,9 +2330,18 @@ pub fn init_and_run_worker(
             return Err(err);
         }
     };
-    let (ctx, st) = pr.view();
-    let ctx = ctx.clone();
-    let st_ref = LeanRef::alloc(st.clone());
+    // spec 030 FR26: `initializeWorker`'s pair is consumed, as Lean's `let (ctx, st) ← …` consumes
+    // it. Kept in this frame, it held the first version's worker state (its document and whole
+    // snapshot tree) for the worker's life after the first edit replaced that state in the
+    // reference: a settled lsp-proof-edit worker kept a whole document version (~50 MiB of live
+    // heap). The other setup values that hold the first text go with it.
+    let (ctx, st) = {
+        let (ctx, st) = pr.view();
+        (ctx.clone(), st.clone())
+    };
+    drop(pr);
+    drop((doc, item, param, n, init_params));
+    let st_ref = LeanRef::alloc(st);
     let st = StRef::<Obj, WorkerState>::from_obj(st_ref.as_obj().clone());
     let r: Result<(), IoError> = (|| {
         let refresh_tasks = run_refresh_tasks(&ctx, &st)?;
