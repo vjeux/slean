@@ -32,12 +32,32 @@ pub const USAGE: &str = "  abi-gen --calls [--prune | --all] [--lean-version V]
       every module of Init, Std, Lean and Lake.
 ";
 
+/// The sysroot abi-gen generates from: for an explicit non-default `--lean-version`, the patched
+/// build `lean-build --lean-version` leaves for it (`target/lean4-4.<minor>`'s stage 1), the IR
+/// slean links against there (lean-patches add or change declarations, such as
+/// `Lake.setupFile`'s `sleanDescribe?`; the default version's glue is generated from its patched
+/// build through `LEAN_SYSROOT`), else [`resolve_sysroot`]'s.
+pub(crate) fn resolve_abi_sysroot(
+    minor: slean_version::LeanMinor,
+    explicit_version: bool,
+) -> Result<PathBuf, String> {
+    if explicit_version && minor != slean_version::LeanMinor::V4_36 {
+        let patched = crate::util::repo_root()
+            .join(format!("target/lean4-{}", minor.minor_str()))
+            .join("build/release/stage1");
+        if patched.join("lib/lean/Init.olean").is_file() {
+            return Ok(patched);
+        }
+    }
+    resolve_sysroot(minor, explicit_version)
+}
+
 /// Resolve the Lean toolchain sysroot for `minor` (spec 036 FR2):
 /// 1. explicit `LEAN_SYSROOT` (caller chose a specific sysroot),
 /// 2. for non-default minors, the tree's own patched `target/lean4-<minor>/build/release/stage1`
 ///    when built (so `lean-patches/<minor>` additions like `0071`'s `sleanDescribe?` are visible),
 /// 3. elan's installed toolchain for `minor`.
-fn resolve_sysroot(
+pub(crate) fn resolve_sysroot(
     minor: slean_version::LeanMinor,
     _explicit_version: bool,
 ) -> Result<PathBuf, String> {
@@ -125,7 +145,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         Some(v) => slean_version::LeanMinor::parse(v)?,
         None => slean_version::LeanMinor::V4_36,
     };
-    let sysroot = resolve_sysroot(minor, explicit_version)?;
+    let sysroot = resolve_abi_sysroot(minor, explicit_version)?;
     if args.iter().any(|a| a == "--scan-symbols") {
         return scan_symbols(&args, &sysroot);
     }
@@ -1082,6 +1102,15 @@ fn read_ports_compat(
     let Ok(text) = std::fs::read_to_string(&path) else {
         return Ok(Default::default());
     };
+    parse_ports_compat(&text, &path, minor)
+}
+
+/// [`read_ports_compat`] on the text of a ports-compat file (`path` names it in errors).
+pub(crate) fn parse_ports_compat(
+    text: &str,
+    path: &std::path::Path,
+    minor: slean_version::LeanMinor,
+) -> Result<std::collections::HashMap<String, String>, String> {
     let mut out = std::collections::HashMap::new();
     let cur = minor.minor();
     for (lineno, raw) in text.lines().enumerate() {
@@ -1763,18 +1792,18 @@ fn write_exports(
                 std::fs::write(alias_dir.join(format!("{krate}.txt")), &alias_text)
                     .map_err(|e| e.to_string())?;
             }
-            if !compat.is_empty() {
-                ports.retain(|p| {
-                    !matches!(
-                        compat.get(&p.lean).map(String::as_str),
-                        Some("hold" | "pending")
-                    )
-                });
-                for p in &mut ports {
-                    if let Some(rust) = compat.get(&p.lean) {
-                        p.rust = rust.clone();
-                    }
-                }
+            apply_compat(&mut ports, &mut compat_matched);
+            let unmatched: Vec<&String> = compat
+                .keys()
+                .filter(|k| !compat_matched.contains(*k))
+                .collect();
+            if !unmatched.is_empty() {
+                eprintln!(
+                    "abi-gen ({}): {krate}/ports-compat.txt: {} line(s) name no port of this version, e.g. `{}`",
+                    minor.minor_str(),
+                    unmatched.len(),
+                    unmatched[0]
+                );
             }
         }
         let mut generated = lean_abi_gen::calls::constants::Generated::default();
@@ -1826,6 +1855,9 @@ fn write_exports(
                 && find_rec(&p.lean).is_some()
                 && let Some(((m, _), (blk, syms))) =
                     v36_lam_blocks.iter().find(|((_, decl), _)| decl == &p.lean)
+                // A lambda ports-compat retargets (redone for this version) takes its signature
+                // from the target's IR instead.
+                && blk.contains(&format!("= crate::{} {{", p.rust))
                 && lean_abi_gen::calls::module_ir(&search, m).is_ok()
             {
                 v36_lam_by_module
@@ -2005,14 +2037,43 @@ fn write_exports(
                     .collect();
                 &filtered_ports
             };
-            let pi = lean_abi_gen::calls::exports::port_items(
+            let pi = match lean_abi_gen::calls::exports::port_items(
                 &tdb,
                 &env,
                 &mut st,
                 module,
                 &ir.decls,
                 active_ports,
-            )?;
+            ) {
+                Ok(pi) => pi,
+                // spec 036 FR2: on another Lean version, a port whose v4.36 signature that version
+                // changed (a lambda lifted over other captures) is left out, logged, and the
+                // module's other ports are kept.
+                Err(_) if !is_default => {
+                    let mut kept = Vec::new();
+                    for p in active_ports.iter() {
+                        let one = std::slice::from_ref(p);
+                        match lean_abi_gen::calls::exports::port_items(
+                            &tdb, &env, &mut st, module, &ir.decls, one,
+                        ) {
+                            Ok(_) => kept.push(p.clone()),
+                            Err(e) => {
+                                skipped_missing += 1;
+                                eprintln!(
+                                    "abi-gen ({}): {}: left out `{}`: {e}",
+                                    minor.minor_str(),
+                                    dir.display(),
+                                    p.lean
+                                );
+                            }
+                        }
+                    }
+                    lean_abi_gen::calls::exports::port_items(
+                        &tdb, &env, &mut st, module, &ir.decls, &kept,
+                    )?
+                }
+                Err(e) => return Err(e),
+            };
             if !pi.natives.is_empty() {
                 // The `@[extern]` declarations named: entries under their C symbols.
                 let nname = format!("{}_natives", module.replace('.', "_").to_lowercase());
@@ -2721,6 +2782,8 @@ fn write_calls(
     // Each crate's readers: module path → rendered `own_global!` items.
     let mut owned: BTreeMap<String, BTreeMap<Vec<String>, Vec<String>>> = BTreeMap::new();
     let kept: std::cell::RefCell<BTreeSet<String>> = Default::default();
+    // Every listed item a module offered (to report the listed ones none did).
+    let offered: std::cell::RefCell<BTreeSet<String>> = Default::default();
     let search = vec![sysroot.join("lib").join("lean")];
     let mut tdb = TypeDb::load(&search[0])?;
     let _ = tdb.emit_views(&|m: &str| !m.starts_with("Lake"));
@@ -2768,6 +2831,16 @@ fn write_calls(
         );
         let mpath = lean_abi_gen::types::module_path(m);
         let path: Vec<String> = mpath.split("::").map(String::from).collect();
+        // spec 036 FR2: another Lean version keeps the default version's item names (the
+        // checked-in crates/lean-calls), new declarations taking the names left.
+        lean_abi_gen::calls::skeleton::set_preferred_names(if is_default {
+            Default::default()
+        } else {
+            let file = format!("crates/lean-calls/src/{}.rs", mpath.replace("::", "/"));
+            std::fs::read_to_string(file)
+                .map(|t| lean_abi_gen::calls::skeleton::names_of_generated(&t))
+                .unwrap_or_default()
+        });
         // spec 036 FR4: in <= v4.34 `InfoTree.deepestNodes`, `foldInfo` and the other
         // `Lean.Elab.InfoTree.Util` declarations (v4.35) live in `Lean.Server.InfoUtils`; an item
         // the workspace names at the v4.35 path is generated there and re-exported below.
@@ -2800,6 +2873,9 @@ fn write_calls(
             let k = lean_calls_keeps(name, lean);
             if k && prune {
                 kept.borrow_mut().insert(item.clone());
+            }
+            if k {
+                offered.borrow_mut().insert(item.clone());
             }
             // spec 016 FR59: a constant read through its crate's own `globals` is rendered too.
             k || (is_static(name) && globals_used.contains(&item))
@@ -3244,6 +3320,27 @@ fn write_calls(
             kept.borrow().len()
         );
     }
+    // A listed item no module offered: absent in this Lean version, skipped, or named otherwise
+    // (Dec 13: 4.37 named MacroM imports after their wrappers, and calls-used dropped them all).
+    if let Some(l) = &listed {
+        let offered = offered.borrow();
+        let missing: Vec<&String> = l.iter().filter(|i| !offered.contains(*i)).collect();
+        if !missing.is_empty() {
+            let shown: Vec<&str> = missing.iter().take(12).map(|s| s.as_str()).collect();
+            eprintln!(
+                "abi-gen: {} of {}'s {} items not generated (absent in this Lean version, skipped or named otherwise): {}{}",
+                missing.len(),
+                used_file.display(),
+                l.len(),
+                shown.join(", "),
+                if missing.len() > shown.len() {
+                    ", ..."
+                } else {
+                    ""
+                }
+            );
+        }
+    }
     eprintln!(
         "abi-gen: lean-calls ({}): {} modules, {functions} imports, {skipped} skipped, {missing_modules} absent in this Lean version -> {}",
         minor.minor_str(),
@@ -3515,6 +3612,11 @@ fn write_constants(
             g.skipped.len(),
             file.display()
         );
+        if std::env::var_os("SLEAN_ABI_GEN_CONSTANTS").is_some() {
+            for (d, why) in &g.skipped {
+                eprintln!("  left out: {d}: {why}");
+            }
+        }
         return Ok(());
     }
     let pending = if on { "" } else { CONSTANTS_PENDING };

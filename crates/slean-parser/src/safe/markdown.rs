@@ -624,18 +624,17 @@ pub mod render {
             false,
         );
         let recorded_deps = slean_version::if_else_ge_4_36!({
-            {
-                use lean_types::lean::core_m::{RecordedDeps, RecordedDepsApi as _};
-                RecordedDeps::mk(
-                    LArray::new(),
-                    slean_data::lean_globals::lean::data::options::EMPTY.get().clone(),
-                    LArray::new(),
-                    Nat::small(0),
-                    Nat::small(0),
-                    Nat::small(0),
-                )
-                .into_obj()
-            }
+            lean_types::compat::recorded_deps_mk(
+                LArray::new(),
+                slean_data::lean_globals::lean::data::options::EMPTY
+                    .get()
+                    .clone(),
+                LArray::new(),
+                Nat::small(0),
+                Nat::small(0),
+                Nat::small(0),
+            )
+            .into_obj()
         } else {
             Obj::boxed(0)
         });

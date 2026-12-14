@@ -30,6 +30,7 @@ use lean_types::lean::server::server_task::ServerTask;
 use lean_types::lean::server::snapshots::Snapshot;
 use lean_types::prelude::*;
 use lean_types::{Boxed, Option as LOption, Prod};
+use slean_lean_core::ext_calls;
 
 fn builtin_rpc_procedures_ref() -> LeanRef<PersistentHashMap<Name, RpcProcedure>> {
     LeanRef::new(

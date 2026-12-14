@@ -184,6 +184,12 @@ pub fn try_lake(args: &[String]) -> Lake {
     if std::env::var_os("SLEAN_LAKE_NATIVE").is_some_and(|v| v == "0") {
         return Lake::Delegate(None);
     }
+    // The native Lake follows Lean v4.36's (spec 036 FR2): v4.37's Lake changed the builds it
+    // covers (a source changed during the build is an error, module-system imports, traces), so
+    // there every command goes to that version's own Lake.
+    if slean_version::TARGET.minor() >= 37 {
+        return Lake::Delegate(None);
+    }
     // The child side of `offer`: Lean's Lake, unchanged.
     if super::offer::is_child(args) {
         return Lake::Delegate(None);

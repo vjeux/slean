@@ -466,6 +466,17 @@ pub fn check_no_metavar_no_fvar(env: &Environment, n: &Obj, e: &Obj) -> R<()> {
     Ok(())
 }
 
+/// `check_no_loose_bvars` (v4.37's environment.cpp; the type checker's own check before then).
+pub fn check_no_loose_bvars(env: &Environment, e: &Obj) -> R<()> {
+    if has_loose_bvars(e) {
+        return Err(crate::exception::other(
+            env,
+            "type checker does not support loose bound variables, replace them with free variables before invoking it",
+        ));
+    }
+    Ok(())
+}
+
 /// A plain C++ `exception` with a message.
 pub(crate) fn plain(msg: &str) -> Box<KernelError> {
     exception(msg)

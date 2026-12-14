@@ -9,6 +9,10 @@
 //!
 //! Each module names the C++ file it ports. Lean is Apache 2.0 (see NOTICE).
 
+/// Whether the kernel follows Lean v4.37's C++ kernel (src/kernel, v4.37.0-rc2) where it
+/// changed (spec 036 FR4).
+pub(crate) const V4_37: bool = slean_version::TARGET.minor() >= 37;
+
 pub mod cases_on;
 pub mod cpp_map;
 pub mod declaration;

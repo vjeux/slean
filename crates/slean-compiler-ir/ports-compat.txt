@@ -1,0 +1,26 @@
+
+# ---- port-drift 4.36 → 4.37: ports whose Lean source 4.37 changed, held there until re-ported (cargo xtask port-drift --write-compat) ----
+>=4.37 Lean.Compiler.CSimp.add = pending
+>=4.37 Lean.IR.checkDecl = pending
+>=4.37 Lean.IR.checkDecls = pending
+>=4.37 Lean.registerInitAttrUnsafe = pending
+>=4.37 Lean.registerInitAttrUnsafe._lam_0 = pending
+>=4.37 Lean.registerInitAttrUnsafe._lam_1 = pending
+>=4.37 Lean.registerInitAttrUnsafe._lam_2 = pending
+>=4.37 Lean.registerInitAttrUnsafe._lam_3 = pending
+>=4.37 Lean.runInitAttrsForModules = pending
+>=4.37 _private.Lean.Compiler.ImplementedByAttr.0.Lean.Compiler.initFn._@.Lean.Compiler.ImplementedByAttr.2873759278._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Compiler.ImplementedByAttr.0.Lean.Compiler.initFn._lam_1._@.Lean.Compiler.ImplementedByAttr.2873759278._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Compiler.ImplementedByAttr.0.Lean.Compiler.initFn._lam_2._@.Lean.Compiler.ImplementedByAttr.2873759278._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Compiler.ImplementedByAttr.0.Lean.Compiler.initFn._lam_3._@.Lean.Compiler.ImplementedByAttr.2873759278._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Compiler.InitAttr.0.Lean.runInitAttrForMod = pending
+>=4.37 _private.Lean.Compiler.InitAttr.0.Lean.runInitAttrs = pending
+>=4.37 _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.ctorElim = pending
+>=4.37 _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.infer = pending
+>=4.37 _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.litValueImpureType = pending
+>=4.37 _private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.impureIrrelevantType = pending
+# ---- end of port-drift 4.37 ----
+# perf-elab-kernel: redone for v4.37 (infer.collectLetValue owns a let-bound literal allocated at run time: OwnReason.literalResult)
+>=4.37 _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.infer = compiler::lcnf::infer_borrow::infer
+# perf-elab-kernel: redone for v4.37 (a Nat literal past 2^31 - 1 is tobject: Nat.isPossibleRef)
+>=4.37 _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.litValueImpureType = compiler::lcnf::to_impure::lit_value_impure_type

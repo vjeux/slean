@@ -90,8 +90,6 @@ lean_obj::import! {
     fn read_file(p: &FilePath) -> Result<LString, IoError> = "l_IO_FS_readFile";
     /// `Lean.Parser.mkInputContext`
     fn mk_input_context(input: LString, file_name: LString, normalize: u8, end_pos: Obj, valid: Obj) -> Obj = "l_Lean_Parser_mkInputContext";
-    /// `Lean.Parser.parseHeader` (the header, the parser state and the messages)
-    fn parse_header(input_ctx: Obj) -> Result<Obj, IoError> = "l_Lean_Parser_parseHeader";
     /// `Lean.Environment.setMainModule`
     fn set_main_module(env: Obj, name: Obj) -> Obj = "l_Lean_Environment_setMainModule";
     /// `Lean.EnvExtension.setState`
@@ -629,4 +627,20 @@ pub fn import_config_file_core_port(
 ) -> Result<lean_types::lean::environment::LeanEnvironment, IoError> {
     import_config_file_core(olean, lean_opts.into_obj())
         .map(lean_types::lean::environment::LeanEnvironment::from_obj)
+}
+
+// `Lean.Parser.parseHeader` (the header, the parser state and the messages); v4.37 adds
+// `startPos : String.Pos.Raw := 0` (a trivial structure: its `Nat`).
+slean_version::if_lt_4_37! {
+    lean_obj::import! {
+        fn parse_header(input_ctx: Obj) -> Result<Obj, IoError> = "l_Lean_Parser_parseHeader";
+    }
+}
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        fn parse_header_c(input_ctx: Obj, start_pos: Obj) -> Result<Obj, IoError> = "l_Lean_Parser_parseHeader";
+    }
+    fn parse_header(input_ctx: Obj) -> Result<Obj, IoError> {
+        parse_header_c(input_ctx, Obj::boxed(0))
+    }
 }

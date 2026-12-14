@@ -213,7 +213,12 @@ impl Replay<'_> {
                     }
                     ctor_info.push((ci2.clone(), ctors));
                 }
-                for (_, ctors) in &ctor_info {
+                // From v4.37 the other types of the block are finished too, before the
+                // constructors (src/Lean/Replay.lean).
+                for (ci2, ctors) in &ctor_info {
+                    if slean_version::TARGET.minor() >= 37 {
+                        self.replay_constants(used_constants(ci2))?;
+                    }
                     for ctor in ctors {
                         self.replay_constants(used_constants(ctor))?;
                     }
@@ -323,6 +328,17 @@ pub fn kernel_replay(
         postponed_constructors: NameSet::new(),
         postponed_recursors: NameSet::new(),
     };
+    // From v4.37 `String.ofList` and `Char.ofNat` go first when present: the kernel unfolds string
+    // literals to them, and `getUsedConstants` does not report them.
+    if slean_version::TARGET.minor() >= 37 {
+        for s in [["String", "ofList"], ["Char", "ofNat"]] {
+            let n = Name::str(
+                Name::str(Name::anonymous(), lean_obj::LString::new(s[0])),
+                lean_obj::LString::new(s[1]),
+            );
+            r.replay_constant(&n)?;
+        }
+    }
     for n in remaining {
         r.replay_constant(&n.0)?;
     }

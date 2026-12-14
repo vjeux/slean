@@ -30,8 +30,8 @@ pub fn meta_context() -> lean_types::lean::meta::basic::Context {
         Config, ConfigApi as _, ConfigWithKey, ConfigWithKeyApi as _, Context, ContextApi as _,
         ProjReductionKind,
     };
-    // `Meta.Config.canUnfoldPredicateConfig` arrived in v4.34 (Lean/Meta/Basic.lean)
-    let config = slean_version::if_else_ge_4_34!({
+    // `Meta.Config.canUnfoldPredicateConfig` arrived in v4.34; `stringLitToCtor := true` in v4.37.
+    let config = slean_version::if_else_ge_4_37!({
         Config::mk(
             false,
             false,
@@ -53,29 +53,55 @@ pub fn meta_context() -> lean_types::lean::meta::basic::Context {
             true,
             true,
             false,
+            true,
         )
     } else {
-        Config::mk(
-            false,
-            false,
-            false,
-            false,
-            false,
-            true,
-            true,
-            false,
-            true,
-            TransparencyMode::from_repr(1),
-            EtaStructMode::from_repr(0),
-            true,
-            true,
-            true,
-            ProjReductionKind::from_repr(2),
-            true,
-            true,
-            true,
-            true,
-        )
+        slean_version::if_else_ge_4_34!({
+            Config::mk(
+                false,
+                false,
+                false,
+                false,
+                false,
+                true,
+                true,
+                false,
+                true,
+                TransparencyMode::from_repr(1),
+                EtaStructMode::from_repr(0),
+                true,
+                true,
+                true,
+                ProjReductionKind::from_repr(2),
+                true,
+                true,
+                true,
+                true,
+                false,
+            )
+        } else {
+            Config::mk(
+                false,
+                false,
+                false,
+                false,
+                false,
+                true,
+                true,
+                false,
+                true,
+                TransparencyMode::from_repr(1),
+                EtaStructMode::from_repr(0),
+                true,
+                true,
+                true,
+                ProjReductionKind::from_repr(2),
+                true,
+                true,
+                true,
+                true,
+            )
+        })
     });
     let key = lean_calls::lean::meta::basic::to_key(&config);
     Context::mk(
@@ -109,14 +135,30 @@ pub fn meta_state() -> lean_types::lean::meta::basic::State {
     );
     State::mk(
         mctx,
-        Cache::mk(
-            empty_phm(),
-            empty_phm(),
-            empty_phm(),
-            empty_phm(),
-            empty_phm(),
-            empty_phm(),
-        ),
+        // v4.37 adds the `unfold` cache (`UnfoldCache`: two empty generations, `newSize := 0`).
+        slean_version::if_else_ge_4_37!({
+            {
+                use lean_types::lean::meta::basic::{UnfoldCache, UnfoldCacheApi as _};
+                Cache::mk(
+                    empty_phm(),
+                    empty_phm(),
+                    empty_phm(),
+                    empty_phm(),
+                    empty_phm(),
+                    empty_phm(),
+                    UnfoldCache::mk(empty_phm(), empty_phm(), Nat::small(0)),
+                )
+            }
+        } else {
+            Cache::mk(
+                empty_phm(),
+                empty_phm(),
+                empty_phm(),
+                empty_phm(),
+                empty_phm(),
+                empty_phm(),
+            )
+        }),
         lean_types::lean_std::data::tree_set::basic::TreeSet::from_obj(leaf()),
         lean_types::lean::data::persistent_array::PersistentArray::empty(),
         Diagnostics::mk(
@@ -135,39 +177,53 @@ pub fn term_context() -> lean_types::lean::elab::term::term_elab_m::Context {
     use lean_types::lean::elab::term::term_elab_m::{Context, ContextApi as _};
     // `autoBoundImplicitForbidden`'s default `fun _ => false`.
     let never = lean_obj::closure::Closure::from_fn_with(Vec::new(), 1, |_, _| Obj::boxed(0));
-    Context::mk(
-        LOption::none(),
-        lean_types::List::nil(),
-        true,
-        true,
-        LOption::none(),
-        never.into_obj(),
-        leaf(),
-        leaf(),
-        true,
-        true,
-        false,
-        false,
-        false,
-        false,
-        LOption::none(),
-        true,
-        false,
-        true,
-        LArray::new(),
-    )
+    // The fields up to `holesAsSyntheticOpaque`, then (up to v4.36) `checkDeprecated := true`,
+    // which v4.37 moved to `Core.Context`, then `fixedTermElabs := #[]`.
+    macro_rules! context {
+        ($($up_to_4_36:expr),*) => {
+            Context::mk(
+                LOption::none(),
+                lean_types::List::nil(),
+                true,
+                true,
+                LOption::none(),
+                never.into_obj(),
+                leaf(),
+                leaf(),
+                true,
+                true,
+                false,
+                false,
+                false,
+                false,
+                LOption::none(),
+                true,
+                false,
+                $($up_to_4_36,)*
+                LArray::new(),
+            )
+        };
+    }
+    slean_version::if_else_ge_4_37!({ context!() } else { context!(true) })
 }
 
 /// `Term.State`'s `{}`.
 pub fn term_state() -> lean_types::lean::elab::term::term_elab_m::TermState {
     use lean_types::lean::elab::term::term_elab_m::{TermState, TermStateApi as _};
-    TermState::mk(
-        lean_types::List::nil(),
-        leaf(),
-        lean_types::List::nil(),
-        lean_types::List::nil(),
-        lean_types::List::nil(),
-        leaf(),
-        lean_types::List::nil(),
-    )
+    // v4.37 adds `stuckTCMVars := {}` (an `MVarIdMap`) last.
+    macro_rules! state {
+        ($($v4_37:expr),*) => {
+            TermState::mk(
+                lean_types::List::nil(),
+                leaf(),
+                lean_types::List::nil(),
+                lean_types::List::nil(),
+                lean_types::List::nil(),
+                leaf(),
+                lean_types::List::nil(),
+                $($v4_37),*
+            )
+        };
+    }
+    slean_version::if_else_ge_4_37!({ state!(leaf()) } else { state!() })
 }

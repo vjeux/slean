@@ -123,26 +123,22 @@ fn mepo_core(
     p: f64,
     cc: f64,
 ) -> R<Vec<Suggestion>> {
-    use lean_types::lean::data::s_map::SMapApi as _;
     use slean_core::rt::message::{MessageData, of_list, of_name, of_str};
     let env = c.env();
     let mut p = p;
     let mut candidates: Vec<(Name, NameSet)> = Vec::new();
     let mut relevant = initial_relevant;
     let mut accepted: Vec<Suggestion> = Vec::new();
-    // `for (n, ci) in env.constants`: `map₁`, then `map₂`.
+    // `for (n, ci) in env.constants`: `map₁`, then `map₂` (v4.36's `SMap` and v4.37's `ConstMap`, whose
+    // `map₁` holds the imported constants in tries).
     let constants = slean_env::environment::constants(env.clone());
-    let mut all: Vec<(Name, ConstantInfo)> = lean_containers::hash_map::raw::fold(
-        constants.map1().as_obj(),
-        Vec::new(),
-        |mut v, k, x| {
-            v.push((Name::cast_ref(k).clone(), ConstantInfo::cast_ref(x).clone()));
+    let all: Vec<(Name, ConstantInfo)> = {
+        use lean_containers::const_map::ConstMapExt as _;
+        constants.fold(Vec::new(), |mut v, n, ci| {
+            v.push((n.clone(), ci.clone()));
             v
-        },
-    );
-    lean_containers::phash_map::raw::foldl(constants.map2(), (), |(), k, x| {
-        all.push((Name::cast_ref(k).clone(), ConstantInfo::cast_ref(x).clone()))
-    });
+        })
+    };
     for (n, ci) in all {
         if accept(c, &ci)? {
             let ty = slean_data::vocab::declaration::ci_type(&ci);

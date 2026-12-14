@@ -11,7 +11,12 @@ use crate::error::{Result, corrupt};
 use crate::image::{Image, Ptr};
 use crate::writer::{Child, Node, ObjGraph};
 use rustc_hash::FxHashMap;
-use slean_term::hash::{lean_mix_hash as mix_hash, lean_string_hash};
+use slean_term::hash::{lean_mix_hash as mix_hash, lean_string_hash, lean_uint32_mix_hash};
+
+/// `mixHash32` of two `Expr.Data` words' (or other 64-bit values') low 32 bits (v4.37).
+fn mix32(h: u64, k: u64) -> u32 {
+    lean_uint32_mix_hash(h as u32, k as u32)
+}
 use slean_term::{
     DataValue, ExprId, ExprView, LevelId, LevelView, MDataId, NameId, NameView, NatValue,
     Preresolved, SourceInfo, StrId, Substring, SyntaxId, SyntaxNode, Terms,
@@ -58,11 +63,22 @@ pub fn expr_mk_data(
         + (loose_bvar_range << 44))
 }
 
-/// `lean_expr_mk_app_data`.
+/// `lean_expr_mk_app_data` (src/kernel/expr.cpp) up to v4.36: the 64-bit `hash` of the two data
+/// words, truncated.
 pub fn expr_mk_app_data(f: u64, a: u64) -> u64 {
+    expr_mk_app_data_with(f, a, false)
+}
+
+/// `lean_expr_mk_app_data`, with v4.37's hash (`lean_uint32_mix_hash` of the two data words'
+/// hashes) when `v4_37`.
+pub fn expr_mk_app_data_with(f: u64, a: u64, v4_37: bool) -> u64 {
     let depth = (((f >> 32) & 255).max((a >> 32) & 255) + 1).min(255);
     let range = (f >> 44).max(a >> 44);
-    let h = mix_hash(f, a) as u32 as u64;
+    let h = if v4_37 {
+        mix32(f, a) as u64
+    } else {
+        mix_hash(f, a) as u32 as u64
+    };
     ((f | a) & (15 << 40)) | h | (depth << 32) | (range << 44)
 }
 
@@ -105,6 +121,9 @@ pub struct Encoder<'t, T: Terms> {
     exprs: FxHashMap<ExprId, (Child<Hid>, u64)>,
     mdatas: FxHashMap<MDataId, Child<Hid>>,
     syntaxes: FxHashMap<SyntaxId, Child<Hid>>,
+    /// Compute `Expr.data` hashes as v4.37 does (its `mixHash32` combinations, written in
+    /// `.olean` format 4) instead of as earlier releases do.
+    pub expr_hash_v4_37: bool,
 }
 
 impl<'t, T: Terms> Encoder<'t, T> {
@@ -118,6 +137,7 @@ impl<'t, T: Terms> Encoder<'t, T> {
             exprs: FxHashMap::default(),
             mdatas: FxHashMap::default(),
             syntaxes: FxHashMap::default(),
+            expr_hash_v4_37: false,
         }
     }
 
@@ -310,6 +330,7 @@ impl<'t, T: Terms> Encoder<'t, T> {
     }
 
     fn expr_node(&mut self, v: ExprView) -> Result<(Child<Hid>, u64)> {
+        let v4_37 = self.expr_hash_v4_37;
         let kid = |s: &Self, k: ExprId| s.exprs[&k];
         let data_only = |d: u64| d.to_le_bytes().to_vec();
         let with_byte = |d: u64, b: u8| {
@@ -375,7 +396,7 @@ impl<'t, T: Terms> Encoder<'t, T> {
             }
             ExprView::App(f, a) => {
                 let ((cf, df), (ca, da)) = (kid(self, f), kid(self, a));
-                let d = expr_mk_app_data(df, da);
+                let d = expr_mk_app_data_with(df, da, v4_37);
                 (self.ctor(5, vec![cf, ca], data_only(d)), d)
             }
             ExprView::Lam(n, t, b, bi) | ExprView::Pi(n, t, b, bi) => {
@@ -383,8 +404,14 @@ impl<'t, T: Terms> Encoder<'t, T> {
                 let cn = self.name(n);
                 let ((ct, dt), (cb, db)) = (kid(self, t), kid(self, b));
                 let dep = d_depth(dt).max(d_depth(db)) + 1;
+                let h = if v4_37 {
+                    // `mixHash32 (mixHash32 29 t.data.hash) b.data.hash`, 31 for `forallE`
+                    mix32(mix32(if lam { 29 } else { 31 }, dt) as u64, db) as u64
+                } else {
+                    mix_hash(dep as u64, mix_hash(d_hash(dt), d_hash(db)))
+                };
                 let d = expr_mk_data(
-                    mix_hash(dep as u64, mix_hash(d_hash(dt), d_hash(db))),
+                    h,
                     d_range(dt).max(d_range(db).saturating_sub(1)),
                     dep,
                     d_flag(dt, 40) || d_flag(db, 40),
@@ -399,11 +426,18 @@ impl<'t, T: Terms> Encoder<'t, T> {
                 let cn = self.name(n);
                 let ((ct, dt), (cv, dv), (cb, db)) = (kid(self, t), kid(self, val), kid(self, b));
                 let dep = d_depth(dt).max(d_depth(dv)).max(d_depth(db)) + 1;
-                let d = expr_mk_data(
+                let h = if v4_37 {
+                    // `mixHash32 (mixHash32 (mixHash32 (if nondep then 41 else 37) t) v) b`
+                    let seed = if nd { 41 } else { 37 };
+                    mix32(mix32(mix32(seed, dt) as u64, dv) as u64, db) as u64
+                } else {
                     mix_hash(
                         dep as u64,
                         mix_hash(d_hash(dt), mix_hash(d_hash(dv), d_hash(db))),
-                    ),
+                    )
+                };
+                let d = expr_mk_data(
+                    h,
                     d_range(dt)
                         .max(d_range(dv))
                         .max(d_range(db).saturating_sub(1)),
@@ -422,9 +456,18 @@ impl<'t, T: Terms> Encoder<'t, T> {
                 let (cn, h) = match v {
                     ExprView::NatSmall(x) => (self.nat_small(x), x),
                     ExprView::NatBig(id) => {
-                        // `hash n = UInt64.ofNat n`: the low 64 bits.
-                        let low = self.t.nat(id).iter_u64_digits().next().unwrap_or(0);
-                        (self.nat_value(NatValue::Big(id)), low)
+                        let digits: Vec<u64> = self.t.nat(id).iter_u64_digits().collect();
+                        let h = if v4_37 {
+                            // v4.37's `Literal.natHash` (`lean_nat_big_hash`, src/runtime/mpz.cpp
+                            // `hash_digits`): the first 64-bit digit, mixed with each further
+                            // one (`mixHash`), trailing zero digits ignored.
+                            let n = digits.iter().rposition(|&d| d != 0).map_or(0, |i| i + 1);
+                            digits[..n].iter().copied().reduce(mix_hash).unwrap_or(0)
+                        } else {
+                            // `hash n = UInt64.ofNat n`: the low 64 bits.
+                            digits.first().copied().unwrap_or(0)
+                        };
+                        (self.nat_value(NatValue::Big(id)), h)
                     }
                     _ => unreachable!(),
                 };
@@ -443,8 +486,14 @@ impl<'t, T: Terms> Encoder<'t, T> {
                 let cm = self.mdata(m)?;
                 let (cb, db) = kid(self, b);
                 let dep = d_depth(db) + 1;
+                let h = if v4_37 {
+                    // `mixHash32 19 e.data.hash`
+                    mix32(19, db) as u64
+                } else {
+                    mix_hash(dep as u64, d_hash(db))
+                };
                 let d = expr_mk_data(
-                    mix_hash(dep as u64, d_hash(db)),
+                    h,
                     d_range(db),
                     dep,
                     d_flag(db, 40),
@@ -459,11 +508,17 @@ impl<'t, T: Terms> Encoder<'t, T> {
                 let ci = self.nat_small(i as u64);
                 let (cb, db) = kid(self, b);
                 let dep = d_depth(db) + 1;
-                let d = expr_mk_data(
+                let h = if v4_37 {
+                    // `mixHash32 (mixHash 23 <| mixHash (hash s) (hash i)).toUInt32 e.data.hash`
+                    mix32(mix_hash(23, mix_hash(self.t.name_hash(s), i as u64)), db) as u64
+                } else {
                     mix_hash(
                         dep as u64,
                         mix_hash(self.t.name_hash(s), mix_hash(i as u64, d_hash(db))),
-                    ),
+                    )
+                };
+                let d = expr_mk_data(
+                    h,
                     d_range(db),
                     dep,
                     d_flag(db, 40),
@@ -841,13 +896,25 @@ pub fn roundtrip_constants(img: &Image) -> Result<Vec<Vec<u8>>> {
             parts.push((part.root(), cis));
         }
     }
+    let first = img.parts().first().ok_or_else(|| corrupt("empty chain"))?;
+    let h = first.header();
     let mut enc = Encoder::new(&b);
+    // `.olean` format 4 is v4.37's, with its `Expr` hashes.
+    enc.expr_hash_v4_37 = h.version == 4;
     let mut roots = Vec::new();
     for (root, cis) in &parts {
+        let md = ModuleData::read(img, *root)?;
         let mut items = Vec::with_capacity(cis.len());
         for ci in cis {
             items.push(enc.constant(ci)?);
         }
+        // Each original constant's encoding, for the v4.37 prefix tree's values.
+        let by_ptr: FxHashMap<Ptr, Child<Hid>> = md
+            .constants
+            .iter()
+            .copied()
+            .zip(items.iter().copied())
+            .collect();
         let consts = enc.array(items);
         let o = img.obj(*root)?;
         let src = |i: usize| -> Result<Child<Hid>> {
@@ -858,11 +925,19 @@ pub fn roundtrip_constants(img: &Image) -> Result<Vec<Vec<u8>>> {
                 Child::Obj(Hid::Src(p))
             })
         };
-        let fields = vec![src(0)?, src(1)?, consts, src(3)?, src(4)?];
+        let mut fields = vec![src(0)?, src(1)?, consts, src(3)?, src(4)?];
+        if let Some((trie, extra_trie)) = md.const_tries {
+            // v4.37's `constTrie? : Option (ConstTrie ConstantInfo)` holds the same constant
+            // objects as `constants`; `extraConstTrie?`'s values are `Unit`s.
+            let mut memo = FxHashMap::default();
+            fields.push(reencode_trie_option(
+                img, &mut enc, trie, &by_ptr, &mut memo,
+            )?);
+            let _ = extra_trie;
+            fields.push(src(6)?);
+        }
         roots.push(enc.ctor(o.tag(), fields, o.scalars().to_vec()));
     }
-    let first = img.parts().first().ok_or_else(|| corrupt("empty chain"))?;
-    let h = first.header();
     let mut c = Compactor::new(h.base_addr);
     // Hash-consed terms do not know which bignums were distinct heap objects; see
     // `writer::recompact_with`.
@@ -870,7 +945,7 @@ pub fn roundtrip_constants(img: &Image) -> Result<Vec<Vec<u8>>> {
     let g = HybridGraph::new(img, &enc);
     let mut out = Vec::new();
     for root in roots {
-        out.push(c.write_part(&g, root, &h.lean_version, &h.githash, h.flags)?);
+        out.push(c.write_part(&g, root, &h.lean_version, &h.githash, h.flags, h.version)?);
     }
     Ok(out)
 }
@@ -960,4 +1035,66 @@ pub fn first_mismatch<T: Terms>(
         }
     }
     None
+}
+
+/// v4.37's `constTrie? : Option (ConstTrie ConstantInfo)` re-encoded with each node's value
+/// replaced by its constant's encoding in `vals`, so that the tree shares the encoded constants
+/// as the original shares the `constants` array's (lean4 src/Lean/ConstTrie.lean).
+fn reencode_trie_option<T: Terms>(
+    img: &Image,
+    enc: &mut Encoder<'_, T>,
+    p: Ptr,
+    vals: &FxHashMap<Ptr, Child<Hid>>,
+    memo: &mut FxHashMap<Ptr, Child<Hid>>,
+) -> Result<Child<Hid>> {
+    if p.is_scalar() {
+        // `none`
+        return Ok(Child::Scalar(p.0));
+    }
+    let o = img.obj(p)?;
+    let t = reencode_trie(img, enc, o.field(0)?, vals, memo)?;
+    Ok(enc.ctor(1, vec![t], o.scalars().to_vec()))
+}
+
+/// A `ConstTrie ConstantInfo` node (`leaf key val` is constructor 0, `inner key children` 1,
+/// `node key val children` 2), re-encoded as [`reencode_trie_option`] says, each original node
+/// once.
+fn reencode_trie<T: Terms>(
+    img: &Image,
+    enc: &mut Encoder<'_, T>,
+    p: Ptr,
+    vals: &FxHashMap<Ptr, Child<Hid>>,
+    memo: &mut FxHashMap<Ptr, Child<Hid>>,
+) -> Result<Child<Hid>> {
+    if let Some(&c) = memo.get(&p) {
+        return Ok(c);
+    }
+    let o = img.obj(p)?;
+    let src = |q: Ptr| {
+        if q.is_scalar() {
+            Child::Scalar(q.0)
+        } else {
+            Child::Obj(Hid::Src(q))
+        }
+    };
+    let (val, children) = match o.tag() {
+        0 => (Some(o.field(1)?), None),
+        1 => (None, Some(o.field(1)?)),
+        2 => (Some(o.field(1)?), Some(o.field(2)?)),
+        t => return Err(corrupt(format!("ConstTrie constructor {t} at {p:?}"))),
+    };
+    let mut fields = vec![src(o.field(0)?)];
+    if let Some(v) = val {
+        fields.push(vals.get(&v).copied().unwrap_or_else(|| src(v)));
+    }
+    if let Some(children) = children {
+        let mut kids = Vec::new();
+        for c in img.array(children)? {
+            kids.push(reencode_trie(img, enc, c, vals, memo)?);
+        }
+        fields.push(enc.array(kids));
+    }
+    let r = enc.ctor(o.tag(), fields, o.scalars().to_vec());
+    memo.insert(p, r);
+    Ok(r)
 }

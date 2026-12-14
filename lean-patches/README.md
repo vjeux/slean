@@ -130,5 +130,22 @@ in order, then
   take that patch's own version of the file and redo the change in it);
 
 and regenerate the patches with `git diff --text` between consecutive commits. `lean-build` then
-brings the build tree along. Patches append their C defaults and stage0 boxed entry points after
-`lean_float_once_cold` at the end of `runtime/object.cpp`.
+brings the build tree along. Default patches append their C defaults and stage0 boxed entry points
+after `lean_float_once_cold` at the end of `runtime/object.cpp`; recording patches go after
+those.
+
+## Other Lean versions (spec 036 FR3)
+
+`lean-build --lean-version V` applies `lean-patches/<minor>/` when that directory exists, else
+the default set. A pre-release such as `4.37.0-rc2` names its own tag.
+
+- `4.33/`, `4.34/`, `4.35/`: the default set, rebased onto v4.33.1, v4.34.1, and v4.35.0.
+- `4.37/`: 0040, 0060, 0070 and 0071, rebased onto v4.37.0-rc2. Two patches are dropped:
+  - 0002, because v4.37's `finalizeImport` no longer builds hash maps of the imported constants. It
+    merges the modules' prefix trees lazily (`ImportedConsts`, Lean/ConstTrie.lean), and slean
+    reads those through `lean_containers::const_trie`.
+  - 0050, because v4.37 made `instantiateLevelParams` a native of its own,
+    `lean_expr_instantiate_level_params`, which slean-meta exports on v4.37 in place of the hook.
+
+  The stage0 boxed entry points of 0040 and 0070 go after `lean_float_once_cold`, as in the
+  default set. Without 0002's line there, they were redone by hand.

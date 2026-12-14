@@ -261,6 +261,10 @@ impl ToJson for FoldingRangeKind {
             FoldingRangeKind::Comment => "comment",
             FoldingRangeKind::Imports => "imports",
             FoldingRangeKind::Region => "region",
+            // v4.37's `proof` (the value of a declaration whose type is a proposition); before
+            // v4.37 every kind is matched above.
+            #[allow(unreachable_patterns)]
+            _ => "proof",
         }))
     }
 }

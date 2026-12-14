@@ -43,14 +43,8 @@ pub fn has_trivial_structure_q(
         lean_types::init::prelude::Inhabited::<lean_types::Option<TrivialStructureInfo>>::from_obj(
             Obj::boxed(0),
         );
-    let found = lean_calls::lean::env_extension::find_q(
-        inst,
-        info_ext,
-        env,
-        decl_name.clone(),
-        &async_mode,
-        0,
-    );
+    let found =
+        slean_lean_core::ext_calls::find_q(inst, info_ext, env, decl_name.clone(), &async_mode, 0);
     match found.get() {
         Some(info) => Ok(info.clone()),
         None => {
@@ -255,16 +249,9 @@ pub fn set_has_trivial_structure_q(
         lean_types::init::prelude::Inhabited::<lean_types::Option<TrivialStructureInfo>>::from_obj(
             Obj::boxed(0),
         );
-    if lean_calls::lean::env_extension::find_q(
-        inst,
-        info_ext,
-        env,
-        decl_name.clone(),
-        &async_mode,
-        0,
-    )
-    .get()
-    .is_some()
+    if slean_lean_core::ext_calls::find_q(inst, info_ext, env, decl_name.clone(), &async_mode, 0)
+        .get()
+        .is_some()
     {
         return Ok(());
     }

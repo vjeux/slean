@@ -590,6 +590,68 @@ pub struct LTask<T> {
     _t: PhantomData<fn() -> T>,
 }
 
+/// A Lean `Thunk T`: a value computed on first access by its closure, then kept.
+#[repr(transparent)]
+pub struct LThunk<T> {
+    obj: Obj,
+    _t: PhantomData<fn() -> T>,
+}
+
+impl<T: Value> sealed::Sealed for LThunk<T> {}
+impl<T: Value> Value for LThunk<T> {
+    fn from_obj(o: Obj) -> Self {
+        LThunk {
+            obj: o,
+            _t: PhantomData,
+        }
+    }
+    fn as_obj(&self) -> &Obj {
+        &self.obj
+    }
+    fn into_obj(self) -> Obj {
+        self.obj
+    }
+}
+
+impl<T: Value> Clone for LThunk<T> {
+    fn clone(&self) -> Self {
+        LThunk {
+            obj: self.obj.clone(),
+            _t: PhantomData,
+        }
+    }
+}
+
+impl<T: Value> LThunk<T> {
+    /// `Thunk.pure v`: a thunk already holding its value.
+    pub fn pure(v: T) -> Self {
+        // SAFETY: lean_thunk_pure consumes the value and returns an owned thunk object.
+        Self::from_obj(unsafe {
+            Obj::from_raw(slean_rt::lean::lean_thunk_pure(v.into_obj().into_raw()))
+        })
+    }
+
+    /// `t.get` (lean.h `lean_thunk_get`): the thunk's value, borrowed from the thunk; the first
+    /// access runs its closure (another thread's concurrent first access waits for it).
+    pub fn get(&self) -> &T {
+        let p = self.obj.as_raw();
+        assert!(
+            !self.obj.is_scalar() && self.obj.tag() == Some(slean_rt::lean::LeanThunk as u8),
+            "not a thunk: {:?}",
+            self.obj
+        );
+        // SAFETY: a thunk object (checked); `lean_thunk_get` returns once its value is set, and a
+        // forced thunk's `m_value` slot is never written again while the thunk lives, which
+        // `&self` ensures. `AtomicPtr<lean_object>` has the layout of the pointer, which `T` is
+        // `repr(transparent)` over.
+        unsafe {
+            slean_rt::lean::lean_thunk_get(p);
+            let slot = std::ptr::addr_of!((*slean_rt::lean::lean_to_thunk(p)).m_value);
+            T::cast_ref(&*(slot as *const Obj))
+        }
+    }
+}
+
 impl<T: Value> sealed::Sealed for LTask<T> {}
 impl<T: Value> Value for LTask<T> {
     fn from_obj(o: Obj) -> Self {

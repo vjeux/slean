@@ -32,6 +32,7 @@ mod grammar_gen;
 mod grammar_gen_init;
 mod grammar_gen_pp;
 mod images_aot_check;
+mod import_drift;
 mod interfaces;
 mod ir;
 mod kbench;
@@ -60,6 +61,7 @@ mod perf_bisect;
 mod perf_ports;
 mod perf_tests;
 mod port_context;
+mod port_drift;
 mod port_reach;
 mod port_skeleton;
 mod porting;
@@ -126,6 +128,8 @@ fn usage() -> String {
         slean_format::USAGE,
         slean_native::USAGE,
         remaining::USAGE,
+        port_drift::USAGE,
+        import_drift::USAGE,
         builtin_attrs::USAGE,
         stall::USAGE,
         startup::USAGE,
@@ -222,6 +226,8 @@ fn main() {
         Some("merge-queue") => merge_queue::run(args),
         Some("port-context") => port_context::run(args),
         Some("remaining") => remaining::run(args),
+        Some("port-drift") => port_drift::run(args),
+        Some("import-drift") => import_drift::run(args),
         Some("stall-check") => stall::run(args),
         Some("startup") => startup::run(args),
         Some("byname-check") => byname::run(args),

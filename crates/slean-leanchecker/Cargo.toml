@@ -11,6 +11,7 @@ slean-version = { path = "../slean-version" }
 slean-rt = { path = "../slean-rt" }
 slean-leanobj = { path = "../slean-leanobj" }
 lean-obj = { path = "../lean-obj" }
+slean-version = { path = "../slean-version" }
 lean-types = { path = "../lean-types" }
 lean-calls = { path = "../lean-calls" }
 lean-containers = { path = "../lean-containers" }

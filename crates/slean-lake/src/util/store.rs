@@ -14,6 +14,9 @@ fn app(f: &Obj, args: Vec<Obj>) -> Obj {
     Closure::cast_ref(f).apply(args)
 }
 
+// v4.37 made `fetchOrCreate` an `@[inline]` abbreviation of `fetchOrCreateNonatomic` and its
+// lambdas are gone: ports-compat holds these ports there, and nothing in Rust calls them.
+slean_version::if_lt_4_37! {
 lean_obj::import! {
     pap fn k0_pap(pure: Obj, val: Obj) -> Closure = "l_Lake_fetchOrCreate___redArg___lam__0" / 3;
     pap fn k1_pap(pure: Obj, store: Obj, bind: Obj) -> Closure = "l_Lake_fetchOrCreate___redArg___lam__1" / 4;
@@ -54,6 +57,7 @@ pub fn fetch_or_create_lam_1(pure: Obj, store: Obj, bind: Obj, val: Obj) -> Obj 
 /// `Lake.fetchOrCreate._redArg._lam_0`: `fun _ => pure val`.
 pub fn fetch_or_create_lam_0(pure: Obj, val: Obj, _u: Obj) -> Obj {
     app(&pure, vec![Obj::boxed(0), val])
+}
 }
 
 // ----- The lifted and derived store instances (paps of their lambdas, as compiled)

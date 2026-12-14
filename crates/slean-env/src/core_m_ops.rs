@@ -3,6 +3,7 @@
 //! `DeclNameGenerator.mkUniqueName`. The checks run on every step (`checkSystem`,
 //! `checkInterrupted`, the option flags) stay compiled: their bodies are a few instructions.
 
+use crate::environment::instantiate_level_params_call;
 use crate::environment::{contains_on_branch, set_exporting};
 use lean_calls::init::meta::defs::append_index_after;
 use lean_calls::init::prelude::{
@@ -215,7 +216,7 @@ pub fn instantiate_type_level_params(
     if let Some(r) = m.with_state(|s| cached(s.cache().inst_level_type(), c.name(), &us)) {
         return Ok(r);
     }
-    let r = instantiate_level_params(c.r#type(), c.level_params().clone(), us.clone());
+    let r = instantiate_level_params_call(c.r#type(), c.level_params(), &us);
     let entry = Prod::new(us, r.clone());
     // spec 016 FR49: the cache and its map updated in place
     m.state().update(|s| {
@@ -250,7 +251,7 @@ pub fn instantiate_value_level_params(
         return slean_core::rt::monad_env::throw_error(m, msg);
     };
     let lps = slean_data::vocab::declaration::level_params(c);
-    let r = instantiate_level_params(&v, lps, us.clone());
+    let r = instantiate_level_params_call(&v, &lps, &us);
     let entry = Prod::new(us, r.clone());
     m.state().update(|s| {
         s.update_cache(|cache| cache.update_inst_level_value(|t| t.insert(name.clone(), entry)))
@@ -773,15 +774,30 @@ pub fn wa_lam_0(m: &mut CoreM<'_>, heartbeats: &Obj, act: Obj, a: Obj) -> Result
         .map_err(Exception::from_obj)
 }
 
+slean_version::if_lt_4_37! {
+    lean_obj::import! {
+        pap fn wa_lam_1_pap(
+            heartbeats: Obj, act: Obj, st: Obj, opts: Obj, file_name: Obj, file_map: Obj, ns: Obj,
+            open_decls: Obj, init_heartbeats: Obj, max_heartbeats: Obj, quot_context: Obj,
+            macro_scope: Obj, cancel_tk: Obj, rec_depth: Obj, r#ref: Obj, suppress: Obj,
+            recording: Obj, t: Obj
+        ) -> lean_obj::closure::Closure = "l_Lean_Core_wrapAsync___redArg___lam__1___boxed" / 20;
+    }
+}
+// v4.37's `_lam_1` also takes the context's `checkDeprecated`, after `suppressElabErrors`.
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        pap fn wa_lam_1_pap(
+            heartbeats: Obj, act: Obj, st: Obj, opts: Obj, file_name: Obj, file_map: Obj, ns: Obj,
+            open_decls: Obj, init_heartbeats: Obj, max_heartbeats: Obj, quot_context: Obj,
+            macro_scope: Obj, cancel_tk: Obj, rec_depth: Obj, r#ref: Obj, suppress: Obj,
+            check_deprecated: Obj, recording: Obj, t: Obj
+        ) -> lean_obj::closure::Closure = "l_Lean_Core_wrapAsync___redArg___lam__1___boxed" / 21;
+    }
+}
 lean_obj::import! {
     pap fn wa_lam_0_pap(heartbeats: Obj, act: Obj, a: Obj) -> lean_obj::closure::Closure =
         "l_Lean_Core_wrapAsync___redArg___lam__0___boxed" / 6;
-    pap fn wa_lam_1_pap(
-        heartbeats: Obj, act: Obj, st: Obj, opts: Obj, file_name: Obj, file_map: Obj, ns: Obj,
-        open_decls: Obj, init_heartbeats: Obj, max_heartbeats: Obj, quot_context: Obj,
-        macro_scope: Obj, cancel_tk: Obj, rec_depth: Obj, r#ref: Obj, suppress: Obj,
-        recording: Obj, t: Obj
-    ) -> lean_obj::closure::Closure = "l_Lean_Core_wrapAsync___redArg___lam__1___boxed" / 20;
     /// `ST.Prim.Ref.get`.
     fn st_ref_get_c(r: &Obj) -> Obj = "lean_st_ref_get";
     /// `ST.Prim.mkRef`.
@@ -812,6 +828,85 @@ pub fn wa_lam_1(
     suppress: u8,
     recording: u8,
     _t: u8,
+    a: Obj,
+) -> Obj {
+    wa_lam_1_core(
+        heartbeats,
+        act,
+        st,
+        opts,
+        file_name,
+        file_map,
+        ns,
+        open_decls,
+        init_heartbeats,
+        max_heartbeats,
+        quot_context,
+        macro_scope,
+        cancel_tk,
+        rec_depth,
+        r#ref,
+        suppress,
+        None,
+        recording,
+        a,
+    )
+}
+
+slean_version::if_ge_4_37! {
+    /// v4.37's `_lam_1`: [`wa_lam_1`] with the context's `checkDeprecated` (a `DeprecationCheck`,
+    /// new in v4.37), passed after `suppressElabErrors`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn wa_lam_1_v4_37(
+        heartbeats: Obj,
+        act: Obj,
+        st: Obj,
+        opts: Obj,
+        file_name: Obj,
+        file_map: Obj,
+        ns: Obj,
+        open_decls: Obj,
+        init_heartbeats: Obj,
+        max_heartbeats: Obj,
+        quot_context: Obj,
+        macro_scope: Obj,
+        cancel_tk: Obj,
+        rec_depth: Obj,
+        r#ref: Obj,
+        suppress: u8,
+        check_deprecated: u8,
+        recording: u8,
+        _t: u8,
+        a: Obj,
+    ) -> Obj {
+        wa_lam_1_core(
+            heartbeats, act, st, opts, file_name, file_map, ns, open_decls, init_heartbeats,
+            max_heartbeats, quot_context, macro_scope, cancel_tk, rec_depth, r#ref, suppress,
+            Some(check_deprecated), recording, a,
+        )
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn wa_lam_1_core(
+    heartbeats: Obj,
+    act: Obj,
+    st: Obj,
+    opts: Obj,
+    file_name: Obj,
+    file_map: Obj,
+    ns: Obj,
+    open_decls: Obj,
+    init_heartbeats: Obj,
+    max_heartbeats: Obj,
+    quot_context: Obj,
+    macro_scope: Obj,
+    cancel_tk: Obj,
+    rec_depth: Obj,
+    r#ref: Obj,
+    suppress: u8,
+    check_deprecated: Option<u8>,
+    recording: u8,
     a: Obj,
 ) -> Obj {
     use lean_types::lean::core_m::{Cold, ColdApi, ContextApi, State, StateApi};
@@ -848,6 +943,18 @@ pub fn wa_lam_1(
         suppress != 0,
         recording != 0,
     );
+    let _ = check_deprecated;
+    let ctx = slean_version::if_else_ge_4_37!({
+        match check_deprecated {
+            Some(v) => lean_types::compat::core_ctx_with_check_deprecated(
+                ctx,
+                lean_types::lean::core_m::DeprecationCheck::from_repr(v),
+            ),
+            None => ctx,
+        }
+    } else {
+        ctx
+    });
     let action = wa_lam_0_pap(heartbeats, act, a).into_obj();
     let (r, _st) = {
         lean_obj::monad::Layer::run_io(&ctx, State::from_obj(st), |m| {
@@ -915,26 +1022,50 @@ pub fn wrap_async(
         &lean_calls::init::system::io::get_num_heartbeats(),
         cold.init_heartbeats(),
     );
-    let f = wa_lam_1_pap(
-        heartbeats.into_obj(),
-        act,
-        st.into_obj(),
-        cold.options().clone().into_obj(),
-        cold.file_name().clone().into_obj(),
-        cold.file_map().clone().into_obj(),
-        cold.curr_namespace().clone().into_obj(),
-        cold.open_decls().clone().into_obj(),
-        cold.init_heartbeats().clone().into_obj(),
-        cold.max_heartbeats().clone().into_obj(),
-        cold.quot_context().clone().into_obj(),
-        cold.curr_macro_scope().clone().into_obj(),
-        cancel_tk.into_obj(),
-        ctx.curr_rec_depth().clone().into_obj(),
-        ctx.r#ref().clone().into_obj(),
-        Obj::boxed(ctx.suppress_elab_errors() as usize),
-        Obj::boxed(0),
-        Obj::boxed(1),
-    );
+    let f = slean_version::if_else_ge_4_37!({
+        wa_lam_1_pap(
+            heartbeats.into_obj(),
+            act,
+            st.into_obj(),
+            cold.options().clone().into_obj(),
+            cold.file_name().clone().into_obj(),
+            cold.file_map().clone().into_obj(),
+            cold.curr_namespace().clone().into_obj(),
+            cold.open_decls().clone().into_obj(),
+            cold.init_heartbeats().clone().into_obj(),
+            cold.max_heartbeats().clone().into_obj(),
+            cold.quot_context().clone().into_obj(),
+            cold.curr_macro_scope().clone().into_obj(),
+            cancel_tk.into_obj(),
+            ctx.curr_rec_depth().clone().into_obj(),
+            ctx.r#ref().clone().into_obj(),
+            Obj::boxed(ctx.suppress_elab_errors() as usize),
+            Obj::boxed(ctx.check_deprecated() as usize),
+            Obj::boxed(0),
+            Obj::boxed(1),
+        )
+    } else {
+        wa_lam_1_pap(
+            heartbeats.into_obj(),
+            act,
+            st.into_obj(),
+            cold.options().clone().into_obj(),
+            cold.file_name().clone().into_obj(),
+            cold.file_map().clone().into_obj(),
+            cold.curr_namespace().clone().into_obj(),
+            cold.open_decls().clone().into_obj(),
+            cold.init_heartbeats().clone().into_obj(),
+            cold.max_heartbeats().clone().into_obj(),
+            cold.quot_context().clone().into_obj(),
+            cold.curr_macro_scope().clone().into_obj(),
+            cancel_tk.into_obj(),
+            ctx.curr_rec_depth().clone().into_obj(),
+            ctx.r#ref().clone().into_obj(),
+            Obj::boxed(ctx.suppress_elab_errors() as usize),
+            Obj::boxed(0),
+            Obj::boxed(1),
+        )
+    });
     Ok(f.into_obj())
 }
 
@@ -1204,7 +1335,7 @@ pub fn do_compile(
     decls: LArray<Name>,
     log_errors: bool,
 ) -> Result<Obj, Exception> {
-    use lean_containers::SMapExt;
+    use lean_containers::const_map::ConstMapExt as _;
     use lean_types::lean::core_m::StateApi;
     let env = m.with_state(|s| s.env().clone());
     if !decls.is_empty() {

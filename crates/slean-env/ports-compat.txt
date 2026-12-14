@@ -24,3 +24,72 @@
 <=4.35 _private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_1._@.Lean.ReducibilityAttrs.3557922905._hygCtx._hyg.2 = reducibility_attrs_startup::rxe_add_entry_l
 # In v4.33/v4.34, `univ_out_params` `_lam_1` is the error thunk (`_lam_0` is `add`); hold so compiled Lean runs.
 <=4.34 _private.Lean.Class.0.Lean.initFn._lam_1._@.Lean.Class.1274053790._hygCtx._hyg.2 = hold
+
+# v4.37's `Core.wrapAsync._redArg._lam_1` takes the context's new `checkDeprecated` after `suppressElabErrors` (perf-elab-kernel)
+>=4.37 Lean.Core.wrapAsync._redArg._lam_1 = core_m_ops::wa_lam_1_v4_37
+# v4.37 rewrites with the same results as these ports, or redone in them (perf-elab-kernel): the imported lookups (map₁.findConstCached? = ConstMapExt::imported_get), the sorted-entry searches (findSortedByName?, containsSortedName, findByName?), Kernel find?'s order, the empty constant maps, kernelMaxRecDepth, getStateImpl's @[inline], checkExponent's 32-bit test, mkUnknownIdentifierMessageCore's private view, hasUnsafe's direct imported reads, throwAlreadyImported's prevModIdx
+>=4.37 Lean.Environment.find? = environment::find_q
+>=4.37 Lean.Environment.findAsync? = environment::find_async_q
+>=4.37 Lean.Environment.findConstVal? = environment::find_const_val_q
+>=4.37 Lean.mkEmptyEnvironment = environment::mk_empty_environment
+>=4.37 Lean.TagAttribute.hasTag = attributes::has_tag
+>=4.37 Lean.TagDeclarationExtension.isTagged = env_extension::is_tagged
+>=4.37 Lean.MapDeclarationExtension.contains = env_extension::map_contains
+>=4.37 Lean.MapDeclarationExtension.find? = env_extension::map_find
+>=4.37 Lean.getReducibilityStatusCore = reducibility_attrs::get_reducibility_status_core_ex
+>=4.37 Lean.ParametricAttribute.getParamFromExt? = attributes::get_param_from_ext_q
+>=4.37 Lean.Kernel.Environment.addDecl = add_decl::kernel_environment_add_decl
+>=4.37 _private.Lean.AddDecl.0.Lean.Environment.addDeclAux = add_decl::add_decl_aux
+>=4.37 Lean.checkExponent = safe_exponentiation::check_exponent
+>=4.37 Lean.mkUnknownIdentifierMessageCore = exception::mk_unknown_identifier_message_core
+>=4.37 Lean.Environment.hasUnsafe = environment::has_unsafe
+>=4.37 Lean.throwAlreadyImported = module_data::throw_already_imported_v4_37
+# v4.37-only declarations whose derived ports do not build yet (`Obj` is not an iterator in their glue): held, their compiled originals serve them (perf-elab-kernel)
+>=4.37 Lean.ScopedEnvExtension.addImportedGlobals = pending
+>=4.37 _private.Init.Data.Array.Basic.0.Array.forIn'Unsafe.loop._at_.Lean.ScopedEnvExtension.addImportedGlobals.spec_0._redArg = pending
+>=4.37 _private.Init.Data.Array.Basic.0.Array.forIn'Unsafe.loop._at_.Lean.ScopedEnvExtension.addImportedGlobals.spec_1._redArg = pending
+# Entry-point C-ABI trampolines for non-default Lean versions (spec 036 FR2, FR4).
+# Default v4.36.0 ignores this file; non-4.36 builds route arity-changed exports here so
+# all internal Rust callers keep one uniform version-neutral API.
+
+# ---- port-drift 4.36 → 4.37: ports whose Lean source 4.37 changed, held there until re-ported (cargo xtask port-drift --write-compat) ----
+>=4.37 Lean.Environment.displayStats = pending
+>=4.37 Lean.Environment.realizeConst = pending
+>=4.37 Lean.Environment.realizeConst._lam_0 = pending
+>=4.37 Lean.Environment.realizeConst._lam_1 = pending
+>=4.37 Lean.Environment.realizeConst._lam_2 = pending
+>=4.37 Lean.Environment.realizeConst._lam_3 = pending
+>=4.37 Lean.Environment.realizeConst._lam_4 = pending
+>=4.37 Lean.Environment.realizeConst._lam_5 = pending
+>=4.37 Lean.Environment.realizeConst._lam_6 = pending
+>=4.37 Lean.Environment.replayConsts = pending
+>=4.37 Lean.Environment.replayConsts._lam_0 = pending
+>=4.37 Lean.Environment.replayConsts._lam_1 = pending
+>=4.37 Lean.Environment.replayConsts._lam_2 = pending
+>=4.37 Lean.Environment.replayConsts._lam_3 = pending
+>=4.37 Lean.Kernel.Environment._private_1 = pending
+>=4.37 Lean.Kernel.Environment.replay = pending
+>=4.37 Lean.ScopedEnvExtension.addImportedFn = pending
+>=4.37 Lean.finalizeImport = pending
+>=4.37 Lean.mkModuleData = pending
+>=4.37 Lean.registerReservedNamePredicate = pending
+>=4.37 Lean.registerSimpleScopedEnvExtension = pending
+>=4.37 Lean.registerSimpleScopedEnvExtension._redArg._lam_0 = pending
+>=4.37 Lean.registerSimpleScopedEnvExtension._redArg._lam_1 = pending
+>=4.37 Lean.registerSimpleScopedEnvExtension._redArg._lam_2 = pending
+>=4.37 Lean.resolveLocalName = pending
+>=4.37 Lean.resolveLocalName._redArg._lam_0 = pending
+>=4.37 Lean.resolveLocalName._redArg._lam_1 = pending
+>=4.37 Lean.resolveLocalName._redArg._lam_2 = pending
+>=4.37 Lean.resolveLocalName._redArg._lam_3 = pending
+>=4.37 Lean.resolveLocalName._redArg._lam_4 = pending
+>=4.37 Lean.resolveLocalName._redArg._lam_5 = pending
+>=4.37 Lean.resolveLocalName._redArg._lam_6 = pending
+>=4.37 Lean.saveModuleDataParts = pending
+>=4.37 Lean.writeModule = pending
+>=4.37 _private.Lean.Environment.0.Lean.Environment.replayConsts.replayKernel = pending
+>=4.37 _private.Lean.Environment.0.Lean.subsumesInfo = pending
+>=4.37 _private.Lean.ResolveName.0.Lean.resolveLocalName.loop = pending
+>=4.37 _private.Lean.ResolveName.0.Lean.resolveLocalName.loop._redArg._lam_0 = pending
+>=4.37 _private.Lean.ResolveName.0.Lean.resolveLocalName.loop._redArg._lam_1 = pending
+# ---- end of port-drift 4.37 ----

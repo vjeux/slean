@@ -808,10 +808,17 @@ fn arithmetic_folders(t: &Tys) -> Table {
         ("shiftLeft", nat_shl as fn() -> Closure, 0usize),
         ("shiftRight", nat_shr, 1),
     ] {
+        // v4.37 folds `Nat.shiftLeft` with `foldNatShiftLeft` (only below `natShiftLeftThreshold`:
+        // the runtime aborts on larger shift amounts).
+        let fold = if sel == 0 && slean_version::TARGET.minor() >= 37 {
+            fold_nat_shift_left_v4_37()
+        } else {
+            mk_binary(n, n, n, o(nat_op()))
+        };
         v.push((
             qn("Nat", op),
             first(vec![
-                mk_binary(n, n, n, o(nat_op())),
+                fold,
                 right_neutral(n, nat(0), nat_op()),
                 left_annihilator(n, n, nat(0), nat(0), nat_op()),
             ]),
@@ -1337,4 +1344,20 @@ pub mod auto_entries {
     pub fn left_right_annihilator_auto_3() -> Syntax {
         by_simp()
     }
+}
+
+/// v4.37's `foldNatShiftLeft` (Lean/Compiler/LCNF/Simp/ConstantFold.lean), the `Folder` of
+/// `Nat.shiftLeft` on literals below `natShiftLeftThreshold` (65536).
+fn fold_nat_shift_left_v4_37() -> Obj {
+    slean_version::if_else_ge_4_37!({
+        {
+            lean_obj::import! {
+                pap fn fold_nat_shift_left() -> Closure =
+                    "l_Lean_Compiler_LCNF_Simp_ConstantFold_foldNatShiftLeft___boxed" / 7;
+            }
+            o(fold_nat_shift_left())
+        }
+    } else {
+        unreachable!("foldNatShiftLeft is v4.37's")
+    })
 }

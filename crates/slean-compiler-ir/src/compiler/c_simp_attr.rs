@@ -146,8 +146,22 @@ pub fn init_fn_lam_0(
     slean_env::attributes::ensure_no_args(m, stx)?;
     let decl = Name::from_obj(decl);
     slean_env::attributes::ensure_attr_decl_is_public(m, Name::from_obj(attr), decl.clone(), kind)?;
-    add(m, decl, kind)?;
+    // v4.37's `CSimp.add` also runs `lintComputable` (the `linter.csimpNoncomputable` warning on
+    // a replaced definition that is not `noncomputable`); it is held there, so the attribute
+    // calls the compiled original.
+    slean_version::if_else_ge_4_37!({
+        add_v4_37(m, decl, kind as u8)?;
+    } else {
+        add(m, decl, kind)?;
+    });
     Ok(Obj::boxed(0))
+}
+
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// v4.37's compiled `Lean.Compiler.CSimp.add declName kind` (src/Lean/Compiler/CSimpAttr.lean).
+        fn add_v4_37(m: &mut lean_types::monad::CoreM<'_>, decl_name: Name, kind: u8) -> Res<Obj> = "l_Lean_Compiler_CSimp_add"(decl_name, kind, m..2);
+    }
 }
 
 /// The `@[csimp]` attribute's `erase` (`initFn._lam_1`, the attribute's name captured): the

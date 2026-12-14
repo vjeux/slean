@@ -20,6 +20,8 @@
 
 #![forbid(unsafe_code)]
 
+pub mod const_map;
+pub mod const_trie;
 pub mod hash_map;
 pub mod hash_set;
 pub mod id_memo;

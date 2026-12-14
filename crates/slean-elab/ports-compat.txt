@@ -20,3 +20,92 @@
 <=4.34 _private.Lean.Elab.Print.0.Lean.Elab.Command.printRecursor = hold
 <=4.34 Lean.Elab.Term.checkDeprecatedCore = term::term_elab_m::check_deprecated_core_v434
 <=4.34 Lean.Elab.Term.elabSubst = hold
+
+# ---- port-drift 4.36 → 4.37: ports whose Lean source 4.37 changed, held there until re-ported (cargo xtask port-drift --write-compat) ----
+>=4.37 Lean.Elab.Command.elabAttr = pending
+>=4.37 Lean.Elab.Command.elabAuxDef = pending
+>=4.37 Lean.Elab.Command.elabCommand = pending
+>=4.37 Lean.Elab.Command.elabDeprecatedSyntax = pending
+>=4.37 Lean.Elab.Command.elabElabRules = pending
+>=4.37 Lean.Elab.Command.elabElabRules._lam_0 = pending
+>=4.37 Lean.Elab.Command.elabElabRules._lam_2 = pending
+>=4.37 Lean.Elab.Command.elabElabRulesAux = pending
+>=4.37 Lean.Elab.Command.elabEval = pending
+>=4.37 Lean.Elab.Command.elabEvalBang = pending
+>=4.37 Lean.Elab.Command.elabEvalCoreUnsafe = pending
+>=4.37 Lean.Elab.Command.elabMacroRules = pending
+>=4.37 Lean.Elab.Command.elabMacroRules._lam_1 = pending
+>=4.37 Lean.Elab.Command.elabMacroRulesAux = pending
+>=4.37 Lean.Elab.Command.elabNotation = pending
+>=4.37 Lean.Elab.Command.elabOpen = pending
+>=4.37 Lean.Elab.Command.elabRunCmd = pending
+>=4.37 Lean.Elab.Command.elabRunElab = pending
+>=4.37 Lean.Elab.Command.elabRunMeta = pending
+>=4.37 Lean.Elab.Command.elabSyntax = pending
+>=4.37 Lean.Elab.Command.expandInCmd = pending
+>=4.37 Lean.Elab.Command.expandMacroArg = pending
+>=4.37 Lean.Elab.ConfigEval.ConfigItem.addConstInfo = pending
+>=4.37 Lean.Elab.ConfigEval.withClassInstDeps = pending
+>=4.37 Lean.Elab.Eqns.tryURefl = pending
+>=4.37 Lean.Elab.Mutual.addPreDefsFromUnary = pending
+>=4.37 Lean.Elab.Term.Quotation.precheck = pending
+>=4.37 Lean.Elab.Term.Quotation.precheckIdent = pending
+>=4.37 Lean.Elab.Term.checkDeprecatedCore = pending
+>=4.37 Lean.Elab.Term.elabDoubleQuotedName = pending
+>=4.37 Lean.Elab.Term.elabMutualDef = pending
+>=4.37 Lean.Elab.Term.elabNumLit = pending
+>=4.37 Lean.Elab.Term.elabOpen = pending
+>=4.37 Lean.Elab.Term.elabParserName? = pending
+>=4.37 Lean.Elab.Term.elabScientificLit = pending
+>=4.37 Lean.Elab.Term.expandMacrosInPatterns = pending
+>=4.37 Lean.Elab.Term.instMonadMacroAdapterTermElabM = pending
+>=4.37 Lean.Elab.Term.instMonadMacroAdapterTermElabM._lam_0 = pending
+>=4.37 Lean.Elab.Term.instMonadMacroAdapterTermElabM._lam_1 = pending
+>=4.37 Lean.Elab.Term.isPatternVar = pending
+>=4.37 Lean.Elab.Term.toParserDescr = pending
+>=4.37 Lean.Meta.getConstUnfoldEqnFor? = pending
+>=4.37 _private.Lean.Elab.App.0.Lean.Elab.Term.elabAppFn = pending
+>=4.37 _private.Lean.Elab.App.0.Lean.Elab.Term.elabAppFnResolutions = pending
+>=4.37 _private.Lean.Elab.App.0.Lean.Elab.Term.elabAppLValsAux = pending
+>=4.37 _private.Lean.Elab.App.0.Lean.Elab.Term.elabAppLValsAux.loop = pending
+>=4.37 _private.Lean.Elab.Command.0.Lean.Elab.Command.elabCommandUsing = pending
+>=4.37 _private.Lean.Elab.Command.0.Lean.Elab.Command.runCore = pending
+>=4.37 _private.Lean.Elab.ConfigEval.DeriveEvalTerm.0.Lean.Elab.ConfigEval.EvalTerm.resolveAtomicNameForConstNamespace = pending
+>=4.37 _private.Lean.Elab.ConfigEval.DeriveEvalTerm.0.Lean.Elab.ConfigEval.EvalTerm.resolveDottedAtomicNameForConstNamespace = pending
+>=4.37 _private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.toTree = pending
+>=4.37 _private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.toTree.go = pending
+>=4.37 _private.Lean.Elab.InheritDoc.0.Lean.initFn._@.Lean.Elab.InheritDoc.3339340806._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Elab.InheritDoc.0.Lean.initFn._lam_0._@.Lean.Elab.InheritDoc.3339340806._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Elab.InheritDoc.0.Lean.initFn._lam_1._@.Lean.Elab.InheritDoc.3339340806._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Elab.InheritDoc.0.Lean.initFn._regBuiltin._private.Lean.Elab.InheritDoc.0.Lean.initFn.docString_1._@.Lean.Elab.InheritDoc.3339340806._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Elab.Match.0.Lean.Elab.Term.elabMatchAux = pending
+>=4.37 _private.Lean.Elab.MutualDef.0.Lean.Elab.Term.elabMutualDef.go = pending
+>=4.37 _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.elabStructInstView = pending
+>=4.37 _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.expandFields = pending
+>=4.37 _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.normalizeField = pending
+>=4.37 _private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizeSyntheticMVar = pending
+>=4.37 _private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.applyAttributesCore = pending
+>=4.37 _private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.elabTermAux = pending
+>=4.37 Lean.Elab.Term.withPushMacroExpansionStack = pending
+# ---- end of port-drift 4.37 ----
+# ---- elaborator core: v4.37 holds port-drift does not see (spec 036 FR2) ----
+# v4.37 moved DeprecatedSyntax to `.Basic` and reworked it (replacements, CoreM checks): the module is not compiled there.
+>=4.37 Lean.Elab.isDeprecatedSyntax = pending
+# v4.37's `Environment.constants` is a `ConstMap` (Lean/ConstMap.lean): its folds differ.
+>=4.37 _private.Lean.Elab.App.0.Lean.Elab.Term.reverseFieldLookup = pending
+# ---- elaborator core: redone for v4.37 (spec 036 FR2) ----
+# mkConst: v4.37 passes `checkDeprecatedCore` the hint `.none` (the Rust `check_deprecated_core` maps `allowSuggestion := false` to it and runs v4.37's compiled original); the rest is unchanged.
+>=4.37 Lean.Elab.Term.mkConst = term::term_elab_m::mk_const
+# saveContext/withSavedContext save and restore Core's `checkDeprecated` on v4.37; liftCommandElabMCore forwards it to the command context.
+>=4.37 Lean.Elab.Term.saveContext = term::term_elab_m::save_context
+>=4.37 Lean.Elab.Term.withSavedContext = term::term_elab_m::with_saved_context
+>=4.37 _private.Lean.Elab.Command.0.Lean.liftCommandElabMCore = command_core::entries::lift_command_elab_m_core
+# Same code on v4.37 (docstrings only): mkBaseNameWithSuffix, mkBaseNameWithSuffix', mkInstanceName, expandMacroImpl?. (withPushMacroExpansionStack, generalized over the monad there, stays held: its Rust TermElabM form does the same for Rust callers.) withToClear erases the local instance with `LocalInstances.erase` instead of a filter on its free variable (the same, each local instance having its own).
+>=4.37 Lean.Elab.Command.NameGen.mkBaseNameWithSuffix = decl_name_gen::mk_base_name_with_suffix
+>=4.37 Lean.Elab.Command.NameGen.mkBaseNameWithSuffix' = decl_name_gen::mk_base_name_with_suffix_prime
+>=4.37 Lean.Elab.Command.mkInstanceName = decl_name_gen::mk_instance_name
+>=4.37 Lean.Elab.expandMacroImpl? = util::expand_macro_impl_q
+>=4.37 _private.Lean.Elab.Match.0.Lean.Elab.Term.withToClear = match_elab::with_to_clear
+# withSimpleEvalStx reports deprecated constructors (`checkDeprecatedInNamespace`, through its compiled original) in its Rust resolvers; defEvalConfigItem elaborates the generated command `withoutCheckDeprecated`.
+>=4.37 Lean.Elab.ConfigEval.EvalTerm.withSimpleEvalStx = config_eval::derive_eval_term::entries::with_simple_eval_stx
+>=4.37 Lean.Elab.ConfigEval.defEvalConfigItem = config_eval::derive_eval_config_item::def_eval_config_item

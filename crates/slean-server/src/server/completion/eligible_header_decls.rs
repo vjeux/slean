@@ -140,12 +140,24 @@ pub fn get_eligible_header_decls(
         let mut eligible = EligibleHeaderDecls::empty();
         // `map₁` holds the header's declarations.
         let constants = slean_env::environment::constants(env.clone());
-        let entries = constants
-            .map1()
-            .fold(Vec::new(), |mut acc, k: &Name, v: &ConstantInfo| {
-                acc.push((k.clone(), v.clone()));
-                acc
-            });
+        // v4.37's `map₁` is the imported constants' tries (`ImportedConsts.foldl`).
+        let entries: Vec<(Name, ConstantInfo)> = slean_version::if_else_ge_4_37!({
+            lean_containers::const_trie::fold(
+                lean_obj::Value::as_obj(constants.map1()),
+                Vec::new(),
+                |mut acc, k, v| {
+                    acc.push((k.clone(), ConstantInfo::cast_ref(v).clone()));
+                    acc
+                },
+            )
+        } else {
+            constants
+                .map1()
+                .fold(Vec::new(), |mut acc, k: &Name, v: &ConstantInfo| {
+                    acc.push((k.clone(), v.clone()));
+                    acc
+                })
+        });
         for (decl_name, c) in entries {
             if slean_meta::completion_name::exports::allow_completion(
                 env.clone(),

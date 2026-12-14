@@ -34,6 +34,7 @@ use lean_types::lean::server::utils::DocumentMeta;
 use lean_types::monad::{GoToM, MetaM};
 use lean_types::prelude::*;
 use lean_types::{Option as LOption, Prod};
+use slean_lean_core::ext_calls;
 use slean_meta::basic::MetaOps;
 
 type Links = LArray<LeanLocationLink>;

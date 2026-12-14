@@ -67,6 +67,7 @@ name1!(uint8_name, "UInt8");
 name1!(uint16_name, "UInt16");
 name1!(uint32_name, "UInt32");
 name1!(uint64_name, "UInt64");
+name1!(usize_name, "USize");
 name1!(impl_name, "_impl");
 name2!(nat_dec_eq_name, "Nat", "decEq");
 name2!(nat_sub_name, "Nat", "sub");
@@ -794,6 +795,12 @@ impl ToMono {
                 let f = Name::str(n(), LString::new("toBitVec"));
                 return self.cases_builtin(m, c, f, false);
             }
+        }
+        // v4.37 also lowers `cases` on `USize` through `USize.toBitVec` (`casesUIntToMono`, lean4#16205);
+        // before, it went down the generic structure path, which read the scalar's field wrongly.
+        if slean_version::TARGET.minor() >= 37 && name_is1(t, "USize") {
+            let f = Name::str(usize_name(), LString::new("toBitVec"));
+            return self.cases_builtin(m, c, f, false);
         }
         if name_is1(t, "Array") {
             return self.cases_builtin(m, c, array_to_list_name(), true);

@@ -99,8 +99,6 @@ lean_obj::import! {
     pap fn fetch_rec_parse_imports() -> Closure = "l___private_Lake_Build_Module_0__Lake_Module_recParseImports___boxed" / 8;
     pap fn fetch_rec_compute_trans_imports() -> Closure = "l___private_Lake_Build_Module_0__Lake_Module_recComputeTransImports___boxed" / 8;
     pap fn fetch_rec_compute_precompile_imports() -> Closure = "l___private_Lake_Build_Module_0__Lake_Module_recComputePrecompileImports___boxed" / 8;
-    pap fn fetch_import_info() -> Closure = "l_Lake_Module_importInfoFacetConfig___lam__0___boxed" / 8;
-    pap fn format_import_info_facet_config_lam_1() -> Closure = "l_Lake_Module_importInfoFacetConfig___lam__1___boxed" / 2;
     pap fn fetch_compute_export_info() -> Closure = "l___private_Lake_Build_Module_0__Lake_Module_computeExportInfo___boxed" / 8;
     pap fn format_export_info_facet_config_lam_0() -> Closure = "l_Lake_Module_exportInfoFacetConfig___lam__0___boxed" / 2;
     pap fn fetch_compute_meta_export_info() -> Closure = "l___private_Lake_Build_Module_0__Lake_Module_computeMetaExportInfo___boxed" / 8;
@@ -216,7 +214,6 @@ configs! {
     module_imports_facet_config / CONFIG_IMPORTS: "imports" = fetch_rec_parse_imports().into_obj(), Obj::boxed(0), format_q_imports_facet_config().into_obj(), false, true;
     module_trans_imports_facet_config / CONFIG_TRANS_IMPORTS: "transImports" = fetch_rec_compute_trans_imports().into_obj(), Obj::boxed(0), format_q_imports_facet_config().into_obj(), false, true;
     module_precompile_imports_facet_config / CONFIG_PRECOMPILE_IMPORTS: "precompileImports" = fetch_rec_compute_precompile_imports().into_obj(), Obj::boxed(0), format_q_imports_facet_config().into_obj(), false, true;
-    module_import_info_facet_config / CONFIG_IMPORT_INFO: "importInfo" = fetch_import_info().into_obj(), Obj::boxed(0), format_import_info_facet_config_lam_1().into_obj(), true, true;
     module_export_info_facet_config / CONFIG_EXPORT_INFO: "exportInfo" = fetch_compute_export_info().into_obj(), Obj::boxed(0), format_export_info_facet_config_lam_0().into_obj(), false, true;
     module_meta_export_info_facet_config / CONFIG_META_EXPORT_INFO: "metaExportInfo" = fetch_compute_meta_export_info().into_obj(), Obj::boxed(0), format_meta_export_info_facet_config_lam_0().into_obj(), false, true;
     module_import_arts_facet_config / CONFIG_IMPORT_ARTS: "importArts" = fixed_fetch("importArts"), Obj::boxed(0), format_q_import_arts_facet_config().into_obj(), true, true;
@@ -398,4 +395,27 @@ fn format_q_setup_facet_config() -> Closure {
 /// `formatQuery` at the facet's output type, in Rust (build/consts/format_query.rs).
 fn format_q_dynlib_facet_config() -> Closure {
     super::format_query::dynlib()
+}
+
+// `importInfoFacetConfig`: v4.37 rewrote it (its lambdas changed), and ports-compat holds it there,
+// so the facet map takes Lean's compiled global.
+slean_version::if_lt_4_37! {
+    lean_obj::import! {
+        pap fn fetch_import_info() -> Closure = "l_Lake_Module_importInfoFacetConfig___lam__0___boxed" / 8;
+        pap fn format_import_info_facet_config_lam_1() -> Closure = "l_Lake_Module_importInfoFacetConfig___lam__1___boxed" / 2;
+    }
+    configs! {
+        module_import_info_facet_config / CONFIG_IMPORT_INFO: "importInfo" = fetch_import_info().into_obj(), Obj::boxed(0), format_import_info_facet_config_lam_1().into_obj(), true, true;
+    }
+}
+slean_version::if_ge_4_37! {
+    lean_obj::global! {
+        /// v4.37's compiled `Lake.Module.importInfoFacetConfig`.
+        pub static IMPORT_INFO_FACET_CONFIG: Obj = "l_Lake_Module_importInfoFacetConfig";
+    }
+    static CONFIG_IMPORT_INFO: LeanLazy<Obj> = LeanLazy::new(|| IMPORT_INFO_FACET_CONFIG.get().clone());
+    /// `Lake.Module.importInfoFacetConfig`: Lean's compiled one (v4.37).
+    pub fn module_import_info_facet_config() -> Obj {
+        CONFIG_IMPORT_INFO.get().clone()
+    }
 }
