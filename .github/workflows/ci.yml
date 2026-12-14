@@ -92,9 +92,40 @@ jobs:
       - run: echo "LEAN_SYSROOT=$HOME/.elan/toolchains/leanprover--lean4---v4.36.0" >> "$GITHUB_ENV"
       - run: ~/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean --version
       - run: test -f ~/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.dylib
-      - run: cargo build --workspace --all-targets --exclude slean-cli
+      # --keep-going: every crate that fails to build on macOS, in one run.
+      - run: cargo build --workspace --all-targets --exclude slean-cli --keep-going
       - run: cargo check -p slean-cli --all-targets
-      - run: cargo test --workspace --exclude slean-cli
+      # --no-fail-fast: every test binary that fails on macOS, in one run. The skips are the 26 tests
+      # that failed on macOS on Dec 14, each its own track's to fix (daemons, /proc, ELF symbol
+      # visibility, address-space limits, ...); a skip goes when its test passes on macOS.
+      - run: >-
+          cargo test --workspace --exclude slean-cli --no-fail-fast --
+          --skip a_changed_module_file_restarts_the_daemon
+          --skip a_daemon_that_dies_falls_back_or_reports
+          --skip a_hidden_forward_is_not_found_by_dlsym
+          --skip asan_ignorelist_leaves_replaced_globals_uninstrumented
+          --skip a_stale_mapping_does_not_refuse_a_native
+          --skip both_sides_see_the_same_number_of_variables
+          --skip cache_keys_cover_the_environment_and_the_harness_version
+          --skip checks_run_in_the_clients_directory
+          --skip daemons_exit_over_budget_or_when_their_binary_changes
+          --skip daemons_read_images_without_writing_them
+          --skip daemons_stop_and_exit_when_idle
+          --skip executables_plan_as_lake_does
+          --skip lake_command_lines_reach_a_lake_daemon
+          --skip measured_commands_get_their_sides_environment
+          --skip merged_streams_keep_the_order_written
+          --skip multicall_drivers_keep_only_entry_symbols_global
+          --skip one_daemon_per_environment_even_when_started_concurrently
+          --skip one_daemon_per_import_set
+          --skip out_of_memory_ends_the_process_at_once
+          --skip parity_runs_keep_the_proof_cache_off
+          --skip relocated_chain_saves_back_byte_for_byte
+          --skip routed_checks_relay_output_and_exit_codes
+          --skip stubs_resolve_link_time_references_only
+          --skip the_niceness_is_read_from_proc_stat
+          --skip threads_fall_back_to_smaller_stacks_under_an_address_space_limit
+          --skip unserved_command_lines_run_cold_with_nothing_printed
       - run: cargo test -p slean-rt --features abi
       - if: always()
         run: df -h /
