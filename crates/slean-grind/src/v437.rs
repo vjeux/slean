@@ -18,8 +18,6 @@ type R<T> = core::result::Result<T, Exception>;
 
 lean_obj::import! {
     fn get_anchor_c(m: &mut GrindM<'_>, e0: Expr) -> R<u64> = "l_Lean_Meta_Grind_getAnchor"(e0, m..9);
-    fn try_to_prove_false_c(m: &mut GoalM<'_>, e0: Expr) -> R<Obj> = "l_Lean_Meta_Grind_tryToProveFalse"(e0, m..10);
-    fn mk_inj_eq_c(m: &mut GoalM<'_>, e0: Expr) -> R<Obj> = "l_Lean_Meta_Grind_mkInjEq"(e0, m..10);
     fn order_add_edge_c(m: &mut OrderM<'_>, u0: Nat, v1: Nat, k2: Weight, h3: Expr) -> R<Obj> = "l_Lean_Meta_Grind_Order_addEdge"(u0, v1, k2, h3, m..11);
     fn linear_propagate_ineq_c(m: &mut GoalM<'_>, e0: Expr, eq_true1: bool) -> R<Obj> = "l_Lean_Meta_Grind_Arith_Linear_propagateIneq"(e0, eq_true1, m..10);
     fn push_eq_heq_c(m: &mut GoalM<'_>, lhs0: Expr, rhs1: Expr, proof2: Expr) -> R<Obj> = "l_Lean_Meta_Grind_pushEqHEq"(lhs0, rhs1, proof2, m..10);
@@ -34,15 +32,7 @@ pub fn get_anchor(g: &mut GrindM<'_>, e: Expr) -> Res<u64> {
     get_anchor_c(g, e)
 }
 
-/// `tryToProveFalse e`.
-pub fn try_to_prove_false(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    try_to_prove_false_c(g, e).map(drop)
-}
 
-/// `mkInjEq e`.
-pub fn mk_inj_eq(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    mk_inj_eq_c(g, e).map(drop)
-}
 
 /// `Order.addEdge u v k h`.
 pub fn order_add_edge(m: &mut OrderM<'_>, u: Nat, v: Nat, k: Weight, h: Expr) -> Res<()> {

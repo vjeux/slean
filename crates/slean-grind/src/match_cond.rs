@@ -250,8 +250,14 @@ fn ctor_info(g: &mut GoalM<'_>, e: &Expr) -> Res<Option<(Name, usize, usize)>> {
     )
 }
 
-/// `isMatchCondFalseHyp.isFalse lhs rhs`.
-fn is_false(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr) -> Res<bool> {
+/// `isMatchCondFalseHyp.isFalse lhs rhs`. From v4.37, with `matchCond? = some c`, `c` is registered
+/// as a parent of each subterm that blocks the decision (issue #15697).
+fn is_false(
+    g: &mut GoalM<'_>,
+    lhs: &Expr,
+    rhs: &Expr,
+    match_cond: Option<&Expr>,
+) -> Res<bool> {
     if has_loose_bvars(lhs) {
         return Ok(false);
     }
@@ -275,7 +281,7 @@ fn is_false(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr) -> Res<bool> {
                     "PANIC at Array.get!Internal Init.GetElem:242:14: index out of bounds",
                 );
             };
-            if is_false(g, a, b)? {
+            if is_false(g, a, b, match_cond)? {
                 return Ok(true);
             }
         }
@@ -291,16 +297,25 @@ fn is_false(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr) -> Res<bool> {
         let b = slean_meta::lit_values::exports::norm_lit_value(meta(g), rhs.clone())?;
         Ok(!lean_glue::instances::lean_expr_eqv(a.obj(), b.obj()))
     } else {
+        // v4.37: pattern variables are loose bound variables in the condition.
+        slean_version::if_ge_4_37! {
+            if let Some(c) = match_cond
+                && !matches!(app_fn(rhs).view(), ExprView::Bvar { .. })
+            {
+                crate::goal_types::register_parent(g, c.clone(), lhs)?;
+            }
+        }
+        let _ = match_cond;
         Ok(false)
     }
 }
 
-/// `isMatchCondFalseHyp e` (private): the equation `e` is false in the E-graph.
-fn is_match_cond_false_hyp(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
+/// `isMatchCondFalseHyp e matchCond?` (private): the equation `e` is false in the E-graph.
+fn is_match_cond_false_hyp(g: &mut GoalM<'_>, e: &Expr, match_cond: Option<&Expr>) -> Res<bool> {
     let Some((_, lhs, rhs)) = is_eq_heq(e) else {
         return Ok(false);
     };
-    is_false(g, &lhs, &rhs)
+    is_false(g, &lhs, &rhs, match_cond)
 }
 
 /// The body of `Grind.MatchCond body` after `instantiateMVars` (`let_expr … ← e`).
@@ -312,6 +327,8 @@ fn match_cond_body(g: &mut GoalM<'_>, e: &Expr) -> Option<Expr> {
 
 /// `isSatisfied e` (private): one of the condition's equations is false.
 fn is_satisfied(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
+    // v4.37: the condition is registered as a parent of the subterms blocking the decision.
+    let match_cond = slean_version::if_else_ge_4_37!({ Some(e.clone()) } else { None });
     let Some(mut e) = match_cond_body(g, e) else {
         return Ok(false);
     };
@@ -325,7 +342,7 @@ fn is_satisfied(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
             break;
         };
         let (d, b) = (d.clone(), b.clone());
-        if is_match_cond_false_hyp(g, &d)? {
+        if is_match_cond_false_hyp(g, &d, match_cond.as_ref())? {
             let (e2, d2) = (e.clone(), d.clone());
             trace_goal(g, CLS.get(), |_| {
                 Ok(m!(
@@ -418,6 +435,13 @@ fn mk_proof_go(g: &mut GoalM<'_>, outer: &Expr, h: Expr) -> Res<Option<Expr>> {
         });
     }
     if root.interpreted() {
+        // v4.37: `rhs` may be a pattern variable, as in `3 ≍ x` from `(3, false) = (x, true)`
+        // (issue #16168).
+        slean_version::if_ge_4_37! {
+            if !slean_meta::lit_values::exports::is_lit_value(meta(g), rhs.clone())? {
+                return Ok(None);
+            }
+        }
         let a = slean_meta::lit_values::exports::norm_lit_value(meta(g), rs.clone())?;
         let b = slean_meta::lit_values::exports::norm_lit_value(meta(g), rhs.clone())?;
         if !lean_glue::instances::lean_expr_eqv(a.obj(), b.obj()) {
@@ -442,7 +466,7 @@ fn mk_match_cond_proof_q(g: &mut GoalM<'_>, e: &Expr) -> Res<Option<Expr>> {
     forall_telescope_reducing_goal(g, f, |g, xs, _| {
         for x in &xs {
             let ty = infer_type(meta(g), x.clone())?;
-            if is_match_cond_false_hyp(g, &ty)? {
+            if is_match_cond_false_hyp(g, &ty, None)? {
                 let t2 = ty.clone();
                 trace_goal(g, CLS.get(), |_| Ok(m!(">>> ", t2.clone())))?;
                 let Some(h) = mk_proof_go(g, &outer, x.clone())? else {
@@ -479,7 +503,57 @@ fn is_pattern_like(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
     slean_meta::lit_values::exports::is_lit_value(meta(g), e.clone())
 }
 
+slean_version::if_ge_4_37! {
+    /// `tryToProveFalse.go e pat` (v4.37): a term equal to `e` built from constructor applications
+    /// and literals, following the pattern `pat` (stopping at its pattern variables; equivalence
+    /// classes may be cyclic, issue #15640).
+    fn prove_false_go_pat(g: &mut GoalM<'_>, e: &Expr, pat: &Expr) -> Res<Expr> {
+        if matches!(app_fn(pat).view(), ExprView::Mvar { .. }) {
+            return Ok(e.clone());
+        }
+        let root = crate::goal_types::entry_get_root_enode(g, e.clone())?;
+        if root.ctor() {
+            let ctor = root.self_().clone();
+            let Some((ctor_name, params, fields)) = ctor_info(g, &ctor)? else {
+                return Ok(ctor);
+            };
+            let Some((pat_name, _, _)) = ctor_info(g, pat)? else {
+                return Ok(ctor);
+            };
+            let num_args = params + fields;
+            let pat_args = app_args(pat);
+            if ctor_name != pat_name || pat_args.len() != num_args {
+                return Ok(ctor);
+            }
+            let mut args = app_args(&ctor);
+            let mut modified = false;
+            for i in params..num_args {
+                let (Some(arg), Some(p)) = (args.get(i).cloned(), pat_args.get(i).cloned()) else {
+                    return crate::handles::panic_m(
+                        "PANIC at Array.get!Internal Init.GetElem:242:14: index out of bounds",
+                    );
+                };
+                let arg2 = prove_false_go_pat(g, &arg, &p)?;
+                if !arg.ptr_eq(&arg2) {
+                    args[i] = arg2;
+                    modified = true;
+                }
+            }
+            if modified {
+                let r = args.into_iter().fold(app_fn(&ctor).clone(), Expr::app);
+                return slean_sym::sym_m::share_common(sym(g), r);
+            }
+            return Ok(root.self_().clone());
+        }
+        if root.interpreted() {
+            return Ok(root.self_().clone());
+        }
+        Ok(e.clone())
+    }
+}
+
 /// `tryToProveFalse.go e`: a term equal to `e` built from constructor applications and literals.
+#[allow(dead_code)]
 fn prove_false_go(g: &mut GoalM<'_>, e: &Expr) -> Res<Expr> {
     let root = crate::goal_types::entry_get_root_enode(g, e.clone())?;
     if root.ctor() {
@@ -515,12 +589,7 @@ fn prove_false_go(g: &mut GoalM<'_>, e: &Expr) -> Res<Expr> {
 
 /// `tryToProveFalse e`: closes the goal when the true condition `e` cannot hold (each of its
 /// equations is matched by the E-graph).
-#[allow(unreachable_code)]
 pub fn try_to_prove_false(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    // spec 036 FR4: v4.37 changed this function (port-drift); its compiled original runs there.
-    slean_version::if_ge_4_37! {
-        return crate::v437::try_to_prove_false(g, e);
-    }
     let e2 = e.clone();
     trace_goal(g, CLS_FALSE.get(), |_| Ok(m!(e2.clone())))?;
     let Some(body) = match_cond_body(g, &e) else {
@@ -547,7 +616,11 @@ pub fn try_to_prove_false(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
             let lhs2 = if !rhs.has_expr_mvar() && crate::goal_types::is_eqv(g, &lhs, &rhs)? {
                 rhs.clone()
             } else {
-                let lhs2 = prove_false_go(g, &lhs)?;
+                let lhs2 = slean_version::if_else_ge_4_37!({
+                    prove_false_go_pat(g, &lhs, &rhs)?
+                } else {
+                    prove_false_go(g, &lhs)?
+                });
                 let (l2, r2) = (lhs2.clone(), rhs.clone());
                 crate::handles::trace(g, CLS_FALSE.get(), |_| {
                     Ok(m!(l2.clone(), " =?= ", r2.clone()))
@@ -644,9 +717,22 @@ pub fn propagate_match_cond_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     Ok(())
 }
 
-/// `isMatchCondFalseHyp`'s C entry signature (`e` owned).
-pub fn entry_is_match_cond_false_hyp(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
-    is_match_cond_false_hyp(g, &e)
+slean_version::if_lt_4_37! {
+    /// `isMatchCondFalseHyp`'s C entry signature.
+    pub fn entry_is_match_cond_false_hyp(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
+        is_match_cond_false_hyp(g, &e, None)
+    }
+}
+
+slean_version::if_ge_4_37! {
+    /// `isMatchCondFalseHyp e matchCond?`'s C entry signature (v4.37 added `matchCond?`).
+    pub fn entry_is_match_cond_false_hyp(
+        g: &mut GoalM<'_>,
+        e: &Expr,
+        match_cond: LOption<Expr>,
+    ) -> Res<bool> {
+        is_match_cond_false_hyp(g, e, match_cond.get())
+    }
 }
 
 /// `isSatisfied`'s C entry signature.

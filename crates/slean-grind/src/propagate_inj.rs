@@ -118,12 +118,7 @@ fn get_inv_for_q(g: &mut GoalM<'_>, f: &Expr, a: &Expr) -> Res<Option<(Expr, Exp
 }
 
 /// `mkInjEq e`: for `e = f a` with `f` injective, `leftInv f (f a) = a`.
-#[allow(unreachable_code)]
 pub fn mk_inj_eq(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    // spec 036 FR4: v4.37 changed this function (port-drift); its compiled original runs there.
-    slean_version::if_ge_4_37! {
-        return crate::v437::mk_inj_eq(g, e);
-    }
     let ExprView::App { r#fn: f, arg: a } = e.view() else {
         return Ok(());
     };
@@ -131,7 +126,12 @@ pub fn mk_inj_eq(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let Some((inv, heq)) = get_inv_for_q(g, &f, &a)? else {
         return Ok(());
     };
-    let inv_app = Expr::app(inv, e.clone());
+    // v4.37: `Sym.Internal.mkAppS inv e` (maximally shared).
+    let inv_app = slean_version::if_else_ge_4_37!({
+        slean_sym::alpha_share_builder::mk_app_s(crate::handles::sym(g), inv, e.clone())?
+    } else {
+        Expr::app(inv, e.clone())
+    });
     let generation = crate::goal_types::get_generation(g, &e)?;
     crate::internalize::internalize_impl(g, inv_app.clone(), generation, LOption::none())?;
     let (i2, a2) = (inv_app.clone(), a.clone());

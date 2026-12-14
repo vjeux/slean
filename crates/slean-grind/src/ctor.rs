@@ -6,7 +6,7 @@
 //! lean-calls; entries from export!.
 
 use crate::handles::{Res, core, meta, report_issue, sym};
-use crate::meta_calls::{infer_type, is_def_eq_d};
+use crate::meta_calls::infer_type;
 use crate::meta_calls::{mk_eq, mk_expected_prop_hint};
 use lean_obj::{LArray, LString, Nat};
 use lean_types::init::meta_types::TransparencyMode;
@@ -297,7 +297,13 @@ pub fn propagate_ctor(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
     let a_type = slean_meta::meta_basic::exports::whnf_d(meta(g), ta)?;
     let tb = infer_type(meta(g), b.clone())?;
     let b_type = slean_meta::meta_basic::exports::whnf_d(meta(g), tb)?;
-    if is_def_eq_d(meta(g), a_type.clone(), b_type)? {
+    // v4.37: `isDefEqI` (types equal only with `default` transparency take the heterogeneous case).
+    let homo = slean_version::if_else_ge_4_37!({
+        slean_meta::meta_basic::exports::is_def_eq_i(meta(g), a_type.clone(), b_type)?
+    } else {
+        crate::meta_calls::is_def_eq_d(meta(g), a_type.clone(), b_type)?
+    });
+    if homo {
         propagate_ctor_homo(g, &a_type, &a, &b)
     } else {
         propagate_ctor_hetero(g, &a, &b)
