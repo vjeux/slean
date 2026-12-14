@@ -312,6 +312,9 @@ Lean.Name.reprPrec = core_data::init::meta::defs::name_repr_prec
 Lean.Name.instRepr = core_data::init::meta::defs::name_inst_repr
 Lean.instQuoteNameMkStr1 = core_data::init::meta::defs::inst_quote_name_mk_str1
 Lean.mkFreshId = core_data::init::meta::defs::mk_fresh_id
+Lean.expandMacros = core_data::init::meta::defs::expand_macros
+Lean.evalPrec = core_data::init::meta::defs::eval_prec
+Lean.evalPrio = core_data::init::meta::defs::eval_prio
 
 # Init.Syntax (Init/Syntax.lean)
 Lean.Syntax.setArgs = core_data::init::syntax::syntax_set_args

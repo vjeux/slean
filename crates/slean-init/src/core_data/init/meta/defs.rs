@@ -8,11 +8,12 @@ use crate::core_data::init::data::repr::{char_quote, repr_add_app_paren, string_
 use crate::core_data::init::data::to_string::name::{escape_part, is_id_rest, name_to_string};
 use crate::core_data::init::prelude::{
     add_macro_scope, char_lit_kind, extract_macro_scopes, field_idx_kind, group_kind, hexnum_kind,
-    macro_scopes_view_review, mk_atom, mk_atom_from, mk_node, mk_null_node, monad_bind, monad_pure,
-    name_erase_macro_scopes, name_has_macro_scopes, name_lit_kind, null_kind, num_lit_kind,
+    macro_expand_macro_q, macro_scopes_view_review, max_rec_depth_error_message, mk_atom,
+    mk_atom_from, mk_node, mk_null_node, monad_bind, monad_pure, name_erase_macro_scopes,
+    name_has_macro_scopes, name_lit_kind, null_kind, num_lit_kind, replace_ref,
     scientific_lit_kind, source_info_from_ref, source_info_get_pos_q, source_info_get_tail_pos_q,
     str_lit_kind, string_to_raw_substring, syntax_get_arg, syntax_get_args, syntax_get_head_info,
-    syntax_get_id,
+    syntax_get_id, syntax_is_of_kind,
 };
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Value};
@@ -21,10 +22,11 @@ use lean_types::init::data::repr::{Repr, ReprApi};
 use lean_types::init::meta::defs::{MonadNameGenerator, MonadNameGeneratorApi, Quote, QuoteApi};
 use lean_types::init::meta_types::{NameGenerator, NameGeneratorApi};
 use lean_types::init::prelude::{
+    Context as MacroContext, ContextApi, Exception as MacroException, ExceptionApi,
     MacroScopesViewApi, Monad, Name, NameApi, NameView, PosRaw, PosRawApi, Preresolved,
-    PreresolvedApi, PreresolvedView, SepArray, SepArrayApi, SourceInfo, SourceInfoApi,
-    SourceInfoView, SubstringRaw, SubstringRawApi, Syntax, SyntaxApi, SyntaxView, TSyntax,
-    TSyntaxApi,
+    PreresolvedApi, PreresolvedView, Result as EStateResult, ResultApi, ResultView, SepArray,
+    SepArrayApi, SourceInfo, SourceInfoApi, SourceInfoView, State as MacroState, SubstringRaw,
+    SubstringRawApi, Syntax, SyntaxApi, SyntaxView, TSyntax, TSyntaxApi,
 };
 use lean_types::prelude::*;
 use lean_types::{Boxed, BoxedApi, List, ListApi, Prod, ProdApi};
@@ -1673,4 +1675,129 @@ pub fn mk_fresh_id(
         monad_bind(Monad::cast_ref(&c[0]), x, then)
     });
     monad_bind(&inst, get, k)
+}
+
+// ----- Macro expansion and precedence evaluation (`MacroM`, explicit context and state) -----
+
+type MacroResult<T> = EStateResult<MacroException, MacroState, T>;
+
+static BY_TACTIC: LeanLazy<Name> =
+    LeanLazy::new(|| lean_name(&["Lean", "Parser", "Term", "byTactic"]));
+
+/// `expandMacros`' default predicate: every kind but `Lean.Parser.Term.byTactic`.
+fn not_by_tactic(k: &Name) -> bool {
+    k != BY_TACTIC.get()
+}
+
+/// The context with another reference.
+fn ctx_with_ref(ctx: &MacroContext, r: Syntax) -> MacroContext {
+    MacroContext::mk(
+        ctx.methods().clone(),
+        ctx.quot_context().clone(),
+        ctx.curr_macro_scope().clone(),
+        ctx.curr_rec_depth().clone(),
+        ctx.max_rec_depth().clone(),
+        r,
+    )
+}
+
+/// `Macro.withIncRecDepth ref`'s check and context: the error at `ref` past the maximum depth.
+fn inc_rec_depth(ctx: &MacroContext, r: &Syntax) -> Result<MacroContext, MacroException> {
+    if ctx.curr_rec_depth() == ctx.max_rec_depth() {
+        return Err(MacroException::error(
+            r.clone(),
+            max_rec_depth_error_message(),
+        ));
+    }
+    let depth = ctx.curr_rec_depth().add(&Nat::small(1));
+    Ok(ctx.clone().with_curr_rec_depth(depth))
+}
+
+/// `expandMacros stx p`: `stx` with every macro it holds expanded, the nodes whose kind `p`
+/// rejects left as they are (the nested calls use the default predicate, as Lean's do).
+fn expand_macros_with(
+    stx: Syntax,
+    p: &dyn Fn(&Name) -> bool,
+    ctx: &MacroContext,
+    s: MacroState,
+) -> MacroResult<Syntax> {
+    let SyntaxView::Node { info, kind, args } = stx.view() else {
+        return MacroResult::ok(stx, s);
+    };
+    if !p(kind) {
+        return MacroResult::ok(stx.clone(), s);
+    }
+    let (info, kind, args) = (info.clone(), kind.clone(), args.clone());
+    // `withRef stx`
+    let ctx = ctx_with_ref(ctx, replace_ref(&stx, ctx.r#ref()));
+    let r = macro_expand_macro_q(stx.clone(), &ctx, s);
+    let (expanded, s) = match r.view() {
+        ResultView::Ok { a0, a1 } => (a0.get().cloned(), a1.clone()),
+        _ => return r_cast(r),
+    };
+    if let Some(new) = expanded {
+        return expand_macros_with(new, &not_by_tactic, &ctx, s);
+    }
+    let ctx = match inc_rec_depth(&ctx, &stx) {
+        Ok(c) => c,
+        Err(e) => return MacroResult::error(e, s),
+    };
+    let mut s = s;
+    let mut out = Vec::with_capacity(args.len());
+    for a in args.iter() {
+        let r = expand_macros_with(a.clone(), &not_by_tactic, &ctx, s);
+        match r.view() {
+            ResultView::Ok { a0, a1 } => {
+                out.push(a0.clone());
+                s = a1.clone();
+            }
+            _ => return r,
+        }
+    }
+    MacroResult::ok(Syntax::node(info, kind, LArray::from_vec(out)), s)
+}
+
+/// A `MacroM` error result at another value type.
+fn r_cast<A: Value, B: Value>(r: MacroResult<A>) -> MacroResult<B> {
+    MacroResult::from_obj(r.into_obj())
+}
+
+/// `Lean.expandMacros stx p`.
+pub fn expand_macros(
+    stx: Syntax,
+    p: lean_obj::Obj,
+    ctx: MacroContext,
+    s: MacroState,
+) -> MacroResult<Syntax> {
+    let pred = |k: &Name| Closure::cast_ref(&p).apply1(k.clone().into_obj()).unbox() == Some(1);
+    expand_macros_with(stx, &pred, &ctx, s)
+}
+
+/// `evalPrec`/`evalPrio`: the numeral the expanded syntax is, else `msg` at it.
+fn eval_num(stx: Syntax, msg: &str, ctx: &MacroContext, s: MacroState) -> MacroResult<Nat> {
+    let ctx = match inc_rec_depth(ctx, &stx) {
+        Ok(c) => c,
+        Err(e) => return MacroResult::error(e, s),
+    };
+    let r = expand_macros_with(stx, &not_by_tactic, &ctx, s);
+    let (stx, s) = match r.view() {
+        ResultView::Ok { a0, a1 } => (a0.clone(), a1.clone()),
+        _ => return r_cast(r),
+    };
+    if syntax_is_of_kind(stx.clone(), &num_lit_kind()) {
+        return MacroResult::ok(syntax_to_nat(&stx), s);
+    }
+    // `Macro.throwErrorAt stx msg`
+    let r = replace_ref(&stx, ctx.r#ref());
+    MacroResult::error(MacroException::error(r, LString::new(msg)), s)
+}
+
+/// `Lean.evalPrec stx`.
+pub fn eval_prec(stx: Syntax, ctx: &MacroContext, s: MacroState) -> MacroResult<Nat> {
+    eval_num(stx, "unexpected precedence", ctx, s)
+}
+
+/// `Lean.evalPrio stx`.
+pub fn eval_prio(stx: Syntax, ctx: &MacroContext, s: MacroState) -> MacroResult<Nat> {
+    eval_num(stx, "unexpected priority", ctx, s)
 }
