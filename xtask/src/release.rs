@@ -1334,6 +1334,10 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
     // spec 038 FR1: the `.olean` opt-out, `SLEAN_OLEAN=1` (`lake build --olean`), in a project of its own.
     w(projo.join("lakefile.toml"), SMOKE_LAKEFILE)?;
     w(
+        projo.join("Main.lean"),
+        "import Smoke\n\ndef main : IO Unit :=\n  IO.println s!\"slean smoke exe {Smoke.answer}\"\n",
+    )?;
+    w(
         projo.join("Smoke.lean"),
         "def Smoke.answer : Nat := 6 * 7\n",
     )?;
