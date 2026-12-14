@@ -367,3 +367,346 @@ fn little_endian_words_and_node_updates() {
     let group: Syntax = d::mk_group_node(LArray::new());
     assert!(p::syntax_is_of_kind(group, &p::group_kind()));
 }
+
+// ----- Batch 2: identifiers, name literals, strings, formats, instances -----
+
+use lean_obj::closure::Closure;
+use lean_types::init::data::format::basic::{FlattenBehavior, Format, FormatApi, ToFormatApi};
+use lean_types::init::data::repr::ReprApi;
+use lean_types::init::prelude::{
+    BEq, BEqApi, HashableApi, PosRawApi, PreresolvedView, SubstringRawApi, SyntaxView,
+};
+use lean_types::{Boxed, List, Prod};
+use slean_init::core_data::init::data::format::basic as fmt;
+use slean_init::core_data::init::data::format::instances::{
+    inst_to_format_array, string_to_format,
+};
+use slean_init::core_data::init::data::hashable::inst_hashable_nat;
+use slean_init::core_data::init::data::list::basic::list_is_suffix_of_q;
+use slean_init::core_data::init::data::repr::{
+    inst_repr_prod_of_repr_tuple, inst_repr_tuple_of_repr, repr_add_app_paren,
+};
+use slean_init::core_data::init::data::string::basic::{string_first_diff_pos, string_from_utf8_q};
+
+fn render(f: Format) -> String {
+    fmt::pretty(f, &fmt::def_width(), Nat::small(0), Nat::small(0))
+        .as_str()
+        .to_string()
+}
+
+#[test]
+fn name_literals_split_and_decode_as_lean_does() {
+    for (lit, name_str, parts) in [
+        ("a.b", "a.b", vec!["a", "b"]),
+        ("«a.b».c", "«a.b».c", vec!["«a.b»", "c"]),
+        ("x.1.y", "x.1.y", vec!["x", "1", "y"]),
+        ("«»", "«»", vec!["«»"]),
+        ("a..b", "[anonymous]", vec![]),
+        ("a.", "[anonymous]", vec![]),
+        (".a", "[anonymous]", vec![]),
+        ("1x", "[anonymous]", vec![]),
+        ("α.β₁", "α.β₁", vec!["α", "β₁"]),
+        ("«a»b", "[anonymous]", vec![]),
+        ("a.«b", "[anonymous]", vec![]),
+        (
+            "foo.«bar baz».12",
+            "foo.«bar baz».12",
+            vec!["foo", "«bar baz»", "12"],
+        ),
+        ("_x.y?", "_x.y?", vec!["_x", "y?"]),
+        ("a!.b'", "a!.b'", vec!["a!", "b'"]),
+    ] {
+        assert_eq!(show(&d::string_to_name(s(lit))), name_str, "{lit:?}");
+        let split = d::syntax_split_name_lit(p::string_to_raw_substring(s(lit)));
+        let got: Vec<String> = split
+            .iter()
+            .map(|ss| {
+                let (b, e) = (
+                    ss.start_pos().byte_idx().to_small().unwrap(),
+                    ss.stop_pos().byte_idx().to_small().unwrap(),
+                );
+                ss.str().as_str()[b..e].to_string()
+            })
+            .collect();
+        assert_eq!(got, parts, "{lit:?}");
+    }
+    for (lit, want) in [
+        ("`a.b", Some("a.b")),
+        ("`«x y».z", Some("«x y».z")),
+        ("a.b", None),
+        ("`", None),
+        ("`1", Some("1")),
+        ("`a.", None),
+    ] {
+        let got = d::syntax_decode_name_lit(s(lit));
+        assert_eq!(got.get().map(show).as_deref(), want, "{lit:?}");
+    }
+}
+
+#[test]
+fn identifiers_tokens_and_quoted_names_match_lean() {
+    assert!(d::syntax_is_token(s("fun"), p::mk_atom(s(" fun "))));
+    assert!(!d::syntax_is_token(s("fu"), p::mk_atom(s("fun"))));
+    let id = d::mk_ident(name(&["a", "b c"]));
+    assert!(
+        d::syntax_is_id_or_atom_q(id.raw().clone())
+            .get()
+            .map(|v| v.as_str())
+            == Some("a.«b c»")
+    );
+    assert!(!d::syntax_is_token(
+        s("fun"),
+        d::mk_ident(name(&["fun"])).raw().clone()
+    ));
+    let c = d::mk_c_ident(name(&["Nat", "add"]));
+    match c.raw().view() {
+        SyntaxView::Ident {
+            val, preresolved, ..
+        } => {
+            assert_eq!(show(val), "Nat.add._@._internal._hyg.0");
+            let pre: Vec<String> = preresolved
+                .iter()
+                .map(|p| match p.view() {
+                    PreresolvedView::Decl { n, fields } => {
+                        format!("{} {}", show(n), fields.len())
+                    }
+                    _ => "namespace".into(),
+                })
+                .collect();
+            assert_eq!(pre, ["Nat.add 0"]);
+        }
+        _ => panic!("an identifier"),
+    }
+    // `quoteNameMk `a.b`: `Name.mkStr (Name.mkStr Name.anonymous "a") "b"`.
+    let q = d::quote_name_mk(name(&["a", "b"]));
+    let app = name(&["Lean", "Parser", "Term", "app"]);
+    assert!(p::syntax_is_of_kind(q.raw().clone(), &app));
+    let f = p::syntax_get_arg(q.raw(), &Nat::small(0));
+    assert_eq!(
+        show(&p::syntax_get_id(&f)),
+        "Lean.Name.mkStr._@._internal._hyg.0"
+    );
+    let args = p::syntax_get_arg(q.raw(), &Nat::small(1));
+    assert_eq!(p::syntax_get_num_args(&args).to_string(), "2");
+    let inner = p::syntax_get_arg(&args, &Nat::small(0));
+    assert!(p::syntax_is_of_kind(inner.clone(), &app));
+    let anon = p::syntax_get_arg(&p::syntax_get_arg(&inner, &Nat::small(1)), &Nat::small(0));
+    assert_eq!(
+        show(&p::syntax_get_id(&anon)),
+        "Lean.Name.anonymous._@._internal._hyg.0"
+    );
+    let b = p::syntax_get_arg(&args, &Nat::small(1));
+    assert_eq!(
+        d::syntax_is_str_lit_q(&b).get().map(|v| v.as_str()),
+        Some("b")
+    );
+    let q2 = d::quote_name_mk(num(name(&["x"]), 3));
+    let n3 = p::syntax_get_arg(&p::syntax_get_arg(q2.raw(), &Nat::small(1)), &Nat::small(1));
+    assert_eq!(opt_nat(d::syntax_is_nat_lit_q(&n3)), "some 3");
+}
+
+#[test]
+fn strings_lists_hashes_and_instances_match_lean() {
+    let pos = |a: &str, b: &str| string_first_diff_pos(&s(a), &s(b)).byte_idx().to_string();
+    assert_eq!(pos("abcd", "abxd"), "2");
+    assert_eq!(pos("ab", "abc"), "2");
+    assert_eq!(pos("é", "e"), "0");
+    let bytes = |b: &[u8]| lean_types::ByteArray::from_obj(LByteArray::from_slice(b).into_obj());
+    let ok = string_from_utf8_q(bytes(&[0x61, 0xc3, 0xa9]));
+    assert_eq!(ok.get().map(|v| v.as_str()), Some("aé"));
+    assert!(string_from_utf8_q(bytes(&[0xff])).get().is_none());
+
+    let nat_beq = BEq::<lean_obj::Obj>::mk(
+        Closure::from_fn(2, |a| {
+            let eq =
+                Nat::from_obj(a[0].clone()).to_string() == Nat::from_obj(a[1].clone()).to_string();
+            Boxed::new(eq).into_obj()
+        })
+        .into_obj(),
+    );
+    let list = |xs: &[usize]| {
+        List::from_vec(
+            xs.iter()
+                .map(|&x| Nat::small(x).into_obj())
+                .collect::<Vec<_>>(),
+        )
+    };
+    let suffix = |a: &[usize], b: &[usize]| -> Option<Vec<String>> {
+        list_is_suffix_of_q(nat_beq.clone(), list(a), list(b))
+            .get()
+            .map(|l| {
+                l.iter()
+                    .map(|x| Nat::from_obj(x.clone()).to_string())
+                    .collect()
+            })
+    };
+    assert_eq!(
+        suffix(&[1, 2, 3], &[0, 1, 2, 3]),
+        Some(vec!["0".to_string()])
+    );
+    assert_eq!(suffix(&[2, 3], &[3]), None);
+    assert_eq!(suffix(&[], &[1]), Some(vec!["1".to_string()]));
+
+    let h = inst_hashable_nat();
+    let hash =
+        |n: Nat| Boxed::<u64>::from_obj(Closure::cast_ref(h.hash()).apply1(n.into_obj())).get();
+    assert_eq!(hash(Nat::small(5)), 5);
+    let big = Nat::from_u64(u64::MAX).add(&Nat::small(8));
+    assert_eq!(hash(big), 7);
+
+    // `Repr Nat` and `Repr String` as Lean's instances behave.
+    let repr_nat = lean_types::init::data::repr::Repr::<lean_obj::Obj>::mk(
+        Closure::from_fn(2, |a| {
+            Format::text(s(&Nat::from_obj(a[0].clone()).to_string())).into_obj()
+        })
+        .into_obj(),
+    );
+    let repr_string = lean_types::init::data::repr::Repr::<lean_obj::Obj>::mk(
+        Closure::from_fn(2, |a| {
+            Format::text(string_quote(LString::from_obj(a[0].clone()))).into_obj()
+        })
+        .into_obj(),
+    );
+    let tuple = inst_repr_tuple_of_repr(repr_string);
+    let prod = inst_repr_prod_of_repr_tuple(repr_nat, tuple);
+    let pair =
+        Prod::<lean_obj::Obj, lean_obj::Obj>::new(Nat::small(1).into_obj(), s("a").into_obj());
+    let f = Format::from_obj(
+        Closure::cast_ref(prod.repr_prec()).apply2(pair.into_obj(), Nat::small(0).into_obj()),
+    );
+    assert_eq!(render(f), "(1, \"a\")");
+
+    let to_format_nat = lean_types::init::data::format::basic::ToFormat::<lean_obj::Obj>::mk(
+        Closure::from_fn(1, |a| {
+            Format::text(s(&Nat::from_obj(a[0].clone()).to_string())).into_obj()
+        })
+        .into_obj(),
+    );
+    let arr = inst_to_format_array(to_format_nat);
+    let fmt_arr = |xs: &[usize]| {
+        let a = LArray::from_vec(xs.iter().map(|&x| Nat::small(x).into_obj()).collect());
+        render(Format::from_obj(
+            Closure::cast_ref(arr.format()).apply1(a.into_obj()),
+        ))
+    };
+    assert_eq!(fmt_arr(&[1, 2, 3]), "#[1, 2, 3]");
+    assert_eq!(fmt_arr(&[]), "#[]");
+    assert_eq!(render(string_to_format(s("a\nb\n"))), "a\nb\n");
+    assert_eq!(
+        render(repr_add_app_paren(
+            Format::text(s("f x")),
+            &Nat::small(1024)
+        )),
+        "(f x)"
+    );
+    assert_eq!(
+        render(repr_add_app_paren(
+            Format::text(s("f x")),
+            &Nat::small(1023)
+        )),
+        "f x"
+    );
+}
+
+/// The generator of random formats both sides run: Lean's `gen` (64-bit LCG, the same choices).
+fn lcg(s: u64) -> u64 {
+    s.wrapping_mul(6364136223846793005)
+        .wrapping_add(1442695040888963407)
+}
+
+fn pick(s: u64, n: u64) -> u64 {
+    (s >> 33) % n
+}
+
+fn gen_format(depth: u32, s: u64) -> (Format, u64) {
+    let s = lcg(s);
+    let k = pick(s, 12);
+    if depth == 0 || k < 3 {
+        let s2 = lcg(s);
+        let f = match pick(s2, 8) {
+            0 => Format::text(lean_obj::LString::new("ab")),
+            1 => Format::text(lean_obj::LString::new("hello world")),
+            2 => Format::line(),
+            3 => Format::text(lean_obj::LString::new("x\ny")),
+            4 => Format::align(false),
+            5 => Format::align(true),
+            6 => Format::text(lean_obj::LString::new("é∀")),
+            _ => Format::nil(),
+        };
+        return (f, s2);
+    }
+    let (a, s) = gen_format(depth - 1, s);
+    match k {
+        3..=5 => {
+            let (b, s) = gen_format(depth - 1, s);
+            (Format::append(a, b), s)
+        }
+        6 => (Format::nest(lean_obj::Int::from_i64(2), a), s),
+        7 => (Format::group(a, FlattenBehavior::AllOrNone), s),
+        8 => (fmt::fill(a), s),
+        9 => (Format::nest(lean_obj::Int::from_i64(-3), a), s),
+        10 => (Format::tag(Nat::small(7), a), s),
+        _ => (fmt::bracket(s_("("), a, s_(")")), s),
+    }
+}
+
+fn s_(x: &str) -> lean_obj::LString {
+    lean_obj::LString::new(x)
+}
+
+fn pretty_str(f: &Format, w: usize, indent: usize, column: usize) -> String {
+    fmt::pretty(
+        f.clone(),
+        &Nat::small(w),
+        Nat::small(indent),
+        Nat::small(column),
+    )
+    .as_str()
+    .to_string()
+}
+
+/// spec 002 FR29: `Format.pretty` renders as Lean v4.36.0 does: the digest of 4,300 renderings
+/// of random formats (text with and without newlines, lines, forced and unforced aligns, nests
+/// of both signs, groups, fill groups, tags, brackets; widths 0 to 120; varied indentation and
+/// starting columns) equals the digest Lean computes over the same renderings (`mixHash` over
+/// `String.hash`), and a few renderings are spelled out.
+#[test]
+fn format_pretty_matches_lean() {
+    let mut h: u64 = 7;
+    let mut seen = Vec::new();
+    for seed in 0..400usize {
+        let (f, _) = gen_format(7, seed as u64);
+        for w in [0, 3, 8, 15, 30, 60, 120] {
+            let out = pretty_str(&f, w, seed % 3, seed % 5);
+            h = slean_hash::mix_hash(h, slean_hash::string_hash(out.as_bytes()));
+            if seed % 97 == 5 && (w == 8 || w == 30) {
+                seen.push(out);
+            }
+        }
+    }
+    assert_eq!(
+        seen,
+        [
+            "(( ))x\n  y",
+            "(( ))x\n  y",
+            "",
+            "",
+            "\n   \né∀ab\n   \n((x\n     y))",
+            " \né∀ab\n   \n((x\n     y))",
+            " (x\ny)  ab\n   ",
+            " (x\ny)  ab\n   ",
+            "\n",
+            "\n",
+        ]
+    );
+    assert_eq!(h, 3460711816663916288);
+    let mut h2: u64 = 11;
+    for seed in 0..300usize {
+        let (f, _) = gen_format(11, (seed * 7919 + 13) as u64);
+        for w in [0, 10, 25, 50, 100] {
+            let out = pretty_str(&f, w, seed % 4, seed % 7);
+            h2 = slean_hash::mix_hash(h2, slean_hash::string_hash(out.as_bytes()));
+        }
+    }
+    assert_eq!(h2, 1180673720208962504);
+}
