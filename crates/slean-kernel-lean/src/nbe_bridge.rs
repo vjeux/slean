@@ -1,14 +1,12 @@
 //! The fast kernel on `addDecl` (spec 014 FR15): slean-kernel, the slean-term kernel that
 //! decides definitional equality by evaluation, checks a declaration the elaborator adds.
 //!
-//! - With `SLEAN_KERNEL=nbe`, and by default in a batch elaboration (`lean` on one file) for a
-//!   check the reference kernel does not finish within its handoff budget ([`Mode::Auto`]): the
-//!   fast kernel's acceptance stands. An accepted
+//! - By default in a batch elaboration (`lean` on one file), and with `SLEAN_KERNEL=nbe`: the fast
+//!   kernel's acceptance stands. An accepted
 //!   declaration is added without checking (an inductive block is still added, and so checked, by
 //!   the reference, which generates its constants); a rejected one goes to the reference, whose
 //!   verdict stands (its exception and message, or its acceptance, the disagreement logged); one
 //!   the fast kernel declines or does not handle (the quotient package) goes to the reference.
-//!   Within the budget, the reference's check stands as without one.
 //! - `SLEAN_KERNEL=ref`, and by default in a long-lived process ([`default_mode`]): the reference
 //!   kernel alone.
 //! - `SLEAN_FAST_KERNEL_CHECK=1`: the reference's result stands, and the fast kernel checks the
@@ -55,9 +53,6 @@ pub enum Mode {
     Shadow,
     /// The fast kernel decides.
     Nbe,
-    /// The reference decides a check it finishes within its handoff budget ([`handoff_budget`]),
-    /// and hands a longer one to the fast kernel, which decides it as with [`Mode::Nbe`].
-    Auto,
 }
 
 /// The mode the environment asks for, once read ([`mode_from`]); `None`: the default.
@@ -82,69 +77,27 @@ pub fn mode() -> Mode {
 }
 
 /// spec 014 FR15: `SLEAN_KERNEL=ref`, the reference alone; `SLEAN_KERNEL=nbe`, the fast kernel
-/// whatever the other says; `SLEAN_KERNEL=auto`, the reference handing its long checks to the fast
-/// kernel; `SLEAN_FAST_KERNEL_CHECK=1`, the reference deciding with the fast kernel beside it;
-/// otherwise nothing asked.
+/// whatever the other says; `SLEAN_FAST_KERNEL_CHECK=1`, the reference deciding with the fast
+/// kernel beside it; otherwise nothing asked.
 fn mode_from(kernel: Option<&str>, shadow: Option<&str>) -> Option<Mode> {
     match kernel {
         Some("ref") => Some(Mode::Off),
         Some("nbe") => Some(Mode::Nbe),
-        Some("auto") => Some(Mode::Auto),
         _ if shadow == Some("1") => Some(Mode::Shadow),
         _ => None,
     }
 }
 
-/// spec 014 FR15: unasked, a batch elaboration (`lean` on one file, spec 010 FR17; read at each
-/// call, as `lean_main` decides it after the initializers) checks with the reference kernel,
-/// which hands a check to the fast kernel past its handoff budget ([`Mode::Auto`]); a long-lived
-/// process (the language server's file workers, `--run`, the REPL, the daemon, Lake) keeps the
-/// reference alone. The fast kernel decodes the constants a declaration names, transitively,
-/// before checking it, and keeps them per thread to the end of the process: deciding every
-/// declaration, it cost more than the reference's check on most of Mathlib's (Dec 14: PadicVal's
-/// 153 declarations 51 ms on the reference, 303 ms on the fast kernel, 164 ms of it decoding; a
-/// 178-line file importing much of Mathlib, 44 s on the reference and over 17 minutes decoding on
-/// a speculation worker), and in a process that elaborates edit after edit it doubled the peak
-/// memory (perf-sat, Dec 13: lean-bench tactic-tree 384 -> 913 MiB, repl-multi-client 1,465 ->
-/// 2,916 MiB).
+/// spec 014 FR15: unasked, the fast kernel decides in a batch elaboration (`lean` on one file,
+/// spec 010 FR17; read at each call, as `lean_main` decides it after the initializers) and the
+/// reference in a long-lived process (the language server's file workers, `--run`, the REPL, the
+/// daemon, Lake). The fast kernel's decoding cache ([`Known`]) keeps, per thread, every constant
+/// it decoded and every declaration it checked to the end of the process: in a process that
+/// elaborates edit after edit or command after command, the fast kernel doubled the peak memory
+/// (perf-sat, Dec 13: lean-bench tactic-tree 384 -> 913 MiB, repl-multi-client 1,465 ->
+/// 2,916 MiB, a file worker's growth over an edit session +133 -> +270 MiB).
 fn default_mode(batch: bool) -> Mode {
-    if batch { Mode::Auto } else { Mode::Off }
-}
-
-/// The reference kernel's ticks after which [`Mode::Auto`] hands a check to the fast kernel.
-const HANDOFF_TICKS: usize = 100_000;
-
-/// spec 014 FR15: the handoff budget of [`Mode::Auto`], in the reference kernel's deterministic
-/// ticks (`SLEAN_KERNEL_HANDOFF`, default [`HANDOFF_TICKS`]).
-pub(crate) fn handoff_budget() -> usize {
-    static B: OnceLock<usize> = OnceLock::new();
-    *B.get_or_init(|| {
-        std::env::var("SLEAN_KERNEL_HANDOFF")
-            .ok()
-            .and_then(|v| v.trim().parse().ok())
-            .unwrap_or(HANDOFF_TICKS)
-    })
-}
-
-/// The expression nodes a check decodes after which the fast kernel declines it.
-const DECODE_NODES: usize = 4_000_000;
-
-/// spec 014 FR15: how many expression nodes one check may decode before the fast kernel declines
-/// it, leaving it to the reference (`SLEAN_KERNEL_DECODE_BUDGET`, default [`DECODE_NODES`]; 0:
-/// unbounded): a declaration whose constants reach much of Mathlib through definitions' values
-/// costs more to decode than the reference's whole check.
-fn decode_budget() -> usize {
-    static B: OnceLock<usize> = OnceLock::new();
-    *B.get_or_init(|| {
-        match std::env::var("SLEAN_KERNEL_DECODE_BUDGET")
-            .ok()
-            .and_then(|v| v.trim().parse::<usize>().ok())
-        {
-            Some(0) => usize::MAX,
-            Some(n) => n,
-            None => DECODE_NODES,
-        }
-    })
+    if batch { Mode::Nbe } else { Mode::Off }
 }
 
 /// The fast kernel's verdict on a declaration.
@@ -261,21 +214,18 @@ fn check_caught(env: &Environment, d: &Obj, after: Option<&Environment>) -> Verd
 
 /// `env.add(d, check)` with the fast kernel as the mode says: `speculated` is the addition a valid
 /// speculative check stands in for (spec 013 FR9; with the fast kernel deciding, the speculation is
-/// slean-kernel's), `reference` the reference kernel's checked addition (run again after a
-/// handoff, [`Mode::Auto`]).
+/// slean-kernel's), `reference` the reference kernel's checked addition.
 pub(crate) fn add_checked(
     env: &Environment,
     d: &Obj,
     speculated: impl FnOnce() -> Option<Environment>,
-    reference: impl Fn() -> R<Environment>,
+    reference: impl FnOnce() -> R<Environment>,
 ) -> R<Environment> {
     match mode() {
-        Mode::Off => speculated().map_or_else(&reference, Ok),
+        Mode::Off => speculated().map_or_else(reference, Ok),
         Mode::Shadow => {
             let t = Instant::now();
-            let ticks0 = crate::interrupt::ticks();
-            let r = speculated().map_or_else(&reference, Ok);
-            let ref_ticks = crate::interrupt::ticks().saturating_sub(ticks0);
+            let r = speculated().map_or_else(reference, Ok);
             let t_ref = t.elapsed();
             let t = Instant::now();
             let v = check_caught(env, d, r.as_ref().ok());
@@ -297,7 +247,7 @@ pub(crate) fn add_checked(
                 ));
             } else if log_all() {
                 log_line(&format!(
-                    "slean-kernel: {} reference={ref_label} fast={} ref_ms={:.3} fast_ms={:.3} decode_ms={:.3} setup_ms={:.3} check_ms={:.3} thaw_ms={:.3} dec_ms={:.3} freeze_ms={:.3} ref_ticks={ref_ticks} nodes={}",
+                    "slean-kernel: {} reference={ref_label} fast={} ref_ms={:.3} fast_ms={:.3} decode_ms={:.3} setup_ms={:.3} check_ms={:.3} thaw_ms={:.3} dec_ms={:.3} freeze_ms={:.3}",
                     decl_label(d),
                     v.label(),
                     t_ref.as_secs_f64() * 1e3,
@@ -308,78 +258,61 @@ pub(crate) fn add_checked(
                     DECODE_PHASES.with(|p| p.get()[0]),
                     DECODE_PHASES.with(|p| p.get()[1]),
                     DECODE_PHASES.with(|p| p.get()[2]),
-                    DECODED_NODES.with(|n| n.get()),
                 ));
             }
             r
         }
-        Mode::Nbe | Mode::Auto => {
+        Mode::Nbe => {
             // The reference counts unfoldings for `diagnostics` and reports a cancellation
             // itself.
             if env.get_diag().is_enabled() || crate::interrupt::cancel_requested() {
                 return reference();
             }
-            // A valid speculative check (slean-kernel's with the fast kernel deciding, the same
-            // handoff's with it deciding long checks).
+            // slean-kernel's own speculative check, valid for this environment.
             if let Some(e) = speculated() {
                 return Ok(e);
             }
-            // `Mode::Auto`: the reference's own check, unless it runs past the handoff budget; then
-            // the fast kernel decides, the tick count left where the check found it.
-            if mode() == Mode::Auto {
-                let t0 = crate::interrupt::ticks();
-                match crate::interrupt::with_handoff(handoff_budget(), &reference) {
-                    Err(e) if matches!(*e, KernelError::Handoff) => crate::interrupt::set_ticks(t0),
-                    r => return r,
+            // A rejection is the reference's to decide: its exception and message when it rejects
+            // the declaration too, its acceptance (the disagreement logged) when it does not.
+            let rejected = |m: String, reference: &dyn Fn() -> R<Environment>| match reference() {
+                Err(e) => Err(e),
+                Ok(e) => {
+                    log_line(&format!(
+                        "slean-kernel disagreement: {} reference=accept fast={}",
+                        decl_label(d),
+                        Verdict::Reject(m).label()
+                    ));
+                    Ok(e)
                 }
-                if log_all() {
-                    log_line(&format!("slean-kernel handoff: {}", decl_label(d)));
+            };
+            DEPTH_LIMIT.with(|c| c.set(crate::interrupt::rec_depth_budget()));
+            let r = if matches!(decl_kind(d), DeclKind::Inductive | DeclKind::Quot) {
+                match nbe_inductive_caught(env, d) {
+                    IndOutcome::Added(e) => Ok(Ok(e)),
+                    IndOutcome::Rejected(m) => Err(Some(m)),
+                    IndOutcome::Unknown => Err(None),
                 }
+            } else {
+                match check_caught(env, d, None) {
+                    Verdict::Accept => Ok(env.add(d, false)),
+                    Verdict::Reject(m) => Err(Some(m)),
+                    _ => Err(None),
+                }
+            };
+            DEPTH_LIMIT.with(|c| c.set(None));
+            let reference = std::cell::RefCell::new(Some(reference));
+            let run = || match reference.borrow_mut().take() {
+                Some(f) => f(),
+                None => Err(crate::exception::exception(
+                    "the reference kernel ran twice",
+                )),
+            };
+            match r {
+                Ok(r) => r,
+                Err(Some(m)) => rejected(m, &run),
+                Err(None) => run(),
             }
-            decide_fast(env, d, &reference)
         }
-    }
-}
-
-/// The fast kernel's decision on adding `d` to `env` (spec 014 FR15): its acceptance stands; a
-/// rejection is the reference's to decide (its exception and message when it rejects the
-/// declaration too, its acceptance, the disagreement logged, when it does not); anything else
-/// goes to the reference.
-fn decide_fast(
-    env: &Environment,
-    d: &Obj,
-    reference: &dyn Fn() -> R<Environment>,
-) -> R<Environment> {
-    let rejected = |m: String| match reference() {
-        Err(e) => Err(e),
-        Ok(e) => {
-            log_line(&format!(
-                "slean-kernel disagreement: {} reference=accept fast={}",
-                decl_label(d),
-                Verdict::Reject(m).label()
-            ));
-            Ok(e)
-        }
-    };
-    DEPTH_LIMIT.with(|c| c.set(crate::interrupt::rec_depth_budget()));
-    let r = if matches!(decl_kind(d), DeclKind::Inductive | DeclKind::Quot) {
-        match nbe_inductive_caught(env, d) {
-            IndOutcome::Added(e) => Ok(Ok(e)),
-            IndOutcome::Rejected(m) => Err(Some(m)),
-            IndOutcome::Unknown => Err(None),
-        }
-    } else {
-        match check_caught(env, d, None) {
-            Verdict::Accept => Ok(env.add(d, false)),
-            Verdict::Reject(m) => Err(Some(m)),
-            _ => Err(None),
-        }
-    };
-    DEPTH_LIMIT.with(|c| c.set(None));
-    match r {
-        Ok(r) => r,
-        Err(Some(m)) => rejected(m),
-        Err(None) => reference(),
     }
 }
 
@@ -434,9 +367,6 @@ struct Dec<'s, B: TermsMut> {
     pending: Vec<Obj>,
     /// Constants already queued or looked up.
     queued: FxHashSet<NameId>,
-    /// The expression nodes decoded for the constants a check needs (the declaration's own terms
-    /// left out), against [`decode_budget`].
-    nodes: usize,
 }
 
 impl<'s, B: TermsMut> Dec<'s, B> {
@@ -449,7 +379,6 @@ impl<'s, B: TermsMut> Dec<'s, B> {
             scratch: false,
             pending: Vec::new(),
             queued: FxHashSet::default(),
-            nodes: 0,
         }
     }
 
@@ -639,9 +568,6 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                 }
             };
             let id = self.b.intern_expr(v);
-            if !self.scratch {
-                self.nodes += 1;
-            }
             if !e.is_likely_unshared() {
                 self.m.exprs.insert(e.addr(), id);
                 if !self.scratch {
@@ -798,20 +724,9 @@ impl<'s, B: TermsMut> Dec<'s, B> {
 
     /// Looks up every queued constant in `env` and brings `known` up to date with it: a
     /// constant decoded before from the same object is kept (with what it named); one new or
-    /// changed is decoded (queueing what it names); one `env` no longer has is hidden. False
-    /// once the check's decoding passes [`decode_budget`] (`known` then holds constants whose
-    /// own constants are missing: the caller drops it).
-    fn close_over(
-        &mut self,
-        env: &Environment,
-        known: &mut Known,
-        skip: &FxHashSet<NameId>,
-    ) -> bool {
-        let budget = decode_budget();
+    /// changed is decoded (queueing what it names); one `env` no longer has is hidden.
+    fn close_over(&mut self, env: &Environment, known: &mut Known, skip: &FxHashSet<NameId>) {
         while let Some(n) = self.pending.pop() {
-            if self.nodes > budget {
-                return false;
-            }
             let id = self.name(&n);
             if skip.contains(&id) {
                 continue;
@@ -836,7 +751,6 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                 }
             }
         }
-        self.nodes <= budget
     }
 }
 
@@ -905,9 +819,6 @@ impl Drop for Known {
 }
 
 thread_local! {
-    /// The expression nodes the last check decoded for its constants (for
-    /// `SLEAN_FAST_KERNEL_LOG_ALL`).
-    static DECODED_NODES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     /// The last check's time decoding, setting up its worker and checking, in milliseconds (for
     /// `SLEAN_FAST_KERNEL_LOG_ALL`).
     static PHASES: std::cell::Cell<[f64; 3]> = const { std::cell::Cell::new([0.0; 3]) };
@@ -1243,20 +1154,12 @@ fn decode_with<B: TermsMut>(
             })
             .collect()
     };
-    let within = dec.close_over(env, known, &skip);
-    DECODED_NODES.with(|n| n.set(dec.nodes));
-    if !within {
-        return Err(Verdict::Unsupported(PAST_DECODE_BUDGET));
-    }
+    dec.close_over(env, known, &skip);
     if !known.builtins && builtins.iter().all(|n| known.objs.contains_key(n)) {
         known.builtins = true;
     }
     Ok((own, ind))
 }
-
-/// Why the fast kernel declines a check whose constants are too many to decode
-/// ([`decode_budget`]).
-const PAST_DECODE_BUDGET: &str = "decoding past its budget";
 
 /// The constants the reference kernel generated for the inductive declaration `d`, found in
 /// `after` (the environment it made): the types, their constructors, their recursors and the
@@ -1712,12 +1615,6 @@ fn prepare(
     let t_thaw = t0.elapsed();
     let decoded = decode(env, d, kind, &store, known);
     let t_decode = t0.elapsed();
-    // Past the decoding budget, the constants decoded are not closed over: they go, with the store.
-    if matches!(decoded, Err(Verdict::Unsupported(m)) if m == PAST_DECODE_BUDGET) {
-        drop(store);
-        *known = Known::new(known.theorems);
-        return (decoded, None);
-    }
     // The reference's own constants for an inductive block, to hold slean-kernel's against.
     let expected = match (&decoded, after) {
         (Ok((_, ind)), Some(after)) if ind.is_some() || kind == DeclKind::Quot => {
@@ -1843,18 +1740,17 @@ pub(crate) fn speculate_check(env: &Environment, d: &Obj) -> bool {
 mod tests {
     use super::*;
 
-    /// spec 014 FR15: unasked, a batch elaboration checks with the reference kernel handing its
-    /// long checks to the fast kernel, and a long-lived process with the reference alone;
-    /// `SLEAN_KERNEL=ref`, `nbe` or `auto` decides either way, and without `SLEAN_KERNEL=nbe`,
-    /// `SLEAN_FAST_KERNEL_CHECK=1` runs the reference with the fast kernel beside it.
+    /// spec 014 FR15: unasked, the fast kernel decides in a batch elaboration and the reference in a
+    /// long-lived process; `SLEAN_KERNEL=ref` or `nbe` decides either way, and without
+    /// `SLEAN_KERNEL=nbe`, `SLEAN_FAST_KERNEL_CHECK=1` runs the reference with the fast kernel
+    /// beside it.
     #[test]
-    fn a_batch_elaboration_hands_long_checks_to_the_fast_kernel() {
+    fn the_fast_kernel_is_the_default_of_a_batch_elaboration() {
         assert_eq!(mode_from(None, None), None);
         assert_eq!(mode_from(Some(""), None), None);
         assert_eq!(mode_from(None, Some("0")), None);
-        assert_eq!(default_mode(true), Mode::Auto);
+        assert_eq!(default_mode(true), Mode::Nbe);
         assert_eq!(default_mode(false), Mode::Off);
-        assert_eq!(mode_from(Some("auto"), None), Some(Mode::Auto));
         assert_eq!(mode_from(Some("nbe"), None), Some(Mode::Nbe));
         assert_eq!(mode_from(Some("ref"), None), Some(Mode::Off));
         assert_eq!(mode_from(Some("ref"), Some("1")), Some(Mode::Off));

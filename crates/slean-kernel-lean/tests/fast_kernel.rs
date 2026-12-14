@@ -102,39 +102,12 @@ fn the_fast_kernel_checks_add_decl() {
     );
     let nbe = run(&lean, ADD_DECL, &[("SLEAN_KERNEL", "nbe".into())]);
     assert_eq!(kernel_errors(&nbe), reference, "{nbe}");
-    // The default hands no check of this file to the fast kernel (each is far within the
-    // reference's handoff budget), and its output, messages included, is the reference's.
+    // The default is the fast kernel, and its output, messages included, the reference's.
     assert_eq!(
         run(&lean, ADD_DECL, &[]),
         ref_out,
         "the default kernel's output"
     );
-    // spec 014 FR15 (`SLEAN_KERNEL=auto`): with no handoff budget, every check goes to the fast
-    // kernel past the reference's first tick, and the output is still the reference's.
-    let hlog = std::env::temp_dir().join(format!(
-        "slean-fast-kernel-handoff-{}.log",
-        std::process::id()
-    ));
-    let _ = std::fs::remove_file(&hlog);
-    let handoff = run(
-        &lean,
-        ADD_DECL,
-        &[
-            ("SLEAN_KERNEL", "auto".into()),
-            ("SLEAN_KERNEL_HANDOFF", "0".into()),
-            ("SLEAN_PAR_KERNEL", "0".into()),
-            ("SLEAN_FAST_KERNEL_LOG_ALL", "1".into()),
-            ("SLEAN_FAST_KERNEL_LOG", hlog.display().to_string()),
-        ],
-    );
-    let text = std::fs::read_to_string(&hlog).unwrap_or_default();
-    let _ = std::fs::remove_file(&hlog);
-    assert_eq!(handoff, ref_out, "the output after handoffs");
-    for name in ["fkDouble_two", "fkGoodThm", "fkBadThm"] {
-        let line = format!("slean-kernel handoff: {name}");
-        assert!(text.contains(&line), "no `{line}` in the log:\n{text}");
-    }
-    assert!(!text.contains("disagreement"), "{text}");
 }
 
 /// spec 014 FR15: the quotient package. With `SLEAN_FAST_KERNEL_CHECK=1`, the four constants the

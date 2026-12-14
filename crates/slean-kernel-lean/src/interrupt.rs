@@ -81,36 +81,7 @@ fn check_heartbeat() -> R<()> {
     if max > 0 && hb > max {
         return Err(Box::new(KernelError::DeterministicTimeout));
     }
-    let handoff = HANDOFF_AT.with(|h| h.get());
-    if handoff > 0 && hb > handoff {
-        return Err(Box::new(KernelError::Handoff));
-    }
     Ok(())
-}
-
-thread_local! {
-    /// spec 014 FR15: the tick past which the reference kernel hands its check off
-    /// ([`with_handoff`]); 0: never.
-    static HANDOFF_AT: Cell<usize> = const { Cell::new(0) };
-}
-
-/// Restores the handoff tick a [`with_handoff`] replaced, panics included.
-struct HandoffScope(usize);
-
-impl Drop for HandoffScope {
-    fn drop(&mut self) {
-        HANDOFF_AT.with(|h| h.set(self.0));
-    }
-}
-
-/// spec 014 FR15: runs `f`, a reference kernel check on this thread, stopping it with
-/// [`KernelError::Handoff`] once it has ticked `budget` more times (one tick per `check_system`
-/// call that checks interruption, the deterministic heartbeat count): the caller then hands the
-/// check to the fast kernel. Within the budget, `f` runs as it would without one.
-pub fn with_handoff<T>(budget: usize, f: impl FnOnce() -> R<T>) -> R<T> {
-    let at = ticks().saturating_add(budget).max(1);
-    let _scope = HandoffScope(HANDOFF_AT.with(|h| h.replace(at)));
-    f()
 }
 
 fn cancel_tk_is_set(tk: &Obj) -> bool {
@@ -354,35 +325,6 @@ mod tests {
         MAX_HEARTBEAT.with(|m| m.set(0));
         reset_heartbeat();
         for _ in 0..10 {
-            assert!(check_heartbeat().is_ok());
-        }
-        reset_heartbeat();
-    }
-
-    /// spec 014 FR15: a check run with a handoff budget stops on the first tick past it, counted
-    /// from where it starts, with [`KernelError::Handoff`]; within it, and after it returns, the
-    /// ticks run as without one.
-    #[test]
-    fn a_handoff_stops_a_check_past_its_budget() {
-        MAX_HEARTBEAT.with(|m| m.set(0));
-        reset_heartbeat();
-        assert!(check_heartbeat().is_ok());
-        let r = with_handoff(4, || {
-            for _ in 0..4 {
-                check_heartbeat()?;
-            }
-            Ok(ticks())
-        });
-        assert_eq!(r.ok(), Some(5));
-        let r = with_handoff(4, || {
-            for _ in 0..100 {
-                check_heartbeat()?;
-            }
-            Ok(())
-        });
-        assert!(matches!(r, Err(e) if matches!(*e, KernelError::Handoff)));
-        assert_eq!(ticks(), 10);
-        for _ in 0..100 {
             assert!(check_heartbeat().is_ok());
         }
         reset_heartbeat();
