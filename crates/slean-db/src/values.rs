@@ -2009,7 +2009,11 @@ fn data_len(b: &[u8], code: u8) -> Result<usize> {
                 b: b.get(2..).ok_or_else(|| corrupt("a scalar array"))?,
                 pos: 0,
             };
-            1 + c.var()? as usize
+            // Its bytes taken as `segment_into` takes them: a length the body does not hold is
+            // refused before anything is allocated for it (perf-sat's fuzzing).
+            let len = usize::try_from(c.var()?).map_err(|_| corrupt("a scalar array's length"))?;
+            c.take(len)?;
+            1 + len
         }
         TAG_STRING | TAG_MPZ => b.len() - 1,
         _ => 0,
@@ -2208,6 +2212,15 @@ impl<'a> Decoder<'a> {
                 "a store too large to decode (more than 4 Gi children or 4 GiB of data)",
             ));
         }
+        // Room first, refused when it cannot be had (sizes a malformed store declares).
+        let room = |r: std::result::Result<(), std::collections::TryReserveError>| {
+            r.map_err(|_| corrupt("a store too large to decode"))
+        };
+        room(d.tags.try_reserve_exact(no))?;
+        room(d.kid_at.try_reserve_exact(no + 1))?;
+        room(d.kids.try_reserve_exact(nk))?;
+        room(d.data_at.try_reserve_exact(no + 1))?;
+        room(d.data.try_reserve_exact(nd))?;
         d.tags.resize(o0 + no, 0);
         d.kid_at.resize(o0 + 1 + no, 0);
         d.kids.resize(k0 + nk, 0);
@@ -2350,8 +2363,13 @@ fn seg_sizes(
     for _ in s.id..end_id {
         let lc = lens.var()?;
         let b = bodies.take((lc >> 5) as usize)?;
-        kids += kids_of(b)? as usize;
-        data += data_len(b, (lc & 31) as u8)?;
+        kids = usize::try_from(kids_of(b)?)
+            .ok()
+            .and_then(|k| kids.checked_add(k))
+            .ok_or_else(|| corrupt("a segment's children past counting"))?;
+        data = data
+            .checked_add(data_len(b, (lc & 31) as u8)?)
+            .ok_or_else(|| corrupt("a segment's data past counting"))?;
     }
     if kids != end_refs - s.refs || lens.pos != end_lens || bodies.pos != end_bodies {
         return Err(corrupt("a segment that does not end where the next starts"));

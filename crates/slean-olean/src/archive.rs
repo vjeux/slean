@@ -196,7 +196,7 @@ impl Archive {
         let (rec_off, rec_len) = (u64_at(&header, 16), u64_at(&header, 24));
         let (names_off, names_len) = (u64_at(&header, 32), u64_at(&header, 40));
         if rec_len != (count * RECORD) as u64
-            || names_off != rec_off + rec_len
+            || rec_off.checked_add(rec_len) != Some(names_off)
             || names_off.checked_add(names_len)? > len
             || rec_off % PAGE != 0
         {

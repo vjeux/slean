@@ -339,10 +339,17 @@ fn streams(bytes: &[u8]) -> Result<[Vec<u8>; STREAMS]> {
             .filter(|&l| l <= 1 << 32)
             .ok_or_else(|| corrupt("a stream too long"))?;
         *s = if codec == ZSTD {
-            zstd::bulk::decompress(&rest[pos..end], len)
+            // Room for its length first, refused when it cannot be had (a malformed block).
+            let mut d = Vec::new();
+            // (At least a byte: libzstd wants room to write an empty frame's nothing into.)
+            d.try_reserve_exact(len.max(1))
+                .map_err(|_| corrupt("a stream too long"))?;
+            zstd::bulk::Decompressor::new()
+                .and_then(|mut z| z.decompress_to_buffer(&rest[pos..end], &mut d))
                 .ok()
-                .filter(|d| d.len() == len)
-                .ok_or_else(|| corrupt("a stream that does not decompress to its length"))?
+                .filter(|&n| n == len)
+                .ok_or_else(|| corrupt("a stream that does not decompress to its length"))?;
+            d
         } else if end - pos == len {
             rest[pos..end].to_vec()
         } else {

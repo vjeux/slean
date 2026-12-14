@@ -738,7 +738,7 @@ impl<'a> Obj<'a> {
         let n = usize::try_from(self.word(8)).map_err(|_| corrupt("scalar array size"))?;
         let len = n
             .checked_mul(elem)
-            .filter(|&l| 24 + l <= self.b.len())
+            .filter(|&l| l.checked_add(24).is_some_and(|e| e <= self.b.len()))
             .ok_or_else(|| corrupt(format!("scalar array at {:?} overflows", self.ptr)))?;
         Ok((elem, &self.b[24..24 + len]))
     }
@@ -746,7 +746,10 @@ impl<'a> Obj<'a> {
     pub fn str(&self) -> Result<&'a str> {
         self.expect(TAG_STRING, "a String")?;
         let size = usize::try_from(self.word(8)).map_err(|_| corrupt("string size"))?;
-        if size == 0 || 32 + size > self.b.len() || self.b[32 + size - 1] != 0 {
+        if size == 0
+            || size.checked_add(32).is_none_or(|e| e > self.b.len())
+            || self.b[32 + size - 1] != 0
+        {
             return Err(corrupt(format!("malformed String at {:?}", self.ptr)));
         }
         std::str::from_utf8(&self.b[32..32 + size - 1])

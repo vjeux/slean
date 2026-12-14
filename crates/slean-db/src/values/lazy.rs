@@ -298,12 +298,12 @@ impl Lazy {
         let (o, nk, nd) = seg_sizes(&self.enc, &self.segs, &self.blocks, total, k)?;
         let mut sd = SegData {
             start: self.segs[k].id,
-            tags: vec![0; o],
-            kid_at: vec![0; o + 1],
-            kids: vec![0; nk],
+            tags: zeroed(o)?,
+            kid_at: zeroed(o + 1)?,
+            kids: zeroed(nk)?,
             big: FxHashMap::default(),
-            data_at: vec![0; o + 1],
-            data: vec![0; nd],
+            data_at: zeroed(o + 1)?,
+            data: zeroed(nd)?,
         };
         let (codes, big) = segment_into(
             &self.enc,
@@ -354,6 +354,15 @@ impl Lazy {
             .ok_or_else(|| corrupt("no such module"))?;
         files_of(&Objs::new(self), mp, self.own_count[i])
     }
+}
+
+/// `n` zeroes, refused (not aborted) when they cannot be had: the sizes a malformed store declares.
+fn zeroed<T: Copy + Default>(n: usize) -> Result<Vec<T>> {
+    let mut v = Vec::new();
+    v.try_reserve_exact(n)
+        .map_err(|_| corrupt("a segment too large to decode"))?;
+    v.resize(n, T::default());
+    Ok(v)
 }
 
 /// The checks a decoder makes of a store's segment table against its columns: each segment

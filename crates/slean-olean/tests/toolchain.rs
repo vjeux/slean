@@ -316,3 +316,56 @@ fn closure_decls_refer_backwards() {
     assert!(pos("Quot") < pos("Quot.mk"));
     assert!(pos("Quot") < pos("Quot.lift") && pos("Quot") < pos("Quot.ind"));
 }
+
+/// spec 003 FR14 (perf-sat's fuzzing): a damaged `.olean` whose string declares a size near
+/// `usize::MAX` is refused when its names and constants are decoded, never a panic on the
+/// overflow.
+#[test]
+fn a_string_size_past_the_region_is_refused() {
+    let path =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/huge-string-size.olean");
+    let part = slean_olean::image::Part::from_vec(path.clone(), std::fs::read(&path).unwrap());
+    let refused = match part.and_then(|p| Image::from_parts(vec![p])) {
+        Err(_) => true,
+        Ok(img) => match ModuleData::read(&img, img.root()) {
+            Err(_) => true,
+            Ok(md) => {
+                let store = Store::new();
+                let mut b = store.builder();
+                let mut sink = TermsSink(&mut b);
+                let mut dec = Decoder::new(&img, &mut sink);
+                let all_names = md
+                    .const_names
+                    .iter()
+                    .chain(&md.extra_const_names)
+                    .chain(md.imports.iter().map(|i| &i.module))
+                    .chain(md.entries.iter().map(|e| &e.0));
+                let names: Vec<bool> = all_names.map(|&n| dec.name(n).is_err()).collect();
+                let consts: Vec<bool> = md
+                    .constants
+                    .iter()
+                    .map(|&c| dec.constant(c).is_err())
+                    .collect();
+                names.into_iter().chain(consts).any(|e| e)
+            }
+        },
+    };
+    assert!(refused);
+}
+
+/// spec 003 FR14 (perf-sat's fuzzing): a damaged region archive whose records start near
+/// `u64::MAX` does not open, never a panic on the overflow.
+#[test]
+fn an_archive_whose_records_overflow_does_not_open() {
+    let dir = std::env::temp_dir().join(format!("slean-olean-archive-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::copy(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/data/records-past-u64.slean-regions"),
+        dir.join(".slean-regions"),
+    )
+    .unwrap();
+    assert!(slean_olean::archive::Archive::open(&dir).is_none());
+    std::fs::remove_dir_all(&dir).unwrap();
+}
