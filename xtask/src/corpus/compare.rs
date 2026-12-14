@@ -319,6 +319,12 @@ pub fn lean_result(block: &str) -> Option<String> {
         return None;
     }
     let mut out = format!("{mark} {target}");
+    // A package's own target (`pkg/target`: a custom target, an external library, a C object)
+    // logs what its tools print (cmake, make, a C compiler), in whatever order a parallel tool
+    // prints it: not Lean's result. Its status stays compared, its output does not.
+    if target.contains('/') {
+        return (mark != '✔').then_some(out);
+    }
     for m in messages {
         out.push('\n');
         out.push_str(m);
@@ -567,6 +573,41 @@ mod tests {
         let native = "✔ [0/2] Ran job computation\n✔ [1/2] Ran p:extraDep\n✔ [2/2] Built A\nBuild completed successfully (2 jobs).\n";
         assert_eq!(normalize_log(lake, &[]).jobs, Some(2));
         assert_eq!(normalize_log(lake, &[]), normalize_log(native, &[]));
+    }
+
+    /// spec 041 FR18: a package's own target (`pkg/target`) is compared on its status only: what
+    /// its tools print (a parallel `make`'s lines, in any order) is not Lean's result, while its
+    /// failure on one side still differs.
+    #[test]
+    fn package_targets_compare_on_status_only() {
+        let r_log = normalize_log(
+            "ℹ [1/2] Built Pkg/libct2 (9s)\ninfo: stdout:\n[ 1%] a.c.o\n[ 2%] b.c.o\n✔ [2/2] Built A (1s)\nBuild completed successfully (2 jobs).\n",
+            &[],
+        );
+        let s_log = normalize_log(
+            "ℹ [1/2] Built Pkg/libct2 (8s)\ninfo: stdout:\n[ 1%] b.c.o\n[ 2%] a.c.o\n✔ [2/2] Built A (1s)\nBuild completed successfully (2 jobs).\n",
+            &[],
+        );
+        let none = BTreeMap::new();
+        let side = |exit, log| Side {
+            exit,
+            log,
+            outputs: &none,
+        };
+        let r = side(Exit::Code(0), &r_log);
+        let (v, p) = compare_lean_results(&r, &side(Exit::Code(0), &s_log), 5);
+        assert_eq!((v, p.len()), (Verdict::LeanMatch, 0), "{p:?}");
+        let fail = normalize_log(
+            "✖ [1/2] Building cvc5/ffi.o\nerror: 'cstdint' file not found\n✔ [2/2] Built A (1s)\nSome required targets logged failures:\n- cvc5/ffi.o\nerror: build failed\n",
+            &[],
+        );
+        let (v, p) = compare_lean_results(&r, &side(Exit::Code(1), &fail), 5);
+        assert_eq!(v, Verdict::LeanDiffers);
+        assert!(
+            p.iter()
+                .any(|l| l == "only slean's Lean reported: ✖ cvc5/ffi.o"),
+            "{p:?}"
+        );
     }
 
     /// spec 041 FR18: out of the box, the builds are compared on Lean's results only: equal
