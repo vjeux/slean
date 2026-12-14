@@ -13,8 +13,10 @@ pub const USAGE: &str = "  slean-native-check [--lean PATH]
       cache (filled on the first run, mapped on the next) and in memory (SLEAN_REGION_CACHE=0),
       and through --setup import artifacts in the shape Lake writes for .olean files (each path
       the module's .slean, as many parts read as listed); that SLEAN_OLEAN=1 reads a module's
-      .olean when it exists and a module held only natively from its store or own .slean; that
-      eight processes reading the same uncached modules at once each print the same; and that the `.slean`
+      .olean when it exists and a module held only natively from its store or own .slean; that a
+      module whose root resolves to a package directory holding only Lake files is read from
+      another directory's store holding it (a CDN install's layout); that eight processes
+      reading the same uncached modules at once each print the same; and that the `.slean`
       directories hold no `.olean` file afterwards. PATH defaults to
       target/slean-toolchain/bin/lean.
 ";
@@ -363,6 +365,16 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
                 ("SLEAN_REGION_CACHE", cache2_s.as_str()),
             ],
         ),
+    )?;
+    // A package directory holding only its Lake files (a directory named after its root, as a CDN
+    // install leaves it), its modules in another directory's store: `findOLean` resolves A into the
+    // package's directory, and A is read from the store that holds it.
+    let pkg = dir.join("pkg");
+    mkdir(&pkg.join("A"))?;
+    std::fs::write(pkg.join("A").join("trace"), b"").map_err(|e| format!("pkg/A/trace: {e}"))?;
+    same(
+        "a package's directory without its modules, a store elsewhere holding them",
+        lean_run(lean, dir, &["B.lean"], &[("LEAN_PATH", "pkg:store")]),
     )?;
     if !oleans(&store_dir).is_empty() {
         return Err(format!("store/: {:?}", oleans(&store_dir)));

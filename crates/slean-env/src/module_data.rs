@@ -615,8 +615,10 @@ pub fn read_module_data_parts_of_mod(
         return parts;
     }
     if !lean_calls::init::system::io::path_exists(&m_file) {
-        // spec 038 FR1: a module held in its own `.slean`.
-        if let Some(parts) = crate::native_slean::read_own(&m, &m_file, false) {
+        // spec 038 FR1: a module held in its own `.slean`, else in another directory's store.
+        if let Some(parts) = crate::native_slean::read_own(&m, &m_file, false)
+            .or_else(|| crate::native_slean::read_any_store(&m, &m_file, false))
+        {
             return parts;
         }
         return Err(user_error(&format!(
@@ -651,9 +653,11 @@ pub fn read_ir_parts_of_mod(m: Name) -> Result<LArray<Prod<ModuleData, Compacted
     }
     let ir_sig_file = slean_data::util::path::file_path_with_extension(&m_file, "ir.sig");
     if !lean_calls::init::system::io::path_exists(&ir_sig_file) {
-        // spec 038 FR1: a module held in its own `.slean` (its `.olean` missing too).
+        // spec 038 FR1: a module held in its own `.slean` (its `.olean` missing too), else in
+        // another directory's store.
         if !lean_calls::init::system::io::path_exists(&m_file)
             && let Some(parts) = crate::native_slean::read_own(&m, &m_file, true)
+                .or_else(|| crate::native_slean::read_any_store(&m, &m_file, true))
         {
             return parts;
         }
