@@ -888,6 +888,23 @@ fn run_package(
     };
     let Some(s0) = res.slean.first().cloned() else {
         res.verdict = Verdict::ReferenceOnly;
+        // FR15: a reference-only run (pre-staging a tier's reference results) keeps no build
+        // tree (its result is cached), nor with --prune the prepared tree.
+        for r in &res.reference {
+            if let Some(t) = &r.tree
+                && !a.keep_trees
+            {
+                let _ = prepare::remove(t);
+            }
+        }
+        if a.prune {
+            let _ = prepare::remove(&prepared.base);
+            let _ = prepare::remove(
+                &cache
+                    .join("base")
+                    .join(format!("{}.prepared.json", pkg.key())),
+            );
+        }
         return res;
     };
     let (verdict, problems, notes) = judge(&res.reference, &res.slean, a.out_of_the_box);
