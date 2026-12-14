@@ -719,7 +719,7 @@ pub fn emit_pp_module(
             _ => String::new(),
         };
         out.push_str(&format!(
-            "\n/// `{}`\n{attr}pub fn {}({}) -> Result<(), Exception> {{\n    {body}\n}}\n",
+            "\n/// `{}`\n{attr}pub fn {}({}) -> Result<(), Exception> {{ {body} }}\n",
             d.g.name,
             l.rust,
             sig.join(", ")
@@ -742,7 +742,7 @@ pub fn emit_pp_module(
                     }
                 }
                 out.push_str(&format!(
-                    "\n/// `{}` with compiled Lean's borrowed parameters (its port entry).\npub fn {}_entry({}) -> Result<(), Exception> {{\n    {}({})\n}}\n",
+                    "\n/// `{}` with compiled Lean's borrowed parameters (its port entry).\npub fn {}_entry({}) -> Result<(), Exception> {{ {}({}) }}\n",
                     d.g.name,
                     l.rust,
                     sig.join(", "),
@@ -755,27 +755,94 @@ pub fn emit_pp_module(
         }
     }
     // The hoisted closures, then every name and string literal of the functions and closures as
-    // a persistent static of its own.
+    // a persistent static of its own. spec 024 FR13: each kind written as one invocation of the
+    // module's own declarative macros (`PP_*_MACRO`), one line an item.
     let fns = out.split_off(prelude_len);
     let mut closures = String::new();
-    for (n, (clo, m, body)) in statics.into_inner().closures.iter().enumerate() {
+    for (n, (clo, _m, body)) in statics.into_inner().closures.iter().enumerate() {
         // A static formatter (parenthesizer) is the shared builder applied to the node's own
         // function: one `LeanLazyWith`, no closure (a function) per static.
-        let direct = if clo == "fclo" {
-            "slean_pp::direct::DirectFormatter"
-        } else {
-            "slean_pp::direct::DirectParenthesizer"
-        };
-        closures.push_str(&format!(
-            "\nfn pp_c{n}(m: &mut {m}<'_>) -> Result<(), Exception> {{\n    {body}\n}}\n\nstatic PP_C{n}: lean_obj::LeanLazyWith<{direct}, Obj> = lean_obj::LeanLazyWith::new({clo}_static, pp_c{n});\n"
-        ));
+        let k = if clo == "fclo" { "F" } else { "P" };
+        closures.push_str(&format!("    {k} PP_C{n} pp_c{n} |m| {{ {body} }};\n"));
     }
     let mut lits = Literals::default();
-    out.push_str(&lits.hoist(&fns));
-    out.push_str(&lits.hoist(&closures));
+    let fns = lits.hoist(&fns);
+    let closures = lits.hoist(&closures);
+    // Only the macros the module invokes (an unused one is a warning).
+    out.push_str(PP_FNS_MACRO);
+    if !closures.is_empty() {
+        out.push_str(PP_CLOSURES_MACRO);
+    }
+    if !lits.names.is_empty() {
+        out.push_str(PP_NAMES_MACRO);
+    }
+    if !lits.strs.is_empty() {
+        out.push_str(PP_STRS_MACRO);
+    }
+    out.push_str(&format!("\npp_fns! {{{}}}\n", wrap_long_lines(&fns, 120)));
+    if !closures.is_empty() {
+        out.push_str(&format!(
+            "\npp_closures! {{\n{}}}\n",
+            wrap_long_lines(&closures, 120)
+        ));
+    }
     out.push_str(&lits.statics());
     Ok((with_direct_module(out, out_crate), left_out, emitted))
 }
+
+/// spec 024 FR13: the declarative macros a generated module's items are written with, one line
+/// an item: `pp_fns!` takes the functions as they are.
+const PP_FNS_MACRO: &str = "
+/// The module's functions, laid out one line each by the generator.
+macro_rules! pp_fns {
+    ($($i:item)*) => {
+        $($i)*
+    };
+}
+";
+
+/// spec 024 FR13: `pp_closures!` makes each hoisted closure's function and persistent static.
+const PP_CLOSURES_MACRO: &str = "
+/// The hoisted closures: `F`ormatters and `P`arenthesizers, each a function of the handle and the
+/// persistent static `PP_C*` built from it (`fclo_static`/`pclo_static`).
+macro_rules! pp_closures {
+    ($($k:ident $s:ident $f:ident |$m:ident| $body:block;)*) => {
+        $(pp_closures!(@one $k $s $f $m $body);)*
+    };
+    (@one F $s:ident $f:ident $m:ident $body:block) => {
+        fn $f($m: &mut FormatterM<'_>) -> Result<(), Exception> $body
+        static $s: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
+            lean_obj::LeanLazyWith::new(fclo_static, $f);
+    };
+    (@one P $s:ident $f:ident $m:ident $body:block) => {
+        fn $f($m: &mut ParenthesizerM<'_>) -> Result<(), Exception> $body
+        static $s: lean_obj::LeanLazyWith<slean_pp::direct::DirectParenthesizer, Obj> =
+            lean_obj::LeanLazyWith::new(pclo_static, $f);
+    };
+}
+";
+
+/// spec 024 FR13: `pp_names!` makes each name literal's persistent static.
+const PP_NAMES_MACRO: &str = "
+/// The name literals, each a persistent static `PP_N*` built once by `name`.
+macro_rules! pp_names {
+    ($($s:ident = $v:expr;)*) => {
+        $(static $s: lean_obj::LeanLazyWith<&'static [&'static str], Name> =
+            lean_obj::LeanLazyWith::new(name, $v);)*
+    };
+}
+";
+
+/// spec 024 FR13: `pp_strs!` makes each string literal's persistent static.
+const PP_STRS_MACRO: &str = "
+/// The string literals, each a persistent static `PP_S*` built once.
+macro_rules! pp_strs {
+    ($($s:ident = $v:expr;)*) => {
+        $(static $s: lean_obj::LeanLazyWith<&'static str, LString> =
+            lean_obj::LeanLazyWith::new(LString::new, $v);)*
+    };
+}
+";
 
 /// `text` with slean-pp's direct formatters (`slean_pp::direct`) as `out_crate` reaches them:
 /// `crate::direct` in slean-pp, `slean_pp::direct` in a crate depending on it, else a local
@@ -917,29 +984,92 @@ impl Literals {
     }
 
     /// The statics' definitions: each the shared builder (`name`, `LString::new`) applied to its
-    /// literal's data through `LeanLazyWith`, not a closure (a function) per static.
+    /// literal's data through `LeanLazyWith`, not a closure (a function) per static; one
+    /// `pp_names!`/`pp_strs!` line each (spec 024 FR13).
     fn statics(&self) -> String {
         let mut out = String::new();
-        for (i, lit) in self.names.iter().enumerate() {
-            let parts = lit
-                .strip_prefix("name(")
-                .and_then(|r| r.strip_suffix(')'))
-                .unwrap_or(lit);
-            out.push_str(&format!(
-                "\nstatic PP_N{i}: lean_obj::LeanLazyWith<&'static [&'static str], Name> = lean_obj::LeanLazyWith::new(name, {parts});\n"
-            ));
+        if !self.names.is_empty() {
+            out.push_str("\npp_names! {\n");
+            for (i, lit) in self.names.iter().enumerate() {
+                let parts = lit
+                    .strip_prefix("name(")
+                    .and_then(|r| r.strip_suffix(')'))
+                    .unwrap_or(lit);
+                out.push_str(&format!("    PP_N{i} = {parts};\n"));
+            }
+            out.push_str("}\n");
         }
-        for (i, lit) in self.strs.iter().enumerate() {
-            let s = lit
-                .strip_prefix("LString::new(")
-                .and_then(|r| r.strip_suffix(')'))
-                .unwrap_or(lit);
-            out.push_str(&format!(
-                "\nstatic PP_S{i}: lean_obj::LeanLazyWith<&'static str, LString> = lean_obj::LeanLazyWith::new(LString::new, {s});\n"
-            ));
+        if !self.strs.is_empty() {
+            out.push_str("\npp_strs! {\n");
+            for (i, lit) in self.strs.iter().enumerate() {
+                let s = lit
+                    .strip_prefix("LString::new(")
+                    .and_then(|r| r.strip_suffix(')'))
+                    .unwrap_or(lit);
+                out.push_str(&format!("    PP_S{i} = {s};\n"));
+            }
+            out.push_str("}\n");
         }
         out
     }
+}
+
+/// spec 024 FR13: `text` with every line longer than `width` broken after a `; ` or `, ` outside
+/// string and character literals, its continuation lines indented by eight spaces (the macro
+/// invocations' items: whitespace between tokens is free, and rustfmt leaves them as written).
+fn wrap_long_lines(text: &str, width: usize) -> String {
+    let mut out = String::with_capacity(text.len() + text.len() / 16);
+    for line in text.lines() {
+        // a comment (`/// doc`) stays whole: its continuation would be code
+        if line.len() <= width || line.trim_start().starts_with("//") {
+            out.push_str(line);
+            out.push('\n');
+            continue;
+        }
+        let indent = "        ";
+        let mut start = 0;
+        let mut last_break = None;
+        let (mut in_str, mut escaped) = (false, false);
+        let bytes = line.as_bytes();
+        let mut i = 0;
+        while i < bytes.len() {
+            let c = bytes[i];
+            if in_str {
+                match c {
+                    _ if escaped => escaped = false,
+                    b'\\' => escaped = true,
+                    b'"' => in_str = false,
+                    _ => {}
+                }
+            } else if c == b'"' {
+                in_str = true;
+            } else if c == b'\'' && i + 2 < bytes.len() && bytes[i + 2] == b'\'' {
+                // a character literal (`'x'`): skip it
+                i += 2;
+            } else if (c == b';' || c == b',') && bytes.get(i + 1) == Some(&b' ') {
+                last_break = Some(i + 1);
+            }
+            let taken = if start == 0 { 0 } else { indent.len() };
+            if i - start + taken > width
+                && let Some(b) = last_break.take()
+                && b > start
+            {
+                if start > 0 {
+                    out.push_str(indent);
+                }
+                out.push_str(line[start..b].trim_end());
+                out.push('\n');
+                start = b + 1;
+            }
+            i += 1;
+        }
+        if start > 0 {
+            out.push_str(indent);
+        }
+        out.push_str(&line[start..]);
+        out.push('\n');
+    }
+    out
 }
 
 /// The first `pat` in `text` that starts a call (not the tail of a longer identifier).
@@ -1102,5 +1232,33 @@ mod tests {
             vec![Term::Unsupported("a lambda".into()), Term::Ref("x".into())],
         );
         assert!(!pp_supported(&bad));
+    }
+}
+
+#[cfg(test)]
+mod wrap_tests {
+    use super::wrap_long_lines;
+
+    /// spec 024 FR13: a long item line breaks after `; ` or `, ` outside literals; comments and
+    /// short lines stay whole.
+    #[test]
+    fn long_lines_break_outside_literals() {
+        let long = format!(
+            "    F PP_C0 pp_c0 |m| {{ a(m, \"x; y, z\")?; {}b(m) }};",
+            "c(m, 1)?; ".repeat(20)
+        );
+        let doc = format!("/// {}", "w, ".repeat(60));
+        let text = format!("{long}\n{doc}\nshort;\n");
+        let out = wrap_long_lines(&text, 60);
+        assert!(
+            out.lines().all(|l| l.len() <= 70 || l.starts_with("///")),
+            "{out}"
+        );
+        assert!(out.contains("\"x; y, z\""), "a literal stays whole: {out}");
+        assert!(out.contains(&doc), "a comment stays whole");
+        assert!(out.ends_with("short;\n"));
+        let joined: String = out.split_whitespace().collect();
+        let orig: String = text.split_whitespace().collect();
+        assert_eq!(joined, orig, "only whitespace changes");
     }
 }
