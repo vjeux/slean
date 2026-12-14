@@ -247,11 +247,18 @@ impl Archive {
         }
     }
 
-    /// Runs `f` with the archive file, reopened if it was closed; `None` if it cannot be.
+    /// Runs `f` with the archive file, reopened if it was closed; `None` if it cannot be, or when
+    /// the file now at its path is not the archive this one opened (spec 017 FR22: its regions are
+    /// vouched for under that archive's identity; a collection may have removed it since and a
+    /// fill written another in its place, or anyone with access to the cache replaced it).
     fn with_file<T>(&self, f: impl FnOnce(&std::fs::File) -> Option<T>) -> Option<T> {
         let mut file = self.file.lock().unwrap_or_else(|e| e.into_inner());
         if file.is_none() {
-            *file = Some(std::fs::File::open(&self.path).ok()?);
+            let reopened = std::fs::File::open(&self.path).ok()?;
+            if FileId::of_metadata(&reopened.metadata().ok()?) != self.id {
+                return None;
+            }
+            *file = Some(reopened);
         }
         f(file.as_ref()?)
     }
@@ -1048,6 +1055,35 @@ mod content_addressed_tests {
     /// regions: each read back from it by name, by a reader that opens region files by path too (no
     /// file beside it), each identified by the archive's identity and its own offset (so that its
     /// validation is recorded per region and lapses when the archive is replaced).
+    /// spec 017 FR22: an archive reopened once it closed its file (each of its regions mapped) is
+    /// the archive it opened, or nothing: another written in its place since is not read under the
+    /// first one's identity (the record vouches for that one's bytes).
+    #[test]
+    fn a_reopened_archive_is_the_one_it_opened() {
+        let dir = std::env::temp_dir().join(format!("slean-archive-reopen-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let a = region(5 << 40, 1, 3000);
+        write_content_addressed(&dir, &[("m.olean", &a)]).unwrap();
+        let ar = Archive::open(&dir).unwrap();
+        let e = ar.find(b"m.olean").unwrap();
+        // Its one region mapped: the file closed, reopened to read it again.
+        assert!(ar.map_anywhere(&e).is_some());
+        assert!(ar.file.lock().unwrap().is_none());
+        assert_eq!(ar.read_at(&e, 0, 88).unwrap(), a[..88]);
+        *ar.file.lock().unwrap() = None;
+        // Another archive written in its place: neither read nor mapped under the first one.
+        let b = region(5 << 40, 2, 3000);
+        write_content_addressed(&dir, &[("m.olean", &b)]).unwrap();
+        assert!(ar.read_at(&e, 0, 88).is_none());
+        assert!(ar.map_anywhere(&e).is_none());
+        // Opened afresh, the new one is read.
+        let ar2 = Archive::open(&dir).unwrap();
+        let e2 = ar2.find(b"m.olean").unwrap();
+        assert_eq!(ar2.read_at(&e2, 0, 88).unwrap(), b[..88]);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
     #[test]
     fn a_content_addressed_archive_holds_a_modules_regions() {
         let dir = std::env::temp_dir().join(format!("slean-archive-ca-{}", std::process::id()));
