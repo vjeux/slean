@@ -1137,7 +1137,13 @@ fn object_view(ty: &str) -> Option<bool> {
         .trim_start_matches("lean_obj::containers::")
         .trim_start_matches("lean_obj::")
         .trim_start_matches("lean_types::");
-    (t.starts_with("Lean<") || t == "Obj" || t.starts_with("LArray<")).then_some(borrowed)
+    // The handle types of lean-obj, every one `repr(transparent)` over an object (its `Value`s).
+    let view = t.starts_with("Lean<")
+        || t.starts_with("LArray<")
+        || t.starts_with("LTask<")
+        || t.starts_with("LScalarArray<")
+        || matches!(t, "Obj" | "LString" | "Nat" | "Int" | "Closure");
+    view.then_some(borrowed)
 }
 
 /// The retype a mismatch label (`expected \`A\`, found \`B\``) between two views of a Lean
@@ -2254,16 +2260,28 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 continue;
             };
             // "arguments to this function are incorrect" labels each wrong argument on a span of
-            // its own, the primary one (the callee) unlabeled: those are the candidates then.
-            let candidates: Vec<&Span> = if p.label.is_empty() {
+            // its own (or names it in a child note, `expected `A`, found `B``), the primary one
+            // (the callee) unlabeled: those are the candidates then, each with its mismatch.
+            let candidates: Vec<Span> = if p.label.is_empty() {
                 spans
                     .iter()
-                    .filter(|s| !s.primary && !s.label.is_empty() && s.file == p.file)
+                    .filter(|s| s.file == p.file && !std::ptr::eq(*s, p))
+                    .filter_map(|s| {
+                        let label = if !s.primary && !s.label.is_empty() {
+                            s.label.clone()
+                        } else if s.label.is_empty() && s.message.starts_with("expected `") {
+                            s.message.clone()
+                        } else {
+                            return None;
+                        };
+                        Some(Span { label, ..s.clone() })
+                    })
                     .collect()
             } else {
-                vec![p]
+                vec![p.clone()]
             };
             for p in candidates {
+                let p = &p;
                 let w = if let Some(w) = repr_wrapper(&p.label, &enums)
                     && inside(&kept, &p.file, p.byte_start, p.byte_end)
                 {
@@ -2614,6 +2632,9 @@ mod tests {
             "expected `Result<Obj, Lean<E>>`, found `Result<Obj, Lean<E>>`"
         ));
         assert_eq!(retype_of("expected `Lean<Expr>`, found `Obj`"), Some(false));
+        assert_eq!(retype_of("expected `Obj`, found `LString`"), Some(false));
+        assert_eq!(retype_of("expected `&Nat`, found `&Obj`"), Some(true));
+        assert_eq!(retype_of("expected `u8`, found `Obj`"), None);
     }
 
     /// spec 016 FR54: a port with the port check's notes (`(unchecked)`, `(value-only)`) or a
