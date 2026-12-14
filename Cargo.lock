@@ -1722,7 +1722,6 @@ dependencies = [
  "rustc-hash",
  "slean-core",
  "slean-data",
- "slean-db",
  "slean-env",
  "slean-leanobj",
  "slean-olean",

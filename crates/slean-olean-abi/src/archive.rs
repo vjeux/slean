@@ -40,19 +40,6 @@ pub fn hits() -> u64 {
     HITS.load(std::sync::atomic::Ordering::Relaxed)
 }
 
-static RECORDED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-
-/// Counts a region taken as a `SLEAN_DB` database recorded it (see [`recorded_hits`]).
-pub(crate) fn note_recorded() {
-    RECORDED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-}
-
-/// The regions taken as a database recorded them so far (no `stat`, no validation, the recorded
-/// root), a subset of [`hits`].
-pub fn recorded_hits() -> u64 {
-    RECORDED.load(std::sync::atomic::Ordering::Relaxed)
-}
-
 /// The archived region of the file `path`, if an archive in one of its directories holds it and
 /// the file still has the identity the archive recorded, or the archive is content-addressed (spec
 /// 038 DEC-2: a region cache entry, whose regions have no file of their own). Returns the archive
@@ -63,14 +50,6 @@ pub fn lookup(path: &str) -> Option<(Arc<Archive>, Entry)> {
         return Some((a, e));
     }
     let id = FileId::of_path(path.as_bytes())?;
-    (id == e.source).then_some((a, e))
-}
-
-/// The archived region of the file `path` if an archive in one of its directories holds it with
-/// the identity `id` (recorded by whoever vouches for the file, such as a `SLEAN_DB` database):
-/// [`lookup`] without its `stat`.
-pub fn lookup_recorded(path: &str, id: FileId) -> Option<(Arc<Archive>, Entry)> {
-    let (a, e) = archived(path)?;
     (id == e.source).then_some((a, e))
 }
 

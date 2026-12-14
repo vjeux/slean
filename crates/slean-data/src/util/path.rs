@@ -277,41 +277,14 @@ pub fn set_store_root_hook(f: fn(&str, &str) -> bool) {
     let _ = STORE_ROOT_HOOK.set(f);
 }
 
-/// What gives the directory [`add_search_path_from_env`] puts after every other entry (spec 018
-/// FR13: the module files hydrated from the value store of the database `SLEAN_DB` names), set by
-/// the driver (slean-env's `db_import::install_search_path_hook`) before Lean's initializers run.
-static EXTRA_DIR_HOOK: std::sync::OnceLock<fn() -> Option<String>> = std::sync::OnceLock::new();
-
-/// Sets what gives the extra search directory (the first call wins).
-pub fn set_extra_search_dir_hook(f: fn() -> Option<String>) {
-    let _ = EXTRA_DIR_HOOK.set(f);
-}
-
-/// The extra search directory, computed once per process.
-fn extra_search_dir() -> Option<&'static String> {
-    static DIR: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
-    DIR.get_or_init(|| EXTRA_DIR_HOOK.get().and_then(|f| f()))
-        .as_ref()
-}
-
-/// `addSearchPathFromEnv sp`: `LEAN_PATH`'s entries first, then `sp`. Then (spec 018 FR13) the
-/// directory of the module files hydrated from the value store of the database `SLEAN_DB` names,
-/// when it has one: modules found nowhere else are found there.
+/// `addSearchPathFromEnv sp`: `LEAN_PATH`'s entries first, then `sp`.
 pub fn add_search_path_from_env(sp: List<FilePath>) -> Result<List<FilePath>, IoError> {
-    let hydrated = extra_search_dir();
     let lean_path = get_env(&LString::new("LEAN_PATH"));
-    if lean_path.get().is_none() && hydrated.is_none() {
+    let Some(v) = lean_path.get() else {
         return Ok(sp);
-    }
-    let mut all = match lean_path.get() {
-        Some(v) => parse_search_path(v.as_str()),
-        None => Vec::new(),
     };
+    let mut all = parse_search_path(v.as_str());
     all.extend(sp.iter().cloned());
-    // Last: it serves only the modules found nowhere else (the toolchain's own come first).
-    if let Some(d) = hydrated {
-        all.push(fp(d));
-    }
     Ok(List::from_vec(all))
 }
 /// `getSrcSearchPath`: `LEAN_SRC_PATH`, then `<appDir>/../src/lean/lake` and `<appDir>/../src/lean`.

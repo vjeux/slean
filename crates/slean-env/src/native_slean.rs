@@ -15,7 +15,7 @@
 
 use crate::module_data::region;
 use lean_obj::{LArray, LByteArray};
-use lean_types::init::prelude::Name;
+use lean_types::init::prelude::{Name, NameView};
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::compacted_region::CompactedRegion;
@@ -192,7 +192,7 @@ pub fn read_store(m: &Name, m_file: &FilePath, ir: bool) -> Option<Result<Parts,
     if slean_db::native::olean_only() && Path::new(olean.as_str()).exists() {
         return None;
     }
-    let name = crate::db_import::dotted(m)?;
+    let name = dotted(m)?;
     // The search-path directory: the `.olean` path without the module's own `A/B/C.olean`.
     let rel = name.len() + ".olean".len();
     let dir = olean
@@ -215,7 +215,7 @@ pub fn read_store(m: &Name, m_file: &FilePath, ir: bool) -> Option<Result<Parts,
 /// one directory (the object's): `lake env lean`, leanchecker and run-time imports read them so.
 /// The regions are named as the module's files in the store's directory.
 pub fn read_any_store(m: &Name, m_file: &FilePath, ir: bool) -> Option<Result<Parts, IoError>> {
-    let name = crate::db_import::dotted(m)?;
+    let name = dotted(m)?;
     let olean = m_file.to_string();
     // The module's own `A/B/C.olean`, the dotted name's length plus the extension's.
     let rel = olean.as_str().get(
@@ -235,7 +235,7 @@ pub fn read_any_store(m: &Name, m_file: &FilePath, ir: bool) -> Option<Result<Pa
 pub fn read_own(m: &Name, m_file: &FilePath, ir: bool) -> Option<Result<Parts, IoError>> {
     let olean = PathBuf::from(m_file.to_string().as_str());
     let held = slean_db::native::find_own(&olean)?;
-    let name = crate::db_import::dotted(m).unwrap_or_default();
+    let name = dotted(m).unwrap_or_default();
     Some(read_held(&held, &name, &olean, ir, usize::MAX))
 }
 
@@ -254,7 +254,7 @@ pub fn setup_slean(first: Option<&FilePath>) -> Option<PathBuf> {
 /// module's `.slean`: a plain import of a `module` reads no private part), the regions named as its
 /// files in that directory would be.
 pub fn read_setup(slean: &Path, m: &Name, ir: bool, limit: usize) -> Result<Parts, IoError> {
-    let name = crate::db_import::dotted(m).unwrap_or_default();
+    let name = dotted(m).unwrap_or_default();
     let (held, olean) = if slean.file_name().is_some_and(|f| f == STORE_FILE) {
         let mut p = slean.parent().unwrap_or(Path::new("")).to_path_buf();
         p.extend(name.split('.'));
@@ -315,7 +315,7 @@ pub fn save_object(path: &Path, key: &Name, data: &ModuleData) -> Result<(), IoE
         .next()
         .ok_or_else(|| fail("no region saved".into()))?;
     let enc = slean_db::values::encode_parts(vec![slean_db::values::PartsModule {
-        name: vec![crate::db_import::dotted(key).unwrap_or_default()],
+        name: vec![dotted(key).unwrap_or_default()],
         path: path.with_extension("olean"),
         parts: vec![(".olean".to_string(), bytes)],
     }])
@@ -425,4 +425,32 @@ pub fn proof_entry(key: &[u8; 32]) -> Option<Vec<u8>> {
     }
     let at = *ix.keys.get(key)?;
     ix.caches[at as usize].find(key).map(<[u8]>::to_vec)
+}
+
+/// The components of the module name `m`, unescaped (`Foo.«3d»` is `["Foo", "3d"]`): what a store's
+/// module table and a module's own `.slean` record it by (spec 038 FR2; [`dotted`] joins them).
+pub(crate) fn components(m: &Name) -> Option<Vec<String>> {
+    let mut parts = Vec::new();
+    let mut n = m.clone();
+    loop {
+        let next = match n.view() {
+            NameView::Anonymous => break,
+            NameView::Str { pre, str } => {
+                parts.push(str.as_str().to_owned());
+                pre.clone()
+            }
+            NameView::Num { pre, i } => {
+                parts.push(i.to_u64()?.to_string());
+                pre.clone()
+            }
+        };
+        n = next;
+    }
+    parts.reverse();
+    Some(parts)
+}
+
+/// A module name's components, unescaped, joined with `.`.
+pub(crate) fn dotted(m: &Name) -> Option<String> {
+    components(m).map(|p| p.join("."))
 }

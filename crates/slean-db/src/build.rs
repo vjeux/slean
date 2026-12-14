@@ -235,8 +235,6 @@ pub fn build_with(search: &SearchPath, roots: &[ModName], opts: BuildOptions) ->
     let closure = open_closure(search, roots)?;
     stats.open_closure = t.elapsed();
     stats.modules = closure.len();
-    // The import tables (`SLEAN_DB` imports).
-    let import_tables = crate::imports::tables(&closure)?;
     let (lean_version, githash) = closure
         .first()
         .map(|m| {
@@ -398,8 +396,6 @@ pub fn build_with(search: &SearchPath, roots: &[ModName], opts: BuildOptions) ->
             consts_off,
             consts_len: consts.len() as u32 - consts_off,
             flags: u32::from(out.is_module),
-            parts_off: import_tables.module_parts[mi].0,
-            parts_len: import_tables.module_parts[mi].1,
         });
     }
     let mut roots_sec = Vec::new();
@@ -620,7 +616,6 @@ pub fn build_with(search: &SearchPath, roots: &[ModName], opts: BuildOptions) ->
         (sec::EXT_ARRAYS, format::records_bytes(&ext_arrays)),
         (sec::EXT_FPS, format::records_bytes(&ext_fps)),
     ];
-    sections.extend(import_tables.into_sections());
     if opts.values {
         sections.extend(crate::values::encode(&closure)?.into_sections());
     }

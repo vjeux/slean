@@ -30,7 +30,5 @@ slean-rt = { path = "../slean-rt", features = ["abi"] }
 lean-obj = { path = "../lean-obj" }
 lean-types = { path = "../lean-types" }
 slean-term = { path = "../slean-term" }
-# The `SLEAN_DB` import tests (spec 018 FR9) build a database.
-slean-db = { path = "../slean-db" }
 # The v4.37 constant-trie test reads modules through slean-env and walks them with lean-containers.
 lean-containers = { path = "../lean-containers" }

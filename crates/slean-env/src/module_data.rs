@@ -251,9 +251,9 @@ fn write_module_slean(
         .collect();
     let mut enc = slean_db::values::encode_parts(vec![slean_db::values::PartsModule {
         // spec 038 FR1: the name's components unescaped, as readers look modules up
-        // (`db_import::dotted`): `Foo.«3d»` is recorded as `Foo.3d` (formal-conjectures'
+        // (`native_slean::dotted`): `Foo.«3d»` is recorded as `Foo.3d` (formal-conjectures'
         // `FormalConjecturesForMathlib.Geometry.«3d»` was not found in its own `.slean`).
-        name: crate::db_import::components(&main_name)
+        name: crate::native_slean::components(&main_name)
             .unwrap_or_else(|| main.split('.').map(str::to_owned).collect()),
         path: olean.clone(),
         parts: parts.clone(),
@@ -639,11 +639,6 @@ pub fn read_module_data_parts_of_mod(
     if let Some(parts) = crate::native_slean::read_store(&m, &m_file, false) {
         return parts;
     }
-    crate::db_import::hydrate_if_missing(&m_file);
-    // spec 018 FR9: a `SLEAN_DB` database serving this `.olean` maps its parts.
-    if let Some(parts) = crate::db_import::read_parts(&m, &m_file, false) {
-        return parts;
-    }
     if !lean_calls::init::system::io::path_exists(&m_file) {
         // spec 038 FR1: a module held in its own `.slean`, else in another directory's store.
         if let Some(parts) = crate::native_slean::read_own(&m, &m_file, false)
@@ -675,10 +670,6 @@ pub fn read_ir_parts_of_mod(m: Name) -> Result<LArray<Prod<ModuleData, Compacted
     let m_file = slean_data::util::path::find_olean(m.clone())?;
     // spec 038 FR1: a module its directory's store holds.
     if let Some(parts) = crate::native_slean::read_store(&m, &m_file, true) {
-        return parts;
-    }
-    crate::db_import::hydrate_if_missing(&m_file);
-    if let Some(parts) = crate::db_import::read_parts(&m, &m_file, true) {
         return parts;
     }
     let ir_sig_file = slean_data::util::path::file_path_with_extension(&m_file, "ir.sig");
@@ -1042,8 +1033,6 @@ pub fn import_modules_core(
     load_ir_sig: bool,
     st: &Ref<Obj, ImportState>,
 ) -> Result<Obj, IoError> {
-    // spec 018 FR9: a new import checks every module's `.olean` against a `SLEAN_DB` database again.
-    crate::db_import::import_start();
     let core = Core {
         global_level,
         arts: &arts,
@@ -1236,8 +1225,6 @@ pub fn finalize_import(
 ) -> Result<LeanEnvironment, IoError> {
     slean_version::if_else_ge_4_37!({
         {
-            // spec 018 FR9: the module reads of the import (`SLEAN_DB_STATS`).
-            crate::db_import::import_done();
             lean_calls::lean::environment::finalize_import( // lean-calls: spec 036 FR4 (v4.37 held)
                 s.clone(),
                 imports,
@@ -1284,8 +1271,6 @@ fn finalize_import_v436(
     is_module: bool,
     load_ir_sig: bool,
 ) -> Result<LeanEnvironment, IoError> {
-    // spec 018 FR9: the module reads of the import (`SLEAN_DB_STATS`).
-    crate::db_import::import_done();
     use lean_containers::PersistentHashMapExt;
     use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
     use lean_types::lean::data::s_map::{SMap, SMapApi};

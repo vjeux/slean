@@ -62,7 +62,7 @@ The runtime also has a debug mode (`cargo xtask slean --memcheck`) that turns me
 | FR17 | `freezing_makes_the_immutable_shared_graph_sticky`; `freezing_is_safe_while_other_threads_count` (slean-rt-core's tests/freeze.rs); `oracle lean-tests` with speculative checks freezing their declarations | unit, integration |
 | FR18 | `idle_heaps_give_free_pages_back` (slean-rt-core's tests/heap_purge.rs: 128 MiB of small blocks freed but one per MiB, kept after one purge delay and given back after six, then all; the resident set after each collect; the positive control without purging stayed at its peak); `whole_free_ranges_go_back_after_one_purge_delay` (tests/heap_purge_ranges.rs: the wholly free second range of every segment given back after one delay; the positive control without whole ranges kept them) | unit |
 | FR19 | `collect_all_gives_the_c_librarys_free_memory_back` (slean-rt-core's tests/malloc_trim.rs: 375 MiB freed in 8 exited threads' arenas, resident before and given back after) | integration |
-| FR20 | `collected_jobs_fold_in_order` and `var_jp_maps_collect_every_binding` (slean-lake's and slean-compiler-ir's unit tests, linked with the stand-ins) built together with `without_a_database_nothing_is_recorded` (slean-olean-abi's integration tests, which define their own) in one build of all targets | integration |
+| FR20 | `collected_jobs_fold_in_order` and `var_jp_maps_collect_every_binding` (slean-lake's and slean-compiler-ir's unit tests, linked with the stand-ins) built together with `constant_maps_have_leans_layout` (slean-olean-abi's integration tests, which define their own) in one build of all targets | integration |
 
 ## Decision log
 

@@ -32,7 +32,7 @@ slean keeps Lean's logic, its small trusted kernel and its surface language, and
 
 Items marked *planned* or *in progress* are not in a release yet; [README.md](README.md) lists what ships.
 
-1. **Storage.** Libraries open as one mapped database, not tens of thousands of .olean files; importing was 42% of a 38,409-file build. Interning removes duplicate terms across modules. (Heap images, [spec 011](specs/011-import-images/spec.md), are on by default; the database import path, `SLEAN_DB` in [DATABASE.md](DATABASE.md), is opt-in.)
+1. **Storage.** Libraries open as one mapped database, not tens of thousands of .olean files; importing was 42% of a 38,409-file build. Interning removes duplicate terms across modules. (Heap images, [spec 011](specs/011-import-images/spec.md), are on by default; native `.slean` stores, [spec 038](specs/038-slean-native-format/spec.md), hold a library's modules in one file, filled into a region cache once.)
 2. **Engine** *(in progress: [INCREMENTAL.md](INCREMENTAL.md), [spec 030](specs/030-incremental-build/spec.md))*. A resident server keeps libraries loaded and caches warm across files, the command line, the editor and CI. Every step is a memoized query. No proof is ever searched for twice: the statement's hash plus the facts the search read map to a checked certificate, shared like a build cache.
 3. **Scheduling** *(planned)*. Dependents need only statements, so proofs become independent jobs across cores and machines. The critical path shrinks to a chain of statements plus the longest single proof.
 4. **Elaborator.** Data-oriented:

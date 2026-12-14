@@ -563,17 +563,14 @@ pub unsafe fn build_maps(
                 .map(|&d| lean_array_size(consts(d as Obj)))
                 .sum()
         });
-        // The hashes of a module's constants: recorded with a database's data, else stored in
-        // each name (reading it touches the name: page faults on mapped regions), in parallel.
+        // The hashes of a module's constants, stored in each name (reading it touches the name: page
+        // faults on mapped regions), in parallel.
         let hashes_of = |d: usize| -> Vec<u64> {
             let (ns, cs) = (names(d as Obj), consts(d as Obj));
             let n = lean_array_size(cs).min(lean_array_size(ns));
-            match slean_olean::recorded::root_hashes(d).filter(|h| h.len() == lean_array_size(ns)) {
-                Some(hs) => hs[..n].to_vec(),
-                None => (0..n)
-                    .map(|i| name_hash(lean_array_get_core(ns, i)))
-                    .collect(),
-            }
+            (0..n)
+                .map(|i| name_hash(lean_array_get_core(ns, i)))
+                .collect()
         };
         let threads = std::thread::available_parallelism()
             .map_or(1, |n| n.get())

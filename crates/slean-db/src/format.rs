@@ -97,14 +97,6 @@ pub mod sec {
     /// Fingerprint of every entry (`u128`) of the arrays of the indexed extensions (instances, simp
     /// sets), array by array (an other extension's array has its `hash` only).
     pub const EXT_FPS: u32 = 48;
-    /// The import tables ([`crate::imports`]): [`crate::imports::PartRec`] per module part, in
-    /// module order (`ModuleRec::parts_off`), their paths, and the `Name.hash` of each data part's
-    /// `constNames` (`u64`).
-    pub const PARTS: u32 = 60;
-    pub const PART_PATHS: u32 = 61;
-    pub const PART_HASHES: u32 = 62;
-    /// The modules' names, one per line (components joined with `.`), in module order.
-    pub const MODULE_NAMES: u32 = 63;
     /// The value store (spec 018 FR12, FR13): its object count (`u32`) and module table, and its
     /// `lens`, `bodies` and `refs` columns (`refs` in [`crate::refcode`]'s coding, stored raw).
     pub const VALUES_MODULES: u32 = 70;
@@ -171,10 +163,6 @@ pub fn section_name(id: u32) -> &'static str {
         sec::EXT_MODS => "EXT_MODS",
         sec::EXT_ARRAYS => "EXT_ARRAYS",
         sec::EXT_FPS => "EXT_FPS",
-        sec::PARTS => "PARTS",
-        sec::PART_PATHS => "PART_PATHS",
-        sec::PART_HASHES => "PART_HASHES",
-        sec::MODULE_NAMES => "MODULE_NAMES",
         sec::VALUES_MODULES => "VALUES_MODULES",
         sec::VALUES_LENS => "VALUES_LENS",
         sec::VALUES_BODIES => "VALUES_BODIES",
@@ -198,9 +186,6 @@ pub struct ModuleRec {
     pub consts_len: u32,
     /// Bit 0: `ModuleData.isModule`.
     pub flags: u32,
-    /// The module's part files in `PARTS`: first, count.
-    pub parts_off: u32,
-    pub parts_len: u32,
 }
 
 /// Constant kinds (`ConstantInfo` constructor order).
@@ -263,7 +248,7 @@ pub struct ConstRec {
 }
 
 const _: () = assert!(std::mem::size_of::<ConstRec>() == 32);
-const _: () = assert!(std::mem::size_of::<ModuleRec>() == 32);
+const _: () = assert!(std::mem::size_of::<ModuleRec>() == 24);
 
 pub fn put_u32(out: &mut Vec<u8>, v: u32) {
     out.extend_from_slice(&v.to_le_bytes());

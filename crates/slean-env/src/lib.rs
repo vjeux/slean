@@ -17,7 +17,6 @@ pub mod compat_entries;
 pub mod core_m;
 pub mod core_m_ops;
 pub mod core_m_startup;
-pub mod db_import;
 pub mod declaration_range;
 pub mod deprecated_module;
 pub mod env_extension;

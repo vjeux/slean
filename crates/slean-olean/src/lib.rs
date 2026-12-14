@@ -28,7 +28,6 @@ pub mod header;
 pub mod image;
 pub mod module;
 pub mod print;
-pub mod recorded;
 pub mod term;
 pub mod valid_cache;
 pub mod writer;

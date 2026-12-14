@@ -122,8 +122,6 @@ pub fn main(ported: &'static str) {
     // spec 035 FR8: a release whose Lean core is a store writes it into lib/lean on its first run,
     // before any tool reads it (perf-db; one `stat` once done).
     slean_cdn::core::ensure_own();
-    // spec 018 FR13: `SLEAN_DB`'s hydrated module files on the search path (olean/db's hook).
-    slean_env::db_import::install_search_path_hook();
     // spec 038 FR1: modules found in a search-path directory's `.store.slean`; FR3: `findAllWithExt`
     // lists them too. Before `run_as_tool`, so that `leanchecker`, `lake` and the other tools find
     // modules held natively as `lean` does.

@@ -137,12 +137,6 @@ pub unsafe fn read_file_with(
     deps: Vec<RegionView>,
     policy: Policy,
 ) -> Result<Loaded, String> {
-    // A region a `SLEAN_DB` database vouches for (spec 018 FR9): no `stat`, no byte read.
-    if let Some(rec) = slean_olean::recorded::get(path)
-        && let Some(l) = read_recorded(path, &rec, &deps)
-    {
-        return Ok(l);
-    }
     // An archived region maps from the directory's archive, without opening its file.
     if let Some((archive, e)) = crate::archive::lookup(path)
         && let Some(buffer) = archive.map_anywhere(&e)
@@ -282,61 +276,6 @@ pub unsafe fn read_bytes_with(
             path, buffer, size, is_mmap, version, base_addr, deps, policy, None,
         )
     }
-}
-
-/// A region file as a `SLEAN_DB` database recorded it (spec 018 FR9), mapped from its directory's
-/// archive when the archive holds the recorded version of the file (the identities match, with
-/// no `stat`): a version-2 region at its base address, its dependency regions at theirs, takes
-/// the recorded root, so that no byte of it is read. `None` (the usual reading) otherwise.
-fn read_recorded(
-    path: &str,
-    rec: &slean_olean::recorded::Recorded,
-    deps: &[RegionView],
-) -> Option<Loaded> {
-    if rec.version != 2 || !deps.iter().all(|d| d.begin == d.base_addr) {
-        return None;
-    }
-    let (archive, e) = crate::archive::lookup_recorded(path, rec.id)?;
-    if e.size as usize != rec.size || e.base_addr as usize != rec.base_addr {
-        return None;
-    }
-    // spec 017 FR22 (spec 003 FR14, gap 5): a database's hints are taken only as what the file
-    // itself says. The file version the archive holds must have been validated before (else the
-    // file is read, and so validated, the usual way), and the recorded root must be the root word
-    // of its data section: a database built anywhere cannot hand the reader a pointer.
-    if !crate::valid_cache::known(&rec.id, Policy::DATA) {
-        return None;
-    }
-    let root_word = archive.read_at(&e, HEADER_SIZE as u64, 8)?;
-    if u64::from_le_bytes(root_word.try_into().ok()?) != rec.root as u64 {
-        return None;
-    }
-    let buffer = archive.map(&e)?;
-    crate::archive::note_hit();
-    crate::archive::note_recorded();
-    // Validated in an earlier process: its later parts may point into it, its object starts
-    // walked if one of them needs them.
-    validated().lock().unwrap().insert(
-        buffer as usize,
-        Validated {
-            data_base: (rec.base_addr + HEADER_SIZE) as u64,
-            data_size: rec.size.saturating_sub(HEADER_SIZE) as u64,
-            data_at: buffer as usize + HEADER_SIZE,
-            policy: Policy::DATA,
-            starts: StartsOf::Cached,
-        },
-    );
-    identities()
-        .lock()
-        .unwrap()
-        .insert(path.as_bytes().into(), rec.id);
-    Some(Loaded {
-        root: rec.root as *mut lean_object,
-        buffer,
-        size: rec.size,
-        base_addr: rec.base_addr,
-        is_mmap: true,
-    })
 }
 
 /// The identities of the region files read so far (from the `fstat` of the open file, or the
@@ -479,7 +418,7 @@ pub const REFUSED: &str = "refused (spec 017 FR22)";
 
 /// A validated region still loaded, for the regions read later with it as a dependency: where
 /// its data section was written, its size, and its object starts (`None`: vouched for by its
-/// reader without a walk, a `SLEAN_DB` database's recorded region).
+/// reader without a walk).
 #[derive(Clone)]
 struct Validated {
     data_base: u64,

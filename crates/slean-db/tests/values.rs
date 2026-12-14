@@ -106,11 +106,10 @@ fn a_hydrated_directory_holds_the_module_files() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
-/// spec 018 FR13: a database built with its value store carries it, and its hydrated directory
-/// holds every module's files, byte for byte; a second call finds the kept copy (a complete
-/// directory is marked, and written under a temporary name first).
+/// spec 018 FR11: a database built with its value store carries it, and packed, the store's
+/// sections come back the same.
 #[test]
-fn a_database_hydrates_its_module_files() {
+fn a_compact_database_keeps_its_value_store() {
     use slean_db::{BuildOptions, Db, ProofsMode, build_with};
     let search = SearchPath::new(vec![lib_lean()]);
     let opts = BuildOptions {
@@ -119,11 +118,10 @@ fn a_database_hydrates_its_module_files() {
         values: true,
     };
     let built = build_with(&search, &[mod_name("Init.Prelude")], opts).unwrap();
-    let bytes = built.main.clone();
     let db = Db::from_vec(built.main).unwrap();
-    let enc = slean_db::values::of_db(&db).unwrap().unwrap();
-    // spec 018 FR11: packed, the value store's sections come back the same, the references
-    // stored raw (range-coded already) and the other columns under brotli (spec 018 FR10).
+    assert!(slean_db::values::of_db(&db).unwrap().is_some());
+    // Packed, the value store's sections come back the same, the references stored raw (coded
+    // block by block already) and the other columns under zstd (spec 018 FR10).
     {
         use slean_db::format::{codec, sec};
         let c = slean_db::compact::pack(&db).unwrap();
@@ -153,53 +151,9 @@ fn a_database_hydrates_its_module_files() {
             );
         }
     }
-    // Stored with its content id, which names its hydrated copy.
-    assert_eq!(
-        slean_db::values::stored_id(&db),
-        Some(enc.content_id_bytes())
-    );
-    assert!(slean_db::values::hydrated_dir(&db).is_none_or(|d| d.ends_with(enc.content_id())));
-    // A store whose columns no longer match its content id is refused.
-    let (_, range) = db
-        .sections()
-        .iter()
-        .find(|s| s.0 == slean_db::format::sec::VALUES_BODIES)
-        .unwrap()
-        .clone();
-    let mut tampered = bytes;
-    tampered[range.start + 100] ^= 0x40;
-    let bad = Db::from_vec(tampered).unwrap();
-    let scratch = std::env::temp_dir().join(format!("slean-hydrated-bad-{}", std::process::id()));
-    assert!(slean_db::values::hydrate_into(&bad, &scratch).is_err());
-    assert!(!scratch.exists());
-    let cache = std::env::temp_dir().join(format!("slean-hydrated-cache-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&cache);
-    let dir = cache.join("store");
-    assert!(slean_db::values::hydrate_into(&db, &dir).unwrap());
-    for f in ["Init/Prelude.olean", "Init/Prelude.ir"] {
-        assert_eq!(
-            std::fs::read(dir.join(f)).unwrap(),
-            std::fs::read(lib_lean().join(f)).unwrap(),
-            "{f}"
-        );
-    }
-    let mtime = std::fs::metadata(dir.join("Init/Prelude.olean"))
-        .unwrap()
-        .modified()
-        .unwrap();
-    assert!(slean_db::values::hydrate_into(&db, &dir).unwrap());
-    assert_eq!(
-        std::fs::metadata(dir.join("Init/Prelude.olean"))
-            .unwrap()
-            .modified()
-            .unwrap(),
-        mtime,
-        "the kept copy is reused"
-    );
-    std::fs::remove_dir_all(&cache).unwrap();
 }
 
-/// spec 018 FR13: a module's files are hydrated from a prefix of the store (the segments holding the
+/// spec 018 FR12: a module's files are hydrated from a prefix of the store (the segments holding the
 /// objects up to its bound, here of 4,096 objects, decoded in parallel): an early module of
 /// Init.Core's closure decodes fewer objects than the store holds, and a later one continues from
 /// there; each module's files are its files, and the whole store decodes the same in segments.
@@ -311,59 +265,6 @@ fn a_delta_store_holds_what_its_base_lacks() {
     let core = open_closure(&search, &[mod_name("Init.Core")]).unwrap();
     assert!(encode_delta(&base, core.len(), &core, None, 4096).is_err());
     assert!(encode_delta(&full, base_len, &both, None, 4096).is_err());
-}
-
-/// spec 018 FR14 (with FR13's lazy hydration): a process given a delta store on its own
-/// (`SLEAN_DB`) and its base (`SLEAN_DB_BASE`) writes a module's files when they are first asked
-/// for, from the base and the delta's prefix: Init.Core's files from a delta over Init.Prelude's
-/// store, byte for byte. Without its base nothing is written.
-#[test]
-fn a_delta_store_hydrates_lazily_over_its_base() {
-    use slean_db::values::{encode_delta, encode_segmented, to_file};
-    let search = SearchPath::new(vec![lib_lean()]);
-    let base_closure = open_closure(&search, &[mod_name("Init.Prelude")]).unwrap();
-    let base = encode_segmented(&base_closure, 4096).unwrap();
-    let mut both = open_closure(&search, &[mod_name("Init.Prelude")]).unwrap();
-    let base_len = both.len();
-    both.extend(open_closure(&search, &[mod_name("Init.Core")]).unwrap());
-    let delta = encode_delta(&base, base_len, &both, None, 4096).unwrap();
-    let scratch = std::env::temp_dir().join(format!("slean-lazy-delta-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&scratch);
-    std::fs::create_dir_all(&scratch).unwrap();
-    let (bf, df) = (scratch.join("base.slean"), scratch.join("delta.slean"));
-    std::fs::write(&bf, to_file(base).unwrap()).unwrap();
-    let id = delta.content_id();
-    std::fs::write(&df, to_file(delta).unwrap()).unwrap();
-    let cache = scratch.join("cache");
-    let dir = cache.join(&id);
-    let probe = |with_base: bool| {
-        let mut c = std::process::Command::new(env!("CARGO_BIN_EXE_slean-db"));
-        c.arg("lazy-probe")
-            .arg(dir.join("Init/Core.olean"))
-            .env("SLEAN_DB", &df)
-            .env("SLEAN_HYDRATED_CACHE", &cache)
-            .env_remove("SLEAN_DB_HYDRATE");
-        if with_base {
-            c.env("SLEAN_DB_BASE", &bf);
-        } else {
-            c.env_remove("SLEAN_DB_BASE");
-        }
-        let o = c.output().unwrap();
-        String::from_utf8_lossy(&o.stdout).into_owned() + &String::from_utf8_lossy(&o.stderr)
-    };
-    let out = probe(false);
-    assert!(out.contains("written false"), "{out}");
-    let out = probe(true);
-    assert!(out.contains("written true"), "{out}");
-    for ext in ["olean", "olean.server", "olean.private", "ir.sig", "ir"] {
-        let f = format!("Init/Core.{ext}");
-        assert_eq!(
-            std::fs::read(dir.join(&f)).unwrap(),
-            std::fs::read(lib_lean().join(&f)).unwrap(),
-            "{f}"
-        );
-    }
-    std::fs::remove_dir_all(&scratch).unwrap();
 }
 
 /// spec 018 FR12: the same closure gives the same store, byte for byte, whatever the threads did

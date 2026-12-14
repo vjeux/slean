@@ -87,8 +87,8 @@ fn object_walk_invariants() {
 }
 
 /// Every module under `Init/Data/Nat` decodes (all constants, into one shared store). The whole
-/// library and Mathlib are checked with `slean-olean bench` at milestones (debug builds are
-/// too slow for all of it in CI).
+/// library and Mathlib are read through stores by `xtask slean-native-corpus` at milestones
+/// (debug builds are too slow for all of it in CI).
 #[test]
 fn decode_init_data_nat() {
     let lib = lib_lean();
