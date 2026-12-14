@@ -1,4 +1,4 @@
-**ID**: `033-batch-verification` · **Created**: 2026-12-12 · **Status**: Draft · **Decider**: vjeux · **Owner**: perf-snapshot · **Builds on**: spec 001, spec 032
+**ID**: `033-batch-verification` · **Created**: 2026-12-12 · **Status**: Active · **Decider**: vjeux · **Owner**: perf-snapshot · **Builds on**: spec 001, spec 032
 
 # Batch verification
 

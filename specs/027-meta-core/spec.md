@@ -1,4 +1,4 @@
-**ID**: `027-meta-core` · **Created**: 2026-12-08 · **Status**: Draft · **Decider**: vjeux · **Owner**: elaborator core · **Builds on**: spec 001, spec 002, spec 021
+**ID**: `027-meta-core` · **Created**: 2026-12-08 · **Status**: Active · **Decider**: vjeux · **Owner**: elaborator core · **Builds on**: spec 001, spec 002, spec 021
 
 # The Meta core
 
@@ -30,13 +30,13 @@ slean runs Lean's Meta core in Rust (crates/slean-meta): type inference (`Lean.M
 |---|---|---|
 | FR1 | `oracle lean-tests`; `oracle lean-tests --rust-check Lean.Meta.InferType,Lean.Meta.WHNF,Lean.Meta.GetUnfoldableConst,Lean.Meta.Basic,Lean.Meta.ExprDefEq,Lean.Meta.LevelDefEq` (the whnf, defeq, unification, tc, universe, matcher and projection tests) | integration |
 | FR2 | `oracle lean-tests --rust-check Lean.Meta.InferType,Lean.Meta.WHNF,Lean.Meta.Basic,Lean.Meta.ExprDefEq` (state digests, which include the caches' effects on later results) | integration |
-| FR3 | `oracle lean-tests` (etaReducedMvarAssignments, isDefEqCheckAssignmentBug and the other `trace.Meta.isDefEq` tests) | integration |
+| FR3 | `oracle lean-tests` (etaReducedMvarAssignments, isDefEqCheckAssignmentBug and the other trace.Meta.isDefEq tests) | integration |
 | FR4 | `oracle slean-tests --rust-check Lean.Meta.Basic` (tests/lean/meta/unknown_constant_context.lean); `oracle lean-tests --rust-check Lean.Meta.Basic` (ppMVars) | integration |
-| FR5 | `oracle slean-tests` (tests/lean/meta/match_expr_annotations.lean: `mdata`, `optParam` and `outParam` discriminants, an annotated function prefix and an annotated argument, through ported `let_expr`/`match_expr` recognizers; tests/lean/tactic/omega_let_mvar_type.lean: omega's pushNot on a tactic let whose relation keeps its type as an assigned metavariable) | integration |
+| FR5 | `oracle slean-tests` (tests/lean/meta/match_expr_annotations.lean: mdata, optParam and outParam discriminants, an annotated function prefix and an annotated argument, through ported let_expr/match_expr recognizers; tests/lean/tactic/omega_let_mvar_type.lean: omega's pushNot on a tactic let whose relation keeps its type as an assigned metavariable) | integration |
 | FR6 | `oracle lean-tests`, run twice with SLEAN_EXACT_INDEX naming one directory (the second run maps the indexes the first one saved; the library search tests' outputs are the reference's) | integration |
 | FR7 | `plain_cli_runs_never_save`; `index_directories_keep_under_their_budget`; `saving_an_index_removes_its_sets_older_ones`; `oracle lean-tests` with SLEAN_EXACT_INDEX naming a directory (its first runs save while later ones map, every result the reference's) | unit, integration |
-| FR8 | `oracle slean-tests` (tests/lean/meta/lazy_discr_tree_many_pending.lean: 600 theorems whose conclusions share one head, the match `exact?` finds among them, each goal asked twice so the second `exact?` matches on the cached trees with the first one's suggestions); tests/elab/try_heartbeats.lean on the oracle's deferred heartbeat list (spec 001 FR5: only heartbeat counts and timing change its outcome); `-Dprofiler=true` on Mathlib `exact?` (its lazy discriminator import initialization, against stock Lean's) | integration |
-| FR9 | `oracle slean-tests` (tests/lean/meta/exact_slices.lean: the same `exact?` and `rw?` queries in child processes with slices off, then on with two import sets that share modules, the second mapping the first's slices; outputs the reference's) | integration |
+| FR8 | `oracle slean-tests` (tests/lean/meta/lazy_discr_tree_many_pending.lean: 600 theorems whose conclusions share one head, the match exact? finds among them, each goal asked twice so the second exact? matches on the cached trees with the first one's suggestions); tests/elab/try_heartbeats.lean on the oracle's deferred heartbeat list (spec 001 FR5: only heartbeat counts and timing change its outcome); -Dprofiler=true on Mathlib exact? (its lazy discriminator import initialization, against stock Lean's) | integration |
+| FR9 | `oracle slean-tests` (tests/lean/meta/exact_slices.lean: the same exact? and rw? queries in child processes with slices off, then on with two import sets that share modules, the second mapping the first's slices; outputs the reference's) | integration |
 
 ## Decision log
 

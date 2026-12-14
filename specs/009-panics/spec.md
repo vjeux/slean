@@ -1,4 +1,4 @@
-**ID**: `009-panics` · **Created**: 2026-12-08 · **Status**: Draft · **Decider**: vjeux · **Owner**: frontend · **Builds on**: spec 003
+**ID**: `009-panics` · **Created**: 2026-12-08 · **Status**: Active · **Decider**: vjeux · **Owner**: frontend · **Builds on**: spec 003
 
 # Panics and diagnostics
 

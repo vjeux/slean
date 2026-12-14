@@ -1,4 +1,4 @@
-**ID**: `034-repl-compat` · **Created**: 2026-12-12 · **Status**: Draft · **Decider**: vjeux · **Owner**: perf-snapshot · **Builds on**: spec 001, spec 032, spec 033
+**ID**: `034-repl-compat` · **Created**: 2026-12-12 · **Status**: Active · **Decider**: vjeux · **Owner**: perf-snapshot · **Builds on**: spec 001, spec 032, spec 033
 
 # REPL compatibility
 
@@ -53,16 +53,16 @@ Most AI provers drive Lean through the community REPL (leanprover-community/repl
 |---|---|---|
 | FR1 | `repl_get_lines_reads_queries_as_the_reference`; `xtask repl diff --candidate "<slean>/bin/lean repl"` | unit, integration |
 | FR2 | `xtask repl diff` (every reference test and generated session chains ids) | integration |
-| FR3 | `xtask repl diff --suites pickles` (each side reads both sides' `.olean` pickles; the candidate pickles to paths not ending in `.olean`, checks that they are `.slean` files, reads them back and answers as the reference does on its own `.olean` pickles) | integration |
-| FR4 | `xtask repl diff` (no reference input carries `slean`; the extension requests in `--suites extensions`) | integration |
+| FR3 | `xtask repl diff --suites pickles` (each side reads both sides' .olean pickles; the candidate pickles to paths not ending in .olean, checks that they are .slean files, reads them back and answers as the reference does on its own .olean pickles) | integration |
+| FR4 | `xtask repl diff` (no reference input carries slean; the extension requests in --suites extensions) | integration |
 | FR5 | `repl_diff_generated_inputs_cover_the_edge_cases`, `repl_diff_reports_differing_outputs`; `xtask repl diff` | unit, integration, corpus |
-| FR6 | `xtask repl bench` (reference REPL against `slean repl` on a Mathlib session: the import, 60 theorems on its environment, 30 tactics on one proof state, sequential and pipelined, alternating order, responses compared; a pool of 4 processes for memory); `xtask repl diff --suites generated` (`pipelined-mixed`, `header-repeat`, and every suite written at once); `--suites served` (the generated inputs through clients of one `slean repl --serve`) | integration |
+| FR6 | `xtask repl bench` (reference REPL against slean repl on a Mathlib session: the import, 60 theorems on its environment, 30 tactics on one proof state, sequential and pipelined, alternating order, responses compared; a pool of 4 processes for memory); `xtask repl diff --suites generated` (pipelined-mixed, header-repeat, and every suite written at once); --suites served (the generated inputs through clients of one slean repl --serve) | integration |
 | FR7 | `xtask repl diff --suites extensions` (each batch result against its tactic sent alone to the reference, and the ids after the batch) | integration |
 | FR8 | `xtask repl diff --suites extensions` (each batch result against its command sent alone to the reference, an item on an environment of the batch, and the ids after the batch) | integration |
 | FR9 | `xtask repl diff --suites extensions` (a tactic and a command of seconds given 300 ms, alone and in a batch, the ids after them, the session time) | integration |
-| FR10 | `xtask repl diff --suites extensions` (a theorem, an axiom, a `sorry`, a proof through a `sorry` lemma, and a declaration added without the kernel: each response against the reference's without the check, and the expected report) | integration |
-| FR11 | `xtask repl diff --suites extensions` (an isolated exit from `#eval`, stack overflow and allocation over its memory limit, and the ids after each); `--suites generated` (`process-exit`: an exit from `#eval` without isolation ends the session as the reference's) | integration |
-| FR12 | `a_repl_link_runs_the_repl`; `tools_are_links_to_the_multicall_binary`; `cargo xtask repl diff --candidate target/slean-toolchain/bin/repl`; `xtask kimina bench --server` (Kimina Lean Server, started with the community REPL and again with slean's `bin/repl`, on the same proofs: every verdict equal; `kimina_verdicts_follow_its_client` classifies them as its client does) | unit, integration, benchmark |
+| FR10 | `xtask repl diff --suites extensions` (a theorem, an axiom, a sorry, a proof through a sorry lemma, and a declaration added without the kernel: each response against the reference's without the check, and the expected report) | integration |
+| FR11 | `xtask repl diff --suites extensions` (an isolated exit from #eval, stack overflow and allocation over its memory limit, and the ids after each); --suites generated (process-exit: an exit from #eval without isolation ends the session as the reference's) | integration |
+| FR12 | `a_repl_link_runs_the_repl`; `tools_are_links_to_the_multicall_binary`; cargo xtask repl diff --candidate target/slean-toolchain/bin/repl; `xtask kimina bench --server` (Kimina Lean Server, started with the community REPL and again with slean's bin/repl, on the same proofs: every verdict equal; `kimina_verdicts_follow_its_client` classifies them as its client does) | unit, integration, benchmark |
 
 ## Decision log
 

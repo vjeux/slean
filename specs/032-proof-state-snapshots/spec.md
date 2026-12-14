@@ -1,4 +1,4 @@
-**ID**: `032-proof-state-snapshots` · **Created**: 2026-12-11 · **Status**: Draft · **Decider**: vjeux · **Owner**: perf-snapshot · **Builds on**: spec 001, spec 002, spec 003
+**ID**: `032-proof-state-snapshots` · **Created**: 2026-12-11 · **Status**: Active · **Decider**: vjeux · **Owner**: perf-snapshot · **Builds on**: spec 001, spec 002, spec 003
 
 # Proof-state snapshots for parallel tactic search
 

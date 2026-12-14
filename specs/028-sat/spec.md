@@ -1,4 +1,4 @@
-**ID**: `028-sat` · **Created**: 2026-12-11 · **Status**: Draft · **Decider**: vjeux · **Owner**: perf-sat · **Builds on**: spec 001, spec 002, spec 003
+**ID**: `028-sat` · **Created**: 2026-12-11 · **Status**: Active · **Decider**: vjeux · **Owner**: perf-sat · **Builds on**: spec 001, spec 002, spec 003
 
 # `bv_decide`'s SAT pipeline
 
@@ -33,13 +33,13 @@ The checker and the parsers live in `slean-sat`, plain Rust with no Lean objects
 |---|---|---|
 | FR1 | `lrat_random_cases_match_the_model`; `lrat_random_cases_match_lean`; `lrat_unit_propagation_reads_literals_in_order`; `lrat_id_zero_names_clause_one`; `lrat_rat_groups`; `lrat_numbers_beyond_the_buffer` | unit, integration |
 | FR2 | `lrat_text_format_cases`; `lrat_binary_format_cases`; `lrat_formats_round_trip`; `lrat_random_bytes_parse_or_reject`; `lrat_parser_matches_lean` | unit, integration |
-| FR3 | `oracle lean-tests` (the `bv_decide` tests, with `--rust-check Std.Tactic.BVDecide.LRAT.Internal.Checker,Std.Tactic.BVDecide.Reflect`) | integration |
-| FR4 | `lrat_trim_cases`; `lrat_trim_refuses`; `lrat_trim_matches_lean`; `oracle lean-tests` (the `bv_decide` tests, with `--rust-check Lean.Meta.Tactic.BVDecide.LRAT.Cert`) | unit, integration |
-| FR5 | `oracle lean-tests` (the whole corpus) with the `SLEAN_SAT_INPROCESS_LOG` identity log; `--variant SLEAN_SAT_INPROCESS=0` (the binary) | integration |
-| FR6 | `lrat_check_dimacs`; `oracle lean-tests` (the `bv_decide` tests) with `SLEAN_SAT_PORTFOLIO=4` | unit, integration |
-| FR7 | `dimacs_writer_cases`; `dimacs_writer_atom_bound`; `oracle lean-tests` (the `bv_decide` tests) with `SLEAN_SAT_INPROCESS_LOG`, which records whether the writer's bytes equal the compiled `dimacs` on every call | unit, integration |
-| FR8 | `cache_entries_round_trip_or_miss`; `oracle lean-tests` (the `bv_decide` tests) run twice on one `SLEAN_SAT_CACHE`, the second run answered from it | unit, integration |
-| FR9 | `gates_fold_constants_as_lean_does`; `cnf_of_a_gate_and_of_false`; `cnf_of_an_if_then_else`; `equal_expressions_are_blasted_once`; `wide_shift_distances_saturate`; `bitblast_random_cases_match_lean` (AIG sizes and DIMACS against Lean's compiled bitblaster on random expressions over every operation); `oracle lean-tests` (the `bv_decide` tests) with the `SLEAN_SAT_BITBLAST_LOG` identity log (every tactic call's flat CNF against the compiled `toCNF` of the compiled bitblaster) and `--rust-check Std.Tactic.BVDecide.Reflect` | unit, integration |
+| FR3 | `oracle lean-tests` (the bv_decide tests, with --rust-check Std.Tactic.BVDecide.LRAT.Internal.Checker,Std.Tactic.BVDecide.Reflect) | integration |
+| FR4 | `lrat_trim_cases`; `lrat_trim_refuses`; `lrat_trim_matches_lean`; `oracle lean-tests` (the bv_decide tests, with --rust-check Lean.Meta.Tactic.BVDecide.LRAT.Cert) | unit, integration |
+| FR5 | `oracle lean-tests` (the whole corpus) with the SLEAN_SAT_INPROCESS_LOG identity log; --variant SLEAN_SAT_INPROCESS=0 (the binary) | integration |
+| FR6 | `lrat_check_dimacs`; `oracle lean-tests` (the bv_decide tests) with SLEAN_SAT_PORTFOLIO=4 | unit, integration |
+| FR7 | `dimacs_writer_cases`; `dimacs_writer_atom_bound`; `oracle lean-tests` (the bv_decide tests) with SLEAN_SAT_INPROCESS_LOG, which records whether the writer's bytes equal the compiled dimacs on every call | unit, integration |
+| FR8 | `cache_entries_round_trip_or_miss`; `oracle lean-tests` (the bv_decide tests) run twice on one SLEAN_SAT_CACHE, the second run answered from it | unit, integration |
+| FR9 | `gates_fold_constants_as_lean_does`; `cnf_of_a_gate_and_of_false`; `cnf_of_an_if_then_else`; `equal_expressions_are_blasted_once`; `wide_shift_distances_saturate`; `bitblast_random_cases_match_lean` (AIG sizes and DIMACS against Lean's compiled bitblaster on random expressions over every operation); `oracle lean-tests` (the bv_decide tests) with the SLEAN_SAT_BITBLAST_LOG identity log (every tactic call's flat CNF against the compiled toCNF of the compiled bitblaster) and --rust-check Std.Tactic.BVDecide.Reflect | unit, integration |
 
 ## Decision log
 

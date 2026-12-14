@@ -1,4 +1,4 @@
-**ID**: `023-elaborator` · **Created**: 2026-12-08 · **Status**: Draft · **Decider**: vjeux · **Owner**: frontend · **Builds on**: spec 001, spec 002, spec 003
+**ID**: `023-elaborator` · **Created**: 2026-12-08 · **Status**: Active · **Decider**: vjeux · **Owner**: frontend · **Builds on**: spec 001, spec 002, spec 003
 
 # The elaborator and command driver in Rust
 
@@ -28,12 +28,12 @@ Lean's elaborator (`src/Lean/Elab`, minus tactics and deriving), its info trees 
 | Req | Verification | Level |
 |---|---|---|
 | FR1 | `oracle lean-tests --landing-gate`; `oracle lean-bench`; `ordinals`; `oxford_lists`; `plurals` | integration, unit |
-| FR2 | `oracle lean-tests --landing-gate` (tests using `#info_trees`); `review: snapshot order` | integration, review |
-| FR3 | `cargo xtask unsafe-report --check` (slean-elab is on its forbid list); `review: slean-elab file and function mapping` | CI, review |
+| FR2 | `oracle lean-tests --landing-gate` (tests using #info_trees); review: snapshot order | integration, review |
+| FR3 | cargo xtask unsafe-report --check (slean-elab is on its forbid list); `review: slean-elab file and function mapping` | CI, review |
 | FR4 | `review: lean-patches/0070 removed when Language.Lean is ported` | review |
 | FR5 | `oracle heartbeats` (report-only until the heartbeat phase) | integration |
-| FR6 | `oracle lean-tests --landing-gate` (`tests/elab_bench/simp_congr.lean`, run at `--tstack=16384`); `oracle slean-tests` (`tests/lean/elab/deep_term_recursion.lean`, a term nested 48,000 deep at the default stack) | integration |
-| FR7 | `oracle slean-tests` (`tests/lean/elab/resolve_name_scopes.lean`: auxiliary declarations under projections, shadowing, the same identifiers after the environment, namespace and open declarations change); `oracle lean-tests` (`tests/elab/aStructPerfIssue.lean`, `1850.lean`, `3079.lean`, `resolveGlobalName.lean`) | integration |
+| FR6 | `oracle lean-tests --landing-gate` (tests/elab_bench/simp_congr.lean, run at --tstack=16384); `oracle slean-tests` (tests/lean/elab/deep_term_recursion.lean, a term nested 48,000 deep at the default stack) | integration |
+| FR7 | `oracle slean-tests` (tests/lean/elab/resolve_name_scopes.lean: auxiliary declarations under projections, shadowing, the same identifiers after the environment, namespace and open declarations change); `oracle lean-tests` (tests/elab/aStructPerfIssue.lean, 1850.lean, 3079.lean, resolveGlobalName.lean) | integration |
 
 ## Decision log
 
