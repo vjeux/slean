@@ -14,6 +14,12 @@ pub const USAGE: &str = "  startup [--slean BIN] [--write | --write-import]
       target/slean-toolchain/bin/lean.
 ";
 
+/// spec 004 FR2: the environment of the empty-file runs: a warm-up run saves the import image in
+/// its own process (`SLEAN_IMAGE_SYNC=1`), so the image is there when the measured runs start;
+/// a background save (spec 011 FR15) could still be writing it on a loaded box, and the measured
+/// run would import without one (olean/db, Dec 13: a false +43%, `miss, marker, miss, busy`).
+pub const STARTUP_ENV: &[(&str, &str)] = &[("SLEAN_IMAGE_SYNC", "1")];
+
 /// The allowed growth over main's count, in percent.
 pub const ALLOWED_PERCENT: f64 = 5.0;
 
@@ -61,7 +67,8 @@ pub fn measure(slean: &Path) -> Result<u64, String> {
             .arg(&out)
             .arg(slean)
             .arg(&file)
-            .current_dir(&dir);
+            .current_dir(&dir)
+            .envs(STARTUP_ENV.iter().copied());
         let o = cmd
             .output()
             .map_err(|e| format!("perf stat (the startup check needs perf): {e}"))?;
@@ -306,6 +313,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 004 FR2: the empty-file runs save their import image in their own process, so a
+    /// measured run never imports without one because a background save is still running.
+    #[test]
+    fn startup_runs_save_images_in_process() {
+        assert!(STARTUP_ENV.contains(&("SLEAN_IMAGE_SYNC", "1")));
+    }
 
     /// spec 004 FR2: the landing gate fails when `lean` on an empty file retires more than 5%
     /// over main's recorded count; without a baseline it only reports.
