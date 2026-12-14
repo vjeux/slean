@@ -800,6 +800,13 @@ impl Tr<'_> {
                                 a(0, true),
                                 a(1, false)
                             )),
+                            // spec 036 FR4: <= v4.35 `_auto_1` constants (e.g.
+                            // `Lean.Elab.Term.wrapAsyncAsSnapshot._auto_1`) call `String.utf8ByteSize`;
+                            // translating it natively keeps startup free of `eval_constant_for_init`.
+                            ("String.utf8ByteSize", 1) => Some(format!(
+                                "lean_obj::Value::into_obj(lean_obj::Nat::from_u64(<lean_obj::LString as lean_obj::Value>::cast_ref({}).as_str().len() as u64))",
+                                a(0, true)
+                            )),
                             ("Array.size", 2) => Some(format!(
                                 "lean_obj::Value::into_obj(lean_obj::Nat::from_u64(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref({}).len() as u64))",
                                 a(1, true)
@@ -1961,6 +1968,55 @@ mod tests {
             out.skipped[0].1.contains("an extern callee"),
             "{:?}",
             out.skipped
+        );
+    }
+
+    /// spec 036 FR4: `String.utf8ByteSize` translates natively so <= v4.35 `_auto_1` constants
+    /// (such as `Lean.Elab.Term.wrapAsyncAsSnapshot._auto_1`) never fall back to the IR
+    /// interpreter during module initialization.
+    #[test]
+    fn string_utf8_byte_size_translates_natively() {
+        use slean_ir::types::ExternEntry;
+        let utf8_byte_size = Decl::Extern {
+            name: n("String.utf8ByteSize"),
+            params: vec![Param {
+                x: 1,
+                borrow: true,
+                ty: IrType::Object,
+            }],
+            ty: IrType::Object,
+            ext: vec![ExternEntry::Standard(
+                n("all"),
+                "lean_string_utf8_byte_size".into(),
+            )],
+        };
+        let c = Decl::Fdecl {
+            name: n("M.auto"),
+            params: vec![],
+            ty: IrType::Object,
+            body: FnBody {
+                instrs: vec![
+                    Instr::Vdecl(
+                        1,
+                        IrType::Object,
+                        Expr::Lit(LitVal::Str("hello".into()), LitObj(0)),
+                    ),
+                    Instr::Vdecl(
+                        2,
+                        IrType::Object,
+                        Expr::Fap(n("String.utf8ByteSize"), vec![Arg::Var(1)]),
+                    ),
+                ],
+                term: ret(2),
+            },
+            info: Default::default(),
+        };
+        let out = run(&[c], vec![utf8_byte_size], &["M.auto"]);
+        assert!(out.skipped.is_empty(), "skipped: {:?}", out.skipped);
+        assert!(
+            out.fns["c_l_m_auto"].contains(".as_str().len() as u64"),
+            "{:?}",
+            out.fns
         );
     }
 
