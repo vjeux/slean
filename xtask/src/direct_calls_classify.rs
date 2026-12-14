@@ -472,6 +472,163 @@ pub fn report(root: &Path, only: Option<&str>) -> String {
     s
 }
 
+/// The longest chain of dependencies ending at each crate, crates weighted by `weight`: when it
+/// could finish building with unlimited parallelism, in weight units.
+pub fn finish_times(
+    deps: &BTreeMap<String, BTreeSet<String>>,
+    weight: &BTreeMap<String, u64>,
+) -> BTreeMap<String, u64> {
+    fn fin(
+        k: &str,
+        deps: &BTreeMap<String, BTreeSet<String>>,
+        weight: &BTreeMap<String, u64>,
+        memo: &mut BTreeMap<String, u64>,
+    ) -> u64 {
+        if let Some(&t) = memo.get(k) {
+            return t;
+        }
+        // A cycle (not in a cargo workspace) ends the chain.
+        memo.insert(k.to_string(), 0);
+        let before = deps
+            .get(k)
+            .into_iter()
+            .flatten()
+            .map(|d| fin(d, deps, weight, memo))
+            .max()
+            .unwrap_or(0);
+        let t = before + weight.get(k).copied().unwrap_or(0);
+        memo.insert(k.to_string(), t);
+        t
+    }
+    let mut memo = BTreeMap::new();
+    for k in deps.keys() {
+        fin(k, deps, weight, &mut memo);
+    }
+    memo
+}
+
+/// spec 016 FR58: what each dependency the `fn-edge` and `st-edge` references need would cost the
+/// build: the longest dependency chain (crates weighted by their Rust source bytes) with it added,
+/// against without, for the whole workspace and for the crate itself, with the references it
+/// would let `--write` make direct, and those wanted the other way (only one of the two can be).
+pub fn edges_report(root: &Path) -> String {
+    let deps = dependency_graph(root);
+    let weight: BTreeMap<String, u64> = deps
+        .keys()
+        .map(|k| {
+            let mut files = vec![];
+            crate::util::walk(&root.join("crates").join(k).join("src"), &mut files);
+            let bytes = files
+                .iter()
+                .filter(|f| f.extension().is_some_and(|e| e == "rs"))
+                .filter_map(|f| f.metadata().ok())
+                .map(|m| m.len())
+                .sum();
+            (k.clone(), bytes)
+        })
+        .collect();
+    let base = finish_times(&deps, &weight);
+    let longest = |f: &BTreeMap<String, u64>| f.values().copied().max().unwrap_or(0).max(1);
+    let base_max = longest(&base);
+    let mut pairs: BTreeMap<(String, String), usize> = BTreeMap::new();
+    for c in classify(root, None) {
+        if matches!(c.class, Class::FnNewEdge | Class::StaticNewEdge) {
+            *pairs.entry((c.krate, c.owner)).or_default() += 1;
+        }
+    }
+    let mut rows: Vec<(usize, String)> = vec![];
+    for ((a, b), n) in &pairs {
+        let mut with = deps.clone();
+        with.entry(a.clone()).or_default().insert(b.clone());
+        let f = finish_times(&with, &weight);
+        let pct = |new: u64, old: u64| (new as f64 / old.max(1) as f64 - 1.0) * 100.0;
+        let other = pairs.get(&(b.clone(), a.clone())).copied().unwrap_or(0);
+        rows.push((
+            *n,
+            format!(
+                "  {a} -> {b}: {n} references; longest chain {:+.1}%, {a} finishes {:+.1}%{}",
+                pct(longest(&f), base_max),
+                pct(f[a], base[a]),
+                if other > 0 {
+                    format!(" (wanted the other way: {other})")
+                } else {
+                    String::new()
+                }
+            ),
+        ));
+    }
+    rows.sort_by(|x, y| y.0.cmp(&x.0).then(x.1.cmp(&y.1)));
+    let mut out = format!(
+        "direct-calls --edges: {} new dependencies the fn-edge and st-edge references need (crates weighted by Rust source bytes)\n",
+        rows.len()
+    );
+    for (_, r) in rows {
+        out.push_str(&r);
+        out.push('\n');
+    }
+    out
+}
+
+/// spec 016 FR58: the new dependencies the `fn-edge` and `st-edge` references need that cost the build
+/// nothing: with each added in turn (most references first), neither the longest dependency chain
+/// nor the depending crate's own chain grows (crates weighted by Rust source bytes), and no cycle
+/// forms. slean-ir gains none (xtask builds it). Added to the crates' Cargo.toml when `write`.
+pub fn add_free_edges(root: &Path, write: bool) -> Result<Vec<(String, String, usize)>, String> {
+    let mut deps = dependency_graph(root);
+    let weight: BTreeMap<String, u64> = deps
+        .keys()
+        .map(|k| {
+            let mut files = vec![];
+            crate::util::walk(&root.join("crates").join(k).join("src"), &mut files);
+            let bytes = files
+                .iter()
+                .filter(|f| f.extension().is_some_and(|e| e == "rs"))
+                .filter_map(|f| f.metadata().ok())
+                .map(|m| m.len())
+                .sum();
+            (k.clone(), bytes)
+        })
+        .collect();
+    let mut pairs: BTreeMap<(String, String), usize> = BTreeMap::new();
+    for c in classify(root, None) {
+        if matches!(c.class, Class::FnNewEdge | Class::StaticNewEdge) && c.krate != "slean-ir" {
+            *pairs.entry((c.krate, c.owner)).or_default() += 1;
+        }
+    }
+    let mut order: Vec<_> = pairs.into_iter().collect();
+    order.sort_by(|x, y| y.1.cmp(&x.1).then(x.0.cmp(&y.0)));
+    let mut added = vec![];
+    for ((a, b), n) in order {
+        let reach = closures(&deps);
+        if reach.get(&b).is_some_and(|r| r.contains(&a)) {
+            continue;
+        }
+        let before = finish_times(&deps, &weight);
+        let mut with = deps.clone();
+        with.entry(a.clone()).or_default().insert(b.clone());
+        let after = finish_times(&with, &weight);
+        let max = |f: &BTreeMap<String, u64>| f.values().copied().max().unwrap_or(0);
+        if after[&a] > before[&a] || max(&after) > max(&before) {
+            continue;
+        }
+        deps = with;
+        added.push((a, b, n));
+    }
+    if write {
+        let mut by_crate: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+        for (a, b, _) in &added {
+            by_crate.entry(a.clone()).or_default().insert(b.clone());
+        }
+        for (a, bs) in by_crate {
+            let path = root.join("crates").join(&a).join("Cargo.toml");
+            let text =
+                std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+            std::fs::write(&path, with_deps(&text, &bs)).map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(added)
+}
+
 /// spec 016 FR58: the dependencies crate `krate` reaches only through other dependencies and whose
 /// ports or storage its references need (`fn-trans`, `st-trans`): a direct dependency on each adds no
 /// build edge. Returns them, after adding them to its Cargo.toml when `write`.
@@ -545,6 +702,23 @@ mod tests {
                 "lean::parser::types::MAX_PREC"
             ]
         );
+    }
+
+    /// spec 016 FR58: a crate finishes after its longest chain of dependencies.
+    #[test]
+    fn finish_times_follow_the_longest_chain() {
+        let deps: BTreeMap<String, BTreeSet<String>> = [
+            ("a".to_string(), BTreeSet::new()),
+            ("b".to_string(), ["a".to_string()].into()),
+            ("c".to_string(), ["a".to_string(), "b".to_string()].into()),
+            ("d".to_string(), BTreeSet::new()),
+        ]
+        .into();
+        let weight: BTreeMap<String, u64> = [("a", 1), ("b", 5), ("c", 2), ("d", 7)]
+            .map(|(k, w)| (k.to_string(), w))
+            .into();
+        let f = finish_times(&deps, &weight);
+        assert_eq!((f["a"], f["b"], f["c"], f["d"]), (1, 6, 8, 7));
     }
 
     /// spec 016 FR58: the transitive dependencies go at the end of `[dependencies]`.

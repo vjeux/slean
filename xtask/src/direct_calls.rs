@@ -7,7 +7,7 @@ use crate::util;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-pub const USAGE: &str = "  direct-calls --crate NAME [--own-only] [--write [--record]] | --check [--base REV] | --counts | --crate NAME --tidy-uses | --missing-deps [--crate NAME] | --classify [--crate NAME] | --crate NAME --record-existing
+pub const USAGE: &str = "  direct-calls --crate NAME [--own-only] [--write [--record]] | --check [--base REV] | --counts | --crate NAME --tidy-uses | --missing-deps [--crate NAME] | --classify [--crate NAME] | --edges | --add-free-edges | --crate NAME --record-existing
       --natives: with --crate, consider only @[extern] declarations' calls (their native fn).
       --record-existing: records the calls of ports the crate already makes directly (for its
       generators, as --write --record does for the calls it rewrites).
@@ -15,6 +15,10 @@ pub const USAGE: &str = "  direct-calls --crate NAME [--own-only] [--write [--re
       --crate all: each crate with counted references in turn (as its own run, most first).
       --add-deps: with --crate, a direct dependency on each crate it reaches only through others
       whose ports or storage its references need (no new build edge; spec 016 FR58).
+      --edges: each new dependency the fn-edge and st-edge references need, with what it adds to the
+      longest dependency chain (crates weighted by their Rust source bytes; spec 016 FR58).
+      --add-free-edges: adds those of them that lengthen no chain and form no cycle, most references
+      first (slean-ir gains none).
       --classify: what each counted reference needs to become direct (spec 016 FR58): its port or
       storage in the crate or a direct dependency, a dependency's dependency, a crate it does not
       reach, a crate depending on it, or none; totals, per crate, the edges and the top declarations.
@@ -1109,11 +1113,16 @@ enum Wrap {
     /// `Obj` where it is a `Lean<_>`, …): `Value::from_obj(Value::into_obj(…))`, or for a borrow
     /// `Value::cast_ref(Value::as_obj(…))`, the target view inferred.
     Retype { borrowed: bool },
+    /// Both sides of a `Result` as other views (`Result<Obj, E>` where `Result<Lean<Expr>, E>` is
+    /// wanted): `lean_obj::retype_result(…)`.
+    RetypeResult,
 }
 
-/// The owned and borrowed retype conversions [`Wrap::Retype`] writes, as prefixes closed by `))`.
-const RETYPE_OWNED: &str = "::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(";
-const RETYPE_BORROWED: &str = "::lean_obj::Value::cast_ref(::lean_obj::Value::as_obj(";
+/// The owned and borrowed retype conversions [`Wrap::Retype`] writes, as prefixes closed by `)`.
+const RETYPE_OWNED: &str = "::lean_obj::retype(";
+const RETYPE_BORROWED: &str = "::lean_obj::retype_ref(";
+/// The `Result` conversion [`Wrap::RetypeResult`] writes, a prefix closed by `)`.
+const RETYPE_RESULT: &str = "::lean_obj::retype_result(";
 
 /// Whether a type rustc names in a mismatch is a view of a Lean object (`Lean<_>`, `Obj`,
 /// `LArray<_>`), and whether it is a borrow of one.
@@ -1140,12 +1149,51 @@ pub fn retype_of(label: &str) -> Option<bool> {
     (w == h && want != have).then_some(w)
 }
 
+/// Whether a mismatch label is between two `Result`s whose `Ok` and `Err` types are each the same
+/// or two owned views of a Lean object (`expected `Result<Lean<Expr>, E>`, found `Result<Obj, E>``).
+pub fn retype_result_of(label: &str) -> bool {
+    let parts = |t: &str| -> Option<(String, String)> {
+        let inner = t.trim().strip_prefix("Result<")?.strip_suffix('>')?;
+        let mut depth = 0i32;
+        for (i, c) in inner.char_indices() {
+            match c {
+                '<' | '(' => depth += 1,
+                '>' | ')' => depth -= 1,
+                ',' if depth == 0 => {
+                    return Some((
+                        inner[..i].trim().to_string(),
+                        inner[i + 1..].trim().to_string(),
+                    ));
+                }
+                _ => {}
+            }
+        }
+        None
+    };
+    let Some(rest) = label.strip_prefix("expected `") else {
+        return false;
+    };
+    let Some((want, rest)) = rest.split_once("`, found `") else {
+        return false;
+    };
+    let Some(have) = rest.strip_suffix('`') else {
+        return false;
+    };
+    let (Some((wo, we)), Some((ho, he))) = (parts(want), parts(have)) else {
+        return false;
+    };
+    let same_or_views = |a: &str, b: &str| {
+        a == b || (object_view(a) == Some(false) && object_view(b) == Some(false))
+    };
+    (wo != ho || we != he) && same_or_views(&wo, &ho) && same_or_views(&we, &he)
+}
+
 /// Wraps the byte ranges `(start, end, wrap)` of `file`'s text, last first. Returns the conversions
 /// simplified to a constructor (new text, original text), which a revert restores by text.
 fn wrap(
     file: &Path,
     mut edits: Vec<(usize, usize, Wrap)>,
-) -> Result<Vec<(String, String)>, String> {
+) -> Result<(usize, Vec<(String, String)>), String> {
     let mut text = std::fs::read_to_string(file).map_err(|e| e.to_string())?;
     edits.sort_by(|a, b| b.0.cmp(&a.0));
     edits.dedup_by_key(|e| e.0);
@@ -1158,6 +1206,13 @@ fn wrap(
         if applied.iter().any(|&a| a < e) {
             continue;
         }
+        // A retype already there is not wrapped again (the mismatch is another one).
+        if [RETYPE_OWNED, RETYPE_BORROWED, RETYPE_RESULT]
+            .iter()
+            .any(|p| text[s..e].starts_with(p))
+        {
+            continue;
+        }
         applied.push(s);
         let arg = text[s..e].to_string();
         let new = match w {
@@ -1166,21 +1221,23 @@ fn wrap(
             // about them there); anywhere else they keep `x as u8 < 1` and the like parsing.
             Wrap::AsU8 if is_argument(&text, s, e) => format!("{arg} as u8"),
             Wrap::AsU8 => format!("({arg} as u8)"),
-            Wrap::Retype { borrowed: false } => format!("{RETYPE_OWNED}{arg}))"),
-            Wrap::Retype { borrowed: true } => format!("{RETYPE_BORROWED}{arg}))"),
+            Wrap::Retype { borrowed: false } => format!("{RETYPE_OWNED}{arg})"),
+            Wrap::Retype { borrowed: true } => format!("{RETYPE_BORROWED}{arg})"),
+            Wrap::RetypeResult => format!("{RETYPE_RESULT}{arg})"),
         };
         if !new.contains("::from_repr(")
             && !new.ends_with(" as u8)")
             && !new.ends_with(" as u8")
             && !new.starts_with(RETYPE_OWNED)
             && !new.starts_with(RETYPE_BORROWED)
+            && !new.starts_with(RETYPE_RESULT)
         {
             simplified.push((new.clone(), arg));
         }
         text.replace_range(s..e, &new);
     }
     std::fs::write(file, text).map_err(|e| e.to_string())?;
-    Ok(simplified)
+    Ok((applied.len(), simplified))
 }
 
 /// Whether bytes `s..e` of `text` are a whole call argument: `(` or `,` before them and `)` or
@@ -1214,27 +1271,48 @@ fn unwrap_in(
     simplified: &[(PathBuf, String, String)],
 ) -> Result<(), String> {
     let mut text = std::fs::read_to_string(&r.file).map_err(|e| e.to_string())?;
+    // A conversion of the rewritten call's own result wraps the call: it goes with the rewrite.
+    for pat in [RETYPE_OWNED, RETYPE_BORROWED, RETYPE_RESULT] {
+        let wrapped = format!("{pat}{}", r.to);
+        let line_start = text
+            .split_inclusive('\n')
+            .take(r.line.saturating_sub(1))
+            .map(str::len)
+            .sum::<usize>();
+        let Some(p) = text[line_start..].find(&wrapped).map(|p| line_start + p) else {
+            continue;
+        };
+        let inner_open = p + pat.len() - 1;
+        let Some(inner_close) = matching_paren(&text, inner_open) else {
+            continue;
+        };
+        let end = inner_close;
+        let inner = text[inner_open + 1..inner_close].to_string();
+        text.replace_range(p..=end, &inner);
+    }
     let Some((open, mut close)) = call_extent(&text, r.line, &r.to) else {
-        return Ok(());
+        return std::fs::write(&r.file, text).map_err(|e| e.to_string());
     };
     let mut at = open;
     while at < close {
         let found = enums
             .values()
             .map(|w| format!("{w}::from_repr("))
-            .chain([RETYPE_OWNED.to_string(), RETYPE_BORROWED.to_string()])
+            .chain([
+                RETYPE_OWNED.to_string(),
+                RETYPE_BORROWED.to_string(),
+                RETYPE_RESULT.to_string(),
+            ])
             .filter_map(|pat| text[at..close].find(&pat).map(|p| (at + p, pat)))
             .min_by_key(|(p, _)| *p);
         let Some((p, pat)) = found else {
             break;
         };
-        // A retype is two calls deep (`from_obj(into_obj(x))`): its argument ends at the inner `)`.
-        let retype = pat == RETYPE_OWNED || pat == RETYPE_BORROWED;
         let inner_open = p + pat.len() - 1;
         let Some(inner_close) = matching_paren(&text, inner_open) else {
             break;
         };
-        let end = if retype { inner_close + 1 } else { inner_close };
+        let end = inner_close;
         let inner = text[inner_open + 1..inner_close].to_string();
         text.replace_range(p..=end, &inner);
         close -= end + 1 - p - inner.len();
@@ -1868,6 +1946,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut missing = false;
     let mut classify = false;
     let mut add_deps = false;
+    let mut edges = false;
+    let mut free_edges = false;
     let mut natives_only = false;
     let mut record_existing = false;
     let mut only: Option<BTreeSet<String>> = None;
@@ -1886,6 +1966,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             "--missing-deps" => missing = true,
             "--classify" => classify = true,
             "--add-deps" => add_deps = true,
+            "--edges" => edges = true,
+            "--add-free-edges" => free_edges = true,
             "--natives" => natives_only = true,
             "--record-existing" => record_existing = true,
             "--only" => {
@@ -1898,6 +1980,24 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     if check {
         return check_crossings(&util::repo_root(), &base);
+    }
+    if free_edges {
+        let added = crate::direct_calls_classify::add_free_edges(&util::repo_root(), true)?;
+        for (a, b, n) in &added {
+            println!("direct-calls: {a} -> {b} ({n} references)");
+        }
+        println!(
+            "direct-calls: {} dependencies added at no build cost",
+            added.len()
+        );
+        return Ok(());
+    }
+    if edges {
+        print!(
+            "{}",
+            crate::direct_calls_classify::edges_report(&util::repo_root())
+        );
+        return Ok(());
     }
     if classify {
         print!(
@@ -2094,6 +2194,42 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         text.get(s..e)
             .is_some_and(|t| kept.iter().any(|r| r.file == f && t.contains(&r.to)))
     };
+    // A variable (or a borrow of one) whose nearest single-line `let` above takes a rewritten call's
+    // value: that initializer's span, where a view mismatch at the variable's use is converted.
+    let binding = |kept: &[Rewrite], f: &Path, s: usize, e: usize| -> Option<(usize, usize)> {
+        let text = std::fs::read_to_string(f).ok()?;
+        let name = text.get(s..e)?.trim_start_matches('&');
+        if name.is_empty()
+            || !name
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '#')
+        {
+            return None;
+        }
+        let lets = [format!("let {name} = "), format!("let mut {name} = ")];
+        let mut end = text[..s].rfind('\n')?;
+        for _ in 0..80 {
+            let start = text[..end].rfind('\n').map_or(0, |i| i + 1);
+            let line = &text[start..end];
+            let t = line.trim_start();
+            if let Some((pre, rest)) = lets
+                .iter()
+                .find_map(|p| t.strip_prefix(p.as_str()).map(|r| (p, r)))
+            {
+                let init = rest.trim_end().strip_suffix(';')?;
+                if !kept.iter().any(|r| r.file == f && init.contains(&r.to)) {
+                    return None;
+                }
+                let from = start + (line.len() - t.len()) + pre.len();
+                return Some((from, from + init.len()));
+            }
+            if start == 0 {
+                return None;
+            }
+            end = start - 1;
+        }
+        None
+    };
     // Whether a span lies in the argument list of a rewritten call.
     let inside = |kept: &[Rewrite], f: &Path, s: usize, e: usize| {
         let Ok(text) = std::fs::read_to_string(f) else {
@@ -2134,9 +2270,26 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 {
                     Wrap::AsU8
                 } else if let Some(borrowed) = retype_of(&p.label)
-                    && inside(&kept, &p.file, p.byte_start, p.byte_end)
+                    && (inside(&kept, &p.file, p.byte_start, p.byte_end)
+                        || covers(&kept, &p.file, p.byte_start, p.byte_end))
                 {
+                    // An argument of a rewritten call, or a rewritten call's own result.
                     Wrap::Retype { borrowed }
+                } else if retype_result_of(&p.label)
+                    && (inside(&kept, &p.file, p.byte_start, p.byte_end)
+                        || covers(&kept, &p.file, p.byte_start, p.byte_end))
+                {
+                    Wrap::RetypeResult
+                } else if retype_of(&p.label).is_some()
+                    && let Some((s, e)) = binding(&kept, &p.file, p.byte_start, p.byte_end)
+                {
+                    // A variable holding a rewritten call's value: its initializer is converted.
+                    edits.entry(p.file.clone()).or_default().push((
+                        s,
+                        e,
+                        Wrap::Retype { borrowed: false },
+                    ));
+                    continue;
                 } else {
                     continue;
                 };
@@ -2147,13 +2300,19 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             }
         }
         if !edits.is_empty() {
+            let mut changed = 0;
             for (f, es) in edits {
-                wrapped += es.len();
-                for (new, orig) in wrap(&f, es)? {
+                let (n, simp) = wrap(&f, es)?;
+                changed += n;
+                for (new, orig) in simp {
                     simplified.push((f.clone(), new, orig));
                 }
             }
-            continue;
+            wrapped += changed;
+            // Nothing applied (each one already converted): the reverts below decide.
+            if changed > 0 {
+                continue;
+            }
         }
         // A port the name index took for generic (another function of its name is) keeps the
         // call's turbofish: rustc's "expected 0 generic arguments" at that rewritten call drops
@@ -2418,6 +2577,25 @@ mod tests {
             file,
             &before
         ));
+    }
+
+    /// spec 016 FR54: a mismatch between two `Result`s of object views (or equal types) is converted;
+    /// one with any other type is not.
+    #[test]
+    fn results_of_other_views_are_converted() {
+        assert!(retype_result_of(
+            "expected `Result<Lean<Expr>, Lean<Exception>>`, found `Result<Obj, Lean<Exception>>`"
+        ));
+        assert!(retype_result_of(
+            "expected `Result<Lean<Option<Lean<Name>>>, Lean<Exception>>`, found `Result<Obj, Obj>`"
+        ));
+        assert!(!retype_result_of(
+            "expected `Result<Obj, Obj>`, found `Result<(), Obj>`"
+        ));
+        assert!(!retype_result_of(
+            "expected `Result<Obj, Lean<E>>`, found `Result<Obj, Lean<E>>`"
+        ));
+        assert_eq!(retype_of("expected `Lean<Expr>`, found `Obj`"), Some(false));
     }
 
     #[test]
