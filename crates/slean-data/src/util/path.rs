@@ -125,6 +125,18 @@ fn get_root(n: &Name) -> Name {
         n = p;
     }
 }
+/// The root `n` (one component) built afresh on the heap, for the root-package cache: the cache lives
+/// as long as the process, longer than the regions an import's module names come from (its modules'
+/// regions, which `Environment.freeRegions` unmaps), so it keeps none of their objects (spec 038
+/// FR7: a module imported again after the first import's regions were freed read a cached root
+/// of those regions, unmapped since).
+fn heap_root(n: &Name) -> Name {
+    match n.view() {
+        NameView::Str { str, .. } => Name::str(Name::anonymous(), LString::new(str.as_str())),
+        _ => n.clone(),
+    }
+}
+
 fn root_string(m: &Name) -> String {
     name_to_string(get_root(m), false).as_str().to_owned()
 }
@@ -505,7 +517,7 @@ pub fn find_olean(m: Name) -> Result<FilePath, IoError> {
             }
             match find_root(&sp, "olean", &m).or_else(slean) {
                 Some(root) => {
-                    let entry = Prod::new(pkg, root.clone());
+                    let entry = Prod::new(heap_root(&pkg), root.clone());
                     let cache = List::cons(entry, cache);
                     olean_root_cache_ref().set(Prod::new(sp, cache).into_obj());
                     Ok(mod_to_file_path(&root, m, &ext))
