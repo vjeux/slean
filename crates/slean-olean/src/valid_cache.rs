@@ -606,11 +606,44 @@ fn lock_owner() -> Vec<u8> {
     format!("{} {}\n", boot_id(), std::process::id()).into_bytes()
 }
 
-/// The machine's boot id (empty where there is none).
+/// The machine's boot id: the kernel's on Linux; on macOS, which has none, the boot time in
+/// seconds since the epoch, to the ten seconds (the time now less the time since boot, which
+/// `CLOCK_MONOTONIC` counts there, sleep included); empty where there is neither. Two processes
+/// that compute different ids treat each other's locks as another machine's, which go stale with
+/// age alone.
 fn boot_id() -> String {
+    #[cfg(target_os = "macos")]
+    {
+        let since_boot = nix::time::clock_gettime(nix::time::ClockId::CLOCK_MONOTONIC)
+            .map(|t| t.tv_sec() as u64)
+            .unwrap_or(0);
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        if since_boot > 0 && now > since_boot {
+            return format!("darwin-{}", (now - since_boot) / 10);
+        }
+        String::new()
+    }
+    #[cfg(not(target_os = "macos"))]
     std::fs::read_to_string("/proc/sys/kernel/random/boot_id")
         .map(|s| s.trim().to_string())
         .unwrap_or_default()
+}
+
+/// Whether no process `pid` exists on this machine: `kill(pid, 0)` answers "no such process" (a
+/// process of another user answers "not permitted": it exists). Linux and macOS alike, where
+/// looking for `/proc/<pid>` would find no process.
+fn process_exited(pid: u32) -> bool {
+    match i32::try_from(pid) {
+        Ok(p) if p > 0 => {
+            nix::sys::signal::kill(nix::unistd::Pid::from_raw(p), None)
+                == Err(nix::errno::Errno::ESRCH)
+        }
+        // No process has such an id.
+        _ => true,
+    }
 }
 
 /// Whether the lock at `lock` was taken by a process of this boot of this machine that has exited
@@ -623,10 +656,7 @@ fn holder_exited(lock: &Path) -> bool {
     let (Some(boot), Some(pid)) = (parts.next(), parts.next()) else {
         return false;
     };
-    boot == boot_id()
-        && pid
-            .parse::<u32>()
-            .is_ok_and(|p| !Path::new(&format!("/proc/{p}")).exists())
+    boot == boot_id() && pid.parse::<u32>().is_ok_and(process_exited)
 }
 
 /// The rest of [`merge`]: the logs folded into the index, written under a temporary name and
@@ -735,6 +765,26 @@ pub fn snapshot_sealed(path: &str, id: &FileId) -> bool {
 
 #[cfg(test)]
 mod tests {
+    /// spec 017 FR22: a merge lock's holder is alive while the kernel knows its process: this
+    /// process is, a child that was waited for is not (on macOS too, where `/proc` is absent).
+    #[test]
+    fn a_lock_holders_liveness_is_asked_of_the_kernel() {
+        assert!(!super::process_exited(std::process::id()));
+        assert!(super::process_exited(4_000_000_000));
+        let mut child = std::process::Command::new(std::env::current_exe().unwrap())
+            .arg("--list")
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        let pid = child.id();
+        child.wait().unwrap();
+        assert!(super::process_exited(pid));
+        assert!(
+            !super::boot_id().is_empty()
+                || cfg!(not(any(target_os = "linux", target_os = "macos")))
+        );
+    }
+
     use super::*;
 
     fn id() -> FileId {

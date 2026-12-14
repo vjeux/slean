@@ -223,11 +223,25 @@ pub struct Saved {
 }
 
 /// Hashes `path`'s identity; its size, or `None` when it has none.
-fn hash_file(h: &mut impl Hasher, path: &str) -> Option<u64> {
+fn hash_file(h: &mut impl Hasher, path: impl AsRef<Path>) -> Option<u64> {
     let m = std::fs::metadata(path).ok()?;
     (m.dev(), m.ino(), m.size(), m.mtime(), m.mtime_nsec()).hash(h);
     (m.ctime(), m.ctime_nsec()).hash(h);
     Some(m.size())
+}
+
+/// Whether no process `pid` exists on this machine: `kill(pid, 0)` answers "no such process"
+/// (a process of another user answers "not permitted": it exists). Linux and macOS alike, where
+/// looking for `/proc/<pid>` found no process on macOS, so every lock looked a dead save's.
+fn process_exited(pid: u32) -> bool {
+    match i32::try_from(pid) {
+        Ok(p) if p > 0 => {
+            nix::sys::signal::kill(nix::unistd::Pid::from_raw(p), None)
+                == Err(nix::errno::Errno::ESRCH)
+        }
+        // No process has such an id.
+        _ => true,
+    }
 }
 
 fn hash_obj(h: &mut impl Hasher, o: &Obj) -> bool {
@@ -288,8 +302,9 @@ pub fn for_import(
     )
         .hash(&mut h);
     let set = format!("{:016x}", h.finish());
-    // The files: the binary and every region of the import.
-    hash_file(&mut h, "/proc/self/exe")?;
+    // The files: the binary (the executable's own path: `/proc/self/exe` on Linux, from dyld on
+    // macOS, which has no `/proc`) and every region of the import.
+    hash_file(&mut h, std::env::current_exe().ok()?)?;
     let mut import_bytes = 0;
     for r in header.regions().iter() {
         import_bytes += hash_file(&mut h, r.file_path().to_string().as_str())?;
@@ -537,7 +552,7 @@ fn save_now(
         let dead = holder
             .as_deref()
             .and_then(|p| p.trim().parse::<u32>().ok())
-            .is_some_and(|pid| !Path::new(&format!("/proc/{pid}")).exists());
+            .is_some_and(process_exited);
         if !(dead || older_than(&lock, STALE)) || std::fs::remove_file(&lock).is_err() || !locked()
         {
             log("save-skipped (another process saves it)", path);
@@ -722,7 +737,7 @@ pub fn slices_for_import(
         return None;
     }
     max_rec_depth.to_u64().hash(&mut base);
-    hash_file(&mut base, "/proc/self/exe")?;
+    hash_file(&mut base, std::env::current_exe().ok()?)?;
     let names: Vec<Name> = lean_types::compat::env_header_module_names(&header)
         .iter()
         .cloned()
