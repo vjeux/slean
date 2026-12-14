@@ -23,9 +23,10 @@ pub const SCHEMA: u32 = 1;
 /// The CDN's revision of the channels this build reads and publishes: the second number of a
 /// channel's tag (FR3, DEC-7). A channel's objects are deltas over the Lean core of the toolchains
 /// that read it (FR8), so a release whose core store changes takes a new revision: `v4.36.0-f6.3`
-/// serves v4.36.0-slean.1.2.0, `v4.36.0-f6.4` serves 1.3.0, whose store records Lake's part hashes
-/// and keeps its module table raw (spec 038 FR2, FR7).
-pub const REVISION: u32 = 4;
+/// serves v4.36.0-slean.1.2.0, `v4.36.0-f6.4` serves 1.3.0 and 1.3.1, whose store records Lake's part
+/// hashes and keeps its module table raw (spec 038 FR2, FR7), and `v4.36.0-f6.5` the builds of value
+/// store layout 4 (zstd-coded refs, Dec 14), which nothing serves until its objects are published.
+pub const REVISION: u32 = 5;
 
 /// One Lean build and database format: the key of an index (FR2, spec 037 Terms).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -535,16 +536,24 @@ mod tests {
     #[test]
     fn channel_tags_name_the_cdn_revision() {
         let ch = Channel {
-            layout: 3,
+            layout: 4,
             revision: REVISION,
             ..channel()
         };
-        assert_eq!(ch.tag(), "v4.36.0-f6.4");
+        assert_eq!(ch.tag(), "v4.36.0-f6.5");
         assert!(
             serde_json::to_string(&ch)
                 .unwrap()
-                .contains("\"revision\":4")
+                .contains("\"revision\":5")
         );
+        // 1.3.x's channel, layout 3, is not this build's.
+        let f64 = Channel {
+            layout: 3,
+            revision: 4,
+            ..channel()
+        };
+        assert_eq!(f64.tag(), "v4.36.0-f6.4");
+        assert_ne!(f64.tag(), ch.tag());
         let old: Channel = serde_json::from_str(
             r#"{"lean_version": "4.36.0", "lean_githash": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9", "format": 6, "layout": 3}"#,
         )
