@@ -42,7 +42,7 @@
 | FR3 | `oracle mathlib` | corpus |
 | FR4 | `nbe_verdict_does_not_depend_on_threads`; `nbe_rejects_a_forward_reference_at_any_number_of_threads`; `nbe_backward_steal_forgets_later_constants` | integration |
 | FR5 | `chunk_boundaries_do_not_matter`; `names_and_levels_across_chunks_do_not_matter`; `names_interned_by_parsers_do_not_matter`; `a_deferred_index_finds_the_leaves`; `reads_a_small_export`; `bulk_matches_interning_with_and_without_a_block`; `bulk_in_ranges_matches_one_pass`; `bulk_in_ranges_rejects_a_forward_reference` | unit |
-| FR6 | `oracle arena`; `oracle mathlib` (both report declines in their own column, never as a pass or a failure); `a_declaration_nested_under_65536_binders_is_declined` | corpus |
+| FR6 | `oracle arena`; `oracle mathlib` (both report declines in their own column, never as a pass or a failure); `a_declaration_nested_under_65536_binders_is_declined`; `a_term_nested_past_the_stack_is_declined` | corpus |
 | FR7 | `xtask kbench`; `review: performance commits carry kbench before/after numbers and name any export that got slower` | review |
 | FR8 | `frozen_store_reads_reserved_unwritten_ids` | unit |
 | FR9 | `nbe_rejects_a_constructor_type_naming_its_own_constructor`; `a_nested_block_is_accepted_over_the_deferred_index`; `oracle arena` | integration |

@@ -532,9 +532,8 @@ pub(crate) struct Vk<'a, const OVERLAY: bool = false> {
     debug_pairs: Vec<(V, V)>,
     // Well-known values.
     w: WellKnown,
-    // Recursion limit.
-    stack_base: usize,
-    stack_limit: usize,
+    /// The lowest stack address a recursion may reach ([`Vk::set_stack_room`]; 0: no bound).
+    stack_floor: usize,
     /// Counted steps (whnf, unfolding, definitional-equality and inference misses) left before
     /// the next poll, the steps counted at the polls so far, the most a check may take
     /// (`u64::MAX`: no bound), and what tells it that it is cancelled ([`Vk::set_limits`]).
@@ -774,8 +773,7 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
                 sort0: V::NONE,
                 sort1: V::NONE,
             },
-            stack_base: 0,
-            stack_limit: 0,
+            stack_floor: 0,
             poll_left: POLL_EVERY,
             poll_interval: POLL_EVERY,
             steps: 0,
@@ -969,15 +967,17 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
     /// Declares that the current thread's stack has `bytes` of room left.
     pub fn set_stack_room(&mut self, bytes: usize) {
         let marker = 0u8;
-        self.stack_base = std::hint::black_box(&marker) as *const u8 as usize;
-        self.stack_limit = bytes.saturating_sub(STACK_MARGIN).max(1 << 20);
+        let base = std::hint::black_box(&marker) as *const u8 as usize;
+        self.stack_floor = base.saturating_sub(bytes.saturating_sub(STACK_MARGIN).max(1 << 20));
     }
 
     #[inline(always)]
     fn guard(&self) -> R<()> {
+        // The address of a local of the caller's frame (`guard` is inlined) says where the
+        // stack is; nothing is written there.
         let marker = 0u8;
-        let sp = std::hint::black_box(&marker) as *const u8 as usize;
-        if self.stack_base.saturating_sub(sp) > self.stack_limit {
+        let sp = &marker as *const u8 as usize;
+        if sp < self.stack_floor {
             return decline("deep recursion");
         }
         Ok(())

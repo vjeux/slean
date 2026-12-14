@@ -157,3 +157,68 @@ fn a_check_declines_past_its_step_budget_or_when_cancelled() {
         Err((Failure::Decline, "cancelled".to_string()))
     );
 }
+
+/// An export of axioms `T : Type`, `z : T`, `f : T → T` and the definition
+/// `deep : T := f (f (… (f z)))`, `n` applications deep.
+fn deep_chain(n: u32) -> Vec<u8> {
+    let mut s = String::new();
+    for (i, name) in ["T", "z", "f", "deep"].iter().enumerate() {
+        s.push_str(&format!(
+            "{{\"in\":{},\"str\":{{\"pre\":0,\"str\":\"{name}\"}}}}\n",
+            i + 1
+        ));
+    }
+    s.push_str("{\"il\":1,\"succ\":0}\n{\"ie\":0,\"sort\":1}\n");
+    for c in 1..=3 {
+        s.push_str(&format!(
+            "{{\"const\":{{\"name\":{c},\"us\":[]}},\"ie\":{c}}}\n"
+        ));
+    }
+    s.push_str(
+        "{\"forallE\":{\"binderInfo\":\"default\",\"body\":1,\"name\":1,\"type\":1},\"ie\":4}\n",
+    );
+    let mut e = 2;
+    for id in 5..5 + n {
+        s.push_str(&format!(
+            "{{\"app\":{{\"arg\":{e},\"fn\":3}},\"ie\":{id}}}\n"
+        ));
+        e = id;
+    }
+    s.push_str("{\"axiom\":{\"isUnsafe\":false,\"levelParams\":[],\"name\":1,\"type\":0}}\n");
+    s.push_str("{\"axiom\":{\"isUnsafe\":false,\"levelParams\":[],\"name\":2,\"type\":1}}\n");
+    s.push_str("{\"axiom\":{\"isUnsafe\":false,\"levelParams\":[],\"name\":3,\"type\":4}}\n");
+    s.push_str(&format!(
+        "{{\"def\":{{\"all\":[4],\"hints\":\"opaque\",\"levelParams\":[],\"name\":4,\"safety\":\"safe\",\"type\":1,\"value\":{e}}}}}\n"
+    ));
+    s.into_bytes()
+}
+
+/// spec 014 FR6: a term nested deeper than the worker's stack has room for is declined
+/// ("deep recursion"), not checked into a stack overflow; the same term a thousand
+/// applications deep is accepted.
+#[test]
+fn a_term_nested_past_the_stack_is_declined() {
+    let run = |n: u32| {
+        std::thread::Builder::new()
+            .stack_size(64 << 20)
+            .spawn(move || {
+                let text = deep_chain(n);
+                let ex = slean_export::read_bytes(&text, 1).expect("read the export");
+                let env = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
+                let mut w = slean_kernel::nbe::Worker::<false>::new(&ex.store, &env);
+                w.set_stack_room(64 << 20);
+                (0..ex.decls.len())
+                    .map(|k| w.check(&ex.decls, k).map_err(|e| (e.failure, e.msg)))
+                    .find(|r| r.is_err())
+                    .unwrap_or(Ok(()))
+            })
+            .expect("spawn")
+            .join()
+            .expect("the check thread")
+    };
+    assert_eq!(run(1_000), Ok(()));
+    assert_eq!(
+        run(2_000_000),
+        Err((Failure::Decline, "deep recursion".to_string()))
+    );
+}
