@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 857747c71f006b9a
+//! ports.txt fingerprint: 0241f6e7afd22170
 
 lean_obj::export! {
     module init_control_basic = "Init.Control.Basic";
@@ -7980,6 +7980,12 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending init_data_format_basic_pending;
+    global l___private_Init_Data_Format_Basic_0__Std_Format_instInhabitedSpaceResult = crate::derived::_private_init_data_format_basic_0_std_format_inst_inhabited_space_result;
+    global l_Std_Format_instInhabitedSpaceResult_default = crate::derived::std_format_inst_inhabited_space_result_default;
+}
+
+lean_obj::export! {
     pending init_data_int_bitwise_basic_pending;
     global l_Int_instComplement = crate::gen_constants::c_l_int_instcomplement;
     global l_Int_instHShiftLeftNat = crate::gen_constants::c_l_int_insthshiftleftnat;
@@ -8543,6 +8549,8 @@ lean_obj::export! {
 
 lean_obj::export! {
     pending init_prelude_pending;
+    global l_instInhabitedBool: u8 = crate::derived::inst_inhabited_bool;
+    global l_instInhabitedBool_default: u8 = crate::derived::inst_inhabited_bool_default;
     global l_Lean_Macro_MethodsRefPointed = crate::gen_constants::c_l_lean_macro_methodsrefpointed;
     global l_Lean_Macro_instInhabitedMethodsRef = crate::gen_constants::c_l_lean_macro_instinhabitedmethodsref;
     global l_Lean_Macro_instMonadQuotationMacroM = crate::gen_constants::c_l_lean_macro_instmonadquotationmacrom;
