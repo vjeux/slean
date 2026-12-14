@@ -620,6 +620,26 @@ pub trait Value: Sized + Clone + 'static + sealed::Sealed {
     }
 }
 
+/// The same object as another view (`Obj` as `Lean<Expr>`, …; spec 016 FR54: where a port's
+/// parameter or result view differs from lean-calls', `cargo xtask direct-calls --write` converts so).
+pub fn retype<A: Value, B: Value>(a: A) -> B {
+    B::from_obj(a.into_obj())
+}
+
+/// A borrowed object as another view (see [`retype`]).
+pub fn retype_ref<A: Value, B: Value>(a: &A) -> &B {
+    B::cast_ref(a.as_obj())
+}
+
+/// The same objects as other views on both sides of a `Result` (spec 016 FR54: where a port's
+/// result views differ from lean-calls', `cargo xtask direct-calls --write` converts its result so).
+pub fn retype_result<A: Value, B: Value, E: Value, F: Value>(r: Result<A, E>) -> Result<B, F> {
+    match r {
+        Ok(a) => Ok(B::from_obj(a.into_obj())),
+        Err(e) => Err(F::from_obj(e.into_obj())),
+    }
+}
+
 pub(crate) mod sealed {
     pub trait Sealed {}
 }
@@ -676,3 +696,20 @@ impl<K: HashEq> PartialEq for Lean<K> {
 }
 
 impl<K: HashEq> Eq for Lean<K> {}
+
+#[cfg(test)]
+mod retype_tests {
+    use crate::{Nat, Obj, retype, retype_ref, retype_result};
+
+    /// spec 016 FR54: the view conversions `direct-calls --write` writes keep the object.
+    #[test]
+    fn retypes_keep_the_object() {
+        let n: Nat = retype(Obj::boxed(5));
+        assert_eq!(n.to_u64(), Some(5));
+        let o: &Obj = retype_ref(&n);
+        let back: Nat = retype(o.clone());
+        assert_eq!(back.to_u64(), Some(5));
+        let r: Result<Nat, Obj> = retype_result(Ok::<Obj, Obj>(Obj::boxed(7)));
+        assert_eq!(r.ok().and_then(|n| n.to_u64()), Some(7));
+    }
+}
