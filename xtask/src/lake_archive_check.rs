@@ -7,12 +7,14 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 pub const USAGE: &str = "  lake-archive-check [--toolchain DIR]
-      spec 031 FR18: builds a workspace whose path dependency's library precompiles its modules,
-      with slean's lake, three times: from sources (the dependency's shared library is a plugin
-      of the root module's lean run), with the dependency's build directory marked as a
-      downloaded archive's (no plugin nor dynlib: the interpreter runs the dependency's IR), and
-      unmarked again (the plugin is back). Each run must exit 0 and print the root module's #eval.
-      --toolchain defaults to target/slean-toolchain.";
+      spec 031 FR18: builds a workspace whose path dependency's library precompiles its modules
+      (one importing another), with slean's lake (Lake's own build, SLEAN_LAKE_NATIVE=0), three
+      times: from sources (the dependency's shared library is a plugin of the root module's lean
+      run), with the dependency's build directory as an unpacked downloaded archive leaves it
+      (its native binaries removed as slean-lake removes them, the marker written: no plugin nor
+      dynlib, the interpreter runs the dependency's IR, and the dependency's modules replayed, their
+      traces Lake's), and unmarked again (the plugin is back). Each run must exit 0 and print the
+      root module's #eval. --toolchain defaults to target/slean-toolchain.";
 
 const DEP_LAKEFILE: &str = "name = \"dep\"\ndefaultTargets = [\"Dep\"]\n\n[[lean_lib]]\nname = \"Dep\"\nprecompileModules = true\n";
 
@@ -58,8 +60,11 @@ fn build(lake: &Path, root: &Path, k: u32) -> Result<(String, String), String> {
         &format!("import Dep\n#eval depVal + {k}\n"),
     )?;
     let o = Command::new(lake)
-        .arg("build")
+        .args(["build", "-v"])
         .current_dir(root)
+        // Lake's own build (slean-lake), where archives are unpacked; no CDN.
+        .env("SLEAN_LAKE_NATIVE", "0")
+        .env("SLEAN_CDN", "0")
         .output()
         .map_err(|e| format!("{}: {e}", lake.display()))?;
     let out = format!(
@@ -81,11 +86,44 @@ fn build(lake: &Path, root: &Path, k: u32) -> Result<(String, String), String> {
     Ok((out, text))
 }
 
+/// Removes the native binaries under `dir` as slean-lake removes them from an unpacked archive
+/// (spec 031 FR18: shared and static libraries and objects; the `.hash`, `.trace` and `.rsp` text
+/// files beside them stay).
+fn strip_native(dir: &Path) -> Result<usize, String> {
+    let mut removed = 0;
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(d) = stack.pop() {
+        for e in std::fs::read_dir(&d).map_err(|e| format!("{}: {e}", d.display()))? {
+            let e = e.map_err(|e| e.to_string())?;
+            let name = e.file_name().to_string_lossy().into_owned();
+            let path = e.path();
+            if path.is_dir() {
+                stack.push(path);
+            } else if !(name.ends_with(".hash")
+                || name.ends_with(".trace")
+                || name.ends_with(".rsp"))
+                && ([".so", ".a", ".o", ".dylib", ".dll", ".lib"]
+                    .iter()
+                    .any(|x| name.ends_with(x))
+                    || name.contains(".so."))
+            {
+                std::fs::remove_file(&path).map_err(|e| e.to_string())?;
+                removed += 1;
+            }
+        }
+    }
+    Ok(removed)
+}
+
 fn check(lake: &Path, dir: &Path) -> Result<(), String> {
     let dep = dir.join("dep");
     let root = dir.join("root");
     write(&dep.join("lakefile.toml"), DEP_LAKEFILE)?;
-    write(&dep.join("Dep.lean"), "def depVal : Nat := 41\n")?;
+    write(&dep.join("Dep/A.lean"), "def a : Nat := 40\n")?;
+    write(
+        &dep.join("Dep.lean"),
+        "import Dep.A\ndef depVal : Nat := a + 1\n",
+    )?;
     write(&root.join("lakefile.toml"), ROOT_LAKEFILE)?;
     let lib = "libdep_Dep";
     // From sources: the dependency's precompiled library is loaded.
@@ -95,13 +133,23 @@ fn check(lake: &Path, dir: &Path) -> Result<(), String> {
             "built from sources, the root module loads no {lib}:\n{setup}"
         ));
     }
-    // Marked as a downloaded archive's: nothing of it is loaded.
+    // As an unpacked downloaded archive leaves it: nothing of it is loaded, and its modules are
+    // replayed (their traces are Lake's: an import library's recorded hash stands for it).
     let marker = dep.join(".lake/build/.slean-archive");
+    let removed = strip_native(&dep.join(".lake/build"))?;
+    if removed == 0 {
+        return Err("the dependency's build left no native binary to remove".into());
+    }
     write(&marker, "https://example.invalid/dep.tgz\n")?;
-    let (_, setup) = build(lake, &root, 2)?;
+    let (out, setup) = build(lake, &root, 2)?;
     if setup.contains(lib) || setup.contains(".so\"") || setup.contains(".dylib\"") {
         return Err(format!(
             "with the dependency's build directory from an archive, the root module still loads a library:\n{setup}"
+        ));
+    }
+    if let Some(l) = out.lines().find(|l| l.contains("Built Dep")) {
+        return Err(format!(
+            "with the dependency's build directory from an archive, its modules are built again ({l}):\n{out}"
         ));
     }
     // Unmarked again: loaded again (the control).
@@ -113,7 +161,7 @@ fn check(lake: &Path, dir: &Path) -> Result<(), String> {
         ));
     }
     println!(
-        "lake-archive-check: ok (the archive-marked package's precompiled library is neither a plugin nor a dynlib; built from sources, it is)"
+        "lake-archive-check: ok (the archive-marked package's precompiled library is neither a plugin nor a dynlib, and its modules replay; built from sources, it is)"
     );
     Ok(())
 }

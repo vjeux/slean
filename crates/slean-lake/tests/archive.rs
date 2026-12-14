@@ -7,8 +7,9 @@ mod archive;
 use archive::*;
 
 /// spec 031 FR18: an unpacked archive's shared libraries (versioned too), static libraries
-/// and object files are removed, nothing else is, a symbolic link is removed without
-/// following it, and the marker records the URL.
+/// and object files are removed, nothing else is (the text files Lake writes beside a library,
+/// its `.hash`, `.trace` and `.rsp`, included: an importer's trace mixes in the recorded hash), a
+/// symbolic link is removed without following it, and the marker records the URL.
 #[test]
 fn unpacked_archives_lose_their_native_binaries() {
     let root = std::env::temp_dir().join(format!("slean-archive-{}", std::process::id()));
@@ -33,6 +34,10 @@ fn unpacked_archives_lose_their_native_binaries() {
         "ir/Foo.c",
         "lib/lean/Foo/Bar.olean",
         "lib/lean/Foo.trace",
+        "lib/lean/libFoo.so.hash",
+        "lib/lean/libFoo.so.trace",
+        "lib/libfoo.so.rsp",
+        "ir/Foo.o.hash",
     ];
     for f in native.iter().chain(kept.iter()) {
         write(&dir.join(f));
@@ -58,5 +63,30 @@ fn unpacked_archives_lose_their_native_binaries() {
         std::fs::read_to_string(dir.join(ARCHIVE_MARKER)).unwrap(),
         "https://example/x.tgz\n"
     );
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// spec 031 FR18: a file is in an archive's build directory when the marker is in a directory
+/// above it, up to the build directory (a module's library, `lib/lean/M.so`, is three levels
+/// below it).
+#[test]
+fn files_under_a_marked_build_directory_are_the_archives() {
+    let root = std::env::temp_dir().join(format!("slean-archive-in-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let build = root.join("pkg/.lake/build");
+    std::fs::create_dir_all(build.join("lib/lean/Foo")).unwrap();
+    let files = [
+        build.join("lib/libpkg_Foo.so"),
+        build.join("lib/lean/pkg_Foo.so"),
+        build.join("lib/lean/Foo/x"),
+    ];
+    for f in &files {
+        assert!(!in_archive(f), "{}", f.display());
+    }
+    std::fs::write(build.join(ARCHIVE_MARKER), "https://example/x.tgz\n").unwrap();
+    for f in &files {
+        assert!(in_archive(f), "{}", f.display());
+    }
+    assert!(!in_archive(&root.join("other/.lake/build/lib/libother.so")));
     let _ = std::fs::remove_dir_all(&root);
 }

@@ -402,11 +402,70 @@ fn lib_name(m: &Obj) -> Name {
 /// FR18: its IR runs in the interpreter and JIT; the archive's generated C is never compiled
 /// into a library slean loads).
 #[allow(clippy::too_many_arguments)]
-pub fn module_fetch_import_libs(
+/// spec 031 FR18: the job an importer gets for an import library of a package whose build directory
+/// came from a downloaded archive: the library as Lake's job gives it (`Dynlib` of its path and
+/// name) with the trace of its recorded hash (the `.hash` file Lake wrote beside it, which
+/// unpacking keeps; its `.trace` file's modification time), so that importers' traces, the
+/// archive's own modules' included, are Lake's and the archive's modules replay. Nothing is built,
+/// and [`compute_module_deps`] leaves it out of the `lean` run's libraries ([`archived_lib`]).
+/// `None` when no hash was recorded: the import contributes nothing (its importers' traces then
+/// differ from Lake's, and they are built again).
+fn archived_lib_job(kind: Obj, name: LString, file: lean_types::init::system::file_path::FilePath, plugin: bool) -> Option<Obj> {
+    let path = file.to_string().as_str().to_string();
+    let text = std::fs::read_to_string(format!("{path}.hash")).ok()?;
+    let hash = u64::from_str_radix(text.trim(), 16).ok()?;
+    let trace_file = lean_types::init::system::file_path::FilePath::mk(LString::new(&format!(
+        "{path}.trace"
+    )));
+    let mtime = crate::build::trace::get_file_m_time(&trace_file)
+        .map(Value::into_obj)
+        .unwrap_or_else(|_| crate::build::trace::mtime_zero());
+    let trace = crate::build::trace::trace(
+        file.to_string().clone(),
+        LArray::<Obj>::new().into_obj(),
+        hash,
+        mtime,
+    );
+    let lib = crate::build::common::dynlib(
+        name.clone(),
+        file.into_obj(),
+        LArray::<Obj>::new().into_obj(),
+        plugin,
+    );
+    let st = crate::build::job_basic::job_state(
+        LArray::<Obj>::new().into_obj(),
+        trace,
+        Nat::from_u64(0).into_obj(),
+        0,
+        false,
+        false,
+    );
+    let r = Obj::new_ctor(0, [lib, st], 0).finish();
+    Some(crate::build::job_basic::of_task(
+        kind,
+        lean_obj::LTask::pure(r).into_obj(),
+        name,
+    ))
+}
+
+/// spec 031 FR18: whether the `Dynlib` `lib` is a library of a package whose build directory came
+/// from a downloaded archive: never loaded (`--load-dynlib`, `--plugin`).
+fn archived_lib(lib: &Obj) -> bool {
+    let path = lean_types::init::system::file_path::FilePath::cast_ref(field(lib, 0));
+    crate::build::archive::in_archive(std::path::Path::new(path.to_string().as_str()))
+}
+
+/// `Module.fetchImportLibs`: the import libraries of `this`'s imports. With `trace_archived`, an
+/// import library of a package whose build directory came from a downloaded archive is the job
+/// [`archived_lib_job`] (its recorded trace, nothing built or loaded: spec 031 FR18), else it is
+/// left out (a module's own library, linked with them).
+#[allow(clippy::too_many_arguments)]
+pub fn module_fetch_import_libs_traced(
     this: &Obj,
     imps: &LArray<Obj>,
     precompile_modules: bool,
     precompile_imports: bool,
+    trace_archived: bool,
     fetch: Obj,
     pkg: &LOption<Obj>,
     stack: &Obj,
@@ -424,7 +483,36 @@ pub fn module_fetch_import_libs(
             continue;
         }
         if crate::build::package::from_archive(&crate::config::module::module_pkg(imp)) {
-            libs.insert(ModKey(n));
+            if trace_archived {
+                let job = if lean_calls::init::prelude::name_beq(&own, &n) {
+                    precompile_modules
+                        .then(|| {
+                            archived_lib_job(
+                                DATA_KIND_DYNLIB_M.get().clone(),
+                                crate::config::module::module_dynlib_name(imp.clone()),
+                                crate::config::module::module_dynlib_file(imp.clone()),
+                                true,
+                            )
+                        })
+                        .flatten()
+                } else if precompile_imports
+                    || crate::config::lean_lib::should_precompile(lib_of(imp))
+                {
+                    let lib = lib_of(imp).clone();
+                    archived_lib_job(
+                        DATA_KIND_DYNLIB_M.get().clone(),
+                        crate::config::lean_lib::lib_name(lib.clone()),
+                        crate::config::lean_lib::shared_lib_file(lib.clone()),
+                        crate::config::lean_lib::is_plugin(lib),
+                    )
+                } else {
+                    None
+                };
+                jobs.extend(job);
+            }
+            if !lean_calls::init::prelude::name_beq(&own, &n) {
+                libs.insert(ModKey(n));
+            }
             continue;
         }
         if lean_calls::init::prelude::name_beq(&own, &n) {
@@ -467,9 +555,40 @@ pub fn module_fetch_import_libs(
     eresult(0, LArray::from_vec(jobs).into_obj(), log)
 }
 
+/// [`module_fetch_import_libs_traced`] leaving archived libraries out: a module's own library
+/// links with its import libraries, and an archive's are not there (spec 031 FR18).
+#[allow(clippy::too_many_arguments)]
+pub fn module_fetch_import_libs(
+    this: &Obj,
+    imps: &LArray<Obj>,
+    precompile_modules: bool,
+    precompile_imports: bool,
+    fetch: Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    log: Obj,
+) -> Obj {
+    module_fetch_import_libs_traced(
+        this,
+        imps,
+        precompile_modules,
+        precompile_imports,
+        false,
+        fetch,
+        pkg,
+        stack,
+        store,
+        ctx,
+        log,
+    )
+}
+
 /// `fetchImportLibs mods`: the shared libraries of the precompiled libraries among the modules'
-/// libraries, once each, collected as "import dynlibs"; none of a package whose build directory
-/// came from a downloaded archive (spec 031 FR18).
+/// libraries, once each, collected as "import dynlibs"; those of a package whose build directory
+/// came from a downloaded archive as their recorded traces only ([`archived_lib_job`], spec 031
+/// FR18).
 #[allow(clippy::too_many_arguments)]
 pub fn fetch_import_libs(
     mods: &LArray<Obj>,
@@ -489,6 +608,15 @@ pub fn fetch_import_libs(
             continue;
         }
         if crate::build::package::from_archive(&crate::config::module::module_pkg(imp)) {
+            if crate::config::lean_lib::should_precompile(lib_of(imp)) {
+                let lib = lib_of(imp).clone();
+                jobs.extend(archived_lib_job(
+                    DATA_KIND_DYNLIB_M.get().clone(),
+                    crate::config::lean_lib::lib_name(lib.clone()),
+                    crate::config::lean_lib::shared_lib_file(lib.clone()),
+                    crate::config::lean_lib::is_plugin(lib),
+                ));
+            }
             libs.insert(ModKey(n));
             continue;
         }
@@ -602,7 +730,8 @@ pub fn compute_module_deps(
         let mut ds: Vec<Obj> = extern_libs.iter().cloned().collect();
         ds.extend(dynlibs.iter().cloned());
         let mut ps: Vec<Obj> = plugins.iter().cloned().collect();
-        for lib in order {
+        // spec 031 FR18: an archive's libraries are in importers' traces, never loaded.
+        for lib in order.into_iter().filter(|l| !archived_lib(l)) {
             if lib.ctor().expect("a Dynlib").u8(0) != 0 {
                 ps.push(lib);
             } else {
@@ -1129,7 +1258,8 @@ fn module_deps(
     let mut ds: Vec<Obj> = extern_libs.iter().cloned().collect();
     ds.extend(dynlibs.iter().cloned());
     let mut ps: Vec<Obj> = plugins.iter().cloned().collect();
-    for lib in order {
+    // spec 031 FR18: an archive's libraries are in importers' traces, never loaded.
+    for lib in order.into_iter().filter(|l| !archived_lib(l)) {
         if lib.ctor().expect("a Dynlib").u8(0) != 0 {
             ps.push(lib);
         } else {
@@ -1226,11 +1356,12 @@ pub fn module_rec_fetch_pre_setup(
             let (pi_job, log) = fetch_j(pi_info, log)?;
             let (pre_imps, log) = parts(crate::build::job_monad::job_await(pi_job, log))?;
             let sp = crate::config::module::module_should_precompile(&m);
-            let r = module_fetch_import_libs(
+            let r = module_fetch_import_libs_traced(
                 &m,
                 LArray::<Obj>::cast_ref(&pre_imps),
                 sp,
                 spi,
+                true,
                 fetch.clone(),
                 pkg,
                 stack,
@@ -4471,11 +4602,12 @@ pub fn setup_edited_module(
             log,
         )?;
         let (pre, log) = parts(crate::build::job_monad::job_await(pj, log))?;
-        let r = module_fetch_import_libs(
+        let r = module_fetch_import_libs_traced(
             &m,
             LArray::<Obj>::cast_ref(&pre),
             md::module_should_precompile(&m),
             spi,
+            true,
             fetch.clone(),
             pkg,
             stack,

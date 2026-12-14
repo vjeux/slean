@@ -8,10 +8,26 @@ pub const ARCHIVE_MARKER: &str = ".slean-archive";
 
 /// spec 031 FR18 (spec 003 FR14): whether a native binary — a shared library, a static library
 /// or an object file, which slean would load (`--load-dynlib`, `--plugin`) or link into one it
-/// loads — by its file name.
+/// loads — by its file name. The text files Lake writes beside one (its recorded `.hash`, its
+/// `.trace`, the linker's `.rsp` arguments) are not: they hold no code, and the hash is what an
+/// importer's trace mixes in for it (spec 031 FR18: traces stay Lake's).
 pub fn is_native_binary(name: &str) -> bool {
     const EXTS: [&str; 6] = [".so", ".dylib", ".dll", ".a", ".o", ".lib"];
+    const TEXT: [&str; 3] = [".hash", ".trace", ".rsp"];
+    if TEXT.iter().any(|e| name.ends_with(e)) {
+        return false;
+    }
     EXTS.iter().any(|e| name.ends_with(e)) || name.contains(".so.")
+}
+
+/// spec 031 FR18: whether `file` is inside a build directory a downloaded archive was unpacked into
+/// (its [`ARCHIVE_MARKER`] in one of the directories above it, up to the build directory: a
+/// library is at most three levels below it, `lib/lean/M.so`).
+pub fn in_archive(file: &std::path::Path) -> bool {
+    file.ancestors()
+        .skip(1)
+        .take(4)
+        .any(|d| d.join(ARCHIVE_MARKER).exists())
 }
 
 /// spec 031 FR18 (spec 003 FR14): removes every native binary ([`is_native_binary`]) under `dir`,
