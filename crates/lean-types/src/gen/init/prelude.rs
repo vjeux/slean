@@ -452,7 +452,7 @@ lean_structure! {
     mk "Lean.MacroScopesView.mk" [0 [name, imported, ctx, scopes] 0 []]
     {
         "name" name: obj(crate::init::prelude::Name, 0) with with_name;
-        "imported" imported: obj(crate::init::prelude::Name, 1);
+        "imported" imported: obj(crate::init::prelude::Name, 1) with with_imported;
         "ctx" ctx: obj(crate::init::prelude::Name, 2) with with_ctx;
         "scopes" scopes: obj(crate::List<lean_obj::Nat>, 3) with with_scopes;
     }
