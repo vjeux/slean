@@ -10,9 +10,11 @@
 //! The import cache ([`slean_import_image_load`], [`slean_import_image_save`]) keys an image on
 //! everything `finalizeImport`'s result depends on: the import list, options, trust level, the
 //! caller's flags (import level, `leakEnv`, `loadExts`, ...), the module closure in order, every
-//! region file's identity (path, size, mtime, ctime, device, inode) and base address, and the identity
+//! region file's identity (path, size, mtime, device, inode) and base address, and the identity
 //! of the running binary and its loaded libraries (sorted, and for a save the ones its import's
-//! lookup saw: see [`key_libs`]). Images live in `$SLEAN_IMAGE_DIR`, else
+//! lookup saw: see [`key_libs`]). Not the files' change times, which a hard link moves: a save
+//! records them with the files' digests, and a load whose file's change time moved hashes it again
+//! ([`key_files`], spec 011 FR18). Images live in `$SLEAN_IMAGE_DIR`, else
 //! `$XDG_CACHE_HOME/slean/images`, else `~/.cache/slean/images`; `SLEAN_IMAGES=0` disables them, `SLEAN_IMAGES=load` reads but never writes them,
 //! `SLEAN_IMAGE_STATS` prints what each saved image holds and costs, and `SLEAN_IMAGE_LOG=<file>`
 //! appends one line per lookup and save (hit, miss, reject with its reason, marker, save,
@@ -44,6 +46,7 @@ use std::hash::Hasher;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+pub mod key_files;
 pub mod verify;
 
 /// A 128-bit digest: two independent SipHash-1-3 streams (std's `DefaultHasher` with fixed
@@ -175,10 +178,10 @@ impl Digest {
         }
     }
 
-    /// A file's identity: its path and `(size, mtime, ctime, dev, ino)`, or its absence. The
-    /// change time cannot be set from user space and moves on every write, rename into place or
-    /// inode reuse, so a file with other contents never has the identity an image recorded,
-    /// even when a tool restores its size and modification time.
+    /// A file's identity: its path and `(size, mtime, dev, ino)`, or its absence. Not its change
+    /// time, which a hard link made or removed moves: a file rewritten in place with its size and
+    /// modification time restored keeps this identity, and is told apart by its bytes when its
+    /// change time moved (spec 011 FR18, [`key_files`]).
     pub fn file(&mut self, path: &[u8]) {
         self.bytes(path);
         match slean_olean_abi::archive::FileId::of_path(path) {
@@ -190,13 +193,11 @@ impl Digest {
         }
     }
 
-    /// A file identity's fields (see [`Digest::file`]).
+    /// A file identity's fields but its change time (see [`Digest::file`]).
     pub fn file_id(&mut self, id: &slean_olean_abi::archive::FileId) {
         self.u64(id.size);
         self.u64(id.mtime as u64);
         self.u64(id.mtime_ns);
-        self.u64(id.ctime as u64);
-        self.u64(id.ctime_ns);
         self.u64(id.dev);
         self.u64(id.ino);
     }
@@ -281,10 +282,13 @@ pub fn sorted_lib_ids(ids: impl Iterator<Item = String>) -> Vec<String> {
 
 /// The fingerprint of an import: everything `finalizeImport`'s result depends on (see the crate
 /// documentation). `regions` is the `Array CompactedRegion` of the imported modules' parts.
+/// With it, the files it covers, whose change times it leaves out (spec 011 FR18): the regions it
+/// names by identity (the bytes this process mapped), then the binary and its libraries.
 ///
 /// # Safety
 /// The objects are valid and borrowed, of the types `slean_import_image_load` declares
 /// (`Array Import`, `Options`, `Array Name`, `Array CompactedRegion`).
+/// The regions stay mapped for the process's life (the imported parts).
 pub unsafe fn import_fingerprint(
     imports: b_lean_obj_arg,
     opts: b_lean_obj_arg,
@@ -293,12 +297,12 @@ pub unsafe fn import_fingerprint(
     module_names: b_lean_obj_arg,
     regions: b_lean_obj_arg,
     stage: Stage,
-) -> Result<String, String> {
+) -> Result<(String, Vec<key_files::KeyFile>), String> {
     // SAFETY: the objects have the declared types (the caller's contract): a `CompactedRegion`'s
     // field 0 is its file name, a `String` whose `lean_string_size` counts the trailing NUL.
     unsafe {
         let mut d = Digest::new();
-        d.bytes(b"slean import image v2");
+        d.bytes(b"slean import image v3");
         d.u64(trust_level as u64);
         d.u64(flags as u64);
         d.object(imports)?;
@@ -317,18 +321,35 @@ pub unsafe fn import_fingerprint(
         // the identity of the bytes this process mapped (recorded when the region was read),
         // else the file's current one; a region of a content-addressed archive by its path alone
         let ids = slean_olean_abi::reader::read_identities(paths.iter().copied());
+        let mut files = Vec::new();
         for (path, id) in paths.iter().zip(ids) {
-            region_identity(&mut d, path, id, content_addressed(path));
+            let content = content_addressed(path);
+            region_identity(&mut d, path, id, content);
+            if !content {
+                files.push(key_files::KeyFile {
+                    path: path.to_vec(),
+                    id: id.or_else(|| slean_olean_abi::archive::FileId::of_path(path)),
+                });
+            }
         }
         port_switches(&mut d, |v| std::env::var_os(v));
         let inputs = d.finish();
         let libs = key_libs(&inputs, stage);
         d.binary(&libs);
         let key = d.finish();
+        let exe = std::env::current_exe().unwrap_or_default();
+        for p in std::iter::once(exe.as_os_str().as_encoded_bytes())
+            .chain(libs.iter().map(|l| l.as_bytes()))
+        {
+            files.push(key_files::KeyFile {
+                path: p.to_vec(),
+                id: slean_olean_abi::archive::FileId::of_path(p),
+            });
+        }
         if let Some(log) = std::env::var_os("SLEAN_IMAGE_KEY_LOG") {
             log_key_parts(&log, &key, &libs, imports, opts, module_names, regions);
         }
-        Ok(key)
+        Ok((key, files))
     }
 }
 
@@ -1340,6 +1361,7 @@ pub fn evict(dir: &Path, max_bytes: u64, keep: &Path) {
         }
         if p != keep && std::fs::remove_file(&p).is_ok() {
             let _ = std::fs::remove_file(marker_path(&p));
+            let _ = std::fs::remove_file(key_files::files_path(&p));
             total -= len;
         }
     }
@@ -1375,7 +1397,7 @@ pub unsafe extern "C" fn slean_import_image_load(
         let found = (|| {
             let dir = image_dir()?;
             load_aot_libraries();
-            let fp = import_fingerprint(
+            let (fp, files) = import_fingerprint(
                 imports,
                 opts,
                 trust_level,
@@ -1388,6 +1410,14 @@ pub unsafe extern "C" fn slean_import_image_load(
             let path = dir.join(format!("{fp}.img"));
             if !path.exists() {
                 log_event("miss", &fp);
+                return None;
+            }
+            // spec 011 FR18: the files whose change time moved since the save still hold its bytes
+            let checked = verify::load_key()
+                .ok_or_else(|| "no image key".to_string())
+                .and_then(|key| key_files::check(&path, &files, &key));
+            if let Err(why) = checked {
+                log_event_why("reject", &fp, &why);
                 return None;
             }
             let env = match load_image_why(&path, &fp, dep_regions(regions)) {
@@ -1517,7 +1547,7 @@ pub unsafe extern "C" fn slean_import_image_save(
             }
             let dir = image_dir()?;
             load_aot_libraries();
-            let fp = import_fingerprint(
+            let (fp, files) = import_fingerprint(
                 imports,
                 opts,
                 trust_level,
@@ -1583,6 +1613,22 @@ pub unsafe extern "C" fn slean_import_image_save(
                     let t = std::time::Instant::now();
                     let c = census(env, &dep_regions(regions));
                     eprintln!("slean-image census ({:?}): {c:?}", t.elapsed());
+                }
+                // spec 011 FR18: the covered files' change times and digests, before the image (a record
+                // without its image is never read)
+                let t = std::time::Instant::now();
+                let recorded =
+                    verify::create_key().and_then(|key| key_files::record(&path, &files, &key));
+                if std::env::var_os("SLEAN_IMAGE_STATS").is_some() {
+                    eprintln!(
+                        "slean-image: recorded {} files in {:?}",
+                        files.len(),
+                        t.elapsed()
+                    );
+                }
+                if recorded.is_none() {
+                    log_event_pid("save-failed", &fp, importer);
+                    return None;
                 }
                 let t = std::time::Instant::now();
                 if let Err(e) = save_image(&path, &fp, env, dep_regions(regions)) {
