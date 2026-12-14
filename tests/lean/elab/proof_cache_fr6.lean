@@ -1,22 +1,24 @@
 /-!
 spec 038 FR6: the proof-term cache (`SLEAN_PROOF_CACHE`) changes nothing a build prints or
-writes to its `.olean`. A child `lean` elaborates the same file with the cache off, then storing
-into a fresh cache, then served from it, then from damaged entries (a byte of their checksummed
-part flipped), then from swapped entries (each key holding another theorem's well-formed entry,
-which the kernel rejects); every run prints what the run without a cache prints and writes the
-same `.olean` bytes. Lean itself ignores the variable, so the reference prints `true` throughout.
+writes to its `.olean` and `.ilean`. A child `lean` elaborates the same file with the cache off,
+then storing into a fresh cache, then served from it, then from damaged entries (a byte of their
+checksummed part flipped), then from swapped entries (each key holding another theorem's
+well-formed entry, which the kernel rejects); every run prints what the run without a cache
+prints and writes the same `.olean` and `.ilean` bytes (a cached body's references are recorded
+with its entry). Lean itself ignores the variable, so the reference prints `true` throughout.
 
 The child covers a tactic proof, a term proof, a proof that realizes an equation lemma, a proof
 naming an earlier theorem, a section variable and a universe, `decide`, `omega` (an auxiliary
 theorem), a `match` (an auxiliary definition: never cached), `sorry`, a proof that logs, a
 `where` (a lifted `let rec`), an unused `have` in a tactic proof and in a term proof (there the
 unused-variables linter warns inside the body: never cached) and an unused theorem argument
-(warned from the body's value on a hit too), with `linter.extra.unreachableTactic` on (a cached body has no
-tactic info trees for it to read) and a theorem under `linter.unusedVariables.analyzeTactics`
-(the linter then reads binder uses from the tactics' info trees), and `split` on a `match`
-(its splitter is realized as a compiled definition: never cached). A last file pins a lemma
-deprecated after the proof naming it was stored: that proof is elaborated again, so the
-deprecation warning shows.
+(warned from the body's value on a hit too), with `linter.extra.unreachableTactic` on (a cached
+body has no tactic info trees for it to read) and a theorem under
+`linter.unusedVariables.analyzeTactics` (the linter then reads binder uses from the tactics'
+info trees), and `split` on a `match` (its splitter is realized as a compiled definition: never
+cached), and `simp [← lemma]` (an auxiliary lemma `mkAuxLemma` tags `defeq` and caches; the next
+proof reuses it). A last file pins a lemma deprecated after the proof naming it was stored: that
+proof is elaborated again, so the deprecation warning shows.
 -/
 
 def child : String := "\n".intercalate [
@@ -58,7 +60,11 @@ def child : String := "\n".intercalate [
   "  | k + 1 => k",
   "theorem t17 (n : Nat) : g n ≤ n + 1 := by",
   "  unfold g",
-  "  split <;> omega"
+  "  split <;> omega",
+  "def dbl (n : Nat) : Nat := n + n",
+  "theorem dbl_def (n : Nat) : dbl n = n + n := rfl",
+  "theorem t18 (n : Nat) (h : dbl n = 4) : n + n = 4 := by simp [← dbl_def, h]",
+  "theorem t19 (n : Nat) (h : dbl n = 6) : n + n = 6 := by simp [← dbl_def, h]"
 ] ++ "\n"
 
 /-- A file whose lemma becomes deprecated between a storing run and a cached run: the proof that
@@ -73,15 +79,17 @@ def childFile : System.FilePath := "proof_cache_fr6_child.lean"
 def cacheDir : System.FilePath := "proof_cache_fr6.cache"
 
 def oleanFile : System.FilePath := "proof_cache_fr6_child.olean"
+def ileanFile : System.FilePath := "proof_cache_fr6_child.ilean"
 
-/-- What the child prints, and the `.olean` it writes. -/
-def run (cache? : Option String) (file := childFile) : IO (String × ByteArray) := do
+/-- What the child prints, and the `.olean` and `.ilean` it writes. -/
+def run (cache? : Option String) (file := childFile) : IO (String × ByteArray × ByteArray) := do
   let out ← IO.Process.output {
     cmd := (← IO.appPath).toString
-    args := #["-o", oleanFile.toString, file.toString]
+    args := #["-o", oleanFile.toString, "-i", ileanFile.toString, file.toString]
     env := #[("SLEAN_PROOF_CACHE", cache?), ("SLEAN_PROOF_CACHE_LOG", none)]
   }
-  return (s!"{out.stdout}{out.stderr}exit code {out.exitCode}", ← IO.FS.readBinFile oleanFile)
+  return (s!"{out.stdout}{out.stderr}exit code {out.exitCode}", ← IO.FS.readBinFile oleanFile,
+    ← IO.FS.readBinFile ileanFile)
 
 def entries : IO (Array System.FilePath) := do
   if !(← cacheDir.pathExists) then
@@ -96,9 +104,10 @@ def entries : IO (Array System.FilePath) := do
   IO.FS.writeFile childFile child
   let plain ← run (some "0")
   IO.println plain.1
-  let report (what : String) (r : String × ByteArray) : IO Unit := do
+  let report (what : String) (r : String × ByteArray × ByteArray) : IO Unit := do
     IO.println s!"{what} run prints the same: {r.1 == plain.1}"
-    IO.println s!"{what} run writes the same .olean: {r.2.data == plain.2.data}"
+    IO.println s!"{what} run writes the same .olean: {r.2.1.data == plain.2.1.data}"
+    IO.println s!"{what} run writes the same .ilean: {r.2.2.data == plain.2.2.data}"
   report "storing" (← run (some cacheDir.toString))
   report "cached" (← run (some cacheDir.toString))
   -- Damaged entries: a miss each (the checksum), then stored again.
@@ -123,5 +132,7 @@ def entries : IO (Array System.FilePath) := do
   IO.println depPlain.1
   let depCached ← run (some cacheDir.toString) depFile
   IO.println s!"deprecated-lemma run prints the same: {depCached.1 == depPlain.1}"
-  IO.println s!"deprecated-lemma run writes the same .olean: {depCached.2.data == depPlain.2.data}"
+  let same (a b : ByteArray) : Bool := a.data == b.data
+  IO.println s!"deprecated-lemma run writes the same .olean: {same depCached.2.1 depPlain.2.1}"
+  IO.println s!"deprecated-lemma run writes the same .ilean: {same depCached.2.2 depPlain.2.2}"
   try IO.FS.removeDirAll cacheDir catch _ => pure ()
