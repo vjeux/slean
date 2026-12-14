@@ -214,6 +214,10 @@ struct CorpusArgs {
     /// results (exit status, failing targets, every module's messages), not output bytes.
     #[arg(long)]
     out_of_the_box: bool,
+    /// Accept a `--reference` toolchain of another Lean version (FR20): both sides build with that
+    /// version (with `--slean` that version's slean).
+    #[arg(long)]
+    allow_other_reference: bool,
     /// Each side keeps one XDG cache home across the run's builds (FR18), as a user's `~/.cache`:
     /// slean's import regions, images and proof cache warm up across packages and rounds.
     #[arg(long)]
@@ -543,7 +547,11 @@ fn run_corpus(a: &CorpusArgs) -> Result<(), String> {
         None => cache.join("reports").join(format!("{tier_name}-{stamp}")),
     };
     std::fs::create_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
-    let reference = Reference::locate(a.reference.as_deref(), false, &cache.join("logs"))?;
+    let reference = Reference::locate(
+        a.reference.as_deref(),
+        a.allow_other_reference,
+        &cache.join("logs"),
+    )?;
     let mut slean_env: Vec<(String, String)> = a
         .slean_env
         .iter()
@@ -1146,4 +1154,23 @@ pub fn judge(
         Verdict::Differs
     };
     (verdict, problems, notes)
+}
+
+#[cfg(test)]
+mod args_tests {
+    use clap::Parser;
+
+    /// spec 041 FR20: `--allow-other-reference` lets a run take another Lean version's stock
+    /// toolchain as its reference; without it the reference must be v4.36.0.
+    #[test]
+    fn other_lean_versions_need_allow_other_reference() {
+        let parse = |extra: &[&str]| {
+            let argv = ["cargo xtask corpus", "run"]
+                .into_iter()
+                .chain(extra.iter().copied());
+            super::CorpusArgs::try_parse_from(argv).unwrap()
+        };
+        assert!(parse(&["--allow-other-reference"]).allow_other_reference);
+        assert!(!parse(&[]).allow_other_reference);
+    }
 }
