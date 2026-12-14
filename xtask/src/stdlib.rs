@@ -5,7 +5,7 @@
 //!
 //! The generated C comes from a Lean build directory (stage 1 of Lean's CMake build, whose
 //! `lib/temp` holds one `.c` per module). The runtime is slean-rt: none of Lean's C++ is linked
-//! but CaDiCaL and its bindings (`libcadical.a`, `cadical.cpp.o` of `libleanrt.a`).
+//! (CaDiCaL and Lean's bindings to it come from slean-cadical, spec 028 DEC-3).
 
 use crate::util::{self, Args};
 use std::collections::{BTreeMap, BTreeSet};
@@ -920,36 +920,6 @@ pub fn link_tools(bin: &Path, tools: &[&str], target: &str) -> Result<(), String
     Ok(())
 }
 
-/// The identity of the file at `path` (its path, size and modification time), which changes when
-/// it is rewritten or another file is named.
-fn file_identity(path: &Path) -> Option<String> {
-    let m = std::fs::metadata(path).ok()?;
-    Some(format!(
-        "{}\n{}\n{:?}\n",
-        path.display(),
-        m.len(),
-        m.modified().ok()
-    ))
-}
-
-/// Whether `member`, extracted from the archive `archive`, is current: extracted from this archive
-/// (its identity, recorded by [`record_extracted`]) after the archive's last change (spec 004
-/// FR30: an object a Lean build's archive gave is not linked in a build from the stock
-/// toolchain, nor the other way).
-fn extracted_current(member: &Path, archive: &Path) -> bool {
-    let from = member.with_extension("o.from");
-    matches!((mtime(member), mtime(archive)), (Some(m), Some(a)) if m > a)
-        && file_identity(archive)
-            .is_some_and(|id| std::fs::read_to_string(&from).ok().as_deref() == Some(id.as_str()))
-}
-
-/// Records that `member` was just extracted from `archive` (see [`extracted_current`]).
-fn record_extracted(member: &Path, archive: &Path) -> Result<(), String> {
-    let from = member.with_extension("o.from");
-    let id = file_identity(archive).ok_or_else(|| format!("{}: missing", archive.display()))?;
-    std::fs::write(&from, id).map_err(|e| format!("{}: {e}", from.display()))
-}
-
 /// spec 004 FR30: the stock toolchain the build takes Lean's code from (its sources' C, its
 /// archives' objects, its CaDiCaL and system libraries): elan's release of the default Lean
 /// version, when it can serve ([`crate::stock_lean::usable`]) and no Lean build is named with
@@ -1674,14 +1644,6 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     for u in &units {
         referenced.extend(crate::symbols::object_undefined(&u.o)?);
     }
-    // Lean's C++ is not linked but for CaDiCaL's bindings (when present: Lean >= v4.36 links
-    // in-process CaDiCaL, <= v4.35 invokes external `cadical`).
-    let cadical_a = lean_lib.join("libcadical.a");
-    if cadical_a.exists() {
-        for m in crate::symbols::Library::read(&cadical_a)?.members {
-            referenced.extend(m.undefined);
-        }
-    }
     let mut ported: BTreeSet<&str> = BTreeSet::new();
     let mut originals = Vec::new();
     // spec 002 FR28, FR29: the originals of ported Init and Std modules, in an archive
@@ -2079,44 +2041,11 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     }
 
     // Link arguments for `slean`: the Lean libraries in full (the IR interpreter finds compiled
-    // code with `dlsym`, so nothing may be dropped), then CaDiCaL and its bindings
-    // (`src/runtime/cadical.cpp`, which needs only `lean.h`-level runtime functions: none of Lean's
-    // other C++ is linked, slean-rt is the runtime), then the system libraries Lean's own
-    // `leanc --print-ldflags` lists.
-    let mut cpp_libs = Vec::new();
-    let cadical_a = lean_lib.join("libcadical.a");
-    {
-        if cadical_a.exists() {
-            let dir = out.join("cpp");
-            std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-            let rt = lean_lib.join("libleanrt.a");
-            let member = dir.join("cadical.cpp.o");
-            // Extracted again only when the runtime archive changed, or is another one (spec 004
-            // FR30: a build that switches between a Lean build and the stock toolchain): a fresh
-            // member's modification time re-runs the binaries' build scripts (they watch every
-            // object they link).
-            if !extracted_current(&member, &rt) {
-                let status = Command::new(&ar)
-                    .current_dir(&dir)
-                    .arg("x")
-                    .arg(&rt)
-                    .arg("cadical.cpp.o")
-                    .status()
-                    .map_err(|e| format!("{ar}: {e}"))?;
-                if !status.success() {
-                    return Err(format!("{ar} x {} cadical.cpp.o failed", rt.display()));
-                }
-                record_extracted(&member, &rt)?;
-            }
-            cpp_libs.push(member.display().to_string());
-            cpp_libs.push(cadical_a.display().to_string());
-        }
-    }
+    // code with `dlsym`, so nothing may be dropped), then the system libraries Lean's own
+    // `leanc --print-ldflags` lists. CaDiCaL and Lean's bindings to it come from slean-cadical
+    // (cadical-sys builds CaDiCaL from source; spec 028 DEC-3), not from a Lean archive.
     let linker = Linker::host();
-    // The renamed C++ originals (`slean_cpp_<sym>`) are linked only when something still pulls
-    // their archive members in: nothing cross-checks against them anymore (Phase 1B; the
-    // coordinator, Dec 12).
-    let mut tail: Vec<String> = linker.group(cpp_libs);
+    let mut tail: Vec<String> = Vec::new();
     tail.extend(match &stock {
         Some(s) => crate::stock_lean::ldflags(s)?,
         None => system_ldflags(&lean_build, &cc)?,
@@ -2224,17 +2153,6 @@ impl Linker {
                 .into_iter()
                 .map(|a| format!("-Wl,-force_load,{a}"))
                 .collect(),
-        }
-    }
-
-    /// `libs`, searched until nothing more resolves.
-    fn group(self, libs: Vec<String>) -> Vec<String> {
-        match self {
-            Linker::Gnu => std::iter::once("-Wl,--start-group".to_string())
-                .chain(libs)
-                .chain(std::iter::once("-Wl,--end-group".to_string()))
-                .collect(),
-            Linker::Ld64 => libs,
         }
     }
 
@@ -2766,7 +2684,6 @@ mod tests {
     fn link_arguments_follow_the_linker() {
         use super::Linker;
         let archives = || ["a/libInit.a".to_string(), "a/libLean.a".to_string()];
-        let libs = || vec!["libleancpp.a".to_string(), "libcadical.a".to_string()];
         assert_eq!(
             Linker::Gnu.whole_archives(archives()),
             [
@@ -2776,22 +2693,12 @@ mod tests {
                 "-Wl,--no-whole-archive"
             ]
         );
-        assert_eq!(
-            Linker::Gnu.group(libs()),
-            [
-                "-Wl,--start-group",
-                "libleancpp.a",
-                "libcadical.a",
-                "-Wl,--end-group"
-            ]
-        );
         assert_eq!(Linker::Gnu.export_dynamic(), "-rdynamic");
         assert_eq!(Linker::Gnu.drop_unused_dylibs(), None);
         assert_eq!(
             Linker::Ld64.whole_archives(archives()),
             ["-Wl,-force_load,a/libInit.a", "-Wl,-force_load,a/libLean.a"]
         );
-        assert_eq!(Linker::Ld64.group(libs()), libs());
         assert_eq!(Linker::Ld64.export_dynamic(), "-Wl,-export_dynamic");
         assert_eq!(
             Linker::Ld64.drop_unused_dylibs(),
@@ -2872,33 +2779,6 @@ mod tests {
         assert_eq!(super::multicall_drivers(&out, &drivers).unwrap(), objects);
         let after = std::fs::metadata(&objects[0]).unwrap().modified().unwrap();
         assert_eq!(before, after, "a fresh copy is not made again");
-        let _ = std::fs::remove_dir_all(&tmp);
-    }
-
-    /// spec 004 FR30: an object extracted from an archive is extracted again when the build names
-    /// another archive (a Lean build's runtime, then the stock toolchain's: a member extracted from
-    /// the first one was newer than the second and was linked in its place, referencing libstdc++
-    /// in a link with libc++), or when the archive changes; otherwise it is current.
-    #[test]
-    fn an_extracted_member_follows_its_archive() {
-        let tmp = std::env::temp_dir().join(format!("slean-extracted-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&tmp);
-        std::fs::create_dir_all(&tmp).unwrap();
-        let (stage1, stock) = (tmp.join("stage1.a"), tmp.join("stock.a"));
-        std::fs::write(&stock, "stock archive").unwrap();
-        std::thread::sleep(std::time::Duration::from_millis(20));
-        std::fs::write(&stage1, "a Lean build's archive").unwrap();
-        let member = tmp.join("cadical.cpp.o");
-        assert!(!super::extracted_current(&member, &stage1));
-        std::thread::sleep(std::time::Duration::from_millis(20));
-        std::fs::write(&member, "from stage1").unwrap();
-        super::record_extracted(&member, &stage1).unwrap();
-        assert!(super::extracted_current(&member, &stage1));
-        // Newer than the stock archive, but extracted from the other one.
-        assert!(!super::extracted_current(&member, &stock));
-        std::thread::sleep(std::time::Duration::from_millis(20));
-        std::fs::write(&stage1, "a Lean build's archive, rebuilt").unwrap();
-        assert!(!super::extracted_current(&member, &stage1));
         let _ = std::fs::remove_dir_all(&tmp);
     }
 

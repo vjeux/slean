@@ -1,6 +1,7 @@
 //! CaDiCaL in process (perf-sat track, spec 028 FR5): the solver Lean's `cadical` binary runs
-//! (CaDiCaL 2.1.2, linked into every toolchain binary with Lean's own bindings,
-//! src/runtime/cadical.cpp), driven exactly as that binary's `main` (CaDiCaL's src/cadical.cpp,
+//! (CaDiCaL 2.1.2, compiled from source by cadical-sys and linked into every toolchain binary with
+//! Lean's bindings, src/runtime/cadical.cpp, ported in [`binding`]), driven exactly as that
+//! binary's `main` (CaDiCaL's src/cadical.cpp,
 //! MIT) drives it for `bv_decide`: options in command-line order, the proof traced to a file,
 //! `read_dimacs` (which reserves the header's variables and clause ids, so the input clauses keep
 //! the ids `1..=n` that Lean's checker reads), `solve`, the proof closed, the witness read with
@@ -11,6 +12,8 @@
 //! functions: the object pointer first, then the arguments, as the C ABI passes them) and into
 //! libc's stdio. The solver object is created by Lean's binding (`lean_cadical_solver_new`), whose
 //! external object owns it (its finalizer deletes it), adopted as an [`lean_obj::Obj`].
+
+pub mod binding;
 
 use std::ffi::{CString, c_char, c_int, c_void};
 use std::marker::PhantomData;
@@ -28,9 +31,6 @@ struct CFile {
 }
 
 unsafe extern "C" {
-    /// Lean's binding: `Lean.Cadical.Internal.Solver.new` (`BaseIO Solver`, returned directly).
-    fn lean_cadical_solver_new() -> *mut lean_obj::ffi::lean_object;
-
     #[link_name = "_ZN7CaDiCaL6Solver9configureEPKc"]
     fn solver_configure(s: *mut CSolver, name: *const c_char) -> bool;
     #[link_name = "_ZN7CaDiCaL6Solver15set_long_optionEPKc"]
@@ -142,13 +142,11 @@ fn cstring(s: &str) -> CString {
 impl Solver {
     /// A fresh solver, in CaDiCaL's configuring state.
     pub fn new() -> Solver {
-        // SAFETY: Lean's binding returns an owned external object (reference count 1) whose data
-        // is a `new CaDiCaL::Solver ()`; the CaDiCaL bindings were initialized at startup
-        // (`initialize_cadical`, slean-rt-core's init).
-        let raw_obj = unsafe { lean_cadical_solver_new() };
-        // SAFETY: lean.h's `lean_external_object` is `{ lean_object m_header; lean_external_class
-        // *m_class; void *m_data; }`: the data pointer is the third pointer-sized word.
-        let raw = unsafe { *(raw_obj as *const *mut CSolver).add(2) };
+        // Lean's binding: an owned external object (reference count 1) whose data is a new
+        // `CaDiCaL::Solver`.
+        let raw_obj = binding::lean_cadical_solver_new();
+        // SAFETY: a solver external, alive: its data is the solver.
+        let raw = unsafe { slean_rt::lean::lean_get_external_data(raw_obj) } as *mut CSolver;
         // SAFETY: the reference just returned, given up to the handle.
         let obj: lean_obj::Obj = unsafe { lean_obj::ffi::from_raw(raw_obj) };
         Solver {

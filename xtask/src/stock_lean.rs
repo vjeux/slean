@@ -332,6 +332,9 @@ fn ldflags_of(text: &str, lib: &Path) -> Vec<String> {
         "-lInit",
         "-lleanrt",
         "-lcadical",
+        // Lean's C++ standard library, for CaDiCaL: slean's comes with cadical-sys (spec 028 DEC-3).
+        "-lc++",
+        "-lc++abi",
         "-lLake",
         "-lLeanExport",
         "-lgmp",
@@ -355,6 +358,15 @@ fn ldflags_of(text: &str, lib: &Path) -> Vec<String> {
                 seen_lib = true;
                 flags.push(f.to_string());
             }
+        }
+    }
+    // A `-Bstatic` ... `-Bdynamic` pair left around nothing (the C++ library's).
+    let mut i = 0;
+    while i + 1 < flags.len() {
+        if flags[i] == "-Wl,-Bstatic" && flags[i + 1] == "-Wl,-Bdynamic" {
+            flags.drain(i..i + 2);
+        } else {
+            i += 1;
         }
     }
     flags
@@ -387,10 +399,6 @@ mod tests {
             super::ldflags_of(text, Path::new("/t/lib")),
             [
                 "-L/t/lib",
-                "-Wl,-Bstatic",
-                "-lc++",
-                "-lc++abi",
-                "-Wl,-Bdynamic",
                 "-Wl,--as-needed",
                 "-lpthread",
                 "-ldl",

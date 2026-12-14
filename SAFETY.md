@@ -67,7 +67,7 @@ These are the only crates that may hold `unsafe` code. Every other crate says `#
 | `slean-term` | the kernel term store's arena: bulk, chunked and mapped expression tables |
 | `slean-record` | the raw recording readers: entry, diff and syntax fingerprints, and the command hooks |
 | `slean-leanobj` | the runtime `export!`'s generated glue: compiled originals called by address, local ELF symbols, module initializers, static Lean objects |
-| `slean-cadical` | CaDiCaL's C++ API and libc's memory streams (bv_decide in process) |
+| `slean-cadical` | CaDiCaL's C++ API (cadical-sys), the C entries of Lean's CaDiCaL bindings on Lean's external objects, and libc's memory streams (bv_decide in process) |
 | `slean-image` | import images: mapping, relocation, and the fork of the background save |
 | `slean-kernel` | the NbE kernel's arenas: the huge-page allocator, zeroed atomic tables and unchecked index reads |
 | `slean-frontend` | `Lean.Dynlib` (dlopen, dlsym, dlclose, module initializers) and the call of Lean's C++ shell `lean_main` |
