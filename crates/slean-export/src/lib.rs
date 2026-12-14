@@ -441,6 +441,15 @@ fn parse_chunk(
                 continue;
             }
         }
+        // Binders next (one line in eight), read in a window as applications are.
+        if let Some(p) = placer
+            && let Some((id, e, nl)) = fast::binder_line(&rb.bytes()[pos..])
+        {
+            chunk.lines += 1;
+            place(p, id, e, &mut chunk);
+            pos += nl + 1;
+            continue;
+        }
         // The common records parse straight from the buffer, finding their newline as
         // they end; any other line is found with a scan and parsed in full.
         if let Some((r, nl)) = fast::fast_record(&rb.bytes()[pos..], &mut chunk.ar) {

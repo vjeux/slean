@@ -158,6 +158,87 @@ pub fn fast_line(line: &[u8], ar: &mut Arenas) -> Option<FastRec> {
     record(&mut c, ar)
 }
 
+/// Bytes [`binder_line`] reads at once: a binder line of four ids of up to 16 digits fits.
+const BINDER_WIN: usize = 160;
+
+/// The binder record at the start of `buf`, `{"forallE":{"binderInfo":"…","body":B,"name":N,
+/// "type":T},"ie":I}` or `{"ie":I,"lam":{"binderInfo":"…","body":B,"name":N,"type":T}}` ending
+/// at a newline (one line in eight of an export): its id, the record, and the position of that
+/// newline, read in a window of bytes as [`app_line`] reads applications; `None` for anything
+/// else (and near the buffer's end), which [`fast_record`] then reads.
+#[inline(always)]
+pub fn binder_line(buf: &[u8]) -> Option<(u64, ERec, usize)> {
+    let w = buf.first_chunk::<BINDER_WIN>()?;
+    let lam = match w[2] {
+        b'f' => false,
+        b'i' => true,
+        _ => return None,
+    };
+    let mut i;
+    let mut id = 0;
+    if lam {
+        if w[..6] != *b"{\"ie\":" {
+            return None;
+        }
+        i = 6;
+        id = window_num(w, &mut i)?;
+        if w[i..i + 22] != *b",\"lam\":{\"binderInfo\":\"" {
+            return None;
+        }
+        i += 22;
+    } else {
+        if w[..26] != *b"{\"forallE\":{\"binderInfo\":\"" {
+            return None;
+        }
+        i = 26;
+    }
+    let bi = match (w[i], w[i + 2]) {
+        (b'd', _) if w[i..i + 16] == *b"default\",\"body\":" => {
+            i += 16;
+            BinderInfo::Default
+        }
+        (b'i', b'p') if w[i..i + 17] == *b"implicit\",\"body\":" => {
+            i += 17;
+            BinderInfo::Implicit
+        }
+        (b'i', b's') if w[i..i + 21] == *b"instImplicit\",\"body\":" => {
+            i += 21;
+            BinderInfo::InstImplicit
+        }
+        (b's', _) if w[i..i + 23] == *b"strictImplicit\",\"body\":" => {
+            i += 23;
+            BinderInfo::StrictImplicit
+        }
+        _ => return None,
+    };
+    let body = window_num(w, &mut i)?;
+    if w[i..i + 8] != *b",\"name\":" {
+        return None;
+    }
+    i += 8;
+    let name = window_num(w, &mut i)?;
+    if w[i..i + 8] != *b",\"type\":" {
+        return None;
+    }
+    i += 8;
+    let ty = window_num(w, &mut i)?;
+    if lam {
+        if w[i..i + 3] != *b"}}\n" {
+            return None;
+        }
+        return Some((id, ERec::Lam(name, ty, body, bi), i + 2));
+    }
+    if w[i..i + 7] != *b"},\"ie\":" {
+        return None;
+    }
+    i += 7;
+    id = window_num(w, &mut i)?;
+    if w[i] != b'}' || w[i + 1] != b'\n' {
+        return None;
+    }
+    Some((id, ERec::Pi(name, ty, body, bi), i + 1))
+}
+
 /// The application record at the start of `buf`, `{"app":{"arg":A,"fn":F},"ie":I}` ending at a
 /// newline (nine lines in ten of an export): `(I, F, A)` and the position of that newline. The
 /// lines [`fast_record`] reads as `ERec::App(F, A)` of id `I`, without the dispatch on the kind
@@ -550,7 +631,7 @@ fn app_window(w: &[u8; APP_WIN]) -> Option<(u64, u64, u64, usize)> {
 
 /// The eight bytes of `w` from `i`, the first in the low byte.
 #[inline(always)]
-fn word(w: &[u8; APP_WIN], i: usize) -> u64 {
+fn word<const N: usize>(w: &[u8; N], i: usize) -> u64 {
     u64::from_le_bytes(w[i..i + 8].try_into().expect("8 bytes"))
 }
 
@@ -574,7 +655,7 @@ fn fold_digits(mut v: u64) -> u64 {
 /// A JSON number of 1 to 16 digits without a leading zero at `w[*i..]` (`None` for anything
 /// else, longer numbers included: [`fast_record`] reads those), a word at a time.
 #[inline(always)]
-fn window_num(w: &[u8; APP_WIN], i: &mut usize) -> Option<u64> {
+fn window_num<const N: usize>(w: &[u8; N], i: &mut usize) -> Option<u64> {
     const ZEROS: u64 = 0x3030_3030_3030_3030;
     let x = word(w, *i) ^ ZEROS;
     let n = digit_count(x);
@@ -654,5 +735,63 @@ mod window_tests {
         assert_eq!(app_line(&padded(long)), None);
         let mut ar = Arenas::default();
         assert!(fast_record(&padded(long), &mut ar).is_some());
+    }
+}
+
+#[cfg(test)]
+mod binder_window_tests {
+    use super::*;
+
+    fn padded(line: &str) -> Vec<u8> {
+        let mut b = line.as_bytes().to_vec();
+        b.push(b'\n');
+        b.resize(b.len() + BINDER_WIN, b' ');
+        b
+    }
+
+    /// spec 014 FR11: a binder line read in a window of bytes gives the record the general
+    /// fast path gives (both binders, every binder info, ids of 1 to 16 digits), and nothing
+    /// for a line the general fast path must read.
+    #[test]
+    fn binder_lines_read_in_a_window_agree() {
+        let ids = [0u64, 7, 12_345_678, 123_456_789, 9_999_999_999_999_999];
+        let infos = ["default", "implicit", "instImplicit", "strictImplicit"];
+        for &bi in &infos {
+            for &a in &ids {
+                for &b in &ids {
+                    let pi = format!(
+                        "{{\"forallE\":{{\"binderInfo\":\"{bi}\",\"body\":{a},\"name\":{b},\"type\":{a}}},\"ie\":{b}}}"
+                    );
+                    let lam = format!(
+                        "{{\"ie\":{a},\"lam\":{{\"binderInfo\":\"{bi}\",\"body\":{b},\"name\":{a},\"type\":{b}}}}}"
+                    );
+                    for line in [pi, lam] {
+                        let buf = padded(&line);
+                        let mut ar = Arenas::default();
+                        let Some((FastRec::Expr { id, e }, nl)) = fast_record(&buf, &mut ar) else {
+                            panic!("the general fast path reads {line}");
+                        };
+                        assert_eq!(
+                            format!("{:?}", binder_line(&buf)),
+                            format!("{:?}", Some((id, e, nl))),
+                            "{line}"
+                        );
+                        assert_eq!(nl, line.len(), "{line}");
+                    }
+                }
+            }
+        }
+        for bad in [
+            "{\"forallE\":{\"binderInfo\":\"other\",\"body\":1,\"name\":2,\"type\":3},\"ie\":4}",
+            "{\"forallE\":{\"binderInfo\":\"default\",\"body\":01,\"name\":2,\"type\":3},\"ie\":4}",
+            "{\"ie\":4,\"lam\":{\"binderInfo\":\"default\",\"body\":1,\"name\":2,\"type\":3}} ",
+            "{\"ie\":4,\"letE\":{\"body\":1,\"name\":2,\"nondep\":false,\"type\":3,\"value\":5}}",
+        ] {
+            assert!(binder_line(&padded(bad)).is_none(), "{bad}");
+        }
+        // No window near the buffer's end: the general fast path reads the line.
+        let short =
+            b"{\"ie\":4,\"lam\":{\"binderInfo\":\"default\",\"body\":1,\"name\":2,\"type\":3}}\n";
+        assert!(binder_line(short).is_none());
     }
 }
