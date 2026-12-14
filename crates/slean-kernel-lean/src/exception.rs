@@ -77,6 +77,10 @@ pub enum KernelError {
     ExcessiveMemory,
     DeepRecursion,
     Interrupted,
+    /// spec 014 FR15: the reference kernel stopped a check past its handoff budget
+    /// ([`crate::interrupt::with_handoff`]) for the fast kernel to take it over. Never reported:
+    /// the caller that set the budget catches it.
+    Handoff,
 }
 
 /// Results of kernel operations.
@@ -247,7 +251,8 @@ impl KernelError {
             DeterministicTimeout => Obj::boxed(13),
             ExcessiveMemory => Obj::boxed(14),
             DeepRecursion => Obj::boxed(15),
-            Interrupted => Obj::boxed(16),
+            // Caught where the budget is set; were one to escape, an interruption.
+            Interrupted | Handoff => Obj::boxed(16),
         };
         Obj::mk_cnstr(0, &[&ex])
     }

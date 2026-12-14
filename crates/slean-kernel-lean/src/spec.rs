@@ -930,10 +930,32 @@ fn speculate(job: &Job) -> Result<Spec, Why> {
     let hb0 = heartbeats();
     // With the fast kernel deciding, the speculation is slean-kernel's check (spec 014 FR15), its
     // lookups recorded the same way; a verdict other than acceptance leaves the real check to run.
-    let r = if crate::nbe_bridge::mode() == crate::nbe_bridge::Mode::Nbe {
-        crate::nbe_bridge::speculate_check(&env, &slot.decl.get()).then_some(Ok(()))
-    } else {
-        env.check_before_add(&slot.decl.get())
+    // With it deciding the reference's long checks (`Mode::Auto`), the speculation is the
+    // reference's check within its handoff budget and slean-kernel's past it, as the real check
+    // would be.
+    let r = match crate::nbe_bridge::mode() {
+        crate::nbe_bridge::Mode::Nbe => {
+            crate::nbe_bridge::speculate_check(&env, &slot.decl.get()).then_some(Ok(()))
+        }
+        crate::nbe_bridge::Mode::Auto => {
+            let decl = slot.decl.get();
+            let t0 = crate::interrupt::ticks();
+            let mut handled = true;
+            let r = crate::interrupt::with_handoff(crate::nbe_bridge::handoff_budget(), || {
+                env.check_before_add(&decl).unwrap_or_else(|| {
+                    handled = false;
+                    Ok(())
+                })
+            });
+            match r {
+                Err(e) if matches!(*e, crate::exception::KernelError::Handoff) => {
+                    crate::interrupt::set_ticks(t0);
+                    crate::nbe_bridge::speculate_check(&env, &decl).then_some(Ok(()))
+                }
+                r => handled.then_some(r),
+            }
+        }
+        _ => env.check_before_add(&slot.decl.get()),
     };
     let allocs = heartbeats() - hb0;
     let ticks = crate::interrupt::ticks();
@@ -974,6 +996,7 @@ fn describe(e: &crate::exception::KernelError) -> String {
         K::DeterministicTimeout => "deterministic timeout".into(),
         K::DeepRecursion => "deep recursion".into(),
         K::Interrupted => "interrupted".into(),
+        K::Handoff => "handed off".into(),
         K::Other(s) => format!("other: {s}"),
         _ => "type error".into(),
     }
