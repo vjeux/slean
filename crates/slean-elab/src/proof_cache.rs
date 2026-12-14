@@ -208,8 +208,11 @@ const T_LIT_NAT: u8 = 17;
 const T_LIT_STR: u8 = 18;
 const T_MDATA: u8 = 19;
 const T_PROJ: u8 = 20;
+/// An object the elaboration shared with a term the environment holds (an entry's [`Source`]):
+/// the source, the path to the object in it, and the object's hash.
+const T_FOREIGN: u8 = 21;
 
-const MAGIC: &[u8] = b"slean-fr6-v4\n";
+const MAGIC: &[u8] = b"slean-fr6-v5\n";
 const T_TRAILER: u8 = 0xff;
 
 /// What the encoding does not represent: free variables, metavariables, metadata holding
@@ -224,6 +227,8 @@ struct Enc {
     // its object lives.
     keep: Vec<Obj>,
     next: u32,
+    // The objects written as references into an entry's sources (`foreign_map`), by address.
+    foreign: FxHashMap<usize, (u32, Vec<u8>)>,
 }
 
 impl Enc {
@@ -233,6 +238,7 @@ impl Enc {
             ids: FxHashMap::default(),
             keep: Vec::new(),
             next: 0,
+            foreign: FxHashMap::default(),
         }
     }
     fn var(&mut self, mut v: u64) {
@@ -360,6 +366,14 @@ impl Enc {
         let mut stack: Vec<(Expr, bool)> = vec![(root.clone(), false)];
         while let Some((e, expanded)) = stack.pop() {
             if self.seen(e.obj()).is_some() {
+                continue;
+            }
+            if !expanded && let Some((src, path)) = self.foreign.get(&e.obj().addr()).cloned() {
+                self.out.push(T_FOREIGN);
+                self.var(src as u64);
+                self.bytes(&path);
+                self.var(lean_types::expr_data::ExprDataApi::hash(&e));
+                self.done(e.obj());
                 continue;
             }
             if !expanded {
@@ -529,6 +543,8 @@ struct Dec<'a> {
     b: &'a [u8],
     at: usize,
     objs: Vec<Obj>,
+    // The `T_FOREIGN` records read so far (source, path, hash); each stands as a placeholder.
+    foreign: Vec<Foreign>,
 }
 
 impl Dec<'_> {
@@ -679,9 +695,361 @@ impl Dec<'_> {
                 let i = self.nat()?;
                 Expr::proj(n, i, self.expr()?).into_obj()
             }
+            T_FOREIGN => {
+                let source = u32::try_from(self.var()?).ok()?;
+                let path = self.bytes()?.to_vec();
+                let hash = self.var()?;
+                let k = self.foreign.len();
+                self.foreign.push(Foreign { source, path, hash });
+                placeholder(k).into_obj()
+            }
             _ => return None,
         })
     }
+}
+
+/// A `T_FOREIGN` record: the object at `path` in the entry's source `source`, whose hash is
+/// `hash`.
+struct Foreign {
+    source: u32,
+    path: Vec<u8>,
+    hash: u64,
+}
+
+/// The metavariable standing for the `k`-th foreign object of a decoded entry until its source is
+/// at hand ([`Probe::hit`]): stored bodies hold no metavariable.
+fn placeholder(k: usize) -> Expr {
+    use lean_types::lean::expr::MVarIdApi as _;
+    Expr::mvar(lean_types::lean::expr::MVarId::mk(Name::num(
+        Name::str(Name::anonymous(), LString::new("_sleanForeign")),
+        Nat::from_u64(k as u64),
+    )))
+}
+
+/// The index of a placeholder (`placeholder`).
+fn placeholder_index(e: &Expr) -> Option<usize> {
+    use lean_types::lean::expr::MVarIdApi as _;
+    let ExprView::Mvar { mvar_id } = e.view() else {
+        return None;
+    };
+    let NameView::Num { pre, i } = mvar_id.name().view() else {
+        return None;
+    };
+    let NameView::Str { str, .. } = pre.view() else {
+        return None;
+    };
+    if str.as_str() != "_sleanForeign" {
+        return None;
+    }
+    usize::try_from(i.to_u64()?).ok()
+}
+
+// -------------------------------------------------------------------------------------------------
+// Foreign objects (spec 038 DEC-3). The elaboration of a proof shares objects with terms the
+// environment holds: the theorem's own type (a hypothesis's type the proof restates), a constant
+// it unfolds (its value) or rewrites with (its type, an equation lemma's right side). A module's
+// file writes a shared object once, so a cached proof decoded into fresh objects wrote some
+// subterms twice: the same constants and values, other bytes (cedar's `Int64`: 464 more). An
+// entry therefore names each object the stored proof shared with such a term by where it lies,
+// and a hit takes that object from the term the current elaboration holds.
+
+/// A term an entry's foreign objects lie in.
+#[derive(Clone)]
+enum Source {
+    /// The header's type (`Probe::header_ty`).
+    Header,
+    /// A constant's type.
+    Type(Name),
+    /// A definition's value.
+    Value(Name),
+}
+
+/// The children of `e` with the step leading to each (`foreign_map`'s paths).
+fn children_of(e: &Expr) -> Vec<(u8, Expr)> {
+    match e.view() {
+        ExprView::App { r#fn, arg } => vec![(0, r#fn.clone()), (1, arg.clone())],
+        ExprView::Lam {
+            binder_type, body, ..
+        }
+        | ExprView::ForallE {
+            binder_type, body, ..
+        } => vec![(2, binder_type.clone()), (3, body.clone())],
+        ExprView::LetE {
+            r#type,
+            value,
+            body,
+            ..
+        } => vec![(4, r#type.clone()), (5, value.clone()), (6, body.clone())],
+        ExprView::Mdata { expr, .. } => vec![(7, expr.clone())],
+        ExprView::Proj { r#struct, .. } => vec![(8, r#struct.clone())],
+        _ => Vec::new(),
+    }
+}
+
+/// The object at `path` in `root`.
+fn at_path(root: &Expr, path: &[u8]) -> Option<Expr> {
+    let mut e = root.clone();
+    for step in path {
+        let next = children_of(&e)
+            .into_iter()
+            .find(|(s, _)| s == step)
+            .map(|(_, c)| c)?;
+        e = next;
+    }
+    Some(e)
+}
+
+/// The objects of `roots` that `terms` hold, by address, with the first root holding each and its
+/// path there (breadth first: the shortest): any object of the header's type without a free
+/// variable (the first root: an auxiliary theorem's type restates the theorem's statement with
+/// its very objects, bound variables included), and the closed ones (no loose bound variable) of
+/// the others. A path is made only for an object `terms` hold (each node keeps its parent).
+fn foreign_map(roots: &[Expr], terms: &[&Expr]) -> FxHashMap<usize, (u32, Vec<u8>)> {
+    use lean_types::expr_data::ExprDataApi as _;
+    // The objects the entry holds.
+    let mut wanted: FxHashMap<usize, ()> = FxHashMap::default();
+    let mut keep: Vec<Expr> = Vec::new();
+    let mut stack: Vec<Expr> = terms.iter().map(|t| (*t).clone()).collect();
+    while let Some(e) = stack.pop() {
+        if wanted.insert(e.obj().addr(), ()).is_some() {
+            continue;
+        }
+        for (_, c) in children_of(&e) {
+            stack.push(c);
+        }
+        keep.push(e);
+    }
+    let mut map: FxHashMap<usize, (u32, Vec<u8>)> = FxHashMap::default();
+    let mut visited: FxHashMap<usize, ()> = FxHashMap::default();
+    // Each queued node: its parent's index in `nodes` (`u32::MAX` for a root) and the step to it.
+    let mut nodes: Vec<(u32, u8)> = Vec::new();
+    for (i, r) in roots.iter().enumerate() {
+        let mut queue = std::collections::VecDeque::new();
+        nodes.push((u32::MAX, 0));
+        queue.push_back((r.clone(), (nodes.len() - 1) as u32));
+        while let Some((e, at)) = queue.pop_front() {
+            if visited.insert(e.obj().addr(), ()).is_some() {
+                continue;
+            }
+            let admissible = if i == 0 {
+                !e.has_fvar()
+            } else {
+                e.loose_bvar_range() == 0
+            };
+            if admissible && wanted.contains_key(&e.obj().addr()) {
+                let mut path = Vec::new();
+                let mut k = at;
+                while nodes[k as usize].0 != u32::MAX {
+                    path.push(nodes[k as usize].1);
+                    k = nodes[k as usize].0;
+                }
+                path.reverse();
+                map.insert(e.obj().addr(), (i as u32, path));
+            }
+            for (step, c) in children_of(&e) {
+                nodes.push((at, step));
+                queue.push_back((c, (nodes.len() - 1) as u32));
+            }
+        }
+    }
+    drop(keep);
+    map
+}
+
+/// The terms a proof stored now may share objects with: the header's type `header_ty`, then the
+/// type of each constant it or `terms` name (a definition's value too: a proof that
+/// unfolds a definition its statement names holds its value's objects without naming it) that
+/// the environment holds on this branch, but for the entry's own auxiliary theorems (`own`).
+fn entry_sources(
+    env: &lean_types::lean::environment::LeanEnvironment,
+    header_ty: &Expr,
+    terms: &[&Expr],
+    own: &std::collections::HashSet<String>,
+) -> (Vec<Source>, Vec<Expr>) {
+    let mut sources = vec![Source::Header];
+    let mut roots = vec![header_ty.clone()];
+    let mut names = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    constants_of(header_ty, &mut names, &mut seen);
+    for t in terms {
+        constants_of(t, &mut names, &mut seen);
+    }
+    for n in names {
+        if own.contains(&name_string(&n)) {
+            continue;
+        }
+        if let Some((ty, val)) = source_terms(env, &n) {
+            sources.push(Source::Type(n.clone()));
+            roots.push(ty);
+            if let Some(v) = val {
+                sources.push(Source::Value(n));
+                roots.push(v);
+            }
+        }
+    }
+    (sources, roots)
+}
+
+/// The type of the constant `n` on this branch, and its value when it is a definition (without
+/// waiting: a theorem of this file gives its statement).
+fn source_terms(
+    env: &lean_types::lean::environment::LeanEnvironment,
+    n: &Name,
+) -> Option<(Expr, Option<Expr>)> {
+    use lean_types::OptionApi as _;
+    use lean_types::lean::declaration::{
+        ConstantInfoView, ConstantValApi as _, DefinitionValApi as _,
+    };
+    use lean_types::lean::environment::{
+        AsyncConstApi as _, AsyncConstantInfoApi as _, ConstantKind,
+    };
+    let ac = slean_env::environment::find_async_const_q(env.clone(), n.clone(), true);
+    if let Some(ac) = ac.get() {
+        let info = ac.const_info();
+        if matches!(info.kind(), ConstantKind::Thm | ConstantKind::Axiom) {
+            return Some((info.sig().get().r#type().clone(), None));
+        }
+    }
+    let info = slean_env::environment::find_q(env.clone(), n.clone(), true);
+    let info = info.get()?;
+    let val = match info.view() {
+        ConstantInfoView::DefnInfo { val } => Some(val.value().clone()),
+        _ => None,
+    };
+    Some((slean_data::vocab::declaration::ci_type(info), val))
+}
+
+/// The objects an entry's foreign records name, from the current environment and the probe's
+/// closed type; `None` when a source is missing or its object differs (another hash).
+fn resolve_foreign(
+    core: &mut lean_types::monad::CoreM<'_>,
+    entry: &Entry,
+    header_ty: &Expr,
+) -> Option<Vec<Expr>> {
+    use lean_types::expr_data::ExprDataApi as _;
+    use slean_core::rt::CoreOps as _;
+    let mut roots: Vec<Option<Expr>> = vec![None; entry.sources.len()];
+    let mut out = Vec::with_capacity(entry.foreign.len());
+    for f in &entry.foreign {
+        let i = f.source as usize;
+        if roots.get(i)?.is_none() {
+            let root = match entry.sources.get(i)? {
+                Source::Header => header_ty.clone(),
+                Source::Type(n) | Source::Value(n) => {
+                    // A reserved name not on this branch is brought into scope, as the
+                    // missing-constants check does.
+                    if !slean_env::environment::contains(core.env(), n.clone(), true)
+                        && slean_env::resolve_name::is_reserved_name(core.env(), n.clone())
+                    {
+                        let _ = slean_meta::reserved_name_action::execute_reserved_name_action(
+                            core,
+                            n.clone(),
+                        );
+                    }
+                    let (ty, val) = source_terms(&core.env(), n)?;
+                    match entry.sources.get(i)? {
+                        Source::Value(_) => val?,
+                        _ => ty,
+                    }
+                }
+            };
+            roots[i] = Some(root);
+        }
+        let o = at_path(roots[i].as_ref()?, &f.path)?;
+        let header = matches!(entry.sources.get(i)?, Source::Header);
+        if (!header && o.loose_bvar_range() != 0)
+            || lean_types::expr_data::ExprDataApi::hash(&o) != f.hash
+        {
+            return None;
+        }
+        out.push(o);
+    }
+    Some(out)
+}
+
+/// `e` with each placeholder replaced by its foreign object (`objs`); the nodes above one are
+/// made anew, the rest kept.
+fn fill_foreign(e: &Expr, objs: &[Expr]) -> Option<Expr> {
+    use lean_types::expr_data::ExprDataApi as _;
+    if !e.has_expr_mvar() {
+        return Some(e.clone());
+    }
+    let mut done: FxHashMap<usize, Expr> = FxHashMap::default();
+    let mut keep: Vec<Expr> = Vec::new();
+    let mut stack: Vec<(Expr, bool)> = vec![(e.clone(), false)];
+    while let Some((x, expanded)) = stack.pop() {
+        let addr = x.obj().addr();
+        if done.contains_key(&addr) {
+            continue;
+        }
+        if !x.has_expr_mvar() {
+            keep.push(x.clone());
+            done.insert(addr, x);
+            continue;
+        }
+        if let Some(k) = placeholder_index(&x) {
+            keep.push(x.clone());
+            done.insert(addr, objs.get(k)?.clone());
+            continue;
+        }
+        if !expanded {
+            stack.push((x.clone(), true));
+            for (_, c) in children_of(&x) {
+                stack.push((c, false));
+            }
+            continue;
+        }
+        let get = |c: &Expr| done.get(&c.obj().addr()).cloned();
+        let y = match x.view() {
+            ExprView::App { r#fn, arg } => Expr::app(get(r#fn)?, get(arg)?),
+            ExprView::Lam {
+                binder_name,
+                binder_type,
+                body,
+                binder_info,
+            } => Expr::lam(
+                binder_name.clone(),
+                get(binder_type)?,
+                get(body)?,
+                binder_info,
+            ),
+            ExprView::ForallE {
+                binder_name,
+                binder_type,
+                body,
+                binder_info,
+            } => Expr::forall_e(
+                binder_name.clone(),
+                get(binder_type)?,
+                get(body)?,
+                binder_info,
+            ),
+            ExprView::LetE {
+                decl_name,
+                r#type,
+                value,
+                body,
+                nondep,
+            } => Expr::let_e(
+                decl_name.clone(),
+                get(r#type)?,
+                get(value)?,
+                get(body)?,
+                nondep,
+            ),
+            ExprView::Mdata { data_0, expr } => Expr::mdata(data_0.clone(), get(expr)?),
+            ExprView::Proj {
+                type_name,
+                idx,
+                r#struct,
+            } => Expr::proj(type_name.clone(), idx.clone(), get(r#struct)?),
+            _ => return None,
+        };
+        keep.push(x.clone());
+        done.insert(addr, y);
+    }
+    let out = done.get(&e.obj().addr()).cloned()?;
+    (!out.has_expr_mvar()).then_some(out)
 }
 
 /// A declaration the proof's elaboration added that the proof names: an auxiliary theorem
@@ -711,12 +1079,21 @@ struct Entry {
     /// first): what the module's `.olean` takes. It keeps a write a later backtrack undid in the
     /// branch's own state, so it can hold more than the `Aux::ModUse` list (the branch's own).
     checked_uses: Vec<(Name, bool, bool)>,
+    /// The terms the foreign records point into (`entry_sources`).
+    sources: Vec<Source>,
+    /// The foreign records of a decoded entry, in placeholder order.
+    foreign: Vec<Foreign>,
 }
 
-/// `entry`'s encoding: the records, then the trailer naming the auxiliary declarations' parts
-/// and the body.
-fn encode_entry(entry: &Entry) -> Result<Vec<u8>, Unsupported> {
+/// `entry`'s encoding: the records, then the trailer naming the auxiliary declarations' parts,
+/// the body and the sources. An object `foreign` holds (by address) is written as a reference
+/// into the source and path it names.
+fn encode_entry(
+    entry: &Entry,
+    foreign: FxHashMap<usize, (u32, Vec<u8>)>,
+) -> Result<Vec<u8>, Unsupported> {
     let mut enc = Enc::new();
+    enc.foreign = foreign;
     let mut parts: Vec<(u8, Vec<u32>)> = Vec::new();
     for a in &entry.aux {
         match a {
@@ -745,6 +1122,15 @@ fn encode_entry(entry: &Entry) -> Result<Vec<u8>, Unsupported> {
         }
     }
     let body = enc.expr(&entry.body)?;
+    let sources: Vec<(u64, u32)> = entry
+        .sources
+        .iter()
+        .map(|s| match s {
+            Source::Header => (0, 0),
+            Source::Type(n) => (1, enc.name(n)),
+            Source::Value(n) => (2, enc.name(n)),
+        })
+        .collect();
     enc.out.push(T_TRAILER);
     enc.var(parts.len() as u64);
     for (kind, ids) in parts {
@@ -755,6 +1141,11 @@ fn encode_entry(entry: &Entry) -> Result<Vec<u8>, Unsupported> {
         }
     }
     enc.var(body as u64);
+    enc.var(sources.len() as u64);
+    for (kind, n) in sources {
+        enc.var(kind);
+        enc.var(n as u64);
+    }
     Ok(enc.out)
 }
 
@@ -764,6 +1155,7 @@ fn decode_entry(bytes: &[u8]) -> Option<Entry> {
         b: bytes,
         at: 0,
         objs: Vec::new(),
+        foreign: Vec::new(),
     };
     while *bytes.get(d.at)? != T_TRAILER {
         let o = d.record()?;
@@ -813,11 +1205,28 @@ fn decode_entry(bytes: &[u8]) -> Option<Entry> {
     }
     let bi = d.var()? as usize;
     let body = Expr::from_obj(d.objs.get(bi)?.clone());
+    let ns = d.var()? as usize;
+    let mut sources = Vec::with_capacity(ns);
+    for _ in 0..ns {
+        let kind = d.var()?;
+        let n = d.var()? as usize;
+        sources.push(match kind {
+            0 => Source::Header,
+            1 => Source::Type(Name::from_obj(d.objs.get(n)?.clone())),
+            2 => Source::Value(Name::from_obj(d.objs.get(n)?.clone())),
+            _ => return None,
+        });
+    }
+    if d.foreign.iter().any(|f| f.source as usize >= sources.len()) {
+        return None;
+    }
     Some(Entry {
         aux,
         body,
         refs: Vec::new(),
         checked_uses: Vec::new(),
+        sources,
+        foreign: d.foreign,
     })
 }
 
@@ -956,6 +1365,7 @@ fn entry_of_file(bytes: &[u8]) -> Option<Entry> {
         b: enc,
         at: 0,
         objs: Vec::new(),
+        foreign: Vec::new(),
     };
     let n = usize::try_from(d.var()?).ok()?;
     let main = enc.get(d.at..)?.get(..n)?;
@@ -1003,6 +1413,7 @@ fn decode_uses(bytes: &[u8]) -> Option<Vec<(Name, bool, bool)>> {
         b: bytes,
         at: 0,
         objs: Vec::new(),
+        foreign: Vec::new(),
     };
     while *bytes.get(d.at)? != T_TRAILER {
         let o = d.record()?;
@@ -1207,6 +1618,9 @@ use std::time::Instant;
 
 /// A theorem body about to be elaborated, with its cache key.
 pub struct Probe {
+    /// The header's type (`DefViewElabHeaderData.type`, over the theorem's parameters): the
+    /// object the theorem's type is made from, the source its foreign objects lie in first.
+    header_ty: Expr,
     key: Key,
     fvars: LArray<Expr>,
     closed_ty: Expr,
@@ -1276,6 +1690,7 @@ pub fn probe(
     lparams: &List<Name>,
     vars: &LArray<Expr>,
     xs: &LArray<Expr>,
+    header_ty: &Expr,
     ty: &Expr,
     stx: &Syntax,
     decl_stx: &Syntax,
@@ -1356,6 +1771,7 @@ pub fn probe(
     };
     let origin = origin(m, &fvars);
     Some(Probe {
+        header_ty: header_ty.clone(),
         key,
         fvars,
         closed_ty,
@@ -1376,13 +1792,12 @@ impl Probe {
         use lean_types::expr_data::ExprDataApi as _;
         use slean_core::rt::CoreOps as _;
         let start = Instant::now();
-        let Some(entry) = lookup(dir()?, &self.key) else {
+        let Some(mut entry) = lookup(dir()?, &self.key) else {
             log("miss", &self.decl, start.elapsed().as_micros());
             return None;
         };
         let t_lookup = start.elapsed().as_micros();
-        let body = &entry.body;
-        if body.loose_bvar_range() as usize > self.fvars.len() {
+        if entry.body.loose_bvar_range() as usize > self.fvars.len() {
             log("reject-shape", &self.decl, start.elapsed().as_micros());
             return None;
         }
@@ -1428,7 +1843,47 @@ impl Probe {
                 }
             }
         }
-        let val = slean_leanobj::instantiate::instantiate_rev(body, &self.fvars);
+        // The objects the stored elaboration shared with the environment's terms (the theorem's
+        // type, a definition it unfolded, an equation lemma), taken from them again: a module
+        // writes a shared object once.
+        if !entry.foreign.is_empty() {
+            let header = {
+                use slean_meta::basic::MetaOps as _;
+                m.inner_mut().instantiate_mvars(self.header_ty.clone())
+            };
+            let filled =
+                resolve_foreign(m.inner_mut().inner_mut(), &entry, &header).and_then(|objs| {
+                    let body = fill_foreign(&entry.body, &objs)?;
+                    let mut aux = Vec::with_capacity(entry.aux.len());
+                    for a in &entry.aux {
+                        aux.push(match a {
+                            Aux::Thm {
+                                name,
+                                lparams,
+                                ty,
+                                val,
+                                side,
+                            } => Aux::Thm {
+                                name: name.clone(),
+                                lparams: lparams.clone(),
+                                ty: fill_foreign(ty, &objs)?,
+                                val: fill_foreign(val, &objs)?,
+                                side: *side,
+                            },
+                            Aux::Realize(n) => Aux::Realize(n.clone()),
+                            Aux::ModUse(n, e, mt) => Aux::ModUse(n.clone(), *e, *mt),
+                        });
+                    }
+                    Some((body, aux))
+                });
+            let Some((body, aux)) = filled else {
+                log("miss-foreign", &self.decl, start.elapsed().as_micros());
+                return None;
+            };
+            entry.body = body;
+            entry.aux = aux;
+        }
+        let val = slean_leanobj::instantiate::instantiate_rev(&entry.body, &self.fvars);
         // A proof naming a constant deprecated since it was stored: elaborating it warns.
         {
             use slean_core::rt::CoreOps as _;
@@ -1776,12 +2231,56 @@ impl Probe {
             log("skip-ilean-origin", &self.decl, us);
             return;
         };
-        let Ok(enc) = encode_entry(&Entry {
-            aux,
-            body,
-            refs: Vec::new(),
-            checked_uses: Vec::new(),
-        }) else {
+        // The terms the proof may share objects with, and those objects (spec 038 DEC-3: a hit
+        // shares them again). `roots` keeps them alive while the map's addresses are used.
+        let (sources, roots) = {
+            use slean_core::rt::CoreOps as _;
+            let own: std::collections::HashSet<String> = aux
+                .iter()
+                .filter_map(|a| match a {
+                    Aux::Thm { name, .. } => Some(name_string(name)),
+                    _ => None,
+                })
+                .collect();
+            let mut terms: Vec<&Expr> = vec![&body];
+            for a in &aux {
+                if let Aux::Thm { ty, val, .. } = a {
+                    terms.push(ty);
+                    terms.push(val);
+                }
+            }
+            // The header's type with its metavariables instantiated: the objects the theorem's type
+            // is made of (`instantiateMVars` gives the instantiation each assigned metavariable
+            // holds, which the elaboration's terms share).
+            let header = {
+                use slean_meta::basic::MetaOps as _;
+                m.inner_mut().instantiate_mvars(self.header_ty.clone())
+            };
+            entry_sources(&m.inner_mut().inner_mut().env(), &header, &terms, &own)
+        };
+        let foreign = {
+            let mut terms: Vec<&Expr> = vec![&body];
+            for a in &aux {
+                if let Aux::Thm { ty, val, .. } = a {
+                    terms.push(ty);
+                    terms.push(val);
+                }
+            }
+            foreign_map(&roots, &terms)
+        };
+        let encoded = encode_entry(
+            &Entry {
+                aux,
+                body,
+                refs: Vec::new(),
+                checked_uses: Vec::new(),
+                sources,
+                foreign: Vec::new(),
+            },
+            foreign,
+        );
+        drop(roots);
+        let Ok(enc) = encoded else {
             log("skip-encode", &self.decl, us);
             return;
         };
@@ -2664,6 +3163,7 @@ fn decode_refs(bytes: &[u8]) -> Option<Refs> {
         b: bytes,
         at: 0,
         objs: Vec::new(),
+        foreign: Vec::new(),
     };
     while *bytes.get(d.at)? != T_TRAILER {
         let o = d.record()?;
