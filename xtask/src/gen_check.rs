@@ -73,14 +73,8 @@ pub fn generators(root: &Path) -> Vec<Generator> {
             // spec 016 FR46: each crate's closed constants and their ports.txt section, from the
             // other entries, before the exports that port them.
             name: "closed constants".into(),
-            args: strs(&[
-                "abi-gen",
-                "--exports",
-                "--constants",
-                "--lean-build",
-                "target/lean4/build/release/stage1",
-            ]),
-            inputs: with(&["/ports.txt", "lean-patches/"]),
+            args: strs(&["abi-gen", "--exports", "--constants"]),
+            inputs: with(&["/ports.txt"]),
             // Its module line in src/lib.rs is written once, as derived/mod.rs's is, not an output.
             outputs: strs(&["/src/gen/constants.rs", "/ports.txt"]),
         },
@@ -88,14 +82,8 @@ pub fn generators(root: &Path) -> Vec<Generator> {
             // spec 016 FR50: slean-lake's configuration encoders, from Lake's elaborated
             // `mkDeclFields`/`toToml` definitions (an entry switched on stays on).
             name: "lake encoders".into(),
-            args: strs(&[
-                "abi-gen",
-                "--exports",
-                "--encoders",
-                "--lean-build",
-                "target/lean4/build/release/stage1",
-            ]),
-            inputs: with(&["lean-patches/"]),
+            args: strs(&["abi-gen", "--exports", "--encoders"]),
+            inputs: with(&[]),
             outputs: strs(&[
                 "crates/slean-lake/src/gen/encoders.rs",
                 "crates/slean-lake/ports.txt",
@@ -105,14 +93,8 @@ pub fn generators(root: &Path) -> Vec<Generator> {
             // spec 016 FR51: slean-lake's configuration TOML decoders, from Lake's elaborated
             // `decodeToml`/`ConfigTomlInfo` definitions (an entry switched on stays on).
             name: "lake decoders".into(),
-            args: strs(&[
-                "abi-gen",
-                "--exports",
-                "--decoders",
-                "--lean-build",
-                "target/lean4/build/release/stage1",
-            ]),
-            inputs: with(&["lean-patches/"]),
+            args: strs(&["abi-gen", "--exports", "--decoders"]),
+            inputs: with(&[]),
             outputs: strs(&[
                 "crates/slean-lake/src/gen/decoders.rs",
                 "crates/slean-lake/ports.txt",
@@ -120,14 +102,8 @@ pub fn generators(root: &Path) -> Vec<Generator> {
         },
         Generator {
             name: "port exports".into(),
-            args: strs(&[
-                "abi-gen",
-                "--exports",
-                "--force",
-                "--lean-build",
-                "target/lean4/build/release/stage1",
-            ]),
-            inputs: with(&["/ports.txt", "lean-patches/"]),
+            args: strs(&["abi-gen", "--exports", "--force"]),
+            inputs: with(&["/ports.txt"]),
             outputs: strs(&["/src/gen/exports.rs"]),
         },
         Generator {
@@ -158,7 +134,6 @@ pub fn generators(root: &Path) -> Vec<Generator> {
                 "xtask/src/grammar_gen.rs".to_string(),
                 "xtask/src/grammar_gen_pp.rs".to_string(),
                 "xtask/src/grammar_gen_init.rs".to_string(),
-                "lean-patches/".to_string(),
                 "crates/slean-grammar/direct-calls.txt".to_string(),
                 // The output crate's record and dependencies decide its direct paths.
                 format!("crates/{krate}/direct-calls.txt"),
@@ -465,7 +440,7 @@ pub fn run_args(root: &Path, g: &Generator, touched: &[&str], monads: &[String])
             || *p == "crates/lean-abi-gen/calls-aux.txt"
             || *p == "crates/lean-abi-gen/calls-used.txt"
             || TABLES.contains(p);
-        (!data && ABI_INPUTS.iter().any(|q| p.starts_with(q))) || p.starts_with("lean-patches/")
+        !data && ABI_INPUTS.iter().any(|q| p.starts_with(q))
     });
     let crates: std::collections::BTreeSet<&str> = touched
         .iter()
@@ -533,13 +508,6 @@ fn regenerate(
     let sysroot = lean_sysroot()?;
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
     for g in run {
-        if g.args.iter().any(|a| a == "--exports") && !root.join("target/slean/obj").is_dir() {
-            eprintln!(
-                "gen-check: skipping the {}: they need slean's objects (`cargo xtask slean` first)",
-                g.name
-            );
-            continue;
-        }
         let args = run_args(&root, g, touched, monads);
         let t = std::time::Instant::now();
         eprintln!("gen-check: {} (cargo xtask {})", g.name, args.join(" "));

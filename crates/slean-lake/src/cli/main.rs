@@ -61,9 +61,9 @@ mod lo {
     pub const CHECK_FROM_EXPORT: usize = 22;
     pub const CHALLENGE_FROM_EXPORT: usize = 23;
     pub const SOLUTION_FROM_EXPORT: usize = 24;
-    /// slean's `sleanDescribe?` (lean-patches/0071).
-    pub const SLEAN_DESCRIBE: usize = 25;
-    pub const BUILTIN_LINT: usize = 26;
+    pub const BUILTIN_LINT: usize = 25;
+    /// slean's `sleanDescribe?` (Rust-only Lake CLI option, appended past upstream `LakeOptions` fields).
+    pub const SLEAN_DESCRIBE: usize = 26;
 }
 
 /// The byte fields of a `LakeOptions`.
@@ -920,10 +920,6 @@ lean_obj::import! {
     fn package_unpack(pkg: Obj, file: FilePath, log: Obj) -> Obj = "l_Lake_Package_unpack";
     /// `Lake.Package.uploadRelease` (LogIO)
     fn package_upload_release(pkg: Obj, tag: LString, log: Obj) -> Obj = "l_Lake_Package_uploadRelease";
-    /// `Lake.setupFile` (patched: the `sleanDescribe?` directory last)
-    fn setup_file(cfg: Obj, file: FilePath, header: Obj, build_cfg: Obj, slean_describe: Obj) -> u32 = "l_Lake_setupFile";
-    /// `Lake.sleanDescribe` (lean-patches/0071, IO)
-    fn slean_describe(ws: Obj, dir: FilePath, header: Obj) -> Result<Obj, IoError> = "l_Lake_sleanDescribe";
     /// `Lake.serve` (IO UInt32)
     fn serve(cfg: Obj, args: &LArray<LString>) -> Result<u32, IoError> = "l_Lake_serve";
     /// `Lake.Package.test` (LakeT IO UInt32)
@@ -1309,12 +1305,12 @@ fn lake_build_cmd(c: &mut Cli) -> R<()> {
     let opts = c.opts().clone();
     let config = c.load_config()?;
     let ws = c.load_workspace(config)?;
-    // slean: the workspace offered to the native build (lean-patches/0071).
+    // slean: the workspace offered to the native build.
     if let Some(dir) = opt(field(&opts, lo::SLEAN_DESCRIBE)) {
-        io(slean_describe(
+        io(crate::cli::serve::slean_describe(
             ws.clone(),
             FilePath::cast_ref(dir).clone(),
-            none(),
+            lean_types::Option::none(),
         ))?;
     }
     lake_build_loaded(c, &opts, &ws)
@@ -1507,14 +1503,14 @@ fn lake_setup_file_cmd(c: &mut Cli) -> R<()> {
                 }
             }
         };
-        // slean: the workspace also offered to the native build (lean-patches/0071).
+        // slean: the workspace also offered to the native build.
         let describe = field(&opts, lo::SLEAN_DESCRIBE).clone();
-        exit(setup_file(
+        exit(crate::cli::serve::setup_file(
             load_config,
             FilePath::mk(file),
-            header,
+            lean_types::Option::from_obj(header),
             build_cfg,
-            describe,
+            lean_types::Option::from_obj(describe),
         ))
     })
 }
@@ -1994,8 +1990,8 @@ fn initial_options(args: Obj, elan: Obj, lean: Obj, lake: Obj) -> Obj {
         none(),
         none(),
         none(),
-        none(),
         lint_args,
+        none(),
     ];
     Obj::new_ctor(0, objs, LAKE_OPTIONS_BYTES)
         .u8(lob::VERBOSITY, 1)

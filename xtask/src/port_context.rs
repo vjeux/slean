@@ -5,7 +5,7 @@
 //! function with its typed signature, or an `import!` line with its C signature (specializations
 //! flagged); and the lean-types API of the types in its signature.
 
-use crate::lean_patches::{c_symbol, defined_symbols, for_each_ir, rust_ty, signature};
+use crate::port_sigs::{c_symbol, defined_symbols, for_each_ir, rust_ty, signature};
 use lean_abi_gen::types::TypeDb;
 use slean_ir::types::{Decl, IrType};
 use slean_term::{ExprId, ExprView, Terms};

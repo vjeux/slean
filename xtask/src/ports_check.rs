@@ -9,11 +9,10 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-pub const USAGE: &str = "  ports-check [--lean-build DIR]
-      The ports' consistency check of `xtask slean`, without compiling: every Lean module Rust
-      swaps in defines all its required symbols (referenced from other objects, its
-      initializers, its public declarations). Reads Lean's objects from target/slean/obj (built
-      by `xtask stdlib`) and the Rust side from the generated glue and `#[no_mangle]` items.
+pub const USAGE: &str = "  ports-check [--check-objects [--lean-build DIR]]
+      Check every crate's `ports.txt` for contradictions (`# compiled` holds or `# unreferenced`
+      marks beside an active entry). With `--check-objects`, also run the legacy hybrid-binary
+      check against compiled Lean objects in `target/slean/obj`.
 ";
 
 /// The `#[no_mangle]` functions and statics of hand-written Rust (outside gen/).
@@ -155,6 +154,18 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             overridden.join("\n")
         ));
     }
+    let head = std::process::Command::new("git")
+        .args(["rev-parse", "--short=8", "HEAD"])
+        .current_dir(&root)
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_default();
+    if !args.iter().any(|a| a == "--check-objects") {
+        // Default all-Rust builds link no compiled Lean/Lake/LeanExport objects; checking stale
+        // `target/slean/obj/*.o` files (e.g. from earlier patched Phase-1 builds) is opt-in.
+        println!("ports-check at {head}: ports.txt clean");
+        return Ok(());
+    }
     let lean_build = args
         .iter()
         .position(|a| a == "--lean-build")
@@ -227,12 +238,6 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             ));
         }
     }
-    let head = std::process::Command::new("git")
-        .args(["rev-parse", "--short=8", "HEAD"])
-        .current_dir(&root)
-        .output()
-        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
-        .unwrap_or_default();
     if partly.is_empty() {
         println!("ports-check at {head}: {swapped} swapped modules, each wholly defined in Rust");
         Ok(())

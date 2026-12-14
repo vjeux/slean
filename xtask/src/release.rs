@@ -609,11 +609,7 @@ fn build(args: &Args) -> Result<(), String> {
     for b in slean_tools(&toolchain, &stock)? {
         stage_tool(&toolchain.join("bin").join(&b), &stage.join("bin").join(&b))?;
     }
-    for r in [
-        util::BUILD_STAMP,
-        crate::lean_build::PATCH_RECORD,
-        "slean-profile.txt",
-    ] {
+    for r in [util::BUILD_STAMP, "slean-profile.txt"] {
         if toolchain.join(r).is_file() {
             std::fs::copy(toolchain.join(r), stage.join(r)).map_err(|e| format!("{r}: {e}"))?;
         }
@@ -649,7 +645,6 @@ fn build(args: &Args) -> Result<(), String> {
             "crates",
             "Cargo.toml",
             "Cargo.lock",
-            "lean-patches",
         ],
     )?;
     let clean = util::source_key(&root)? == source && uncommitted.is_empty();

@@ -16,7 +16,7 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_auxRecExt, l_Lean_noConfusionExt, l___private_Lean_AuxRecursor_0__Lean_sparseCasesOnExt];
+    globals [l_Lean_auxRecExt, l___private_Lean_AuxRecursor_0__Lean_sparseCasesOnExt, l_Lean_noConfusionExt];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_AuxRecursor_0__Lean_initFn_00___x40_Lean_AuxRecursor_4193738739____hygCtx___hyg_2_ -> l_Lean_auxRecExt, init l___private_Lean_AuxRecursor_0__Lean_initFn_00___x40_Lean_AuxRecursor_163548097____hygCtx___hyg_2_ -> l___private_Lean_AuxRecursor_0__Lean_sparseCasesOnExt, init l___private_Lean_AuxRecursor_0__Lean_initFn_00___x40_Lean_AuxRecursor_3873369295____hygCtx___hyg_2_ -> l_Lean_noConfusionExt] meta [];
     global l_Lean_instInhabitedNoConfusionInfo = crate::derived::lean_inst_inhabited_no_confusion_info;
@@ -327,7 +327,7 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_auxParentProjInfoExt, l_Lean_projectionFnInfoExt];
+    globals [l_Lean_projectionFnInfoExt, l_Lean_auxParentProjInfoExt];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_ProjFns_0__Lean_initFn_00___x40_Lean_ProjFns_2949225815____hygCtx___hyg_2_ -> l_Lean_projectionFnInfoExt, init l___private_Lean_ProjFns_0__Lean_initFn_00___x40_Lean_ProjFns_2425873161____hygCtx___hyg_2_ -> l_Lean_auxParentProjInfoExt] meta [];
     global l_Lean_instInhabitedAuxParentProjectionInfo = crate::derived::lean_inst_inhabited_aux_parent_projection_info;
@@ -407,10 +407,10 @@ lean_obj::export! {
     forward [
     ];
     extern_boxed [
-        l_Lean_closureMaxArgsFn___boxed = lean_closure_max_args(O) -> O; // Lean.closureMaxArgsFn (boxed, over its extern symbol)
-        l_Lean_libUVVersionFn___boxed = lean_libuv_version(O) -> O; // Lean.libUVVersionFn (boxed, over its extern symbol)
-        l_Lean_maxSmallNatFn___boxed = lean_max_small_nat(O) -> O; // Lean.maxSmallNatFn (boxed, over its extern symbol)
         l_Lean_openSSLVersionFn___boxed = lean_openssl_version(O) -> O; // Lean.openSSLVersionFn (boxed, over its extern symbol)
+        l_Lean_libUVVersionFn___boxed = lean_libuv_version(O) -> O; // Lean.libUVVersionFn (boxed, over its extern symbol)
+        l_Lean_closureMaxArgsFn___boxed = lean_closure_max_args(O) -> O; // Lean.closureMaxArgsFn (boxed, over its extern symbol)
+        l_Lean_maxSmallNatFn___boxed = lean_max_small_nat(O) -> O; // Lean.maxSmallNatFn (boxed, over its extern symbol)
     ];
     aliases [];
     globals [];

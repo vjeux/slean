@@ -187,7 +187,7 @@ pub fn repo_root() -> PathBuf {
 /// the tree's Rust expects, and every affected test would fail for that reason alone.
 fn check_slean_toolchain(
     bin: &std::path::Path,
-    minor: slean_version::LeanMinor,
+    _minor: slean_version::LeanMinor,
 ) -> Result<(), String> {
     let Some(dir) = bin.parent().and_then(|b| b.parent()) else {
         return Ok(());
@@ -197,7 +197,6 @@ fn check_slean_toolchain(
     if !dir.starts_with(&target) || !dir.join("bin").join("lake").exists() {
         return Ok(());
     }
-    crate::lean_build::check_patch_record_for(&dir, minor)?;
     // spec 040 FR19: built by the last `cargo xtask slean`, which succeeded, from the tree's
     // sources.
     crate::util::check_build_stamp(&dir, &crate::util::source_key(&crate::util::repo_root())?)

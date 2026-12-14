@@ -329,6 +329,12 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Init_System_FilePath, runtime_initialize_Init_Data_String_Search] meta [];
     forward [
     ];
+    extern_boxed [
+        l___private_Lean_Compiler_FFI_0__Lean_Compiler_FFI_getBuiltinLinkerFlags___boxed = lean_get_linker_flags(u8) -> O; // _private.Lean.Compiler.FFI.0.Lean.Compiler.FFI.getBuiltinLinkerFlags (boxed, over its extern symbol)
+        l___private_Lean_Compiler_FFI_0__Lean_Compiler_FFI_getLeancExtraFlags___boxed = lean_get_leanc_extra_flags(O) -> O; // _private.Lean.Compiler.FFI.0.Lean.Compiler.FFI.getLeancExtraFlags (boxed, over its extern symbol)
+        l___private_Lean_Compiler_FFI_0__Lean_Compiler_FFI_getBuiltinInternalLinkerFlags___boxed = lean_get_internal_linker_flags(O) -> O; // _private.Lean.Compiler.FFI.0.Lean.Compiler.FFI.getBuiltinInternalLinkerFlags (boxed, over its extern symbol)
+        l___private_Lean_Compiler_FFI_0__Lean_Compiler_FFI_getLeancInternalFlags___boxed = lean_get_leanc_internal_flags(O) -> O; // _private.Lean.Compiler.FFI.0.Lean.Compiler.FFI.getLeancInternalFlags (boxed, over its extern symbol)
+    ];
     aliases [];
     globals [];
     scalar_globals [];
@@ -1700,9 +1706,10 @@ lean_obj::export! {
     ];
     extern_boxed [
         l_Lean_runInit___boxed = lean_run_init(O borrowed, O borrowed, O borrowed, O borrowed, void) -> O; // Lean.runInit (boxed, over its extern symbol)
+        l___private_Lean_Compiler_InitAttr_0__Lean_runModInitCore___boxed = lean_run_mod_init_core(O borrowed, void) -> O; // _private.Lean.Compiler.InitAttr.0.Lean.runModInitCore (boxed, over its extern symbol)
     ];
     aliases [];
-    globals [l_Lean_builtinInitAttr, l_Lean_interpretedModInits, l_Lean_regularInitAttr];
+    globals [l_Lean_interpretedModInits, l_Lean_regularInitAttr, l_Lean_builtinInitAttr];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Compiler_InitAttr_0__Lean_initFn_00___x40_Lean_Compiler_InitAttr_3590725331____hygCtx___hyg_2_ -> l_Lean_interpretedModInits, init l___private_Lean_Compiler_InitAttr_0__Lean_initFn_00___x40_Lean_Compiler_InitAttr_3980671908____hygCtx___hyg_2_ -> l_Lean_regularInitAttr, builtin l___private_Lean_Compiler_InitAttr_0__Lean_regularInitAttr___regBuiltin_Lean_regularInitAttr_docString__1 "Lean.regularInitAttr" DocString, builtin l___private_Lean_Compiler_InitAttr_0__Lean_regularInitAttr___regBuiltin_Lean_regularInitAttr_declRange__3 "Lean.regularInitAttr" DeclRange, init l___private_Lean_Compiler_InitAttr_0__Lean_initFn_00___x40_Lean_Compiler_InitAttr_1632222590____hygCtx___hyg_2_ -> l_Lean_builtinInitAttr, builtin l___private_Lean_Compiler_InitAttr_0__Lean_builtinInitAttr___regBuiltin_Lean_builtinInitAttr_docString__1 "Lean.builtinInitAttr" DocString, builtin l___private_Lean_Compiler_InitAttr_0__Lean_builtinInitAttr___regBuiltin_Lean_builtinInitAttr_declRange__3 "Lean.builtinInitAttr" DeclRange] meta [constant l_Lean_registerInitAttr___auto__1 "Lean.registerInitAttr._auto_1"];
     port "_private.Lean.Compiler.InitAttr.0.Lean.getIOTypeArg" = crate::compiler::init_attr::get_io_type_arg_entry {
@@ -1973,7 +1980,7 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l___private_Lean_Compiler_MetaAttr_0__Lean_declMetaExt, l___private_Lean_Compiler_MetaAttr_0__Lean_metaExt];
+    globals [l___private_Lean_Compiler_MetaAttr_0__Lean_metaExt, l___private_Lean_Compiler_MetaAttr_0__Lean_declMetaExt];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Compiler_MetaAttr_0__Lean_initFn_00___x40_Lean_Compiler_MetaAttr_246726276____hygCtx___hyg_2_ -> l___private_Lean_Compiler_MetaAttr_0__Lean_metaExt, init l___private_Lean_Compiler_MetaAttr_0__Lean_initFn_00___x40_Lean_Compiler_MetaAttr_358778973____hygCtx___hyg_2_ -> l___private_Lean_Compiler_MetaAttr_0__Lean_declMetaExt] meta [];
     port "_private.Lean.Compiler.MetaAttr.0.Lean.initFn._@.Lean.Compiler.MetaAttr.246726276._hygCtx._hyg.2" = crate::compiler::meta_attr::init_fn_meta_ext {
@@ -2286,7 +2293,7 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_Compiler_compiler_check, l_Lean_Compiler_compiler_checkMeta, l_Lean_Compiler_compiler_ignoreBorrowAnnotation, l_Lean_Compiler_compiler_inLeanIR, l_Lean_Compiler_compiler_postponeCompile, l_Lean_Compiler_compiler_relaxedMetaCheck, l_Lean_Compiler_compiler_traceUnnormalized];
+    globals [l_Lean_Compiler_compiler_check, l_Lean_Compiler_compiler_traceUnnormalized, l_Lean_Compiler_compiler_checkMeta, l_Lean_Compiler_compiler_relaxedMetaCheck, l_Lean_Compiler_compiler_ignoreBorrowAnnotation, l_Lean_Compiler_compiler_postponeCompile, l_Lean_Compiler_compiler_inLeanIR];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Compiler_Options_0__Lean_Compiler_initFn_00___x40_Lean_Compiler_Options_1849413889____hygCtx___hyg_4_ -> l_Lean_Compiler_compiler_check, init l___private_Lean_Compiler_Options_0__Lean_Compiler_initFn_00___x40_Lean_Compiler_Options_3304370316____hygCtx___hyg_4_ -> l_Lean_Compiler_compiler_traceUnnormalized, init l___private_Lean_Compiler_Options_0__Lean_Compiler_initFn_00___x40_Lean_Compiler_Options_3249429079____hygCtx___hyg_4_ -> l_Lean_Compiler_compiler_checkMeta, init l___private_Lean_Compiler_Options_0__Lean_Compiler_initFn_00___x40_Lean_Compiler_Options_4218354360____hygCtx___hyg_4_ -> l_Lean_Compiler_compiler_relaxedMetaCheck, init l___private_Lean_Compiler_Options_0__Lean_Compiler_initFn_00___x40_Lean_Compiler_Options_17255182____hygCtx___hyg_4_ -> l_Lean_Compiler_compiler_ignoreBorrowAnnotation, init l___private_Lean_Compiler_Options_0__Lean_Compiler_initFn_00___x40_Lean_Compiler_Options_222989792____hygCtx___hyg_4_ -> l_Lean_Compiler_compiler_postponeCompile, init l___private_Lean_Compiler_Options_0__Lean_Compiler_initFn_00___x40_Lean_Compiler_Options_3877235242____hygCtx___hyg_4_ -> l_Lean_Compiler_compiler_inLeanIR] meta [];
     port "_private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.1849413889._hygCtx._hyg.4" = crate::compiler::options::init_fn_compiler_check {
@@ -2330,7 +2337,7 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_Compiler_nospecializeAttr, l_Lean_Compiler_specializeAttr, l_Lean_Compiler_weakSpecializeAttr];
+    globals [l_Lean_Compiler_nospecializeAttr, l_Lean_Compiler_weakSpecializeAttr, l_Lean_Compiler_specializeAttr];
     scalar_globals [];
     init_steps runtime [constant l_Lean_Compiler_instInhabitedSpecializeAttributeKind_default "Lean.Compiler.instInhabitedSpecializeAttributeKind.default" u8, constant l_Lean_Compiler_instInhabitedSpecializeAttributeKind "Lean.Compiler.instInhabitedSpecializeAttributeKind" u8, init l___private_Lean_Compiler_Specialize_0__Lean_Compiler_initFn_00___x40_Lean_Compiler_Specialize_250634751____hygCtx___hyg_2_ -> l_Lean_Compiler_nospecializeAttr, builtin l___private_Lean_Compiler_Specialize_0__Lean_Compiler_nospecializeAttr___regBuiltin_Lean_Compiler_nospecializeAttr_docString__1 "Lean.Compiler.nospecializeAttr" DocString, builtin l___private_Lean_Compiler_Specialize_0__Lean_Compiler_nospecializeAttr___regBuiltin_Lean_Compiler_nospecializeAttr_declRange__3 "Lean.Compiler.nospecializeAttr" DeclRange, init l___private_Lean_Compiler_Specialize_0__Lean_Compiler_initFn_00___x40_Lean_Compiler_Specialize_1607742496____hygCtx___hyg_2_ -> l_Lean_Compiler_weakSpecializeAttr, builtin l___private_Lean_Compiler_Specialize_0__Lean_Compiler_weakSpecializeAttr___regBuiltin_Lean_Compiler_weakSpecializeAttr_docString__1 "Lean.Compiler.weakSpecializeAttr" DocString, builtin l___private_Lean_Compiler_Specialize_0__Lean_Compiler_weakSpecializeAttr___regBuiltin_Lean_Compiler_weakSpecializeAttr_declRange__3 "Lean.Compiler.weakSpecializeAttr" DeclRange, init l___private_Lean_Compiler_Specialize_0__Lean_Compiler_initFn_00___x40_Lean_Compiler_Specialize_149776412____hygCtx___hyg_2_ -> l_Lean_Compiler_specializeAttr, builtin l___private_Lean_Compiler_Specialize_0__Lean_Compiler_specializeAttr___regBuiltin_Lean_Compiler_specializeAttr_docString__1 "Lean.Compiler.specializeAttr" DocString, builtin l___private_Lean_Compiler_Specialize_0__Lean_Compiler_specializeAttr___regBuiltin_Lean_Compiler_specializeAttr_declRange__3 "Lean.Compiler.specializeAttr" DeclRange] meta [];
     port "Lean.Compiler.instBEqSpecializeAttributeKind.beq" = crate::derived::lean_compiler_inst_beq_specialize_attribute_kind_beq {

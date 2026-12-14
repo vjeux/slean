@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 4ded91d8e16e0816
+//! ports.txt fingerprint: aa4766f9309adee3
 
 lean_obj::export! {
     module lean_defeqattrib = "Lean.DefEqAttrib";
@@ -17,7 +17,7 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_backwardDefeqAttr, l_Lean_backward_defeqAttrib_useBackward, l_Lean_defeqAttr];
+    globals [l_Lean_backward_defeqAttrib_useBackward, l_Lean_backwardDefeqAttr, l_Lean_defeqAttr];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_DefEqAttrib_0__Lean_initFn_00___x40_Lean_DefEqAttrib_4069019935____hygCtx___hyg_4_ -> l_Lean_backward_defeqAttrib_useBackward, init l___private_Lean_DefEqAttrib_0__Lean_initFn_00___x40_Lean_DefEqAttrib_1921203779____hygCtx___hyg_2_ -> l_Lean_backwardDefeqAttr, builtin l___private_Lean_DefEqAttrib_0__Lean_backwardDefeqAttr___regBuiltin_Lean_backwardDefeqAttr_docString__1 "Lean.backwardDefeqAttr" DocString, builtin l___private_Lean_DefEqAttrib_0__Lean_backwardDefeqAttr___regBuiltin_Lean_backwardDefeqAttr_declRange__3 "Lean.backwardDefeqAttr" DeclRange, init l___private_Lean_DefEqAttrib_0__Lean_initFn_00___x40_Lean_DefEqAttrib_585514292____hygCtx___hyg_2_ -> l_Lean_defeqAttr, builtin l___private_Lean_DefEqAttrib_0__Lean_defeqAttr___regBuiltin_Lean_defeqAttr_docString__1 "Lean.defeqAttr" DocString, builtin l___private_Lean_DefEqAttrib_0__Lean_defeqAttr___regBuiltin_Lean_defeqAttr_declRange__3 "Lean.defeqAttr" DeclRange] meta [];
     port "_private.Lean.DefEqAttrib.0.Lean.isDefEqCareful" = crate::def_eq_attrib::is_def_eq_careful {
@@ -753,12 +753,12 @@ lean_obj::export! {
     forward [
     ];
     extern_boxed [
-        l_Lean_MVarId_checkedAssign___boxed = lean_checked_assign(O, O, O, O, O, O, void) -> O; // Lean.MVarId.checkedAssign (boxed, over its extern symbol)
-        l_Lean_Meta_inferType___boxed = lean_infer_type(O, O, O, O, O, void) -> O; // Lean.Meta.inferType (boxed, over its extern symbol)
-        l_Lean_Meta_isExprDefEqAux___boxed = lean_is_expr_def_eq(O, O, O, O, O, O, void) -> O; // Lean.Meta.isExprDefEqAux (boxed, over its extern symbol)
         l_Lean_Meta_isLevelDefEqAux___boxed = lean_is_level_def_eq(O, O, O, O, O, O, void) -> O; // Lean.Meta.isLevelDefEqAux (boxed, over its extern symbol)
-        l_Lean_Meta_synthPending___boxed = lean_synth_pending(O, O, O, O, O, void) -> O; // Lean.Meta.synthPending (boxed, over its extern symbol)
         l_Lean_Meta_whnf___boxed = lean_whnf(O, O, O, O, O, void) -> O; // Lean.Meta.whnf (boxed, over its extern symbol)
+        l_Lean_Meta_synthPending___boxed = lean_synth_pending(O, O, O, O, O, void) -> O; // Lean.Meta.synthPending (boxed, over its extern symbol)
+        l_Lean_MVarId_checkedAssign___boxed = lean_checked_assign(O, O, O, O, O, O, void) -> O; // Lean.MVarId.checkedAssign (boxed, over its extern symbol)
+        l_Lean_Meta_isExprDefEqAux___boxed = lean_is_expr_def_eq(O, O, O, O, O, O, void) -> O; // Lean.Meta.isExprDefEqAux (boxed, over its extern symbol)
+        l_Lean_Meta_inferType___boxed = lean_infer_type(O, O, O, O, O, void) -> O; // Lean.Meta.inferType (boxed, over its extern symbol)
     ];
     aliases [];
     globals [l_Lean_Meta_isDefEqStuckExceptionId, l_Lean_Meta_maxSynthPendingDepth];
@@ -2125,13 +2125,13 @@ lean_obj::export! {
         fn l___private_Lean_Meta_Basic_0__Lean_Meta_initFn_00___x40_Lean_Meta_Basic_4196696338____hygCtx___hyg_2_(x0: void) -> eio ();
         boxed l___private_Lean_Meta_Basic_0__Lean_Meta_initFn_00___x40_Lean_Meta_Basic_4196696338____hygCtx___hyg_2____boxed;
     }
-    global l_Lean_Meta_instImpl_00___x40_Lean_Meta_Basic_383016249____hygCtx___hyg_24_ = crate::gen_constants::c_l_lean_meta_instimpl_00_x40_lean_meta_basic_383016249_hygctx_hyg_24;
-    global l_Lean_Meta_instTypeNameFunInfo = crate::gen_constants::c_l_lean_meta_insttypenamefuninfo;
-    global l___private_Lean_Meta_Basic_0__Lean_Meta_instImpl_00___x40_Lean_Meta_Basic_373817412____hygCtx___hyg_13_ = crate::gen_constants::c_l_private_lean_meta_basic_0_lean_meta_instimpl_00_x40_lean_meta_basic_373817412_hygctx_hyg_13;
-    global l_Lean_Meta_instInhabitedConfigWithKey = crate::gen_constants::c_l_lean_meta_instinhabitedconfigwithkey;
-    global l_Lean_Meta_instInhabitedConfigWithKey___private__1 = crate::gen_constants::c_l_lean_meta_instinhabitedconfigwithkey_private_1;
     global l_Lean_Meta_CanUnfoldPredicateConfig_atMatcher: u8 = crate::gen_constants::c_l_lean_meta_canunfoldpredicateconfig_atmatcher;
     global l_Lean_Meta_CanUnfoldPredicateConfig_default: u8 = crate::gen_constants::c_l_lean_meta_canunfoldpredicateconfig_default;
+    global l_Lean_Meta_instImpl_00___x40_Lean_Meta_Basic_383016249____hygCtx___hyg_24_ = crate::gen_constants::c_l_lean_meta_instimpl_00_x40_lean_meta_basic_383016249_hygctx_hyg_24;
+    global l_Lean_Meta_instInhabitedConfigWithKey = crate::gen_constants::c_l_lean_meta_instinhabitedconfigwithkey;
+    global l_Lean_Meta_instTypeNameFunInfo = crate::gen_constants::c_l_lean_meta_insttypenamefuninfo;
+    global l___private_Lean_Meta_Basic_0__Lean_Meta_instImpl_00___x40_Lean_Meta_Basic_373817412____hygCtx___hyg_13_ = crate::gen_constants::c_l_private_lean_meta_basic_0_lean_meta_instimpl_00_x40_lean_meta_basic_373817412_hygctx_hyg_13;
+    global l_Lean_Meta_instInhabitedConfigWithKey___private__1 = crate::gen_constants::c_l_lean_meta_instinhabitedconfigwithkey_private_1;
 }
 
 lean_obj::export! {
@@ -2410,7 +2410,7 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_Meta_autoLift, l_Lean_Meta_coeDeclAttr];
+    globals [l_Lean_Meta_coeDeclAttr, l_Lean_Meta_autoLift];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Meta_Coe_0__Lean_Meta_initFn_00___x40_Lean_Meta_Coe_1863807188____hygCtx___hyg_2_ -> l_Lean_Meta_coeDeclAttr, builtin l___private_Lean_Meta_Coe_0__Lean_Meta_coeDeclAttr___regBuiltin_Lean_Meta_coeDeclAttr_docString__1 "Lean.Meta.coeDeclAttr" DocString, builtin l___private_Lean_Meta_Coe_0__Lean_Meta_coeDeclAttr___regBuiltin_Lean_Meta_coeDeclAttr_declRange__3 "Lean.Meta.coeDeclAttr" DeclRange, init l___private_Lean_Meta_Coe_0__Lean_Meta_initFn_00___x40_Lean_Meta_Coe_1330821246____hygCtx___hyg_4_ -> l_Lean_Meta_autoLift] meta [];
     port "Lean.Meta.coerceSimpleRecordingNames?" = crate::coe::exports::coerce_simple_recording_names_q {
@@ -3331,7 +3331,7 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_Meta_backward_eqns_deepRecursiveSplit, l_Lean_Meta_backward_eqns_nonrecursive, l_Lean_Meta_eqnOptionsExt, l_Lean_Meta_eqnsExt, l___private_Lean_Meta_Eqns_0__Lean_Meta_getEqnsFnsRef, l___private_Lean_Meta_Eqns_0__Lean_Meta_getUnfoldEqnFnsRef];
+    globals [l_Lean_Meta_backward_eqns_nonrecursive, l_Lean_Meta_backward_eqns_deepRecursiveSplit, l_Lean_Meta_eqnOptionsExt, l___private_Lean_Meta_Eqns_0__Lean_Meta_getEqnsFnsRef, l_Lean_Meta_eqnsExt, l___private_Lean_Meta_Eqns_0__Lean_Meta_getUnfoldEqnFnsRef];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn_00___x40_Lean_Meta_Eqns_1128896756____hygCtx___hyg_4_ -> l_Lean_Meta_backward_eqns_nonrecursive, init l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn_00___x40_Lean_Meta_Eqns_1234379183____hygCtx___hyg_4_ -> l_Lean_Meta_backward_eqns_deepRecursiveSplit, constant l_Lean_Meta_eqnAffectingOptions "Lean.Meta.eqnAffectingOptions", init l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn_00___x40_Lean_Meta_Eqns_177189230____hygCtx___hyg_2_ -> l_Lean_Meta_eqnOptionsExt, init l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn_00___x40_Lean_Meta_Eqns_758090479____hygCtx___hyg_2_, init l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn_00___x40_Lean_Meta_Eqns_3508565914____hygCtx___hyg_2_ -> l___private_Lean_Meta_Eqns_0__Lean_Meta_getEqnsFnsRef, constant l_Lean_Meta_instInhabitedEqnsExtState_default "Lean.Meta.instInhabitedEqnsExtState.default", constant l_Lean_Meta_instInhabitedEqnsExtState "Lean.Meta.instInhabitedEqnsExtState", init l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn_00___x40_Lean_Meta_Eqns_222358314____hygCtx___hyg_2_ -> l_Lean_Meta_eqnsExt, init l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn_00___x40_Lean_Meta_Eqns_408789758____hygCtx___hyg_2_ -> l___private_Lean_Meta_Eqns_0__Lean_Meta_getUnfoldEqnFnsRef, init l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn_00___x40_Lean_Meta_Eqns_3137104340____hygCtx___hyg_2_] meta [];
     global l_Lean_Meta_instInhabitedEqnsExtState = crate::derived::lean_meta_inst_inhabited_eqns_ext_state;
@@ -3508,7 +3508,7 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_Meta_CheckAssignment_checkAssignmentExceptionId, l_Lean_Meta_CheckAssignment_outOfScopeExceptionId, l_Lean_Meta_backward_isDefEq_implicitBump, l_Lean_Meta_backward_isDefEq_lazyProjDelta, l_Lean_Meta_backward_isDefEq_lazyWhnfCore, l_Lean_Meta_backward_isDefEq_respectTransparency, l_Lean_Meta_backward_isDefEq_respectTransparency_instanceSearchTypes, l_Lean_Meta_backward_isDefEq_respectTransparency_types, l_Lean_Meta_backward_isDefEq_throwOnStuckAfterApp, l_Lean_Meta_trace_Meta_isDefEq_printTransparency];
+    globals [l_Lean_Meta_backward_isDefEq_lazyProjDelta, l_Lean_Meta_backward_isDefEq_lazyWhnfCore, l_Lean_Meta_backward_isDefEq_respectTransparency, l_Lean_Meta_backward_isDefEq_respectTransparency_types, l_Lean_Meta_backward_isDefEq_implicitBump, l_Lean_Meta_backward_isDefEq_throwOnStuckAfterApp, l_Lean_Meta_backward_isDefEq_respectTransparency_instanceSearchTypes, l_Lean_Meta_trace_Meta_isDefEq_printTransparency, l_Lean_Meta_CheckAssignment_checkAssignmentExceptionId, l_Lean_Meta_CheckAssignment_outOfScopeExceptionId];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_initFn_00___x40_Lean_Meta_ExprDefEq_3184283097____hygCtx___hyg_4_ -> l_Lean_Meta_backward_isDefEq_lazyProjDelta, init l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_initFn_00___x40_Lean_Meta_ExprDefEq_3626275840____hygCtx___hyg_4_ -> l_Lean_Meta_backward_isDefEq_lazyWhnfCore, init l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_initFn_00___x40_Lean_Meta_ExprDefEq_3774369566____hygCtx___hyg_4_ -> l_Lean_Meta_backward_isDefEq_respectTransparency, init l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_initFn_00___x40_Lean_Meta_ExprDefEq_2004534191____hygCtx___hyg_4_ -> l_Lean_Meta_backward_isDefEq_respectTransparency_types, init l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_initFn_00___x40_Lean_Meta_ExprDefEq_2115981163____hygCtx___hyg_4_ -> l_Lean_Meta_backward_isDefEq_implicitBump, init l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_initFn_00___x40_Lean_Meta_ExprDefEq_1785608378____hygCtx___hyg_4_ -> l_Lean_Meta_backward_isDefEq_throwOnStuckAfterApp, init l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_initFn_00___x40_Lean_Meta_ExprDefEq_2877766863____hygCtx___hyg_4_ -> l_Lean_Meta_backward_isDefEq_respectTransparency_instanceSearchTypes, init l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_initFn_00___x40_Lean_Meta_ExprDefEq_4012138160____hygCtx___hyg_4_ -> l_Lean_Meta_trace_Meta_isDefEq_printTransparency, init l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_CheckAssignment_initFn_00___x40_Lean_Meta_ExprDefEq_1872676577____hygCtx___hyg_2_ -> l_Lean_Meta_CheckAssignment_checkAssignmentExceptionId, init l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_CheckAssignment_initFn_00___x40_Lean_Meta_ExprDefEq_1623836216____hygCtx___hyg_2_ -> l_Lean_Meta_CheckAssignment_outOfScopeExceptionId, init l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_initFn_00___x40_Lean_Meta_ExprDefEq_2987699203____hygCtx___hyg_2_] meta [];
     port "Lean.Meta.DefEqArgsFirstPassResult.ok.elim" = crate::derived::lean_meta_def_eq_args_first_pass_result_ok_elim {
@@ -4326,8 +4326,8 @@ lean_obj::export! {
     }
     global l_Lean_Meta_Hint_textInsertionWidget = crate::gen_constants::c_l_lean_meta_hint_textinsertionwidget;
     global l_Lean_Meta_Hint_tryThisDiffWidget = crate::gen_constants::c_l_lean_meta_hint_trythisdiffwidget;
-    global l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00__private_Lean_Meta_Hint_0__Lean_Meta_Hint_mkDiffString_spec__0___closed__0___boxed__const__1 = crate::gen_constants::c_l_private_init_data_list_impl_0_list_flatmaptr_go_at_00_private_lean_meta_hint_0_lean_meta_hint_mkdiffstring_spec_0_closed_0_boxed_const_1;
     global l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00__private_Lean_Meta_Hint_0__Lean_Meta_Hint_mkDiffString_spec__1___closed__0___boxed__const__1 = crate::gen_constants::c_l_private_init_data_list_impl_0_list_flatmaptr_go_at_00_private_lean_meta_hint_0_lean_meta_hint_mkdiffstring_spec_1_closed_0_boxed_const_1;
+    global l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00__private_Lean_Meta_Hint_0__Lean_Meta_Hint_mkDiffString_spec__0___closed__0___boxed__const__1 = crate::gen_constants::c_l_private_init_data_list_impl_0_list_flatmaptr_go_at_00_private_lean_meta_hint_0_lean_meta_hint_mkdiffstring_spec_0_closed_0_boxed_const_1;
     global l___private_Init_While_0__repeatM_erased___at___00Lean_Diff_diff___at___00__private_Lean_Meta_Hint_0__Lean_Meta_Hint_readableDiff_mkWhitespaceDiff_spec__1_spec__2___redArg___boxed__const__1 = crate::gen_constants::c_l_private_init_while_0_repeatm_erased_at_00lean_diff_diff_at_00_private_lean_meta_hint_0_lean_meta_hint_readablediff_mkwhitespacediff_spec_1_spec_2_redarg_boxed_const_1;
 }
 
@@ -4651,7 +4651,7 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_Meta_defaultInstanceExtension, l_Lean_Meta_instanceExtension, l_Lean_Meta_synthInstance_checkSynthOrder];
+    globals [l_Lean_Meta_synthInstance_checkSynthOrder, l_Lean_Meta_instanceExtension, l_Lean_Meta_defaultInstanceExtension];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Meta_Instances_0__Lean_Meta_initFn_00___x40_Lean_Meta_Instances_3022255136____hygCtx___hyg_4_ -> l_Lean_Meta_synthInstance_checkSynthOrder, constant l_Lean_Meta_instInhabitedInstanceEntry_default "Lean.Meta.instInhabitedInstanceEntry.default", constant l_Lean_Meta_instInhabitedInstanceEntry "Lean.Meta.instInhabitedInstanceEntry", constant l_Lean_Meta_instInhabitedInstances_default "Lean.Meta.instInhabitedInstances.default", constant l_Lean_Meta_instInhabitedInstances "Lean.Meta.instInhabitedInstances", init l___private_Lean_Meta_Instances_0__Lean_Meta_initFn_00___x40_Lean_Meta_Instances_583220288____hygCtx___hyg_2_ -> l_Lean_Meta_instanceExtension, init l___private_Lean_Meta_Instances_0__Lean_Meta_initFn_00___x40_Lean_Meta_Instances_1841422150____hygCtx___hyg_2_, init l___private_Lean_Meta_Instances_0__Lean_Meta_initFn___regBuiltin___private_Lean_Meta_Instances_0__Lean_Meta_initFn_docString__1_00___x40_Lean_Meta_Instances_1841422150____hygCtx___hyg_2_, init l___private_Lean_Meta_Instances_0__Lean_Meta_initFn_00___x40_Lean_Meta_Instances_1412103510____hygCtx___hyg_2_ -> l_Lean_Meta_defaultInstanceExtension, init l___private_Lean_Meta_Instances_0__Lean_Meta_initFn_00___x40_Lean_Meta_Instances_397728026____hygCtx___hyg_2_] meta [];
     global l_Lean_Meta_instInhabitedDefaultInstances = crate::derived::lean_meta_inst_inhabited_default_instances;
@@ -6173,7 +6173,7 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_Meta_pp_auxDecls, l_Lean_Meta_pp_implementationDetailHyps, l_Lean_Meta_pp_inaccessibleNames, l_Lean_Meta_pp_showLetValues, l_Lean_Meta_pp_showLetValues_tactic_threshold, l_Lean_Meta_pp_showLetValues_threshold];
+    globals [l_Lean_Meta_pp_auxDecls, l_Lean_Meta_pp_implementationDetailHyps, l_Lean_Meta_pp_inaccessibleNames, l_Lean_Meta_pp_showLetValues, l_Lean_Meta_pp_showLetValues_threshold, l_Lean_Meta_pp_showLetValues_tactic_threshold];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Meta_PPGoal_0__Lean_Meta_initFn_00___x40_Lean_Meta_PPGoal_4182071446____hygCtx___hyg_4_ -> l_Lean_Meta_pp_auxDecls, init l___private_Lean_Meta_PPGoal_0__Lean_Meta_initFn_00___x40_Lean_Meta_PPGoal_3119699492____hygCtx___hyg_4_ -> l_Lean_Meta_pp_implementationDetailHyps, init l___private_Lean_Meta_PPGoal_0__Lean_Meta_initFn_00___x40_Lean_Meta_PPGoal_3613105029____hygCtx___hyg_4_ -> l_Lean_Meta_pp_inaccessibleNames, init l___private_Lean_Meta_PPGoal_0__Lean_Meta_initFn_00___x40_Lean_Meta_PPGoal_3896890698____hygCtx___hyg_4_ -> l_Lean_Meta_pp_showLetValues, init l___private_Lean_Meta_PPGoal_0__Lean_Meta_initFn_00___x40_Lean_Meta_PPGoal_1112997472____hygCtx___hyg_4_ -> l_Lean_Meta_pp_showLetValues_threshold, init l___private_Lean_Meta_PPGoal_0__Lean_Meta_initFn_00___x40_Lean_Meta_PPGoal_3655794009____hygCtx___hyg_4_ -> l_Lean_Meta_pp_showLetValues_tactic_threshold] meta [];
     port "Lean.Meta.ppGoal" = crate::pp_goal::exports::pp_goal {
@@ -6779,7 +6779,7 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_Meta_backward_synthInstance_canonInstances, l_Lean_Meta_debug_synthInstance_checkCacheHits, l_Lean_Meta_synthInstance_maxHeartbeats, l_Lean_Meta_synthInstance_maxSize, l_Lean_Meta_trace_Meta_synthInstance];
+    globals [l_Lean_Meta_synthInstance_maxHeartbeats, l_Lean_Meta_debug_synthInstance_checkCacheHits, l_Lean_Meta_synthInstance_maxSize, l_Lean_Meta_backward_synthInstance_canonInstances, l_Lean_Meta_trace_Meta_synthInstance];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Meta_SynthInstance_0__Lean_Meta_initFn_00___x40_Lean_Meta_SynthInstance_2211077559____hygCtx___hyg_4_ -> l_Lean_Meta_synthInstance_maxHeartbeats, init l___private_Lean_Meta_SynthInstance_0__Lean_Meta_initFn_00___x40_Lean_Meta_SynthInstance_3057115917____hygCtx___hyg_4_ -> l_Lean_Meta_debug_synthInstance_checkCacheHits, init l___private_Lean_Meta_SynthInstance_0__Lean_Meta_initFn_00___x40_Lean_Meta_SynthInstance_3124109062____hygCtx___hyg_4_ -> l_Lean_Meta_synthInstance_maxSize, init l___private_Lean_Meta_SynthInstance_0__Lean_Meta_initFn_00___x40_Lean_Meta_SynthInstance_2310057804____hygCtx___hyg_4_ -> l_Lean_Meta_backward_synthInstance_canonInstances, constant l_Lean_Meta_SynthInstance_instInhabitedInstance_default "Lean.Meta.SynthInstance.instInhabitedInstance.default", constant l_Lean_Meta_SynthInstance_instInhabitedInstance "Lean.Meta.SynthInstance.instInhabitedInstance", constant l_Lean_Meta_SynthInstance_instInhabitedGeneratorNode_default "Lean.Meta.SynthInstance.instInhabitedGeneratorNode.default", constant l_Lean_Meta_SynthInstance_instInhabitedGeneratorNode "Lean.Meta.SynthInstance.instInhabitedGeneratorNode", constant l_Lean_Meta_SynthInstance_instInhabitedConsumerNode_default "Lean.Meta.SynthInstance.instInhabitedConsumerNode.default", constant l_Lean_Meta_SynthInstance_instInhabitedConsumerNode "Lean.Meta.SynthInstance.instInhabitedConsumerNode", constant l_Lean_Meta_SynthInstance_instInhabitedAnswer_default "Lean.Meta.SynthInstance.instInhabitedAnswer.default", constant l_Lean_Meta_SynthInstance_instInhabitedAnswer "Lean.Meta.SynthInstance.instInhabitedAnswer", init l___private_Lean_Meta_SynthInstance_0__Lean_Meta_initFn_00___x40_Lean_Meta_SynthInstance_1805915400____hygCtx___hyg_4_ -> l_Lean_Meta_trace_Meta_synthInstance, init l___private_Lean_Meta_SynthInstance_0__Lean_Meta_initFn_00___x40_Lean_Meta_SynthInstance_1794694641____hygCtx___hyg_2_] meta [];
     global l_Lean_Meta_SynthInstance_instInhabitedAnswer = crate::derived::lean_meta_synth_instance_inst_inhabited_answer;
@@ -7083,9 +7083,9 @@ lean_obj::export! {
         boxed l_Lean_Meta_Tactic_TryThis_instToJsonSuggestionStyle___lam__0___boxed;
     }
     global l_Lean_Meta_Tactic_TryThis_instImpl_00___x40_Lean_Meta_TryThis_3141183573____hygCtx___hyg_12_ = crate::gen_constants::c_l_lean_meta_tactic_trythis_instimpl_00_x40_lean_meta_trythis_3141183573_hygctx_hyg_12;
+    global l_Lean_Meta_Tactic_TryThis_instInhabitedSuggestionStyle = crate::gen_constants::c_l_lean_meta_tactic_trythis_instinhabitedsuggestionstyle;
     global l_Lean_Meta_Tactic_TryThis_instToJsonSuggestionStyle = crate::gen_constants::c_l_lean_meta_tactic_trythis_insttojsonsuggestionstyle;
     global l_Lean_Meta_Tactic_TryThis_instTypeNameTryThisInfo = crate::gen_constants::c_l_lean_meta_tactic_trythis_insttypenametrythisinfo;
-    global l_Lean_Meta_Tactic_TryThis_instInhabitedSuggestionStyle = crate::gen_constants::c_l_lean_meta_tactic_trythis_instinhabitedsuggestionstyle;
     global l_Lean_Meta_Tactic_TryThis_instInhabitedSuggestionStyle___aux__1 = crate::gen_constants::c_l_lean_meta_tactic_trythis_instinhabitedsuggestionstyle_aux_1;
 }
 
@@ -7166,7 +7166,7 @@ lean_obj::export! {
         l_Lean_Meta_getStructuralRecArgPos_x3f___boxed = lean_get_structural_rec_arg_pos(O, O, O, void) -> O; // Lean.Meta.getStructuralRecArgPos? (boxed, over its extern symbol)
     ];
     aliases [];
-    globals [l_Lean_Meta_backward_whnf_reducibleClassField, l_Lean_Meta_smartUnfolding];
+    globals [l_Lean_Meta_smartUnfolding, l_Lean_Meta_backward_whnf_reducibleClassField];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Meta_WHNF_0__Lean_Meta_initFn_00___x40_Lean_Meta_WHNF_490471668____hygCtx___hyg_4_ -> l_Lean_Meta_smartUnfolding, init l___private_Lean_Meta_WHNF_0__Lean_Meta_initFn_00___x40_Lean_Meta_WHNF_3398099200____hygCtx___hyg_4_ -> l_Lean_Meta_backward_whnf_reducibleClassField, init l___private_Lean_Meta_WHNF_0__Lean_Meta_initFn_00___x40_Lean_Meta_WHNF_4215588442____hygCtx___hyg_2_] meta [];
     port "Lean.Meta.ReduceMatcherResult.ctorElim" = crate::derived::lean_meta_reduce_matcher_result_ctor_elim {
@@ -7449,7 +7449,7 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_Meta_backward_inferInstanceAs_wrap, l_Lean_Meta_backward_inferInstanceAs_wrap_data, l_Lean_Meta_backward_inferInstanceAs_wrap_instances, l_Lean_Meta_backward_inferInstanceAs_wrap_reuseSubInstances];
+    globals [l_Lean_Meta_backward_inferInstanceAs_wrap, l_Lean_Meta_backward_inferInstanceAs_wrap_reuseSubInstances, l_Lean_Meta_backward_inferInstanceAs_wrap_instances, l_Lean_Meta_backward_inferInstanceAs_wrap_data];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Meta_WrapInstance_0__Lean_Meta_initFn_00___x40_Lean_Meta_WrapInstance_700393601____hygCtx___hyg_4_ -> l_Lean_Meta_backward_inferInstanceAs_wrap, init l___private_Lean_Meta_WrapInstance_0__Lean_Meta_initFn_00___x40_Lean_Meta_WrapInstance_1995055096____hygCtx___hyg_4_ -> l_Lean_Meta_backward_inferInstanceAs_wrap_reuseSubInstances, init l___private_Lean_Meta_WrapInstance_0__Lean_Meta_initFn_00___x40_Lean_Meta_WrapInstance_2138875086____hygCtx___hyg_4_ -> l_Lean_Meta_backward_inferInstanceAs_wrap_instances, init l___private_Lean_Meta_WrapInstance_0__Lean_Meta_initFn_00___x40_Lean_Meta_WrapInstance_2650342594____hygCtx___hyg_4_ -> l_Lean_Meta_backward_inferInstanceAs_wrap_data, init l___private_Lean_Meta_WrapInstance_0__Lean_Meta_initFn_00___x40_Lean_Meta_WrapInstance_3246864463____hygCtx___hyg_2_] meta [];
     port "_private.Lean.Meta.WrapInstance.0.Lean.Meta.getFieldOrigin" = crate::wrap_instance::exports::get_field_origin {
@@ -7555,9 +7555,6 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lean_Util_ReplaceExpr] meta [];
     forward [
     ];
-    extern_boxed [
-        l_Lean_Expr_instantiateLevelParamsHook___boxed = slean_meta_instantiate_level_params(O borrowed, O, O) -> O; // Lean.Expr.instantiateLevelParamsHook (boxed, over its extern symbol)
-    ];
     aliases [];
     globals [];
     scalar_globals [];
@@ -7576,9 +7573,6 @@ lean_obj::export! {
     port "Lean.Expr.instantiateLevelParamsCore" = crate::level_params::exports::instantiate_level_params_core {
         fn l_Lean_Expr_instantiateLevelParamsCore(x0: lean_obj::Obj, x1: &lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr;
         boxed l_Lean_Expr_instantiateLevelParamsCore___boxed;
-    }
-    port "Lean.Expr.instantiateLevelParamsLean" = crate::level_params::exports::instantiate_level_params_lean {
-        fn slean_meta_lean_instantiate_level_params(x0: lean_types::lean::expr::Expr, x1: lean_types::List<lean_types::init::prelude::Name>, x2: lean_types::List<lean_types::lean::level::Level>) -> lean_types::lean::expr::Expr;
     }
     port "_private.Lean.Util.InstantiateLevelParams.0.Lean.Expr.getParamSubstArray" = crate::level_params::exports::get_param_subst_array {
         fn l___private_Lean_Util_InstantiateLevelParams_0__Lean_Expr_getParamSubstArray(x0: &lean_obj::LArray<lean_types::init::prelude::Name>, x1: &lean_obj::LArray<lean_types::lean::level::Level>, x2: &lean_types::init::prelude::Name, x3: lean_obj::Nat) -> lean_types::Option<lean_types::lean::level::Level>;

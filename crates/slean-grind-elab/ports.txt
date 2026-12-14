@@ -354,6 +354,6 @@ _private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprConfigInte
 _private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprCutsatConfig = gen_constants::c_l_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_instevalexprcutsatconfig
 _private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprGrobnerConfig = gen_constants::c_l_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_instevalexprgrobnerconfig
 _private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprLinarithConfig = gen_constants::c_l_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_instevalexprlinarithconfig
-_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprNoopConfig = gen_constants::c_l_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_instevalexprnoopconfig
 _private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprOrderConfig = gen_constants::c_l_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_instevalexprorderconfig
+_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprNoopConfig = gen_constants::c_l_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_instevalexprnoopconfig
 # ---- end of generated constants ----

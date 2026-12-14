@@ -1055,7 +1055,6 @@ pub const GENERATOR_CODE: &[&str] = &[
     "xtask/src/gen_check.rs",
     "xtask/src/rt.rs",
     "xtask/src/grammar_gen.rs",
-    "lean-patches/",
 ];
 
 /// Why a retry after a rebase from `old` to `new` builds (the reasons of

@@ -2179,8 +2179,8 @@ Std.DTreeMap.Internal.Impl.Const.get?._at_.Std.DTreeMap.Internal.Impl.Const.beq.
 
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lean.Compiler.LCNF.instToStringPurity = gen_constants::c_l_lean_compiler_lcnf_insttostringpurity
-Lean.Compiler.LCNF.CSE.instMonadFVarSubstStateMPure = gen_constants::c_l_lean_compiler_lcnf_cse_instmonadfvarsubststatempure
 Lean.Compiler.LCNF.CSE.instMonadFVarSubstMPureFalse = gen_constants::c_l_lean_compiler_lcnf_cse_instmonadfvarsubstmpurefalse
+Lean.Compiler.LCNF.CSE.instMonadFVarSubstStateMPure = gen_constants::c_l_lean_compiler_lcnf_cse_instmonadfvarsubststatempure
 Lean.Compiler.LCNF.inferBorrow = gen_constants::c_l_lean_compiler_lcnf_inferborrow
 Lean.Compiler.LCNF.instInhabitedPassInstaller = gen_constants::c_l_lean_compiler_lcnf_instinhabitedpassinstaller
 Lean.Compiler.LCNF.instInhabitedPassInstaller.default = gen_constants::c_l_lean_compiler_lcnf_instinhabitedpassinstaller_default

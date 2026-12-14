@@ -2305,7 +2305,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_SynthInstance, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Types, runtime_initialize_Lean_Meta_Sym_Arith_Functions, runtime_initialize_Lean_Meta_Sym_Arith_MonadVar, runtime_initialize_Lean_Meta_Sym_Arith_Poly] meta [];
     forward [
-        l_Lean_Meta_Grind_Arith_CommRing_mkVarCore___redArg(O, O, O, O, O) -> O; // Lean.Meta.Grind.Arith.CommRing.mkVarCore._redArg def (TObject, Object, Object, TObject, Object) : TObject
     ];
     aliases [];
     globals [];
@@ -2513,7 +2512,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_RingM, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_DenoteExpr] meta [];
     forward [
-        l_Lean_Meta_Grind_Arith_CommRing_mkSVarCore___redArg(O, O, O, O, O) -> O; // Lean.Meta.Grind.Arith.CommRing.mkSVarCore._redArg def (TObject, Object, Object, TObject, Object) : TObject
     ];
     aliases [];
     globals [];
@@ -2609,8 +2607,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Grind_Ring_CommSemiringAdapter, runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_Sym_Arith_Types, runtime_initialize_Lean_Meta_Sym_Arith_Poly] meta [];
     forward [
-        l_Lean_Meta_Grind_Arith_CommRing_instMonadRingStateOfMonadOfMonadCommRingState___redArg___lam__1(O, O) -> O; // Lean.Meta.Grind.Arith.CommRing.instMonadRingStateOfMonadOfMonadCommRingState._redArg._lam_1 def (TObject, Object) : TObject
-        l_Lean_Meta_Grind_Arith_CommRing_instMonadRingStateOfMonadOfMonadCommRingState___redArg___lam__2(O, O) -> O; // Lean.Meta.Grind.Arith.CommRing.instMonadRingStateOfMonadOfMonadCommRingState._redArg._lam_2 def (TObject, Object) : TObject
     ];
     aliases [];
     globals [l_Lean_Meta_Grind_Arith_CommRing_ringExt];
@@ -3462,6 +3458,9 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types, runtime_initialize_Init_Data_Int_OfNat, runtime_initialize_Lean_Meta_Tactic_Grind_Diseq, runtime_initialize_Lean_Meta_Tactic_Grind_ProofUtil, runtime_initialize_Lean_Meta_Tactic_Simp_Arith_Int_Simp, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_CommRing, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Nat, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_VarRename, runtime_initialize_Lean_Meta_Sym_Arith_VarRename, runtime_initialize_Lean_Meta_Sym_Arith_ToExpr, runtime_initialize_Init_Data_Nat_Order, runtime_initialize_Init_Data_Order_Lemmas] meta [];
     forward [
     ];
+    extern_boxed [
+        l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_EqCnstr_toExprProof___boxed = lean_cutsat_eq_cnstr_to_proof(O, O, O, O, O, O, O, O, O, O, O, O, O, void) -> O; // _private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.EqCnstr.toExprProof (boxed, over its extern symbol)
+    ];
     aliases [];
     globals [];
     scalar_globals [];
@@ -4222,9 +4221,9 @@ lean_obj::export! {
     forward [
     ];
     extern_boxed [
+        l_Lean_Meta_Grind_Arith_Cutsat_mkVar___boxed = lean_grind_cutsat_mk_var(O, O, O, O, O, O, O, O, O, O, O, void) -> O; // Lean.Meta.Grind.Arith.Cutsat.mkVar (boxed, over its extern symbol)
         l_Lean_Meta_Grind_Arith_Cutsat_EqCnstr_assert___boxed = lean_grind_cutsat_assert_eq(O, O, O, O, O, O, O, O, O, O, O, void) -> O; // Lean.Meta.Grind.Arith.Cutsat.EqCnstr.assert (boxed, over its extern symbol)
         l_Lean_Meta_Grind_Arith_Cutsat_LeCnstr_assert___boxed = lean_grind_cutsat_assert_le(O, O, O, O, O, O, O, O, O, O, O, void) -> O; // Lean.Meta.Grind.Arith.Cutsat.LeCnstr.assert (boxed, over its extern symbol)
-        l_Lean_Meta_Grind_Arith_Cutsat_mkVar___boxed = lean_grind_cutsat_mk_var(O, O, O, O, O, O, O, O, O, O, O, void) -> O; // Lean.Meta.Grind.Arith.Cutsat.mkVar (boxed, over its extern symbol)
     ];
     aliases [];
     globals [];
@@ -5990,8 +5989,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_LinearM, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Util, runtime_initialize_Init_Data_Int_Gcd] meta [];
     forward [
-        l_Lean_Meta_Grind_Arith_Linear_getLeFn___redArg(O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.getLeFn._redArg def (Object, Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_getLtFn___redArg(O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.getLtFn._redArg def (Object, Object, TObject) : TObject
     ];
     aliases [];
     globals [];
@@ -6607,7 +6604,7 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_Meta_Grind_extensionMapRef, l_Lean_Meta_Grind_grindExt, l_Lean_Meta_Grind_liaExt, l_Lean_Meta_Grind_normExt];
+    globals [l_Lean_Meta_Grind_normExt, l_Lean_Meta_Grind_extensionMapRef, l_Lean_Meta_Grind_grindExt, l_Lean_Meta_Grind_liaExt];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Attr_2724751884____hygCtx___hyg_2_ -> l_Lean_Meta_Grind_normExt, init l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Attr_420965636____hygCtx___hyg_2_ -> l_Lean_Meta_Grind_extensionMapRef, init l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Attr_793357512____hygCtx___hyg_2_ -> l_Lean_Meta_Grind_grindExt, init l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Attr_4077740362____hygCtx___hyg_2_ -> l_Lean_Meta_Grind_liaExt] meta [constant l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_mkGrindAttr___auto__1 "_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.mkGrindAttr._auto_1", constant l_Lean_Meta_Grind_registerAttr___auto__1 "Lean.Meta.Grind.registerAttr._auto_1"];
     port "Lean.Meta.Grind.AttrKind.infer.elim" = crate::derived::lean_meta_grind_attr_kind_infer_elim {
@@ -7716,7 +7713,7 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_Meta_Grind_backward_grind_checkInferPatternDiscrepancy, l_Lean_Meta_Grind_backward_grind_inferPattern, l_Lean_Meta_Grind_grind_param_codeAction, l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_symbolPrioExt];
+    globals [l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_symbolPrioExt, l_Lean_Meta_Grind_backward_grind_inferPattern, l_Lean_Meta_Grind_backward_grind_checkInferPatternDiscrepancy, l_Lean_Meta_Grind_grind_param_codeAction];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_EMatchTheorem_2275318982____hygCtx___hyg_2_ -> l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_symbolPrioExt, constant l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_dontCare "_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.dontCare", init l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_EMatchTheorem_3641107727____hygCtx___hyg_4_ -> l_Lean_Meta_Grind_backward_grind_inferPattern, init l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_EMatchTheorem_3079947196____hygCtx___hyg_4_ -> l_Lean_Meta_Grind_backward_grind_checkInferPatternDiscrepancy, init l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_EMatchTheorem_1561772625____hygCtx___hyg_4_ -> l_Lean_Meta_Grind_grind_param_codeAction] meta [];
     port "Lean.Meta.Grind.instReprGenPatternInfo.repr" = crate::derived::lean_meta_grind_inst_repr_gen_pattern_info_repr {
@@ -8720,7 +8717,7 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_Meta_Grind_homoExt, l_Lean_Meta_Grind_homoPredExt, l_Lean_Meta_Grind_homoSourceTypesExt];
+    globals [l_Lean_Meta_Grind_homoExt, l_Lean_Meta_Grind_homoSourceTypesExt, l_Lean_Meta_Grind_homoPredExt];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Meta_Tactic_Grind_Homo_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Homo_2438845489____hygCtx___hyg_2_ -> l_Lean_Meta_Grind_homoExt, init l___private_Lean_Meta_Tactic_Grind_Homo_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Homo_1405043254____hygCtx___hyg_2_ -> l_Lean_Meta_Grind_homoSourceTypesExt, init l___private_Lean_Meta_Tactic_Grind_Homo_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Homo_2929944344____hygCtx___hyg_2_ -> l_Lean_Meta_Grind_homoPredExt] meta [];
     port "Lean.Meta.Grind.instBEqHomoPredTheorem.beq" = crate::derived::lean_meta_grind_inst_beq_homo_pred_theorem_beq {
@@ -11784,14 +11781,14 @@ lean_obj::export! {
     forward [
     ];
     extern_boxed [
-        l_Lean_Meta_Grind_internalize___boxed = lean_grind_internalize(O, O, O, O, O, O, O, O, O, O, O, O, O, void) -> O; // Lean.Meta.Grind.internalize (boxed, over its extern symbol)
         l_Lean_Meta_Grind_mkEqProof___boxed = lean_grind_mk_eq_proof(O, O, O, O, O, O, O, O, O, O, O, O, void) -> O; // Lean.Meta.Grind.mkEqProof (boxed, over its extern symbol)
         l_Lean_Meta_Grind_mkHEqProof___boxed = lean_grind_mk_heq_proof(O, O, O, O, O, O, O, O, O, O, O, O, void) -> O; // Lean.Meta.Grind.mkHEqProof (boxed, over its extern symbol)
-        l_Lean_Meta_Grind_preprocess___boxed = lean_grind_preprocess(O, O, O, O, O, O, O, O, O, O, O, void) -> O; // Lean.Meta.Grind.preprocess (boxed, over its extern symbol)
         l_Lean_Meta_Grind_processToDo___boxed = lean_grind_process_to_do(O, O, O, O, O, O, O, O, O, O, void) -> O; // Lean.Meta.Grind.processToDo (boxed, over its extern symbol)
+        l_Lean_Meta_Grind_preprocess___boxed = lean_grind_preprocess(O, O, O, O, O, O, O, O, O, O, O, void) -> O; // Lean.Meta.Grind.preprocess (boxed, over its extern symbol)
+        l_Lean_Meta_Grind_internalize___boxed = lean_grind_internalize(O, O, O, O, O, O, O, O, O, O, O, O, O, void) -> O; // Lean.Meta.Grind.internalize (boxed, over its extern symbol)
     ];
     aliases [];
-    globals [l_Lean_Meta_Grind_backward_grind_normalizer, l_Lean_Meta_Grind_grind_debug, l_Lean_Meta_Grind_grind_debug_proofs, l_Lean_Meta_Grind_grind_ematch_diagnostics, l_Lean_Meta_Grind_grind_ematch_diagnostics_branchThreshold, l_Lean_Meta_Grind_grind_ematch_diagnostics_costThreshold, l_Lean_Meta_Grind_grind_unusedLemmaThreshold, l_Lean_Meta_Grind_grind_warning, l___private_Lean_Meta_Tactic_Grind_Types_0__Lean_Meta_Grind_solverExtensionsRef];
+    globals [l_Lean_Meta_Grind_grind_debug, l_Lean_Meta_Grind_backward_grind_normalizer, l_Lean_Meta_Grind_grind_debug_proofs, l_Lean_Meta_Grind_grind_warning, l_Lean_Meta_Grind_grind_unusedLemmaThreshold, l_Lean_Meta_Grind_grind_ematch_diagnostics, l_Lean_Meta_Grind_grind_ematch_diagnostics_costThreshold, l_Lean_Meta_Grind_grind_ematch_diagnostics_branchThreshold, l___private_Lean_Meta_Tactic_Grind_Types_0__Lean_Meta_Grind_solverExtensionsRef];
     scalar_globals [];
     init_steps runtime [constant l_Lean_Meta_Grind_congrPlaceholderProof "Lean.Meta.Grind.congrPlaceholderProof", constant l_Lean_Meta_Grind_eqCongrSymmPlaceholderProof "Lean.Meta.Grind.eqCongrSymmPlaceholderProof", init l___private_Lean_Meta_Tactic_Grind_Types_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Types_1294673021____hygCtx___hyg_4_ -> l_Lean_Meta_Grind_grind_debug, init l___private_Lean_Meta_Tactic_Grind_Types_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Types_4279394152____hygCtx___hyg_4_ -> l_Lean_Meta_Grind_backward_grind_normalizer, init l___private_Lean_Meta_Tactic_Grind_Types_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Types_669249035____hygCtx___hyg_4_ -> l_Lean_Meta_Grind_grind_debug_proofs, init l___private_Lean_Meta_Tactic_Grind_Types_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Types_4176544910____hygCtx___hyg_4_ -> l_Lean_Meta_Grind_grind_warning, init l___private_Lean_Meta_Tactic_Grind_Types_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Types_4222408854____hygCtx___hyg_4_ -> l_Lean_Meta_Grind_grind_unusedLemmaThreshold, init l___private_Lean_Meta_Tactic_Grind_Types_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Types_1317293615____hygCtx___hyg_4_ -> l_Lean_Meta_Grind_grind_ematch_diagnostics, init l___private_Lean_Meta_Tactic_Grind_Types_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Types_54529337____hygCtx___hyg_4_ -> l_Lean_Meta_Grind_grind_ematch_diagnostics_costThreshold, init l___private_Lean_Meta_Tactic_Grind_Types_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Types_2473001889____hygCtx___hyg_4_ -> l_Lean_Meta_Grind_grind_ematch_diagnostics_branchThreshold, constant l_Lean_Meta_Grind_instInhabitedSolverExtensionState "Lean.Meta.Grind.instInhabitedSolverExtensionState", constant l_Lean_Meta_Grind_instInhabitedSplitSource_default "Lean.Meta.Grind.instInhabitedSplitSource.default", constant l_Lean_Meta_Grind_instInhabitedSplitSource "Lean.Meta.Grind.instInhabitedSplitSource", constant l_Lean_Meta_Grind_instInhabitedEMatchDiagSource_default "Lean.Meta.Grind.instInhabitedEMatchDiagSource.default", constant l_Lean_Meta_Grind_instInhabitedEMatchDiagSource "Lean.Meta.Grind.instInhabitedEMatchDiagSource", constant l_Lean_Meta_Grind_instInhabitedCounters_default "Lean.Meta.Grind.instInhabitedCounters.default", constant l_Lean_Meta_Grind_instInhabitedCounters "Lean.Meta.Grind.instInhabitedCounters", constant l___private_Lean_Meta_Tactic_Grind_Types_0__Lean_Meta_Grind_emptySC "_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.emptySC", constant l_Lean_Meta_Grind_instInhabitedEMatchDiagNode_default "Lean.Meta.Grind.instInhabitedEMatchDiagNode.default", constant l_Lean_Meta_Grind_instInhabitedEMatchDiagNode "Lean.Meta.Grind.instInhabitedEMatchDiagNode", constant l_Lean_Meta_Grind_instInhabitedEMatchDiagInfo_default "Lean.Meta.Grind.instInhabitedEMatchDiagInfo.default", constant l_Lean_Meta_Grind_instInhabitedEMatchDiagInfo "Lean.Meta.Grind.instInhabitedEMatchDiagInfo", constant l___private_Lean_Meta_Tactic_Grind_Types_0__Lean_Meta_Grind_MethodsRefPointed "_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.MethodsRefPointed", constant l_Lean_Meta_Grind_instMonadBacktrackSavedStateGrindM "Lean.Meta.Grind.instMonadBacktrackSavedStateGrindM", constant l_Lean_Meta_Grind_instInhabitedSolverTerms_default "Lean.Meta.Grind.instInhabitedSolverTerms.default", constant l_Lean_Meta_Grind_instInhabitedSolverTerms "Lean.Meta.Grind.instInhabitedSolverTerms", constant l_Lean_Meta_Grind_instInhabitedENode_default "Lean.Meta.Grind.instInhabitedENode.default", constant l_Lean_Meta_Grind_instInhabitedENode "Lean.Meta.Grind.instInhabitedENode", constant l_Lean_Meta_Grind_instInhabitedENodeMap___private__1 "Lean.Meta.Grind.instInhabitedENodeMap._private_1", constant l_Lean_Meta_Grind_instInhabitedENodeMap "Lean.Meta.Grind.instInhabitedENodeMap", constant l_Lean_Meta_Grind_instInhabitedParentSet_default "Lean.Meta.Grind.instInhabitedParentSet.default", constant l_Lean_Meta_Grind_instInhabitedParentSet "Lean.Meta.Grind.instInhabitedParentSet", constant l_Lean_Meta_Grind_instInhabitedNewRawFact_default "Lean.Meta.Grind.instInhabitedNewRawFact.default", constant l_Lean_Meta_Grind_instInhabitedNewRawFact "Lean.Meta.Grind.instInhabitedNewRawFact", constant l_Lean_Meta_Grind_instInhabitedCaseTrace_default "Lean.Meta.Grind.instInhabitedCaseTrace.default", constant l_Lean_Meta_Grind_instInhabitedCaseTrace "Lean.Meta.Grind.instInhabitedCaseTrace", constant l_Lean_Meta_Grind_instInhabitedTheoremGuard_default "Lean.Meta.Grind.instInhabitedTheoremGuard.default", constant l_Lean_Meta_Grind_instInhabitedTheoremGuard "Lean.Meta.Grind.instInhabitedTheoremGuard", constant l_Lean_Meta_Grind_instInhabitedDelayedTheoremInstance_default "Lean.Meta.Grind.instInhabitedDelayedTheoremInstance.default", constant l_Lean_Meta_Grind_instInhabitedDelayedTheoremInstance "Lean.Meta.Grind.instInhabitedDelayedTheoremInstance", constant l_Lean_Meta_Grind_EMatch_instInhabitedState_default "Lean.Meta.Grind.EMatch.instInhabitedState.default", constant l_Lean_Meta_Grind_EMatch_instInhabitedState "Lean.Meta.Grind.EMatch.instInhabitedState", constant l_Lean_Meta_Grind_instInhabitedSplitInfo_default "Lean.Meta.Grind.instInhabitedSplitInfo.default", constant l_Lean_Meta_Grind_instInhabitedSplitInfo "Lean.Meta.Grind.instInhabitedSplitInfo", constant l_Lean_Meta_Grind_Split_instInhabitedState_default "Lean.Meta.Grind.Split.instInhabitedState.default", constant l_Lean_Meta_Grind_Split_instInhabitedState "Lean.Meta.Grind.Split.instInhabitedState", constant l_Lean_Meta_Grind_Clean_instInhabitedState_default "Lean.Meta.Grind.Clean.instInhabitedState.default", constant l_Lean_Meta_Grind_Clean_instInhabitedState "Lean.Meta.Grind.Clean.instInhabitedState", constant l_Lean_Meta_Grind_UnitLike_instInhabitedState_default "Lean.Meta.Grind.UnitLike.instInhabitedState.default", constant l_Lean_Meta_Grind_UnitLike_instInhabitedState "Lean.Meta.Grind.UnitLike.instInhabitedState", constant l_Lean_Meta_Grind_instInhabitedInjectiveInfo_default "Lean.Meta.Grind.instInhabitedInjectiveInfo.default", constant l_Lean_Meta_Grind_instInhabitedInjectiveInfo "Lean.Meta.Grind.instInhabitedInjectiveInfo", constant l_Lean_Meta_Grind_Injective_instInhabitedState_default "Lean.Meta.Grind.Injective.instInhabitedState.default", constant l_Lean_Meta_Grind_Injective_instInhabitedState "Lean.Meta.Grind.Injective.instInhabitedState", constant l_Lean_Meta_Grind_instInhabitedGoalState_default "Lean.Meta.Grind.instInhabitedGoalState.default", constant l_Lean_Meta_Grind_instInhabitedGoalState "Lean.Meta.Grind.instInhabitedGoalState", constant l_Lean_Meta_Grind_instInhabitedGoal_default "Lean.Meta.Grind.instInhabitedGoal.default", constant l_Lean_Meta_Grind_instInhabitedGoal "Lean.Meta.Grind.instInhabitedGoal", constant l_Lean_Meta_Grind_instInhabitedMethods_default "Lean.Meta.Grind.instInhabitedMethods.default", constant l_Lean_Meta_Grind_instInhabitedMethods "Lean.Meta.Grind.instInhabitedMethods", init l___private_Lean_Meta_Tactic_Grind_Types_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Types_4050349543____hygCtx___hyg_2_ -> l___private_Lean_Meta_Tactic_Grind_Types_0__Lean_Meta_Grind_solverExtensionsRef, constant l_Lean_Meta_Grind_anchorPrefixToString___boxed__const__1 "Lean.Meta.Grind.anchorPrefixToString._boxed_const_1" box u32 48] meta [];
     global l_Lean_Meta_Grind_instInhabitedActionResult = crate::derived::lean_meta_grind_inst_inhabited_action_result;

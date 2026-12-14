@@ -1016,7 +1016,7 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_Meta_Match_backward_match_rowMajor, l_Lean_Meta_Match_backward_match_sparseCases, l_Lean_Meta_Match_bootstrap_genMatcherCode, l_Lean_Meta_Match_match_maxCounterExamples, l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_matcherExt];
+    globals [l_Lean_Meta_Match_backward_match_sparseCases, l_Lean_Meta_Match_backward_match_rowMajor, l_Lean_Meta_Match_match_maxCounterExamples, l_Lean_Meta_Match_bootstrap_genMatcherCode, l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_matcherExt];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_initFn_00___x40_Lean_Meta_Match_Match_3141877250____hygCtx___hyg_4_ -> l_Lean_Meta_Match_backward_match_sparseCases, init l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_initFn_00___x40_Lean_Meta_Match_Match_275925455____hygCtx___hyg_4_ -> l_Lean_Meta_Match_backward_match_rowMajor, init l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_initFn_00___x40_Lean_Meta_Match_Match_3332127226____hygCtx___hyg_4_ -> l_Lean_Meta_Match_match_maxCounterExamples, init l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_initFn_00___x40_Lean_Meta_Match_Match_276520709____hygCtx___hyg_4_ -> l_Lean_Meta_Match_bootstrap_genMatcherCode, init l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_initFn_00___x40_Lean_Meta_Match_Match_1983382909____hygCtx___hyg_2_ -> l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_matcherExt, init l___private_Lean_Meta_Match_Match_0__Lean_Meta_initFn_00___x40_Lean_Meta_Match_Match_1562246840____hygCtx___hyg_2_] meta [];
     port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.instBEqMatcherKey.beq" = crate::derived::_private_lean_meta_match_match_0_lean_meta_match_inst_beq_matcher_key_beq {
@@ -2288,6 +2288,25 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_Frontend, runtime_initialize_Lean_Elab_ParseImportsFast, runtime_initialize_Lean_Server_Watchdog, runtime_initialize_Lean_Server_FileWorker, runtime_initialize_Lean_Compiler_LCNF_EmitC, runtime_initialize_Init_System_Platform, runtime_initialize_Init_Data_String_Lossy, runtime_initialize_Lean_Compiler_Options, runtime_initialize_Std_Async_Process] meta [];
     forward [
+    ];
+    extern_boxed [
+        l___private_Lean_Shell_0__Lean_Internal_isDebug___boxed = lean_internal_is_debug(O) -> u8; // _private.Lean.Shell.0.Lean.Internal.isDebug (boxed, over its extern symbol)
+        l___private_Lean_Shell_0__Lean_Internal_setMaxHeartbeat___boxed = lean_internal_set_max_heartbeat(usize, void) -> O; // _private.Lean.Shell.0.Lean.Internal.setMaxHeartbeat (boxed, over its extern symbol)
+        l___private_Lean_Shell_0__Lean_emitLLVM___boxed = lean_emit_llvm(O, O, O, void) -> O; // _private.Lean.Shell.0.Lean.emitLLVM (boxed, over its extern symbol)
+        l___private_Lean_Shell_0__Lean_Internal_getDefaultVerbose___boxed = lean_internal_get_default_verbose(O) -> u8; // _private.Lean.Shell.0.Lean.Internal.getDefaultVerbose (boxed, over its extern symbol)
+        l___private_Lean_Shell_0__Lean_Internal_getDefaultMaxHeartbeat___boxed = lean_internal_get_default_max_heartbeat(O) -> O; // _private.Lean.Shell.0.Lean.Internal.getDefaultMaxHeartbeat (boxed, over its extern symbol)
+        l___private_Lean_Shell_0__Lean_Internal_setMaxMemory___boxed = lean_internal_set_max_memory(usize, void) -> O; // _private.Lean.Shell.0.Lean.Internal.setMaxMemory (boxed, over its extern symbol)
+        l___private_Lean_Shell_0__Lean_Internal_getBuildType___boxed = lean_internal_get_build_type(O) -> O; // _private.Lean.Shell.0.Lean.Internal.getBuildType (boxed, over its extern symbol)
+        l___private_Lean_Shell_0__Lean_Internal_getDefaultMaxMemory___boxed = lean_internal_get_default_max_memory(O) -> O; // _private.Lean.Shell.0.Lean.Internal.getDefaultMaxMemory (boxed, over its extern symbol)
+        l___private_Lean_Shell_0__Lean_Internal_getBelieverTrustLevel___boxed = lean_internal_get_believer_trust_level(O) -> u32; // _private.Lean.Shell.0.Lean.Internal.getBelieverTrustLevel (boxed, over its extern symbol)
+        l___private_Lean_Shell_0__Lean_Internal_setThreadStackSize___boxed = lean_internal_set_thread_stack_size(usize, void) -> O; // _private.Lean.Shell.0.Lean.Internal.setThreadStackSize (boxed, over its extern symbol)
+        l___private_Lean_Shell_0__Lean_Internal_setExitOnPanic___boxed = lean_internal_set_exit_on_panic(u8, void) -> O; // _private.Lean.Shell.0.Lean.Internal.setExitOnPanic (boxed, over its extern symbol)
+        l___private_Lean_Shell_0__Lean_runMain___boxed = lean_eval_main(O borrowed, O borrowed, O borrowed, void) -> u32; // _private.Lean.Shell.0.Lean.runMain (boxed, over its extern symbol)
+        l___private_Lean_Shell_0__Lean_initLLVM___boxed = lean_init_llvm(void) -> O; // _private.Lean.Shell.0.Lean.initLLVM (boxed, over its extern symbol)
+        l___private_Lean_Shell_0__Lean_Internal_hasAddressSanitizer___boxed = lean_internal_has_address_sanitizer(O) -> u8; // _private.Lean.Shell.0.Lean.Internal.hasAddressSanitizer (boxed, over its extern symbol)
+        l___private_Lean_Shell_0__Lean_Internal_isMultiThread___boxed = lean_internal_is_multi_thread(O) -> u8; // _private.Lean.Shell.0.Lean.Internal.isMultiThread (boxed, over its extern symbol)
+        l___private_Lean_Shell_0__Lean_Internal_enableDebug___boxed = lean_internal_enable_debug(O borrowed, void) -> O; // _private.Lean.Shell.0.Lean.Internal.enableDebug (boxed, over its extern symbol)
+        l___private_Lean_Shell_0__Lean_Internal_getOptionOverrides___boxed = lean_internal_get_option_overrides(O) -> O; // _private.Lean.Shell.0.Lean.Internal.getOptionOverrides (boxed, over its extern symbol)
     ];
     aliases [];
     globals [l___private_Lean_Shell_0__Lean_maxMemory, l___private_Lean_Shell_0__Lean_timeout, l___private_Lean_Shell_0__Lean_verbose];

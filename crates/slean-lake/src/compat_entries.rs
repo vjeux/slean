@@ -85,13 +85,4 @@ slean_version::if_lt_4_36! {
             m, is_module, false, fetch, pkg, stack, store, ctx, log,
         )
     }
-
-    pub fn setup_file(
-        load_config: Obj,
-        lean_file: FilePath,
-        header_q: LOption<ModuleHeader>,
-        build_config: Obj,
-    ) -> u32 {
-        crate::cli::serve::setup_file(load_config, lean_file, header_q, build_config, LOption::none())
-    }
 }

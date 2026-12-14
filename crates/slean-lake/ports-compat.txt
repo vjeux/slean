@@ -5,7 +5,6 @@
 <=4.35 Lake.Module.getMTime = compat_entries::get_m_time
 <=4.35 _private.Lake.Build.Module.0.Lake.Module.cacheOutputArtifacts = compat_entries::module_cache_output_artifacts
 <=4.35 _private.Lake.Build.Module.0.Lake.Module.computeArtifacts = compat_entries::module_compute_artifacts
-<=4.34 Lake.setupFile = compat_entries::setup_file
 
 >=4.37 Lake.nameToSharedLib = pending
 >=4.37 Lake.nameToStaticLib = pending
@@ -1686,7 +1685,6 @@
 >=4.37 _private.Lake.CLI.Translate.0.Lake.descopeTSyntax = pending
 >=4.37 Lake.Package.mkConfigString = pending
 >=4.37 Lake.invalidConfigEnvVar = pending
->=4.37 Lake.sleanDescribe = pending
 >=4.37 Lake.setupFile = pending
 >=4.37 _private.Lake.CLI.Serve.0.Lake.setupFile.print! = pending
 >=4.37 _private.Lake.CLI.Serve.0.Lake.setupFile.eprint! = pending

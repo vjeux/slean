@@ -32,46 +32,24 @@ pub const USAGE: &str = "  abi-gen --calls [--prune | --all] [--lean-version V]
       every module of Init, Std, Lean and Lake.
 ";
 
-/// The sysroot abi-gen generates from: for an explicit non-default `--lean-version`, the patched
-/// build `lean-build --lean-version` leaves for it (`target/lean4-4.<minor>`'s stage 1), the IR
-/// slean links against there (lean-patches add or change declarations, such as
-/// `Lake.setupFile`'s `sleanDescribe?`; the default version's glue is generated from its patched
-/// build through `LEAN_SYSROOT`), else [`resolve_sysroot`]'s.
+/// The sysroot abi-gen generates from: `LEAN_SYSROOT` if set, else elan's stock toolchain for
+/// `minor` (spec 036 FR2).
 pub(crate) fn resolve_abi_sysroot(
     minor: slean_version::LeanMinor,
     explicit_version: bool,
 ) -> Result<PathBuf, String> {
-    if explicit_version && minor != slean_version::LeanMinor::V4_36 {
-        let patched = crate::util::repo_root()
-            .join(format!("target/lean4-{}", minor.minor_str()))
-            .join("build/release/stage1");
-        if patched.join("lib/lean/Init.olean").is_file() {
-            return Ok(patched);
-        }
-    }
     resolve_sysroot(minor, explicit_version)
 }
 
 /// Resolve the Lean toolchain sysroot for `minor` (spec 036 FR2):
 /// 1. explicit `LEAN_SYSROOT` (caller chose a specific sysroot),
-/// 2. for non-default minors, the tree's own patched `target/lean4-<minor>/build/release/stage1`
-///    when built (so `lean-patches/<minor>` additions like `0071`'s `sleanDescribe?` are visible),
-/// 3. elan's installed toolchain for `minor`.
+/// 2. elan's installed stock toolchain for `minor`.
 pub(crate) fn resolve_sysroot(
     minor: slean_version::LeanMinor,
     _explicit_version: bool,
 ) -> Result<PathBuf, String> {
     if let Some(env) = std::env::var_os("LEAN_SYSROOT") {
         return Ok(PathBuf::from(env));
-    }
-    if !minor.is_default() {
-        let patched = PathBuf::from(format!(
-            "target/lean4-{}/build/release/stage1",
-            minor.minor_str()
-        ));
-        if patched.join("lib/lean").is_dir() {
-            return Ok(patched);
-        }
     }
     let elan = std::env::var_os("ELAN_HOME")
         .map(PathBuf::from)
@@ -1455,16 +1433,7 @@ fn write_exports(
             .map(PathBuf::from)
     };
     let obj = flag("--obj").unwrap_or_else(|| PathBuf::from("target/slean/obj"));
-    let lean_build = match flag("--lean-build") {
-        Some(d) => d,
-        None if !is_default => sysroot.to_path_buf(),
-        None => {
-            return Err(
-                "--exports needs --lean-build <dir>: Lean's build directory, with lib/temp/libleanshell.a"
-                    .into(),
-            );
-        }
-    };
+    let lean_build = flag("--lean-build").unwrap_or_else(|| sysroot.to_path_buf());
     let only: Vec<std::ffi::OsString> = args
         .windows(2)
         .filter(|w| w[0] == "--crate")
@@ -1579,20 +1548,14 @@ fn write_exports(
     let import_orders: std::collections::HashMap<String, Vec<(String, bool)>> = env
         .module_infos()
         .iter()
-        .map(|m| (m.name.to_string(), crate::lean_patches::import_order_of(m)))
+        .map(|m| (m.name.to_string(), crate::port_sigs::import_order_of(m)))
         .collect();
     stamp("import orders", t1);
     let t1 = std::time::Instant::now();
     let mut st = slean_term::Local::new(tdb.db.terms());
-    let referenced = if is_default {
-        crate::lean_patches::referenced_symbols(&obj, &lean_build)?
-    } else {
-        BTreeSet::new()
-    };
-    let lean_h_inline: rustc_hash::FxHashSet<String> = if is_default {
-        Default::default()
-    } else {
-        let lean_h = sysroot.join("include/lean/lean.h");
+    let _ = &obj;
+    let lean_h_inline: rustc_hash::FxHashSet<String> = {
+        let lean_h = lean_build.join("include/lean/lean.h");
         lean_abi_gen::calls::skeleton::lean_h_inline_functions(
             &std::fs::read_to_string(&lean_h).map_err(|e| format!("{}: {e}", lean_h.display()))?,
         )
@@ -2115,33 +2078,18 @@ fn write_exports(
                 continue;
             }
             let skip: BTreeSet<String> = symbols.iter().cloned().collect();
-            let parts = if is_default {
-                crate::lean_patches::skeleton_parts(
-                    module,
-                    &ir,
-                    &env,
-                    &obj,
-                    &referenced,
-                    &skip,
-                    &import_orders
-                        .get(module.as_str())
-                        .cloned()
-                        .unwrap_or_default(),
-                )?
-            } else {
-                let sched = lean_abi_gen::calls::init_schedule(&search, module)?;
-                crate::lean_patches::skeleton_parts_from_ir(
-                    &ir,
-                    &env,
-                    &skip,
-                    &import_orders
-                        .get(module.as_str())
-                        .cloned()
-                        .unwrap_or_default(),
-                    &lean_h_inline,
-                    &sched,
-                )
-            };
+            let sched = lean_abi_gen::calls::init_schedule(&search, module)?;
+            let parts = crate::port_sigs::skeleton_parts_from_ir(
+                &ir,
+                &env,
+                &skip,
+                &import_orders
+                    .get(module.as_str())
+                    .cloned()
+                    .unwrap_or_default(),
+                &lean_h_inline,
+                &sched,
+            );
             if !parts.todo.is_empty() {
                 return Err(format!(
                     "{module}: required symbols the forwarders cannot express: {}",
@@ -2181,6 +2129,31 @@ fn write_exports(
                 // each module's coverage is reported (generated, ported by hand or lean-derive,
                 // uncovered).
                 let mut targets = parts.aliases.clone();
+                // Every 0-parameter public `Fdecl` (and its `_redArg`) in `ir.decls` that is not
+                // already ported is a static-data constant candidate (equivalent to `skeleton_parts`'
+                // non-zeroed data symbols, without needing compiled `.o` files).
+                for d in &ir.decls {
+                    if let slean_ir::types::Decl::Fdecl { name, params, .. } = d
+                        && params.is_empty()
+                    {
+                        let sym = lean_abi_gen::calls::constants::Callees::symbol(&env, name);
+                        let base = sym.strip_suffix("___boxed").unwrap_or(&sym);
+                        let base = base.strip_suffix("___redArg").unwrap_or(base);
+                        let is_public = base.starts_with("l_")
+                            && !base.starts_with("l___private")
+                            && !base.contains("___");
+                        let is_needed = is_public
+                            || rust_refs.contains(&sym)
+                            || downstream
+                                .get(module.as_str())
+                                .is_some_and(|v| v.iter().any(|s| s == &sym))
+                            || name.to_string().contains(".instImpl._@.");
+                        if is_needed && !skip.contains(&sym) && !targets.contains(&sym) {
+                            targets.push(sym);
+                        }
+                    }
+                }
+                targets.sort();
                 // The globals the module's initializer computes that no entry ports (the glue's
                 // `globals` and `scalar_globals`, and the init schedule's constant steps): every
                 // one must have a Rust value before any of them switches on.
@@ -2342,9 +2315,67 @@ fn write_exports(
                         }
                     }
                     if !fn_targets.is_empty() {
+                        // Every `@[extern]` C symbol reachable from this module's IR that is not
+                        // one of lean.h's `static inline` functions is linkable (no `target/slean/obj`
+                        // needed).
                         let linkable = if is_default {
-                            let o = obj.join(module.replace('.', "/")).with_extension("o");
-                            crate::symbols::object_undefined(&o)?
+                            let mut syms = BTreeSet::new();
+                            let mut seen = std::collections::HashSet::new();
+                            let mut queue: Vec<slean_ir::name::Name> =
+                                ir.decls.iter().map(|d| d.name().clone()).collect();
+                            fn collect_callees(
+                                b: &slean_ir::types::FnBody,
+                                out: &mut Vec<slean_ir::name::Name>,
+                            ) {
+                                use slean_ir::types::{Alt, Expr, Instr, Terminal};
+                                for i in &b.instrs {
+                                    match i {
+                                        Instr::Vdecl(_, _, Expr::Fap(f, _) | Expr::Pap(f, _)) => {
+                                            out.push(f.clone());
+                                        }
+                                        Instr::Jdecl(_, _, jb) => collect_callees(jb, out),
+                                        _ => {}
+                                    }
+                                }
+                                if let Terminal::Case { alts, .. } = &b.term {
+                                    for a in alts {
+                                        match a {
+                                            Alt::Ctor(_, b) | Alt::Default(b) => {
+                                                collect_callees(b, out);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            let by_name: std::collections::HashMap<_, _> =
+                                ir.decls.iter().map(|d| (d.name(), d)).collect();
+                            while let Some(name) = queue.pop() {
+                                if !seen.insert(name.clone()) {
+                                    continue;
+                                }
+                                let decl = if let Some(d) = by_name.get(&name) {
+                                    Some((*d).clone())
+                                } else {
+                                    env.decl(&name).and_then(Result::ok)
+                                };
+                                match decl {
+                                    Some(slean_ir::types::Decl::Extern { ext, .. }) => {
+                                        if let Some(slean_ir::types::ExternEntry::Standard(_, c)) =
+                                            slean_ir::jit::c_extern_entry(&ext)
+                                            && !lean_h_inline.contains(c)
+                                        {
+                                            syms.insert(c.to_string());
+                                        }
+                                    }
+                                    Some(slean_ir::types::Decl::Fdecl { body, .. })
+                                        if by_name.contains_key(&name) =>
+                                    {
+                                        collect_callees(&body, &mut queue);
+                                    }
+                                    _ => {}
+                                }
+                            }
+                            syms
                         } else {
                             // All-Rust non-default build: every `l_` / `lean_` symbol in IR is
                             // linkable from `Init`/`Std` or Rust ports.
@@ -2401,10 +2432,7 @@ fn write_exports(
             let _ = writeln!(out, "    forward [");
             // spec 016 FR52: a declaration recorded unreferenced keeps no forward, unless the link
             // references its symbol (a compiled original of another module still calls it).
-            for (s, params, ret, comment) in parts
-                .fns
-                .iter()
-                .filter(|f| !dead_forward(&f.0, &dead) || referenced.contains(&f.0))
+            for (s, params, ret, comment) in parts.fns.iter().filter(|f| !dead_forward(&f.0, &dead))
             {
                 let _ = writeln!(
                     out,
@@ -3803,10 +3831,10 @@ fn check_init_order(args: &[String], sysroot: &std::path::Path) -> Result<(), St
         // spec 016 FR3: the generated initializers run the imports `ordered_imports` lists, from
         // the header; C's initializers run exactly those, in that order.
         {
-            let header = crate::lean_patches::import_order_of(&m);
+            let header = crate::port_sigs::import_order_of(&m);
             let stems: std::collections::BTreeSet<&str> =
                 header.iter().map(|(s, _)| s.as_str()).collect();
-            let lists = crate::lean_patches::ordered_imports(&module, &header, &stems, &stems)?;
+            let lists = crate::port_sigs::ordered_imports(&module, &header, &stems, &stems)?;
             let phases: Vec<(&str, Vec<String>, &Vec<&str>)> =
                 if c_init_calls(&text, &runtime).is_some() {
                     vec![

@@ -275,29 +275,6 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     };
     let toolchain_dir = root.join(tc_name);
     let _ = std::fs::remove_file(toolchain_dir.join(util::BUILD_STAMP));
-    // slean's Rust expects the Lean build's lean-patches (spec 031 FR16). The tree's own Lean
-    // build is rebuilt first when they differ (incremental: seconds to minutes), so a patch change
-    // on main doesn't stop anyone's build (spec 004 FR19, as the lander and post-merge do; the
-    // coordinator, Dec 13); a build named with --lean-build is only checked.
-    let lean_build = lean_build_dir(&args)?;
-    if minor.is_default()
-        && lean_rebuild_needed(
-            &lean_build,
-            &crate::lean_build::patches_dir_for(minor),
-            args.value("lean-build").is_some(),
-        )
-    {
-        let jobs = std::thread::available_parallelism()
-            .map(|n| n.get().saturating_sub(2).max(1))
-            .unwrap_or(8)
-            .to_string();
-        eprintln!(
-            "stdlib: {} was built with other lean-patches than the tree's: cargo xtask lean-build --jobs {jobs}",
-            lean_build.display()
-        );
-        crate::lean_build::build(["--jobs".to_string(), jobs].into_iter())?;
-    }
-    crate::lean_build::check_patch_record_for(&lean_build, minor)?;
     // The previous toolchain goes first: a build that fails below leaves none behind, so the
     // oracle cannot run an old binary as if it were this tree's.
     if toolchain_dir.exists() {
@@ -568,10 +545,6 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     let toolchain = assemble_toolchain(&built, &base, &toolchain_dir)?;
     // Symbolic links to it: slean-rt's `IO.appPath` names the tool started.
     link_tools(&toolchain.join("bin"), MULTICALL_TOOLS, "lean")?;
-    // The toolchain records the lean-patches set it links, for the oracle's check.
-    let record = crate::lean_build::PATCH_RECORD;
-    std::fs::copy(lean_build.join(record), toolchain.join(record))
-        .map_err(|e| format!("{}: {e}", toolchain.join(record).display()))?;
     eprintln!(
         "toolchain: {} (`elan toolchain link slean {}`, then `lean +slean` / `lake +slean`)",
         toolchain.display(),
@@ -955,13 +928,6 @@ pub fn link_tools(bin: &Path, tools: &[&str], target: &str) -> Result<(), String
     Ok(())
 }
 
-/// Whether `cargo xtask slean` rebuilds the Lean build at `lean_build` before building: it was
-/// made with another lean-patches set than `patches` holds, and it is the tree's own (not one
-/// named with --lean-build, which is only checked).
-fn lean_rebuild_needed(lean_build: &Path, patches: &Path, named: bool) -> bool {
-    !named && crate::lean_build::stale_build(lean_build, patches)
-}
-
 /// spec 004 FR30: the stock toolchain the build takes Lean's code from (its sources' C, its
 /// archives' objects, its CaDiCaL and system libraries): elan's release of the default Lean
 /// version, when it can serve ([`crate::stock_lean::usable`]) and no Lean build is named with
@@ -973,7 +939,6 @@ fn stock_toolchain(args: &Args, minor: slean_version::LeanMinor) -> Option<PathB
     }
     official_toolchain_for(minor).filter(|d| crate::stock_lean::usable(d))
 }
-
 /// The Lean stage-1 build directory: `--lean-build`, default `target/lean4/build/release/stage1`
 /// (or `target/lean4-<minor>/build/release/stage1` for non-default `--lean-version`).
 fn lean_build_dir(args: &Args) -> Result<PathBuf, String> {
@@ -3033,26 +2998,6 @@ mod tests {
         assert!(!release(&binary_rustflags("release", true, &Pgo::Off)));
     }
 
-    /// spec 004 FR19: `cargo xtask slean` rebuilds the tree's own Lean build when its recorded
-    /// lean-patches differ from the tree's, never one named with --lean-build, and not when they
-    /// agree (positive control).
-    #[test]
-    fn slean_rebuilds_its_own_stale_lean_build() {
-        let root = std::env::temp_dir().join(format!("slean-stdlib-lean-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let (build, patches) = (root.join("stage1"), root.join("lean-patches"));
-        std::fs::create_dir_all(&build).unwrap();
-        std::fs::create_dir_all(&patches).unwrap();
-        std::fs::write(patches.join("0071-lake.patch"), "old").unwrap();
-        let record = crate::lean_build::patch_record_of(&patches).unwrap();
-        std::fs::write(build.join(crate::lean_build::PATCH_RECORD), record).unwrap();
-        assert!(!super::lean_rebuild_needed(&build, &patches, false));
-        std::fs::write(patches.join("0071-lake.patch"), "new").unwrap();
-        assert!(super::lean_rebuild_needed(&build, &patches, false));
-        assert!(!super::lean_rebuild_needed(&build, &patches, true));
-        let _ = std::fs::remove_dir_all(&root);
-    }
-
     /// spec 004 FR18: the gate build's symbol scan builds the libraries under the binaries' own
     /// target and flags (the no-op crosscheck cfg), so the binaries' build compiles none again;
     /// the release, PGO and sanitizer builds read the normal build's libraries (positive control).
@@ -3079,7 +3024,6 @@ mod tests {
             ));
         }
     }
-
     /// spec 004 FR27: every build but the PGO ones keeps passing the no-op `--cfg
     /// slean_no_crosscheck`, so the gate builds keep their codegen flags and target directory; the
     /// PGO builds don't (positive control).

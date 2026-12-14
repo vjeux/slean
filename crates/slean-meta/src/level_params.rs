@@ -18,14 +18,14 @@ use lean_types::lean::level::{Level, LevelView};
 use lean_types::{List, ListApi};
 use slean_core::rt::views::*;
 
-// Up to v4.36, lean-patches/0050's hook. v4.37 made `instantiateLevelParams` a native of its own
-// (`lean_expr_instantiate_level_params`, src/kernel/replace_fn.cpp: `Expr.replace`'s traversal
-// with `instantiateLevelParamsCore.replaceFn` inlined, levels by `Level.instantiateParams`), the
-// same walk as [`instantiate`]'s, so 0050 is not applied to v4.37 and the native takes its place.
+// Up to v4.36, `Lean.Expr.instantiateLevelParams` is exported directly via `slean-meta/ports.txt`.
+// From v4.37, Lean made `instantiateLevelParams` a native of its own
+// (`lean_expr_instantiate_level_params`, src/kernel/replace_fn.cpp).
 slean_version::if_lt_4_37! {
-    lean_obj::export! {
-        natives hook_entries;
-        hook fn slean_meta_instantiate_level_params(e: &lean_types::lean::expr::Expr, ps: lean_types::List<lean_types::init::prelude::Name>, us: lean_types::List<lean_types::lean::level::Level>) -> lean_types::lean::expr::Expr = crate::level_params::instantiate original slean_meta_lean_instantiate_level_params owned module "Lean.Util.InstantiateLevelParams";
+    pub mod hook_entries {
+        pub fn entry_points() -> Vec<*const ()> {
+            Vec::new()
+        }
     }
 }
 slean_version::if_ge_4_37! {
@@ -210,12 +210,6 @@ pub mod exports {
         super::instantiate_core(&lean_obj::closure::Closure::from_obj(s), e)
     }
 
-    /// `instantiateLevelParamsLean e ps us` (`@[export slean_meta_lean_instantiate_level_params]`,
-    /// the hook's C default): `instantiateLevelParamsCore (getParamSubst ps us) e`, for any lists
-    /// (empty ones substitute nothing, so `e` comes back unchanged).
-    pub fn instantiate_level_params_lean(e: Expr, ps: List<Name>, us: List<Level>) -> Expr {
-        super::instantiate(&e, ps, us)
-    }
     use super::*;
     use lean_obj::LArray;
 

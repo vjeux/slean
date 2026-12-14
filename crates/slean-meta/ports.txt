@@ -1155,7 +1155,6 @@ Lean.Meta.AbstractMVars.mkFreshId = abstract_mvars::exports::mk_fresh_id_e
 Lean.Meta.AbstractMVars.mkFreshFVarId = abstract_mvars::exports::mk_fresh_fvar_id_e
 Lean.Expr.instantiateLevelParamsCore = level_params::exports::instantiate_level_params_core
 # unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Expr.getMVarDependencies
-Lean.Expr.instantiateLevelParamsLean = level_params::exports::instantiate_level_params_lean
 # unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.AbstractNestedProofs.getLambdaBody
 # unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.AbstractNestedProofs.visit
 # unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.CheckAssignment.assignToConstFun
@@ -1297,7 +1296,6 @@ _private.Lean.Meta.WHNF.0.Lean.Meta.unfoldNestedDIte = whnf::exports::unfold_nes
 # unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.UnificationHint.0.Lean.Meta.getRecordedHints
 # unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.CongrTheorems.0.Lean.Meta.addPrimeToFVarUserNames
 # unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.CongrTheorems.0.Lean.Meta.setBinderInfosD
-# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): Lean.Expr.instantiateLevelParamsHook
 _private.Lean.Util.InstantiateLevelParams.0.Lean.Expr.getParamSubstArray = level_params::exports::get_param_subst_array
 # unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.SynthInstance.0.Lean.Meta.panicCacheHitDiffers
 # unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.BinderNameHint.0.Lean.enterScope
@@ -1891,18 +1889,18 @@ _private.Lean.Meta.MethodSpecs.0.Lean.initFn._@.Lean.Meta.MethodSpecs.2656789414
 _private.Lean.Meta.CongrTheorems.0.Lean.Meta.initFn._@.Lean.Meta.CongrTheorems.4172217453._hygCtx._hyg.2 = meta_startup::init_fn_congr_theorems_reserved_name_action
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lean.Meta.AbstractMVars.instMonadMCtxM = gen_constants::c_l_lean_meta_abstractmvars_instmonadmctxm
-Lean.Meta.instImpl._@.Lean.Meta.Basic.383016249._hygCtx._hyg.24 = gen_constants::c_l_lean_meta_instimpl_00_x40_lean_meta_basic_383016249_hygctx_hyg_24
-Lean.Meta.instTypeNameFunInfo = gen_constants::c_l_lean_meta_insttypenamefuninfo
-_private.Lean.Meta.Basic.0.Lean.Meta.instImpl._@.Lean.Meta.Basic.373817412._hygCtx._hyg.13 = gen_constants::c_l_private_lean_meta_basic_0_lean_meta_instimpl_00_x40_lean_meta_basic_373817412_hygctx_hyg_13
-Lean.Meta.instInhabitedConfigWithKey = gen_constants::c_l_lean_meta_instinhabitedconfigwithkey
-Lean.Meta.instInhabitedConfigWithKey._private_1 = gen_constants::c_l_lean_meta_instinhabitedconfigwithkey_private_1
 Lean.Meta.CanUnfoldPredicateConfig.atMatcher = gen_constants::c_l_lean_meta_canunfoldpredicateconfig_atmatcher
 Lean.Meta.CanUnfoldPredicateConfig.default = gen_constants::c_l_lean_meta_canunfoldpredicateconfig_default
+Lean.Meta.instImpl._@.Lean.Meta.Basic.383016249._hygCtx._hyg.24 = gen_constants::c_l_lean_meta_instimpl_00_x40_lean_meta_basic_383016249_hygctx_hyg_24
+Lean.Meta.instInhabitedConfigWithKey = gen_constants::c_l_lean_meta_instinhabitedconfigwithkey
+Lean.Meta.instTypeNameFunInfo = gen_constants::c_l_lean_meta_insttypenamefuninfo
+_private.Lean.Meta.Basic.0.Lean.Meta.instImpl._@.Lean.Meta.Basic.373817412._hygCtx._hyg.13 = gen_constants::c_l_private_lean_meta_basic_0_lean_meta_instimpl_00_x40_lean_meta_basic_373817412_hygctx_hyg_13
+Lean.Meta.instInhabitedConfigWithKey._private_1 = gen_constants::c_l_lean_meta_instinhabitedconfigwithkey_private_1
 Lean.Meta.CheckAssignment.instMonadCacheExprCheckAssignmentM = gen_constants::c_l_lean_meta_checkassignment_instmonadcacheexprcheckassignmentm
 Lean.Meta.Hint.textInsertionWidget = gen_constants::c_l_lean_meta_hint_textinsertionwidget
 Lean.Meta.Hint.tryThisDiffWidget = gen_constants::c_l_lean_meta_hint_trythisdiffwidget
-_private.Init.Data.List.Impl.0.List.flatMapTR.go._at_._private.Lean.Meta.Hint.0.Lean.Meta.Hint.mkDiffString.spec_0._closed_0._boxed_const_1 = gen_constants::c_l_private_init_data_list_impl_0_list_flatmaptr_go_at_00_private_lean_meta_hint_0_lean_meta_hint_mkdiffstring_spec_0_closed_0_boxed_const_1
 _private.Init.Data.List.Impl.0.List.flatMapTR.go._at_._private.Lean.Meta.Hint.0.Lean.Meta.Hint.mkDiffString.spec_1._closed_0._boxed_const_1 = gen_constants::c_l_private_init_data_list_impl_0_list_flatmaptr_go_at_00_private_lean_meta_hint_0_lean_meta_hint_mkdiffstring_spec_1_closed_0_boxed_const_1
+_private.Init.Data.List.Impl.0.List.flatMapTR.go._at_._private.Lean.Meta.Hint.0.Lean.Meta.Hint.mkDiffString.spec_0._closed_0._boxed_const_1 = gen_constants::c_l_private_init_data_list_impl_0_list_flatmaptr_go_at_00_private_lean_meta_hint_0_lean_meta_hint_mkdiffstring_spec_0_closed_0_boxed_const_1
 _private.Init.While.0.repeatM.erased._at_.Lean.Diff.diff._at_._private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.mkWhitespaceDiff.spec_1.spec_2._redArg._boxed_const_1 = gen_constants::c_l_private_init_while_0_repeatm_erased_at_00lean_diff_diff_at_00_private_lean_meta_hint_0_lean_meta_hint_readablediff_mkwhitespacediff_spec_1_spec_2_redarg_boxed_const_1
 Lean.Meta.instBEqInstanceEntry = gen_constants::c_l_lean_meta_instbeqinstanceentry
 Lean.Meta.LazyDiscrTree.Key.instHashable = gen_constants::c_l_lean_meta_lazydiscrtree_key_insthashable
@@ -1915,9 +1913,9 @@ _private.Init.Data.Range.Basic.0.Std.Legacy.Range.forIn'.loop._at_.Lean.Meta.mkS
 Lean.Meta.SynthInstance.MkTableKey.instMonadMCtxM = gen_constants::c_l_lean_meta_synthinstance_mktablekey_instmonadmctxm
 Lean.Meta.TransparencyMode.instHashable_lean = gen_constants::c_l_lean_meta_transparencymode_insthashable_lean
 Lean.Meta.Tactic.TryThis.instImpl._@.Lean.Meta.TryThis.3141183573._hygCtx._hyg.12 = gen_constants::c_l_lean_meta_tactic_trythis_instimpl_00_x40_lean_meta_trythis_3141183573_hygctx_hyg_12
+Lean.Meta.Tactic.TryThis.instInhabitedSuggestionStyle = gen_constants::c_l_lean_meta_tactic_trythis_instinhabitedsuggestionstyle
 Lean.Meta.Tactic.TryThis.instToJsonSuggestionStyle = gen_constants::c_l_lean_meta_tactic_trythis_insttojsonsuggestionstyle
 Lean.Meta.Tactic.TryThis.instTypeNameTryThisInfo = gen_constants::c_l_lean_meta_tactic_trythis_insttypenametrythisinfo
-Lean.Meta.Tactic.TryThis.instInhabitedSuggestionStyle = gen_constants::c_l_lean_meta_tactic_trythis_instinhabitedsuggestionstyle
 Lean.Meta.Tactic.TryThis.instInhabitedSuggestionStyle._aux_1 = gen_constants::c_l_lean_meta_tactic_trythis_instinhabitedsuggestionstyle_aux_1
 Lean.Meta.instToFormatUnificationHints = gen_constants::c_l_lean_meta_insttoformatunificationhints
 # ---- end of generated constants ----

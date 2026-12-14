@@ -489,6 +489,22 @@ fn setup_server_module_action(file: Obj, path: Obj, header: Obj) -> Closure {
     })
 }
 
+/// Upstream 4-argument `Lake.setupFile` export (without slean's internal `sleanDescribe?` option).
+pub fn setup_file_entry(
+    load_config: Obj,
+    lean_file: lean_types::init::system::file_path::FilePath,
+    header_q: lean_types::Option<lean_types::lean::setup::ModuleHeader>,
+    build_config: Obj,
+) -> u32 {
+    setup_file(
+        load_config,
+        lean_file,
+        header_q,
+        build_config,
+        lean_types::Option::none(),
+    )
+}
+
 /// `Lake.setupFile loadConfig leanFile header? buildConfig sleanDescribe?`: builds the Lean
 /// file's imports and prints its `ModuleSetup` as JSON (the configuration file's own setup when
 /// the file is it); exit code 2 (`noConfigFileCode`) without a configuration file, 1 when the

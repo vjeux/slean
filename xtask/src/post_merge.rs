@@ -61,34 +61,11 @@ fn xtask(root: &Path, args: &[&str]) -> Result<bool, String> {
     Ok(st.success())
 }
 
-/// Checks out `rev` (detached; generated and build outputs stay) and builds its toolchain, first
-/// rebuilding Lean when `rev`'s lean-patches differ from the Lean build's (spec 004 FR6, as the
-/// lander does under FR19: Dec 13, cycle 34 failed "main does not build" on perf-daemon's
-/// lean-patches/0071 change).
+/// Checks out `rev` (detached; generated and build outputs stay) and builds its toolchain.
 fn build(root: &Path, rev: &str) -> Result<bool, String> {
     git(root, &["checkout", "-q", "-f", "--detach", rev])?;
     git(root, &["clean", "-fdq", "--", "crates", "xtask", "specs"])?;
-    if lean_rebuild_needed(root) {
-        let jobs = std::thread::available_parallelism()
-            .map(|n| n.get().saturating_sub(2).max(1))
-            .unwrap_or(8)
-            .to_string();
-        eprintln!(
-            "post-merge: {rev}'s lean-patches differ from the Lean build: cargo xtask lean-build"
-        );
-        if !xtask(root, &["lean-build", "--jobs", &jobs])? {
-            return Ok(false);
-        }
-    }
     Ok(xtask(root, &["stdlib"])? && xtask(root, &["slean"])?)
-}
-
-/// Whether the tree at `root` needs `cargo xtask lean-build` before its toolchain builds.
-fn lean_rebuild_needed(root: &Path) -> bool {
-    crate::lean_build::stale_build(
-        &root.join("target/lean4/build/release/stage1"),
-        &root.join("lean-patches"),
-    )
 }
 
 /// The failing items of a plain landing-gate report (fail, timeout or error).
@@ -1072,24 +1049,6 @@ mod tests {
             c.windows(2)
                 .any(|w| w[0] == "--filter" && w[1] == "tests/elab/grind_inj.lean")
         );
-    }
-
-    /// spec 004 FR6: a cycle rebuilds Lean when main's lean-patches differ from the Lean build's
-    /// record, and not when they agree (positive control).
-    #[test]
-    fn a_patch_change_rebuilds_lean_first() {
-        let root = std::env::temp_dir().join(format!("slean-pm-lean-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let stage1 = root.join("target/lean4/build/release/stage1");
-        std::fs::create_dir_all(&stage1).unwrap();
-        std::fs::create_dir_all(root.join("lean-patches")).unwrap();
-        std::fs::write(root.join("lean-patches/0071-lake.patch"), "old").unwrap();
-        let record = crate::lean_build::patch_record_of(&root.join("lean-patches")).unwrap();
-        std::fs::write(stage1.join(crate::lean_build::PATCH_RECORD), record).unwrap();
-        assert!(!super::lean_rebuild_needed(&root));
-        std::fs::write(root.join("lean-patches/0071-lake.patch"), "new").unwrap();
-        assert!(super::lean_rebuild_needed(&root));
-        let _ = std::fs::remove_dir_all(&root);
     }
 
     /// spec 004 FR6: the background-save image check waits until an image has landed: an `.img`

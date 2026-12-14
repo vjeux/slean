@@ -32,7 +32,7 @@ pub fn repo_root() -> PathBuf {
 pub const BUILD_STAMP: &str = "slean-build.json";
 
 /// A fingerprint of the sources a slean build depends on in the tree at `root`: the committed
-/// `crates/`, `Cargo.toml`, `Cargo.lock` and `lean-patches/` (their git object ids, so a new
+/// `crates/`, `Cargo.toml` and `Cargo.lock` (their git object ids, so a new
 /// commit of the same contents keeps it), the uncommitted changes to them, and the untracked
 /// files under `crates/`, except the crates slean doesn't link (the oracle's). Documentation, specs
 /// and tools outside them don't change it.
@@ -61,7 +61,7 @@ pub fn source_key(root: &Path) -> Result<String, String> {
             bytes.extend(line.as_bytes());
         }
     }
-    for p in ["Cargo.toml", "Cargo.lock", "lean-patches"] {
+    for p in ["Cargo.toml", "Cargo.lock"] {
         // A path missing from HEAD contributes its name only.
         bytes.extend(git(&["rev-parse", &format!("HEAD:{p}")]).unwrap_or_else(|_| p.into()));
     }
@@ -77,7 +77,6 @@ pub fn source_key(root: &Path) -> Result<String, String> {
         "crates",
         "Cargo.toml",
         "Cargo.lock",
-        "lean-patches",
     ];
     diff.extend(excludes.iter().map(|s| s.as_str()));
     bytes.extend(git(&diff)?);

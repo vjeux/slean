@@ -44,7 +44,7 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_Elab_Tactic_Do_SpecAttr_mvcgenSimpExt, l_Lean_Elab_Tactic_Do_SpecAttr_specAttr, l_Lean_Elab_Tactic_Do_SpecAttr_specInvariantAttr, l_Lean_Elab_Tactic_VCGen_SpecAttr_specAttr];
+    globals [l_Lean_Elab_Tactic_Do_SpecAttr_mvcgenSimpExt, l_Lean_Elab_Tactic_Do_SpecAttr_specAttr, l_Lean_Elab_Tactic_VCGen_SpecAttr_specAttr, l_Lean_Elab_Tactic_Do_SpecAttr_specInvariantAttr];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Elab_Tactic_Do_Attr_0__Lean_Elab_Tactic_Do_SpecAttr_initFn_00___x40_Lean_Elab_Tactic_Do_Attr_1315642830____hygCtx___hyg_2_, init l___private_Lean_Elab_Tactic_Do_Attr_0__Lean_Elab_Tactic_Do_SpecAttr_initFn_00___x40_Lean_Elab_Tactic_Do_Attr_3373485604____hygCtx___hyg_2_ -> l_Lean_Elab_Tactic_Do_SpecAttr_mvcgenSimpExt, constant l_Lean_Elab_Tactic_Do_SpecAttr_instInhabitedSpecTheorem_default "Lean.Elab.Tactic.Do.SpecAttr.instInhabitedSpecTheorem.default", constant l_Lean_Elab_Tactic_Do_SpecAttr_instInhabitedSpecTheorem "Lean.Elab.Tactic.Do.SpecAttr.instInhabitedSpecTheorem", constant l_Lean_Elab_Tactic_Do_SpecAttr_instInhabitedSpecTheorems_default "Lean.Elab.Tactic.Do.SpecAttr.instInhabitedSpecTheorems.default", constant l_Lean_Elab_Tactic_Do_SpecAttr_instInhabitedSpecTheorems "Lean.Elab.Tactic.Do.SpecAttr.instInhabitedSpecTheorems", constant l_Lean_Elab_Tactic_Do_SpecAttr_simpSPredConfig "Lean.Elab.Tactic.Do.SpecAttr.simpSPredConfig", constant l_Lean_Elab_Tactic_Do_SpecAttr_mkSpecExt "Lean.Elab.Tactic.Do.SpecAttr.mkSpecExt", init l___private_Lean_Elab_Tactic_Do_Attr_0__Lean_Elab_Tactic_Do_SpecAttr_initFn_00___x40_Lean_Elab_Tactic_Do_Attr_1654486625____hygCtx___hyg_2_ -> l_Lean_Elab_Tactic_Do_SpecAttr_specAttr, constant l_Lean_Elab_Tactic_VCGen_SpecAttr_instInhabitedSpecTheoremKind_default "Lean.Elab.Tactic.VCGen.SpecAttr.instInhabitedSpecTheoremKind.default", constant l_Lean_Elab_Tactic_VCGen_SpecAttr_instInhabitedSpecTheoremKind "Lean.Elab.Tactic.VCGen.SpecAttr.instInhabitedSpecTheoremKind", constant l_Lean_Elab_Tactic_VCGen_SpecAttr_instInhabitedSpecTheorem_default "Lean.Elab.Tactic.VCGen.SpecAttr.instInhabitedSpecTheorem.default", constant l_Lean_Elab_Tactic_VCGen_SpecAttr_instInhabitedSpecTheorem "Lean.Elab.Tactic.VCGen.SpecAttr.instInhabitedSpecTheorem", constant l_Lean_Elab_Tactic_VCGen_SpecAttr_explicitSpecPrio "Lean.Elab.Tactic.VCGen.SpecAttr.explicitSpecPrio", constant l_Lean_Elab_Tactic_VCGen_SpecAttr_starSpecPrio "Lean.Elab.Tactic.VCGen.SpecAttr.starSpecPrio", constant l_Lean_Elab_Tactic_VCGen_SpecAttr_unfoldSpecPrio "Lean.Elab.Tactic.VCGen.SpecAttr.unfoldSpecPrio", constant l_Lean_Elab_Tactic_VCGen_SpecAttr_instInhabitedSpecTheorems_default "Lean.Elab.Tactic.VCGen.SpecAttr.instInhabitedSpecTheorems.default", constant l_Lean_Elab_Tactic_VCGen_SpecAttr_instInhabitedSpecTheorems "Lean.Elab.Tactic.VCGen.SpecAttr.instInhabitedSpecTheorems", constant l_Lean_Elab_Tactic_VCGen_SpecAttr_mkSpecExt "Lean.Elab.Tactic.VCGen.SpecAttr.mkSpecExt", init l___private_Lean_Elab_Tactic_Do_Attr_0__Lean_Elab_Tactic_VCGen_SpecAttr_initFn_00___x40_Lean_Elab_Tactic_Do_Attr_1654486626____hygCtx___hyg_2_ -> l_Lean_Elab_Tactic_VCGen_SpecAttr_specAttr, init l___private_Lean_Elab_Tactic_Do_Attr_0__Lean_Elab_Tactic_Do_SpecAttr_initFn_00___x40_Lean_Elab_Tactic_Do_Attr_3903886647____hygCtx___hyg_2_, init l___private_Lean_Elab_Tactic_Do_Attr_0__Lean_Elab_Tactic_Do_SpecAttr_initFn_00___x40_Lean_Elab_Tactic_Do_Attr_545748732____hygCtx___hyg_2_ -> l_Lean_Elab_Tactic_Do_SpecAttr_specInvariantAttr] meta [];
     port "Lean.Elab.Tactic.Do.SpecAttr.instBEqSpecProof.beq" = crate::derived::lean_elab_tactic_do_spec_attr_inst_beq_spec_proof_beq {
@@ -953,7 +953,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Std_Tactic_Do_Syntax, runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Focus] meta [];
     forward [
-        l_Lean_Elab_Tactic_Do_ProofMode_mTryFrame___redArg(O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.ProofMode.mTryFrame._redArg def (Object, Object, TObject, Object, TObject) : TObject
     ];
     aliases [];
     globals [];
@@ -1008,7 +1007,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Basic] meta [];
     forward [
-        l_Lean_Elab_Tactic_Do_ProofMode_mIntroForallN___redArg(O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.ProofMode.mIntroForallN._redArg def (Object, Object, TObject, Object, @& TObject, TObject) : TObject
     ];
     aliases [];
     globals [];
@@ -1504,8 +1502,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_Tactic_Simp, runtime_initialize_Lean_Elab_Tactic_Do_Attr, runtime_initialize_Init_Omega, runtime_initialize_Lean_Elab_ConfigEval] meta [];
     forward [
-        l_Lean_Elab_Tactic_Do_ifOutOfFuel___redArg(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.ifOutOfFuel._redArg def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Do_withLetDeclShared___redArg(O, O, O, O, u8, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.withLetDeclShared._redArg def (TObject, Object, Object, Object, UInt8, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
     ];
     aliases [];
     globals [l_Lean_Elab_Tactic_Do_mvcgen_warning];

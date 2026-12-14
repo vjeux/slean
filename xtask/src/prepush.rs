@@ -229,7 +229,6 @@ pub fn retry_build_reason(
             || *f == &"Cargo.lock"
             || f.starts_with("rust-toolchain")
             || f.starts_with(".cargo/")
-            || f.starts_with("lean-patches/")
     };
     if let Some(f) = incoming.iter().chain(pushed).find(global) {
         return Some(format!("{f} changed"));
@@ -577,16 +576,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // spec 016 FR55: lean-calls crossings into Lean/Lake only go down (seconds).
     eprintln!("pre-push: direct-calls --check");
     crate::direct_calls::check_crossings(&crate::util::repo_root(), &base_ref)?;
-    // spec 004 FR20: `xtask slean`'s ports consistency check, without compiling: a check-only push
-    // cannot otherwise catch a union that `xtask slean` refuses (the coordinator, Dec 12).
-    if crate::util::repo_root().join("target/slean/obj").is_dir() {
-        eprintln!("pre-push: ports-check");
-        crate::ports_check::run(std::iter::empty())?;
-    } else {
-        eprintln!(
-            "pre-push: ports-check skipped (no target/slean/obj: `cargo xtask stdlib` builds it)"
-        );
-    }
+    // spec 004 FR20: verify every crate's ports.txt has no stale marks or overridden perf holds.
+    eprintln!("pre-push: ports-check");
+    crate::ports_check::run(std::iter::empty())?;
     // spec 004 FR13: holding the push lock, a retry type-checks (`cargo check`, no code
     // generation) instead of building: the full pre-push before the lock built the pushed commits,
     // and CI builds the result after the push.

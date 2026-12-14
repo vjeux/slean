@@ -43,7 +43,6 @@ mod lake_slean_check;
 mod lander;
 mod layout_fields;
 mod lean_build;
-mod lean_patches;
 mod lean_scan;
 mod link_check;
 mod lint_exceptions;
@@ -62,6 +61,7 @@ mod perf_tests;
 mod port_context;
 mod port_drift;
 mod port_reach;
+mod port_sigs;
 mod porting;
 mod ports_check;
 mod post_merge;
@@ -106,12 +106,11 @@ const EXTERNS_USAGE: &str =
 fn usage() -> String {
     let tasks = [
         lean_build::USAGE,
-        lean_patches::USAGE,
         compiler_diff::USAGE,
         export_diff::USAGE,
         lint_exceptions::USAGE,
-        lean_patches::PORT_SIGS_USAGE,
-        lean_patches::DECL_SIGS_USAGE,
+        port_sigs::PORT_SIGS_USAGE,
+        port_sigs::DECL_SIGS_USAGE,
         stdlib::USAGE,
         stdlib::CPP_USAGE,
         EXTERNS_USAGE,
@@ -209,11 +208,10 @@ fn main() {
         }
         Some("lean-deps") => lean_build::deps(args),
         Some("lean-build") => lean_build::build(args),
-        Some("lean-patches-check") => lean_patches::run(args),
         Some("compiler-diff") => compiler_diff::run(args),
         Some("export-diff") => export_diff::run_cmd(args),
-        Some("port-sigs") => lean_patches::port_sigs(args),
-        Some("decl-sigs") => lean_patches::decl_sigs(args),
+        Some("port-sigs") => port_sigs::port_sigs(args),
+        Some("decl-sigs") => port_sigs::decl_sigs(args),
         Some("stdlib") => stdlib::run(args),
         Some("slean") => stdlib::build_slean(args),
         Some("cpp-usage") => stdlib::cpp_usage(args),
