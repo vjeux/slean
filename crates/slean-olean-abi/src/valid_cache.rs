@@ -257,11 +257,10 @@ pub fn note_written(path: &Path) {
         && let Some(a) = path
             .parent()
             .and_then(|d| slean_olean::archive::shared(d.as_os_str().as_bytes()))
-        && a.content_addressed()
+        && let Some(whole) = a.whole()
     {
-        for e in a.entries() {
-            note(&e.source, Policy::DATA);
-        }
+        // Its regions together, under the archive's identity ([`slean_olean::archive::Entry::whole`]).
+        note(&whole, Policy::DATA);
         return;
     }
     if let Some(id) = FileId::of_path(path.as_os_str().as_bytes()) {

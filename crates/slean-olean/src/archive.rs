@@ -130,6 +130,10 @@ pub struct Entry {
     pub base_addr: u64,
     pub offset: u64,
     pub source: FileId,
+    /// A content-addressed archive's own identity (none for other archives): its regions,
+    /// written together by the compactor, are recorded as validated together under it (spec 017
+    /// FR22: one seal a module checked, not one a region).
+    pub whole: Option<FileId>,
 }
 
 /// An open archive: its file (kept open for mapping) and its mapped record and name tables.
@@ -264,6 +268,7 @@ impl Archive {
                     mtime_ns: offset,
                     ..self.id
                 },
+                whole: Some(self.id),
             };
         }
         Entry {
@@ -279,7 +284,13 @@ impl Archive {
                 ino: u64_at(t, r + 72),
                 size: u64_at(t, r + 8),
             },
+            whole: None,
         }
+    }
+
+    /// A content-addressed archive's own identity ([`Entry::whole`]); none for other archives.
+    pub fn whole(&self) -> Option<FileId> {
+        self.content.then_some(self.id)
     }
 
     /// The entry of `rel` (a path relative to the archive's directory).
@@ -1030,6 +1041,12 @@ mod content_addressed_tests {
             );
         }
         assert_eq!(ids.len(), 3);
+        // Recorded as validated together, under the archive's own identity.
+        assert!(
+            ar.entries()
+                .iter()
+                .all(|e| e.whole.is_some() && e.whole == ar.whole())
+        );
         assert!(ids[0] != ids[1] && ids[1] != ids[2] && ids[0] != ids[2]);
         assert_eq!(read_content_addressed(&dir.join("m.ir")), None);
         // The entry is the archive alone.

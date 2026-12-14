@@ -383,6 +383,12 @@ unsafe fn from_archive(
             .insert(path.as_bytes().into(), e.source);
         crate::archive::note_hit();
         let version = header[5];
+        // A content-addressed archive recorded whole (its regions written and validated together)
+        // stands for each of its regions: one seal checked a module (spec 017 FR22).
+        let id = match e.whole {
+            Some(w) if !policy.allow_code && crate::valid_cache::known(&w, Policy::DATA) => w,
+            _ => e.source,
+        };
         Some(finish(
             path,
             buffer,
@@ -392,7 +398,7 @@ unsafe fn from_archive(
             e.base_addr as usize,
             deps,
             policy,
-            Some(e.source),
+            Some(id),
         ))
     }
 }
