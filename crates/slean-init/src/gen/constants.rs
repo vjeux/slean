@@ -4486,17 +4486,6 @@ pub fn d_l_instbeqofdecidableeq_redarg_lam_0(p_1: lean_obj::Obj, p_2: lean_obj::
         return x_5;
 }
 
-/// `instInhabitedOfMonad._redArg` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_instinhabitedofmonad_redarg(p_1: lean_obj::Obj, p_2: lean_obj::Obj) -> lean_obj::Obj {
-    let mut x_1 = p_1;
-    let mut x_2 = p_2;
-        let x_3 = x_1.ctor().expect("a constructor object").field(0).clone();
-        let x_4 = x_3.ctor().expect("a constructor object").field(1).clone();
-        let x_5 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_4).apply2(lean_obj::Obj::boxed(0), x_2.clone());
-        return x_5;
-}
-
 /// `instMonadControlTOfPure._redArg` (spec 016 FR53: compiled code downstream calls it)
 #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
 pub fn d_l_instmonadcontroltofpure_redarg(p_1: lean_obj::Obj) -> lean_obj::Obj {

@@ -890,3 +890,11 @@ pub fn macro_throw_unsupported(
 ) -> EStateResult<MacroException, MacroState, lean_obj::Obj> {
     EStateResult::error(MacroException::unsupported_syntax(), s)
 }
+
+/// `instInhabitedOfMonad`: `default := pure default`.
+pub fn inst_inhabited_of_monad(
+    inst: Monad<lean_obj::Obj>,
+    inst_a: Inhabited<lean_obj::Obj>,
+) -> Inhabited<lean_obj::Obj> {
+    Inhabited::from_obj(monad_pure(&inst, inst_a.into_obj()))
+}
