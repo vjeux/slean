@@ -214,6 +214,10 @@ struct CorpusArgs {
     /// results (exit status, failing targets, every module's messages), not output bytes.
     #[arg(long)]
     out_of_the_box: bool,
+    /// Each side keeps one XDG cache home across the run's builds (FR18), as a user's `~/.cache`:
+    /// slean's import regions, images and proof cache warm up across packages and rounds.
+    #[arg(long)]
+    persistent_cache: bool,
     /// Timeout of each build in seconds (default: the manifest's, else 3600).
     #[arg(long)]
     timeout: Option<u64>,
@@ -859,6 +863,7 @@ fn run_package(
             logs: &logs,
             round,
             perf: a.instructions,
+            persistent_cache: a.persistent_cache,
         };
         eprintln!("corpus: {} — {side} build (round {})", pkg.name, round + 1);
         match prepare::build_side(pkg, &prepared, &base_listing, &b) {

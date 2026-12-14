@@ -465,6 +465,20 @@ pub struct BuildSetup<'a> {
     /// Count the build's user-space instructions and cycles with `perf stat` (`--instructions`,
     /// FR19): load-independent work, for shared machines.
     pub perf: bool,
+    /// Keep one XDG cache home per side across the run's builds, as a user's `~/.cache` (FR18
+    /// `--persistent-cache`), instead of a fresh one per build.
+    pub persistent_cache: bool,
+}
+
+/// The XDG cache home of a build: one per side kept across builds with `persistent`, else one
+/// per build (`run`, the runner's process id), removed before and after it.
+pub fn cache_home_for(cache: &Path, run: &str, side: &str, persistent: bool) -> PathBuf {
+    let name = if persistent {
+        format!("persistent-{side}")
+    } else {
+        format!("{run}-{side}")
+    };
+    cache.join("cache-home").join(name)
 }
 
 /// Builds `pkg` from its prepared tree on one side, in `<cache>/work/<key>` (the same path for
@@ -489,8 +503,10 @@ pub fn build_side(
     remove(&tc)?;
     std::fs::create_dir_all(b.cache.join("toolchain")).map_err(|e| e.to_string())?;
     cow_copy(b.toolchain, &tc)?;
-    let cache_home = b.cache.join("cache-home").join(format!("{run}-{}", b.side));
-    remove(&cache_home)?;
+    let cache_home = cache_home_for(b.cache, &run, b.side, b.persistent_cache);
+    if !b.persistent_cache {
+        remove(&cache_home)?;
+    }
     std::fs::create_dir_all(&cache_home).map_err(|e| e.to_string())?;
     std::fs::create_dir_all(b.logs).map_err(|e| e.to_string())?;
     let native_log = b.logs.join(format!("{}-{}.lake-path.log", b.side, b.round));
@@ -576,7 +592,9 @@ pub fn build_side(
     remove(&tree)?;
     std::fs::create_dir_all(tree.parent().unwrap()).map_err(|e| e.to_string())?;
     std::fs::rename(&work, &tree).map_err(|e| format!("{}: {e}", tree.display()))?;
-    remove(&cache_home)?;
+    if !b.persistent_cache {
+        remove(&cache_home)?;
+    }
     remove(&tc)?;
     Ok(SideRun {
         exit: o.exit,
@@ -745,5 +763,31 @@ mod retarget_tests {
         );
         assert_eq!(v["packages"][0]["inputRev"], "v4.20.0");
         let _ = std::fs::remove_dir_all(&d);
+    }
+}
+
+#[cfg(test)]
+mod cache_home_tests {
+    /// spec 041 FR18: with `--persistent-cache` a side keeps one XDG cache home across builds;
+    /// without it each build has its own.
+    #[test]
+    fn persistent_cache_homes_are_one_per_side() {
+        let c = std::path::Path::new("/c");
+        assert_eq!(
+            super::cache_home_for(c, "12", "slean", true),
+            c.join("cache-home/persistent-slean")
+        );
+        assert_eq!(
+            super::cache_home_for(c, "13", "slean", true),
+            super::cache_home_for(c, "12", "slean", true)
+        );
+        assert_ne!(
+            super::cache_home_for(c, "12", "slean", false),
+            super::cache_home_for(c, "13", "slean", false)
+        );
+        assert_ne!(
+            super::cache_home_for(c, "12", "reference", true),
+            super::cache_home_for(c, "12", "slean", true)
+        );
     }
 }
