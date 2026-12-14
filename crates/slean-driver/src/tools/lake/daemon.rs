@@ -52,7 +52,7 @@ pub fn serve(args: &[String]) -> i32 {
         idle,
         detach,
     });
-    crate::run_with(serve_main)
+    super::run_with(serve_main)
 }
 
 fn usage(msg: &str) -> i32 {

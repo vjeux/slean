@@ -5,8 +5,6 @@
 //! `lean_run_main`'s thread with Lean's stack size). The compiled C of the `LeanExport` module
 //! (`cargo xtask slean` renames its C `main` `slean_leanexport_main`) supplies the module
 //! initializer only.
-#![forbid(unsafe_code)]
-
 use slean_frontend as _;
 // The library this binary runs (its driver is called only when LeanExport is linked).
 use slean_leanexport as _;
@@ -72,8 +70,8 @@ fn run() -> i32 {
     1
 }
 
-/// `leanexport`'s `main`: this package's executable runs it, and so does the multi-call `lean`
-/// started as `leanexport` (spec 004 FR26).
+/// `leanexport`'s `main`: the multi-call `lean` runs it when started as `leanexport` (spec 004
+/// FR26).
 pub fn main() -> ! {
     slean_panic::install_hook();
     slean_leanobj::port::set_constant_evaluator(slean_ir::interp::eval_constant_for_init);

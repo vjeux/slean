@@ -23,6 +23,7 @@ mod daemon;
 use slean_reuse::lean as daemon_fast;
 mod export;
 mod repl;
+mod tools;
 mod verify_batch;
 
 use slean_term::Terms;
@@ -45,14 +46,14 @@ use slean_coverage as _;
 /// a process started through one runs that tool's `main`, with the compiled code of the packages
 /// its own executable did not link hidden ([`hide_packages`]).
 const TOOLS: [(&str, fn() -> !, &[&str]); 6] = [
-    ("lake", slean_lake_bin::main, &["LeanChecker"]),
+    ("lake", tools::lake::main, &["LeanChecker"]),
     ("leanc", slean_leanc::main, LEAN_HIDES),
     (
         "leanexport",
-        slean_leanexport_bin::main,
+        tools::leanexport::main,
         &["Lake", "LakeMain", "LeanChecker"],
     ),
-    ("leanchecker", slean_leanchecker_bin::main, &["LakeMain"]),
+    ("leanchecker", tools::leanchecker::main, &["LakeMain"]),
     ("leanir", slean_leanir::main, LEAN_HIDES),
     ("kcheck", slean_kcheck::main, LEAN_HIDES),
 ];

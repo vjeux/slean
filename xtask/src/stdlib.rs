@@ -1591,7 +1591,7 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     }
 
     // `LeanChecker`, the `leanchecker` driver (one module, outside the packages), for slean's
-    // `leanchecker` (crates/slean-leanchecker-bin): its C `main` becomes `slean_leanchecker_main`.
+    // `leanchecker` (crates/slean-driver/src/tools/leanchecker.rs): its C `main` becomes `slean_leanchecker_main`.
     // Its references (some to other modules' specializations) are left out of the ported modules'
     // required symbols: what Rust does not define stays in the originals it links.
     let leanchecker_main_c = temp.join("LeanChecker.c");

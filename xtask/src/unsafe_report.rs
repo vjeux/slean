@@ -356,7 +356,6 @@ pub(crate) const PENDING_BUDGETS: &[(&str, usize)] = &[];
 /// Tier-3 crates: their lib.rs (a bin-only crate's main.rs) MUST say `#![forbid(unsafe_code)]`
 /// (spec 003 FR1).
 pub(crate) const FORBID: &[&str] = &[
-    "slean-leanchecker-bin",
     // perf-db: the CDN fetcher and the bootstrapper (spec 037).
     "slean-cdn",
     "slean-install",
@@ -386,8 +385,6 @@ pub(crate) const FORBID: &[&str] = &[
     "slean-elab-decl",
     "slean-sat",
     "slean-sat-lean",
-    "slean-lake-bin",
-    "slean-leanexport-bin",
     "slean-driver",
     // spec 003 DEC-4: no hand-written unsafe, forbid(unsafe_code) already in their lib.rs
     "slean-core",

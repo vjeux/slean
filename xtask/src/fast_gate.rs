@@ -20,7 +20,6 @@ pub const LOCAL: &[(&str, &[&str])] = &[
     ("slean-grind-elab", &["grind"]),
     ("slean-pp", &["pp", "delab", "format", "unexpander"]),
     ("slean-lake", &["tests/lake/", "tests/pkg/"]),
-    ("slean-lake-bin", &["tests/lake/", "tests/pkg/"]),
     ("slean-sat", &["bv_decide", "bv", "sat", "lrat"]),
     ("slean-sat-lean", &["bv_decide", "bv", "sat", "lrat"]),
     ("slean-cadical", &["bv_decide", "sat"]),
