@@ -599,8 +599,10 @@ pub fn max_bytes() -> u64 {
     std::env::var("SLEAN_REGION_CACHE_MAX_GB")
         .ok()
         .and_then(|v| v.parse::<u64>().ok())
-        .unwrap_or(32)
-        .saturating_mul(1 << 30)
+        .map_or_else(
+            || slean_config::lru::budget("regions"),
+            |g| g.saturating_mul(1 << 30),
+        )
 }
 
 /// spec 038 FR7: removes the region cache's entries neither used nor written for `days` days (the

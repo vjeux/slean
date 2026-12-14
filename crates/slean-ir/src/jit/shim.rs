@@ -581,7 +581,8 @@ pub fn prepare(plugin: &Path) -> Result<Option<PathBuf>, String> {
     // recently used first; one that goes is built again when a plugin asks for it.
     slean_config::evict_lru(
         &cache,
-        slean_config::tune("plugin-shims-max-bytes").unwrap_or(1 << 30),
+        slean_config::tune("plugin-shims-max-bytes")
+            .unwrap_or_else(|| slean_config::lru::budget("plugin-shims")),
         &[&lib],
     );
     crate::jit::seal::load_with(&key, &lib)?;

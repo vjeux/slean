@@ -89,7 +89,7 @@ pub fn decide(var: Option<&str>, long_lived: bool, cache: Option<PathBuf>) -> Op
             dir: cache?,
             saves: long_lived,
             abandons: long_lived,
-            max_bytes: 5 << 30,
+            max_bytes: slean_config::lru::budget("exact-index"),
         }),
         Some(v) => Some(Policy {
             dir: if v == "1" { cache? } else { PathBuf::from(v) },

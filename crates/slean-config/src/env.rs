@@ -406,12 +406,16 @@ pub const TUNE_KEYS: &[Entry] = &[
         "The elaboration time (ms, a decimal) below which a body is not stored (default 5; 0: every body).",
     ),
     e(
+        "cache-max-gb",
+        "The caches' total budget in GiB (default 24), shared as slean-config's lru::SHARES say (spec 007 FR9).",
+    ),
+    e(
         "cdn-max-bytes",
-        "The CDN cache's budget, its hydrated objects under half of it (default 20 GiB; spec 007 FR9).",
+        "The CDN cache's budget, its hydrated objects under half of it (default: its share, 0.5 GiB; spec 007 FR9).",
     ),
     e(
         "plugin-shims-max-bytes",
-        "The plugin shims' cache budget (default 1 GiB; spec 007 FR9).",
+        "The plugin shims' cache budget (default: its share, 0.5 GiB; spec 007 FR9).",
     ),
 ];
 

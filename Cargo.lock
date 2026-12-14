@@ -666,6 +666,7 @@ version = "0.0.0"
 dependencies = [
  "blake3",
  "lean-obj-macros",
+ "slean-config",
  "slean-hash",
  "slean-rt",
  "slean-rt-core",
@@ -1506,6 +1507,7 @@ version = "0.0.0"
 dependencies = [
  "blake3",
  "rustc-hash",
+ "slean-config",
  "slean-db",
  "slean-kernel",
  "slean-ndjson",
@@ -1524,6 +1526,7 @@ dependencies = [
  "num-integer",
  "num-traits",
  "rustc-hash",
+ "slean-config",
  "slean-term",
  "smallvec",
 ]
@@ -1596,6 +1599,7 @@ dependencies = [
  "lean-types",
  "rayon",
  "rustc-hash",
+ "slean-config",
  "slean-core",
  "slean-coverage",
  "slean-data",
@@ -1668,6 +1672,7 @@ dependencies = [
  "lean-calls",
  "lean-obj",
  "lean-types",
+ "slean-config",
  "slean-db",
  "slean-hash",
  "slean-record",
@@ -1741,6 +1746,7 @@ name = "slean-ndjson"
 version = "0.0.0"
 dependencies = [
  "memchr",
+ "slean-config",
  "slean-term",
 ]
 
@@ -1882,6 +1888,7 @@ name = "slean-rt-core"
 version = "0.0.0"
 dependencies = [
  "libc",
+ "slean-config",
  "slean-hash",
  "slean-rt-macros",
  "slean-test-stubs",

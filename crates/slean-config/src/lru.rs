@@ -40,6 +40,47 @@ fn measure(p: &Path) -> (u64, SystemTime) {
     (bytes, used)
 }
 
+/// spec 007 FR9: the caches' shares of their total budget, in 48ths: regions 24, library-search
+/// indexes 10, images 6, proof terms 6, CDN objects 1, plugin shims 1 (of the default 24 GiB: 12, 5, 3, 3,
+/// 0.5 and 0.5 GiB). Regions hold one toolchain's whole `import Mathlib` closure (7.55 GiB, olean/db)
+/// and a second toolchain's core, so that the bound bites across toolchains and projects, never
+/// within one closure; images keep about 11 `import Mathlib` sets (0.26 GB each, runtime); proof terms
+/// most of a Mathlib build's (3.5-4 GB, perf-meta); indexes two `import Mathlib` index sets with their
+/// slices (about 4 GB each, the first never read again once the import image exists: elaborator
+/// core).
+pub const SHARES: &[(&str, u64)] = &[
+    ("regions", 24),
+    ("exact-index", 10),
+    ("images", 6),
+    ("proofs", 6),
+    ("cdn", 1),
+    ("plugin-shims", 1),
+];
+
+/// The denominator of [`SHARES`].
+const PARTS: u64 = 48;
+
+/// The caches' total budget: `SLEAN_TUNE=cache-max-gb` (a decimal number of GiB), else 24 GiB.
+pub fn total_budget() -> u64 {
+    crate::tune::<f64>("cache-max-gb")
+        .filter(|g| g.is_finite() && *g >= 0.0)
+        .map_or(24 << 30, |g| (g * (1u64 << 30) as f64) as u64)
+}
+
+/// spec 007 FR9: the default budget of the cache `name` (a directory of the cache root): its share of
+/// [`total_budget`] ([`SHARES`]); a cache's own knob overrides it. 0 for a cache with no share.
+pub fn budget(name: &str) -> u64 {
+    budget_of(name, total_budget())
+}
+
+/// [`budget`] out of a total of `total` bytes.
+pub fn budget_of(name: &str, total: u64) -> u64 {
+    SHARES
+        .iter()
+        .find(|(n, _)| *n == name)
+        .map_or(0, |(_, s)| total / PARTS * s)
+}
+
 /// The bytes `p` holds: a file's, or a directory's files summed.
 pub fn size(p: &Path) -> u64 {
     measure(p).0
@@ -180,6 +221,20 @@ mod tests {
         // `a` is kept and `d` too young: b and c go instead, as far as needed.
         let kept = Path::new("a");
         assert_eq!(names(over_budget(&all, 100, at(4), &[kept])), ["b", "c"]);
+    }
+
+    /// spec 007 FR9: the shares split the total budget whole: 24 GiB gives regions 12, indexes 5, images 3,
+    /// proof terms 3, CDN objects and shims 0.5 GiB each; an unknown cache gets none.
+    #[test]
+    fn the_default_budgets_add_up_to_the_total() {
+        let total = 24u64 << 30;
+        let sum: u64 = SHARES.iter().map(|(n, _)| budget_of(n, total)).sum();
+        assert_eq!(sum, total);
+        assert_eq!(budget_of("regions", total), 12 << 30);
+        assert_eq!(budget_of("images", total), 3 << 30);
+        assert_eq!(budget_of("exact-index", total), 5 << 30);
+        assert_eq!(budget_of("plugin-shims", total), 1 << 29);
+        assert_eq!(budget_of("durations", total), 0);
     }
 
     /// spec 007 FR9: `slean gc` removes the dead directories, the root's old `lean --version`

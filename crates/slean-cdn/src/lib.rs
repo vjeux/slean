@@ -540,7 +540,8 @@ pub fn unreachable(err: &str) -> bool {
 /// hydrated objects under half of it, least recently used first; `keep` (an object just fetched)
 /// stays. What goes is fetched or hydrated again when asked for: installs hold copies or links.
 pub fn gc_cache(cache: &Path, keep: &Path) {
-    let max: u64 = slean_config::tune("cdn-max-bytes").unwrap_or(20 << 30);
+    let max: u64 =
+        slean_config::tune("cdn-max-bytes").unwrap_or_else(|| slean_config::lru::budget("cdn"));
     slean_config::evict_lru(&cache.join("hydrated"), max / 2, &[]);
     slean_config::evict_lru(cache, max, &[keep]);
 }

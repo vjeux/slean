@@ -1623,7 +1623,10 @@ fn max_bytes() -> u64 {
     *MAX.get_or_init(|| {
         slean_config::tune::<f64>("proof-cache-max-gb")
             .filter(|g| g.is_finite() && *g >= 0.0)
-            .map_or(8 << 30, |g| (g * (1u64 << 30) as f64) as u64)
+            .map_or_else(
+                || slean_config::lru::budget("proofs"),
+                |g| (g * (1u64 << 30) as f64) as u64,
+            )
     })
 }
 

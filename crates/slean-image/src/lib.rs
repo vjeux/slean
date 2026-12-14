@@ -1360,7 +1360,8 @@ pub fn evict(dir: &Path, max_bytes: u64, keep: &Path) {
 }
 
 fn max_bytes() -> u64 {
-    slean_config::tune::<u64>("image-max-bytes").unwrap_or(20 << 30)
+    slean_config::tune::<u64>("image-max-bytes")
+        .unwrap_or_else(|| slean_config::lru::budget("images"))
 }
 
 /// `slean gc` (spec 007 FR9): the image directory kept under its budget now.

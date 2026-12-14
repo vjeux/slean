@@ -73,7 +73,8 @@ pub fn main(args: &[String]) -> i32 {
     slean_cdn::gc_cache(&root.join("cdn"), Path::new(""));
     slean_config::evict_lru(
         &root.join("plugin-shims"),
-        slean_config::tune("plugin-shims-max-bytes").unwrap_or(1 << 30),
+        slean_config::tune("plugin-shims-max-bytes")
+            .unwrap_or_else(|| slean_config::lru::budget("plugin-shims")),
         &[],
     );
     println!("{:<14} {:>12} {:>12}", "cache", "before", "after");
