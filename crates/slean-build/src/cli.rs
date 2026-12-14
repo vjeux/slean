@@ -19,7 +19,7 @@ options:
   -H, --rehash      rehash outputs instead of trusting `.hash` files
   --no-build        fail if anything is out of date
   --aot             compile the packages' modules to native code (slean-ir, Cranelift) into
-                    `<root>/.lake/build/slean/lib<root>.slean.so` now, and wait for it; without
+                    `<root>/.lake/build/slean/lib<root>.slean.so` (`.dylib` on macOS) now, and wait for it; without
                     it, unless SLEAN_AOT=0, the library is updated in the background after the
                     build (its log: `aot.log` beside it). slean loads it while every imported
                     module's IR is unchanged
@@ -359,7 +359,7 @@ pub fn setup_file_in(
             .sysroot
             .join("lib")
             .join("lean")
-            .join("libLake_shared.so");
+            .join(format!("libLake_shared{}", std::env::consts::DLL_SUFFIX));
         return Ok(
             serde_json::json!({"name": "lakefile", "isModule": false, "importArts": {},
             "dynlibs": [], "plugins": [{"path": lake_lib.display().to_string()}], "options": {}}),

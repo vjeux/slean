@@ -842,11 +842,15 @@ fn object_of(addr: *const c_void) -> Option<(PathBuf, usize)> {
     }
 }
 
-/// Whether `addr` is code of an ahead-of-time library slean built (`*.slean.so`).
+/// Whether `addr` is code of an ahead-of-time library slean built (`*.slean.so`, `.slean.dylib` on
+/// macOS).
 pub fn in_aot_library(addr: usize) -> bool {
     !in_executable(addr)
-        && object_of(addr as *const c_void)
-            .is_some_and(|(file, _)| file.as_os_str().as_encoded_bytes().ends_with(b".slean.so"))
+        && object_of(addr as *const c_void).is_some_and(|(file, _)| {
+            file.as_os_str()
+                .as_encoded_bytes()
+                .ends_with(format!(".slean{}", std::env::consts::DLL_SUFFIX).as_bytes())
+        })
 }
 
 /// Binds the runtime functions from the running process (the runtime is linked in or was loaded

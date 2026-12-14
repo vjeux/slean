@@ -189,7 +189,7 @@ pub fn build(
     let mut parts = vec![compiler.as_str()];
     parts.extend(wanted.iter().chain(&inits).map(String::as_str));
     let name = Name::from_dotted(&format!("SleanPluginShim_{:016x}", fnv(&parts)));
-    let lib = cache.join(format!("{name}.so"));
+    let lib = cache.join(format!("{name}{}", std::env::consts::DLL_SUFFIX));
     // spec 003 FR14: a cached shim is used only when its seal holds; anything else in its place is
     // rebuilt over.
     if lib.exists() && crate::jit::seal::verify_with(key, &lib).is_ok() {
@@ -258,12 +258,23 @@ pub fn cache_dir() -> Option<PathBuf> {
 }
 
 /// The shared libraries of Lean's binary that a plugin built against it needs by name.
+#[cfg(not(target_os = "macos"))]
 pub const LEAN_SONAMES: &[&str] = &[
     "libleanshared.so",
     "libleanshared_1.so",
     "libleanshared_2.so",
     "libInit_shared.so",
     "libLake_shared.so",
+];
+/// The shared libraries of Lean's binary that a plugin built against it needs by name (Lean's
+/// macOS toolchain ships them as `.dylib`).
+#[cfg(target_os = "macos")]
+pub const LEAN_SONAMES: &[&str] = &[
+    "libleanshared.dylib",
+    "libleanshared_1.dylib",
+    "libleanshared_2.dylib",
+    "libInit_shared.dylib",
+    "libLake_shared.dylib",
 ];
 
 /// The SONAME-only stub `name` in `dir` (built there unless it is already, sealed): a shared
@@ -385,7 +396,7 @@ pub fn load_library_shim(
     // The runtime functions its initializer's run needs, bound to this process's (the first native
     // code of a process may be this library's).
     crate::abi::load_process()?;
-    let mut shim = cache.join(format!("{name}.so"));
+    let mut shim = cache.join(format!("{name}{}", std::env::consts::DLL_SUFFIX));
     if crate::jit::seal::verify_with(key, &shim).is_err() {
         let Some(rebuilt) = note_library_shim(lib, search_path, cache, has, key)? else {
             return Ok(());
