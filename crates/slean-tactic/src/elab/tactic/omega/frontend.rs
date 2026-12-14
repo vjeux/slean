@@ -1694,7 +1694,10 @@ pub fn omega(
     let g2 = g.clone();
     m.with_mvar_context(g, move |m| {
         let mp = meta_problem_trivial().with_facts(facts);
-        let prf: Expr = super::omega_m::run(m, cfg, move |m| omega_impl(m, mp))?;
+        // the case splits abstract each hypothesis out of the whole proof below it (spec 027 FR10)
+        let prf: Expr = slean_leanobj::abstract_::with_fvar_summaries(|| {
+            super::omega_m::run(m, cfg, move |m| omega_impl(m, mp))
+        })?;
         calls::assign(m, &g2, prf);
         Ok(())
     })
