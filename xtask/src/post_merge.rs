@@ -357,6 +357,8 @@ fn proof_cache_check(root: &Path) -> Result<String, String> {
             &cache,
             "--slean-env",
             &log,
+            "--slean-env",
+            PROOF_CACHE_STORE_ALL,
             "--filter",
             "tests/lake",
             "--filter",
@@ -380,6 +382,11 @@ fn proof_cache_check(root: &Path) -> Result<String, String> {
     let _ = std::fs::remove_dir_all(&dir);
     Ok(verdict)
 }
+
+/// The proof-cache check stores every theorem, however cheap its body (perf-meta, Dec 14: a store
+/// threshold, `SLEAN_PROOF_CACHE_MIN_MS`, 5 ms by default, would leave Lean's tiny test theorems
+/// unstored and the warm pass with nothing to hit).
+pub const PROOF_CACHE_STORE_ALL: &str = "SLEAN_PROOF_CACHE_MIN_MS=0";
 
 /// The verdict on a cold and a warm pass's proof-cache logs (`proof-cache <event> <decl> <µs>us`
 /// lines; `pend` is a body stored once the linters pass): the warm pass must hit at least once.
@@ -594,6 +601,7 @@ mod tests {
     /// cold pass's unstored ones, as with repeated names, is not; other lines are ignored).
     #[test]
     fn a_warm_pass_must_hit_what_the_cold_pass_stored() {
+        assert_eq!(super::PROOF_CACHE_STORE_ALL, "SLEAN_PROOF_CACHE_MIN_MS=0");
         let cold = "proof-cache miss A 1us\nproof-cache pend A 10us\nproof-cache miss B 1us\nproof-cache pend B 12us\nproof-cache miss C 1us\nproof-cache skip-mvar-sorry C 1us\n";
         let ok = super::proof_cache_verdict(
             cold,
