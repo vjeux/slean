@@ -1230,6 +1230,23 @@ fn check_unpacked(
     tag: &Tag,
     platform: Platform,
 ) -> Result<(serde_json::Value, Vec<String>), String> {
+    check_unpacked_with(dir, tag, platform, official_toolchain(&tag.lean).as_deref())
+}
+
+/// Whether `data`, the archive's file `rel`, is byte for byte the stock toolchain's file there: one
+/// the archive carries verbatim (DEC-5), whose paths are those of the machine Lean's own release
+/// was built on.
+fn same_as_stock(stock: Option<&Path>, rel: &Path, data: &[u8]) -> bool {
+    stock.is_some_and(|s| std::fs::read(s.join(rel)).is_ok_and(|b| b == data))
+}
+
+/// [`check_unpacked`] against `stock`, the stock toolchain the archive was made from, when found.
+fn check_unpacked_with(
+    dir: &Path,
+    tag: &Tag,
+    platform: Platform,
+    stock: Option<&Path>,
+) -> Result<(serde_json::Value, Vec<String>), String> {
     check_tree(dir)?;
     let text = std::fs::read_to_string(dir.join(MANIFEST)).map_err(|e| e.to_string())?;
     let m: serde_json::Value =
@@ -1270,6 +1287,13 @@ fn check_unpacked(
         }
         if rel.starts_with("bin") {
             let data = std::fs::read(&p).map_err(|e| e.to_string())?;
+            // A stock file names the machine Lean's release was built on, which is not this one even
+            // when the names agree: Lean's darwin build runs on GitHub's macOS runners, whose home
+            // is /Users/runner, as is ours in the release-macos workflow (DEC-7). Only the files
+            // this build made or changed are checked.
+            if same_as_stock(stock, rel, &data) {
+                continue;
+            }
             for n in &needles {
                 if let Some(at) = memchr::memmem::find(&data, n.as_bytes()) {
                     let end = data[at..]
@@ -2538,6 +2562,31 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 mod tests {
     use super::*;
     use std::io::Cursor;
+
+    /// spec 035 FR4, DEC-7: a binary the archive carries verbatim from the stock toolchain may name
+    /// the machine Lean's release was built on (GitHub's macOS runners, /Users/runner, as is the
+    /// release-macos workflow's own home): only a file that differs from stock's is checked.
+    #[test]
+    fn stock_files_may_name_the_machine_lean_was_built_on() {
+        let d = std::env::temp_dir().join(format!("slean-stock-same-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("bin")).unwrap();
+        let stock_bytes =
+            b"\0/Users/runner/work/lean4/lean4/build/stage2/include/lean/lean.h\0".to_vec();
+        std::fs::write(d.join("bin/beam-daemon"), &stock_bytes).unwrap();
+        let rel = Path::new("bin/beam-daemon");
+        assert!(same_as_stock(Some(&d), rel, &stock_bytes));
+        let mut changed = stock_bytes.clone();
+        changed.push(b'!');
+        assert!(!same_as_stock(Some(&d), rel, &changed));
+        assert!(!same_as_stock(
+            Some(&d),
+            Path::new("bin/lean"),
+            &stock_bytes
+        ));
+        assert!(!same_as_stock(None, rel, &stock_bytes));
+        let _ = std::fs::remove_dir_all(&d);
+    }
 
     fn tag1() -> Tag {
         Tag::parse("v4.36.0-slean.1.0.0").unwrap()
