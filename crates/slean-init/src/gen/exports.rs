@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c2077e4d2be1c31c
+//! ports.txt fingerprint: 2541f98c39f920a3
 
 lean_obj::export! {
     module init_control_basic = "Init.Control.Basic";
@@ -5952,8 +5952,6 @@ lean_obj::export! {
         l_inferInstance___boxed(O, O) -> O; // inferInstance (boxed)
         l_inferInstance___redArg(O) -> O; // inferInstance._redArg def (@& TObject) : TObject
         l_inferInstance___redArg___boxed(O) -> O; // inferInstance._redArg (boxed)
-        l_instBEqOfDecidableEq(O, O) -> O; // instBEqOfDecidableEq def (Erased, Object) : Object
-        l_instBEqOfDecidableEq___redArg(O) -> O; // instBEqOfDecidableEq._redArg def (Object) : Object
         l_instDecidableEqBitVec(O, O, O) -> u8; // instDecidableEqBitVec def (@& TObject, @& TObject, @& TObject) : UInt8
         l_instDecidableEqBitVec___boxed(O, O, O) -> O; // instDecidableEqBitVec (boxed)
         l_instDecidableEqBitVec___redArg(O, O) -> u8; // instDecidableEqBitVec._redArg def (@& TObject, @& TObject) : UInt8
@@ -6174,8 +6172,8 @@ lean_obj::export! {
         l_panicCore___boxed = lean_panic_fn_borrowed(void, O borrowed, O) -> O; // panicCore (boxed, over its extern symbol)
         l_sorryAx___boxed = lean_sorry(void, u8) -> O; // sorryAx (boxed, over its extern symbol)
     ];
-    aliases [l_Lean_Macro_instInhabitedMethods, l_Lean_Macro_instInhabitedMethodsRef, l_Lean_Macro_instInhabitedMethods_default, l_Lean_Macro_instInhabitedState, l_Lean_Macro_instInhabitedState_default, l_Lean_Macro_instMonadQuotationMacroM, l_Lean_Macro_instMonadRefMacroM, l_Lean_Name_instBEq, l_Lean_PrettyPrinter_instMonadQuotationUnexpandM, l_Lean_instAppendName, l_Lean_instHashableName, l_Lean_instInhabitedMacroScopesView, l_Lean_instInhabitedParserDescr, l_Nat_instDiv, l_Nat_instMod, l_instAddNat, l_instHashableString, l_instInhabitedRaw__1, l_instMaxUInt32, l_instMinNat, l_instMinUInt32, l_instMulNat, l_instNatPowNat, l_instSubNat];
-    globals [l_ByteArray_empty, l_Lean_Macro_MethodsRefPointed, l_Lean_defaultMaxRecDepth, l_Lean_instInhabitedName, l_Lean_instInhabitedSourceInfo, l_Lean_instInhabitedSyntax, l_Lean_reservedMacroScope, l_UInt16_size, l_UInt32_size, l_UInt64_size, l_UInt8_size, l_USize_size, l_Unit_unit, l_instInhabitedNat, l_instInhabitedNonemptyType, l_instInhabitedRaw, l_instInhabitedSort, l_instLENat, l_instLEUInt32, l_instLEUInt8, l_instLTNat, l_instLTUInt32, l_instLTUInt8, l_Lean_Name_anonymous___override];
+    aliases [l_Lean_Macro_instInhabitedMethods, l_Lean_Macro_instInhabitedMethodsRef, l_Lean_Macro_instInhabitedMethods_default, l_Lean_Macro_instInhabitedState, l_Lean_Macro_instInhabitedState_default, l_Lean_Macro_instMonadQuotationMacroM, l_Lean_Macro_instMonadRefMacroM, l_Lean_PrettyPrinter_instMonadQuotationUnexpandM, l_Lean_instAppendName, l_Lean_instInhabitedMacroScopesView, l_Lean_instInhabitedParserDescr, l_Nat_instDiv, l_Nat_instMod, l_instAddNat, l_instInhabitedRaw__1, l_instMaxUInt32, l_instMinNat, l_instMinUInt32, l_instMulNat, l_instNatPowNat, l_instSubNat];
+    globals [l_ByteArray_empty, l_Lean_Macro_MethodsRefPointed, l_Lean_defaultMaxRecDepth, l_Lean_instInhabitedSourceInfo, l_Lean_reservedMacroScope, l_UInt16_size, l_UInt32_size, l_UInt64_size, l_UInt8_size, l_USize_size, l_Unit_unit, l_instInhabitedNat, l_instInhabitedNonemptyType, l_instInhabitedRaw, l_instInhabitedSort, l_instLENat, l_instLEUInt32, l_instLEUInt8, l_instLTNat, l_instLTUInt32, l_instLTUInt8, l_Lean_Name_anonymous___override];
     scalar_globals [l_instInhabitedBool: u8, l_instInhabitedBool_default: u8, l_instInhabitedUInt16: u16, l_instInhabitedUInt32: u32, l_instInhabitedUInt64: u64, l_instInhabitedUInt8: u8, l_instInhabitedUSize: usize];
     global l_Lean_choiceKind = crate::core_data::init::prelude::choice_kind;
     global l_Lean_nullKind = crate::core_data::init::prelude::null_kind;
@@ -6383,6 +6381,15 @@ lean_obj::export! {
     port "Lean.Syntax.matchesIdent" = crate::core_data::init::prelude::syntax_matches_ident {
         fn l_Lean_Syntax_matchesIdent(x0: &lean_types::init::prelude::Syntax, x1: &lean_types::init::prelude::Name) -> bool;
         boxed l_Lean_Syntax_matchesIdent___boxed;
+    }
+    global l_instHashableString = crate::core_data::init::prelude::inst_hashable_string;
+    global l_Lean_instHashableName = crate::core_data::init::prelude::inst_hashable_name;
+    global l_Lean_Name_instBEq = crate::core_data::init::prelude::name_inst_beq;
+    global l_Lean_instInhabitedName = crate::core_data::init::prelude::inst_inhabited_name;
+    global l_Lean_instInhabitedSyntax = crate::core_data::init::prelude::inst_inhabited_syntax;
+    port "instBEqOfDecidableEq" = crate::core_data::init::prelude::inst_beq_of_decidable_eq {
+        fn l_instBEqOfDecidableEq(x0: _ O, x1: lean_obj::Obj) -> lean_types::init::prelude::BEq<lean_obj::Obj>;
+        red_arg l_instBEqOfDecidableEq___redArg(x1);
     }
     port "ReaderT.instMonadFunctor._redArg._lam_0" = crate::gen_constants::d_l_readert_instmonadfunctor_redarg_lam_0 {
         fn l_ReaderT_instMonadFunctor___redArg___lam__0(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
@@ -10715,16 +10722,12 @@ lean_obj::export! {
     global l_Lean_Macro_instMonadQuotationMacroM = crate::gen_constants::c_l_lean_macro_instmonadquotationmacrom;
     global l_Lean_Macro_instMonadRefMacroM = crate::gen_constants::c_l_lean_macro_instmonadrefmacrom;
     global l_Lean_Name_anonymous___override = crate::gen_constants::c_l_lean_name_anonymous_override;
-    global l_Lean_Name_instBEq = crate::gen_constants::c_l_lean_name_instbeq;
     global l_Lean_PrettyPrinter_instMonadQuotationUnexpandM = crate::gen_constants::c_l_lean_prettyprinter_instmonadquotationunexpandm;
     global l_Lean_defaultMaxRecDepth = crate::gen_constants::c_l_lean_defaultmaxrecdepth;
     global l_Lean_instAppendName = crate::gen_constants::c_l_lean_instappendname;
-    global l_Lean_instHashableName = crate::gen_constants::c_l_lean_insthashablename;
     global l_Lean_instInhabitedMacroScopesView = crate::gen_constants::c_l_lean_instinhabitedmacroscopesview;
-    global l_Lean_instInhabitedName = crate::gen_constants::c_l_lean_instinhabitedname;
     global l_Lean_instInhabitedParserDescr = crate::gen_constants::c_l_lean_instinhabitedparserdescr;
     global l_Lean_instInhabitedSourceInfo = crate::gen_constants::c_l_lean_instinhabitedsourceinfo;
-    global l_Lean_instInhabitedSyntax = crate::gen_constants::c_l_lean_instinhabitedsyntax;
     global l_Lean_reservedMacroScope = crate::gen_constants::c_l_lean_reservedmacroscope;
     global l_Nat_instDiv = crate::gen_constants::c_l_nat_instdiv;
     global l_Nat_instMod = crate::gen_constants::c_l_nat_instmod;
@@ -10734,7 +10737,6 @@ lean_obj::export! {
     global l_UInt8_size = crate::gen_constants::c_l_uint8_size;
     global l_Unit_unit = crate::gen_constants::c_l_unit_unit;
     global l_instAddNat = crate::gen_constants::c_l_instaddnat;
-    global l_instHashableString = crate::gen_constants::c_l_insthashablestring;
     global l_instInhabitedNat = crate::gen_constants::c_l_instinhabitednat;
     global l_instInhabitedNonemptyType = crate::gen_constants::c_l_instinhabitednonemptytype;
     global l_instInhabitedRaw = crate::gen_constants::c_l_instinhabitedraw;
