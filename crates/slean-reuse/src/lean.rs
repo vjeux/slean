@@ -627,6 +627,11 @@ const DECL_KEYED: &[(&str, DeclKeyed)] = &[
     // IR declarations by name (slean-compiler-ir's `findEnvDecl` and the interpreter's lookup
     // record the declaration's key).
     ("Lean.IR.declMapExt", DeclKeyed::SimplePHashByName),
+    // Simple ground declarations by name (slean-compiler's lookups record the declaration's key).
+    (
+        "_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.simpleGroundDeclExt",
+        DeclKeyed::GroundDecls,
+    ),
 ];
 
 /// The state of a [`DECL_KEYED`] extension.
@@ -654,6 +659,8 @@ enum DeclKeyed {
     /// A `SimplePersistentEnvExtension` whose state is a `PersistentHashMap` keyed by names:
     /// `(entries, map)`.
     SimplePHashByName,
+    /// `simpleGroundDeclExt`: `{ constNames : PHashMap Name SimpleGroundExpr, revNames }`.
+    GroundDecls,
 }
 
 /// The keys whose values differ between two states of a [`DECL_KEYED`] extension, from their
@@ -734,15 +741,25 @@ fn decl_keyed_diff(
                 list_fps.push(fingerprint(list)?);
                 return obj_map(map, &mut out).then_some((out, list_fps));
             }
-            DeclKeyed::SimplePHashByName => {
-                // `PersistentEnvExtensionState`: its `state` is `(entries, map)`.
-                let st = s.ctor()?;
-                let [_, state] = st.fields() else {
-                    return None;
-                };
-                let p = state.ctor()?;
-                let [list, map] = p.fields() else {
-                    return None;
+            DeclKeyed::SimplePHashByName | DeclKeyed::GroundDecls => {
+                let (list, map) = if let DeclKeyed::GroundDecls = kind {
+                    // `{ constNames, revNames }`.
+                    let c = s.ctor()?;
+                    let [map, rev] = c.fields() else {
+                        return None;
+                    };
+                    (rev, map)
+                } else {
+                    // `PersistentEnvExtensionState`: its `state` is `(entries, map)`.
+                    let st = s.ctor()?;
+                    let [_, state] = st.fields() else {
+                        return None;
+                    };
+                    let p = state.ctor()?;
+                    let [list, map] = p.fields() else {
+                        return None;
+                    };
+                    (list, map)
                 };
                 list_fps.push(fingerprint(list)?);
                 let mut ok = true;
@@ -766,7 +783,8 @@ fn decl_keyed_diff(
             DeclKeyed::ObjMap
             | DeclKeyed::ClosedTerms
             | DeclKeyed::CachePair
-            | DeclKeyed::SimplePHashByName => return None,
+            | DeclKeyed::SimplePHashByName
+            | DeclKeyed::GroundDecls => return None,
             DeclKeyed::Tags | DeclKeyed::SimpleSMap => {
                 let p = state.ctor()?;
                 let [list, set] = p.fields() else {

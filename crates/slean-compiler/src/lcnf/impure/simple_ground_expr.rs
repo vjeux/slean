@@ -68,6 +68,18 @@ fn state(env: &LeanEnvironment) -> SimpleGroundExtState {
     SimpleGroundExtState::from_obj(s)
 }
 
+/// `simpleGroundDeclExt.getState env` for a lookup of `decl_name` only: spec 030 FR18, recorded as
+/// a read of that key (the state is a map by name).
+fn state_at(env: &LeanEnvironment, decl_name: &Name) -> SimpleGroundExtState {
+    if slean_record::active() {
+        slean_record::keyed::read(
+            slean_record::keyed::ext_fp(&lean_types::compat::env_ext_name(ext())),
+            decl_name,
+        );
+    }
+    slean_record::unrecorded(|| state(env))
+}
+
 fn const_names(s: &SimpleGroundExtState) -> &PersistentHashMap<Name, SimpleGroundExpr> {
     PersistentHashMap::<Name, SimpleGroundExpr>::cast_ref(s.const_names())
 }
@@ -104,7 +116,9 @@ pub fn get_simple_ground_expr_ref(
     env: &LeanEnvironment,
     decl_name: &Name,
 ) -> Option<SimpleGroundExpr> {
-    const_names(&state(env)).find(decl_name).cloned()
+    const_names(&state_at(env, decl_name))
+        .find(decl_name)
+        .cloned()
 }
 
 /// `Lean.Compiler.LCNF.getSimpleGroundExpr`.
@@ -140,7 +154,7 @@ pub fn get_simple_ground_expr_with_resolved_refs(
 
 /// `Lean.Compiler.LCNF.isSimpleGroundDecl` on a borrowed environment.
 pub fn is_simple_ground_decl_ref(env: &LeanEnvironment, decl_name: &Name) -> bool {
-    const_names(&state(env)).contains(decl_name)
+    const_names(&state_at(env, decl_name)).contains(decl_name)
 }
 
 /// `Lean.Compiler.LCNF.isSimpleGroundDecl`.
