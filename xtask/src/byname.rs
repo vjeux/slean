@@ -2320,3 +2320,38 @@ fn jit_imports(root: &Path, rows: &mut Vec<Row>) {
         }
     }
 }
+
+#[cfg(test)]
+mod version_arm_tests {
+    use super::blank_non_default_version_arms;
+
+    /// spec 036 FR4, spec 040 FR41: version-gated branches compiled out on default v4.36.0 are
+    /// blanked for the self-recursion check while preserving line numbers and v4.36.0's own calls.
+    #[test]
+    fn non_default_version_arms_are_blanked_for_recursion_check() {
+        let src = "\
+fn f() {
+    slean_version::if_ge_4_37! {
+        return v437_orig();
+    }
+    slean_version::if_else_ge_4_37!({
+        v437_held()
+    } else {
+        v436_port()
+    });
+    slean_version::if_else_ge_4_36!({
+        v436_kept()
+    } else {
+        v435_held()
+    });
+}
+";
+        let out = blank_non_default_version_arms(src);
+        assert_eq!(out.lines().count(), src.lines().count());
+        assert!(!out.contains("v437_orig"));
+        assert!(!out.contains("v437_held"));
+        assert!(!out.contains("v435_held"));
+        assert!(out.contains("v436_port"));
+        assert!(out.contains("v436_kept"));
+    }
+}
