@@ -4,6 +4,7 @@
 //! only: Mach-O executables export their globals, and macOS has no GNU hash table to compare.
 
 fn main() {
+    println!("cargo:rerun-if-changed=build.rs");
     if std::env::var("CARGO_CFG_TARGET_OS").is_ok_and(|os| os == "linux") {
         println!("cargo:rustc-link-arg-tests=-Wl,--export-dynamic-symbol=main");
         println!("cargo:rustc-link-arg-tests=-Wl,--export-dynamic-symbol=slean_dynsym_probe_*");
