@@ -19,3 +19,5 @@
 >=4.37 _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.litValueImpureType = pending
 >=4.37 _private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.impureIrrelevantType = pending
 # ---- end of port-drift 4.37 ----
+# perf-elab-kernel: redone for v4.37 (infer.collectLetValue owns a let-bound literal allocated at run time: OwnReason.literalResult)
+>=4.37 _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.infer = compiler::lcnf::infer_borrow::infer
