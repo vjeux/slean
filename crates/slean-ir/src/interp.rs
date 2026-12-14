@@ -427,18 +427,19 @@ mod reuse_tests {
 }
 
 /// Runs (interpreted calls and loop iterations) of a function before it is compiled just in time
-/// (`SLEAN_JIT_THRESHOLD`, default 4096, spec 015 FR12). Tactic code (Mathlib's, interpreted)
-/// crosses 1024 runs in many short functions whose compilation is never won back: a Mathlib
-/// file of 8 tactics ran 5.2-5.3 G instructions at 1024, 4.88 G at 4096 (as without the JIT),
-/// while lean-bench core/interpreter's hot loops cost 12.56 G at 1024, 12.63 G at 4096, 12.94 G
-/// at 16384 (Dec 12, gate builds, same machine).
+/// (`SLEAN_JIT_THRESHOLD`, default 2048, spec 015 FR12). Tactic code (Mathlib's, interpreted)
+/// crosses 1024 runs in many short functions whose compilation is never won back, while
+/// tactic-heavy code (Iris's proof mode) gains from compiling sooner. Without import images, a
+/// Mathlib file of 8 tactics ran 8.65 G instructions at 4096, 8.62 G at 2048, 8.91 G at 1024, 9.18 G
+/// at 512; Iris's 30 test modules 124.0, 117.5, 113.6 and 113.8 G; lean-bench core/interpreter's
+/// hot loops 12.51 G at 4096, 12.46 G at 2048 (Dec 13, same machine).
 fn jit_threshold() -> u32 {
     static T: OnceLock<u32> = OnceLock::new();
     *T.get_or_init(|| {
         std::env::var("SLEAN_JIT_THRESHOLD")
             .ok()
             .and_then(|s| s.parse().ok())
-            .unwrap_or(4096)
+            .unwrap_or(2048)
             .max(1)
     })
 }
