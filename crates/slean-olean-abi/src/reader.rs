@@ -336,13 +336,16 @@ pub fn parts_validate(parts: &[&str]) -> Result<(), String> {
         if bytes.len() < HEADER_SIZE || &bytes[..5] != b"olean" || bytes[6] != crate::FLAGS {
             return Err(format!("failed to read file '{path}', invalid header"));
         }
-        if bytes[5] != 2 {
-            return Err(format!(
-                "failed to read '{path}': {REFUSED}: a version {} region outside slean's own heap images",
-                bytes[5]
-            ));
+        let version = bytes[5];
+        let data = if known_version(version) {
+            data_section(&bytes, version)
+        } else {
+            Err(format!(
+                "a version {version} region this Lean does not read"
+            ))
         }
-        let base = u64::from_le_bytes(bytes[80..88].try_into().unwrap()) + HEADER_SIZE as u64;
+        .map_err(|r| format!("failed to read '{path}': {REFUSED}: {r}"))?;
+        let base = u64::from_le_bytes(bytes[80..88].try_into().unwrap()) + data.start as u64;
         let views: Vec<Dep> = deps
             .iter()
             .map(|(b, s, st)| Dep {
@@ -351,7 +354,7 @@ pub fn parts_validate(parts: &[&str]) -> Result<(), String> {
                 starts: Some(st.clone()),
             })
             .collect();
-        let starts = validate(&bytes[HEADER_SIZE..], base, &views, Policy::DATA)
+        let starts = validate(&bytes[data.clone()], base, &views, Policy::DATA)
             .map_err(|r| format!("failed to read '{path}': {REFUSED}: {r}"))?;
         if let Some(i) = id {
             // With the digest of the bytes only when the change time moved since the last
@@ -362,13 +365,43 @@ pub fn parts_validate(parts: &[&str]) -> Result<(), String> {
             };
             crate::valid_cache::note(i, Policy::DATA, &d);
         }
-        deps.push((
-            base,
-            (bytes.len() - HEADER_SIZE) as u64,
-            std::sync::Arc::new(starts),
-        ));
+        deps.push((base, data.len() as u64, std::sync::Arc::new(starts)));
     }
     Ok(())
+}
+
+/// The data section of a region file's `bytes` in format `version`, as Lake's check reads it: from
+/// the header on in format 2 (up to v4.36); in format 4 (v4.37, spec 036 FR3) its length-prefixed
+/// data, whose closure table must be empty (a data region holds no code: spec 017 FR22). Its range
+/// in `bytes`, or why the file has none.
+fn data_section(bytes: &[u8], version: u8) -> Result<std::ops::Range<usize>, String> {
+    match version {
+        2 => Ok(HEADER_SIZE..bytes.len()),
+        4 => {
+            let word = |o: usize, n: usize| bytes.get(o..o + n);
+            let size = word(HEADER_SIZE, 8)
+                .map(|b| u64::from_le_bytes(b.try_into().unwrap()))
+                .ok_or("a truncated version 4 header")?;
+            let start = HEADER_SIZE + 8;
+            let end = usize::try_from(size)
+                .ok()
+                .and_then(|s| start.checked_add(s))
+                .filter(|&e| e <= bytes.len())
+                .ok_or("a data size past the end of the file")?;
+            let closures = word(end, 4)
+                .map(|b| u32::from_le_bytes(b.try_into().unwrap()))
+                .ok_or("a truncated closure table")?;
+            if closures != 0 {
+                return Err(format!(
+                    "a version 4 region with {closures} closures outside slean's own heap images"
+                ));
+            }
+            Ok(start..end)
+        }
+        v => Err(format!(
+            "a version {v} region outside slean's own heap images"
+        )),
+    }
 }
 
 /// spec 017 FR22: the marker in the message of a region refused by validation (Lake rebuilds the
@@ -863,5 +896,53 @@ impl Reader {
             }
             Ok(root)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use slean_olean::writer::{Child, Compactor, Node, ObjGraph};
+
+    struct One;
+    impl ObjGraph for One {
+        type Id = u32;
+        fn node(&self, _: u32) -> slean_olean::Result<Node<'_, u32>> {
+            Ok(Node::String(b"x", 1))
+        }
+    }
+
+    fn part(version: u8) -> Vec<u8> {
+        Compactor::new(0x1000_0000)
+            .write_part(&One, Child::Obj(0), "4.37.0", &"0".repeat(40), 1, version)
+            .unwrap()
+    }
+
+    /// spec 017 FR22, spec 036 FR3: Lake's check of a module's files reads a v4.37 (format 4)
+    /// region's length-prefixed data, which validates, and refuses one whose closure table is not
+    /// empty; a format 2 region's data starts after its header.
+    #[test]
+    fn a_format_4_region_is_checked_on_its_data() {
+        let v4 = part(4);
+        let data = data_section(&v4, 4).unwrap();
+        assert_eq!(data.start, HEADER_SIZE + 8);
+        assert_eq!(
+            v4.len(),
+            data.end + 8,
+            "the closure and library tables follow the data"
+        );
+        let base = u64::from_le_bytes(v4[80..88].try_into().unwrap()) + data.start as u64;
+        assert!(validate(&v4[data], base, &[], Policy::DATA).is_ok());
+        let mut closures = v4.clone();
+        let n = closures.len() - 8;
+        closures[n..n + 4].copy_from_slice(&1u32.to_le_bytes());
+        assert!(
+            data_section(&closures, 4)
+                .unwrap_err()
+                .contains("1 closures")
+        );
+        let v2 = part(2);
+        assert_eq!(data_section(&v2, 2).unwrap(), HEADER_SIZE..v2.len());
+        assert!(data_section(&v2, 3).is_err());
     }
 }
