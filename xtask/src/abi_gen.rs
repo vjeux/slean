@@ -78,6 +78,73 @@ fn abi_out_dir(minor: slean_version::LeanMinor) -> PathBuf {
     PathBuf::from("target/lean-abi").join(minor.minor_str())
 }
 
+/// The package of a module of Init's or Std's (spec 002 FR29), whose compiled original stays
+/// linked.
+fn init_std_package(module: &str) -> Option<&'static str> {
+    ["Init", "Std"]
+        .into_iter()
+        .find(|p| module == *p || module.strip_prefix(p).is_some_and(|r| r.starts_with('.')))
+}
+
+/// The release's compiled objects of Init and Std (spec 002 FR29): one directory per package
+/// holding each module's member of `lib/lean/lib<Package>.a` at its module path, and every symbol
+/// the release's compiled modules (Lean's, Lake's and LeanExport's too, which `xtask stdlib`'s
+/// check counts) and lean-calls reference: what a swapped module must keep defining.
+struct InitStdObjects {
+    dirs: std::collections::BTreeMap<&'static str, PathBuf>,
+    referenced: std::collections::BTreeSet<String>,
+}
+
+fn init_std_objects(
+    lean_build: &std::path::Path,
+    minor: slean_version::LeanMinor,
+) -> Result<InitStdObjects, String> {
+    let modules = crate::stock_lean::modules(lean_build, &["Init", "Std"])?;
+    let mut dirs = std::collections::BTreeMap::new();
+    let mut referenced = std::collections::BTreeSet::new();
+    for pkg in ["Init", "Std"] {
+        let dir = abi_out_dir(minor).join("stock-obj").join(pkg);
+        let archive = lean_build.join("lib/lean").join(format!("lib{pkg}.a"));
+        crate::stock_lean::extract(&archive, &dir, &modules)?;
+        dirs.insert(pkg, dir);
+    }
+    for pkg in ["Init", "Std", "Lean", "Lake", "LeanExport"] {
+        let archive = lean_build.join("lib/lean").join(format!("lib{pkg}.a"));
+        if archive.is_file() {
+            for m in crate::symbols::Library::read(&archive)?.members {
+                referenced.extend(m.undefined);
+            }
+        }
+    }
+    referenced.extend(lean_calls_symbols(std::path::Path::new(
+        "crates/lean-calls/src",
+    )));
+    Ok(InitStdObjects { dirs, referenced })
+}
+
+/// The C symbols lean-calls' generated calls name (`= "l_...";`): Rust's references into compiled
+/// Lean.
+fn lean_calls_symbols(root: &std::path::Path) -> Vec<String> {
+    let mut files = Vec::new();
+    crate::util::walk(root, &mut files);
+    let mut out = Vec::new();
+    for f in files
+        .iter()
+        .filter(|f| f.extension().is_some_and(|e| e == "rs"))
+    {
+        let Ok(text) = std::fs::read_to_string(f) else {
+            continue;
+        };
+        for (i, _) in text.match_indices("= \"l_") {
+            let rest = &text[i + 3..];
+            if let Some(end) = rest.find('"') {
+                out.push(rest[..end].to_string());
+            }
+        }
+    }
+    out
+}
+
 fn write_abi_stamp(
     minor: slean_version::LeanMinor,
     sysroot: &std::path::Path,
@@ -1636,6 +1703,9 @@ fn write_exports(
             crates.len()
         );
     }
+    // spec 002 FR29: the release's objects of Init and Std, read once a crate swaps one of their
+    // modules.
+    let mut init_std_objs: Option<InitStdObjects> = None;
     for dir in crates {
         let tc = std::time::Instant::now();
         let text = std::fs::read_to_string(dir.join("ports.txt")).map_err(|e| e.to_string())?;
@@ -2083,17 +2153,37 @@ fn write_exports(
             }
             let skip: BTreeSet<String> = symbols.iter().cloned().collect();
             let sched = lean_abi_gen::calls::init_schedule(&search, module)?;
-            let parts = crate::port_sigs::skeleton_parts_from_ir(
-                &ir,
-                &env,
-                &skip,
-                &import_orders
-                    .get(module.as_str())
-                    .cloned()
-                    .unwrap_or_default(),
-                &lean_h_inline,
-                &sched,
-            );
+            let import_order = import_orders
+                .get(module.as_str())
+                .cloned()
+                .unwrap_or_default();
+            // spec 002 FR29: a module of Init's or Std's keeps its compiled original linked, so its
+            // block forwards every required symbol to it, required as the release's own objects
+            // say (its member of `lib/lean/libInit.a` or `libStd.a`).
+            let parts = if let Some(pkg) = init_std_package(module) {
+                if init_std_objs.is_none() {
+                    init_std_objs = Some(init_std_objects(&lean_build, minor)?);
+                }
+                let objs = init_std_objs.as_ref().expect("just set");
+                crate::port_sigs::skeleton_parts(
+                    module,
+                    &ir,
+                    &env,
+                    &objs.dirs[pkg],
+                    &objs.referenced,
+                    &skip,
+                    &import_order,
+                )?
+            } else {
+                crate::port_sigs::skeleton_parts_from_ir(
+                    &ir,
+                    &env,
+                    &skip,
+                    &import_order,
+                    &lean_h_inline,
+                    &sched,
+                )
+            };
             if !parts.todo.is_empty() {
                 return Err(format!(
                     "{module}: required symbols the forwarders cannot express: {}",
@@ -6924,6 +7014,44 @@ mod tests {
             &auto_on,
         );
         assert!(again.contains("\nM.c = gen_constants::c\n"), "{again}");
+    }
+
+    /// spec 002 FR29: Init's and Std's modules, whose originals stay linked, take the forwarding
+    /// skeleton; another package's module (`Init_` mangled names, `Lean.Init`) does not.
+    #[test]
+    fn init_and_std_modules_forward_to_their_originals() {
+        assert_eq!(super::init_std_package("Init"), Some("Init"));
+        assert_eq!(super::init_std_package("Init.Prelude"), Some("Init"));
+        assert_eq!(
+            super::init_std_package("Std.Data.HashMap.Basic"),
+            Some("Std")
+        );
+        for m in ["Initial", "Lean.Init", "Lean.Elab.Init", "Lake", "Stdx.Foo"] {
+            assert_eq!(super::init_std_package(m), None, "{m}");
+        }
+    }
+
+    /// spec 002 FR29: the symbols lean-calls' generated calls name, which a swapped Init or Std
+    /// module keeps defining.
+    #[test]
+    fn lean_calls_name_the_symbols_rust_calls() {
+        let dir = std::env::temp_dir().join(format!("slean-lean-calls-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("init")).unwrap();
+        std::fs::write(
+            dir.join("init/prelude.rs"),
+            "lean_obj::import! {\n    pub fn mk_null_node(a: X) -> Y = \"l_Lean_mkNullNode\";\n    \
+             pub fn p() -> Z = \"l___private_Init_Prelude_0__p\";\n    pub fn q() -> Z = \"lean_q\";\n}\n",
+        )
+        .unwrap();
+        std::fs::write(dir.join("init/notes.txt"), "= \"l_Not_Rust\"").unwrap();
+        let mut found = super::lean_calls_symbols(&dir);
+        found.sort();
+        assert_eq!(
+            found,
+            ["l_Lean_mkNullNode", "l___private_Init_Prelude_0__p"]
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// spec 016 FR52: a declaration recorded unreferenced keeps no forward, nor do its boxed and

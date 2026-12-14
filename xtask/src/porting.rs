@@ -214,7 +214,7 @@ fn areas(modules: &[Module]) -> BTreeMap<String, String> {
         let dir = dir_of(&m.rel, &dirs);
         let parts: Vec<&str> = dir.split('/').collect();
         // Start at the top directory (`lake/Lake` for Lake), descend while the area is too big;
-        // `Init` and `Std` stay Lean, and stay whole here.
+        // `Init` and `Std` stay whole here.
         let mut depth = if parts[0] == "lake" {
             2.min(parts.len())
         } else {
@@ -344,7 +344,7 @@ fn generate(src: &Path) -> Result<String, String> {
     );
     let _ = writeln!(
         md,
-        "slean ports Lean's whole implementation to Rust, module by module and faithfully (the approach of TypeScript's port to Go): each Rust module replaces a compiled Lean module behind the same C symbols and `@[export]`s, on Lean's own objects wherever Lean code can see them, so the mixed system always runs and the oracle checks every step. `Init` and `Std`, the library people import, stay Lean, as does user and Mathlib code (tactics, macros, elaborators, `#eval`, `lakefile.lean`), compiled and run by slean and calling the Rust implementation through Lean's API. Method, milestones (P0 to P4) and owners: [PLAN.md](PLAN.md), \"The Rust port\".\n"
+        "slean ports Lean's whole implementation to Rust, module by module and faithfully (the approach of TypeScript's port to Go): each Rust module replaces a compiled Lean module behind the same C symbols and `@[export]`s, on Lean's own objects wherever Lean code can see them, so the mixed system always runs and the oracle checks every step. `Init` and `Std`, the library people import, keep their declarations in Lean (proofs refer to them by name) while their compiled code moves to Rust too (slean-init, spec 002 DEC-14: no Lean-generated C at the end); user and Mathlib code (tactics, macros, elaborators, `#eval`, `lakefile.lean`) stays Lean, compiled and run by slean and calling the Rust implementation through Lean's API. Method, milestones (P0 to P4) and owners: [PLAN.md](PLAN.md), \"The Rust port\".\n"
     );
     let _ = writeln!(md, "{PLUGGING}");
     let _ = writeln!(md, "## Size\n");
@@ -358,8 +358,14 @@ fn generate(src: &Path) -> Result<String, String> {
         ("Lean's implementation (`src/Lean`)", "Lean"),
         ("Lake (`src/lake`)", "lake/"),
         ("LeanExport", "LeanExport"),
-        ("Init (stays Lean)", "Init"),
-        ("Std (stays Lean)", "Std"),
+        (
+            "Init (declarations Lean, compiled code to Rust: slean-init)",
+            "Init",
+        ),
+        (
+            "Std (declarations Lean, compiled code to Rust: slean-init)",
+            "Std",
+        ),
     ] {
         let (n, l, c) = total(&|rel: &str| rel.starts_with(prefix));
         let _ = writeln!(md, "| {label} | {n} | {l} | {c} |");
@@ -448,7 +454,7 @@ fn generate(src: &Path) -> Result<String, String> {
     let _ = writeln!(md, "| Owner | Modules | Code |");
     let _ = writeln!(md, "|---|--:|--:|");
     let mut owners: Vec<(&&str, &(usize, usize))> = by_owner.iter().collect();
-    owners.sort_by_key(|(o, (_, c))| (**o == "stays Lean", std::cmp::Reverse(*c)));
+    owners.sort_by_key(|(_, (_, c))| std::cmp::Reverse(*c));
     for (o, (n, c)) in owners {
         let _ = writeln!(md, "| {o} | {n} | {c} |");
     }
@@ -598,14 +604,34 @@ const PLUGGING: &str = "## How a port plugs in
 - **Testing a port.** Callers often inline or specialize a module's functions, so most real calls never reach its entry points: reach one through a compiled Lean function that calls it without specializing it, and write a differential test only where Lean's tests don't reach the code. Deliberately broken ports (positive controls) are for new kinds of checks or harnesses, not for each port (spec 004 DEC-3).
 - **Checks and gate** (spec 004 FR1–FR3). Commit and push as often as you like with `cargo xtask push` (its pre-push builds, formats and runs the spec and unsafe checks). New ports stay switched off (`# pending` in ports.txt) until their batch, 2,000+ Lean lines or about three hours of writing, passes the landing gate once: the workspace build and Lean's tests in plain mode (`cargo xtask oracle lean-tests --landing-gate`). Check mode is a debugging tool (`--gate-check`), not part of the gate. lean-bench, Mathlib, the memory checks and ASan run after landing on the oracle (`cargo xtask batch-check`), and a batch they flag is fixed forward or switched off by its owner. Each landing appends a porting/batches.tsv row.
 - **Old-style ports** (the first attempt, Dec 8: written against Lean's generated C, allocation for allocation). Each stays green and is rewritten in the new style by its owner when its subsystem comes up; its file is deleted then. Until then it counts as tier 1 (SAFETY.md), with a deadline: rewritten on lean-types, or deleted, by Dec 11 (the end of SAFETY.md's migration days). slean-core/src/legacy (olean/db): Lean.AuxRecursor, DeprecatedModule, HeadIndex, Hygiene, InternalExceptionId, LoadDynlib, Modifiers, OriginalConstKind, PrivateName, ProjFns, Runtime, ToLevel. slean-olean-abi (olean/db): Lean.Environment (partial). slean-elab/src/legacy (frontend): Lean.Elab.RecAppSyntax. slean-meta (elaborator core): Lean.Meta.DiscrTree.Basic, Main and Types, Lean.Util.InstantiateLevelParams. slean-grind (kernel): Lean.Meta.Tactic.Grind.AC.Seq, AC.ToExpr, AC.VarRename, Arith.Cutsat.VarRename, Arith.Linear.ToExpr, Arith.Linear.VarRename, Arith.Types, Arith.Util, CastLike, CheckResult, EMatchTheoremPtr, SynthInstance, Theorems, VarRename. slean-lake (build): Lake.Build.Key, Build.Trace, Config.Defaults, Config.Kinds, Config.Lang, Util.Casing, Util.Date, Util.Error, Util.Exit, Util.FilePath, Util.Name, Util.NativeLib, Util.Opaque, Util.String. Their framework, slean-leanobj's allocation-exact helpers (`compiled`'s cell reuse, `statics`' closed-term layouts, `module_init!`'s aliases), goes when its last user is rewritten. Kept for good: the swap and check machinery (`port`, `entry!`, `module_init!`), `port-sigs`, `port-skeleton` and `decl-sigs`, the panic hook, the interface tools (`interfaces`, `downstream-api`).
-- **`Init` and `Std`**: their declarations stay Lean, as the library everything is proved against. The executable code of their hot functions moves to Rust by the same symbol replacement (runtime track, after R3, profiled on Mathlib's metaprograms once native compilation works), keeping observable behavior and outcome parity with the oracle.
+- **`Init` and `Std`** (vjeux, Dec 14: \"build the full zero-C compiler\"; spec 002 FR29, DEC-14): their declarations stay Lean, as the library everything is proved against, and their compiled code moves to Rust in slean-init, ported as any other module (ports.txt, export glue; a swapped module forwards what it does not port to its original, which stays linked until nothing reaches it). Five lanes port in parallel, each in its own module and ports.txt section (system: runtime; core_data: frontend; arith: perf-kernel; tactics: tactics; sat: perf-sat; startup: elaborator core); the owners below follow them. The end state links no Lean-generated C: the IR interpreter and JIT run what no port defines.
 ";
 
 /// Who ports what (PLAN.md, "The Rust port"): the first matching module-name prefix wins.
-/// `Init` and `Std` stay Lean.
+/// `Init` and `Std` by slean-init's lanes (spec 002 FR29), core_data's (frontend) by default.
 const OWNERS: &[(&str, &str)] = &[
-    ("Init", "stays Lean"),
-    ("Std", "stays Lean"),
+    ("Init.System", "runtime"),
+    ("Init.Dynamic", "runtime"),
+    ("Std.Internal", "runtime"),
+    ("Std.Sync", "runtime"),
+    ("Std.Time", "runtime"),
+    ("Init.Data.Nat", "perf-kernel"),
+    ("Init.Data.Int", "perf-kernel"),
+    ("Init.Data.Fin", "perf-kernel"),
+    ("Init.Data.UInt", "perf-kernel"),
+    ("Init.Data.SInt", "perf-kernel"),
+    ("Init.Data.BitVec", "perf-kernel"),
+    ("Init.Data.Rat", "perf-kernel"),
+    ("Init.Data.Float", "perf-kernel"),
+    ("Init.Tactics", "tactics"),
+    ("Init.Omega", "tactics"),
+    ("Init.Grind", "tactics"),
+    ("Init.Simproc", "tactics"),
+    ("Std.Tactic.Do", "tactics"),
+    ("Std.Sat", "perf-sat"),
+    ("Std.Tactic.BVDecide", "perf-sat"),
+    ("Init", "frontend"),
+    ("Std", "frontend"),
     // Moved from frontend on Dec 10 (frontend's word): to docstring, elab-decl, elab-do and runtime.
     ("Lean.Elab.StructInst", "runtime"),
     // Dec 10 rebalancing (the coordinator): slean-env's hand-written modules are elab-do's
