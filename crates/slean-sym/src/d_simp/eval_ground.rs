@@ -1866,9 +1866,8 @@ pub fn eval_ground(
 
 // ----- C entries (the compiled signatures' argument forms)
 
-/// `evalGround config e`.
 slean_version::if_else_ge_4_37!({
-    /// v4.37's entry borrows `e` (spec 036 FR4).
+    /// `evalGround config e`; v4.37's entry borrows `e` (spec 036 FR4).
     pub fn entry_eval_ground(
         d: &mut DSimpM<'_>,
         config: &lean_types::lean::meta::sym::d_simp::eval_ground::EvalStepConfig,
@@ -1877,6 +1876,7 @@ slean_version::if_else_ge_4_37!({
         eval_ground(d, config, e.clone())
     }
 } else {
+    /// `evalGround config e`.
     pub fn entry_eval_ground(
         d: &mut DSimpM<'_>,
         config: &lean_types::lean::meta::sym::d_simp::eval_ground::EvalStepConfig,
