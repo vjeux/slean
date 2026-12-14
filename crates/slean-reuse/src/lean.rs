@@ -1,9 +1,10 @@
-//! The Lean side of the daemon's fast path for an edit inside one command (spec 030 FR18; the
-//! decisions that need no Lean objects are slean-build's `daemon::fast`): the commands of a
+//! The Lean side of the fast path for an edit inside one command (spec 030 FR18; the decisions
+//! that need no Lean objects are [`crate::fast`]): the commands of a
 //! processed file and their byte ranges, what the edited command changed against the previous
 //! run (its command state compared field by field, its environment by extension states and by the
 //! constants it added), and the report of a run whose later commands come from the previous run.
 
+use crate::fast::Changed;
 use lean_calls::lean::data::name_map::basic::find_q as name_map_find_q;
 use lean_calls::lean::data::persistent_array::to_array as pa_to_array;
 use lean_calls::lean::message::message_data_kind;
@@ -23,8 +24,7 @@ use lean_types::lean::language::basic::SnapshotTree;
 use lean_types::lean::language::lean::types::{CommandParsedSnapshot, HeaderParsedSnapshot};
 use lean_types::lean::message::{MessageLog, MessageSeverity};
 use lean_types::prelude::*;
-use slean_build::daemon::fast::Changed;
-use slean_build::record::{ConstPart, Fp, Recording, keyed};
+use slean_record::{ConstPart, Fp, Recording, keyed};
 use std::collections::HashSet;
 
 /// The node budget of a structural comparison: past it, the states count as different.

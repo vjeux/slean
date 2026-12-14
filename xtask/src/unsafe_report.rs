@@ -366,6 +366,7 @@ pub(crate) const FORBID: &[&str] = &[
     "slean-pp",
     "slean-linter",
     "slean-server",
+    "slean-reuse",
     "slean-oracle",
     "slean-env",
     "slean-data",

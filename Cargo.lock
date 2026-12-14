@@ -1205,6 +1205,7 @@ dependencies = [
  "slean-panic",
  "slean-parser",
  "slean-pp",
+ "slean-reuse",
  "slean-rt",
  "slean-snapshot-client",
  "slean-tactic",
@@ -1830,6 +1831,21 @@ dependencies = [
  "serde_json",
  "slean-db",
  "slean-rt",
+]
+
+[[package]]
+name = "slean-reuse"
+version = "0.0.0"
+dependencies = [
+ "lean-calls",
+ "lean-containers",
+ "lean-obj",
+ "lean-types",
+ "slean-data",
+ "slean-elab",
+ "slean-env",
+ "slean-record",
+ "slean-version",
 ]
 
 [[package]]

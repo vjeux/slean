@@ -6,7 +6,7 @@
 //! that need no Lean objects: where the edit is, and whether a later command's recorded reads
 //! (slean-record, collected with the tasks it spawned) touch what the edited command changed.
 
-use crate::record::{ConstPart, Fp, Read};
+use slean_record::{ConstPart, Fp, Read};
 use std::collections::{HashMap, HashSet};
 
 /// The bytes that differ between two texts: the edit replaced `old[start..old_end]` by

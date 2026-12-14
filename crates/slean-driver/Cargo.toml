@@ -20,6 +20,8 @@ slean-export = { path = "../slean-export" }
 slean-kernel = { path = "../slean-kernel" }
 slean-kcheck = { path = "../slean-kcheck" }
 slean-build = { path = "../slean-build" }
+# The fast path's decisions and spliced reports (spec 030 FR18, FR22).
+slean-reuse = { path = "../slean-reuse" }
 # Lean data structures' Rust ports, which `lean-calls` crossings call directly (spec 016 FR55).
 slean-data = { path = "../slean-data" }
 slean-olean = { path = "../slean-olean" }

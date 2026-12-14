@@ -20,7 +20,7 @@
 #![forbid(unsafe_code)]
 
 mod daemon;
-mod daemon_fast;
+use slean_reuse::lean as daemon_fast;
 mod export;
 mod repl;
 mod verify_batch;
