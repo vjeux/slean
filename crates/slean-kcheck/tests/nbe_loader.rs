@@ -277,3 +277,43 @@ fn a_declaration_for_the_reference_port_is_checked_with_a_loader() {
     );
     assert_eq!(got, want);
 }
+
+/// spec 014 FR15: a constant the environment holds brings, from the loader, the constants its
+/// record names that the environment lacks (a loader may have stored the record alone): with
+/// `Eq` held without `Eq.refl`, the quotient package's check of `Eq` finds its constructor.
+#[test]
+fn a_held_inductive_brings_its_constructors_from_the_loader() {
+    let r = std::thread::Builder::new()
+        .stack_size(64 << 20)
+        .spawn(|| {
+            let ex = slean_export::read_bytes(AND.as_bytes(), 1).expect("read the export");
+            let full = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
+            let eq = full
+                .iter()
+                .find(|e| ex.store.name_to_string(e.info.name()) == "Eq")
+                .expect("Eq")
+                .info
+                .clone();
+            let mut tc = slean_kernel::Checker::new(&ex.store, &full);
+            tc.set_stack_room(64 << 20);
+            let want = tc.add_quot().map(|_| ()).map_err(|e| (e.failure, e.msg));
+            let mut env = Env::new();
+            env.add(eq, 0);
+            let loading = Loading::new(Copying {
+                env: &full,
+                asked: RefCell::new(Vec::new()),
+                refuse: None,
+                fail: None,
+            });
+            let mut tc = slean_kernel::Checker::with_loader(&ex.store, &env, &loading);
+            tc.set_stack_room(64 << 20);
+            let got = tc.add_quot().map(|_| ()).map_err(|e| (e.failure, e.msg));
+            (want, got)
+        })
+        .expect("spawn")
+        .join()
+        .expect("the check thread");
+    let (want, got) = r;
+    assert_eq!(want, Ok(()));
+    assert_eq!(got, want);
+}

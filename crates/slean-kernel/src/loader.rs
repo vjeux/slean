@@ -70,6 +70,24 @@ impl<L: EnvLoader> Loading<L> {
     }
 }
 
+/// The constants a record names that lookups reach from it: an inductive's constructors and
+/// block, a constructor's inductive, a recursor's block and its rules' constructors. A worker
+/// with a loader makes sure of them with the record, whether it loaded it or its environment
+/// holds it (a loader may have stored the record alone).
+pub(crate) fn related(c: &ConstantInfo) -> Vec<NameId> {
+    match c {
+        ConstantInfo::Induct(v) => v.ctors.iter().chain(&v.all).copied().collect(),
+        ConstantInfo::Ctor(v) => vec![v.induct],
+        ConstantInfo::Rec(v) => v
+            .all
+            .iter()
+            .copied()
+            .chain(v.rules.iter().map(|x| x.ctor))
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
 /// A [`Loading`] as the reference port's `Checker` keeps it (whatever the loader's type).
 pub(crate) trait DynLoading {
     /// [`EnvLoader::load`].

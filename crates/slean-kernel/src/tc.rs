@@ -199,6 +199,8 @@ pub struct Checker<'a> {
     /// this session loaded (`None`: no such constant).
     loader: Option<&'a dyn crate::loader::DynLoading>,
     loaded_consts: FxHashMap<NameId, Option<Rc<ConstantInfo>>>,
+    /// Constants held (by `env` or the block) whose related constants this session made sure of.
+    related_done: FxHashSet<NameId>,
     /// A lookup found no constant where the loader may have had one: a rejection that follows
     /// is no verdict.
     missed: std::cell::Cell<bool>,
@@ -295,6 +297,7 @@ impl<'a> Checker<'a> {
             loaded: FxHashMap::default(),
             loader: None,
             loaded_consts: FxHashMap::default(),
+            related_done: FxHashSet::default(),
             missed: std::cell::Cell::new(false),
             success: FxHashSet::default(),
             failure: FxHashSet::default(),
@@ -345,6 +348,7 @@ impl<'a> Checker<'a> {
         self.overlay.clear();
         self.loaded.clear();
         self.loaded_consts.clear();
+        self.related_done.clear();
         self.st.clear();
         self.names = Names::new(&mut self.st);
         self.e = WellKnown::new(&mut self.st, &self.names);
@@ -427,13 +431,27 @@ impl<'a> Checker<'a> {
     #[inline]
     pub(crate) fn ensure(&mut self, n: NameId) -> R<()> {
         if self.loader.is_none()
-            || self.env.get(n).is_some()
-            || self.overlay.contains_key(&n)
             || self.loaded_consts.contains_key(&n)
+            || self.related_done.contains(&n)
         {
             return Ok(());
         }
-        self.load_const(n)
+        let env: &'a Env = self.env;
+        let held = match self.overlay.get(&n) {
+            Some(c) => Some(crate::loader::related(c)),
+            None => env.get(n).map(|e| crate::loader::related(&e.info)),
+        };
+        match held {
+            // Held, but perhaps without what its record names.
+            Some(related) => {
+                self.related_done.insert(n);
+                for m in related {
+                    self.ensure(m)?;
+                }
+                Ok(())
+            }
+            None => self.load_const(n),
+        }
     }
 
     #[cold]
@@ -468,18 +486,7 @@ impl<'a> Checker<'a> {
                 return decline(crate::TOO_DEEP);
             }
         }
-        let related: Vec<NameId> = match &*c {
-            ConstantInfo::Induct(v) => v.ctors.iter().chain(&v.all).copied().collect(),
-            ConstantInfo::Ctor(v) => vec![v.induct],
-            ConstantInfo::Rec(v) => v
-                .all
-                .iter()
-                .copied()
-                .chain(v.rules.iter().map(|x| x.ctor))
-                .collect(),
-            _ => Vec::new(),
-        };
-        for m in related {
+        for m in crate::loader::related(&c) {
             self.ensure(m)?;
         }
         Ok(())

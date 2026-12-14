@@ -412,6 +412,8 @@ pub(crate) struct Vk<
     /// this session loaded (`None`: no such constant).
     loading: Option<&'a crate::loader::Loading<L>>,
     loaded_consts: FxHashMap<NameId, Option<&'a ConstantInfo>>,
+    /// Constants `env` holds whose related constants this session made sure of.
+    related_done: rustc_hash::FxHashSet<NameId>,
     /// A lookup found no constant where a loader may have had one: a rejection that follows
     /// is no verdict.
     missed: std::cell::Cell<bool>,
@@ -802,6 +804,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             stack_floor: 0,
             loading: None,
             loaded_consts: FxHashMap::default(),
+            related_done: Default::default(),
             missed: std::cell::Cell::new(false),
             poll_left: POLL_EVERY,
             poll_interval: POLL_EVERY,
@@ -831,6 +834,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if L::LOADS {
             // Loaded constants' terms were overlay terms.
             self.loaded_consts.clear();
+            self.related_done.clear();
         }
         self.start_session();
     }
@@ -1100,7 +1104,23 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// session asked for it already. Compiled out without a loader.
     #[inline(always)]
     fn ensure_const(&mut self, n: NameId) -> R<()> {
-        if !L::LOADS || self.env.get(n).is_some() || self.loaded_consts.contains_key(&n) {
+        if !L::LOADS || self.loaded_consts.contains_key(&n) || self.related_done.contains(&n) {
+            return Ok(());
+        }
+        self.ensure_slow(n)
+    }
+
+    /// [`Vk::ensure_const`] of a name this session has not seen: a constant `env` holds brings
+    /// the constants its record names (a loader may have stored it alone), any other is loaded.
+    #[cold]
+    #[inline(never)]
+    fn ensure_slow(&mut self, n: NameId) -> R<()> {
+        let env: &'a Env = self.env;
+        if let Some(e) = env.get(n) {
+            self.related_done.insert(n);
+            for m in crate::loader::related(&e.info) {
+                self.ensure_const(m)?;
+            }
             return Ok(());
         }
         self.load_const(n)
@@ -1143,18 +1163,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 return decline(crate::TOO_DEEP);
             }
         }
-        let related: SmallVec<[NameId; 8]> = match c {
-            ConstantInfo::Induct(v) => v.ctors.iter().chain(&v.all).copied().collect(),
-            ConstantInfo::Ctor(v) => SmallVec::from_slice(&[v.induct]),
-            ConstantInfo::Rec(v) => v
-                .all
-                .iter()
-                .copied()
-                .chain(v.rules.iter().map(|x| x.ctor))
-                .collect(),
-            _ => SmallVec::new(),
-        };
-        for m in related {
+        for m in crate::loader::related(c) {
             self.ensure_const(m)?;
         }
         Ok(())
