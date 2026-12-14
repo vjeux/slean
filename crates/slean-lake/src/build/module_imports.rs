@@ -882,7 +882,11 @@ pub fn module_compute_export_info(
     log: Obj,
 ) -> Obj {
     let (job, log) = match parts(build_info_fetch(
-        infos::module_elab_arts(m.clone()),
+        slean_version::if_else_ge_4_36!({
+            infos::module_elab_arts(m.clone())
+        } else {
+            infos::module_lean_arts(m.clone())
+        }),
         fetch.clone(),
         pkg,
         stack,
@@ -948,7 +952,11 @@ pub fn module_compute_meta_export_info(
     log: Obj,
 ) -> Obj {
     let (ir_job, log) = match parts(build_info_fetch(
-        infos::module_ir_arts(m.clone()),
+        slean_version::if_else_ge_4_36!({
+            infos::module_ir_arts(m.clone())
+        } else {
+            infos::module_lean_arts(m.clone())
+        }),
         fetch.clone(),
         pkg,
         stack,
@@ -3313,7 +3321,11 @@ pub fn module_rec_build_ltar(
         log,
         |log| {
             let (job, log) = match parts(build_info_fetch(
-                infos::module_ir_arts(m.clone()),
+                slean_version::if_else_ge_4_36!({
+                    infos::module_ir_arts(m.clone())
+                } else {
+                    infos::module_lean_arts(m.clone())
+                }),
                 fetch.clone(),
                 &cur,
                 stack,
