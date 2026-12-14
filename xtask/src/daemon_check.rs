@@ -18,8 +18,11 @@ pub const USAGE: &str =
       lines, comments, deleted, duplicated and swapped lines, trailing comments and spaces,
       changed digits, the original text back; with --keep-lines only edits that keep every line
       break, which SLEAN_DAEMON_FAST=1's fast path takes, FR18), with a cold and a served check
-      after each edit. stdout, stderr and exit codes must be
-      byte-identical; a mismatch's texts are kept in the scratch tree. --lean-path sets
+      after each edit. A scenario file (`tests/daemon`) is checked version by version instead,
+      split at `-- daemon-check: next version` lines; a version after `-- daemon-check: next
+      version, answered fast` must be answered by the fast path when SLEAN_DAEMON_FAST is on.
+      stdout, stderr and exit codes must be byte-identical; a mismatch's texts are kept in the
+      scratch tree. --lean-path sets
       LEAN_PATH (Mathlib's: `lake env printenv LEAN_PATH`). A version whose cold run exceeds
       --timeout seconds (default 120) is skipped with the rest of its file. Prints the cold and
       served times (served checks queue in the one daemon: time with --jobs 1). Each --arg is
@@ -53,10 +56,35 @@ impl Rng {
 /// version by version, in order, instead of with random edits.
 const NEXT_VERSION: &str = "-- daemon-check: next version\n";
 
-/// A scenario file's versions, if it is one.
-fn scenario_versions(text: &str) -> Option<Vec<String>> {
-    text.contains(NEXT_VERSION)
-        .then(|| text.split(NEXT_VERSION).map(str::to_string).collect())
+/// The same line for a version that SLEAN_DAEMON_FAST's fast path must answer (spec 030 FR18):
+/// with fast answers on, a served check of it answered otherwise is a failure, so a precision the
+/// fast path has is kept.
+const NEXT_VERSION_FAST: &str = "-- daemon-check: next version, answered fast\n";
+
+/// A scenario file's versions, each with whether it must be answered fast, if it is one.
+fn scenario_versions(text: &str) -> Option<Vec<(String, bool)>> {
+    if !text.contains(NEXT_VERSION) && !text.contains(NEXT_VERSION_FAST) {
+        return None;
+    }
+    let mut out = Vec::new();
+    let (mut rest, mut fast) = (text, false);
+    loop {
+        let next = [(NEXT_VERSION, false), (NEXT_VERSION_FAST, true)]
+            .iter()
+            .filter_map(|&(m, f)| rest.find(m).map(|at| (at, m.len(), f)))
+            .min();
+        match next {
+            Some((at, len, f)) => {
+                out.push((rest[..at].to_string(), fast));
+                rest = &rest[at + len..];
+                fast = f;
+            }
+            None => {
+                out.push((rest.to_string(), fast));
+                return Some(out);
+            }
+        }
+    }
 }
 
 pub(crate) fn fnv1a(b: &[u8]) -> u64 {
@@ -342,6 +370,8 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         files.len(),
         scratch.display()
     );
+    // spec 030 FR18: whether the daemons answer fast (`SLEAN_DAEMON_FAST`, inherited by them).
+    let fast_mode = std::env::var("SLEAN_DAEMON_FAST").is_ok_and(|v| v == "1" || v == "defer");
     let done = Mutex::new(0usize);
     let reports = par_map(&files, jobs, |rel| {
         let mut report = FileReport {
@@ -360,12 +390,14 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             // Each file gets its own edits, reproducible from the seed and its path.
             let mut rng = Rng(seed ^ fnv1a(rel.to_string_lossy().as_bytes()));
             let scenario = scenario_versions(&original);
-            let mut text = scenario.as_ref().map_or(original.clone(), |v| v[0].clone());
+            let mut text = scenario
+                .as_ref()
+                .map_or(original.clone(), |v| v[0].0.clone());
             let mut desc = "the original text".to_string();
             let count = scenario.as_ref().map_or(edits, |v| v.len() - 1);
             for k in 0..=count {
                 if let Some(v) = &scenario {
-                    text = v[k].clone();
+                    text = v[k].0.clone();
                     desc = format!("scenario version {k}");
                 } else if k > 0 {
                     (text, desc) = edit(&text, &original, k, keep_lines, &mut rng);
@@ -378,6 +410,19 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
                 report.versions += 1;
                 report.cold += tc;
                 report.served += ts;
+                // spec 030 FR18: a scenario version marked to be answered fast, with fast answers on.
+                let must_be_fast = scenario.as_ref().is_some_and(|v| v[k].1) && fast_mode;
+                if must_be_fast && cold == served {
+                    let log =
+                        std::fs::read_to_string(scratch.join("checks.jsonl")).unwrap_or_default();
+                    let line = log.lines().rev().find(|l| l.contains(&arg)).unwrap_or("");
+                    if !line.contains("\"start\":\"fast\"") {
+                        report.mismatches.push(format!(
+                            "{} version {k} ({desc}): not answered fast: {line}",
+                            rel.display()
+                        ));
+                    }
+                }
                 if cold != served {
                     let what = if cold.code != served.code {
                         format!("exit code cold {:?} / served {:?}", cold.code, served.code)
@@ -512,13 +557,16 @@ mod tests {
     /// its marker lines; other files get random edits.
     #[test]
     fn scenario_files_split_into_versions() {
-        let text = format!("def a := 1\n{NEXT_VERSION}def a := 2\n{NEXT_VERSION}");
+        let text = format!(
+            "def a := 1\n{NEXT_VERSION}def a := 2\n{NEXT_VERSION_FAST}def a := 3\n{NEXT_VERSION}"
+        );
         assert_eq!(
             scenario_versions(&text),
             Some(vec![
-                "def a := 1\n".into(),
-                "def a := 2\n".into(),
-                String::new()
+                ("def a := 1\n".into(), false),
+                ("def a := 2\n".into(), false),
+                ("def a := 3\n".into(), true),
+                (String::new(), false)
             ])
         );
         assert_eq!(scenario_versions("def a := 1\n-- daemon-check\n"), None);

@@ -121,6 +121,52 @@ fn same(a: &Obj, b: &Obj) -> bool {
     )
 }
 
+/// spec 030 FR18: whether two scope stacks are the same up to the source positions of the syntax
+/// they hold (`variable` binders, `attribute` instances, compared by `Syntax.structEq`): an edit
+/// that only moves such syntax (a blank line before a `variable`) reaches later commands through
+/// positions only, that is through messages pointing into the edited commands, which decline on
+/// their own.
+fn same_scopes(
+    a: &lean_types::List<lean_types::lean::elab::command::scope::Scope>,
+    b: &lean_types::List<lean_types::lean::elab::command::scope::Scope>,
+) -> bool {
+    use lean_types::ListApi as _;
+    use lean_types::init::prelude::TSyntaxApi as _;
+    use lean_types::lean::elab::command::scope::ScopeApi as _;
+    if a.as_obj().ptr_eq(b.as_obj()) {
+        return true;
+    }
+    if a.len() != b.len() {
+        return false;
+    }
+    let syn = |x: &lean_types::init::prelude::TSyntax, y: &lean_types::init::prelude::TSyntax| {
+        lean_calls::init::meta::defs::struct_eq(x.raw(), y.raw())
+    };
+    a.iter().zip(b.iter()).all(|(x, y)| {
+        same(x.header().as_obj(), y.header().as_obj())
+            && same(x.opts().as_obj(), y.opts().as_obj())
+            && same(x.curr_namespace().as_obj(), y.curr_namespace().as_obj())
+            && same(x.open_decls().as_obj(), y.open_decls().as_obj())
+            && same(x.level_names().as_obj(), y.level_names().as_obj())
+            && same(x.var_u_ids().as_obj(), y.var_u_ids().as_obj())
+            && same(x.included_vars().as_obj(), y.included_vars().as_obj())
+            && same(x.omitted_vars().as_obj(), y.omitted_vars().as_obj())
+            && x.is_noncomputable() == y.is_noncomputable()
+            && x.is_public() == y.is_public()
+            && x.is_meta() == y.is_meta()
+            && x.var_decls().len() == y.var_decls().len()
+            && x.var_decls()
+                .iter()
+                .zip(y.var_decls().iter())
+                .all(|(p, q)| syn(p, q))
+            && x.attrs().len() == y.attrs().len()
+            && x.attrs()
+                .iter()
+                .zip(y.attrs().iter())
+                .all(|(p, q)| syn(p, q))
+    })
+}
+
 /// The constants a command added: those registered after the state before it (`constAddedGens`
 /// past its `constGen`).
 fn added_after(env: &LeanEnvironment, base_gen: &Nat) -> Vec<Name> {
@@ -174,18 +220,11 @@ pub fn changes(
     old_rec: Option<&Recording>,
     new_rec: Option<&Recording>,
 ) -> Result<Effects, String> {
-    let fields: [(&str, &Obj, &Obj); 2] = [
-        ("scopes", old.scopes().as_obj(), new.scopes().as_obj()),
-        (
-            "recursion depth",
-            old.max_rec_depth().as_obj(),
-            new.max_rec_depth().as_obj(),
-        ),
-    ];
-    for (what, a, b) in fields {
-        if !same(a, b) {
-            return Err(format!("{what} changed"));
-        }
+    if !same_scopes(old.scopes(), new.scopes()) {
+        return Err("scopes changed".into());
+    }
+    if !same(old.max_rec_depth().as_obj(), new.max_rec_depth().as_obj()) {
+        return Err("recursion depth changed".into());
     }
     // The generators of fresh ids, macro scopes and auxiliary declaration names (an async
     // declaration takes a child generator, so a new or removed theorem moves the later ones'
@@ -445,11 +484,14 @@ fn changed_keys(ext: Fp, old: Option<&Recording>, new: Option<&Recording>) -> Op
             .map(|w| (w.1, w.2))
             .collect()
     };
-    let keys: HashSet<Fp> = writes(old)
-        .symmetric_difference(&writes(new))
-        .map(|w| w.0)
-        .collect();
-    (!keys.is_empty()).then_some(keys)
+    let (ow, nw) = (writes(old), writes(new));
+    let keys: HashSet<Fp> = ow.symmetric_difference(&nw).map(|w| w.0).collect();
+    // Both runs wrote the extension key by key, the same values at the same keys: no key changed,
+    // though the states compared unequal (a state too large to compare within the budget, as
+    // `protectedExt`'s with every imported name: a theorem made `sorry` writes its name again).
+    // Reads of the whole extension still see a change ([`fast::conflict`]); with no write
+    // recorded, the difference is unexplained and any key may have changed.
+    (!keys.is_empty() || !(ow.is_empty() && nw.is_empty())).then_some(keys)
 }
 
 /// `reportMessages`' work (slean-elab's `language::basic::report_messages`) into a string: the
