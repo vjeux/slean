@@ -381,6 +381,14 @@ pub fn all_port_paths(root: &Path) -> BTreeMap<String, (String, String)> {
             .to_string_lossy()
             .to_string();
         for (decl, path) in port_paths(&text) {
+            // An absolute path (`::slean_pp::formatter::f`) names another crate's function: its
+            // crate is that one, the path relative to it.
+            let (name, path) = match path.strip_prefix("::").and_then(|p| p.split_once("::")) {
+                Some((ident, rest)) if d.with_file_name(ident.replace('_', "-")).is_dir() => {
+                    (ident.replace('_', "-"), rest.to_string())
+                }
+                _ => (name.clone(), path),
+            };
             if out.insert(decl.clone(), (name.clone(), path)).is_some() {
                 twice.insert(decl);
             }
@@ -2649,6 +2657,35 @@ mod tests {
 
     /// spec 016 FR54: a port with the port check's notes (`(unchecked)`, `(value-only)`) or a
     /// `(via M)` note is as callable as any.
+    /// spec 016 FR54: a port line naming another crate's function by an absolute path
+    /// (`::slean_pp::formatter::f`) is that crate's port, called as `slean_pp::formatter::f`.
+    #[test]
+    fn absolute_port_paths_name_their_crate() {
+        let root = std::env::temp_dir().join(format!("slean-dc-abs-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        for c in ["slean-grammar", "slean-pp"] {
+            std::fs::create_dir_all(root.join("crates").join(c)).unwrap();
+        }
+        std::fs::write(
+            root.join("crates/slean-grammar/ports.txt"),
+            "Lean.ppDedent.formatter = ::slean_pp::formatter::pp_dedent_formatter\nLean.Parser.x = a::x\n",
+        )
+        .unwrap();
+        let all = all_port_paths(&root);
+        assert_eq!(
+            all.get("Lean.ppDedent.formatter"),
+            Some(&(
+                "slean-pp".to_string(),
+                "formatter::pp_dedent_formatter".to_string()
+            ))
+        );
+        assert_eq!(
+            all.get("Lean.Parser.x"),
+            Some(&("slean-grammar".to_string(), "a::x".to_string()))
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     #[test]
     fn ports_with_notes_are_callable() {
         let ports = port_paths(
