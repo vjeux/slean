@@ -9,7 +9,6 @@ use crate::handles::Res;
 use lean_obj::Obj;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
-use lean_types::lean::meta::tactic::simp::types::Result as SimpResult;
 use lean_types::monad::GoalM;
 
 type R<T> = core::result::Result<T, Exception>;
@@ -17,7 +16,6 @@ type R<T> = core::result::Result<T, Exception>;
 lean_obj::import! {
     fn linear_propagate_ineq_c(m: &mut GoalM<'_>, e0: Expr, eq_true1: bool) -> R<Obj> = "l_Lean_Meta_Grind_Arith_Linear_propagateIneq"(e0, eq_true1, m..10);
     fn solvers_mk_action_core_c() -> core::result::Result<Obj, lean_types::init::system::io_error::Error> = "l_Lean_Meta_Grind_Solvers_mkActionCore";
-    fn preprocess_hypothesis_c(m: &mut GoalM<'_>, e0: Expr) -> R<SimpResult> = "l_Lean_Meta_Grind_preprocessHypothesis"(e0, m..10);
     fn is_morally_iff_c(e0: &Expr) -> bool = "l_Lean_Meta_Grind_isMorallyIff";
 }
 
@@ -43,10 +41,6 @@ pub fn solvers_mk_action_core() -> core::result::Result<Obj, lean_types::init::s
 }
 
 
-/// `preprocessHypothesis e`.
-pub fn preprocess_hypothesis(g: &mut GoalM<'_>, e: Expr) -> Res<SimpResult> {
-    preprocess_hypothesis_c(g, e)
-}
 
 
 /// `isMorallyIff e`.
