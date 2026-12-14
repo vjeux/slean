@@ -803,6 +803,15 @@ impl ProofCache {
     pub fn find(&self, key: &[u8; 32]) -> Option<&[u8]> {
         proof_cache_find(&self.bytes.as_ref()[self.range.clone()], key)
     }
+
+    /// The keys it stores, in order.
+    pub fn keys(&self) -> impl Iterator<Item = [u8; 32]> + '_ {
+        let s = &self.bytes.as_ref()[self.range.clone()];
+        let n = s
+            .get(..4)
+            .map_or(0, |b| u32::from_le_bytes(b.try_into().unwrap()) as usize);
+        (0..n).filter_map(move |i| s.get(4 + 48 * i..4 + 48 * i + 32)?.try_into().ok())
+    }
 }
 
 /// spec 038 FR2: [`encode_delta`] over modules given as their part files' bytes: the delta store
@@ -1907,7 +1916,7 @@ impl<'a> Decoder<'a> {
         // At most [`decode_threads`] segments at once: each holds its reference decoder's state
         // (its models and its sibling map, tens of MB) while it decodes (a whole Mathlib store
         // decoded on 166 threads at once peaked at 24 GB, 7 GB of it the decoded store).
-        let decoded: Vec<(Vec<u8>, Vec<(u32, u64)>)> = decode_pool().install(|| {
+        let decoded: Vec<(Vec<u8>, Vec<(u32, u64)>)> = run_on(decode_pool(), || {
             jobs.into_par_iter()
                 .map(|(k, out)| segment_into(enc, segs, blocks, total, k, out))
                 .collect::<Result<_>>()
@@ -2626,7 +2635,7 @@ impl Encoded {
 }
 
 fn hex(b: &[u8]) -> String {
-    b.iter().map(|b| format!("{b:02x}")).collect()
+    crate::native::hex(b)
 }
 
 /// The content id a database's value store was stored with ([`Encoded::content_id`]), read from
@@ -3007,7 +3016,7 @@ impl StoreReader {
         let dec = &d.d;
         // On a pool of its own (at most [`fill_threads`] modules built at once: each holds its
         // regions and its compactor's tables until written).
-        fill_pool().install(|| {
+        run_on(fill_pool(), || {
             dec.modules
                 .par_iter()
                 .enumerate()
@@ -3065,6 +3074,22 @@ pub fn decode_threads() -> usize {
 }
 
 /// The thread pool segments decode on ([`decode_threads`] threads).
+/// Runs `f` on `pool` and waits for it, never from a worker of another rayon pool: there `install`
+/// lets the waiting worker take up its own pool's other jobs, one of which may want what the
+/// caller holds (perf-daemon: a lake build job decoding a store, its decoder locked, took up
+/// another that asked the same store for a module: lake deadlocked). From such a worker, `f` is
+/// handed to `pool` from a thread of its own, which the worker joins.
+fn run_on<R: Send>(pool: &rayon::ThreadPool, f: impl FnOnce() -> R + Send) -> R {
+    if rayon::current_thread_index().is_some() && pool.current_thread_index().is_none() {
+        std::thread::scope(|s| match s.spawn(|| pool.install(f)).join() {
+            Ok(r) => r,
+            Err(p) => std::panic::resume_unwind(p),
+        })
+    } else {
+        pool.install(f)
+    }
+}
+
 fn decode_pool() -> &'static rayon::ThreadPool {
     static P: std::sync::OnceLock<rayon::ThreadPool> = std::sync::OnceLock::new();
     P.get_or_init(|| {

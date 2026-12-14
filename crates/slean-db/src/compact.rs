@@ -146,10 +146,7 @@ pub fn cache_path(path: &Path) -> Option<PathBuf> {
     ] {
         h.update(&w.to_le_bytes());
     }
-    let hex: String = h.finalize().as_bytes()[..16]
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect();
+    let hex = crate::native::hex(&h.finalize().as_bytes()[..16]);
     Some(cache_dir()?.join(format!("{hex}.sleandb")))
 }
 

@@ -30,8 +30,8 @@ pub struct Store {
 
 type Opened = Arc<OnceLock<Option<Arc<Store>>>>;
 
-fn stores() -> &'static Mutex<HashMap<PathBuf, Opened>> {
-    static S: OnceLock<Mutex<HashMap<PathBuf, Opened>>> = OnceLock::new();
+fn stores() -> &'static Mutex<rustc_hash::FxHashMap<PathBuf, Opened>> {
+    static S: OnceLock<Mutex<rustc_hash::FxHashMap<PathBuf, Opened>>> = OnceLock::new();
     S.get_or_init(Default::default)
 }
 
@@ -41,12 +41,15 @@ fn stores() -> &'static Mutex<HashMap<PathBuf, Opened>> {
 /// many threads, each of which opened, and before batch 25 decoded, its own copy of the store:
 /// 172 GB).
 pub fn store_at(path: &Path, search: &dyn Fn() -> Vec<PathBuf>) -> Option<Arc<Store>> {
-    let slot = stores()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .entry(path.to_path_buf())
-        .or_default()
-        .clone();
+    // Asked once a module of every import from every search-path directory: no allocation when
+    // it is known.
+    let slot = {
+        let mut map = stores().lock().unwrap_or_else(|e| e.into_inner());
+        match map.get(path) {
+            Some(s) => s.clone(),
+            None => map.entry(path.to_path_buf()).or_default().clone(),
+        }
+    };
     slot.get_or_init(|| open_store(path, search)).clone()
 }
 
@@ -202,8 +205,16 @@ pub fn cache_dir(kind: &str) -> Option<PathBuf> {
         .map(|c| c.join("slean").join(kind))
 }
 
-fn hex(b: &[u8]) -> String {
-    b.iter().map(|x| format!("{x:02x}")).collect()
+/// `b` in lowercase hexadecimal (a cache entry's name: one a module a process imports, so no
+/// formatting machinery per byte).
+pub(crate) fn hex(b: &[u8]) -> String {
+    const DIGITS: &[u8; 16] = b"0123456789abcdef";
+    let mut s = String::with_capacity(b.len() * 2);
+    for &x in b {
+        s.push(char::from(DIGITS[usize::from(x >> 4)]));
+        s.push(char::from(DIGITS[usize::from(x & 15)]));
+    }
+    s
 }
 
 /// The cache directory of the module with content id `id`, and whether it is complete (holds its

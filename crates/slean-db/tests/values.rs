@@ -589,6 +589,11 @@ fn a_slean_file_stores_proof_term_cache_entries() {
     assert_eq!(cache.find(&key(7)), Some(&b"seven"[..]));
     assert_eq!(cache.find(&key(200)).map(<[u8]>::len), Some(5000));
     assert_eq!(cache.find(&key(3)), None);
+    // Its keys, each once, in order (what an importer indexes them by).
+    assert_eq!(
+        cache.keys().collect::<Vec<_>>(),
+        vec![key(1), key(7), key(200)]
+    );
     assert!(ProofCache::of_path(&without).unwrap().is_none());
     assert_eq!(ids_of_path(&with).unwrap(), ids_of_path(&without).unwrap());
     std::fs::remove_dir_all(&dir).unwrap();

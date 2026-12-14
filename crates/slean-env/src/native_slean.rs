@@ -100,12 +100,21 @@ fn read_cached(stem: &Path, ir: bool, limit: usize) -> Result<Parts, IoError> {
         .parent()
         .and_then(|d| slean_olean::archive::shared(d.as_os_str().as_bytes()))
         .filter(|a| a.content_addressed());
-    let base = stem.file_name().map(|n| n.to_string_lossy().into_owned());
+    let base = stem.file_name().map(|n| n.as_bytes());
+    let stem = stem.to_string_lossy();
     let mut fnames = LArray::new();
+    let (mut p, mut name) = (String::new(), Vec::new());
     for s in suffixes(ir).iter().take(limit) {
-        let p = format!("{}{s}", stem.display());
-        let held = match (&archive, &base) {
-            (Some(a), Some(b)) => a.find(format!("{b}{s}").as_bytes()).is_some(),
+        p.clear();
+        p.push_str(&stem);
+        p.push_str(s);
+        let held = match (&archive, base) {
+            (Some(a), Some(b)) => {
+                name.clear();
+                name.extend_from_slice(b);
+                name.extend_from_slice(s.as_bytes());
+                a.find(&name).is_some()
+            }
             _ => Path::new(&p).is_file(),
         };
         if !held {
@@ -334,37 +343,45 @@ pub(crate) fn take_proof_entries(main: &str) -> Vec<([u8; 32], Vec<u8>)> {
 }
 
 /// The `.slean` files (a module's own, a directory's store) this process read modules from.
-fn held_files() -> &'static std::sync::Mutex<Vec<PathBuf>> {
-    static F: std::sync::OnceLock<std::sync::Mutex<Vec<PathBuf>>> = std::sync::OnceLock::new();
+/// spec 038 FR6 tier 2: the proof-term caches of the `.slean` files this process imported modules
+/// from, indexed by key as they are first needed (a native build's module imports thousands of
+/// its own `.slean` files: a lookup is one probe, not one a file).
+#[derive(Default)]
+struct ProofIndex {
+    seen: std::collections::HashSet<PathBuf>,
+    /// Noted, not yet indexed.
+    pending: Vec<PathBuf>,
+    caches: Vec<slean_db::values::ProofCache>,
+    /// Each key's cache (the first file noted that stores it).
+    keys: HashMap<[u8; 32], u32>,
+}
+
+fn proof_index() -> &'static std::sync::Mutex<ProofIndex> {
+    static F: std::sync::OnceLock<std::sync::Mutex<ProofIndex>> = std::sync::OnceLock::new();
     F.get_or_init(Default::default)
 }
 
 fn note_held(path: &Path) {
-    let mut f = held_files().lock().unwrap_or_else(|e| e.into_inner());
-    if !f.iter().any(|p| p == path) {
-        f.push(path.to_path_buf());
+    let mut ix = proof_index().lock().unwrap_or_else(|e| e.into_inner());
+    if !ix.seen.contains(path) {
+        ix.seen.insert(path.to_path_buf());
+        ix.pending.push(path.to_path_buf());
     }
 }
 
 /// spec 038 FR6 tier 2: the blob stored for proof-term cache `key` in the `.slean` files this
 /// process imported modules from (each file's cache mapped once, looked up in place), if any.
 pub fn proof_entry(key: &[u8; 32]) -> Option<Vec<u8>> {
-    type Caches = HashMap<PathBuf, Option<slean_db::values::ProofCache>>;
-    static CACHES: std::sync::OnceLock<std::sync::Mutex<Caches>> = std::sync::OnceLock::new();
-    let files = held_files()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .clone();
-    let mut caches = CACHES
-        .get_or_init(Default::default)
-        .lock()
-        .unwrap_or_else(|e| e.into_inner());
-    files.iter().find_map(|f| {
-        caches
-            .entry(f.clone())
-            .or_insert_with(|| slean_db::values::ProofCache::of_path(f).ok().flatten())
-            .as_ref()?
-            .find(key)
-            .map(<[u8]>::to_vec)
-    })
+    let mut ix = proof_index().lock().unwrap_or_else(|e| e.into_inner());
+    for f in std::mem::take(&mut ix.pending) {
+        if let Ok(Some(c)) = slean_db::values::ProofCache::of_path(&f) {
+            let at = ix.caches.len() as u32;
+            for k in c.keys() {
+                ix.keys.entry(k).or_insert(at);
+            }
+            ix.caches.push(c);
+        }
+    }
+    let at = *ix.keys.get(key)?;
+    ix.caches[at as usize].find(key).map(<[u8]>::to_vec)
 }
