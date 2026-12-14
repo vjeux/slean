@@ -392,14 +392,31 @@ fn unpack(w: u64) -> Child<u32> {
 struct Flat<'a> {
     tags: &'a [u8],
     kid_at: &'a [u32],
-    kids: &'a [u64],
+    kids: &'a [u32],
+    big: &'a FxHashMap<u32, u64>,
     data_at: &'a [u32],
     data: &'a [u8],
 }
 
+/// A child word kept in [`Decoded::big`] (a scalar too large for 32 bits, or an object id past
+/// 2^31): the 32-bit word of every other child is the child's 64-bit word (a boxed scalar's, odd,
+/// or an object's id shifted left, even).
+const BIG: u32 = u32::MAX;
+
+/// A child's word in 32 bits, or [`BIG`] when it does not fit (then kept aside).
+fn small(w: u64) -> Option<u32> {
+    u32::try_from(w).ok().filter(|&s| s != BIG)
+}
+
 impl<'a> Flat<'a> {
-    fn kids(&self, i: usize) -> &'a [u64] {
-        &self.kids[self.kid_at[i] as usize..self.kid_at[i + 1] as usize]
+    /// The children words of object `i`.
+    fn kids(&self, i: usize) -> impl Iterator<Item = u64> + 'a {
+        let (lo, hi) = (self.kid_at[i] as usize, self.kid_at[i + 1] as usize);
+        let (kids, big) = (self.kids, self.big);
+        (lo..hi).map(move |k| match kids[k] {
+            BIG => big[&(k as u32)],
+            s => u64::from(s),
+        })
     }
     fn data(&self, i: usize) -> &'a [u8] {
         &self.data[self.data_at[i] as usize..self.data_at[i + 1] as usize]
@@ -439,12 +456,7 @@ impl Objects for Flat<'_> {
     }
     fn ctor(&self, c: Child<u32>) -> Option<(u8, Vec<Child<u32>>)> {
         let i = self.obj(c)?;
-        (self.tags[i] <= TAG_MAX_CTOR).then(|| {
-            (
-                self.tags[i],
-                self.kids(i).iter().map(|&w| unpack(w)).collect(),
-            )
-        })
+        (self.tags[i] <= TAG_MAX_CTOR).then(|| (self.tags[i], self.kids(i).map(unpack).collect()))
     }
 }
 
@@ -1457,7 +1469,10 @@ pub struct Decoded {
     /// store has 371 M), and where its data starts (up to 4 GiB; Mathlib: 1.2 GB): half the
     /// memory of 64-bit offsets, 1.2 GB less for the Mathlib store.
     kid_at: Vec<u32>,
-    kids: Vec<u64>,
+    /// Each child's word in 32 bits ([`BIG`]: kept in `big`, by its index here): 1.5 GB less for
+    /// the Mathlib store than 64-bit words.
+    kids: Vec<u32>,
+    big: FxHashMap<u32, u64>,
     data_at: Vec<u32>,
     data: Vec<u8>,
     pub modules: Vec<ModuleParts>,
@@ -1469,6 +1484,7 @@ impl Decoded {
             tags: &self.tags,
             kid_at: &self.kid_at,
             kids: &self.kids,
+            big: &self.big,
             data_at: &self.data_at,
             data: &self.data,
         }
@@ -1629,7 +1645,7 @@ struct SegSlices<'d> {
     tags: &'d mut [u8],
     /// After each object, where its children end (`Decoded::kid_at` past its first entry).
     kid_at: &'d mut [u32],
-    kids: &'d mut [u64],
+    kids: &'d mut [u32],
     /// After each object, where its data ends.
     data_at: &'d mut [u32],
     data: &'d mut [u8],
@@ -1724,6 +1740,7 @@ impl<'a> Decoder<'a> {
             tags: Vec::with_capacity(n),
             kid_at: Vec::with_capacity(n + 1),
             kids: Vec::new(),
+            big: FxHashMap::default(),
             data_at: Vec::with_capacity(n + 1),
             data: Vec::new(),
             modules: Vec::new(),
@@ -1890,18 +1907,22 @@ impl<'a> Decoder<'a> {
         // At most [`decode_threads`] segments at once: each holds its reference decoder's state
         // (its models and its sibling map, tens of MB) while it decodes (a whole Mathlib store
         // decoded on 166 threads at once peaked at 24 GB, 7 GB of it the decoded store).
-        let codes: Vec<Vec<u8>> = decode_pool().install(|| {
+        let decoded: Vec<(Vec<u8>, Vec<(u32, u64)>)> = decode_pool().install(|| {
             jobs.into_par_iter()
                 .map(|(k, out)| segment_into(enc, segs, blocks, total, k, out))
                 .collect::<Result<_>>()
         })?;
+        let mut codes = Vec::with_capacity(decoded.len());
+        for (c, big) in decoded {
+            codes.push(c);
+            self.d.big.extend(big);
+        }
         // The derived fields, in id order (an object's children come before it).
         let mut i = o0;
         for c in codes {
             for code in c {
                 if code != 0 {
-                    let fields: Vec<Child<u32>> =
-                        self.d.flat().kids(i).iter().map(|&w| unpack(w)).collect();
+                    let fields: Vec<Child<u32>> = self.d.flat().kids(i).map(unpack).collect();
                     let w = derive(&self.d.flat(), code, &fields)
                         .ok_or_else(|| corrupt("a derived field that does not derive"))?;
                     let at = self.d.data_at[i] as usize;
@@ -1911,6 +1932,20 @@ impl<'a> Decoder<'a> {
             }
         }
         self.done = need;
+        // Decoded whole: a decoder owning its store keeps only its module table (the columns
+        // read, 1 GB for the Mathlib store, freed while its modules' files are built).
+        if self.done == self.segs.len()
+            && let EncRef::Owned(e) = &self.enc
+            && !e.lens.is_empty()
+        {
+            self.enc = EncRef::Owned(std::sync::Arc::new(Encoded {
+                count: e.count,
+                base: e.base,
+                segment: e.segment,
+                modules: e.modules.clone(),
+                ..Encoded::default()
+            }));
+        }
         Ok(())
     }
 
@@ -1990,8 +2025,10 @@ fn segment_into(
     total: usize,
     k: usize,
     out: SegSlices<'_>,
-) -> Result<Vec<u8>> {
+) -> Result<(Vec<u8>, Vec<(u32, u64)>)> {
     let s = segs[k];
+    // The children whose words do not fit in 32 bits ([`BIG`]), by their index in `kids`.
+    let mut big: Vec<(u32, u64)> = Vec::new();
     let (end_id, end_refs, _, _) = seg_end(enc, segs, blocks, total, k);
     let cursors = || {
         (
@@ -2117,7 +2154,13 @@ fn segment_into(
             };
             *kids
                 .get_mut(nk)
-                .ok_or_else(|| corrupt("a segment's children"))? = w;
+                .ok_or_else(|| corrupt("a segment's children"))? = match small(w) {
+                Some(s) => s,
+                None => {
+                    big.push(((kid_base + nk as u64) as u32, w));
+                    BIG
+                }
+            };
             nk += 1;
         }
         match tag {
@@ -2173,7 +2216,7 @@ fn segment_into(
     if left != 0 || nk != kids.len() || nd != data.len() {
         return Err(corrupt("more references than children"));
     }
-    Ok(codes)
+    Ok((codes, big))
 }
 
 /// Decodes a whole value store ([`Decoder`]), then checks that every column is used up.
@@ -2190,7 +2233,7 @@ impl ObjGraph for Decoded {
             .get(i)
             .ok_or_else(|| slean_olean::Error::Corrupt(format!("value {id} out of range")))?;
         let flat = self.flat();
-        let kids = || flat.kids(i).iter().map(|&w| unpack(w)).collect::<Vec<_>>();
+        let kids = || flat.kids(i).map(unpack).collect::<Vec<_>>();
         let data = flat.data(i);
         Ok(match tag {
             0..=TAG_MAX_CTOR => Node::Ctor {
@@ -2213,7 +2256,9 @@ impl ObjGraph for Decoded {
                     .map(|c| u64::from_le_bytes(*c))
                     .collect(),
             ),
-            _ => Node::Thunk(unpack(flat.kids(i)[0])),
+            _ => Node::Thunk(unpack(flat.kids(i).next().ok_or_else(|| {
+                slean_olean::Error::Corrupt("a thunk without its value".into())
+            })?)),
         })
     }
 }
