@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: b9ce399fe4fe1a43
+//! ports.txt fingerprint: 0bd70eae0096c0e6
 
 lean_obj::export! {
     module init_control_basic = "Init.Control.Basic";
@@ -4681,7 +4681,6 @@ lean_obj::export! {
         l_Lean_Name_modifyBase(O, O) -> O; // Lean.Name.modifyBase def (TObject, Object) : TObject
         l_Lean_Option_hasQuote(O, O) -> O; // Lean.Option.hasQuote def (Erased, Object) : Object
         l_Lean_Option_hasQuote___redArg(O) -> O; // Lean.Option.hasQuote._redArg def (Object) : Object
-        l_Lean_Parser_Tactic_appendConfig(O, O) -> O; // Lean.Parser.Tactic.appendConfig def (TObject, TObject) : TObject
         l_Lean_Parser_Tactic_getConfigItems(O) -> O; // Lean.Parser.Tactic.getConfigItems def (TObject) : Object
         l_Lean_Parser_Tactic_mkOptConfig(O) -> O; // Lean.Parser.Tactic.mkOptConfig def (Object) : TObject
         l_Lean_Syntax_SepArray_getElems(O, O) -> O; // Lean.Syntax.SepArray.getElems def (@& Object, @& Object) : Object
@@ -5133,6 +5132,9 @@ lean_obj::export! {
     port "Lean.evalPrio" = crate::core_data::init::meta::defs::eval_prio {
         fn l_Lean_evalPrio(x0: lean_types::init::prelude::Syntax, x1: &lean_types::init::prelude::Context, x2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_obj::Nat>;
         boxed l_Lean_evalPrio___boxed;
+    }
+    port "Lean.Parser.Tactic.appendConfig" = crate::core_data::init::meta::defs::tactic_append_config {
+        fn l_Lean_Parser_Tactic_appendConfig(x0: lean_types::init::prelude::Syntax, x1: lean_types::init::prelude::Syntax) -> lean_types::init::prelude::TSyntax;
     }
 }
 
@@ -6027,7 +6029,6 @@ lean_obj::export! {
         l_instInhabitedList(O) -> O; // instInhabitedList def (Erased) : TObject
         l_instInhabitedList___redArg() -> O; // instInhabitedList._redArg def (Void) : TObject
         l_instInhabitedList___redArg___boxed(O) -> O; // instInhabitedList._redArg (boxed)
-        l_instInhabitedOfMonad(O, O, O, O) -> O; // instInhabitedOfMonad def (Erased, Erased, Object, TObject) : TObject
         l_instInhabitedOption(O) -> O; // instInhabitedOption def (Erased) : TObject
         l_instInhabitedOption___redArg() -> O; // instInhabitedOption._redArg def (Void) : TObject
         l_instInhabitedOption___redArg___boxed(O) -> O; // instInhabitedOption._redArg (boxed)
@@ -6370,6 +6371,10 @@ lean_obj::export! {
     }
     global l_Lean_instInhabitedName = crate::core_data::init::prelude::inst_inhabited_name;
     global l_Lean_instInhabitedSyntax = crate::core_data::init::prelude::inst_inhabited_syntax;
+    port "instInhabitedOfMonad" = crate::core_data::init::prelude::inst_inhabited_of_monad {
+        fn l_instInhabitedOfMonad(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::init::prelude::Inhabited<lean_obj::Obj>) -> lean_types::init::prelude::Inhabited<lean_obj::Obj>;
+        red_arg l_instInhabitedOfMonad___redArg(x2, x3);
+    }
     port "panic" = crate::core_data::init::prelude::panic {
         fn l_panic(x0: _ O, x1: &lean_types::init::prelude::Inhabited<lean_obj::Obj>, x2: lean_obj::LString) -> lean_obj::Obj;
         boxed l_panic___boxed;
@@ -6443,9 +6448,6 @@ lean_obj::export! {
     }
     port "ReaderT.instApplicativeOfMonad._redArg._lam_1" = crate::gen_constants::d_l_readert_instapplicativeofmonad_redarg_lam_1 {
         fn l_ReaderT_instApplicativeOfMonad___redArg___lam__1(x0: lean_obj::Obj, x1: _ O, x2: _ O, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "instInhabitedOfMonad._redArg" = crate::gen_constants::d_l_instinhabitedofmonad_redarg {
-        fn l_instInhabitedOfMonad___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "EStateM.instMonad._redArg._lam_0" = crate::gen_constants::d_l_estatem_instmonad_redarg_lam_0 {
         fn l_EStateM_instMonad___redArg___lam__0(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
