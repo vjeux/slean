@@ -82,145 +82,89 @@ fn pclo_static(f: crate::direct::DirectParenthesizer) -> Obj {
     c
 }
 
-/// `Lean.PrettyPrinter.Delaborator.declSigWithId.formatter`
-#[lean_obj::builtin_formatter(
-    "Lean.PrettyPrinter.Delaborator.declSigWithId",
-    decl = "Lean.PrettyPrinter.Delaborator.declSigWithId.formatter",
-    lean_src = "Lean/PrettyPrinter/Delaborator/DeclWithSig.lean:16"
-)]
-pub fn lean_pretty_printer_delaborator_decl_sig_with_id_formatter(
-    m: &mut FormatterM<'_>,
-) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::with_cache_formatter(
-        m,
-        &PP_N0.get().clone(),
-        PP_C3.get().clone(),
-    )
-    .map(drop)
+/// The module's functions, laid out one line each by the generator.
+macro_rules! pp_fns {
+    ($($i:item)*) => {
+        $($i)*
+    };
 }
+
+/// The hoisted closures: `F`ormatters and `P`arenthesizers, each a function of the handle and the
+/// persistent static `PP_C*` built from it (`fclo_static`/`pclo_static`).
+macro_rules! pp_closures {
+    ($($k:ident $s:ident $f:ident |$m:ident| $body:block;)*) => {
+        $(pp_closures!(@one $k $s $f $m $body);)*
+    };
+    (@one F $s:ident $f:ident $m:ident $body:block) => {
+        fn $f($m: &mut FormatterM<'_>) -> Result<(), Exception> $body
+        static $s: lean_obj::LeanLazyWith<crate::direct::DirectFormatter, Obj> =
+            lean_obj::LeanLazyWith::new(fclo_static, $f);
+    };
+    (@one P $s:ident $f:ident $m:ident $body:block) => {
+        fn $f($m: &mut ParenthesizerM<'_>) -> Result<(), Exception> $body
+        static $s: lean_obj::LeanLazyWith<crate::direct::DirectParenthesizer, Obj> =
+            lean_obj::LeanLazyWith::new(pclo_static, $f);
+    };
+}
+
+/// The name literals, each a persistent static `PP_N*` built once by `name`.
+macro_rules! pp_names {
+    ($($s:ident = $v:expr;)*) => {
+        $(static $s: lean_obj::LeanLazyWith<&'static [&'static str], Name> =
+            lean_obj::LeanLazyWith::new(name, $v);)*
+    };
+}
+
+/// The string literals, each a persistent static `PP_S*` built once.
+macro_rules! pp_strs {
+    ($($s:ident = $v:expr;)*) => {
+        $(static $s: lean_obj::LeanLazyWith<&'static str, LString> =
+            lean_obj::LeanLazyWith::new(LString::new, $v);)*
+    };
+}
+
+pp_fns! {
+/// `Lean.PrettyPrinter.Delaborator.declSigWithId.formatter`
+#[lean_obj::builtin_formatter("Lean.PrettyPrinter.Delaborator.declSigWithId",
+        decl = "Lean.PrettyPrinter.Delaborator.declSigWithId.formatter",
+        lean_src = "Lean/PrettyPrinter/Delaborator/DeclWithSig.lean:16")]
+pub fn lean_pretty_printer_delaborator_decl_sig_with_id_formatter(m: &mut FormatterM<'_>) -> Result<(),
+        Exception> { lean_calls::lean::parser::extra::with_cache_formatter(m, &PP_N0.get().clone(),
+        PP_C3.get().clone()).map(drop) }
 
 /// `Lean.PrettyPrinter.Delaborator.declSigWithId.parenthesizer`
-#[lean_obj::builtin_parenthesizer(
-    "Lean.PrettyPrinter.Delaborator.declSigWithId",
-    decl = "Lean.PrettyPrinter.Delaborator.declSigWithId.parenthesizer",
-    lean_src = "Lean/PrettyPrinter/Delaborator/DeclWithSig.lean:16"
-)]
-pub fn lean_pretty_printer_delaborator_decl_sig_with_id_parenthesizer(
-    m: &mut ParenthesizerM<'_>,
-) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::with_cache_parenthesizer(
-        m,
-        &PP_N0.get().clone(),
-        PP_C7.get().clone(),
-    )
-    .map(drop)
+#[lean_obj::builtin_parenthesizer("Lean.PrettyPrinter.Delaborator.declSigWithId",
+        decl = "Lean.PrettyPrinter.Delaborator.declSigWithId.parenthesizer",
+        lean_src = "Lean/PrettyPrinter/Delaborator/DeclWithSig.lean:16")]
+pub fn lean_pretty_printer_delaborator_decl_sig_with_id_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
+        Exception> { lean_calls::lean::parser::extra::with_cache_parenthesizer(m, &PP_N0.get().clone(),
+        PP_C7.get().clone()).map(drop) }
 }
 
-fn pp_c0(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        PP_S0.get().clone(),
-        PP_N0.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
+pp_closures! {
+    F PP_C0 pp_c0 |m| { lean_calls::lean::parser::extra::mk_antiquot_formatter(m, PP_S0.get().clone(),
+        PP_N0.get().clone(), true, false).map(drop) };
+    F PP_C1 pp_c1 |m| { { lean_calls::lean::parser::command::decl_sig_formatter(m).map(drop)?;
+        lean_calls::lean::parser::extra::term_parser_formatter(m,
+        &slean_parser::lean_globals::lean::parser::types::MAX_PREC.get().clone()).map(drop) } };
+    F PP_C2 pp_c2 |m| { lean_calls::lean::parser::extra::leading_node_formatter(m, PP_N0.get().clone(), &Nat::small(1024),
+        PP_C1.get().clone()).map(drop) };
+    F PP_C3 pp_c3 |m| { crate::entries::with_antiquot_formatter(m, PP_C0.get().clone(), PP_C2.get().clone()).map(drop) };
+    P PP_C4 pp_c4 |m| { lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(m, PP_S0.get().clone(),
+        PP_N0.get().clone(), true, false).map(drop) };
+    P PP_C5 pp_c5 |m| { { lean_calls::lean::parser::command::decl_sig_parenthesizer(m).map(drop)?;
+        lean_calls::lean::parser::extra::term_parser_parenthesizer(m,
+        slean_parser::lean_globals::lean::parser::types::MAX_PREC.get().clone()).map(drop) } };
+    P PP_C6 pp_c6 |m| { crate::paren_entries::leading_node_parenthesizer(m, PP_N0.get().clone(), Nat::small(1024),
+        PP_C5.get().clone()).map(drop) };
+    P PP_C7 pp_c7 |m| { crate::paren_entries::with_antiquot_parenthesizer(m, PP_C4.get().clone(),
+        PP_C6.get().clone()).map(drop) };
 }
 
-static PP_C0: lean_obj::LeanLazyWith<crate::direct::DirectFormatter, Obj> =
-    lean_obj::LeanLazyWith::new(fclo_static, pp_c0);
-
-fn pp_c1(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::command::decl_sig_formatter(m).map(drop)?;
-        lean_calls::lean::parser::extra::term_parser_formatter(
-            m,
-            &slean_parser::lean_globals::lean::parser::types::MAX_PREC
-                .get()
-                .clone(),
-        )
-        .map(drop)
-    }
+pp_names! {
+    PP_N0 = &["Lean", "PrettyPrinter", "Delaborator", "declSigWithId"];
 }
 
-static PP_C1: lean_obj::LeanLazyWith<crate::direct::DirectFormatter, Obj> =
-    lean_obj::LeanLazyWith::new(fclo_static, pp_c1);
-
-fn pp_c2(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
-        m,
-        PP_N0.get().clone(),
-        &Nat::small(1024),
-        PP_C1.get().clone(),
-    )
-    .map(drop)
+pp_strs! {
+    PP_S0 = "declSigWithId";
 }
-
-static PP_C2: lean_obj::LeanLazyWith<crate::direct::DirectFormatter, Obj> =
-    lean_obj::LeanLazyWith::new(fclo_static, pp_c2);
-
-fn pp_c3(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    crate::entries::with_antiquot_formatter(m, PP_C0.get().clone(), PP_C2.get().clone()).map(drop)
-}
-
-static PP_C3: lean_obj::LeanLazyWith<crate::direct::DirectFormatter, Obj> =
-    lean_obj::LeanLazyWith::new(fclo_static, pp_c3);
-
-fn pp_c4(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S0.get().clone(),
-        PP_N0.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C4: lean_obj::LeanLazyWith<crate::direct::DirectParenthesizer, Obj> =
-    lean_obj::LeanLazyWith::new(pclo_static, pp_c4);
-
-fn pp_c5(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::command::decl_sig_parenthesizer(m).map(drop)?;
-        lean_calls::lean::parser::extra::term_parser_parenthesizer(
-            m,
-            slean_parser::lean_globals::lean::parser::types::MAX_PREC
-                .get()
-                .clone(),
-        )
-        .map(drop)
-    }
-}
-
-static PP_C5: lean_obj::LeanLazyWith<crate::direct::DirectParenthesizer, Obj> =
-    lean_obj::LeanLazyWith::new(pclo_static, pp_c5);
-
-fn pp_c6(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    crate::paren_entries::leading_node_parenthesizer(
-        m,
-        PP_N0.get().clone(),
-        Nat::small(1024),
-        PP_C5.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C6: lean_obj::LeanLazyWith<crate::direct::DirectParenthesizer, Obj> =
-    lean_obj::LeanLazyWith::new(pclo_static, pp_c6);
-
-fn pp_c7(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    crate::paren_entries::with_antiquot_parenthesizer(m, PP_C4.get().clone(), PP_C6.get().clone())
-        .map(drop)
-}
-
-static PP_C7: lean_obj::LeanLazyWith<crate::direct::DirectParenthesizer, Obj> =
-    lean_obj::LeanLazyWith::new(pclo_static, pp_c7);
-
-static PP_N0: lean_obj::LeanLazyWith<&'static [&'static str], Name> = lean_obj::LeanLazyWith::new(
-    name,
-    &["Lean", "PrettyPrinter", "Delaborator", "declSigWithId"],
-);
-
-static PP_S0: lean_obj::LeanLazyWith<&'static str, LString> =
-    lean_obj::LeanLazyWith::new(LString::new, "declSigWithId");
