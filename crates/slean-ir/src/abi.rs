@@ -115,6 +115,11 @@ runtime_fns! {
 
 static FNS: OnceLock<Fns> = OnceLock::new();
 
+/// Whether Lean's runtime is loaded in this process (`load_toolchain` or `load_process`).
+pub fn runtime_loaded() -> bool {
+    FNS.get().is_some()
+}
+
 #[inline]
 fn fns() -> &'static Fns {
     match FNS.get() {
@@ -207,7 +212,25 @@ pub fn heartbeats() -> u64 {
 /// Runs `f` without counting its allocations in this thread's heartbeats. For Lean objects
 /// slean-ir allocates where Lean's C++ interpreter allocates none (names for lookups, literal
 /// values), so that heartbeat limits behave exactly as with Lean.
+/// spec 002 FR30: whether this process only compiles object code for another (`cargo xtask
+/// cold-tail`): it runs no Lean code, so it has no heartbeats to keep, nor needs Lean's runtime to
+/// export the functions that read them.
+static COMPILE_ONLY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Marks this process as only compiling object code ([`COMPILE_ONLY`]).
+pub fn set_compile_only() {
+    COMPILE_ONLY.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Whether this process only compiles object code ([`COMPILE_ONLY`]).
+pub fn compile_only() -> bool {
+    COMPILE_ONLY.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 pub fn without_heartbeats<R>(f: impl FnOnce() -> R) -> R {
+    if COMPILE_ONLY.load(std::sync::atomic::Ordering::Relaxed) && cxx_fns().0.is_none() {
+        return f();
+    }
     struct Restore(SetHeartbeats, u64);
     impl Drop for Restore {
         fn drop(&mut self) {
@@ -432,6 +455,21 @@ pub const LIBM_NATIVES: &[&str] = &[
 /// the system's other libraries (`system`, `execve`, `memcpy`, `dlsym`, ...), which IR from a
 /// file must not reach. A refusal is noted in the probe log (`native-refused`).
 pub fn lookup_native(name: &str) -> *mut c_void {
+    // spec 002 FR30: compiling object code for the slean binary in a process without Lean's runtime
+    // (`cargo xtask cold-tail`), every C function is the binary's runtime's or its Init/Std archive's:
+    // object code calls it by symbol, and the binary's link fails on one neither defines. (A
+    // non-null marker, never called: only object code is compiled in such a process.) Still only
+    // Lean's and slean's own names and libm's (spec 003 FR14): never another C library function.
+    if compile_only() && !runtime_loaded() {
+        let ours = ["lean_", "l_", "initialize_", "slean_"]
+            .iter()
+            .any(|p| name.starts_with(p));
+        return if ours || LIBM_NATIVES.contains(&name) {
+            std::ptr::NonNull::<c_void>::dangling().as_ptr()
+        } else {
+            std::ptr::null_mut()
+        };
+    }
     let p = lookup_symbol(name);
     if p.is_null()
         || LIBM_NATIVES.contains(&name)

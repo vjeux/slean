@@ -487,6 +487,14 @@ pub fn check_registrations() -> Result<String, String> {
     }
     let consts = INIT_CONSTANTS.lock().unwrap().clone();
     let (mut reach, mut to_originals, mut scanned) = (0usize, Vec::new(), 0usize);
+    // spec 002 FR30: Init and Std compiled from their IR by slean's AOT backend (`xtask slean
+    // --cold-tail`) have no static closed terms: each is computed on first use, behind a once-cell
+    // (`_slean_once_<symbol>`, a local symbol only that backend emits), and calls the functions it
+    // closes over by symbol, so Rust's definitions, by construction.
+    let ir_compiled = syms
+        .symtab
+        .chunks_exact(24)
+        .any(|e| name_of(e).starts_with(b"_slean_once_l_"));
     let (mut same, mut differ, mut rust_only) = (0usize, Vec::new(), 0usize);
     // SAFETY: each scanned symbol is a Lean closed term (`l_…_value`, STT_OBJECT = 1, at least a
     // header and a function pointer long) in the executable's loaded data, so its header byte 7
@@ -543,8 +551,13 @@ pub fn check_registrations() -> Result<String, String> {
         if differ.is_empty() { "" } else { ": " },
         shown(&differ),
     );
-    if to_originals.is_empty() && differ.is_empty() && scanned > 0 {
-        Ok(format!("registrations ok: {report}"))
+    if to_originals.is_empty() && differ.is_empty() && (scanned > 0 || ir_compiled) {
+        let ir = if ir_compiled {
+            " (Init and Std compiled from their IR: closed terms computed on first use)"
+        } else {
+            ""
+        };
+        Ok(format!("registrations ok{ir}: {report}"))
     } else {
         Err(format!("registrations FAILED: {report}"))
     }

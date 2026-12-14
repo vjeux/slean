@@ -1092,6 +1092,18 @@ impl Jit {
                 "(interpreter) unknown declaration '{f}'"
             )));
         };
+        if self.is_aot() && self.aot_renamed(f) {
+            // spec 002 FR30: a ported module's original is defined as `slean_lean_<symbol>`;
+            // its own calls reach `<symbol>`, Rust's definition, as through the C original's alias.
+            let sym = self.c_name(&decl);
+            let sig = self.signature(&decl, false);
+            let func = self.declare_import(&sym, &sig)?;
+            return Ok(Callee::Direct {
+                func,
+                decl,
+                extern_c: false,
+            });
+        }
         if let Some((func, _)) = self.defined.get(&intern(f)) {
             // spec 015 FR12: quick code calls the functions of its own batch through their entry
             // slots too (filled before any of it runs), so that a recursion or loop of them already
@@ -1215,6 +1227,12 @@ impl Jit {
     /// Declares the function `d` as defined by this compiler, under its C symbol.
     fn declare_defined(&mut self, d: &Decl, linkage: Linkage) -> Result<(), String> {
         let sym = self.c_name(d);
+        self.declare_defined_as(d, &sym, linkage)
+    }
+
+    /// [`Jit::declare_defined`] under the symbol `sym`.
+    fn declare_defined_as(&mut self, d: &Decl, sym: &str, linkage: Linkage) -> Result<(), String> {
+        let sym = sym.to_string();
         let sig = self.signature(d, false);
         let id = self
             .m()

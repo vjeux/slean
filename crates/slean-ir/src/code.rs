@@ -438,7 +438,33 @@ impl Compiler<'_> {
 /// runtime. Lean's C++ interpreter uses the IR's own literal objects, so these allocations are not
 /// heartbeats.
 pub fn literal_bits(v: &LitVal, t: Ty) -> Result<u64, String> {
+    if !abi::runtime_loaded() {
+        return literal_bits_pure(v, t).ok_or_else(|| {
+            format!("a literal of type {t:?} needs Lean's runtime to convert: {v:?}")
+        });
+    }
     abi::without_heartbeats(|| literal_bits_core(v, t))
+}
+
+/// spec 002 FR30: a numeric literal's bits without Lean's runtime (`cargo xtask cold-tail` compiles in
+/// a process that has none), where the runtime's conversion is exact: a number to a fixed-width
+/// integer (its low 64 bits, as `lean_uint64_of_nat` and `lean_usize_of_nat` wrap), and one below
+/// 2^53 to a float (every such number is a float exactly). `None` otherwise (strings and objects are
+/// the object file's literals, built at its initialization).
+fn literal_bits_pure(v: &LitVal, t: Ty) -> Option<u64> {
+    let LitVal::Num(n) = v else {
+        return None;
+    };
+    const EXACT: u64 = 1 << 53;
+    match (n, t) {
+        (Nat::Small(v), Ty::Float) if *v < EXACT => Some((*v as f64).to_bits()),
+        (Nat::Small(v), Ty::Float32) if *v < EXACT => Some((*v as f32).to_bits() as u64),
+        (Nat::Small(v), Ty::U8 | Ty::U16 | Ty::U32 | Ty::USize | Ty::U64) => Some(*v),
+        (Nat::Big(limbs), Ty::U8 | Ty::U16 | Ty::U32 | Ty::USize | Ty::U64) => {
+            limbs.first().copied()
+        }
+        _ => None,
+    }
 }
 
 fn literal_bits_core(v: &LitVal, t: Ty) -> Result<u64, String> {
@@ -762,5 +788,34 @@ mod intern_tests {
         let b = Name::from_dotted("Slean.Test.intern.b");
         assert_ne!(intern(&b), id);
         assert_eq!(intern(&apart), id);
+    }
+}
+
+#[cfg(test)]
+mod pure_literal_tests {
+    use super::*;
+
+    /// spec 002 FR30: without Lean's runtime, a number converts to a fixed-width integer by its low
+    /// 64 bits and to a float when exact (below 2^53); nothing else converts.
+    #[test]
+    fn literals_convert_without_the_runtime_where_exact() {
+        let small = LitVal::Num(Nat::Small(1000));
+        assert_eq!(
+            literal_bits_pure(&small, Ty::Float),
+            Some(1000f64.to_bits())
+        );
+        assert_eq!(
+            literal_bits_pure(&small, Ty::Float32),
+            Some(1000f32.to_bits() as u64)
+        );
+        assert_eq!(literal_bits_pure(&small, Ty::U64), Some(1000));
+        let big = LitVal::Num(Nat::Big(vec![7, 1]));
+        assert_eq!(literal_bits_pure(&big, Ty::U64), Some(7));
+        assert_eq!(literal_bits_pure(&big, Ty::Float), None);
+        assert_eq!(
+            literal_bits_pure(&LitVal::Num(Nat::Small(1 << 60)), Ty::Float),
+            None
+        );
+        assert_eq!(literal_bits_pure(&LitVal::Str("s".into()), Ty::Obj), None);
     }
 }

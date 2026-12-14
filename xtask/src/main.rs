@@ -10,6 +10,7 @@ mod calls_usage;
 mod cdn;
 mod ci_watch;
 mod closure_audit;
+mod cold_tail;
 mod compiler_diff;
 mod core_selftest;
 mod corpus;
@@ -260,6 +261,7 @@ fn main() {
         Some("ra") => ra::main(&args.collect::<Vec<_>>()),
         Some("direct-calls") => direct_calls::run(args),
         Some("env-check") => env_check::run(args),
+        Some("cold-tail") => cold_tail::run(args),
         Some("images-aot-check") => images_aot_check::run(args),
         Some("lake-archive-check") => lake_archive_check::run(args),
         Some("gen-check") => gen_check::run(args),
