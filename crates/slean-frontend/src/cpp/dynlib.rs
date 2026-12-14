@@ -92,6 +92,9 @@ pub unsafe extern "C" fn lean_dynlib_load(path: *mut lean_object) -> *mut lean_o
     if h.is_null() {
         return io_error(&format!("error loading library, {}", last_dl_error()));
     }
+    // spec 004 FR26: the library's own definitions of the names `lean` hides (a stock
+    // `libLake_shared.so` plugin's Lake initializers) are found by `runModInit` and the interpreter.
+    slean_ir::abi::note_loaded_library(h);
     // its modules' native initializers run when an import runs them, also after an image hit
     slean_image::note_native_library();
     // SAFETY: a new external object of the library class owning the handle `h`.

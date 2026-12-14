@@ -68,7 +68,7 @@ Ten agents land on one branch. These gates keep `main` building and compatible, 
 | FR23 | `release_toolchain_compiles_out_the_port_switches` | unit |
 | FR24 | `files_main_deleted_are_not_brought_back_silently` | unit |
 | FR25 | `release_builds_have_no_debug_info_unless_asked`; `xtask slean` (run with --lto, before and after: wall time, peak memory, binary sizes) | unit, manual |
-| FR26 | `program_names_choose_the_tool`, `app_path_is_the_tools_own` (slean-rt-core); `other_tools_packages_are_hidden` (slean-ir); `multicall_drivers_keep_only_entry_symbols_global`; `tools_are_links_to_the_multicall_binary`; `a_linked_lake_keeps_its_name` (slean-oracle); `xtask slean` (bin/lake, bin/leanexport, bin/leanchecker and bin/leanir are links to bin/lean); `oracle lean-tests --landing-gate` (Lake's tests run lake through its link) | unit, integration |
+| FR26 | `program_names_choose_the_tool`, `app_path_is_the_tools_own` (slean-rt-core); `other_tools_packages_are_hidden`, `a_loaded_librarys_definition_of_a_hidden_name_is_found` (slean-ir); `multicall_drivers_keep_only_entry_symbols_global`; `tools_are_links_to_the_multicall_binary`; `a_linked_lake_keeps_its_name` (slean-oracle); `xtask slean` (bin/lake, bin/leanexport, bin/leanchecker and bin/leanir are links to bin/lean); `oracle lean-tests --landing-gate` (Lake's tests run lake through its link) | unit, integration |
 | FR27 | `review: the export glue calls ports directly, without comparison wrappers`; `builds_keep_the_no_op_crosscheck_cfg`; `xtask slean` (the gate binary has no crosscheck_m instantiations) | review, unit |
 | FR28 | `no_crate_depends_on_a_static_or_dynamic_library_crate`; `xtask rt-tests` (builds and links slean-rt-static) | unit, integration |
 
