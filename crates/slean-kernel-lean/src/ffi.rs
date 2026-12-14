@@ -80,7 +80,7 @@ fn elab_add(
         let k = to_kernel_env(elab_env);
         if check {
             // The reference's checked addition: a valid speculative check, or the check itself;
-            // with the fast kernel as `SLEAN_KERNEL` and `SLEAN_FAST_KERNEL_CHECK` say (spec 014
+            // with the fast kernel as `SLEAN_KERNEL` and `SLEAN_DEBUG=fast-kernel-check` say (spec 014
             // FR15).
             crate::nbe_bridge::add_checked(
                 &k,

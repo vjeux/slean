@@ -221,6 +221,18 @@ pub const LOG_AREAS: &[Entry] = &[
         "proof-cache",
         "Each theorem's outcome in the proof-term cache: hit, miss, stored, skipped (spec 038 FR6).",
     ),
+    e(
+        "fast-kernel",
+        "The fast kernel's disagreements with the reference kernel (spec 014 FR15): `slean-kernel disagreement: <decl> reference=<…> fast=<…>`, on standard error when this area is off.",
+    ),
+    e(
+        "fast-kernel-all",
+        "A line for every declaration the fast kernel checked beside the reference (`SLEAN_DEBUG=fast-kernel-check`): both verdicts and times, and what the fast kernel loaded.",
+    ),
+    e(
+        "par-kernel",
+        "Each kernel check's speculative check (spec 013 FR9): used, or why not.",
+    ),
 ];
 
 /// spec 007 FR5: the features of `SLEAN_OFF`.
@@ -276,6 +288,14 @@ pub const OFF_FEATURES: &[Entry] = &[
     e(
         "proof-cache-precheck",
         "The proof-term cache's check of a hit before it is used (for measurements: spec 038 FR6).",
+    ),
+    e(
+        "par-kernel",
+        "Speculative kernel checks: a declaration's check run ahead, on its own thread, while the elaborator goes on (spec 013 FR9).",
+    ),
+    e(
+        "spec-freeze",
+        "Freezing the declarations speculative checks share across threads, in a batch elaboration (spec 010 FR17).",
     ),
 ];
 
@@ -421,6 +441,10 @@ pub const TUNE_KEYS: &[Entry] = &[
         "plugin-shims-max-bytes",
         "The plugin shims' cache budget (default: its share, 0.5 GiB; spec 007 FR9).",
     ),
+    e(
+        "par-kernel-workers",
+        "The most threads that run speculative kernel checks (spec 013 FR9; default: half the CPUs, at most 8; 0: none).",
+    ),
 ];
 
 /// spec 007 FR6: the flags of `SLEAN_DEBUG`.
@@ -482,6 +506,10 @@ pub const DEBUG_FLAGS: &[Entry] = &[
         "import-rescan-check",
         "Each later import pass also rescans every module, compared structurally (spec 017 FR25).",
     ),
+    e(
+        "fast-kernel-check",
+        "The reference kernel decides each declaration a batch elaboration adds, and the fast kernel checks it beside it (spec 014 FR15): a different verdict goes to `SLEAN_LOG`'s `fast-kernel`.",
+    ),
 ];
 
 /// spec 007 FR8: the variables read before the consolidation, not yet moved under the lists
@@ -496,20 +524,14 @@ pub const LEGACY_VARS: &[&str] = &[
     "SLEAN_DB_PROOF_CACHE_MB",
     "SLEAN_DB_STATS",
     "SLEAN_DECODE_THREADS",
-    "SLEAN_FAST_KERNEL_CHECK",
-    "SLEAN_FAST_KERNEL_LOG",
-    "SLEAN_FAST_KERNEL_LOG_ALL",
     "SLEAN_FILL_THREADS",
     "SLEAN_HYDRATED_CACHE",
     "SLEAN_OLEAN_VALIDATED",
-    "SLEAN_PAR_KERNEL",
-    "SLEAN_PAR_KERNEL_LOG",
     "SLEAN_REGION_ARCHIVES",
     "SLEAN_REGION_CACHE",
     "SLEAN_REGION_CACHE_DAYS",
     "SLEAN_REGION_CACHE_MAX_GB",
     "SLEAN_REGION_STATS",
-    "SLEAN_SPEC_FREEZE",
 ];
 
 /// Whether `name` is a variable slean may read: a user's, an internal one, or not yet migrated.

@@ -33,9 +33,11 @@ fn a_big_numeral_is_decoded_in_linear_time() {
         &lean,
         BIG_NUMERAL,
         &[
-            ("SLEAN_FAST_KERNEL_CHECK", "1".into()),
-            ("SLEAN_FAST_KERNEL_LOG_ALL", "1".into()),
-            ("SLEAN_FAST_KERNEL_LOG", log.display().to_string()),
+            ("SLEAN_DEBUG", "fast-kernel-check".into()),
+            (
+                "SLEAN_LOG",
+                format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
+            ),
         ],
     );
     let text = std::fs::read_to_string(&log).unwrap_or_else(|e| panic!("the log: {e}\n{out}"));
@@ -79,9 +81,11 @@ fn a_definition_value_is_decoded_when_a_check_unfolds_it() {
         &lean,
         LAZY_VALUES,
         &[
-            ("SLEAN_FAST_KERNEL_CHECK", "1".into()),
-            ("SLEAN_FAST_KERNEL_LOG_ALL", "1".into()),
-            ("SLEAN_FAST_KERNEL_LOG", log.display().to_string()),
+            ("SLEAN_DEBUG", "fast-kernel-check".into()),
+            (
+                "SLEAN_LOG",
+                format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
+            ),
         ],
     );
     let text = std::fs::read_to_string(&log).unwrap_or_else(|e| panic!("the log: {e}\n{out}"));
@@ -119,9 +123,11 @@ fn a_checks_own_terms_go_with_it() {
         &lean,
         OWN_TERMS,
         &[
-            ("SLEAN_FAST_KERNEL_CHECK", "1".into()),
-            ("SLEAN_FAST_KERNEL_LOG_ALL", "1".into()),
-            ("SLEAN_FAST_KERNEL_LOG", log.display().to_string()),
+            ("SLEAN_DEBUG", "fast-kernel-check".into()),
+            (
+                "SLEAN_LOG",
+                format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
+            ),
         ],
     );
     let text = std::fs::read_to_string(&log).unwrap_or_else(|e| panic!("the log: {e}\n{out}"));
@@ -222,17 +228,23 @@ fn structures_over_the_files_own_constants_are_not_rejected() {
                 &path,
                 &[
                     ("SLEAN_KERNEL", "nbe".into()),
-                    ("SLEAN_PAR_KERNEL", par.into()),
-                    ("SLEAN_FAST_KERNEL_LOG", log.display().to_string()),
+                    (
+                        "SLEAN_OFF",
+                        if par == "0" { "par-kernel" } else { "" }.into(),
+                    ),
+                    (
+                        "SLEAN_LOG",
+                        format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
+                    ),
                 ],
             );
             let text = std::fs::read_to_string(&log).unwrap_or_default();
             let _ = std::fs::remove_file(&log);
             assert!(
                 !text.contains("disagreement"),
-                "{file}, SLEAN_PAR_KERNEL={par}:\n{text}"
+                "{file}, speculation {par}:\n{text}"
             );
-            assert_eq!(out, reference, "{file}, SLEAN_PAR_KERNEL={par}");
+            assert_eq!(out, reference, "{file}, speculation {par}");
         }
     }
 }
@@ -249,7 +261,7 @@ fn kernel_errors(out: &str) -> Vec<String> {
         .collect()
 }
 
-/// spec 014 FR15: with `SLEAN_FAST_KERNEL_CHECK=1`, the fast kernel checks the declarations the
+/// spec 014 FR15: with `SLEAN_DEBUG=fast-kernel-check`, the fast kernel checks the declarations the
 /// elaborator adds beside the reference and agrees with it on each (accepted and rejected ones
 /// alike), logging no disagreement, no panic and no inductive block whose generated constants
 /// differ from the reference's (binder names included: `FkList`'s are hygienic); with
@@ -268,9 +280,11 @@ fn the_fast_kernel_checks_add_decl() {
         &lean,
         ADD_DECL,
         &[
-            ("SLEAN_FAST_KERNEL_CHECK", "1".into()),
-            ("SLEAN_FAST_KERNEL_LOG_ALL", "1".into()),
-            ("SLEAN_FAST_KERNEL_LOG", log.display().to_string()),
+            ("SLEAN_DEBUG", "fast-kernel-check".into()),
+            (
+                "SLEAN_LOG",
+                format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
+            ),
         ],
     );
     let text = std::fs::read_to_string(&log).expect("the log");
@@ -335,9 +349,11 @@ fn a_check_loads_only_the_constants_it_needs() {
         &lean,
         LAZY,
         &[
-            ("SLEAN_FAST_KERNEL_CHECK", "1".into()),
-            ("SLEAN_FAST_KERNEL_LOG_ALL", "1".into()),
-            ("SLEAN_FAST_KERNEL_LOG", log.display().to_string()),
+            ("SLEAN_DEBUG", "fast-kernel-check".into()),
+            (
+                "SLEAN_LOG",
+                format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
+            ),
         ],
     );
     let text = std::fs::read_to_string(&log).expect("the log");
@@ -359,7 +375,7 @@ fn a_check_loads_only_the_constants_it_needs() {
     assert!(held <= 40, "{line}");
 }
 
-/// spec 014 FR15: the quotient package. With `SLEAN_FAST_KERNEL_CHECK=1`, the four constants the
+/// spec 014 FR15: the quotient package. With `SLEAN_DEBUG=fast-kernel-check`, the four constants the
 /// fast kernel declares for `init_quot` are the reference kernel's exactly (no inductive mismatch
 /// logged); with `SLEAN_KERNEL=nbe`, they are the ones added, and declarations that use them
 /// (including the reduction of `Quot.lift` on `Quot.mk`) are accepted.
@@ -376,9 +392,11 @@ fn the_fast_kernel_declares_the_quotient_package() {
         &lean,
         QUOT,
         &[
-            ("SLEAN_FAST_KERNEL_CHECK", "1".into()),
-            ("SLEAN_FAST_KERNEL_LOG_ALL", "1".into()),
-            ("SLEAN_FAST_KERNEL_LOG", log.display().to_string()),
+            ("SLEAN_DEBUG", "fast-kernel-check".into()),
+            (
+                "SLEAN_LOG",
+                format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
+            ),
         ],
     );
     let text = std::fs::read_to_string(&log).expect("the log");

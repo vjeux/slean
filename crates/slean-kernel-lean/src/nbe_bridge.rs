@@ -10,11 +10,11 @@
 //! - `SLEAN_KERNEL=ref`, and by default in a long-lived process or on a Lean version whose kernel
 //!   rules differ from the fast kernel's (v4.37; [`default_mode`]): the reference
 //!   kernel alone.
-//! - `SLEAN_FAST_KERNEL_CHECK=1`: the reference's result stands, and the fast kernel checks the
-//!   same declaration beside it; a different verdict (one accepts, the other rejects) is written
-//!   to `SLEAN_FAST_KERNEL_LOG` (a file, appended to; standard error when unset), as a line
+//! - `SLEAN_DEBUG=fast-kernel-check`: the reference's result stands, and the fast kernel checks
+//!   the same declaration beside it; a different verdict (one accepts, the other rejects) goes to
+//!   `SLEAN_LOG`'s `fast-kernel` (standard error when that area is off), as a line
 //!   `slean-kernel disagreement: <decl> reference=<…> fast=<…>`. With
-//!   `SLEAN_FAST_KERNEL_LOG_ALL=1`, every checked declaration gets a line, with both times.
+//!   `SLEAN_LOG=fast-kernel-all[=<file>]`, every checked declaration gets a line, with both times.
 //!
 //! The declaration's own terms are decoded from the live objects into its checker's overlay
 //! ([`decode_own`], through slean-kernel's `Worker::check_decoded` and
@@ -81,25 +81,26 @@ pub fn use_reference_kernel() {
     let _ = ASKED.set(Some(Mode::Off));
 }
 
-/// The mode: what `SLEAN_KERNEL` and `SLEAN_FAST_KERNEL_CHECK` ask for, else [`default_mode`].
+/// The mode: what `SLEAN_KERNEL` and `SLEAN_DEBUG=fast-kernel-check` ask for, else
+/// [`default_mode`].
 pub fn mode() -> Mode {
     let asked = *ASKED.get_or_init(|| {
         mode_from(
             std::env::var("SLEAN_KERNEL").ok().as_deref(),
-            std::env::var("SLEAN_FAST_KERNEL_CHECK").ok().as_deref(),
+            slean_config::debug("fast-kernel-check"),
         )
     });
     asked.unwrap_or_else(|| default_mode(slean_rt::init::batch_elaboration()))
 }
 
 /// spec 014 FR15: `SLEAN_KERNEL=ref`, the reference alone; `SLEAN_KERNEL=nbe`, the fast kernel
-/// whatever the other says; `SLEAN_FAST_KERNEL_CHECK=1`, the reference deciding with the fast
+/// whatever the other says; `SLEAN_DEBUG=fast-kernel-check`, the reference deciding with the fast
 /// kernel beside it; otherwise nothing asked.
-fn mode_from(kernel: Option<&str>, shadow: Option<&str>) -> Option<Mode> {
+fn mode_from(kernel: Option<&str>, shadow: bool) -> Option<Mode> {
     match kernel {
         Some("ref") => Some(Mode::Off),
         Some("nbe") => Some(Mode::Nbe),
-        _ if shadow == Some("1") => Some(Mode::Shadow),
+        _ if shadow => Some(Mode::Shadow),
         _ => None,
     }
 }
@@ -187,30 +188,22 @@ fn is_rejection(e: &KernelError) -> bool {
     )
 }
 
+/// A disagreement's line (and, with `SLEAN_LOG=fast-kernel-all`, every declaration's): to
+/// `SLEAN_LOG`'s `fast-kernel` area, on standard error when it is off (a disagreement is never
+/// silent).
 fn log_line(line: &str) {
-    static OUT: OnceLock<Option<Mutex<std::fs::File>>> = OnceLock::new();
-    let out = OUT.get_or_init(|| {
-        let p = std::env::var_os("SLEAN_FAST_KERNEL_LOG")?;
-        std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(p)
-            .ok()
-            .map(Mutex::new)
-    });
-    match out {
-        Some(f) => {
-            use std::io::Write as _;
-            let mut f = f.lock().unwrap_or_else(|p| p.into_inner());
-            let _ = writeln!(f, "{line}");
-        }
+    match slean_config::log("fast-kernel") {
+        Some(t) => t.write(&format!("{line}\n")),
         None => eprintln!("{line}"),
     }
 }
 
-fn log_all() -> bool {
-    static A: OnceLock<bool> = OnceLock::new();
-    *A.get_or_init(|| std::env::var("SLEAN_FAST_KERNEL_LOG_ALL").is_ok_and(|v| v == "1"))
+/// Where `SLEAN_LOG=fast-kernel-all[=<file>]` sends a line for every declaration checked beside
+/// the reference.
+fn log_all() -> Option<&'static slean_config::LogTarget> {
+    static A: OnceLock<Option<slean_config::LogTarget>> = OnceLock::new();
+    A.get_or_init(|| slean_config::log("fast-kernel-all"))
+        .as_ref()
 }
 
 /// The name of a declaration's first constant, for messages.
@@ -286,9 +279,9 @@ pub(crate) fn add_checked(
                     decl_label(d),
                     v.label()
                 ));
-            } else if log_all() {
-                log_line(&format!(
-                    "slean-kernel: {} reference={ref_label} fast={} ref_ms={:.3} fast_ms={:.3} decode_ms={:.3} setup_ms={:.3} check_ms={:.3} thaw_ms={:.3} dec_ms={:.3} freeze_ms={:.3} loaded={} values={} held={} store={}",
+            } else if let Some(t) = log_all() {
+                t.write(&format!(
+                    "slean-kernel: {} reference={ref_label} fast={} ref_ms={:.3} fast_ms={:.3} decode_ms={:.3} setup_ms={:.3} check_ms={:.3} thaw_ms={:.3} dec_ms={:.3} freeze_ms={:.3} loaded={} values={} held={} store={}\n",
                     decl_label(d),
                     v.label(),
                     t_ref.as_secs_f64() * 1e3,
@@ -848,7 +841,7 @@ struct Loader<'e> {
     /// This file's constants loaded without one held for their object, for the store
     /// after the check (name, constant).
     fresh: std::cell::RefCell<Vec<(Obj, Obj)>>,
-    /// The values the kernel asked for ([`Loader::value`], for `SLEAN_FAST_KERNEL_LOG_ALL`).
+    /// The values the kernel asked for ([`Loader::value`], for `SLEAN_LOG=fast-kernel-all`).
     values: std::cell::Cell<usize>,
     /// Their constants (name, constant), for the store after the check.
     asked: std::cell::RefCell<Vec<(Obj, Obj)>>,
@@ -1057,20 +1050,20 @@ impl Drop for Known {
 
 thread_local! {
     /// The last check's time decoding, setting up its worker and checking, in milliseconds (for
-    /// `SLEAN_FAST_KERNEL_LOG_ALL`).
+    /// `SLEAN_LOG=fast-kernel-all`).
     static PHASES: std::cell::Cell<[f64; 3]> = const { std::cell::Cell::new([0.0; 3]) };
     /// Within the last decoding: thawing the store, decoding, freezing it (milliseconds).
     static DECODE_PHASES: std::cell::Cell<[f64; 3]> = const { std::cell::Cell::new([0.0; 3]) };
-    /// The constants the last check loaded ([`Loader`], for `SLEAN_FAST_KERNEL_LOG_ALL`).
+    /// The constants the last check loaded ([`Loader`], for `SLEAN_LOG=fast-kernel-all`).
     static LOADED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     /// The values of constants the last check asked for ([`Loader::value`], for
-    /// `SLEAN_FAST_KERNEL_LOG_ALL`).
+    /// `SLEAN_LOG=fast-kernel-all`).
     static VALUES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     /// The constants the store held after the last check (for
-    /// `SLEAN_FAST_KERNEL_LOG_ALL`).
+    /// `SLEAN_LOG=fast-kernel-all`).
     static HELD: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     /// The expressions the store held after the last check (for
-    /// `SLEAN_FAST_KERNEL_LOG_ALL`): a check decodes its declaration's own terms into its checker's
+    /// `SLEAN_LOG=fast-kernel-all`): a check decodes its declaration's own terms into its checker's
     /// overlay, so only the constants it loaded grow it.
     static STORE: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     /// With the fast kernel deciding, the recursion depth the reference allows the current check: a
@@ -2182,20 +2175,24 @@ mod tests {
 
     /// spec 014 FR15: unasked, the fast kernel decides in a batch elaboration and the reference in a
     /// long-lived process; `SLEAN_KERNEL=ref` or `nbe` decides either way, and without
-    /// `SLEAN_KERNEL=nbe`, `SLEAN_FAST_KERNEL_CHECK=1` runs the reference with the fast kernel
+    /// `SLEAN_KERNEL=nbe`, `SLEAN_DEBUG=fast-kernel-check` runs the reference with the fast kernel
     /// beside it.
     #[test]
     fn the_fast_kernel_is_the_default_of_a_batch_elaboration() {
-        assert_eq!(mode_from(None, None), None);
-        assert_eq!(mode_from(Some(""), None), None);
-        assert_eq!(mode_from(None, Some("0")), None);
+        assert_eq!(mode_from(None, false), None);
+        assert_eq!(mode_from(Some(""), false), None);
         assert_eq!(default_mode(true), Mode::Nbe);
         assert_eq!(default_mode(false), Mode::Off);
-        assert_eq!(mode_from(Some("nbe"), None), Some(Mode::Nbe));
-        assert_eq!(mode_from(Some("ref"), None), Some(Mode::Off));
-        assert_eq!(mode_from(Some("ref"), Some("1")), Some(Mode::Off));
-        assert_eq!(mode_from(None, Some("1")), Some(Mode::Shadow));
-        assert_eq!(mode_from(Some("nbe"), Some("1")), Some(Mode::Nbe));
+        assert_eq!(mode_from(Some("nbe"), false), Some(Mode::Nbe));
+        assert_eq!(mode_from(Some("ref"), false), Some(Mode::Off));
+        assert_eq!(mode_from(Some("ref"), true), Some(Mode::Off));
+        assert_eq!(mode_from(None, true), Some(Mode::Shadow));
+        assert_eq!(mode_from(Some("nbe"), true), Some(Mode::Nbe));
+        assert!(
+            slean_config::env::DEBUG_FLAGS
+                .iter()
+                .any(|f| f.name == "fast-kernel-check")
+        );
     }
 
     /// spec 036 FR3 with spec 014 FR15: on a Lean version whose kernel rules differ from the fast

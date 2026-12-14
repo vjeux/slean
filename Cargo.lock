@@ -1641,6 +1641,7 @@ dependencies = [
  "libc",
  "num-bigint",
  "rustc-hash",
+ "slean-config",
  "slean-env",
  "slean-kernel",
  "slean-leanobj",

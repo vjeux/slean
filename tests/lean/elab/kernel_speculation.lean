@@ -1,6 +1,6 @@
 import Lean
 /-!
-spec 013 FR9: kernel checks whose outcome a speculative check (`SLEAN_PAR_KERNEL=1`) must not
+spec 013 FR9: kernel checks whose outcome a speculative check (on unless `SLEAN_OFF=par-kernel`) must not
 change. The oracle runs slean's tests with and without the switch against the reference:
 - a declaration the kernel rejects, then declarations that use it (the rejected one becomes an
   axiom, and its message comes from the real check);
