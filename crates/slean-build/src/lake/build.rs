@@ -1599,6 +1599,16 @@ impl Plan {
             .into_iter()
             .filter_map(|(on, what)| on.then_some(what))
             .collect();
+            // spec 031 FR18: a library precompiled by a package whose build directory came from a
+            // downloaded archive: its importers' traces (the archive's, and those Lake's own build
+            // writes from the hashes recorded beside the removed libraries) mix in its shared
+            // libraries, which native precompilation leaves out; Lake's own build replays them.
+            if !precompiled.is_empty() && p.build_dir().join(super::ARCHIVE_MARKER).exists() {
+                bad.push(format!(
+                    "{} from a downloaded build archive",
+                    precompiled.join(", ")
+                ));
+            }
             if !precompiled.is_empty() {
                 let mods: Vec<&Module> = self
                     .modules

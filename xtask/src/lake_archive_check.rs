@@ -13,8 +13,8 @@ pub const USAGE: &str = "  lake-archive-check [--toolchain DIR]
       run), with the dependency's build directory as an unpacked downloaded archive leaves it
       (its native binaries removed as slean-lake removes them, the marker written: no plugin nor
       dynlib, the interpreter runs the dependency's IR, and the dependency's modules replayed, their
-      traces Lake's), and unmarked again (the plugin is back). Each run must exit 0 and print the
-      root module's #eval. --toolchain defaults to target/slean-toolchain.";
+      traces Lake's) and replayed again by slean's default (native) path, and unmarked again (the
+      plugin is back). Each run must exit 0 and print the root module's #eval. --toolchain defaults to target/slean-toolchain.";
 
 const DEP_LAKEFILE: &str = "name = \"dep\"\ndefaultTargets = [\"Dep\"]\n\n[[lean_lib]]\nname = \"Dep\"\nprecompileModules = true\n";
 
@@ -52,19 +52,25 @@ fn write(path: &Path, text: &str) -> Result<(), String> {
     std::fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))
 }
 
-/// `lake build` in `root` with the root module evaluating `depVal + k`: its output, and the
-/// root module's setup file (its `plugins` and `dynlibs`).
-fn build(lake: &Path, root: &Path, k: u32) -> Result<(String, String), String> {
+/// `lake build` in `root` with the root module evaluating `depVal + k`, through Lake's own build or
+/// (`native`) slean's default: its output, and the root module's setup file (its `plugins` and
+/// `dynlibs`).
+fn build(lake: &Path, root: &Path, k: u32, native: bool) -> Result<(String, String), String> {
     write(
         &root.join("Root.lean"),
         &format!("import Dep\n#eval depVal + {k}\n"),
     )?;
-    let o = Command::new(lake)
-        .args(["build", "-v"])
+    let mut cmd = Command::new(lake);
+    cmd.args(["build", "-v"])
         .current_dir(root)
-        // Lake's own build (slean-lake), where archives are unpacked; no CDN.
-        .env("SLEAN_LAKE_NATIVE", "0")
-        .env("SLEAN_CDN", "0")
+        .env("SLEAN_CDN", "0");
+    if native {
+        cmd.env_remove("SLEAN_LAKE_NATIVE");
+    } else {
+        // Lake's own build (slean-lake), where archives are unpacked.
+        cmd.env("SLEAN_LAKE_NATIVE", "0");
+    }
+    let o = cmd
         .output()
         .map_err(|e| format!("{}: {e}", lake.display()))?;
     let out = format!(
@@ -127,7 +133,7 @@ fn check(lake: &Path, dir: &Path) -> Result<(), String> {
     write(&root.join("lakefile.toml"), ROOT_LAKEFILE)?;
     let lib = "libdep_Dep";
     // From sources: the dependency's precompiled library is loaded.
-    let (_, setup) = build(lake, &root, 1)?;
+    let (_, setup) = build(lake, &root, 1, false)?;
     if !setup.contains(lib) {
         return Err(format!(
             "built from sources, the root module loads no {lib}:\n{setup}"
@@ -141,7 +147,7 @@ fn check(lake: &Path, dir: &Path) -> Result<(), String> {
         return Err("the dependency's build left no native binary to remove".into());
     }
     write(&marker, "https://example.invalid/dep.tgz\n")?;
-    let (out, setup) = build(lake, &root, 2)?;
+    let (out, setup) = build(lake, &root, 2, false)?;
     if setup.contains(lib) || setup.contains(".so\"") || setup.contains(".dylib\"") {
         return Err(format!(
             "with the dependency's build directory from an archive, the root module still loads a library:\n{setup}"
@@ -152,9 +158,22 @@ fn check(lake: &Path, dir: &Path) -> Result<(), String> {
             "with the dependency's build directory from an archive, its modules are built again ({l}):\n{out}"
         ));
     }
+    // A build by slean's default path after it replays them too: the native planner leaves an
+    // archive's precompiled library to Lake's own build, whose traces mix in the recorded hashes.
+    let (out, setup) = build(lake, &root, 3, true)?;
+    if setup.contains(lib) || setup.contains(".so\"") || setup.contains(".dylib\"") {
+        return Err(format!(
+            "natively, with the dependency's build directory from an archive, the root module loads a library:\n{setup}"
+        ));
+    }
+    if let Some(l) = out.lines().find(|l| l.contains("Built Dep")) {
+        return Err(format!(
+            "natively, with the dependency's build directory from an archive, its modules are built again ({l}):\n{out}"
+        ));
+    }
     // Unmarked again: loaded again (the control).
     std::fs::remove_file(&marker).map_err(|e| e.to_string())?;
-    let (_, setup) = build(lake, &root, 3)?;
+    let (_, setup) = build(lake, &root, 4, false)?;
     if !setup.contains(lib) {
         return Err(format!(
             "unmarked again, the root module loads no {lib}:\n{setup}"

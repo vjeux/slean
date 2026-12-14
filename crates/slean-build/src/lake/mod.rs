@@ -15,3 +15,7 @@ pub mod slean_files;
 pub mod toml;
 pub mod trace;
 pub mod workspace;
+
+/// spec 031 FR18: the file slean-lake writes into a build directory a downloaded build archive was
+/// unpacked into (slean-lake's `build::archive::ARCHIVE_MARKER`, which a test keeps equal).
+pub const ARCHIVE_MARKER: &str = ".slean-archive";
