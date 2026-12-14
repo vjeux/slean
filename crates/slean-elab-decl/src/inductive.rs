@@ -96,7 +96,7 @@ pub fn reorder_ctor_args(m: &mut MetaM<'_>, ctor_type: Expr) -> R<Expr> {
                 break;
             }
             let local_decl = term::get_fvar_local_decl(m, b)?;
-            if lean_calls::lean::local_context::binder_info(&local_decl)
+            if (slean_data::vocab::local_context::binder_info(&local_decl) as u8)
                 == lean_types::lean::expr::BinderInfo::Default as u8
             {
                 break;

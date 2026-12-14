@@ -431,10 +431,11 @@ fn get_key(m: &mut MetaM<'_>, e: Expr, is_match: bool, root: bool) -> MetaResult
         ExprView::Const { decl_name, .. } => {
             if m.config_ref().is_def_eq_stuck_ex() && e.has_expr_mvar() {
                 let env = m.env();
-                if lc::reducibility_attrs::get_reducibility_status_core(
+                if (slean_env::reducibility_attrs::get_reducibility_status_core_ex(
                     env.clone(),
                     decl_name.clone(),
-                ) == REDUCIBILITY_REDUCIBLE
+                ) as u8)
+                    == REDUCIBILITY_REDUCIBLE
                 {
                     crate::basic_misc::exports::throw_is_def_eq_stuck_obj(m)?;
                 } else if let Some(info) =

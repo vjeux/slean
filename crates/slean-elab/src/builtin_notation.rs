@@ -591,7 +591,7 @@ pub fn elab_anonymous_ctor(
                 let mut n: u64 = 0;
                 for x in xs.iter().skip(num_params) {
                     let decl = slean_meta::meta_basic::exports::get_fvar_local_decl(m, x)?;
-                    if lean_calls::lean::local_context::binder_info(&decl)
+                    if (slean_data::vocab::local_context::binder_info(&decl) as u8)
                         == lean_types::lean::expr::BinderInfo::Default as u8
                     {
                         n += 1;

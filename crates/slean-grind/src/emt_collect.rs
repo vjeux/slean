@@ -1010,7 +1010,7 @@ pub fn get_pattern_arg_kinds(
                     );
                 };
                 let decl = m.get_fvar_decl(fvar_id)?;
-                if lean_calls::lean::local_context::binder_info(&decl) == 3 {
+                if (slean_data::vocab::local_context::binder_info(&decl) as u8) == 3 {
                     PatternArgKind::InstImplicit
                 } else {
                     let ty = slean_data::vocab::local_context::ty(&decl);

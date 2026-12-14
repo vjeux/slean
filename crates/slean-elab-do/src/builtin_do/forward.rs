@@ -260,7 +260,7 @@ pub fn validate_forwarder(
                     m,
                     crate::do_::basic::fvar_id_bang(fvar),
                 )?;
-                if lean_calls::lean::local_context::binder_info(&decl) != 0 {
+                if (slean_data::vocab::local_context::binder_info(&decl) as u8) != 0 {
                     continue;
                 }
                 let app_arg_inst =

@@ -561,9 +561,14 @@ pub fn with_eqn_options_ported<T>(
     .cloned();
     let set_opts = move |os: lean_types::lean::data::options::Options| {
         use lean_types::lean::data::options::OptionApi as _;
-        let inst = lc::data::kv_map::INST_VALUE_BOOL.get();
+        let inst = slean_data::lean_globals::lean::data::kv_map::INST_VALUE_BOOL.get();
         let mut os = eqn_affecting_options().iter().fold(os, |os, o| {
-            lc::data::options::option_set(inst.clone(), os, o.clone(), o.def_value().clone())
+            slean_data::data::options::option_set(
+                inst.clone(),
+                os,
+                o.clone(),
+                o.def_value().clone(),
+            )
         });
         if let Some(values) = values {
             for p in values.iter() {
@@ -582,7 +587,7 @@ pub fn save_eqn_affecting_options(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> 
     use lean_types::lean::data::kv_map::{DataValue, DataValueApi as _};
     use lean_types::lean::data::options::OptionApi as _;
     let opts = slean_env::core_m_ops::checked_options(m.inner().ctx());
-    let inst = lc::data::kv_map::INST_VALUE_BOOL.get();
+    let inst = slean_data::lean_globals::lean::data::kv_map::INST_VALUE_BOOL.get();
     let mut non_defaults = Vec::new();
     for o in eqn_affecting_options().iter() {
         let v = lc::data::options::option_get(inst.clone(), &opts, o).get();

@@ -362,10 +362,10 @@ pub fn add_e_match_theorem(
         },
         ConstantKind::Defn => {
             let env = m.inner().env();
-            if lean_calls::lean::reducibility_attrs::get_reducibility_status_core(
+            if (slean_env::reducibility_attrs::get_reducibility_status_core_ex(
                 env,
                 decl_name.clone(),
-            ) == 0
+            ) as u8) == 0
             {
                 return throw_error_meta(
                     m,

@@ -184,7 +184,7 @@ pub(crate) fn with_explicit_to_implicit_core<T>(
     let mut to_implicit = Vec::new();
     for x in xs.iter() {
         let decl = term::get_fvar_local_decl(m.inner_mut(), x)?;
-        if lean_calls::lean::local_context::binder_info(&decl)
+        if (slean_data::vocab::local_context::binder_info(&decl) as u8)
             == lean_types::lean::expr::BinderInfo::Default as u8
         {
             to_implicit.push(slean_data::vocab::expr::fvar_id_bang(x));

@@ -742,7 +742,7 @@ pub fn validate_homo_theorem(m: &mut lean_types::monad::MetaM<'_>, decl_name: &N
         for (i, x) in xs.iter().enumerate() {
             let decl = slean_meta::meta_basic::exports::get_fvar_local_decl(m, x)?;
             // `binderInfo matches .instImplicit` (constructor index 3).
-            if lean_calls::lean::local_context::binder_info(&decl) == 3 {
+            if (slean_data::vocab::local_context::binder_info(&decl) as u8) == 3 {
                 continue;
             }
             if covered[i] {

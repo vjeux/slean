@@ -1099,7 +1099,11 @@ pub fn ignore_equations(m: &mut MetaM<'_>, decl_name: &Name) -> R<bool> {
     let env = m.env().clone();
     Ok(
         slean_core::proj_fns::is_projection_fn(env.clone(), decl_name.clone())
-            || lc::reducibility_attrs::get_reducibility_status_core(env, decl_name.clone()) == 0,
+            || (slean_env::reducibility_attrs::get_reducibility_status_core_ex(
+                env,
+                decl_name.clone(),
+            ) as u8)
+                == 0,
     )
 }
 
@@ -2028,7 +2032,8 @@ pub mod exports {
         let env = m.env().clone();
         Ok(
             slean_core::proj_fns::is_projection_fn(env.clone(), n.clone())
-                || lc::reducibility_attrs::get_reducibility_status_core(env, n) == 0,
+                || (slean_env::reducibility_attrs::get_reducibility_status_core_ex(env, n) as u8)
+                    == 0,
         )
     }
     pub fn mk_simp_entry_of_decl_to_unfold(m: &mut MetaM<'_>, n: Name) -> R<LArray<SimpEntry>> {

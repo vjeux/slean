@@ -187,7 +187,9 @@ pub fn mk_diag_summary_for_unfolded(
         move |caps, n| {
             let env = Environment::cast_ref(&caps[0]);
             // `ReducibilityStatus.semireducible` is 1.
-            lc::reducibility_attrs::get_reducibility_status_core(env.clone(), n.clone()) == 1
+            (slean_env::reducibility_attrs::get_reducibility_status_core_ex(env.clone(), n.clone())
+                as u8)
+                == 1
                 && crate::instances::exports::is_instance_core(env.clone(), n) == instances
         },
     )
@@ -202,7 +204,9 @@ pub fn mk_diag_summary_for_unfolded_reducible(
     mk_diag_summary(m, C_REDUCTION.get(), c, vec![env.into_obj()], |caps, n| {
         let env = Environment::cast_ref(&caps[0]);
         // `ReducibilityStatus.reducible` is 0.
-        lc::reducibility_attrs::get_reducibility_status_core(env.clone(), n.clone()) == 0
+        (slean_env::reducibility_attrs::get_reducibility_status_core_ex(env.clone(), n.clone())
+            as u8)
+            == 0
     })
 }
 

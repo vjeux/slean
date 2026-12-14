@@ -98,7 +98,7 @@ pub fn get_computed_field_value(
         .async_mode()
         .clone();
     let wf = slean_core::ext_calls::find_q(
-        lean_calls::lean::elab::pre_definition::wf::eqns::INST_INHABITED_EQN_INFO
+        slean_sym::lean_globals::lean::elab::pre_definition::wf::eqns::INST_INHABITED_EQN_INFO
             .get()
             .clone(),
         ext,

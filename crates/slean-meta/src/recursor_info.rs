@@ -185,7 +185,9 @@ fn get_params_pos(
             Some(j) => out.push(Some(j)),
             None => {
                 let decl = m.get_fvar_local_decl(x)?;
-                if lc::local_context::binder_info(&decl) == BinderInfo::InstImplicit as u8 {
+                if (slean_data::vocab::local_context::binder_info(&decl) as u8)
+                    == BinderInfo::InstImplicit as u8
+                {
                     out.push(None);
                 } else {
                     return throw(

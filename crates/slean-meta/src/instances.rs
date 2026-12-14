@@ -302,7 +302,7 @@ pub fn check_impossible_instance(
         for arg in args {
             let ExprView::Fvar { fvar_id } = arg.view() else { continue };
             let decl = m.get_fvar_local_decl(arg)?;
-            if lc::local_context::binder_info(&decl) == BinderInfo::InstImplicit as u8 {
+            if (slean_data::vocab::local_context::binder_info(&decl) as u8) == BinderInfo::InstImplicit as u8 {
                 s = slean_data::util::collect_fvars::state_add(s, fvar_id.clone());
             }
         }

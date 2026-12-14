@@ -222,7 +222,7 @@ pub(crate) fn check_coverage(
                     processed.insert(fid);
                     modified = true;
                 } else {
-                    let inst_implicit = if lean_calls::lean::local_context::binder_info(&decl) == BinderInfo::InstImplicit as u8 {
+                    let inst_implicit = if (slean_data::vocab::local_context::binder_info(&decl) as u8) == BinderInfo::InstImplicit as u8 {
                         true
                     } else {
                         slean_meta::basic_misc::exports::is_class_q(m, x_type.clone())?.get().is_some()

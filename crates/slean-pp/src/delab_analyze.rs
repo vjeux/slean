@@ -898,7 +898,7 @@ fn maybe_add_block_implicit(m: &mut MetaM<'_>, cx: &ACtx, st: &mut AState) -> R<
     if !cx.parent_is_app {
         let ty = m.infer_type(cx.expr.clone())?;
         if matches!(ty.view(), ExprView::ForallE { .. })
-            && lean_calls::lean::expr::binding_info_bang(&ty) == BI_IMPLICIT
+            && (slean_data::vocab::expr::binding_info_bang(&ty) as u8) == BI_IMPLICIT
         {
             annotate_bool(m, cx, st, &["pp", "analysis", "blockImplicit"])?;
         }

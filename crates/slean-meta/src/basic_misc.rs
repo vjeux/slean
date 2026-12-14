@@ -237,7 +237,8 @@ pub fn get_def_info_temp(m: &MetaM<'_>, info: &ConstantInfo) -> Option<ConstantI
         T::All | T::Default => Some(info.clone()),
         _ => {
             let name = slean_data::vocab::declaration::ci_name(info);
-            (lean_calls::lean::reducibility_attrs::get_reducibility_status_core(m.env(), name) == 0)
+            ((slean_env::reducibility_attrs::get_reducibility_status_core_ex(m.env(), name) as u8)
+                == 0)
                 .then(|| info.clone())
         }
     }

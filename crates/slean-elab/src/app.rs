@@ -1943,7 +1943,7 @@ fn elab_as_elim_q(
                 let user_name = slean_data::vocab::local_context::user_name(&decl);
                 if find_named_arg_q(&named, &user_name).get().is_some() {
                     named = erase_named_arg(named, &user_name);
-                } else if lean_calls::lean::local_context::binder_info(&decl)
+                } else if (slean_data::vocab::local_context::binder_info(&decl) as u8)
                     == BinderInfo::Default as u8
                 {
                     // `args.tailD []`
@@ -1964,8 +1964,8 @@ fn elab_as_elim_q(
             if find_named_arg_q(&named, &user_name).get().is_some() {
                 return none();
             }
-            let explicit_motive =
-                lean_calls::lean::local_context::binder_info(&decl) == BinderInfo::Default as u8;
+            let explicit_motive = (slean_data::vocab::local_context::binder_info(&decl) as u8)
+                == BinderInfo::Default as u8;
             args.drain(..args_off);
             if explicit_motive {
                 if let Some(first) = args.first() {
@@ -4021,7 +4021,7 @@ pub fn elab_app_args_elab_as_elim_q(
                 {
                     named =
                         erase_named_arg(named, &slean_data::vocab::local_context::user_name(&decl));
-                } else if lean_calls::lean::local_context::binder_info(&decl) == 0 {
+                } else if (slean_data::vocab::local_context::binder_info(&decl) as u8) == 0 {
                     args_from = (args_from + 1).min(args.len());
                 }
             }
@@ -4038,7 +4038,7 @@ pub fn elab_app_args_elab_as_elim_q(
             }
             use lean_types::lean::elab::arg::ArgView;
             match (
-                lean_calls::lean::local_context::binder_info(&decl) == 0,
+                (slean_data::vocab::local_context::binder_info(&decl) as u8) == 0,
                 rest.first().map(|a| a.view()),
             ) {
                 (true, Some(ArgView::Expr { .. })) => Ok(LOption::none()),

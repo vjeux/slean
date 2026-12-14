@@ -2480,7 +2480,7 @@ fn unfold_def_eq(
 }
 
 fn is_reducible(m: &MetaM<'_>, n: &Name) -> bool {
-    lc::reducibility_attrs::get_reducibility_status_core(m.env(), n.clone()) == 0
+    (slean_env::reducibility_attrs::get_reducibility_status_core_ex(m.env(), n.clone()) as u8) == 0
 }
 
 /// `unfoldReducibleDefEq tInfo sInfo t s`.

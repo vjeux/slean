@@ -7,7 +7,6 @@
 
 use crate::basic::{MetaM, MetaOps};
 use crate::imports::MetaResult;
-use lean_calls::lean as lc;
 use lean_containers::TreeSetExt as _;
 use lean_containers::name::quick_cmp;
 use lean_obj::LArray;
@@ -140,7 +139,8 @@ pub fn get_fvar_set_to_generalize(
             continue;
         }
         if slean_data::vocab::local_context::is_aux_decl(&decl)
-            || lc::local_context::binder_info(&decl) == BinderInfo::InstImplicit as u8
+            || (slean_data::vocab::local_context::binder_info(&decl) as u8)
+                == BinderInfo::InstImplicit as u8
             || (ignore_let_decls && slean_data::vocab::local_context::is_let(&decl, false))
         {
             continue;

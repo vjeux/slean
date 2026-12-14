@@ -514,7 +514,9 @@ fn check_template_visibility_go(
         } else {
             // `withExporting <| recordExtraModUseFromDecl (isMeta := getIRPhases env ref == .comptime) ref`
             let is_meta =
-                lean_calls::lean::compiler::meta_attr::get_ir_phases(env.clone(), r.clone()) == 1;
+                (slean_compiler_ir::compiler::meta_attr::get_ir_phases(env.clone(), r.clone())
+                    as u8)
+                    == 1;
             with_exporting_core(m.inner_mut(), true, |core| {
                 slean_env::extra_mod_uses::record_extra_mod_use_from_decl(core, &r, is_meta)
             })?;

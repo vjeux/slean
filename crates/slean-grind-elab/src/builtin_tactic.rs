@@ -1600,10 +1600,10 @@ pub fn eval_instantiate_elab_e_match_theorem(
         },
         ConstantKind::Defn => {
             let env = crate::runtime::core(t).env();
-            if lean_calls::lean::reducibility_attrs::get_reducibility_status_core(
+            if (slean_env::reducibility_attrs::get_reducibility_status_core_ex(
                 env,
                 decl_name.clone(),
-            ) == 0
+            ) as u8) == 0
             {
                 return throw_error(
                     t,

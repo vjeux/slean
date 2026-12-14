@@ -150,10 +150,10 @@ pub fn mk_norm_sym_theorems(
     }
     for decl_name in to_unfold {
         let env = slean_core::rt::core_m::CoreOps::env(m.inner_mut()).clone();
-        if lean_calls::lean::reducibility_attrs::get_reducibility_status_core(
+        if (slean_env::reducibility_attrs::get_reducibility_status_core_ex(
             env,
             decl_name.clone(),
-        ) == 0
+        ) as u8) == 0
         {
             continue;
         }

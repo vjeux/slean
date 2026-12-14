@@ -1654,7 +1654,7 @@ pub fn zeta_delta_impl_details_in_props(
         let decl = m.get_fvar_local_decl(&f)?;
         // `LocalDeclKind.implDetail`.
         if slean_data::vocab::local_context::is_let(&decl, false)
-            && lean_calls::lean::local_context::kind(&decl) == 1
+            && (slean_data::vocab::local_context::kind(&decl) as u8) == 1
         {
             let v = m.instantiate_mvars(slean_data::vocab::local_context::value(&decl, false));
             let args = slean_data::vocab::expr::get_app_args(e.clone());

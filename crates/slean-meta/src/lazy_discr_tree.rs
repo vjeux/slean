@@ -108,7 +108,10 @@ pub fn get_key_args(m: &mut MetaM<'_>, e: Expr, is_match: bool, root: bool) -> R
         ExprView::Const { decl_name: c, .. } => {
             if m.config().is_def_eq_stuck_ex() && e.has_expr_mvar() {
                 let env = m.env();
-                if lc::reducibility_attrs::get_reducibility_status_core(env.clone(), c.clone())
+                if (slean_env::reducibility_attrs::get_reducibility_status_core_ex(
+                    env.clone(),
+                    c.clone(),
+                ) as u8)
                     == REDUCIBILITY_REDUCIBLE
                 {
                     crate::basic_misc::exports::throw_is_def_eq_stuck_obj(m)?;
