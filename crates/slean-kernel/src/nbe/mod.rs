@@ -83,6 +83,10 @@ pub(crate) use dbg_scope;
 /// Room kept free below the recursion limit.
 const STACK_MARGIN: usize = 32 << 20;
 
+/// Universe levels the overlay keeps from session to session before it is cleared whole
+/// ([`Vk::reset_session`]).
+const LEVEL_KEEP: usize = 1 << 20;
+
 /// Counted steps between polls of a check's step budget and cancel callback ([`Vk::poll`]).
 const POLL_EVERY: u32 = 4096;
 
@@ -536,6 +540,8 @@ pub(crate) struct Vk<'a, const OVERLAY: bool = false> {
     /// A poll declined (out of steps or cancelled): that decline is not a recursion limit for
     /// the reference port to take over ([`Worker::check`]).
     pub(crate) limit_hit: bool,
+    /// The session about to start keeps the overlay's universe levels and their caches.
+    keep_levels: bool,
 }
 
 /// Values the checker refers to.
@@ -770,6 +776,7 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
             step_budget: u64::MAX,
             cancel: None,
             limit_hit: false,
+            keep_levels: false,
         };
         vk.start_session();
         vk.set_stack_room(4 << 20);
@@ -779,12 +786,20 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
     /// Drops every value and memo.
     pub fn reset_session(&mut self) {
         stat!(self.sessions);
-        self.st.clear();
+        // A session's terms go; its universe levels (and their substitution caches) are mostly
+        // the next session's, and stay until the overlay holds `LEVEL_KEEP` of them.
+        if self.st.num_local_levels() < LEVEL_KEEP {
+            self.st.clear_terms();
+            self.keep_levels = true;
+        } else {
+            self.st.clear();
+        }
         self.names = Names::new(&mut self.st);
         self.start_session();
     }
 
     fn start_session(&mut self) {
+        let keep_levels = std::mem::take(&mut self.keep_levels);
         self.vals.clear();
         self.memo.clear();
         self.spine.clear();
@@ -794,9 +809,11 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
         self.envs.clear();
         self.frame_vals.clear();
         self.collapsed.clear();
-        self.sub_index.clear();
-        self.sub_args.clear();
-        self.lparams.clear();
+        if !keep_levels {
+            self.sub_index.clear();
+            self.sub_args.clear();
+            self.lparams.clear();
+        }
         self.lctx.clear();
         self.in_scope.clear();
         self.scope.clear();
@@ -834,9 +851,11 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
         self.delta.clear();
         self.rules.clear();
         self.derived.clear();
-        self.sub_level.clear();
-        self.sub_levels.clear();
-        self.level_eq.clear();
+        if !keep_levels {
+            self.sub_level.clear();
+            self.sub_levels.clear();
+            self.level_eq.clear();
+        }
         self.envs.push(EnvNode {
             head: V::NONE,
             tail: EnvId::EMPTY,
@@ -846,7 +865,9 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
             open: false,
             frame: false,
         });
-        self.sub_args.push((SmallVec::new(), SmallVec::new()));
+        if !keep_levels {
+            self.sub_args.push((SmallVec::new(), SmallVec::new()));
+        }
         let n = self.names.clone();
         self.w.nat = self.mk_const(n.nat, LevelsId::EMPTY);
         self.w.nat_zero = self.mk_const(n.nat_zero, LevelsId::EMPTY);

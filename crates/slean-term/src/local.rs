@@ -96,9 +96,28 @@ impl<'a> Local<'a> {
             + self.names.capacity() * std::mem::size_of::<NameNode>()
     }
 
+    /// Clears the overlay's terms (expressions, big numbers, metadata, syntax) and keeps its
+    /// names, strings, levels and level lists, whose ids stay valid.
+    pub fn clear_terms(&mut self) {
+        self.free_heap(false);
+        self.exprs.clear();
+        self.expr_idx.clear();
+        self.nats.clear();
+        self.nat_idx.clear();
+        self.mdatas.clear();
+        self.mdata_idx.clear();
+        self.syntaxes.clear();
+        self.syntax_idx.clear();
+    }
+
+    /// The number of levels added locally.
+    pub fn num_local_levels(&self) -> usize {
+        self.levels.len()
+    }
+
     /// Drops every local object. Every local id handed out before becomes invalid.
     pub fn clear(&mut self) {
-        self.free_heap();
+        self.free_heap(true);
         self.names.clear();
         self.name_idx.clear();
         self.strs.clear();
@@ -117,13 +136,20 @@ impl<'a> Local<'a> {
         self.syntax_idx.clear();
     }
 
-    fn free_heap(&mut self) {
+    /// Frees the heap objects of the entries about to be cleared: big numbers, metadata and
+    /// syntax, and with `all` strings and level lists.
+    fn free_heap(&mut self, all: bool) {
+        let (strs, lists): (&[StrEntry], &[ListEntry]) = if all {
+            (&self.strs, &self.lists)
+        } else {
+            (&[], &[])
+        };
         // SAFETY: the overlay owns these entries; the vectors are cleared right after.
         unsafe {
-            for e in &self.strs {
+            for e in strs {
                 e.free();
             }
-            for e in &self.lists {
+            for e in lists {
                 e.free();
             }
             for e in &self.nats {
@@ -148,7 +174,7 @@ impl<'a> Local<'a> {
 
 impl Drop for Local<'_> {
     fn drop(&mut self) {
-        self.free_heap();
+        self.free_heap(true);
     }
 }
 
@@ -443,5 +469,38 @@ impl TermsMut for Local<'_> {
         self.syntax_idx
             .insert_unique(hash, id, |&id| ss[local_index(id)].hash);
         SyntaxId(id)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::*;
+
+    /// spec 014 FR1: clearing an overlay's terms keeps its names, levels and level lists (their
+    /// ids stay valid and are found again) and drops its expressions; clearing it whole drops
+    /// everything.
+    #[test]
+    fn clearing_the_terms_keeps_the_levels() {
+        let base = Store::new().freeze();
+        let mut l = base.local();
+        let u = l.mk_name_from_dotted("u");
+        let p = l.mk_param(u);
+        let s = l.mk_succ(p);
+        let ls = l.intern_levels(&[s, p]);
+        let e = l.mk_sort(s);
+        assert!(e.0 & LOCAL_BIT != 0);
+        l.clear_terms();
+        assert_eq!(l.num_local_exprs(), 0);
+        assert_eq!(l.mk_name_from_dotted("u"), u);
+        assert_eq!(l.mk_param(u), p);
+        assert_eq!(l.mk_succ(p), s);
+        assert_eq!(l.intern_levels(&[s, p]), ls);
+        assert_eq!(l.levels(ls), &[s, p]);
+        let e2 = l.mk_sort(s);
+        assert_eq!(l.expr_view(e2), ExprView::Sort(s));
+        assert_eq!(l.num_local_exprs(), 1);
+        l.clear();
+        assert_eq!(l.num_local_levels(), 0);
+        assert_eq!(l.num_local_exprs(), 0);
     }
 }
