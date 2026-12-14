@@ -678,10 +678,6 @@ fn build_with(dir: &Path, base: Option<&Archive>) -> Result<BuildStats, String> 
     result
 }
 
-/// When [`refresh`] may write an archive.
-/// The archive of the directory `dir` ([`Archive::open`]), opened once per process and shared by
-/// its readers (slean-olean-abi's region reader and spec 038's region cache, which asks it which
-/// parts a cache entry holds): `None`, remembered too, when the directory has none.
 /// [`shared`], remembering only an archive that opens: `None` (the directory holds none yet, as a
 /// region cache entry before it is written) is asked again next time.
 pub fn shared_existing(dir: &[u8]) -> Option<std::sync::Arc<Archive>> {
@@ -717,6 +713,9 @@ fn shared_memo() -> &'static std::sync::Mutex<SharedMemo> {
     BY_DIR.get_or_init(Default::default)
 }
 
+/// The archive of the directory `dir` ([`Archive::open`]), opened once per process and shared by
+/// its readers (slean-olean-abi's region reader and spec 038's region cache, which asks it which
+/// parts a cache entry holds): `None`, remembered too, when the directory has none.
 pub fn shared(dir: &[u8]) -> Option<std::sync::Arc<Archive>> {
     use std::sync::Arc;
     let memo = shared_memo();
@@ -800,6 +799,7 @@ pub fn read_content_addressed(path: &Path) -> Option<Vec<u8>> {
     a.read_at(&e, 0, e.size as usize)
 }
 
+/// When [`refresh`] may write an archive.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Policy {
     /// Only when it is cheap: the filesystem shares blocks between files (a `FICLONE` probe in
