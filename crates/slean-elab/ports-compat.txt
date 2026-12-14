@@ -34,8 +34,6 @@
 >=4.37 Lean.Elab.Command.expandInCmd = pending
 >=4.37 Lean.Elab.Command.expandMacroArg = pending
 >=4.37 Lean.Elab.ConfigEval.ConfigItem.addConstInfo = pending
->=4.37 Lean.Elab.ConfigEval.EvalTerm.withSimpleEvalStx = pending
->=4.37 Lean.Elab.ConfigEval.defEvalConfigItem = pending
 >=4.37 Lean.Elab.ConfigEval.withClassInstDeps = pending
 >=4.37 Lean.Elab.Eqns.tryURefl = pending
 >=4.37 Lean.Elab.Mutual.addPreDefsFromUnary = pending
@@ -97,3 +95,6 @@
 >=4.37 Lean.Elab.Command.mkInstanceName = decl_name_gen::mk_instance_name
 >=4.37 Lean.Elab.expandMacroImpl? = util::expand_macro_impl_q
 >=4.37 _private.Lean.Elab.Match.0.Lean.Elab.Term.withToClear = match_elab::with_to_clear
+# withSimpleEvalStx reports deprecated constructors (`checkDeprecatedInNamespace`, through its compiled original) in its Rust resolvers; defEvalConfigItem elaborates the generated command `withoutCheckDeprecated`.
+>=4.37 Lean.Elab.ConfigEval.EvalTerm.withSimpleEvalStx = config_eval::derive_eval_term::entries::with_simple_eval_stx
+>=4.37 Lean.Elab.ConfigEval.defEvalConfigItem = config_eval::derive_eval_config_item::def_eval_config_item
