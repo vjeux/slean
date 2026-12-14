@@ -169,14 +169,21 @@ fn get_reducibility_status_core_uncached(env: &LeanEnvironment, n: &Name) -> Red
         }
         None => {
             let cmode = core.to_env_extension().async_mode().clone();
-            let s = crate::environment::persistent_state_ref(
-                || CORE_DEFAULT.get().clone(),
-                core,
-                env,
-                &cmode,
-                n,
-                false,
-            );
+            // spec 030 FR18: a read of the key `n` only (the local state is a map by name).
+            if slean_record::active() {
+                let name = lean_types::compat::env_ext_name(core.to_env_extension());
+                slean_record::keyed::read(slean_record::keyed::ext_fp(&name), n);
+            }
+            let s = slean_record::unrecorded(|| {
+                crate::environment::persistent_state_ref(
+                    || CORE_DEFAULT.get().clone(),
+                    core,
+                    env,
+                    &cmode,
+                    n,
+                    false,
+                )
+            });
             TreeMap::<Name, Obj>::cast_ref(&s)
                 .get(quick_cmp, n)
                 .map(status_of)

@@ -211,9 +211,17 @@ pub fn get_value(
             );
             bin_search(&es, decl, prod_fst).map(|o| Prod::<Name, Obj>::cast_ref(o).snd().clone())
         }
-        None => TreeMap::<Name, Obj>::cast_ref(&local_state(state_inst(), ext, env, decl))
-            .get(quick_cmp, decl)
-            .cloned(),
+        None => {
+            // spec 030 FR18: a read of the key `decl` only, as `TagAttribute.hasTag` records it.
+            if slean_record::active() {
+                let name = lean_types::compat::env_ext_name(ext.to_env_extension());
+                slean_record::keyed::read(slean_record::keyed::ext_fp(&name), decl);
+            }
+            let s = slean_record::unrecorded(|| local_state(state_inst(), ext, env, decl));
+            TreeMap::<Name, Obj>::cast_ref(&s)
+                .get(quick_cmp, decl)
+                .cloned()
+        }
     })
 }
 
@@ -612,10 +620,19 @@ pub fn enum_set_value(
         Some(format!(
             "Declaration is not from this async context `{pfx}`"
         ))
-    } else if TreeMap::<Name, Obj>::cast_ref(&local_state(state_inst(), &ext, &env, &decl))
-        .get(quick_cmp, &decl)
-        .is_some()
-    {
+    } else if {
+        // spec 030 FR18: a read of the key `decl` only (whether it has a value already).
+        if slean_record::active() {
+            slean_record::keyed::read(
+                slean_record::keyed::ext_fp(&lean_types::compat::env_ext_name(&ee)),
+                &decl,
+            );
+        }
+        let s = slean_record::unrecorded(|| local_state(state_inst(), &ext, &env, &decl));
+        TreeMap::<Name, Obj>::cast_ref(&s)
+            .get(quick_cmp, &decl)
+            .is_some()
+    } {
         Some("Attribute has already been set".to_string())
     } else {
         None

@@ -215,6 +215,21 @@ pub fn simple_get_state(
 ) -> Obj {
     simple_state_ref(inst, ext, &environment, mode, &decl)
 }
+/// spec 030 FR18: `SimplePersistentEnvExtension.getState` for a caller that reads the state at the
+/// declaration `decl` only (a map keyed by declaration names, as `Match.Extension.getMatcherInfo?`
+/// reads it): recorded as a read of that key, not of the whole state.
+pub fn simple_get_state_keyed(
+    inst: Inhabited<Obj>,
+    ext: &Obj,
+    environment: LeanEnvironment,
+    mode: &AsyncMode,
+    decl: Name,
+) -> Obj {
+    let pext =
+        lean_types::lean::environment::PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext);
+    read_key(pext, &decl);
+    slean_record::unrecorded(|| simple_state_ref(inst, ext, &environment, mode, &decl))
+}
 /// `SimplePersistentEnvExtension.getState` on a borrowed environment (see
 /// `environment::persistent_state_ref`).
 pub(crate) fn simple_state_ref(

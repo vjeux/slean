@@ -452,10 +452,11 @@ pub struct Effects {
 /// Whether a change to the extension `name` cannot change how a message prints: messages are
 /// formatted when they are printed, after their command's recording, so a change to an extension
 /// the pretty printer reads (an unexpander, a delaborator, `@[coe]`, `@[pp_nodot]`) would print a
-/// later command's reused messages differently. Simp sets, instances, docstrings and the
-/// definitional-equation tags (`@[defeq]`, `backward.defeq`: which theorems `dsimp` may use), which
-/// the pretty printer does not read, and the bookkeeping of declaration ranges and private
-/// constants are such extensions.
+/// later command's reused messages differently. Simp sets, instances, docstrings, the
+/// definitional-equation tags (`@[defeq]`, `backward.defeq`: which theorems `dsimp` may use),
+/// reducibility and the compiler's inlining attributes, which the pretty printer does not read
+/// (its delaborators read matchers' infos, not these), and the bookkeeping of declaration ranges
+/// and private constants are such extensions.
 pub fn format_neutral(name: &str) -> bool {
     matches!(
         name,
@@ -463,6 +464,8 @@ pub fn format_neutral(name: &str) -> bool {
             | "_private.Lean.OriginalConstKind.0.Lean.privateConstKindsExt"
             | "Lean.defeqAttr"
             | "Lean.backwardDefeqAttr"
+            | "reducibilityCore"
+            | "Lean.Compiler.inlineAttrs"
     ) || [
         "simp",
         "Simp",
@@ -595,6 +598,12 @@ const DECL_KEYED: &[(&str, DeclKeyed)] = &[
     ),
     // A `TagAttribute`'s extension, whose state is its `NameSet`.
     ("Lean.backwardDefeqAttr", DeclKeyed::Map),
+    // Matchers by name (slean-meta-match's `getMatcherInfo?` records the matcher's key), with
+    // the reducibility and inlining a matcher gets (`getReducibilityStatusCore` and
+    // `EnumAttributes.getValue` record their keys).
+    ("Lean.Meta.Match.Extension.extension", DeclKeyed::SimpleSMap),
+    ("reducibilityCore", DeclKeyed::Map),
+    ("Lean.Compiler.inlineAttrs", DeclKeyed::Map),
 ];
 
 /// The state of a [`DECL_KEYED`] extension.
@@ -606,6 +615,10 @@ enum DeclKeyed {
     /// A `MapDeclarationExtension` (or a `TagAttribute`'s extension): its
     /// `PersistentEnvExtensionState.state` is a `NameMap` (a `NameSet`).
     Map,
+    /// A `SimplePersistentEnvExtension` whose state is an `SMap` keyed by names (its wrapper
+    /// structure erased): `(entries, map)`, this module's entries in the `SMap`'s
+    /// `PersistentHashMap` and the imported ones, the same in both runs, in its `HashMap`.
+    SimpleSMap,
 }
 
 /// The keys whose values differ between two states of a [`DECL_KEYED`] extension, from their
@@ -642,7 +655,7 @@ fn decl_keyed_diff(
             return None;
         };
         let set = match kind {
-            DeclKeyed::Tags => {
+            DeclKeyed::Tags | DeclKeyed::SimpleSMap => {
                 let p = state.ctor()?;
                 let [list, set] = p.fields() else {
                     return None;
@@ -659,7 +672,31 @@ fn decl_keyed_diff(
             }
             DeclKeyed::Map => state,
         };
-        tree(set, &mut out)?;
+        if let DeclKeyed::SimpleSMap = kind {
+            // `SMap`: `map₁` (a `HashMap`, the imported entries) and `map₂` (a `PersistentHashMap`,
+            // this module's), `stage₁` a scalar.
+            let m = set.ctor()?;
+            let [imported, local] = m.fields() else {
+                return None;
+            };
+            let imported_fp = fingerprint(imported)?;
+            let mut ok = true;
+            PersistentHashMap::<Name, Obj>::cast_ref(local).foldl(
+                (),
+                |(), k, v| match fingerprint(v) {
+                    Some(f) => {
+                        out.insert(keyed::name_fp(k), f);
+                    }
+                    None => ok = false,
+                },
+            );
+            if !ok {
+                return None;
+            }
+            list_fps.push(imported_fp);
+        } else {
+            tree(set, &mut out)?;
+        }
         Some((out, list_fps))
     };
     let ((a, al), (b, bl)) = match (a, b) {
