@@ -84,14 +84,37 @@ pub fn mk_aux_lemma(
     defeq: bool,
 ) -> Res<Name> {
     let env = m.inner().env();
-    let s = state(&env);
     let key = AuxLemmaKey::mk(ty.clone(), !env.is_exporting(), defeq);
     if cache {
+        // spec 030 FR18: reads of the keys looked up only (the state is a map by key), when they
+        // can be fingerprinted; else of the whole state.
+        let public = key.clone().with_is_private(false);
+        let looked_up: Vec<&AuxLemmaKey> = if key.is_private() {
+            vec![&key, &public]
+        } else {
+            vec![&key]
+        };
+        let ext_fp = slean_record::keyed::ext_fp(&lean_types::compat::env_ext_name(
+            &lean_types::lean::environment::EnvExtension::<Obj>::from_obj(
+                crate::lean_globals::lean::meta::tactic::aux_lemma::AUX_LEMMAS_EXT
+                    .get()
+                    .clone()
+                    .into_obj(),
+            ),
+        ));
+        let keyed = looked_up
+            .iter()
+            .all(|k| slean_record::keyed::read_obj(ext_fp, k.as_obj()));
+        let s = if keyed {
+            slean_record::unrecorded(|| state(&env))
+        } else {
+            state(&env)
+        };
         if let Some(name) = cached(&s, &key, &level_params) {
             return Ok(name);
         }
         if key.is_private() {
-            if let Some(name) = cached(&s, &key.clone().with_is_private(false), &level_params) {
+            if let Some(name) = cached(&s, &public, &level_params) {
                 return Ok(name);
             }
         }

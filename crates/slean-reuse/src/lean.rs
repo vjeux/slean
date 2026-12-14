@@ -604,6 +604,8 @@ const DECL_KEYED: &[(&str, DeclKeyed)] = &[
     ("Lean.Meta.Match.Extension.extension", DeclKeyed::SimpleSMap),
     ("reducibilityCore", DeclKeyed::Map),
     ("Lean.Compiler.inlineAttrs", DeclKeyed::Map),
+    // Auxiliary lemmas by type (slean-tactic-meta's `mkAuxLemma` records the keys it looks up).
+    ("Lean.Meta.auxLemmasExt", DeclKeyed::ObjMap),
 ];
 
 /// The state of a [`DECL_KEYED`] extension.
@@ -619,6 +621,9 @@ enum DeclKeyed {
     /// structure erased): `(entries, map)`, this module's entries in the `SMap`'s
     /// `PersistentHashMap` and the imported ones, the same in both runs, in its `HashMap`.
     SimpleSMap,
+    /// `auxLemmasExt`, a plain `EnvExtension` whose state is a `PersistentHashMap` keyed by
+    /// `AuxLemmaKey`s (its wrapper structure erased), by slean-record's `keyed::obj_key_fp`.
+    ObjMap,
 }
 
 /// The keys whose values differ between two states of a [`DECL_KEYED`] extension, from their
@@ -650,11 +655,25 @@ fn decl_keyed_diff(
     let entries = |s: &Obj| -> Option<(HashMap<Fp, u128>, Vec<u128>)> {
         let mut out = HashMap::new();
         let mut list_fps = Vec::new();
+        if let DeclKeyed::ObjMap = kind {
+            let mut ok = true;
+            use lean_types::lean::meta::tactic::aux_lemma::AuxLemmaKey;
+            PersistentHashMap::<AuxLemmaKey, Obj>::cast_ref(s).foldl((), |(), k, v| {
+                match (slean_record::keyed::obj_key_fp(k.as_obj()), fingerprint(v)) {
+                    (Some(k), Some(f)) => {
+                        out.insert(k, f);
+                    }
+                    _ => ok = false,
+                }
+            });
+            return ok.then_some((out, list_fps));
+        }
         let st = s.ctor()?;
         let [_, state] = st.fields() else {
             return None;
         };
         let set = match kind {
+            DeclKeyed::ObjMap => return None,
             DeclKeyed::Tags | DeclKeyed::SimpleSMap => {
                 let p = state.ctor()?;
                 let [list, set] = p.fields() else {

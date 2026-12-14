@@ -2076,6 +2076,7 @@ dependencies = [
  "slean-meta-match",
  "slean-parser",
  "slean-pp",
+ "slean-record",
  "slean-rt",
  "slean-simp",
  "slean-sym",

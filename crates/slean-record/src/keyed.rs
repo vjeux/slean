@@ -127,6 +127,32 @@ const ENTRY_BUDGET: usize = 50_000;
 /// The node budget of a state diff, [`crate::diff_fp`]'s.
 const STATE_BUDGET: usize = 100_000;
 
+/// spec 030 FR18: the key of an extension keyed by objects other than declaration names
+/// (`auxLemmasExt`'s `AuxLemmaKey`): its structural fingerprint (an entry's, [`write_entry`]),
+/// `None` when it is too large to fingerprint.
+pub fn obj_key_fp(key: &lean_obj::Obj) -> Option<Fp> {
+    lean_obj::graph::Walk::new(ENTRY_BUDGET)
+        .in_memory()
+        .closures()
+        .force_thunks()
+        .fingerprint(key)
+}
+
+/// A read of extension `ext` at the object key `key` only ([`obj_key_fp`]): `false`, with nothing
+/// recorded, when the key is too large to fingerprint, for the caller to read the whole state.
+pub fn read_obj(ext: Fp, key: &lean_obj::Obj) -> bool {
+    if !crate::active() {
+        return true;
+    }
+    match obj_key_fp(key) {
+        Some(k) => {
+            crate::record_ext_key(ext, k);
+            true
+        }
+        None => false,
+    }
+}
+
 /// An entry added to persistent extension `ext` (the safe API's [`crate::write_ext_entry`]): the
 /// extension's version moves by the entry's structural fingerprint; an entry too large to
 /// fingerprint writes the whole extension.
