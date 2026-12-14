@@ -33,11 +33,14 @@ pub fn report(
     let kbefore = slean_env::environment::to_kernel_env(before.clone());
     let kafter = slean_env::environment::to_kernel_env(after.clone());
     // The constants `after` holds beyond the imports that `before` does not.
-    let mut added: Vec<(Name, ConstantInfo)> =
-        lean_containers::phash_map::raw::foldl(kafter.constants().map2(), vec![], |mut v, n, c| {
+    let mut added: Vec<(Name, ConstantInfo)> = lean_containers::phash_map::raw::foldl(
+        lean_containers::const_map::ConstMapExt::local(kafter.constants()).as_obj(),
+        vec![],
+        |mut v, n, c| {
             v.push((Name::cast_ref(n).clone(), ConstantInfo::cast_ref(c).clone()));
             v
-        });
+        },
+    );
     added.retain(|(n, _)| !slean_env::environment::contains(before.clone(), n.clone(), true));
     added.sort_by_key(|(n, _)| name_string(n));
     // `pure` for `collectAxioms`' continuation: the axioms themselves.

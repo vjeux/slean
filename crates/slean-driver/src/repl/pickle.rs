@@ -32,25 +32,46 @@ fn name(parts: &[&str]) -> Name {
 /// `{ fileName := "", fileMap := default, snap? := none, cancelTk? := none }`: the context
 /// `runCommand` gives an environment made without one.
 pub fn default_command_context() -> CommandContext {
-    CommandContext::mk(
-        LString::new(""),
-        slean_data::lean_globals::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
-            .get()
-            .clone(),
+    let file_map = slean_data::lean_globals::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
+        .get()
+        .clone();
+    let pos = <lean_types::init::prelude::PosRaw as lean_types::init::prelude::PosRawApi>::mk(
         Nat::small(0),
-        <lean_types::init::prelude::PosRaw as lean_types::init::prelude::PosRawApi>::mk(
+    );
+    let scope = lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+        .get()
+        .clone();
+    // v4.37 adds `checkDeprecated := .all`, the field's default.
+    slean_version::if_else_ge_4_37!({
+        CommandContext::mk(
+            LString::new(""),
+            file_map,
             Nat::small(0),
-        ),
-        lean_types::List::nil(),
-        lean_types::Option::none(),
-        lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
-            .get()
-            .clone(),
-        Syntax::missing(),
-        lean_types::Option::none(),
-        lean_types::Option::none(),
-        false,
-    )
+            pos,
+            lean_types::List::nil(),
+            lean_types::Option::none(),
+            scope,
+            Syntax::missing(),
+            lean_types::Option::none(),
+            lean_types::Option::none(),
+            false,
+            lean_types::lean::core_m::DeprecationCheck::All,
+        )
+    } else {
+        CommandContext::mk(
+            LString::new(""),
+            file_map,
+            Nat::small(0),
+            pos,
+            lean_types::List::nil(),
+            lean_types::Option::none(),
+            scope,
+            Syntax::missing(),
+            lean_types::Option::none(),
+            lean_types::Option::none(),
+            false,
+        )
+    })
 }
 
 /// `env.constants.map₂`: the constants added on top of the imports.
@@ -287,7 +308,7 @@ fn core_state_with(
                 dng,
                 trace,
                 cache,
-                lean_types::lean::core_m::RecordedDeps::mk(
+                lean_types::compat::recorded_deps_mk(
                     LArray::new(),
                     slean_data::lean_globals::lean::data::options::EMPTY.get().clone(),
                     LArray::new(),

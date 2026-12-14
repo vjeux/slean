@@ -582,6 +582,8 @@ lean_obj::global! {
 slean_core::static_name! {
     SUBTYPE_N = "Subtype";
     VOID_NONEMPTY_TYPE_N = "Void.nonemptyType";
+    // v4.37 moved `Void` to `ST.Internal.Void`.
+    VOID_NONEMPTY_TYPE_N_V4_37 = "ST.Internal.Void.nonemptyType";
 }
 
 /// This module's name and `setCtorLayout.fillCache`'s, for its `unreachable!` panics.
@@ -647,7 +649,12 @@ fn is_void_type(t: &Expr) -> bool {
     let ExprView::App { r#fn, .. } = r#struct.view() else {
         return false;
     };
-    matches!(r#fn.view(), ExprView::Const { decl_name, us } if decl_name == VOID_NONEMPTY_TYPE_N.get() && us.is_nil())
+    let void = if slean_version::TARGET.minor() >= 37 {
+        VOID_NONEMPTY_TYPE_N_V4_37.get()
+    } else {
+        VOID_NONEMPTY_TYPE_N.get()
+    };
+    matches!(r#fn.view(), ExprView::Const { decl_name, us } if decl_name == void && us.is_nil())
 }
 
 /// `setHasTrivialImpureStructure? declName`: `Irrelevant.setHasTrivialStructure?` over

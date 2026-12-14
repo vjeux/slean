@@ -449,7 +449,14 @@ impl Box {
             LetValueView::Erased => ty(TAGGED_N.get()),
             LetValueView::Lit { value: l } => match l.view() {
                 LitValueView::Nat { val } => {
-                    if val <= slean_core::lean_globals::lean::runtime::MAX_SMALL_NAT.get() {
+                    // v4.37: `if Nat.isPossibleRef n then currentType else tagged` (a literal
+                    // past `2^31 - 1` may be allocated); before, `n ≤ maxSmallNat`.
+                    let tagged = if slean_version::TARGET.minor() >= 37 {
+                        *val <= Nat::from_u64((1 << 31) - 1)
+                    } else {
+                        val <= slean_core::lean_globals::lean::runtime::MAX_SMALL_NAT.get()
+                    };
+                    if tagged {
                         ty(TAGGED_N.get())
                     } else {
                         current.clone()

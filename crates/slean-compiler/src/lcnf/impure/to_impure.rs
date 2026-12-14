@@ -283,7 +283,14 @@ fn lower_proj(
 pub fn lit_value_impure_type(v: &LitValue) -> Expr {
     match v.view() {
         LitValueView::Nat { val } => {
-            if *val < Nat::from_u64(1 << 32) {
+            // v4.37: `if Nat.isPossibleRef n then tobject else tagged` (a literal past `2^31 - 1`
+            // may be allocated); before, `n < UInt32.size`.
+            let bound = if slean_version::TARGET.minor() >= 37 {
+                1 << 31
+            } else {
+                1 << 32
+            };
+            if *val < Nat::from_u64(bound) {
                 ty(TAGGED_N.get())
             } else {
                 ty(TOBJ_N.get())
