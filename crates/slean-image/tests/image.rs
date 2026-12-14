@@ -446,7 +446,7 @@ fn import_cache_hits_only_identical_keys() {
             "a hard link moves the change time"
         );
         let read_again = || {
-            let pair = io_value(lean_compacted_region_read(cname, cdeps, lean_box(0)));
+            let pair = io_value(lean_compacted_region_read(cname, cdeps));
             let r = lean_ctor_get(pair, 1);
             lean_inc(r);
             mk_array(vec![r])

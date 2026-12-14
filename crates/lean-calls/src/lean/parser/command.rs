@@ -28,8 +28,6 @@ lean_obj::global! {
     pub static DECL_VAL: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Command_declVal";
     /// `Lean.Parser.Command.requiresClause`
     pub static REQUIRES_CLAUSE: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Command_requiresClause";
-    /// `Lean.Parser.Command.set_option`
-    pub static COMMAND_SET_OPTION: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Command_set__option";
     /// `Lean.Parser.Command.ensuresClause`
     pub static ENSURES_CLAUSE: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Command_ensuresClause";
     /// `Lean.Parser.Command.givenClause`

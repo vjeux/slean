@@ -12,8 +12,6 @@ lean_obj::import! {
     pub fn inst_to_expr_int_mk_nat(n0: lean_obj::Nat) -> lean_types::lean::expr::Expr = "l_Lean_instToExprInt_mkNat";
 }
 lean_obj::global! {
-    /// `Lean.instToExprName`
-    pub static INST_TO_EXPR_NAME: lean_types::lean::to_expr::ToExpr<lean_types::init::prelude::Name> = "l_Lean_instToExprName";
     /// `Lean.instToExprPreresolved`
     pub static INST_TO_EXPR_PRERESOLVED: lean_types::lean::to_expr::ToExpr<lean_types::init::prelude::Preresolved> = "l_Lean_instToExprPreresolved";
 }

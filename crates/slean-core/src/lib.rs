@@ -26,6 +26,7 @@ pub mod derived;
 slean_version::abi_non_default_leaf_mod!(pub mod derived = "derived/slean-core.rs";);
 
 pub mod aux_recursor;
+pub mod ext_calls;
 pub mod head_index;
 pub mod modifiers;
 pub mod original_const_kind;

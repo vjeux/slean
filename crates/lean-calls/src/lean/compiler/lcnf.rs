@@ -4,8 +4,5 @@ pub mod basic;
 pub mod compiler_m;
 pub mod emit_c;
 pub mod l_ctx;
-pub mod pass_manager;
-pub mod to_lcnf;
-pub mod types;
 pub mod util;
 pub mod with_ptr_eq;

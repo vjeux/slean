@@ -203,7 +203,11 @@ fn go(
             class_name.clone(),
             LArray::from_vec(vec![ty.clone()]),
         )?;
-        let insts = slean_meta::synth_instance::exports::get_instances(m.inner_mut(), cls.clone())?;
+        let insts = slean_version::if_else_ge_4_37!({
+            lean_calls::lean::meta::synth_instance::get_instances(m.inner_mut(), cls.clone())? // lean-calls: spec 036 FR4 (v4.37 held)
+        } else {
+            slean_meta::synth_instance::exports::get_instances(m.inner_mut(), cls.clone())?
+        });
         {
             let (c, n) = (cls.clone(), insts.len());
             slean_core::rt::trace::trace(m, &trace_cls(), || m!("num insts for `", c, "`: ", n))?;

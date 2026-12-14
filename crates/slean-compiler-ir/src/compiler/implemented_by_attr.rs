@@ -93,7 +93,8 @@ pub fn init_fn() -> Result<ParametricAttribute<Name>, IoError> {
     } else {
         {
             use lean_types::lean::attributes::{
-                AttributeImplCoreApi as _, ParametricAttributeImplApi as _,
+                AttributeApplicationTime, AttributeImplCore, AttributeImplCoreApi as _,
+                ParametricAttributeImpl, ParametricAttributeImplApi as _,
             };
             let core = AttributeImplCore::mk(
                 LEAN_COMPILER_IMPLEMENTED_BY_ATTR.get().clone(),

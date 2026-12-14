@@ -9,7 +9,6 @@
 use crate::alpha_share_builder::mk_app_n_s;
 use crate::instantiate_s::{beta_rev_s, instantiate_rev_s};
 use crate::sym_m::{share, share_common};
-use lean_calls::lean::meta::whnf::{reduce_proj_q, reduce_rec_matcher_q, unfold_definition_q};
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Value};
 use lean_types::Option as LOption;

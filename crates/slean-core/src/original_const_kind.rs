@@ -17,7 +17,7 @@ pub fn get_original_const_kind_q(
     env: LeanEnvironment,
     decl_name: Name,
 ) -> LOption<Boxed<ConstantKind>> {
-    let found = find_q(
+    let found = crate::ext_calls::find_q(
         Inhabited::mk(Boxed::new(ConstantKind::Defn)),
         crate::lean_globals::lean::original_const_kind::PRIVATE_CONST_KINDS_EXT.get(),
         env.clone(),

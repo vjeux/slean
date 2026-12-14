@@ -6782,6 +6782,19 @@ pub fn local_decl_depends_on(
 /// backwards. Auxiliary declarations of recursive definitions match by their full names first
 /// (`matchAuxRecDecl?`), exactly by user name second; once a prefix resolves to a global
 /// declaration, auxiliary declarations are skipped for longer projection chains.
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `Lean.resolveLocalName` specialized at `TermElabM`: v4.37's compiled original (spec 036 FR4).
+        fn resolve_local_name_v437(
+            m: &mut lean_types::monad::TermM<'_>,
+            n0: Name,
+        ) -> core::result::Result<
+            LOption<lean_types::Prod<Expr, List<LString>>>,
+            lean_types::lean::exception::Exception,
+        > = "l_Lean_resolveLocalName___at___00Lean_Elab_Term_isLocalIdent_x3f_spec__0"(n0, m..6);
+    }
+}
+
 pub fn resolve_local_name(
     m: &mut TermM<'_>,
     n: Name,
@@ -6789,7 +6802,7 @@ pub fn resolve_local_name(
     // v4.37 rewrote `resolveLocalName` (Lean/ResolveName.lean: longest prefix first, the most
     // recent local wins, auxiliary declarations compete with globals): Lean's compiled one there.
     slean_version::if_else_ge_4_37!({
-        crate::term_dicts::resolve_local_name(m, n)
+        resolve_local_name_v437(m, n)
     } else {
         slean_env::resolve_name::direct::resolve_local_name(m, n)
     })

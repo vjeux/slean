@@ -284,7 +284,7 @@ fn write_module_parts(
     fname: FilePath,
     write_ir: bool,
 ) -> Result<Obj, IoError> {
-    if slean_version::TARGET.minor() >= 37 {
+    slean_version::if_ge_4_37! {
         return lean_calls::lean::environment::write_module(env, fname, write_ir); // lean-calls: spec 036 FR4 (v4.37 setupTries)
     }
     let header = crate::environment::header_ref(&env);

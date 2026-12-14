@@ -943,7 +943,12 @@ pub fn simp_arith(m: &mut SimpM<'_>, e: &Expr) -> R<Step> {
         return Ok(step_continue());
     }
     if let Some(alpha) = util::is_linear_term_q(e) {
-        if ar::parent_is_target(m.simp_ctx().parent_q().clone()) {
+        // v4.37's compiled `parentIsTarget` borrows its argument.
+        if slean_version::if_else_ge_4_37!({
+            ar::parent_is_target(m.simp_ctx().parent_q())
+        } else {
+            ar::parent_is_target(m.simp_ctx().parent_q().clone())
+        }) {
             return Ok(Step::r#continue(lean_types::Option::from_option(Some(
                 mk_result(e.clone(), None, false),
             ))));
@@ -1057,6 +1062,11 @@ fn eqn_simp_theorem(m: &mut SimpM<'_>, n: &Name) -> R<SimpTheorem> {
 
 /// `simpMatchCore matcherName e`.
 pub fn simp_match_core(m: &mut SimpM<'_>, matcher_name: &Name, e: &Expr) -> R<Step> {
+    // Held on v4.37 (it skips equations by the discriminants' values there): Rust callers reach the
+    // compiled original.
+    slean_version::if_else_ge_4_37!({
+        lean_calls::lean::meta::tactic::simp::rewrite::simp_match_core(m, matcher_name.clone(), e.clone()) // lean-calls: spec 036 FR4 (v4.37 held)
+    } else {{
     use lean_types::lean::meta::r#match::match_eqs_ext::MatchEqnsApi as _;
     let eqns =
         lc::meta::r#match::match_eqs_ext::get_equations_for(m.meta_m(), matcher_name.clone())?;
@@ -1070,6 +1080,7 @@ pub fn simp_match_core(m: &mut SimpM<'_>, matcher_name: &Name, e: &Expr) -> R<St
         }
     }
     Ok(step_continue())
+    }})
 }
 
 /// `simpMatch e`.
@@ -2039,9 +2050,11 @@ pub mod exports {
             m, &e,
         )?))
     }
-    pub fn discharge_default_q(m: &mut SimpM<'_>, e: Expr) -> Opt {
+    /// `e` is borrowed by v4.37's compiled signature (as in `isEqnThmHypothesis`) and owned before.
+    pub fn discharge_default_q(m: &mut SimpM<'_>, e: impl std::borrow::Borrow<Expr>) -> Opt {
         Ok(lean_types::Option::from_option(super::discharge_default_q(
-            m, &e,
+            m,
+            e.borrow(),
         )?))
     }
     pub fn discharge_rfl(m: &mut SimpM<'_>, e: Expr) -> Opt {
@@ -2049,7 +2062,7 @@ pub mod exports {
             m, &e,
         )?))
     }
-    pub fn is_eqn_thm_hypothesis(e: Expr) -> bool {
-        super::is_eqn_thm_hypothesis(&e)
+    pub fn is_eqn_thm_hypothesis(e: impl std::borrow::Borrow<Expr>) -> bool {
+        super::is_eqn_thm_hypothesis(e.borrow())
     }
 }

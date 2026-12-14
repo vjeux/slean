@@ -135,30 +135,33 @@ fn is_eligible(m: &mut MetaM<'_>, st: &St, decl_name: &Name) -> MetaResult<bool>
 /// `Grind.grindExt.isEMatchTheorem declName`.
 fn is_e_match_theorem(m: &mut MetaM<'_>, decl_name: &Name) -> MetaResult<bool> {
     let ext = slean_grind::lean_globals::lean::meta::tactic::grind::attr::GRIND_EXT.get();
-    // spec 036 FR4: slean-grind's Rust is left out of <= v4.35 builds (held whole there).
-    slean_version::if_else_ge_4_36!({
-        slean_grind::e_match_theorem::extension_is_e_match_theorem(
-            m.inner_mut(),
-            ext,
-            decl_name.clone(),
-        )
-    } else {
+    // spec 036 FR4: slean-grind's Rust is left out of <= v4.35 and >= v4.37 builds (held whole there).
+    slean_version::if_else_ge_4_37!({
         v435::extension_is_e_match_theorem(m.inner_mut(), ext, decl_name.clone())
+    } else {
+        slean_version::if_else_ge_4_36!({
+            slean_grind::e_match_theorem::extension_is_e_match_theorem(
+                m.inner_mut(),
+                ext,
+                decl_name.clone(),
+            )
+        } else {
+            v435::extension_is_e_match_theorem(m.inner_mut(), ext, decl_name.clone())
+        })
     })
 }
 
-slean_version::if_lt_4_36! {
-    /// slean-grind's functions that try? reads: their compiled originals on <= v4.35.
-    mod v435 {
-        use lean_types::init::prelude::Name;
-        use lean_types::lean::exception::Exception;
-        use lean_types::monad::CoreM;
-        lean_obj::import! {
-            /// `Grind.Extension.isEMatchTheorem ext declName`.
-            pub fn extension_is_e_match_theorem(m: &mut CoreM<'_>, ext0: &lean_obj::Obj, n1: Name) -> core::result::Result<bool, Exception> = "l_Lean_Meta_Grind_Extension_isEMatchTheorem"(ext0, n1, m..2);
-            /// `Grind.isGlobalSplit declName`.
-            pub fn is_global_split(m: &mut CoreM<'_>, n0: &Name) -> core::result::Result<bool, Exception> = "l_Lean_Meta_Grind_isGlobalSplit"(n0, m..2);
-        }
+#[allow(dead_code)] // used on <= v4.35 and >= v4.37 where slean-grind is held whole
+/// slean-grind's functions that try? reads: their compiled originals on <= v4.35 and >= v4.37.
+mod v435 {
+    use lean_types::init::prelude::Name;
+    use lean_types::lean::exception::Exception;
+    use lean_types::monad::CoreM;
+    lean_obj::import! {
+        /// `Grind.Extension.isEMatchTheorem ext declName`.
+        pub fn extension_is_e_match_theorem(m: &mut CoreM<'_>, ext0: &lean_obj::Obj, n1: Name) -> core::result::Result<bool, Exception> = "l_Lean_Meta_Grind_Extension_isEMatchTheorem"(ext0, n1, m..2);
+        /// `Grind.isGlobalSplit declName`.
+        pub fn is_global_split(m: &mut CoreM<'_>, n0: &Name) -> core::result::Result<bool, Exception> = "l_Lean_Meta_Grind_isGlobalSplit"(n0, m..2);
     }
 }
 
@@ -305,10 +308,14 @@ fn check_inductive(m: &mut MetaM<'_>, st: &mut St, local_decl: &LocalDecl) -> Me
     };
     let val = val.clone();
     if is_eligible(m, st, &decl_name)? {
-        let global_split = slean_version::if_else_ge_4_36!({
-            slean_grind::attr::is_global_split(m.inner_mut(), &decl_name)?
-        } else {
+        let global_split = slean_version::if_else_ge_4_37!({
             v435::is_global_split(m.inner_mut(), &decl_name)?
+        } else {
+            slean_version::if_else_ge_4_36!({
+                slean_grind::attr::is_global_split(m.inner_mut(), &decl_name)?
+            } else {
+                v435::is_global_split(m.inner_mut(), &decl_name)?
+            })
         });
         if !global_split {
             let c = InductionCandidate::mk(local_decl.fvar_id().clone(), val);

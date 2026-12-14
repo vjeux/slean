@@ -401,8 +401,11 @@ fn loop_body(m: &mut StructInstM<'_>) -> Result<Expr> {
                 ),
                 has_type,
             );
-            return lean_calls::lean::elab::term::term_elab_m::term_throw_error(m.inner_mut(), msg)
-                .map(|_| unreachable!("throwError returns no value"));
+            return crate::term::term_elab_m::throw_error_spec(
+                m.inner_mut(),
+                ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
+            )
+            .map(|_| unreachable!("throwError returns no value"));
         }
         add_struct_field_aux(m, field_name, field_value)?;
         return r#loop(m);

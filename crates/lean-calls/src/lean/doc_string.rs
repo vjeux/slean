@@ -6,7 +6,6 @@ pub mod markdown;
 pub mod parser;
 pub mod syntax;
 pub mod types;
-pub mod view;
 // `Lean.DocString`: 1 imports.
 lean_obj::import! {
     /// `Lean.findDocString?`

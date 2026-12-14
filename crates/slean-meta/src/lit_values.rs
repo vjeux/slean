@@ -6,6 +6,9 @@
 
 use crate::basic::{MetaM, MetaOps};
 use crate::imports::MetaResult;
+slean_version::if_ge_4_37! {
+    use lean_calls::lean as lc;
+}
 use lean_obj::{Int, Nat};
 use lean_types::lean::expr::LiteralView;
 use slean_core::rt::views::*;

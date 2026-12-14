@@ -7,6 +7,9 @@
 
 use crate::basic::MetaM;
 use crate::imports::MetaResult;
+slean_version::if_ge_4_37! {
+    use lean_calls::lean as lc;
+}
 use lean_obj::LString;
 slean_version::if_lt_4_37! {
     // Used up to v4.36 only (the ports below are held on v4.37).

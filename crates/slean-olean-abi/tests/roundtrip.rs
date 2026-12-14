@@ -482,11 +482,10 @@ fn live_externals_compact_as_their_replacement() {
             deps,
             lean_box(0),
             0,
-            lean_box(0),
         ))
         .unwrap();
         lean_dec(handle);
-        let pair = io_value(lean_compacted_region_read(fname, deps, lean_box(0))).unwrap();
+        let pair = io_value(lean_compacted_region_read(fname, deps)).unwrap();
         let back = lean_ctor_get(pair, 0);
         assert_eq!(lean_array_size(back), 2);
         let in_ctor = lean_ctor_get(lean_array_get_core(back, 0), 0);

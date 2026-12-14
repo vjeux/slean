@@ -514,8 +514,9 @@ fn cleanup_annotations_u(e: &Expr) -> Expr {
     cleanup_annotations_ref(e).clone()
 }
 /// `Expr.cleanupAnnotations e`: metadata and type annotations removed at the head.
-pub fn cleanup_annotations(e: Expr) -> Expr {
-    owned_via(e, cleanup_annotations_ref)
+/// Borrowed from v4.37 (`&Expr`), owned up to v4.36 (`Expr`), spec 036 FR4.
+pub fn cleanup_annotations(e: impl std::borrow::Borrow<Expr>) -> Expr {
+    cleanup_annotations_ref(e.borrow()).clone()
 }
 /// `Expr.isFalse e`.
 pub fn is_false(e: impl std::borrow::Borrow<Expr>) -> bool {

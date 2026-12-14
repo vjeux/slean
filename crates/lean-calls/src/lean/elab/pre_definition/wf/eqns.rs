@@ -8,6 +8,4 @@ lean_obj::import! {
 lean_obj::global! {
     /// `Lean.Elab.WF.instInhabitedEqnInfo`
     pub static INST_INHABITED_EQN_INFO: lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::wf::eqns::EqnInfo> = "l_Lean_Elab_WF_instInhabitedEqnInfo";
-    /// `Lean.Elab.WF.eqnInfoExt`
-    pub static EQN_INFO_EXT: lean_types::lean::env_extension::MapDeclarationExtension<lean_types::lean::elab::pre_definition::wf::eqns::EqnInfo> = "l_Lean_Elab_WF_eqnInfoExt";
 }

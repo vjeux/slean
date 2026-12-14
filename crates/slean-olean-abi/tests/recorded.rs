@@ -244,7 +244,7 @@ fn database_records_read_like_files() {
                 assert_eq!(*root as u64, rec.root);
             }
             for (_, region) in first.into_iter().rev() {
-                io_value(lean_compacted_region_free(region, lean_box(0))).unwrap();
+                io_value(lean_compacted_region_free(region)).unwrap();
             }
             // A wrong root (here, one word on) is not taken: the file is read and gives its own.
             let mut wrong = p.clone();
@@ -257,7 +257,7 @@ fn database_records_read_like_files() {
                 "a wrong root"
             );
             assert_eq!(w[0].0 as u64, p[0].1.root);
-            io_value(lean_compacted_region_free(w[0].1, lean_box(0))).unwrap();
+            io_value(lean_compacted_region_free(w[0].1)).unwrap();
             let hits = slean_olean_abi::archive::recorded_hits();
             let chain = read_planned(p);
             assert_eq!(

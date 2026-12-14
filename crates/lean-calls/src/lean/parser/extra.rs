@@ -357,8 +357,6 @@ lean_obj::import! {
     pub fn non_reserved_symbol_formatter(m: &mut lean_types::monad::FormatterM<'_>, _0: lean_obj::LString, _1: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Parser_nonReservedSymbol_formatter"(_0, _1, m..4);
 }
 lean_obj::global! {
-    /// `Lean.Parser.identWithPartialTrailingDot`
-    pub static IDENT_WITH_PARTIAL_TRAILING_DOT: lean_types::lean::parser::types::Parser = "l_Lean_Parser_identWithPartialTrailingDot";
     /// `Lean.Parser.strLit`
     pub static STR_LIT: lean_types::lean::parser::types::Parser = "l_Lean_Parser_strLit";
     /// `Lean.Parser.hygieneInfo`

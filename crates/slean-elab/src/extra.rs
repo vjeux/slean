@@ -357,7 +357,7 @@ pub fn apply_coe_go(
         } => {
             let (r, trees, e) = (r#ref.clone(), info_trees.clone(), val.clone());
             let ty = slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), e.clone())?;
-            let ty = ::lean_obj::retype(crate::term::term_elab_m::instantiate_mvars_spec(
+            let ty: Expr = ::lean_obj::retype(crate::term::term_elab_m::instantiate_mvars_spec(
                 m,
                 ::lean_obj::retype(ty),
             )?);

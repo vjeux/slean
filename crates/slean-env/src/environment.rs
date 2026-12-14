@@ -1980,7 +1980,7 @@ pub fn has_unsafe(env: LeanEnvironment, e: &Expr) -> bool {
                 // wrapper), the others through `findAsyncCore?`, which skips the imported map.
                 if slean_version::TARGET.minor() >= 37 {
                     if let Some(ci) = base_get(&env).constants().imported_get(decl_name) {
-                        if decl::is_unsafe(ci) {
+                        if slean_data::vocab::declaration::is_unsafe(ci) {
                             return true;
                         }
                         continue;
@@ -5512,8 +5512,8 @@ pub fn display_stats(
 ) -> Result<(), lean_types::init::system::io_error::Error> {
     // v4.37 counts the imported constants by a traversal of their trees and drops the buckets
     // line: there Lean's compiled function runs (held by ports-compat).
-    if slean_version::TARGET.minor() >= 37 {
-        return lean_calls::lean::environment::display_stats(env).map(drop);
+    slean_version::if_ge_4_37! {
+        return lean_calls::lean::environment::display_stats(env).map(drop); // lean-calls: spec 036 FR4 (v4.37 held)
     }
     use lean_types::init::data::format::basic::{Format, FormatApi as _, FormatView};
     use lean_types::lean::compacted_region::CompactedRegionApi as _;

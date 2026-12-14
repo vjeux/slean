@@ -847,10 +847,13 @@ fn mk_eqn_types_go(
             return mk_eqn_types_go(m, decl_names, g, out);
         }
     }
-    if let Some(gs) =
+    if let Some(gs) = slean_version::if_else_ge_4_37!({
+        lean_calls::lean::elab::pre_definition::eqns::split_match_q(m, g.clone(), decl_names.clone())? // lean-calls: spec 036 FR4 (v4.37 held)
+    } else {
         crate::elab::pre_definition::eqns::split_match_q(m, g.clone(), decl_names.clone())?
-            .get()
-            .cloned()
+    })
+    .get()
+    .cloned()
     {
         for g in gs.iter() {
             mk_eqn_types_go(m, decl_names, g.clone(), out)?;

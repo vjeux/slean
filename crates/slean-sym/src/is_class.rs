@@ -49,7 +49,7 @@ fn conclusion_head(e: &Expr) -> Expr {
 /// `isClassHead? env head` (v4.37).
 fn is_class_head(env: LeanEnvironment, head: &Expr) -> LOption<Name> {
     match head.view() {
-        ExprView::Const { decl_name, .. } if env_is_class(env, decl_name) => {
+        ExprView::Const { decl_name, .. } if slean_env::class::is_class(env, decl_name) => {
             LOption::some(decl_name.clone())
         }
         _ => LOption::none(),

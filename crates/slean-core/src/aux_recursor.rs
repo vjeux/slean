@@ -234,7 +234,7 @@ pub fn get_no_confusion_info(env: LeanEnvironment, n: Name) -> NoConfusionInfo {
             .get()
             .clone(),
     );
-    let found = find_q(
+    let found = crate::ext_calls::find_q(
         inhabited.clone(),
         ext,
         env,

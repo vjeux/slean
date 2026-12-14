@@ -572,10 +572,15 @@ fn finalize_import(
     is_module: bool,
     load_ir_sig: bool,
 ) -> Result<lean_types::lean::environment::LeanEnvironment, IoError> {
-    use lean_calls::lean::environment::finalize_import as f;
-    slean_version::if_else_ge_4_37!({
-        f(s.clone(), imports, opts, trust_level, leak_env, load_exts, level, is_module, load_ir_sig)
-    } else {
-        f(s, imports, opts, trust_level, leak_env, load_exts, level, is_module, load_ir_sig)
-    })
+    slean_env::module_data::finalize_import(
+        s,
+        imports,
+        opts,
+        trust_level,
+        leak_env,
+        load_exts,
+        lean_types::lean::environment::OLeanLevel::from_repr(level),
+        is_module,
+        load_ir_sig,
+    )
 }

@@ -132,7 +132,7 @@ fn import_env(setup: &ModuleSetup, mod_name: &Name, opts: &Options) -> IoResult<
         0,
         true,
         false,
-        lean_types::lean::environment::OLeanLevel::from_repr(OLEAN_EXPORTED),
+        lean_types::lean::environment::OLeanLevel::Exported,
         true,
         true,
     )

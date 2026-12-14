@@ -15,7 +15,6 @@ use crate::expr_ptr::is_same_expr;
 use crate::name;
 use crate::sym_m::{is_def_eq_i, report_issue_if_verbose};
 use crate::synth_instance::synth_instance_q;
-use lean_calls::lean::expr::is_bool_true;
 use lean_containers::HashMapExt;
 use lean_obj::{LArray, Nat, Value};
 use lean_types::Option as LOption;
@@ -287,7 +286,8 @@ pub fn is_true_cond(e: &Expr) -> bool {
         return true;
     }
     if let Some([_, a, b]) = app_of(&f, &args, EQ.get(), 3) {
-        return slean_data::vocab::expr2::is_bool_true(a.clone()) && is_bool_true(b.clone());
+        return slean_data::vocab::expr2::is_bool_true(a.clone())
+            && slean_data::vocab::expr2::is_bool_true(b.clone());
     }
     false
 }

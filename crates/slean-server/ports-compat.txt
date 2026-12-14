@@ -142,3 +142,9 @@
 # perf-elab-kernel: redone for v4.37 (the imported constants folded in their tries' order, `map₁.foldl`)
 >=4.37 _private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants = library_suggestions::symbol_frequency::imported_relevant_constants
 >=4.37 Lean.LibrarySuggestions.random = library_suggestions::basic::random
+# SemanticHighlighting module is left out of >= v4.37 builds (spec 036 FR4).
+>=4.37 Lean.Server.FileWorker.noHighlightKinds = pending
+>=4.37 Lean.Server.FileWorker.docKinds = pending
+>=4.37 _private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.initFn._@.Lean.Server.FileWorker.SemanticHighlighting.3469202329._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.instInhabitedHandleOverlapState = pending
+>=4.37 Lean.Server.FileWorker.instImpl._@.Lean.Server.FileWorker.SemanticHighlighting.607881837._hygCtx._hyg.7 = pending

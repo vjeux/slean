@@ -792,9 +792,9 @@ pub mod expr_entries {
     use super::*;
     use lean_types::lean::data::kv_map::DataValue;
 
-    /// `EvalExpr.evalBoolExprCore`.
-    pub fn eval_bool_expr_core(_m: &mut MetaM<'_>, e: Expr) -> R<bool> {
-        super::eval_bool_expr_core(&e)
+    /// `EvalExpr.evalBoolExprCore` (`e` borrowed from v4.37, spec 036 FR4).
+    pub fn eval_bool_expr_core(_m: &mut MetaM<'_>, e: impl std::borrow::Borrow<Expr>) -> R<bool> {
+        super::eval_bool_expr_core(e.borrow())
     }
     /// `EvalExpr.evalBoolExpr`.
     pub fn eval_bool_expr(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
@@ -832,13 +832,13 @@ pub mod expr_entries {
     pub fn eval_name_expr(m: &mut MetaM<'_>, e: Expr) -> R<Name> {
         super::eval_name_expr(m, &e)
     }
-    /// `EvalExpr.evalOptionExprCore`.
+    /// `EvalExpr.evalOptionExprCore` (`e` borrowed from v4.37, spec 036 FR4).
     pub fn eval_option_expr_core(
         m: &mut MetaM<'_>,
         ev: Obj,
-        e: Expr,
+        e: impl std::borrow::Borrow<Expr>,
     ) -> R<lean_types::Option<Obj>> {
-        super::eval_option_expr_core(m, &ev, &e).map(lean_types::Option::from_obj)
+        super::eval_option_expr_core(m, &ev, e.borrow()).map(lean_types::Option::from_obj)
     }
     /// `EvalExpr.evalOptionExpr`.
     pub fn eval_option_expr(m: &mut MetaM<'_>, ev: Obj, e: Expr) -> R<lean_types::Option<Obj>> {

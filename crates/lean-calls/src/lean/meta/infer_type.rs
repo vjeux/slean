@@ -4,13 +4,13 @@ lean_obj::import! {
     /// `Lean.Meta.isProp`
     #[slot]
     pub fn is_prop(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_isProp"(e0, m..4);
-    /// `Lean.Meta.throwFunctionExpected`
-    #[slot]
-    pub fn throw_function_expected<T0: lean_obj::Value>(m: &mut lean_types::monad::MetaM<'_>, f1: lean_types::lean::expr::Expr) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Meta_throwFunctionExpected"(_, f1, m..4);
     /// `_private.Lean.Meta.InferType.0.Lean.Meta.inferTypeImp.infer`
     #[slot]
     pub fn infer(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_InferType_0__Lean_Meta_inferTypeImp_infer"(e0, m..4);
     /// `Lean.Meta.isPropQuick`
     #[slot]
     pub fn is_prop_quick(m: &mut lean_types::monad::MetaM<'_>, a0: lean_types::lean::expr::Expr) -> core::result::Result<u8, lean_types::lean::exception::Exception> = "l_Lean_Meta_isPropQuick"(a0, m..4);
+    /// `Lean.Meta.isPropFormerType`
+    #[slot]
+    pub fn is_prop_former_type(m: &mut lean_types::monad::MetaM<'_>, r_type0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_isPropFormerType"(r_type0, m..4);
 }

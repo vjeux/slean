@@ -97,7 +97,7 @@ pub fn get_computed_field_value(
         .to_env_extension()
         .async_mode()
         .clone();
-    let wf = lean_calls::lean::env_extension::find_q(
+    let wf = slean_core::ext_calls::find_q(
         lean_calls::lean::elab::pre_definition::wf::eqns::INST_INHABITED_EQN_INFO
             .get()
             .clone(),

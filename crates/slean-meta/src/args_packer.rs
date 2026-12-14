@@ -606,10 +606,14 @@ pub mod mutual {
             let mut funidx = 0;
             let mut e = expr.clone();
             while funidx + 1 < num_funcs {
-                if lc::expr::is_app_of_arity(&e, N_PSUM_INR.get(), Nat::small(3)) {
+                if slean_data::vocab::expr::is_app_of_arity(&e, N_PSUM_INR.get(), Nat::small(3)) {
                     e = e.get_app_args()[2].clone();
                     funidx += 1;
-                } else if lc::expr::is_app_of_arity(&e, N_PSUM_INL.get(), Nat::small(3)) {
+                } else if slean_data::vocab::expr::is_app_of_arity(
+                    &e,
+                    N_PSUM_INL.get(),
+                    Nat::small(3),
+                ) {
                     e = e.get_app_args()[2].clone();
                     break;
                 } else {
@@ -674,7 +678,7 @@ pub mod mutual {
         let k = num_left(types.len());
         let xt = m.infer_type(x.clone())?;
         let x_type = whnf_d(m, xt)?;
-        if !lc::expr::is_app_of_arity(&x_type, N_PSUM.get(), Nat::small(2)) {
+        if !slean_data::vocab::expr::is_app_of_arity(&x_type, N_PSUM.get(), Nat::small(2)) {
             return Ok(panic_expr(
                 "Lean.Meta.ArgsPacker.Mutual.mkCodomain.go",
                 330,
@@ -702,7 +706,9 @@ pub mod mutual {
     #[allow(dead_code)] // v4.37 only
     fn mk_cases_on(u: &Level, x_type: &Expr, x: &Expr, minor1: Expr, minor2: Expr) -> Expr {
         let r1 = binding_body(&minor1);
-        if r1.loose_bvar_range() == 0 && lc::expr::eqv(&r1, &binding_body(&minor2)) {
+        if r1.loose_bvar_range() == 0
+            && slean_leanobj::expr_eq::expr_eqv(&r1, &binding_body(&minor2))
+        {
             return r1;
         }
         let motive = Expr::lam(

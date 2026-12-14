@@ -4,6 +4,9 @@
 
 use crate::basic::{LocalDeclExt, MetaM, MetaOps, TransparencyMode, expr_array};
 use crate::imports::{self as lean, MetaResult};
+slean_version::if_ge_4_37! {
+    use lean_calls::lean as lc;
+}
 use lean_types::lean::meta::basic::ExprConfigCacheKey;
 slean_version::if_lt_4_37! {
     // `checkInferTypeCache`'s (held on v4.37).

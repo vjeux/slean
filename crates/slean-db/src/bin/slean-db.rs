@@ -781,7 +781,8 @@ fn cmd_values(args: &[String]) -> slean_db::Result<()> {
                 } else {
                     slean_olean::writer::Child::Obj(canon[&root.0])
                 };
-                let bytes = c.write_part(&g, root, &h.lean_version, &h.githash, h.flags)?;
+                let bytes =
+                    c.write_part(&g, root, &h.lean_version, &h.githash, h.flags, h.version)?;
                 let file = std::fs::read(part.path())
                     .map_err(|e| slean_db::Error::Io(part.path().to_path_buf(), e))?;
                 if bytes == file {

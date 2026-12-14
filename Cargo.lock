@@ -652,6 +652,7 @@ dependencies = [
  "lean-obj",
  "lean-types",
  "slean-rt",
+ "slean-version",
 ]
 
 [[package]]
@@ -1317,6 +1318,7 @@ name = "slean-frontend"
 version = "0.0.0"
 dependencies = [
  "lean-calls",
+ "lean-containers",
  "lean-obj",
  "lean-types",
  "slean-compiler",
@@ -1681,6 +1683,8 @@ dependencies = [
  "slean-db",
  "slean-record",
  "slean-rt",
+ "slean-term",
+ "slean-version",
 ]
 
 [[package]]
@@ -1765,7 +1769,9 @@ name = "slean-olean-abi"
 version = "0.0.0"
 dependencies = [
  "blake3",
+ "lean-containers",
  "lean-obj",
+ "lean-types",
  "libc",
  "rustc-hash",
  "sha2",
@@ -1907,6 +1913,7 @@ dependencies = [
  "lean-types",
  "slean-rt",
  "slean-rt-core",
+ "slean-term",
  "slean-version",
 ]
 

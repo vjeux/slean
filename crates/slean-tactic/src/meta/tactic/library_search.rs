@@ -674,12 +674,11 @@ fn apply_marker(m: &mut MetaM<'_>, g: &MVarId, marker: &[&str]) -> MetaResult<Op
     })
 }
 
-/// `({} : Grind.Config)` for `grindDischarger`: v4.35+ through the bv_decide frontend's builder;
-/// v4.33/v4.34's structure has neither `hom` nor `distrib` (the bv_decide frontend is left out
-/// there, spec 036).
-fn default_grind_config() -> lean_types::init::grind::config::Config {
+/// `({} : Grind.Config)` for <= v4.34 (`Grind.Config` has neither `hom` nor `distrib`, and the
+/// bv_decide frontend is left out there, spec 036).
+fn default_grind_config_le_4_34() -> lean_types::init::grind::config::Config {
     slean_version::if_else_ge_4_35!({
-        crate::elab::tactic::bv_decide::default_grind_config()
+        unreachable!("only called on <= v4.34")
     } else {{
         use lean_types::init::grind::config::{Config, ConfigApi as _};
         let n = lean_obj::Nat::small;
@@ -986,6 +985,10 @@ fn default_grind_config() -> lean_types::init::grind::config::Config {
             lean_types::Option::none(), // maxSuggestions
         )
     }} else {
-        crate::elab::tactic::bv_decide::default_grind_config()
+        slean_version::if_else_ge_4_35!({
+            crate::elab::tactic::bv_decide::default_grind_config()
+        } else {
+            default_grind_config_le_4_34()
+        })
     })
 }

@@ -2006,6 +2006,26 @@ fn write_exports(
                 module_only.remove(&m);
             }
         }
+        if !is_default && minor.minor() >= 37 {
+            // spec 036 FR4: Lake, Grind, Grind-Elab, and Tactic-Do run as compiled originals on
+            // >= v4.37 (their Rust modules are gated behind `if_lt_4_37!`), and SemanticHighlighting
+            // is gated out of `slean-server`.
+            let skip_37: Vec<String> = by_module
+                .keys()
+                .filter(|m| {
+                    matches!(
+                        krate.as_str(),
+                        "slean-lake" | "slean-grind" | "slean-grind-elab" | "slean-tactic-do"
+                    ) || m.as_str() == "Lean.Server.FileWorker.SemanticHighlighting"
+                })
+                .cloned()
+                .collect();
+            for m in skip_37 {
+                by_module.remove(&m);
+                v36_lam_by_module.remove(&m);
+                module_only.remove(&m);
+            }
+        }
         let mut out = String::new();
         let _ = writeln!(
             out,

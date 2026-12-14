@@ -7,6 +7,4 @@ lean_obj::global! {
     pub static INST_VALUE_BOOL: lean_types::lean::data::kv_map::Value<lean_types::Boxed<bool>> = "l_Lean_KVMap_instValueBool";
     /// `Lean.KVMap.instValueNat`
     pub static INST_VALUE_NAT: lean_types::lean::data::kv_map::Value<lean_obj::Nat> = "l_Lean_KVMap_instValueNat";
-    /// `Lean.KVMap.empty`
-    pub static EMPTY: lean_types::lean::data::kv_map::KVMap = "l_Lean_KVMap_empty";
 }
