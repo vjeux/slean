@@ -11,6 +11,16 @@ lean_structure! {
     }
 }
 
+lean_structure! {
+    "Std.Sat.AIG.BinaryInput" BinaryInput BinaryInputView BinaryInputApi [T0]
+    tag 0 shape(2, 0)
+    mk "Std.Sat.AIG.BinaryInput.mk" [0 [lhs, rhs] 0 []]
+    {
+        "lhs" lhs: obj(crate::lean_std::sat::aig::basic::Ref<T0>, 0) with with_lhs;
+        "rhs" rhs: obj(crate::lean_std::sat::aig::basic::Ref<T0>, 1) with with_rhs;
+    }
+}
+
 lean_inductive! {
     "Std.Sat.AIG.Decl" Decl DeclView DeclApi [T0]
     boxed {
@@ -73,9 +83,71 @@ lean_structure! {
     }
 }
 
+/// `Std.Sat.AIG.RefVec`, represented by its field `refs`.
+impl<T0: lean_obj::Value> lean_obj::Kind for kinds::RefVec<T0> {
+    type View<'a> =
+        &'a crate::init::data::vector::basic::Vector<crate::lean_std::sat::aig::basic::Fanin>;
+    fn view(
+        o: &lean_obj::Obj,
+    ) -> &crate::init::data::vector::basic::Vector<crate::lean_std::sat::aig::basic::Fanin> {
+        <crate::init::data::vector::basic::Vector<crate::lean_std::sat::aig::basic::Fanin> as lean_obj::Value>::cast_ref(o)
+    }
+    fn matches(_: &lean_obj::Obj) -> bool {
+        true
+    }
+}
+
+pub type RefVec<T0> = lean_obj::Lean<kinds::RefVec<T0>>;
+
+/// Constructor and field of [`RefVec`].
+pub trait RefVecApi<T0>: Sized {
+    /// `Std.Sat.AIG.RefVec.mk`
+    fn mk(
+        refs: crate::init::data::vector::basic::Vector<crate::lean_std::sat::aig::basic::Fanin>,
+    ) -> Self;
+    fn refs(
+        &self,
+    ) -> &crate::init::data::vector::basic::Vector<crate::lean_std::sat::aig::basic::Fanin>;
+}
+
+impl<T0: lean_obj::Value> RefVecApi<T0> for RefVec<T0> {
+    fn mk(
+        refs: crate::init::data::vector::basic::Vector<crate::lean_std::sat::aig::basic::Fanin>,
+    ) -> Self {
+        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(refs))
+    }
+    fn refs(
+        &self,
+    ) -> &crate::init::data::vector::basic::Vector<crate::lean_std::sat::aig::basic::Fanin> {
+        self.view()
+    }
+}
+
+lean_structure! {
+    "Std.Sat.AIG.RefVecEntry" RefVecEntry RefVecEntryView RefVecEntryApi [T0]
+    tag 0 shape(2, 0)
+    mk "Std.Sat.AIG.RefVecEntry.mk" [0 [aig, vec] 0 []]
+    {
+        "aig" aig: obj(crate::lean_std::sat::aig::basic::AIG<T0>, 0);
+        "vec" vec: obj(crate::lean_std::sat::aig::basic::RefVec<T0>, 1);
+    }
+}
+
+lean_structure! {
+    "Std.Sat.AIG.TernaryInput" TernaryInput TernaryInputView TernaryInputApi [T0]
+    tag 0 shape(3, 0)
+    mk "Std.Sat.AIG.TernaryInput.mk" [0 [discr, lhs, rhs] 0 []]
+    {
+        "discr" discr: obj(crate::lean_std::sat::aig::basic::Ref<T0>, 0);
+        "lhs" lhs: obj(crate::lean_std::sat::aig::basic::Ref<T0>, 1) with with_lhs;
+        "rhs" rhs: obj(crate::lean_std::sat::aig::basic::Ref<T0>, 2) with with_rhs;
+    }
+}
+
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct AIG<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    pub struct BinaryInput<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     #[derive(lean_derive::Hashable, lean_derive::Repr, lean_derive::DecidableEq)]
     #[lean(name = "Std.Sat.AIG.Decl", rust = crate::lean_std::sat::aig::basic::Decl<T0>, inductive)]
     #[lean(ctor = "false", variant = False, mk = <crate::lean_std::sat::aig::basic::Decl<T0> as crate::lean_std::sat::aig::basic::DeclApi<T0>>::r#false(), fields())]
@@ -96,4 +168,7 @@ pub mod kinds {
     #[lean(reprfield = "val", get = val)]
     pub struct Fanin;
     pub struct Ref<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    pub struct RefVec<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    pub struct RefVecEntry<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    pub struct TernaryInput<T0>(core::marker::PhantomData<fn() -> (T0,)>);
 }

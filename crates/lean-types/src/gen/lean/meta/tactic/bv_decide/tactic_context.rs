@@ -9,7 +9,7 @@ lean_structure! {
         "exprDef" expr_def: obj(crate::init::prelude::Name, 0);
         "certDef" cert_def: obj(crate::init::prelude::Name, 1);
         "reflectionDef" reflection_def: obj(crate::init::prelude::Name, 2);
-        "solver" solver: obj(crate::init::system::file_path::FilePath, 3);
+        "solver" solver: obj(crate::init::system::file_path::FilePath, 3) with with_solver;
         "lratPath" lrat_path: obj(crate::init::system::file_path::FilePath, 4);
         "config" config: obj(crate::lean_std::tactic::bv_decide::syntax::BVDecideConfig, 5) with with_config;
         "restrictedTypes" restricted_types: obj(crate::Option<lean_obj::LArray<crate::init::prelude::Name>>, 6);

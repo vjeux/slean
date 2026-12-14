@@ -6,7 +6,7 @@ lean_structure! {
     tag 0 shape(1, 0)
     mk "_private.Lean.Cadical.Basic.0.Lean.Cadical.Solver.ofNative" [0 [solver] 0 []]
     {
-        "solver" solver: obj(lean_obj::Obj, 0);
+        "solver" solver: obj(lean_obj::Obj, 0) with with_solver;
     }
 }
 

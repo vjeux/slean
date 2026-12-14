@@ -1866,9 +1866,16 @@ Std.Net.SocketAddressV4
 Std.Queue
 Std.Rco
 Std.Sat.AIG
+Std.Sat.AIG.BinaryInput
 Std.Sat.AIG.Decl
 Std.Sat.AIG.Entrypoint
+Std.Sat.AIG.Fanin
 Std.Sat.AIG.Ref
+Std.Sat.AIG.RefVec
+Std.Sat.AIG.RefVec.IfInput
+Std.Sat.AIG.RefVecEntry
+Std.Sat.AIG.TernaryInput
+Std.Sat.AIG.toCNF.Cache
 Std.Sat.AIG.toCNF.State
 Std.Sat.CNF
 Std.Sat.CNF.Clause

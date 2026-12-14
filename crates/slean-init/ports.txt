@@ -285,6 +285,19 @@ Std.Sat.AIG.toCNF' = sat::lean_std::sat::aig::cnf::to_cnf_prime
 Std.Sat.AIG.toCNF = sat::lean_std::sat::aig::cnf::to_cnf
 Std.Sat.AIG.toGraphviz = sat::lean_std::sat::aig::basic::to_graphviz
 Std.Tactic.BVDecide.instToStringBVBit._lam_0 = sat::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::inst_to_string_bv_bit_lam_0
+Std.Sat.AIG.mkAtomCached = sat::lean_std::sat::aig::cached::mk_atom_cached
+Std.Sat.AIG.mkConstCached = sat::lean_std::sat::aig::cached::mk_const_cached
+Std.Sat.AIG.mkGateCached = sat::lean_std::sat::aig::cached::mk_gate_cached
+Std.Sat.AIG.mkGateCached.go = sat::lean_std::sat::aig::cached::go
+Std.Sat.AIG.mkNotCached = sat::lean_std::sat::aig::cached_gates::mk_not_cached
+Std.Sat.AIG.mkAndCached = sat::lean_std::sat::aig::cached_gates::mk_and_cached
+Std.Sat.AIG.mkOrCached = sat::lean_std::sat::aig::cached_gates::mk_or_cached
+Std.Sat.AIG.mkXorCached = sat::lean_std::sat::aig::cached_gates::mk_xor_cached
+Std.Sat.AIG.mkBEqCached = sat::lean_std::sat::aig::cached_gates::mk_beq_cached
+Std.Sat.AIG.mkImpCached = sat::lean_std::sat::aig::cached_gates::mk_imp_cached
+Std.Sat.AIG.mkIfCached = sat::lean_std::sat::aig::r#if::mk_if_cached
+Std.Sat.AIG.RefVec.ite = sat::lean_std::sat::aig::r#if::ref_vec_ite
+Std.Sat.AIG.RefVec.ite.go = sat::lean_std::sat::aig::r#if::ref_vec_ite_go
 
 # ---- builtins (elaborator core): builtin attributes' registrations, initialize_Init, initialize_Std ----
 
