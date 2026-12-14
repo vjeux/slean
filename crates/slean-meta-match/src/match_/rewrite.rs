@@ -2,14 +2,20 @@
 //! `cond` with a hypothesis, and a matcher application with its congruence equation.
 
 use crate::util::*;
+#[allow(unused_imports)] // read by the v4.36 rwMatcher body (v4.37 forwards it)
 use lean_calls::lean::util::recognizers;
+#[allow(unused_imports)] // MVarId: the v4.36 rwMatcher body
 use lean_types::lean::expr::{Expr, MVarId};
 use lean_types::lean::meta::tactic::simp::types::{Result as SimpResult, ResultApi};
 use lean_types::prelude::*;
-use slean_core::m;
-use slean_core::rt::message::{indent_d, indent_expr, of_list};
-use slean_core::rt::trace::{default_trace_result, with_trace_node};
-use slean_meta::basic::{MetaM, MetaOps};
+use slean_meta::basic::MetaM;
+// Read by the v4.36 rwMatcher body only (v4.37 forwards it).
+slean_version::if_lt_4_37! {
+    use slean_core::m;
+    use slean_core::rt::message::{indent_d, indent_expr, of_list};
+    use slean_core::rt::trace::{default_trace_result, with_trace_node};
+    use slean_meta::basic::MetaOps;
+}
 use slean_meta::expr_match::safe::{app_of, spine};
 
 crate::name! {
