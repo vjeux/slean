@@ -77,15 +77,8 @@ fn fetch(args: impl Iterator<Item = String>) -> Result<(), String> {
         let url = format!(
             "https://datasets-server.huggingface.co/rows?dataset={dataset}&config=default&split={split}&offset={got}&length={len}"
         );
-        let body = std::process::Command::new("curl")
-            .args(["-fsSL", "--retry", "3", &url])
-            .output()
-            .map_err(|e| format!("curl: {e}"))?;
-        if !body.status.success() {
-            return Err(format!("{url}: {}", String::from_utf8_lossy(&body.stderr)));
-        }
-        let page: Value =
-            serde_json::from_slice(&body.stdout).map_err(|e| format!("{url}: {e}"))?;
+        let body = slean_cdn::curl_get(std::path::Path::new("curl"), &url, None)?;
+        let page: Value = serde_json::from_slice(&body).map_err(|e| format!("{url}: {e}"))?;
         let rows = page["rows"].as_array().ok_or(format!("{url}: no rows"))?;
         if rows.is_empty() {
             break;

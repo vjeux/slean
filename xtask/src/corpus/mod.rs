@@ -314,14 +314,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         "import-repos" => {
             // The repositories: a page's GitHub links (--from-page) or a file of URLs.
             let urls: Vec<String> = if let Some(page) = &a.from_page {
-                let o = std::process::Command::new("curl")
-                    .args(["-sfL", "--max-time", "120", page])
-                    .output()
-                    .map_err(|e| format!("curl: {e}"))?;
-                if !o.status.success() {
-                    return Err(format!("{page}: could not be fetched"));
-                }
-                census::github_repos(&String::from_utf8_lossy(&o.stdout))
+                let body = slean_cdn::curl_get(std::path::Path::new("curl"), page, Some(120))
+                    .map_err(|e| format!("{page}: could not be fetched ({e})"))?;
+                census::github_repos(&String::from_utf8_lossy(&body))
             } else {
                 let f = a
                     .files
