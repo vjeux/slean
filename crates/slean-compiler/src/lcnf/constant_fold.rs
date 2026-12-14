@@ -252,10 +252,14 @@ fn get_lit(m: &mut CompilerM<'_>, ty: Ty, f: &FVarId) -> Res<Option<Lit>> {
                 None
             }
         }
-        (Ty::Char, LetValueView::Lit { value }) => match value.view() {
-            LitValueView::Uint32 { val } if is_valid_char(val as u64) => Some(Lit::Char(val)),
-            _ => None,
-        },
+        // v4.36 (`getCharLit`): a `Char` unwrapped to its `UInt32` is a literal too; earlier versions
+        // read only `Char.ofNat n` (`mkNatWrapperInstance`).
+        (Ty::Char, LetValueView::Lit { value }) if slean_version::LEAN_MINOR >= 36 => {
+            match value.view() {
+                LitValueView::Uint32 { val } if is_valid_char(val as u64) => Some(Lit::Char(val)),
+                _ => None,
+            }
+        }
         (
             Ty::Char,
             LetValueView::Const {
@@ -625,7 +629,14 @@ fn run(fm: &mut FolderM<'_, '_>, f: &F, args: &[Arg]) -> Res<Option<LetValue>> {
                 return Ok(None);
             };
             let r64 = f64(x, y);
-            if r64 as u32 != f32(x as u32, y as u32) {
+            let r32 = f32(x as u32, y as u32);
+            // v4.36 compares the 64-bit result truncated; earlier versions the 32-bit one widened.
+            let agree = if slean_version::LEAN_MINOR >= 36 {
+                r64 as u32 == r32
+            } else {
+                r32 as u64 == r64
+            };
+            if !agree {
                 return Ok(None);
             }
             Ok(Some(mk_usize_lit(r64)))
@@ -1281,6 +1292,9 @@ fn bool_to_u64(l: &Lit) -> u64 {
 
 /// The builtin folder for `n`, if `builtinFolders` has one.
 fn builtin_folder(name_str: &str) -> Option<F> {
+    if slean_version::LEAN_MINOR < 36 {
+        return builtin_folder_le_4_35(name_str);
+    }
     use F::*;
     use Ty::{Bool as B, Nat as N, Str as S, U8, U16, U32, U64};
     macro_rules! uint_arith {
@@ -1637,6 +1651,216 @@ fn builtin_folder(name_str: &str) -> Option<F> {
     Some(f)
 }
 
+/// The builtin folder for `n` on v4.33 to v4.35 (spec 036 FR4): those versions' `builtinFolders`
+/// (`arithmeticFolders ++ relationFolders ++ conversionFolders ++ higherOrderLiteralFolders ++
+/// stringFolders ++ taskFolders` of their `Lean/Compiler/LCNF/Simp/ConstantFold.lean`), which v4.36
+/// extended (`mod`, `neg`, `complement`, `sameArg`, `idempotent`, annihilators of shifts and
+/// divisions, `Nat.beq`/`ble`/`blt`/`testBit`, more conversions, `hashFolders`, `charFolders`).
+fn builtin_folder_le_4_35(name_str: &str) -> Option<F> {
+    use F::*;
+    use Ty::{Bool as B, Nat as N, Str as S, U8, U16, U32, U64};
+    macro_rules! uint_arith {
+        ($ops:ident, $ty:expr, $ctor:ident, $shl:expr, $shr:expr) => {
+            match name_str.rsplit('.').next().unwrap() {
+                "add" => First(vec![
+                    Binary($ty, $ty, $ops::add),
+                    left_right_neutral($ty, Lit::$ctor(0)),
+                ]),
+                "sub" => First(vec![
+                    Binary($ty, $ty, $ops::sub),
+                    RightNeutral($ty, Lit::$ctor(0)),
+                ]),
+                "mul" => First(vec![
+                    Binary($ty, $ty, $ops::mul),
+                    left_right_neutral($ty, Lit::$ctor(1)),
+                    left_right_annihilator($ty, Lit::$ctor(0), Lit::$ctor(0)),
+                    mul_shift($shl, $ty),
+                ]),
+                "div" => First(vec![
+                    Binary($ty, $ty, $ops::div),
+                    RightNeutral($ty, Lit::$ctor(1)),
+                    Shift($shr, $ty, ShiftKind::Div),
+                ]),
+                "shiftLeft" => First(vec![
+                    Binary($ty, $ty, $ops::shl),
+                    RightNeutral($ty, Lit::$ctor(0)),
+                ]),
+                "shiftRight" => First(vec![
+                    Binary($ty, $ty, $ops::shr),
+                    RightNeutral($ty, Lit::$ctor(0)),
+                ]),
+                "land" => First(vec![
+                    Binary($ty, $ty, $ops::land),
+                    left_right_annihilator($ty, Lit::$ctor(0), Lit::$ctor(0)),
+                ]),
+                "lor" => First(vec![
+                    Binary($ty, $ty, $ops::lor),
+                    left_right_neutral($ty, Lit::$ctor(0)),
+                ]),
+                "xor" => First(vec![
+                    Binary($ty, $ty, $ops::xor),
+                    left_right_neutral($ty, Lit::$ctor(0)),
+                ]),
+                "decEq" => BinaryDecision($ty, $ty, $ops::eq),
+                "decLt" => BinaryDecision($ty, $ty, $ops::lt),
+                "decLe" => BinaryDecision($ty, $ty, $ops::le),
+                "ofNat" => OfNat(|v| LitValue::from_lit($ty, v)),
+                // v4.34 on (`conversionFolders`' `UIntN.ofNatLT` entries).
+                "ofNatLT" if slean_version::LEAN_MINOR != 33 => {
+                    OfNatLT(|v| LitValue::from_lit($ty, v))
+                }
+                "toNat" => ToNat,
+                _ => return None,
+            }
+        };
+    }
+    let f = match name_str {
+        "Nat.succ" => Unary(N, |a| Lit::Nat(nat(a).add(&Nat::small(1)))),
+        "Nat.reprFast" => Unary(N, |a| {
+            Lit::Str(
+                lean_calls::init::data::repr::repr_fast(nat(a))
+                    .as_str()
+                    .to_string(),
+            )
+        }),
+        "Nat.add" => First(vec![Binary(N, N, nat_add), left_right_neutral(N, n(0))]),
+        "Nat.sub" => First(vec![
+            Binary(N, N, nat_sub),
+            LeftAnnihilator(N, n(0), n(0)),
+            RightNeutral(N, n(0)),
+        ]),
+        "Nat.mul" => First(vec![
+            Binary(N, N, nat_mul),
+            left_right_neutral(N, n(1)),
+            left_right_annihilator(N, n(0), n(0)),
+        ]),
+        "Nat.div" => First(vec![
+            Binary(N, N, nat_div_l),
+            RightNeutral(N, n(1)),
+            Shift(&["Nat", "shiftRight"], N, ShiftKind::Div),
+        ]),
+        "Nat.shiftLeft" => First(vec![Binary(N, N, nat_shl_l), RightNeutral(N, n(0))]),
+        "Nat.shiftRight" => First(vec![Binary(N, N, nat_shr_l), RightNeutral(N, n(0))]),
+        "Nat.land" => First(vec![
+            Binary(N, N, nat_land_l),
+            left_right_annihilator(N, n(0), n(0)),
+        ]),
+        "Nat.lor" => First(vec![Binary(N, N, nat_lor_l), left_right_neutral(N, n(0))]),
+        "Nat.xor" => First(vec![Binary(N, N, nat_xor_l), left_right_neutral(N, n(0))]),
+        "Nat.pow" => NatPow,
+        "Nat.nextPowerOfTwo" => Unary(N, |a| Lit::Nat(nat_next_power_of_two(&nat(a)))),
+        "Nat.decEq" => BinaryDecision(N, N, nat_dec_eq),
+        "Nat.decLt" => BinaryDecision(N, N, nat_dec_lt),
+        "Nat.decLe" => BinaryDecision(N, N, nat_dec_le),
+        "Bool.decEq" => BinaryDecision(B, B, lit_eq),
+        "String.decEq" => BinaryDecision(S, S, lit_eq),
+        "USize.add" => First(vec![
+            BinaryUSize(u64::wrapping_add, u32::wrapping_add),
+            left_right_neutral_usize(0, 0),
+        ]),
+        "USize.sub" => First(vec![
+            BinaryUSize(u64::wrapping_sub, u32::wrapping_sub),
+            RightNeutralUSize(0, 0),
+        ]),
+        "USize.mul" => First(vec![
+            BinaryUSize(u64::wrapping_mul, u32::wrapping_mul),
+            left_right_neutral_usize(1, 1),
+            left_right_annihilator_usize(0, 0, 0),
+            mul_shift_usize(),
+        ]),
+        "USize.div" => First(vec![
+            BinaryUSize(
+                |x, y| if y == 0 { 0 } else { x / y },
+                |x, y| if y == 0 { 0 } else { x / y },
+            ),
+            RightNeutralUSize(1, 1),
+            DivShiftUSize,
+        ]),
+        "USize.shiftLeft" => First(vec![
+            BinaryUSize(
+                |x, y| x.wrapping_shl((y % 64) as u32),
+                |x, y| x.wrapping_shl(y % 32),
+            ),
+            RightNeutralUSize(0, 0),
+        ]),
+        "USize.shiftRight" => First(vec![
+            BinaryUSize(
+                |x, y| x.wrapping_shr((y % 64) as u32),
+                |x, y| x.wrapping_shr(y % 32),
+            ),
+            RightNeutralUSize(0, 0),
+        ]),
+        "USize.land" => First(vec![
+            BinaryUSize(|x, y| x & y, |x, y| x & y),
+            left_right_annihilator_usize(0, 0, 0),
+        ]),
+        "USize.lor" => First(vec![
+            BinaryUSize(|x, y| x | y, |x, y| x | y),
+            left_right_neutral_usize(0, 0),
+        ]),
+        "USize.xor" => First(vec![
+            BinaryUSize(|x, y| x ^ y, |x, y| x ^ y),
+            left_right_neutral_usize(0, 0),
+        ]),
+        "USize.decEq" => BinaryUSizeDecision(|x, y| x == y, |x, y| x == y),
+        "USize.decLt" => BinaryUSizeDecision(|x, y| x < y, |x, y| x < y),
+        "USize.decLe" => BinaryUSizeDecision(|x, y| x <= y, |x, y| x <= y),
+        "USize.ofNat" => OfNat(|v| LitValue::usize(u64ops::of_nat(v))),
+        "USize.toNat" => ToNat,
+        // A plain conversion in every phase (v4.36's `Folder.charOfNat` waits for the mono phase).
+        "Char.ofNat" => OfNat(|v| LitValue::uint32(char_of_nat(v))),
+        "List.toArray" => ArrayLiteral,
+        "String.append" => First(vec![
+            Binary(S, S, |a, b| Lit::Str(s(a) + &s(b))),
+            left_right_neutral(S, Lit::Str(String::new())),
+        ]),
+        "String.length" => Unary(S, |a| Lit::Nat(Nat::from_u64(s(a).chars().count() as u64))),
+        "String.push" => Binary(S, Ty::Char, |a, c| {
+            let mut st = s(a);
+            if let Lit::Char(c) = c {
+                st.push(char::from_u32(c).unwrap_or('\0'));
+            }
+            Lit::Str(st)
+        }),
+        "Task.get" => TaskGet,
+        _ => {
+            let (ty_name, _) = name_str.split_once('.')?;
+            return Some(match ty_name {
+                "UInt8" => uint_arith!(
+                    u8ops,
+                    U8,
+                    U8,
+                    &["UInt8", "shiftLeft"],
+                    &["UInt8", "shiftRight"]
+                ),
+                "UInt16" => uint_arith!(
+                    u16ops,
+                    U16,
+                    U16,
+                    &["UInt16", "shiftLeft"],
+                    &["UInt16", "shiftRight"]
+                ),
+                "UInt32" => uint_arith!(
+                    u32ops,
+                    U32,
+                    U32,
+                    &["UInt32", "shiftLeft"],
+                    &["UInt32", "shiftRight"]
+                ),
+                "UInt64" => uint_arith!(
+                    u64ops,
+                    U64,
+                    U64,
+                    &["UInt64", "shiftLeft"],
+                    &["UInt64", "shiftRight"]
+                ),
+                _ => return None,
+            });
+        }
+    };
+    Some(f)
+}
+
 trait FromLit {
     fn from_lit(ty: Ty, v: &Nat) -> LitValue;
 }
@@ -1702,6 +1926,11 @@ pub fn apply_folders(
     } else {
         None
     };
+    // v4.33 to v4.35: a name only v4.36's `builtinFolders` has (`builtin_folder_le_4_35` knows
+    // none of them) has no folder; the table built here still holds its v4.36 closure.
+    if is_builtin && rust_folder.is_none() && slean_version::LEAN_MINOR < 36 {
+        return Ok(None);
+    }
     let Some(f) = rust_folder else {
         // a registered folder (or a builtin this table does not know): its Lean closure
         let (res, mut aux) = run_lean_folder(m, &folder, args)?;
