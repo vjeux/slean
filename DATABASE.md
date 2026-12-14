@@ -6,7 +6,7 @@ Status: **O3 design, v0 in progress** (olean/db track). Agreed with the build tr
 
 ## Facts it is built on (Lean v4.36.0, Mathlib v4.36.0)
 
-Measured with `slean-olean` (all numbers on a 40-core devserver):
+Measured with `slean-olean` (all numbers on a 40-core machine):
 - The Mathlib closure is 11,125 modules, 808,087 constants (554,342 theorems), 6.2 GB of `.olean*` data.
 - Hash-consed across the closure: the interface tier (types, and values of non-theorems) is 32.9M distinct expressions and 3.4M names; theorem proofs alone are 91.9M expressions; everything together 110.8M expressions and 5.0M names.
 - 668,070 constants are exported (`.olean` part); 203,735 of them are the same objects as in the private part, the rest are weakened (theorems become axioms when exported).

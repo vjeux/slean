@@ -83,13 +83,10 @@ fn settle_build_changes(dir: &Path) -> Result<(), String> {
         return Ok(());
     }
     if changed.iter().all(|f| f == "Cargo.lock") {
+        crate::lander::commit_identity(dir).map_err(|e| format!("push: {e}"))?;
         let (ok, out) = git(
             dir,
             &[
-                "-c",
-                "user.name=Christopher Chedeau",
-                "-c",
-                "user.email=vjeuxx@gmail.com",
                 "commit",
                 "-q",
                 "-m",

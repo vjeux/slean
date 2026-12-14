@@ -16,7 +16,7 @@ The rules every contributor follows, recorded as a spec so they have one authori
 - **FR4 — Ownership.** *(review)* Each crate has one owning track (PLAN.md). Others touch it only for small interface fixes, named as such in the commit message.
 - **FR5 — Breaking changes are allowed.** *(review)* slean makes no stability promise for its own Rust APIs, extra command-line options or file formats: nobody depends on them yet. Compatibility with Lean (spec 001) is the product and is not covered by this rule.
 - **FR6 — Fast loops.** *(review)* The default development loop MUST stay fast. Slow validations (all of Mathlib, timing runs) run at the cadence spec 004 sets, never in every commit's loop.
-- **FR7 — Nothing internal in the repository.** *(review)* The repository MUST NOT contain secrets, hostnames or internal links.
+- **FR7 — Nothing internal in the repository.** *(review)* The repository MUST NOT contain secrets, hostnames, internal links, internal tool names, personal paths or a personal identity in code (the commits the tools make carry the checkout's own git identity). Every tracked file is scanned for the internal names `cargo xtask submit` refuses in added lines.
 - **FR8 — Upstream contact needs approval.** *(review)* No issue, pull request, comment or other post to upstream projects (Lean, Mathlib or others) without vjeux's explicit approval of that specific item.
 - **FR9 — User-facing features ship on by default.** *(review)* Every user-facing feature and optimization MUST be enabled by default out of the box once verified, keeping explicit opt-out controls (`=0`, `--no-...`, `--olean`, `SLEAN_KERNEL=ref`) for offline use, debugging, or strict oracle parity (DEC-5). A feature gated behind an opt-in environment variable is incomplete until its default-on flip lands.
 - **FR10 — Credible, out-of-the-box, apples-to-apples performance reporting.** *(review)* Public-facing documentation (`README.md`, release notes, website, user summaries) MUST describe only features and Lean versions that users can install and run today, and every performance number MUST come from one published release binary run with out-of-the-box defaults (zero extra flags or environment-variable modifiers) comparing identical end-to-end inputs on the same machine, linked directly to its exact raw reproducible results table without redundant or ambiguous summary rows (DEC-6).
@@ -31,7 +31,7 @@ The rules every contributor follows, recorded as a spec so they have one authori
 | FR4 | `review: commits touching another track's crate say so` | review |
 | FR5 | `review: no compatibility shims kept for slean's own APIs` | review |
 | FR6 | `review: CI runs only fmt, build, tests and the spec and unsafe checks` | review |
-| FR7 | `review: repository scans before pushing published results` | review |
+| FR7 | `the_repository_holds_nothing_internal`; `submissions_with_internal_hostnames_are_refused`; `tool_commits_need_the_checkouts_own_identity`; `review: repository scans before pushing published results` | unit, review |
 | FR8 | `review: no upstream activity without a recorded approval` | review |
 | FR9 | `review: every verified user-facing feature is on by default with an explicit opt-out` | review |
 | FR10 | `review: public docs describe published features only and cite out-of-the-box, same-release, same-input linked results` | review |

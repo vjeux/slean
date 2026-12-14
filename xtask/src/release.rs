@@ -1518,12 +1518,11 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
     Ok(out)
 }
 
-/// The smoke checks with this machine's directories hidden under empty tmpfs mounts, in a
-/// private user and mount namespace (`release smoke`, run under `unshare`).
 /// The smoke checks with this machine's directories hidden. On Linux: under empty tmpfs mounts, in
 /// a private user and mount namespace (`release smoke`, run under `unshare`). On macOS: under a
 /// Seatbelt profile (`sandbox-exec`) that denies reading and writing them except the verify
-/// directory, which may lie inside them there (Santa runs new binaries only under `~/fbsource*`).
+/// directory, which may lie inside them there (a macOS machine may run new binaries only from
+/// some directories).
 fn smoke_hidden(tc: &Path, work: &Path) -> Result<(Vec<String>, Vec<PathBuf>), String> {
     let hide = machine_dirs();
     let smoke = |cmd: &mut Command, exe: &Path| {
@@ -2378,16 +2377,16 @@ mod tests {
     #[test]
     fn seatbelt_profile_hides_all_but_the_verify_directory() {
         let hide = [PathBuf::from("/Users/u"), PathBuf::from("/opt/a \"b\"")];
-        let p = seatbelt_profile(&hide, Path::new("/Users/u/fbsource-opensource/w/tmp/v"));
+        let p = seatbelt_profile(&hide, Path::new("/Users/u/work/w/tmp/v"));
         assert_eq!(
             p,
             "(version 1)\n(allow default)\n\
              (deny file-read* file-write* (subpath \"/Users/u\"))\n\
              (deny file-read* file-write* (subpath \"/opt/a \\\"b\\\"\"))\n\
-             (allow file-read* file-write* (subpath \"/Users/u/fbsource-opensource/w/tmp/v\"))\n\
-             (allow file-read-metadata (literal \"/Users/u/fbsource-opensource/w/tmp\"))\n\
-             (allow file-read-metadata (literal \"/Users/u/fbsource-opensource/w\"))\n\
-             (allow file-read-metadata (literal \"/Users/u/fbsource-opensource\"))\n\
+             (allow file-read* file-write* (subpath \"/Users/u/work/w/tmp/v\"))\n\
+             (allow file-read-metadata (literal \"/Users/u/work/w/tmp\"))\n\
+             (allow file-read-metadata (literal \"/Users/u/work/w\"))\n\
+             (allow file-read-metadata (literal \"/Users/u/work\"))\n\
              (allow file-read-metadata (literal \"/Users/u\"))\n\
              (allow file-read-metadata (literal \"/Users\"))\n"
         );

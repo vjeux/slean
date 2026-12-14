@@ -2,7 +2,7 @@
 
 A spec records a contract slean has agreed to keep, and the tests that hold it to that contract. It is how a requirement survives refactors, rewrites and new contributors: if a change breaks a requirement, a test cited by the spec fails, and CI refuses the change.
 
-The format follows agentcloud's specs.
+Each spec has numbered requirements (in RFC 2119 terms), a verification plan naming the tests that hold them, and a decision log.
 
 ## Layout
 

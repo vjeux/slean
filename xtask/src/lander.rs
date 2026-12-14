@@ -32,6 +32,33 @@ fn holder() -> Result<String, String> {
         .ok_or_else(|| "set SLEAN_PUSH_HOLDER".to_string())
 }
 
+/// spec 004 FR19, spec 006 FR7: the commits the lander and `cargo xtask push` make themselves
+/// (deduplicated manifests, regenerated files, a rewritten Cargo.lock) carry the checkout's own
+/// git identity, never one written in the repository. Err, naming the fix, when `dir` has no
+/// `user.name` or `user.email`: those commits would fail, and the lander's are best effort.
+pub fn commit_identity(dir: &Path) -> Result<(), String> {
+    commit_identity_with(dir, &[])
+}
+
+/// [`commit_identity`] with extra environment for git (tests: no global configuration).
+fn commit_identity_with(dir: &Path, envs: &[(&str, &std::ffi::OsStr)]) -> Result<(), String> {
+    for key in ["user.name", "user.email"] {
+        let o = Command::new("git")
+            .args(["config", "--get", key])
+            .envs(envs.iter().copied())
+            .current_dir(dir)
+            .output()
+            .map_err(|e| format!("git config --get {key}: {e}"))?;
+        if !o.status.success() || String::from_utf8_lossy(&o.stdout).trim().is_empty() {
+            return Err(format!(
+                "no git {key} in {}: set one (`git config {key} <value>`) for the commits the lander and push make",
+                dir.display()
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// `cargo xtask submit [--status]`: push HEAD (gated by the agent) to `land/<holder>`, or print
 /// that branch's state.
 pub fn submit(args: impl Iterator<Item = String>) -> Result<(), String> {
@@ -139,13 +166,21 @@ pub fn submit(args: impl Iterator<Item = String>) -> Result<(), String> {
 }
 
 /// What the repository must never hold (AGENTS.md: no hostnames or internal links), checked in
-/// the lines a submission adds and in its commit messages.
+/// the lines a submission adds and in its commit messages, and over every tracked file
+/// (`the_repository_holds_nothing_internal`, all but the home-directory needle).
 /// (Spelled in pieces, so that this file's own lines don't hold them.)
 pub const INTERNAL_NEEDLES: &[&str] = &[
     concat!("dev", "vm"),
     concat!(".face", "book.com"),
     concat!("/ho", "me/"),
     concat!(".internal", "meta.com"),
+    concat!("fb", "source"),
+    concat!("fb", "code"),
+    concat!("fwd", "proxy"),
+    concat!("agent", "cloud"),
+    concat!("meta", "mate"),
+    concat!("sand", "castle"),
+    concat!("met", "armor"),
 ];
 
 /// The internal hostnames and paths in a diff's added lines (`git diff -U0`) and in commit
@@ -500,10 +535,6 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
         let _ = git(
             dir,
             &[
-                "-c",
-                "user.name=Christopher Chedeau",
-                "-c",
-                "user.email=vjeuxx@gmail.com",
                 "commit",
                 "-q",
                 "-m",
@@ -626,10 +657,6 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
             let _ = git(
                 dir,
                 &[
-                    "-c",
-                    "user.name=Christopher Chedeau",
-                    "-c",
-                    "user.email=vjeuxx@gmail.com",
                     "commit",
                     "-q",
                     "-m",
@@ -973,6 +1000,7 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
 pub fn lander(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args: Vec<String> = args.collect();
     let dir = std::env::current_dir().map_err(|e| e.to_string())?;
+    commit_identity(&dir).map_err(|e| format!("lander: {e}"))?;
     // spec 004 FR19: target/lander-status.txt every 30 s, the lander-status branch on change.
     status_thread(dir.clone());
     let read_list = |name: &str| -> Vec<String> {
@@ -1955,6 +1983,82 @@ mod main_fault_tests {
         let hits = super::internal_hits("", &format!("timings from {host}"));
         assert_eq!(hits.len(), 2, "{hits:?}");
         assert!(hits.iter().all(|h| h.starts_with("a commit message")));
+    }
+
+    /// spec 006 FR7: no tracked file holds an internal hostname or tool name: the needles of
+    /// [`super::INTERNAL_NEEDLES`] but the home-directory one, which public paths hold (GitHub's
+    /// runners, test fixtures). Positive control: the same search finds this test's own text. A
+    /// tree that isn't a git checkout skips.
+    #[test]
+    fn the_repository_holds_nothing_internal() {
+        let root = crate::util::repo_root();
+        let grep = |needles: &[&str]| {
+            let mut cmd = std::process::Command::new("git");
+            cmd.arg("-C").arg(&root).args(["grep", "-I", "-n", "-F"]);
+            for n in needles {
+                cmd.args(["-e", n]);
+            }
+            cmd.output().ok()
+        };
+        let Some(control) = grep(&["fn the_repository_holds_nothing_internal"]) else {
+            return;
+        };
+        if control.status.code() == Some(128) {
+            return;
+        }
+        assert!(
+            String::from_utf8_lossy(&control.stdout).contains("xtask/src/lander.rs"),
+            "the positive control found nothing: {}",
+            String::from_utf8_lossy(&control.stderr)
+        );
+        let needles: Vec<&str> = super::INTERNAL_NEEDLES
+            .iter()
+            .copied()
+            .filter(|n| !n.contains('/'))
+            .collect();
+        let o = grep(&needles).expect("git grep");
+        let out = String::from_utf8_lossy(&o.stdout);
+        assert!(
+            out.trim().is_empty(),
+            "internal names in tracked files (spec 006 FR7):\n{out}"
+        );
+    }
+
+    /// spec 004 FR19, spec 006 FR7: the commits the lander and push make themselves use the
+    /// checkout's git identity, none written in the repository; without one they are refused up
+    /// front, naming the missing key (positive control: with both keys set it passes).
+    #[test]
+    fn tool_commits_need_the_checkouts_own_identity() {
+        let d = std::env::temp_dir().join(format!("slean-identity-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let home = d.join("home");
+        let repo = d.join("repo");
+        std::fs::create_dir_all(&home).unwrap();
+        std::fs::create_dir_all(&repo).unwrap();
+        let env: [(&str, &std::ffi::OsStr); 4] = [
+            ("HOME", home.as_os_str()),
+            ("XDG_CONFIG_HOME", home.as_os_str()),
+            ("GIT_CONFIG_NOSYSTEM", std::ffi::OsStr::new("1")),
+            ("GIT_CONFIG_GLOBAL", std::ffi::OsStr::new("/dev/null")),
+        ];
+        let git = |args: &[&str]| {
+            let st = std::process::Command::new("git")
+                .args(args)
+                .envs(env.iter().copied())
+                .current_dir(&repo)
+                .status()
+                .unwrap();
+            assert!(st.success(), "git {args:?}");
+        };
+        git(&["init", "-q"]);
+        let e = super::commit_identity_with(&repo, &env).unwrap_err();
+        assert!(e.contains("user.name"), "{e}");
+        git(&["config", "user.name", "t"]);
+        let e = super::commit_identity_with(&repo, &env).unwrap_err();
+        assert!(e.contains("user.email"), "{e}");
+        git(&["config", "user.email", "t@example.com"]);
+        assert_eq!(super::commit_identity_with(&repo, &env), Ok(()));
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     /// spec 004 FR19: a failure that isn't a branch's is never named by an empty line: its

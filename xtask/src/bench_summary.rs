@@ -98,10 +98,18 @@ mod tests {
             let Ok(text) = std::fs::read_to_string(f) else {
                 continue;
             };
-            for needle in ["devvm", ".facebook.com", "/home/", ".internalmeta.com"] {
+            for needle in crate::lander::INTERNAL_NEEDLES {
                 if text.contains(needle) {
                     bad.push(format!("{}: contains {needle:?}", f.display()));
                 }
+            }
+            // A home path in its short form (`~/work/…`); the tools' own dot directories
+            // (`~/.cache/slean-oracle/…`, named in reports) are no one's.
+            if text
+                .match_indices("~/")
+                .any(|(i, _)| !text[i + 2..].starts_with('.'))
+            {
+                bad.push(format!("{}: contains a home path (~/…)", f.display()));
             }
         }
         assert!(bad.is_empty(), "{bad:#?}");
