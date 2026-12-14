@@ -92,3 +92,10 @@ slean_version::if_lt_4_36! {
         )
     }
 }
+
+// v4.33 and v4.34: EmitLLVM's `quoteString` takes its string owned.
+slean_version::if_lt_4_35! {
+    pub fn quote_string_v434(s: lean_obj::LString) -> lean_obj::LString {
+        crate::compiler::ir::emit_llvm::quote_string(&s)
+    }
+}

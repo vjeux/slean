@@ -14,7 +14,10 @@ slean_version::abi_non_default_leaf_mod!(pub mod derived = "derived/slean-server
 
 pub mod compat_entries;
 pub mod compiler;
-pub mod library_suggestions;
+slean_version::if_ge_4_35! {
+    // v4.33 and v4.34 run their own compiled library suggestions (ports-compat.txt).
+    pub mod library_suggestions;
+}
 pub mod server;
 /// Proof-state snapshot RPC for AI tactic search (spec 032; perf-snapshot track).
 pub mod snapshot_rpc;
