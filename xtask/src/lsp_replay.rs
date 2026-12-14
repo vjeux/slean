@@ -210,60 +210,16 @@ impl Lsp {
         Ok((done, diagnostics))
     }
 
-    /// The workers' resident and peak resident memory in KiB (Linux: the server's children).
+    /// The workers' resident and peak resident memory in KiB: the server's children's.
     pub(crate) fn worker_memory(&self) -> (u64, u64) {
-        let pid = self.child.id();
-        let mut rss = 0;
-        let mut peak = 0;
-        // The processes whose parent is the server (`/proc/PID/task/TID/children` needs a kernel
-        // option).
-        for e in std::fs::read_dir("/proc").into_iter().flatten().flatten() {
-            if !e
-                .file_name()
-                .to_string_lossy()
-                .bytes()
-                .all(|b| b.is_ascii_digit())
-            {
-                continue;
-            }
-            let status = std::fs::read_to_string(e.path().join("status")).unwrap_or_default();
-            let ppid = status
-                .lines()
-                .find_map(|l| l.strip_prefix("PPid:"))
-                .and_then(|v| v.trim().parse::<u32>().ok());
-            if ppid != Some(pid) {
-                continue;
-            }
-            let field = |name: &str| -> u64 {
-                status
-                    .lines()
-                    .find_map(|l| l.strip_prefix(name))
-                    .and_then(|v| v.split_whitespace().next())
-                    .and_then(|v| v.parse().ok())
-                    .unwrap_or(0)
-            };
-            rss += field("VmRSS:");
-            peak += field("VmHWM:");
-        }
-        (rss, peak)
+        children_of(self.child.id())
+            .iter()
+            .fold((0, 0), |(r, p), c| (r + c.rss_kib, p + c.peak_kib))
     }
 
     /// The server's children (its file workers).
     pub(crate) fn workers(&self) -> usize {
-        let pid = self.child.id();
-        std::fs::read_dir("/proc")
-            .into_iter()
-            .flatten()
-            .flatten()
-            .filter(|e| {
-                std::fs::read_to_string(e.path().join("status"))
-                    .unwrap_or_default()
-                    .lines()
-                    .find_map(|l| l.strip_prefix("PPid:"))
-                    .and_then(|v| v.trim().parse::<u32>().ok())
-                    == Some(pid)
-            })
-            .count()
+        children_of(self.child.id()).len()
     }
 
     /// `shutdown` (its answer awaited), then `exit`: the server's exit status, once it has exited.
@@ -675,5 +631,99 @@ mod tests {
         assert_eq!(sorted(&a), sorted(&b));
         assert_ne!(sorted(&a), sorted(&json!([{"message": "x"}])));
         assert!(sorted(&Value::Null).is_empty());
+    }
+}
+
+/// A child process: its resident and peak resident memory in KiB.
+pub(crate) struct Worker {
+    pub rss_kib: u64,
+    pub peak_kib: u64,
+}
+
+/// The processes whose parent is `pid`. On Linux from /proc (`VmRSS`, `VmHWM`;
+/// `/proc/PID/task/TID/children` needs a kernel option). Elsewhere (macOS, which has no /proc)
+/// from `ps -A -o pid=,ppid=,rss=`, whose resident size is the current one: the peak there is the
+/// resident size when asked.
+pub(crate) fn children_of(pid: u32) -> Vec<Worker> {
+    if cfg!(target_os = "linux") {
+        let mut out = Vec::new();
+        for e in std::fs::read_dir("/proc").into_iter().flatten().flatten() {
+            if !e
+                .file_name()
+                .to_string_lossy()
+                .bytes()
+                .all(|b| b.is_ascii_digit())
+            {
+                continue;
+            }
+            let status = std::fs::read_to_string(e.path().join("status")).unwrap_or_default();
+            let ppid = status
+                .lines()
+                .find_map(|l| l.strip_prefix("PPid:"))
+                .and_then(|v| v.trim().parse::<u32>().ok());
+            if ppid != Some(pid) {
+                continue;
+            }
+            let field = |name: &str| -> u64 {
+                status
+                    .lines()
+                    .find_map(|l| l.strip_prefix(name))
+                    .and_then(|v| v.split_whitespace().next())
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(0)
+            };
+            out.push(Worker {
+                rss_kib: field("VmRSS:"),
+                peak_kib: field("VmHWM:"),
+            });
+        }
+        return out;
+    }
+    let Ok(o) = std::process::Command::new("ps")
+        .args(["-A", "-o", "pid=,ppid=,rss="])
+        .output()
+    else {
+        return Vec::new();
+    };
+    ps_children(&String::from_utf8_lossy(&o.stdout), pid)
+}
+
+/// [`children_of`] from `ps -o pid=,ppid=,rss=` lines.
+fn ps_children(ps: &str, pid: u32) -> Vec<Worker> {
+    ps.lines()
+        .filter_map(|l| {
+            let mut w = l.split_whitespace().map(|v| v.parse::<u64>().ok());
+            let (_child, ppid, rss) = (w.next()??, w.next()??, w.next()??);
+            (ppid == u64::from(pid)).then_some(Worker {
+                rss_kib: rss,
+                peak_kib: rss,
+            })
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod children_tests {
+    use super::*;
+
+    /// spec 004 FR29: the file workers are found and measured without /proc (macOS): from `ps`,
+    /// the children of the server's pid, their resident size in KiB.
+    #[test]
+    fn workers_are_found_from_ps_where_there_is_no_proc() {
+        let ps = "    1     0  1200\n  4242     1 80000\n  4243  4242 512000\n  4244  4242 1024\n";
+        let c = ps_children(ps, 4242);
+        assert_eq!(c.len(), 2);
+        assert_eq!(c.iter().map(|c| c.rss_kib).sum::<u64>(), 513024);
+        assert!(c.iter().all(|c| c.peak_kib == c.rss_kib));
+        assert!(ps_children(ps, 9).is_empty());
+        // This process's own children, on this platform: one `sleep`, found and then gone.
+        let mut sleep = std::process::Command::new("sleep")
+            .arg("5")
+            .spawn()
+            .unwrap();
+        let found = children_of(std::process::id()).len();
+        let _ = sleep.kill();
+        let _ = sleep.wait();
+        assert!(found >= 1, "{found}");
     }
 }
