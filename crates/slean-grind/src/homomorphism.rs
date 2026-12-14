@@ -21,6 +21,7 @@ use slean_sym::name;
 
 name! {
     EQ = "Eq",
+    HEQ_FORBIDDEN = "HEq",
     NAT = "Nat",
     HAND_HAND = "HAnd.hAnd",
     HMOD_HMOD = "HMod.hMod",
@@ -434,13 +435,39 @@ fn fire_preds(g: &mut GoalM<'_>, e: &Expr, generation: &Nat) -> Res<()> {
     Ok(())
 }
 
+/// `isForbidden e` (private, v4.37): equalities (translated by `processNewEq` when classes merge,
+/// #15859), heterogeneous ones too from v4.37, and raw `Nat` literals (#15857, v4.37) are not
+/// internalized. Before v4.37 only `Eq` applications are skipped.
+fn is_forbidden(e: &Expr) -> bool {
+    slean_version::if_else_ge_4_37!({
+        {
+            let mut f = e;
+            while let ExprView::App { r#fn, .. } = f.view() {
+                f = r#fn;
+            }
+            match f.view() {
+                ExprView::Const { decl_name, .. } => {
+                    decl_name == EQ.get() || decl_name == HEQ_FORBIDDEN.get()
+                }
+                ExprView::Lit { a0 } => matches!(
+                    a0.view(),
+                    lean_types::lean::expr::LiteralView::NatVal { .. }
+                ),
+                _ => false,
+            }
+        }
+    } else {
+        const_head(e).is_some_and(|h| h == EQ.get())
+    })
+}
+
 /// `internalize e parent?`: `e` rewritten by the homomorphism theorems (the result asserted equal
 /// to it), or the predicate theorems fired on it.
 pub fn internalize(g: &mut GoalM<'_>, e: Expr, _parent: &lean_types::Option<Expr>) -> Res<()> {
     if !crate::handles::config(g).hom() {
         return Ok(());
     }
-    if const_head(&e).is_some_and(|h| h == EQ.get()) {
+    if is_forbidden(&e) {
         return Ok(());
     }
     let key = ExprPtr::mk(e.clone());
@@ -471,6 +498,17 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, _parent: &lean_types::Option<Expr
         )?;
         let (a, b) = (e.clone(), rexpr.clone());
         crate::handles::trace_goal(g, CLS_HOM.get(), |_| Ok(m!(a, "\n===>\n", b)))?;
+        // v4.37: ground evaluation steps proved by `Eq.refl` may only type check at default
+        // transparency (#15867): the proof carries the expected proposition.
+        let h = slean_version::if_else_ge_4_37!({
+            {
+                let eq =
+                    crate::meta_calls::mk_eq(crate::handles::meta(g), e.clone(), rexpr.clone())?;
+                slean_meta::app_builder::mk_expected_prop_hint(h, eq)
+            }
+        } else {
+            h
+        });
         crate::goal_types::push_eq(g, e, rexpr, h)
     } else {
         fire_preds(g, &e, &generation)
@@ -489,8 +527,12 @@ fn rewrite_eq(g: &mut GoalM<'_>, a: &Expr, b: &Expr) -> Res<Option<(Expr, Expr, 
     if !crate::handles::config(g).hom() {
         return Ok(None);
     }
-    if !crate::goal_types::has_same_type(crate::handles::meta(g), a.clone(), b.clone())? {
-        return Ok(None);
+    // v4.37 dropped this check: the solver framework only sends equalities between terms whose
+    // types pass `hasSameTypeI`.
+    slean_version::if_lt_4_37! {
+        if !crate::goal_types::has_same_type(crate::handles::meta(g), a.clone(), b.clone())? {
+            return Ok(None);
+        }
     }
     let eq = crate::meta_calls::mk_eq(crate::handles::meta(g), a.clone(), b.clone())?;
     let eq = slean_sym::sym_m::share_common(crate::handles::sym(g), eq)?;

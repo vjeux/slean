@@ -257,6 +257,37 @@ fn unary_bv(
     })
 }
 
+/// v4.37's `isSafeBitVecWidth w` guard of the evaluating propagators (`true` before v4.37).
+fn safe_width(w: &Nat) -> bool {
+    slean_version::if_else_ge_4_37!({ slean_env::safe_exponentiation::is_safe_bit_vec_width(w) } else { {
+        let _ = w;
+        true
+    } })
+}
+
+/// v4.37's `checkShiftLeft v.toNat i` guard of left shifts (`true` before v4.37 and for the other
+/// shifts).
+fn safe_left_shift(g: &mut GoalM<'_>, is_left_shift: bool, v: &BitVec, i: &Nat) -> Res<bool> {
+    slean_version::if_else_ge_4_37!({
+        {
+            if !is_left_shift {
+                return Ok(true);
+            }
+            slean_env::safe_exponentiation::check_shift_left(
+                crate::handles::core(g),
+                &bv_nat(v),
+                i.clone(),
+                true,
+            )
+        }
+    } else {
+        {
+            let _ = (g, is_left_shift, v, i);
+            Ok(true)
+        }
+    })
+}
+
 /// `extendBV declName op e` (private, inlined): the width `m` is the application's first explicit
 /// argument.
 fn extend_bv(
@@ -271,6 +302,9 @@ fn extend_bv(
     let Some(m) = get_nat_value_q(g, &get_arg(e, 1))? else {
         return Ok(());
     };
+    if !safe_width(&m) {
+        return Ok(());
+    }
     unary_op(g, e, |g, r| {
         let Some((n, v)) = get_bv_value_q(g, r)? else {
             return Ok(None);
@@ -285,6 +319,7 @@ fn extract_bv(
     g: &mut GoalM<'_>,
     e: &Expr,
     decl_name: &Name,
+    width: impl Fn(&Nat, &Nat) -> Nat,
     op: impl FnOnce(&Nat, &Nat, &Nat, &BitVec) -> (Nat, BitVec),
 ) -> Res<()> {
     if !is_app_of_arity(e, decl_name, 4) {
@@ -296,6 +331,9 @@ fn extract_bv(
     let Some(j) = get_nat_value_q(g, &get_arg(e, 2))? else {
         return Ok(());
     };
+    if !safe_width(&width(&i, &j)) {
+        return Ok(());
+    }
     unary_op(g, e, |g, r| {
         let Some((n, v)) = get_bv_value_q(g, r)? else {
             return Ok(None);
@@ -337,6 +375,7 @@ fn shift_bv(
     e: &Expr,
     decl_name: &Name,
     arity: usize,
+    is_left_shift: bool,
     op: impl FnOnce(&Nat, &BitVec, &Nat) -> BitVec,
 ) -> Res<()> {
     if !is_app_of_arity(e, decl_name, arity) {
@@ -349,6 +388,9 @@ fn shift_bv(
         let Some(i) = get_nat_value_q(g, r2)? else {
             return Ok(None);
         };
+        if !safe_left_shift(g, is_left_shift, &v, &i)? {
+            return Ok(None);
+        }
         let w = op(&n, &v, &i);
         Ok(Some(mk_bv_lit(g, &n, &w)?))
     })
@@ -381,6 +423,7 @@ fn h_shift_bv(
     g: &mut GoalM<'_>,
     e: &Expr,
     decl_name: &Name,
+    is_left_shift: bool,
     op: impl FnOnce(&Nat, &BitVec, &Nat) -> BitVec,
 ) -> Res<()> {
     if !is_app_of_arity(e, decl_name, 6) {
@@ -397,6 +440,9 @@ fn h_shift_bv(
         } else {
             return Ok(None);
         };
+        if !safe_left_shift(g, is_left_shift, &v, &amount)? {
+            return Ok(None);
+        }
         let w = op(&n, &v, &amount);
         Ok(Some(mk_bv_lit(g, &n, &w)?))
     })
@@ -523,6 +569,9 @@ pub fn propagate_bv_of_nat(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let Some(w) = get_nat_value_q(g, &get_arg(&e, 0))? else {
         return Ok(());
     };
+    if !safe_width(&w) {
+        return Ok(());
+    }
     unary_op(g, &e, |g, r| {
         let Some(n) = get_nat_value_q(g, r)? else {
             return Ok(None);
@@ -546,6 +595,9 @@ pub fn propagate_bv_of_int(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let Some(w) = get_nat_value_q(g, &get_arg(&e, 0))? else {
         return Ok(());
     };
+    if !safe_width(&w) {
+        return Ok(());
+    }
     unary_op(g, &e, |g, r| {
         let Some(i) = get_int_value_q(g, r)? else {
             return Ok(None);
@@ -587,7 +639,7 @@ pub fn propagate_bv_sign_extend(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     up
 )]
 pub fn propagate_bv_extract_lsb_prime(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    extract_bv(g, &e, EXTRACT_LSB_PRIME.get(), |n, start, len, v| {
+    extract_bv(g, &e, EXTRACT_LSB_PRIME.get(), |_, len| len.clone(), |n, start, len, v| {
         (len.clone(), bv::extract_lsb_prime(n, start, len, v))
     })
 }
@@ -600,12 +652,18 @@ pub fn propagate_bv_extract_lsb_prime(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     up
 )]
 pub fn propagate_bv_extract_lsb(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    extract_bv(g, &e, EXTRACT_LSB.get(), |n, hi, lo, v| {
+    extract_bv(
+        g,
+        &e,
+        EXTRACT_LSB.get(),
+        |hi, lo| hi.sub(lo).add(&Nat::small(1)),
+        |n, hi, lo, v| {
         (
             hi.sub(lo).add(&Nat::small(1)),
             bv::extract_lsb(n, hi, lo, v),
         )
-    })
+    },
+    )
 }
 
 /// `propagateBVReplicate e`.
@@ -626,6 +684,9 @@ pub fn propagate_bv_replicate(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
         let Some((n, v)) = get_bv_value_q(g, r)? else {
             return Ok(None);
         };
+        if !safe_width(&n.mul(&i)) {
+            return Ok(None);
+        }
         let w = bv::replicate(&n, &i, &v);
         Ok(Some(mk_bv_lit(g, &n.mul(&i), &w)?))
     })
@@ -686,6 +747,9 @@ pub fn propagate_bv_append(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
         let Some((n2, v2)) = get_bv_value_q(g, r2)? else {
             return Ok(None);
         };
+        if !safe_width(&n1.add(&n2)) {
+            return Ok(None);
+        }
         let w = bv::append(&n1, &n2, &v1, &v2);
         Ok(Some(mk_bv_lit(g, &n1.add(&n2), &w)?))
     })
@@ -699,7 +763,7 @@ pub fn propagate_bv_append(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     up
 )]
 pub fn propagate_bv_shift_left(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    shift_bv(g, &e, SHIFT_LEFT.get(), 3, |n, v, i| {
+    shift_bv(g, &e, SHIFT_LEFT.get(), 3, true, |n, v, i| {
         bv::shift_left(n, v, i)
     })
 }
@@ -712,7 +776,7 @@ pub fn propagate_bv_shift_left(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     up
 )]
 pub fn propagate_bv_ushift_right(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    shift_bv(g, &e, USHIFT_RIGHT.get(), 3, |n, v, i| {
+    shift_bv(g, &e, USHIFT_RIGHT.get(), 3, false, |n, v, i| {
         bv::ushift_right(n, v, i)
     })
 }
@@ -725,7 +789,7 @@ pub fn propagate_bv_ushift_right(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     up
 )]
 pub fn propagate_bv_sshift_right(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    shift_bv(g, &e, SSHIFT_RIGHT.get(), 3, |n, v, i| {
+    shift_bv(g, &e, SSHIFT_RIGHT.get(), 3, false, |n, v, i| {
         bv::sshift_right(n, v.clone(), i)
     })
 }
@@ -738,7 +802,7 @@ pub fn propagate_bv_sshift_right(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     up
 )]
 pub fn propagate_bv_rotate_left(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    shift_bv(g, &e, ROTATE_LEFT.get(), 3, |n, v, i| {
+    shift_bv(g, &e, ROTATE_LEFT.get(), 3, false, |n, v, i| {
         bv::rotate_left(n, v, i)
     })
 }
@@ -751,7 +815,7 @@ pub fn propagate_bv_rotate_left(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     up
 )]
 pub fn propagate_bv_rotate_right(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    shift_bv(g, &e, ROTATE_RIGHT.get(), 3, |n, v, i| {
+    shift_bv(g, &e, ROTATE_RIGHT.get(), 3, false, |n, v, i| {
         bv::rotate_right(n, v, i)
     })
 }
@@ -764,7 +828,7 @@ pub fn propagate_bv_rotate_right(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     up
 )]
 pub fn propagate_bv_h_shift_left(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    h_shift_bv(g, &e, HSHIFT_LEFT.get(), |n, v, i| bv::shift_left(n, v, i))
+    h_shift_bv(g, &e, HSHIFT_LEFT.get(), true, |n, v, i| bv::shift_left(n, v, i))
 }
 
 /// `propagateBVHShiftRight e` (`>>>`: `BitVec.ushiftRight`).
@@ -775,7 +839,7 @@ pub fn propagate_bv_h_shift_left(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     up
 )]
 pub fn propagate_bv_h_shift_right(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    h_shift_bv(g, &e, HSHIFT_RIGHT.get(), |n, v, i| {
+    h_shift_bv(g, &e, HSHIFT_RIGHT.get(), false, |n, v, i| {
         bv::ushift_right(n, v, i)
     })
 }
