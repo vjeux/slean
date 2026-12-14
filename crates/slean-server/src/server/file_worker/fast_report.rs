@@ -113,6 +113,18 @@ fn collected_for(pos: u64, cmd: &CommandParsedSnapshot) -> Option<Recording> {
         .map(CollectedCommand::recording)
 }
 
+/// [`collected_for`], taken out of the stash: the kept version's recordings move into it rather than
+/// being copied (the stash drops the settled frames right after anyway).
+fn take_collected_for(pos: u64, cmd: &CommandParsedSnapshot) -> Option<Recording> {
+    let fp = slean_record::syntax_fp_of(cmd.stx().as_obj());
+    let mut stash = STASH.lock().unwrap_or_else(|e| e.into_inner());
+    stash.extend(slean_record::take_collected());
+    let i = stash
+        .iter()
+        .rposition(|c| c.pos == pos && c.syntax == fp && c.settled())?;
+    Some(stash.remove(i).into_recording())
+}
+
 /// Keeps the version whose report just ended (`snap` processing `text`), with its commands'
 /// recordings: collected during its run, or kept from the last version for the commands that end
 /// before the first difference (the same text after the same text). Commands without one are left out, and an edit whose
@@ -134,7 +146,7 @@ pub(crate) fn keep(text: &str, snap: &HeaderParsedSnapshot) {
     let spans = cmds.spans(text.len());
     for (c, &(start, end)) in cmds.cmds.iter().zip(&spans) {
         let pos = start as u64;
-        let r = collected_for(pos, c).or_else(|| {
+        let r = take_collected_for(pos, c).or_else(|| {
             kept.as_ref()
                 .filter(|_| end as u64 <= reused_below)
                 .and_then(|k| k.recs.get(&pos).cloned())

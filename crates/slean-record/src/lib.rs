@@ -308,7 +308,23 @@ impl Frame {
     }
 
     fn into_recording(self) -> Recording {
-        let st = self.0.lock().unwrap();
+        // The frame's last holder moves its lists out instead of copying them.
+        let st = match Arc::try_unwrap(self.0) {
+            Ok(m) => {
+                let st = m.into_inner().unwrap_or_else(|e| e.into_inner());
+                return Recording {
+                    reads: st.reads,
+                    writes: st.writes,
+                    added: st.added,
+                    entries: st.entries,
+                    opaque: st.opaque,
+                    key_writes: st.key_writes,
+                    whole: st.whole,
+                };
+            }
+            Err(shared) => shared,
+        };
+        let st = st.lock().unwrap();
         Recording {
             reads: st.reads.clone(),
             writes: st.writes.clone(),
@@ -384,6 +400,12 @@ impl CollectedCommand {
     /// What the command recorded so far.
     pub fn recording(&self) -> Recording {
         self.frame.clone().into_recording()
+    }
+
+    /// What the command recorded, taken: its lists moved out when nothing else holds its frame (a
+    /// settled command), copied otherwise.
+    pub fn into_recording(self) -> Recording {
+        self.frame.into_recording()
     }
 }
 

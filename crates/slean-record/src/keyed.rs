@@ -16,7 +16,7 @@ use lean_types::init::prelude::{Name, NameView};
 pub fn name_fp(n: &Name) -> Fp {
     use lean_obj::Value;
     thread_local! {
-        static MEMO: std::cell::RefCell<rustc_hash::FxHashMap<u64, Vec<(Name, Fp)>>> =
+        static MEMO: std::cell::RefCell<rustc_hash::FxHashMap<u64, (Name, Fp)>> =
             std::cell::RefCell::new(rustc_hash::FxHashMap::default());
     }
     if crate::hints_enabled() {
@@ -25,8 +25,8 @@ pub fn name_fp(n: &Name) -> Fp {
     // `Name.hash`: the hash a name's constructor caches, 1723 for `anonymous`.
     let h = n.as_obj().ctor().map_or(1723, |c| c.u64(0));
     MEMO.with(|memo| {
-        if let Some(bucket) = memo.borrow().get(&h)
-            && let Some((_, fp)) = bucket.iter().find(|(m, _)| same_name(m, n))
+        if let Some((m, fp)) = memo.borrow().get(&h)
+            && same_name(m, n)
         {
             return *fp;
         }
@@ -36,7 +36,8 @@ pub fn name_fp(n: &Name) -> Fp {
         if memo.len() > 1 << 16 {
             memo.clear();
         }
-        memo.entry(h).or_default().push((n.clone(), fp));
+        // One name a hash (a colliding one replaces it): no allocation per entry.
+        memo.insert(h, (n.clone(), fp));
         fp
     })
 }
