@@ -572,8 +572,13 @@ pub fn edges_report(root: &Path) -> String {
 /// spec 016 FR58: the new dependencies the `fn-edge` and `st-edge` references need that cost the build
 /// nothing: with each added in turn (most references first), neither the longest dependency chain
 /// nor the depending crate's own chain grows (crates weighted by Rust source bytes), and no cycle
-/// forms. slean-ir gains none (xtask builds it). Added to the crates' Cargo.toml when `write`.
-pub fn add_free_edges(root: &Path, write: bool) -> Result<Vec<(String, String, usize)>, String> {
+/// forms. slean-ir gains none (xtask builds it). Added to the crates' Cargo.toml when `write`. With
+/// `own_chain_may_grow`, also those that only lengthen the depending crate's own chain.
+pub fn add_free_edges(
+    root: &Path,
+    write: bool,
+    own_chain_may_grow: bool,
+) -> Result<Vec<(String, String, usize)>, String> {
     let mut deps = dependency_graph(root);
     let weight: BTreeMap<String, u64> = deps
         .keys()
@@ -608,7 +613,9 @@ pub fn add_free_edges(root: &Path, write: bool) -> Result<Vec<(String, String, u
         with.entry(a.clone()).or_default().insert(b.clone());
         let after = finish_times(&with, &weight);
         let max = |f: &BTreeMap<String, u64>| f.values().copied().max().unwrap_or(0);
-        if after[&a] > before[&a] || max(&after) > max(&before) {
+        // With `own_chain_may_grow`, the depending crate may finish later, so long as the longest
+        // chain (the cold build's critical path, given enough cores) stays as it is.
+        if (!own_chain_may_grow && after[&a] > before[&a]) || max(&after) > max(&before) {
             continue;
         }
         deps = with;
