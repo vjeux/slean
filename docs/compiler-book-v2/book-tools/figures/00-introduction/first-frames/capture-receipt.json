@@ -1,0 +1,12 @@
+{
+  "chapter_id": "00-introduction",
+  "figure_source": "f056cfeb5101ffba5b50faebc55f494c7073d910849b0eccbc8f66f1f4e2e8d7",
+  "files": {
+    "0.1-1440.html": "2f1f62a8147ebca1552bd317e86ccc74fa6474509dc407317bcbce158914f844",
+    "0.1-390.html": "c545f1110fe8513e1b9e635a9a1ea93af7828eb280cdcdf114cf3ac51841c39e",
+    "0.2-1440.html": "a0e4abd11798c2e248eeadcba6bbd636f66d01064cf82cb0f703a8956473e52a",
+    "0.2-390.html": "4c9933ba58ecc09358a3fb59e962f79467039d0a919fcce4cc61aeccf6f96901",
+    "fallback.css": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "schema": 1
+}

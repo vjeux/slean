@@ -1,0 +1,12 @@
+@media (max-width:600px) { @scope ([data-figure="1.4"]) {
+.alloc-hit[data-act] { cursor: pointer; touch-action: manipulation; }
+.alloc-hit:focus-visible { outline: none; }
+.alloc-hit:is(:focus-visible, :hover) .alloc-face { stroke: var(--rust); stroke-width: 3; }
+.alloc-hit:focus-visible .alloc-face { stroke-dasharray: 4, 2; }
+} }
+@media (min-width:601px) { @scope ([data-figure="1.4"]) {
+.alloc-hit[data-act] { cursor: pointer; touch-action: manipulation; }
+.alloc-hit:focus-visible { outline: none; }
+.alloc-hit:is(:focus-visible, :hover) .alloc-face { stroke: var(--rust); stroke-width: 3; }
+.alloc-hit:focus-visible .alloc-face { stroke-dasharray: 4, 2; }
+} }
