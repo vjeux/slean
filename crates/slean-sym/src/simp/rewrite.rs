@@ -132,14 +132,15 @@ pub fn theorem_rewrite(d: &mut SimpM<'_>, thm: &Theorem, e: &Expr, dis: &Obj) ->
                                 let _ = &mask_v433;
                                 let mask = slean_version::if_else_ge_4_34!({ thm.rhs_var_mask() } else { &mask_v433 });
                                 let val = meta(d).instantiate_mvars(proof);
-                                let val = if lean_calls::init::data::nat::bitwise::basic::test_bit(
-                                    mask,
-                                    &Nat::from_u64(i as u64),
-                                ) {
-                                    share_common(sym(d), val)?
-                                } else {
-                                    val
-                                };
+                                let val =
+                                    if slean_init::arith::init::data::nat::bitwise::basic::test_bit(
+                                        mask,
+                                        &Nat::from_u64(i as u64),
+                                    ) {
+                                        share_common(sym(d), val)?
+                                    } else {
+                                        val
+                                    };
                                 slean_meta::imports::mvar_id_assign(
                                     meta(d),
                                     mvar_id.clone(),

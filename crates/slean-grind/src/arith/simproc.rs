@@ -722,7 +722,7 @@ pub fn norm_pow_rat_int(m: &mut MetaSimpM<'_>, e: Expr) -> Res<TransformStep> {
         // `Rat.zpow_neg` is a normalization rule.
         return cont();
     }
-    let p = lean_calls::init::data::rat::basic::pow(v1, &v2.nat_abs());
+    let p = slean_init::arith::init::data::rat::basic::pow(v1, &v2.nat_abs());
     Ok(TransformStep::done(
         crate::arith::field_norm_num::rat_to_expr(&p),
     ))

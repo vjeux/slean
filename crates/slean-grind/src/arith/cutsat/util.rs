@@ -8,8 +8,8 @@
 
 use crate::arith::util::{is_int_type, is_nat_type, quote_if_arith_term, shrink};
 use crate::handles::{Res, config, meta, throw_error};
-use lean_calls::init::data::int::linear as poly_ops;
-use lean_calls::init::data::rat::basic as rat;
+use slean_init::arith::init::data::int::linear as poly_ops;
+use slean_init::arith::init::data::rat::basic as rat;
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt, TreeSetExt};
 use lean_obj::closure::Closure;
 use lean_obj::{Int, Nat, Obj, Value};
@@ -562,7 +562,7 @@ pub fn diseq_satisfied(g: &mut GoalM<'_>, c: DiseqCnstr) -> Res<LBool> {
     let Some(v) = poly_eval_q(g, c.p().clone())?.get().cloned() else {
         return Ok(LBool::Undef);
     };
-    Ok(lbool(!rat::dec_eq(&v, &rat_zero())))
+    Ok(lbool(!lean_calls::init::data::rat::basic::dec_eq(&v, &rat_zero())))
 }
 
 /// `EqCnstr.satisfied c`.
@@ -570,7 +570,7 @@ pub fn eq_satisfied(g: &mut GoalM<'_>, c: EqCnstr) -> Res<LBool> {
     let Some(v) = poly_eval_q(g, c.p().clone())?.get().cloned() else {
         return Ok(LBool::Undef);
     };
-    Ok(lbool(rat::dec_eq(&v, &rat_zero())))
+    Ok(lbool(lean_calls::init::data::rat::basic::dec_eq(&v, &rat_zero())))
 }
 
 /// `Poly.findVarToSubst p`: a monomial `k*x` of `p` whose `x` was eliminated by `c`.
@@ -821,7 +821,7 @@ pub fn poly_norm_comm_ring_q(
             LOption::some(crate::arith::util::get_int_module_virtual_parent()),
         )?;
         let p2 = crate::arith::cutsat::var::to_poly(r.inner_mut(), e1)?;
-        if poly_ops::inst_b_eq_poly_beq(&p, &p2) {
+        if lean_types::derive::beq(&p, &p2) {
             return Ok(LOption::none());
         }
         modify(r.inner_mut(), |s| s.with_used_comm_ring(true));

@@ -9,8 +9,6 @@
 
 #![forbid(unsafe_code)]
 
-use lean_calls::init::data::int::linear as ilc;
-use lean_calls::init::data::nat::internal::linear as nlc;
 use lean_calls::lean as lc;
 use lean_obj::closure::Closure;
 use lean_obj::{Int, LArray, Nat, Value};
@@ -23,6 +21,8 @@ use lean_types::init::data::nat::internal::linear::{
 use lean_types::init::data::r_array::{RArray, RArrayApi as _};
 use lean_types::lean::meta::k_expr_map::KExprMap;
 use slean_core::rt::views::*;
+use slean_init::arith::init::data::int::linear as ilc;
+use slean_init::arith::init::data::nat::internal::linear as nlc;
 use slean_meta::basic::MetaM;
 use slean_meta::expr_match::safe::{app_args, app_args_m};
 use slean_meta::imports::MetaResult;

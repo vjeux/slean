@@ -1264,10 +1264,7 @@ fn nat_blt(a: Lit, b: Lit) -> Lit {
     Lit::Bool(nat(a) < nat(b))
 }
 fn nat_test_bit(a: Lit, b: Lit) -> Lit {
-    Lit::Bool(lean_calls::init::data::nat::bitwise::basic::test_bit(
-        &nat(a),
-        &nat(b),
-    ))
+    Lit::Bool(slean_init::arith::init::data::nat::bitwise::basic::test_bit(&nat(a), &nat(b)))
 }
 fn nat_dec_eq(a: &Lit, b: &Lit) -> bool {
     a == b

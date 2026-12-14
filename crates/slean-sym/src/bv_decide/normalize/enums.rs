@@ -32,7 +32,7 @@ const MATCH_EQ_COND_SUFFIX: &str = "eq_cond_enumToBitVec";
 
 /// `getBitVecSize domainSize`: the bits that index `domainSize` constructors.
 pub fn get_bit_vec_size(domain_size: &Nat) -> Nat {
-    let bv_size = lean_calls::init::data::nat::log2::log2(domain_size);
+    let bv_size = slean_init::arith::init::data::nat::log2::log2(domain_size);
     if lean_calls::init::prelude::pow(&Nat::small(2), &bv_size) == *domain_size {
         bv_size
     } else {

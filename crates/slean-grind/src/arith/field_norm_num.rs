@@ -9,7 +9,7 @@
 //! Safe code over MetaM and lean-types views; entries from export!.
 
 use crate::handles::Res;
-use lean_calls::init::data::rat::basic as rat;
+use slean_init::arith::init::data::rat::basic as rat;
 use lean_obj::{Int, LArray, Nat};
 use lean_types::init::data::rat::basic::{Rat, RatApi};
 use lean_types::init::prelude::Name;

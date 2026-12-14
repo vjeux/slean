@@ -2472,7 +2472,7 @@ pub fn nat_log2_exact(n: &Nat) -> Option<Nat> {
     if n.is_zero() {
         return None;
     }
-    let k = lean_calls::init::data::nat::log2::log2(n);
+    let k = slean_init::arith::init::data::nat::log2::log2(n);
     (pow2(&k) == *n).then_some(k)
 }
 
@@ -2515,7 +2515,7 @@ pub fn is_two_pow(w: &Nat, x: &Nat) -> Option<Nat> {
     while counter < *w {
         let attempt = bv_val(
             w,
-            &lean_calls::init::data::nat::bitwise::basic::shift_left(&Nat::small(1), &counter),
+            &Nat::small(1).shiftl(&counter),
         );
         if attempt == *x {
             return Some(counter);
@@ -2612,7 +2612,7 @@ pub fn clamp_shift_amount(
 ) -> Res<(Expr, Expr, Expr)> {
     let v_expr = lit_nat(
         d,
-        &lean_calls::init::data::nat::log2::log2(w).add(&Nat::small(1)),
+        &slean_init::arith::init::data::nat::log2::log2(w).add(&Nat::small(1)),
     )?;
     let clamped = bv_mk_of_nat_clamp(sym(d), &v_expr, rhs_expr)?;
     let two = lit_nat(d, &Nat::small(2))?;

@@ -6,9 +6,7 @@
 
 use crate::basic::{MetaM, MetaOps};
 use crate::imports::MetaResult;
-slean_version::if_ge_4_37! {
-    use lean_calls::lean as lc;
-}
+slean_version::if_ge_4_37! {}
 use lean_obj::{Int, Nat};
 use lean_types::lean::expr::LiteralView;
 use slean_core::rt::views::*;
@@ -492,7 +490,7 @@ fn get_rat_value_num_q(
     let Some((n, _)) = get_of_nat_value_q(m, &args[2], N_RAT.get())? else {
         return Ok(None);
     };
-    Ok(Some(lean_calls::init::data::rat::basic::neg(nat_to_rat(n))))
+    Ok(Some(slean_init::arith::init::data::rat::basic::neg(nat_to_rat(n))))
 }
 }
 
@@ -514,7 +512,7 @@ pub fn get_rat_value_q(
         let Some((d, _)) = get_of_nat_value_q(m, &args[5], N_RAT.get())? else {
             return Ok(None);
         };
-        return Ok(Some(lean_calls::init::data::rat::basic::div(
+        return Ok(Some(slean_init::arith::init::data::rat::basic::div(
             &n,
             nat_to_rat(d),
         )));

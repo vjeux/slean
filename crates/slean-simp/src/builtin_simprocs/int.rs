@@ -314,7 +314,7 @@ pub mod exports {
     )]
     pub fn reduce_fdiv(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_bin(m, &e, N_FDIV.get(), 2, |a, b| {
-            lean_calls::init::data::int::div_mod::basic::fdiv(a, b)
+            slean_init::arith::init::data::int::div_mod::basic::fdiv(a, b)
         })
     }
     #[lean_obj::builtin_dsimproc(
@@ -325,7 +325,7 @@ pub mod exports {
     )]
     pub fn reduce_fmod(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_bin(m, &e, N_FMOD.get(), 2, |a, b| {
-            lean_calls::init::data::int::div_mod::basic::fmod(a, b)
+            slean_init::arith::init::data::int::div_mod::basic::fmod(a, b)
         })
     }
     #[lean_obj::builtin_dsimproc(
@@ -336,7 +336,7 @@ pub mod exports {
     )]
     pub fn reduce_bdiv(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_bin_int_nat_op(m, &e, N_BDIV.get(), |a, b| {
-            lean_calls::init::data::int::div_mod::basic::bdiv(a, b)
+            slean_init::arith::init::data::int::div_mod::basic::bdiv(a, b)
         })
     }
     #[lean_obj::builtin_dsimproc(
@@ -347,7 +347,7 @@ pub mod exports {
     )]
     pub fn reduce_bmod(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_bin_int_nat_op(m, &e, N_BMOD.get(), |a, b| {
-            lean_calls::init::data::int::div_mod::basic::bmod(a, b)
+            slean_init::arith::init::data::int::div_mod::basic::bmod(a, b)
         })
     }
     #[lean_obj::builtin_dsimproc(

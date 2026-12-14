@@ -10,7 +10,7 @@
 use crate::arith::model_util::is_interpreted_term;
 use crate::handles::{Res, get_goal, meta};
 use crate::meta_calls::{infer_type, is_def_eq};
-use lean_calls::init::data::rat::basic as rat;
+use slean_init::arith::init::data::rat::basic as rat;
 use lean_obj::{Int, Nat};
 use lean_types::init::data::rat::basic::Rat;
 use lean_types::init::meta_types::TransparencyMode;
@@ -330,7 +330,7 @@ pub fn eq_assignment(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<bool> {
     let Some(v2) = get_assignment_ext_q(g, &b)? else {
         return Ok(false);
     };
-    Ok(rat::dec_eq(&v1, &v2))
+    Ok(lean_calls::init::data::rat::basic::dec_eq(&v1, &v2))
 }
 
 /// `natCastToInt?`'s C entry signature.

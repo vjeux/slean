@@ -14,8 +14,8 @@ use lean_types::lean::meta::sym::lit_values::{BitVecValue, FinValue};
 use lean_types::prelude::*;
 use lean_types::{Boxed, Option as LOption};
 
-use lean_calls::init::data::rat::basic::{div as rat_div, of_int as rat_of_int};
 use lean_calls::init::prelude::{bit_vec_of_nat as bitvec_of_nat, char_of_nat};
+use slean_init::arith::init::data::rat::basic::{div as rat_div, of_int as rat_of_int};
 
 name! {
     OF_NAT = "OfNat.ofNat",

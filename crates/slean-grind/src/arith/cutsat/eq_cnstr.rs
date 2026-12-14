@@ -21,7 +21,7 @@ use super::var::{mk_var, to_poly};
 use crate::handles::{
     Res, config, meta, panic_m, report_issue, sym, throw_error, trace, with_inc_rec_depth,
 };
-use lean_calls::init::data::int::linear as poly_ops;
+use slean_init::arith::init::data::int::linear as poly_ops;
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt, PersistentHashSetExt, TreeSetExt};
 use lean_obj::{Int, Nat, Value};
 use lean_types::init::data::int::linear::{Expr as LinExpr, Poly, PolyView};
@@ -247,7 +247,7 @@ fn diseq_find_le(g: &mut GoalM<'_>, c: &DiseqCnstr) -> Res<bool> {
         };
         let found = cs.foldl(None, |found, c2: &LeCnstr| {
             found.or_else(|| {
-                (poly_ops::inst_b_eq_poly_beq(c.p(), c2.p()) || is_neg_eq(c.p(), c2.p()))
+                (lean_types::derive::beq(c.p(), c2.p()) || is_neg_eq(c.p(), c2.p()))
                     .then(|| c2.clone())
             })
         });
@@ -1198,7 +1198,7 @@ fn internalize_int(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
     })?;
     let x = mk_var(g, e.clone())?;
     let unit = Poly::add(int(1), x.clone(), Poly::num(int(0)));
-    if poly_ops::inst_b_eq_poly_beq(&p, &unit) {
+    if lean_types::derive::beq(&p, &unit) {
         return Ok(());
     }
     let e2 = to_linear_expr(g, e.clone(), Nat::small(0))?;

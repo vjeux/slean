@@ -1863,7 +1863,7 @@ pub fn reduce_nat_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
             } else if fname == N_NAT_XOR.get() {
                 Some(nat_xor)
             } else if fname == N_NAT_SHIFT_LEFT.get() {
-                Some(lean_calls::init::data::nat::bitwise::basic::shift_left)
+                Some(lean_obj::Nat::shiftl)
             } else if fname == N_NAT_SHIFT_RIGHT.get() {
                 Some(nat_shift_right)
             } else {

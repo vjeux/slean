@@ -12,7 +12,7 @@ use super::util::{
 };
 use crate::arith::util::gcd_ext;
 use crate::handles::{Res, config, meta, report_issue, trace, with_inc_rec_depth};
-use lean_calls::init::data::int::linear as poly_ops;
+use slean_init::arith::init::data::int::linear as poly_ops;
 use lean_obj::{Int, Nat, Value};
 use lean_types::Option as LOption;
 use lean_types::init::data::int::linear::{Poly, PolyView};

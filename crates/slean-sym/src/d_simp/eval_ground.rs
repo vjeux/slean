@@ -18,10 +18,6 @@ use crate::lit_values::{
 };
 use crate::name;
 use crate::sym_m::share;
-use lean_calls::init::data::bit_vec::basic as bv;
-use lean_calls::init::data::bit_vec::basic_aux as bva;
-use lean_calls::init::data::fin::basic as fin;
-use lean_calls::init::data::rat::basic as rat;
 use lean_obj::{Int, Nat};
 use lean_types::init::data::rat::basic::Rat;
 use lean_types::init::prelude::{BitVec, Fin, Name};
@@ -29,6 +25,10 @@ use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::meta::sym::d_simp::d_simp_m::{Result as DResult, ResultView};
 use lean_types::monad::DSimpM;
 use lean_types::prelude::*;
+use slean_init::arith::init::data::bit_vec::basic as bv;
+use slean_init::arith::init::data::bit_vec::basic_aux as bva;
+use slean_init::arith::init::data::fin::basic as fin;
+use slean_init::arith::init::data::rat::basic as rat;
 
 name! {
     NAT = "Nat",
@@ -613,14 +613,13 @@ pub(crate) fn bv_clz(
         let r = if bits == 0 { w.clone() } else { w.sub(&Nat::from_u64(bits)) };
         lean_obj::Value::from_obj(lean_obj::Value::into_obj(r))
     }} else {
-        lean_calls::init::data::bit_vec::basic::clz(w, x)
+        slean_init::arith::init::data::bit_vec::basic::clz(w, x)
     })
 }
 
-/// `Nat.shiftLeft a s`.
+/// `Nat.shiftLeft a s` (`@[extern "lean_nat_shiftl"]`: the runtime's).
 fn nat_shiftl(a: &Nat, s: &Nat) -> Nat {
-    // v4.37 compiles `Nat.shiftLeft` to the runtime's `lean_nat_shiftl` (no `l_Nat_shiftLeft`).
-    slean_version::if_else_ge_4_37!({ a.shiftl(s) } else { lean_calls::init::data::nat::bitwise::basic::shift_left(a, s) })
+    a.shiftl(s)
 }
 
 /// `m ^ k` on integers (`Int.pow`).
@@ -821,7 +820,7 @@ pub(crate) fn neg(a: &Val) -> Option<Val> {
 /// `~~~a`.
 pub(crate) fn complement(a: &Val) -> Option<Val> {
     Some(match a {
-        Val::Int(i) => Val::Int(lean_calls::init::data::int::bitwise::basic::not(i)),
+        Val::Int(i) => Val::Int(slean_init::arith::init::data::int::bitwise::basic::not(i)),
         Val::BitVec(n, v) => Val::BitVec(n.clone(), bvn(bv::not(n, &bvh(v)))),
         Val::U8(v) => Val::U8(!v),
         Val::U16(v) => Val::U16(!v),
@@ -837,8 +836,8 @@ pub(crate) fn complement(a: &Val) -> Option<Val> {
 
 /// `a ^ k` for a natural exponent.
 pub(crate) fn pow_nat(a: &Val, k: &Nat) -> Option<Val> {
-    use lean_calls::init::data::s_int::basic as si;
-    use lean_calls::init::data::u_int::basic as ui;
+    use slean_init::arith::init::data::s_int::basic as si;
+    use slean_init::arith::init::data::u_int::basic as ui;
     Some(match a {
         Val::Nat(n) => Val::Nat(lean_calls::init::prelude::pow(n, k)),
         Val::Int(i) => Val::Int(int_pow(i, k)),
@@ -1084,7 +1083,10 @@ pub fn eval_log2(d: &mut DSimpM<'_>, a: &Expr, max_exponent: &Nat) -> Res<DResul
     if n > lean_calls::init::prelude::pow(&Nat::small(2), max_exponent) {
         return Ok(rfl());
     }
-    step(d, &Val::Nat(lean_calls::init::data::nat::log2::log2(&n)))
+    step(
+        d,
+        &Val::Nat(slean_init::arith::init::data::nat::log2::log2(&n)),
+    )
 }
 
 /// `evalPow maxExponent α β a b`: `evalPowNat` for a `Nat` exponent (any literal base),
@@ -1175,9 +1177,9 @@ pub fn eval_shift(
                     return Ok(rfl());
                 };
                 let r = if left {
-                    lean_calls::init::data::int::bitwise::basic::shift_left(&va, &vb)
+                    slean_init::arith::init::data::int::bitwise::basic::shift_left(&va, &vb)
                 } else {
-                    lean_calls::init::data::int::bitwise::basic::shift_right(&va, &vb)
+                    slean_init::arith::init::data::int::bitwise::basic::shift_right(&va, &vb)
                 };
                 step(d, &Val::Int(r))
             }
@@ -1236,7 +1238,9 @@ pub fn eval_int_bmod(d: &mut DSimpM<'_>, a: &Expr, b: &Expr) -> Res<DResult> {
     };
     step(
         d,
-        &Val::Int(lean_calls::init::data::int::div_mod::basic::bmod(&a, b)),
+        &Val::Int(slean_init::arith::init::data::int::div_mod::basic::bmod(
+            &a, b,
+        )),
     )
 }
 
@@ -1247,7 +1251,9 @@ pub fn eval_int_bdiv(d: &mut DSimpM<'_>, a: &Expr, b: &Expr) -> Res<DResult> {
     };
     step(
         d,
-        &Val::Int(lean_calls::init::data::int::div_mod::basic::bdiv(&a, b)),
+        &Val::Int(slean_init::arith::init::data::int::div_mod::basic::bdiv(
+            &a, b,
+        )),
     )
 }
 
@@ -1719,13 +1725,13 @@ pub fn eval_ground(
     on!(INT_TDIV, 2, |x| eval_bin_int(d, &x[0], &x[1], |a, b| a
         .div(&b)));
     on!(INT_FDIV, 2, |x| eval_bin_int(d, &x[0], &x[1], |a, b| {
-        lean_calls::init::data::int::div_mod::basic::fdiv(&a, &b)
+        slean_init::arith::init::data::int::div_mod::basic::fdiv(&a, &b)
     }));
     on!(INT_BDIV, 2, |x| eval_int_bdiv(d, &x[0], &x[1]));
     on!(INT_TMOD, 2, |x| eval_bin_int(d, &x[0], &x[1], |a, b| a
         .modulo(&b)));
     on!(INT_FMOD, 2, |x| eval_bin_int(d, &x[0], &x[1], |a, b| {
-        lean_calls::init::data::int::div_mod::basic::fmod(&a, &b)
+        slean_init::arith::init::data::int::div_mod::basic::fmod(&a, &b)
     }));
     on!(INT_BMOD, 2, |x| eval_int_bmod(d, &x[0], &x[1]));
     on!(BEQ, 4, |x| eval_beq(d, &x[0], &x[2], &x[3]));

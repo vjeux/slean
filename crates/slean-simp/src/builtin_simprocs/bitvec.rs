@@ -4,10 +4,10 @@
 
 use super::util::eval_prop_step;
 use super::*;
-use lean_calls::init::data::bit_vec::{basic as bv, basic_aux as bva};
 use lean_obj::closure::Closure;
 use lean_types::init::prelude::BitVec;
 use lean_types::lean::to_expr::ToExprApi as _;
+use slean_init::arith::init::data::bit_vec::{basic as bv, basic_aux as bva};
 
 slean_core::static_name! {
     N_BITVEC = "BitVec";

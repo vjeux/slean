@@ -3,8 +3,1685 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 26dccbff886d464f
+//! ports.txt fingerprint: 517691aaa481068c
 
 lean_obj::export! {
-    entry_points [];
+    module init_data_bitvec_basic = "Init.Data.BitVec.Basic";
+    initializers runtime_initialize_Init_Data_BitVec_Basic, meta_initialize_Init_Data_BitVec_Basic, initialize_Init_Data_BitVec_Basic;
+    imports [
+        Init_Data_Int_Bitwise_Basic: runtime_initialize_Init_Data_Int_Bitwise_Basic, initialize_Init_Data_Int_Bitwise_Basic;
+        Init_Data_Bool: runtime_initialize_Init_Data_Bool, initialize_Init_Data_Bool;
+        Init_Data_Int_DivMod_Basic: runtime_initialize_Init_Data_Int_DivMod_Basic, initialize_Init_Data_Int_DivMod_Basic;
+        Init_WF: runtime_initialize_Init_WF, initialize_Init_WF;
+        Init_Data_Nat_Bitwise_Lemmas: runtime_initialize_Init_Data_Nat_Bitwise_Lemmas, initialize_Init_Data_Nat_Bitwise_Lemmas;
+        Init_Data_Nat_Lemmas: runtime_initialize_Init_Data_Nat_Lemmas, initialize_Init_Data_Nat_Lemmas;
+        Init_Data_Nat_Internal_Linear: runtime_initialize_Init_Data_Nat_Internal_Linear, initialize_Init_Data_Nat_Internal_Linear;
+        Init_Meta_Defs: runtime_initialize_Init_Meta_Defs, initialize_Init_Meta_Defs;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+        Init_WFTactics: runtime_initialize_Init_WFTactics, initialize_Init_WFTactics;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Int_Bitwise_Basic, runtime_initialize_Init_Data_Bool, runtime_initialize_Init_Data_Int_DivMod_Basic, runtime_initialize_Init_WF, runtime_initialize_Init_Data_Nat_Bitwise_Lemmas, runtime_initialize_Init_Data_Nat_Lemmas, runtime_initialize_Init_Data_Nat_Internal_Linear, runtime_initialize_Init_Meta_Defs, runtime_initialize_Init_Omega, runtime_initialize_Init_WFTactics] meta [];
+    forward [
+        l_BitVec_cast(O, O, O, O) -> O; // BitVec.cast def (@& TObject, @& TObject, Erased, @& TObject) : TObject
+        l_BitVec_cast___boxed(O, O, O, O) -> O; // BitVec.cast (boxed)
+        l_BitVec_cast___redArg(O) -> O; // BitVec.cast._redArg def (@& TObject) : TObject
+        l_BitVec_cast___redArg___boxed(O) -> O; // BitVec.cast._redArg (boxed)
+        l_BitVec_clzAuxRec(O, O, O) -> O; // BitVec.clzAuxRec def (@& TObject, @& TObject, TObject) : TObject
+        l_BitVec_clzAuxRec___boxed(O, O, O) -> O; // BitVec.clzAuxRec (boxed)
+        l_BitVec_concat(O, O, u8) -> O; // BitVec.concat def (@& TObject, @& TObject, UInt8) : TObject
+        l_BitVec_concat___boxed(O, O, O) -> O; // BitVec.concat (boxed)
+        l_BitVec_concat___redArg(O, u8) -> O; // BitVec.concat._redArg def (@& TObject, UInt8) : TObject
+        l_BitVec_concat___redArg___boxed(O, O) -> O; // BitVec.concat._redArg (boxed)
+        l_BitVec_cons(O, u8, O) -> O; // BitVec.cons def (@& TObject, UInt8, @& TObject) : TObject
+        l_BitVec_cons___boxed(O, O, O) -> O; // BitVec.cons (boxed)
+        l_BitVec_cpopNatRec(O, O, O, O) -> O; // BitVec.cpopNatRec def (@& TObject, @& TObject, TObject, TObject) : TObject
+        l_BitVec_cpopNatRec___boxed(O, O, O, O) -> O; // BitVec.cpopNatRec (boxed)
+        l_BitVec_cpopNatRec___redArg(O, O, O) -> O; // BitVec.cpopNatRec._redArg def (@& TObject, TObject, TObject) : TObject
+        l_BitVec_cpopNatRec___redArg___boxed(O, O, O) -> O; // BitVec.cpopNatRec._redArg (boxed)
+        l_BitVec_ctz(O, O) -> O; // BitVec.ctz def (@& TObject, @& TObject) : TObject
+        l_BitVec_ctz___boxed(O, O) -> O; // BitVec.ctz (boxed)
+        l_BitVec_fill(O, u8) -> O; // BitVec.fill def (@& TObject, UInt8) : TObject
+        l_BitVec_fill___boxed(O, O) -> O; // BitVec.fill (boxed)
+        l_BitVec_getLsb(O, O, O) -> u8; // BitVec.getLsb def (@& TObject, @& TObject, @& TObject) : UInt8
+        l_BitVec_getLsb___boxed(O, O, O) -> O; // BitVec.getLsb (boxed)
+        l_BitVec_getLsb___redArg(O, O) -> u8; // BitVec.getLsb._redArg def (@& TObject, @& TObject) : UInt8
+        l_BitVec_getLsb___redArg___boxed(O, O) -> O; // BitVec.getLsb._redArg (boxed)
+        l_BitVec_getLsb_x3f(O, O, O) -> O; // BitVec.getLsb? def (@& TObject, @& TObject, @& TObject) : TObject
+        l_BitVec_getLsb_x3f___boxed(O, O, O) -> O; // BitVec.getLsb? (boxed)
+        l_BitVec_getMsb(O, O, O) -> u8; // BitVec.getMsb def (@& TObject, @& TObject, @& TObject) : UInt8
+        l_BitVec_getMsb___boxed(O, O, O) -> O; // BitVec.getMsb (boxed)
+        l_BitVec_getMsb_x3f(O, O, O) -> O; // BitVec.getMsb? def (@& TObject, @& TObject, @& TObject) : TObject
+        l_BitVec_getMsb_x3f___boxed(O, O, O) -> O; // BitVec.getMsb? (boxed)
+        l_BitVec_hash(O, O) -> u64; // BitVec.hash def (@& TObject, @& TObject) : UInt64
+        l_BitVec_hash___boxed(O, O) -> O; // BitVec.hash (boxed)
+        l_BitVec_instAndOp(O) -> O; // BitVec.instAndOp def (TObject) : Object
+        l_BitVec_instComplement(O) -> O; // BitVec.instComplement def (TObject) : Object
+        l_BitVec_instDiv(O) -> O; // BitVec.instDiv def (TObject) : Object
+        l_BitVec_instGetElemNatBoolLt(O) -> O; // BitVec.instGetElemNatBoolLt def (@& TObject) : Object
+        l_BitVec_instGetElemNatBoolLt___boxed(O) -> O; // BitVec.instGetElemNatBoolLt (boxed)
+        l_BitVec_instGetElemNatBoolLt___redArg() -> O; // BitVec.instGetElemNatBoolLt._redArg def (Void) : Object
+        l_BitVec_instGetElemNatBoolLt___redArg___boxed(O) -> O; // BitVec.instGetElemNatBoolLt._redArg (boxed)
+        l_BitVec_instHAppendHAddNat(O, O) -> O; // BitVec.instHAppendHAddNat def (TObject, TObject) : Object
+        l_BitVec_instHShiftLeft(O, O) -> O; // BitVec.instHShiftLeft def (TObject, @& TObject) : Object
+        l_BitVec_instHShiftLeftNat(O) -> O; // BitVec.instHShiftLeftNat def (TObject) : Object
+        l_BitVec_instHShiftLeft___boxed(O, O) -> O; // BitVec.instHShiftLeft (boxed)
+        l_BitVec_instHShiftLeft___redArg(O) -> O; // BitVec.instHShiftLeft._redArg def (TObject) : Object
+        l_BitVec_instHShiftRight(O, O) -> O; // BitVec.instHShiftRight def (@& TObject, @& TObject) : Object
+        l_BitVec_instHShiftRightNat(O) -> O; // BitVec.instHShiftRightNat def (TObject) : Object
+        l_BitVec_instHShiftRight___boxed(O, O) -> O; // BitVec.instHShiftRight (boxed)
+        l_BitVec_instHShiftRight___redArg() -> O; // BitVec.instHShiftRight._redArg def (Void) : Object
+        l_BitVec_instHShiftRight___redArg___boxed(O) -> O; // BitVec.instHShiftRight._redArg (boxed)
+        l_BitVec_instHashable(O) -> O; // BitVec.instHashable def (TObject) : Object
+        l_BitVec_instInhabited(O) -> O; // BitVec.instInhabited def (@& TObject) : TObject
+        l_BitVec_instInhabited___boxed(O) -> O; // BitVec.instInhabited (boxed)
+        l_BitVec_instInhabited___redArg() -> O; // BitVec.instInhabited._redArg def (Void) : TObject
+        l_BitVec_instInhabited___redArg___boxed(O) -> O; // BitVec.instInhabited._redArg (boxed)
+        l_BitVec_instIntCast(O) -> O; // BitVec.instIntCast def (TObject) : Object
+        l_BitVec_instMax(O) -> O; // BitVec.instMax def (@& TObject) : Object
+        l_BitVec_instMax___boxed(O) -> O; // BitVec.instMax (boxed)
+        l_BitVec_instMax___redArg() -> O; // BitVec.instMax._redArg def (Void) : Object
+        l_BitVec_instMax___redArg___boxed(O) -> O; // BitVec.instMax._redArg (boxed)
+        l_BitVec_instMax___redArg___lam__0___boxed(O, O) -> O; // BitVec.instMax._redArg._lam_0 (boxed)
+        l_BitVec_instMin(O) -> O; // BitVec.instMin def (@& TObject) : Object
+        l_BitVec_instMin___boxed(O) -> O; // BitVec.instMin (boxed)
+        l_BitVec_instMin___redArg() -> O; // BitVec.instMin._redArg def (Void) : Object
+        l_BitVec_instMin___redArg___boxed(O) -> O; // BitVec.instMin._redArg (boxed)
+        l_BitVec_instMin___redArg___lam__0___boxed(O, O) -> O; // BitVec.instMin._redArg._lam_0 (boxed)
+        l_BitVec_instMod(O) -> O; // BitVec.instMod def (TObject) : Object
+        l_BitVec_instMul(O) -> O; // BitVec.instMul def (TObject) : Object
+        l_BitVec_instNatCast(O) -> O; // BitVec.instNatCast def (TObject) : Object
+        l_BitVec_instNatCast___lam__0(O, O) -> O; // BitVec.instNatCast._lam_0 def (@& TObject, @& TObject) : TObject
+        l_BitVec_instNatCast___lam__0___boxed(O, O) -> O; // BitVec.instNatCast._lam_0 (boxed)
+        l_BitVec_instNeg(O) -> O; // BitVec.instNeg def (TObject) : Object
+        l_BitVec_instOrOp(O) -> O; // BitVec.instOrOp def (TObject) : Object
+        l_BitVec_instPowNat(O) -> O; // BitVec.instPowNat def (TObject) : Object
+        l_BitVec_instPowNat___lam__0___boxed(O, O, O) -> O; // BitVec.instPowNat._lam_0 (boxed)
+        l_BitVec_instRepr(O) -> O; // BitVec.instRepr def (TObject) : Object
+        l_BitVec_instToString(O) -> O; // BitVec.instToString def (TObject) : Object
+        l_BitVec_instXorOp(O) -> O; // BitVec.instXorOp def (TObject) : Object
+        l_BitVec_intMax(O) -> O; // BitVec.intMax def (@& TObject) : TObject
+        l_BitVec_intMax___boxed(O) -> O; // BitVec.intMax (boxed)
+        l_BitVec_intMin(O) -> O; // BitVec.intMin def (@& TObject) : TObject
+        l_BitVec_intMin___boxed(O) -> O; // BitVec.intMin (boxed)
+        l_BitVec_negOverflow(O, O) -> u8; // BitVec.negOverflow def (@& TObject, TObject) : UInt8
+        l_BitVec_negOverflow___boxed(O, O) -> O; // BitVec.negOverflow (boxed)
+        l_BitVec_ofBool(u8) -> O; // BitVec.ofBool def (UInt8) : TObject
+        l_BitVec_ofBoolListBE(O) -> O; // BitVec.ofBoolListBE def (@& TObject) : TObject
+        l_BitVec_ofBoolListBE___boxed(O) -> O; // BitVec.ofBoolListBE (boxed)
+        l_BitVec_ofBoolListLE(O) -> O; // BitVec.ofBoolListLE def (@& TObject) : TObject
+        l_BitVec_ofBoolListLE___boxed(O) -> O; // BitVec.ofBoolListLE (boxed)
+        l_BitVec_ofBool___boxed(O) -> O; // BitVec.ofBool (boxed)
+        l_BitVec_pow(O, O, O) -> O; // BitVec.pow def (@& TObject, @& TObject, @& TObject) : TObject
+        l_BitVec_pow___boxed(O, O, O) -> O; // BitVec.pow (boxed)
+        l_BitVec_reverse(O, O) -> O; // BitVec.reverse def (@& TObject, @& TObject) : TObject
+        l_BitVec_reverse___boxed(O, O) -> O; // BitVec.reverse (boxed)
+        l_BitVec_rotateLeftAux(O, O, O) -> O; // BitVec.rotateLeftAux def (@& TObject, @& TObject, @& TObject) : TObject
+        l_BitVec_rotateLeftAux___boxed(O, O, O) -> O; // BitVec.rotateLeftAux (boxed)
+        l_BitVec_rotateRightAux(O, O, O) -> O; // BitVec.rotateRightAux def (@& TObject, @& TObject, @& TObject) : TObject
+        l_BitVec_rotateRightAux___boxed(O, O, O) -> O; // BitVec.rotateRightAux (boxed)
+        l_BitVec_saddOverflow(O, O, O) -> u8; // BitVec.saddOverflow def (@& TObject, TObject, TObject) : UInt8
+        l_BitVec_saddOverflow___boxed(O, O, O) -> O; // BitVec.saddOverflow (boxed)
+        l_BitVec_sdivOverflow(O, O, O) -> u8; // BitVec.sdivOverflow def (@& TObject, TObject, TObject) : UInt8
+        l_BitVec_sdivOverflow___boxed(O, O, O) -> O; // BitVec.sdivOverflow (boxed)
+        l_BitVec_shiftConcat(O, O, u8) -> O; // BitVec.shiftConcat def (@& TObject, @& TObject, UInt8) : TObject
+        l_BitVec_shiftConcat___boxed(O, O, O) -> O; // BitVec.shiftConcat (boxed)
+        l_BitVec_smulOverflow(O, O, O) -> u8; // BitVec.smulOverflow def (@& TObject, TObject, TObject) : UInt8
+        l_BitVec_smulOverflow___boxed(O, O, O) -> O; // BitVec.smulOverflow (boxed)
+        l_BitVec_ssubOverflow(O, O, O) -> u8; // BitVec.ssubOverflow def (@& TObject, TObject, TObject) : UInt8
+        l_BitVec_ssubOverflow___boxed(O, O, O) -> O; // BitVec.ssubOverflow (boxed)
+        l_BitVec_toHex(O, O) -> O; // BitVec.toHex def (@& TObject, TObject) : Object
+        l_BitVec_toHex___boxed(O, O) -> O; // BitVec.toHex (boxed)
+        l_BitVec_truncate(O, O, O) -> O; // BitVec.truncate def (@& TObject, @& TObject, @& TObject) : TObject
+        l_BitVec_truncate___boxed(O, O, O) -> O; // BitVec.truncate (boxed)
+        l_BitVec_twoPow(O, O) -> O; // BitVec.twoPow def (@& TObject, @& TObject) : TObject
+        l_BitVec_twoPow___boxed(O, O) -> O; // BitVec.twoPow (boxed)
+        l_BitVec_uaddOverflow(O, O, O) -> u8; // BitVec.uaddOverflow def (@& TObject, @& TObject, @& TObject) : UInt8
+        l_BitVec_uaddOverflow___boxed(O, O, O) -> O; // BitVec.uaddOverflow (boxed)
+        l_BitVec_umulOverflow(O, O, O) -> u8; // BitVec.umulOverflow def (@& TObject, @& TObject, @& TObject) : UInt8
+        l_BitVec_umulOverflow___boxed(O, O, O) -> O; // BitVec.umulOverflow (boxed)
+        l_BitVec_unexpandBitVecOfNat(O, O, O) -> O; // BitVec.unexpandBitVecOfNat def (TObject, @& TObject, Tagged) : Object
+        l_BitVec_unexpandBitVecOfNatLt(O, O, O) -> O; // BitVec.unexpandBitVecOfNatLt def (TObject, @& TObject, Tagged) : Object
+        l_BitVec_unexpandBitVecOfNatLt___boxed(O, O, O) -> O; // BitVec.unexpandBitVecOfNatLt (boxed)
+        l_BitVec_unexpandBitVecOfNat___boxed(O, O, O) -> O; // BitVec.unexpandBitVecOfNat (boxed)
+        l_BitVec_usubOverflow(O, O, O) -> u8; // BitVec.usubOverflow def (@& TObject, @& TObject, @& TObject) : UInt8
+        l_BitVec_usubOverflow___boxed(O, O, O) -> O; // BitVec.usubOverflow (boxed)
+        l_BitVec_usubOverflow___redArg(O, O) -> u8; // BitVec.usubOverflow._redArg def (@& TObject, @& TObject) : UInt8
+        l_BitVec_usubOverflow___redArg___boxed(O, O) -> O; // BitVec.usubOverflow._redArg (boxed)
+        l_BitVec_zero(O) -> O; // BitVec.zero def (@& TObject) : TObject
+        l_BitVec_zero___boxed(O) -> O; // BitVec.zero (boxed)
+        l_BitVec_zero___redArg() -> O; // BitVec.zero._redArg def (Void) : TObject
+        l_BitVec_zero___redArg___boxed(O) -> O; // BitVec.zero._redArg (boxed)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [constant l_BitVec_nil "BitVec.nil", constant l_BitVec_toHex___boxed__const__1 "BitVec.toHex._boxed_const_1" box u32 48] meta [];
+    port "BitVec.abs" = crate::arith::init::data::bit_vec::basic::abs {
+        fn l_BitVec_abs(x0: &lean_obj::Nat, x1: &lean_types::init::prelude::BitVec) -> lean_types::init::prelude::BitVec;
+        boxed l_BitVec_abs___boxed;
+    }
+    port "BitVec.allOnes" = crate::arith::init::data::bit_vec::basic::all_ones {
+        fn l_BitVec_allOnes(x0: &lean_obj::Nat) -> lean_types::init::prelude::BitVec;
+        boxed l_BitVec_allOnes___boxed;
+    }
+    port "BitVec.and" = crate::arith::init::data::bit_vec::basic::and {
+        fn l_BitVec_and(x0: &lean_obj::Nat, x1: &lean_types::init::prelude::BitVec, x2: &lean_types::init::prelude::BitVec) -> lean_types::init::prelude::BitVec;
+        boxed l_BitVec_and___boxed;
+        red_arg l_BitVec_and___redArg(x1 borrowed, x2 borrowed) boxed l_BitVec_and___redArg___boxed;
+    }
+    port "BitVec.append" = crate::arith::init::data::bit_vec::basic::append {
+        fn l_BitVec_append(x0: &lean_obj::Nat, x1: &lean_obj::Nat, x2: &lean_types::init::prelude::BitVec, x3: &lean_types::init::prelude::BitVec) -> lean_types::init::prelude::BitVec;
+        boxed l_BitVec_append___boxed;
+        red_arg l_BitVec_append___redArg(x1 borrowed, x2 borrowed, x3 borrowed) boxed l_BitVec_append___redArg___boxed;
+    }
+    port "BitVec.clz" = crate::arith::init::data::bit_vec::basic::clz {
+        fn l_BitVec_clz(x0: &lean_obj::Nat, x1: &lean_types::init::prelude::BitVec) -> lean_types::init::prelude::BitVec;
+        boxed l_BitVec_clz___boxed;
+    }
+    port "BitVec.cpop" = crate::arith::init::data::bit_vec::basic::cpop {
+        fn l_BitVec_cpop(x0: lean_obj::Nat, x1: &lean_types::init::prelude::BitVec) -> lean_types::init::prelude::BitVec;
+        boxed l_BitVec_cpop___boxed;
+    }
+    port "BitVec.extractLsb" = crate::arith::init::data::bit_vec::basic::extract_lsb {
+        fn l_BitVec_extractLsb(x0: &lean_obj::Nat, x1: &lean_obj::Nat, x2: &lean_obj::Nat, x3: &lean_types::init::prelude::BitVec) -> lean_types::init::prelude::BitVec;
+        boxed l_BitVec_extractLsb___boxed;
+        red_arg l_BitVec_extractLsb___redArg(x1 borrowed, x2 borrowed, x3 borrowed) boxed l_BitVec_extractLsb___redArg___boxed;
+    }
+    port "BitVec.extractLsb'" = crate::arith::init::data::bit_vec::basic::extract_lsb_prime {
+        fn l_BitVec_extractLsb_x27(x0: &lean_obj::Nat, x1: &lean_obj::Nat, x2: &lean_obj::Nat, x3: &lean_types::init::prelude::BitVec) -> lean_types::init::prelude::BitVec;
+        boxed l_BitVec_extractLsb_x27___boxed;
+        red_arg l_BitVec_extractLsb_x27___redArg(x1 borrowed, x2 borrowed, x3 borrowed) boxed l_BitVec_extractLsb_x27___redArg___boxed;
+    }
+    port "BitVec.getLsbD" = crate::arith::init::data::bit_vec::basic::get_lsb_d {
+        fn l_BitVec_getLsbD(x0: &lean_obj::Nat, x1: &lean_types::init::prelude::BitVec, x2: &lean_obj::Nat) -> bool;
+        boxed l_BitVec_getLsbD___boxed;
+        red_arg l_BitVec_getLsbD___redArg(x1 borrowed, x2 borrowed) boxed l_BitVec_getLsbD___redArg___boxed;
+    }
+    port "BitVec.getMsbD" = crate::arith::init::data::bit_vec::basic::get_msb_d {
+        fn l_BitVec_getMsbD(x0: &lean_obj::Nat, x1: &lean_types::init::prelude::BitVec, x2: &lean_obj::Nat) -> bool;
+        boxed l_BitVec_getMsbD___boxed;
+    }
+    port "BitVec.msb" = crate::arith::init::data::bit_vec::basic::msb {
+        fn l_BitVec_msb(x0: &lean_obj::Nat, x1: &lean_types::init::prelude::BitVec) -> bool;
+        boxed l_BitVec_msb___boxed;
+    }
+    port "BitVec.mul" = crate::arith::init::data::bit_vec::basic::mul {
+        fn l_BitVec_mul(x0: &lean_obj::Nat, x1: &lean_types::init::prelude::BitVec, x2: &lean_types::init::prelude::BitVec) -> lean_types::init::prelude::BitVec;
+        boxed l_BitVec_mul___boxed;
+    }
+    port "BitVec.neg" = crate::arith::init::data::bit_vec::basic::neg {
+        fn l_BitVec_neg(x0: &lean_obj::Nat, x1: &lean_types::init::prelude::BitVec) -> lean_types::init::prelude::BitVec;
+        boxed l_BitVec_neg___boxed;
+    }
+    port "BitVec.not" = crate::arith::init::data::bit_vec::basic::not {
+        fn l_BitVec_not(x0: &lean_obj::Nat, x1: &lean_types::init::prelude::BitVec) -> lean_types::init::prelude::BitVec;
+        boxed l_BitVec_not___boxed;
+    }
+    port "BitVec.ofInt" = crate::arith::init::data::bit_vec::basic::of_int {
+        fn l_BitVec_ofInt(x0: &lean_obj::Nat, x1: &lean_obj::Int) -> lean_types::init::prelude::BitVec;
+        boxed l_BitVec_ofInt___boxed;
+    }
+    port "BitVec.or" = crate::arith::init::data::bit_vec::basic::or {
+        fn l_BitVec_or(x0: &lean_obj::Nat, x1: &lean_types::init::prelude::BitVec, x2: &lean_types::init::prelude::BitVec) -> lean_types::init::prelude::BitVec;
+        boxed l_BitVec_or___boxed;
+        red_arg l_BitVec_or___redArg(x1 borrowed, x2 borrowed) boxed l_BitVec_or___redArg___boxed;
+    }
+    port "BitVec.repr" = crate::arith::init::data::bit_vec::basic::repr {
+        fn l_BitVec_repr(x0: lean_obj::Nat, x1: lean_types::init::prelude::BitVec) -> lean_types::init::data::format::basic::Format;
+    }
+    port "BitVec.replicate" = crate::arith::init::data::bit_vec::basic::replicate {
+        fn l_BitVec_replicate(x0: &lean_obj::Nat, x1: &lean_obj::Nat, x2: &lean_types::init::prelude::BitVec) -> lean_types::init::prelude::BitVec;
+        boxed l_BitVec_replicate___boxed;
+    }
+    port "BitVec.rotateLeft" = crate::arith::init::data::bit_vec::basic::rotate_left {
+        fn l_BitVec_rotateLeft(x0: &lean_obj::Nat, x1: &lean_types::init::prelude::BitVec, x2: &lean_obj::Nat) -> lean_types::init::prelude::BitVec;
+        boxed l_BitVec_rotateLeft___boxed;
+    }
+    port "BitVec.rotateRight" = crate::arith::init::data::bit_vec::basic::rotate_right {
+        fn l_BitVec_rotateRight(x0: &lean_obj::Nat, x1: &lean_types::init::prelude::BitVec, x2: &lean_obj::Nat) -> lean_types::init::prelude::BitVec;
+        boxed l_BitVec_rotateRight___boxed;
+    }
+    port "BitVec.sdiv" = crate::arith::init::data::bit_vec::basic::sdiv {
+        fn l_BitVec_sdiv(x0: &lean_obj::Nat, x1: &lean_types::init::prelude::BitVec, x2: &lean_types::init::prelude::BitVec) -> lean_types::init::prelude::BitVec;
+        boxed l_BitVec_sdiv___boxed;
+    }
+    port "BitVec.setWidth" = crate::arith::init::data::bit_vec::basic::set_width {
+        fn l_BitVec_setWidth(x0: &lean_obj::Nat, x1: &lean_obj::Nat, x2: &lean_types::init::prelude::BitVec) -> lean_types::init::prelude::BitVec;
+        boxed l_BitVec_setWidth___boxed;
+    }
+    port "BitVec.setWidth'" = crate::arith::init::data::bit_vec::basic::set_width_prime {
+        fn l_BitVec_setWidth_x27(x0: &lean_obj::Nat, x1: &lean_obj::Nat, x2: _ O, x3: &lean_types::init::prelude::BitVec) -> lean_types::init::prelude::BitVec;
+        boxed l_BitVec_setWidth_x27___boxed;
+        red_arg l_BitVec_setWidth_x27___redArg(x3 borrowed) boxed l_BitVec_setWidth_x27___redArg___boxed;
+    }
+    port "BitVec.shiftLeft" = crate::arith::init::data::bit_vec::basic::shift_left {
+        fn l_BitVec_shiftLeft(x0: &lean_obj::Nat, x1: &lean_types::init::prelude::BitVec, x2: &lean_obj::Nat) -> lean_types::init::prelude::BitVec;
+        boxed l_BitVec_shiftLeft___boxed;
+    }
+    port "BitVec.shiftLeftZeroExtend" = crate::arith::init::data::bit_vec::basic::shift_left_zero_extend {
+        fn l_BitVec_shiftLeftZeroExtend(x0: &lean_obj::Nat, x1: &lean_types::init::prelude::BitVec, x2: &lean_obj::Nat) -> lean_types::init::prelude::BitVec;
+        boxed l_BitVec_shiftLeftZeroExtend___boxed;
+        red_arg l_BitVec_shiftLeftZeroExtend___redArg(x1 borrowed, x2 borrowed) boxed l_BitVec_shiftLeftZeroExtend___redArg___boxed;
+    }
+    port "BitVec.signExtend" = crate::arith::init::data::bit_vec::basic::sign_extend {
+        fn l_BitVec_signExtend(x0: &lean_obj::Nat, x1: &lean_obj::Nat, x2: lean_types::init::prelude::BitVec) -> lean_types::init::prelude::BitVec;
+        boxed l_BitVec_signExtend___boxed;
+    }
+    port "BitVec.sle" = crate::arith::init::data::bit_vec::basic::sle {
+        fn l_BitVec_sle(x0: &lean_obj::Nat, x1: lean_types::init::prelude::BitVec, x2: lean_types::init::prelude::BitVec) -> bool;
+        boxed l_BitVec_sle___boxed;
+    }
+    port "BitVec.slt" = crate::arith::init::data::bit_vec::basic::slt {
+        fn l_BitVec_slt(x0: &lean_obj::Nat, x1: lean_types::init::prelude::BitVec, x2: lean_types::init::prelude::BitVec) -> bool;
+        boxed l_BitVec_slt___boxed;
+    }
+    port "BitVec.smod" = crate::arith::init::data::bit_vec::basic::smod {
+        fn l_BitVec_smod(x0: &lean_obj::Nat, x1: &lean_types::init::prelude::BitVec, x2: &lean_types::init::prelude::BitVec) -> lean_types::init::prelude::BitVec;
+        boxed l_BitVec_smod___boxed;
+    }
+    port "BitVec.smtSDiv" = crate::arith::init::data::bit_vec::basic::smt_s_div {
+        fn l_BitVec_smtSDiv(x0: &lean_obj::Nat, x1: &lean_types::init::prelude::BitVec, x2: &lean_types::init::prelude::BitVec) -> lean_types::init::prelude::BitVec;
+        boxed l_BitVec_smtSDiv___boxed;
+    }
+    port "BitVec.smtUDiv" = crate::arith::init::data::bit_vec::basic::smt_u_div {
+        fn l_BitVec_smtUDiv(x0: &lean_obj::Nat, x1: &lean_types::init::prelude::BitVec, x2: &lean_types::init::prelude::BitVec) -> lean_types::init::prelude::BitVec;
+        boxed l_BitVec_smtUDiv___boxed;
+    }
+    port "BitVec.srem" = crate::arith::init::data::bit_vec::basic::srem {
+        fn l_BitVec_srem(x0: &lean_obj::Nat, x1: &lean_types::init::prelude::BitVec, x2: &lean_types::init::prelude::BitVec) -> lean_types::init::prelude::BitVec;
+        boxed l_BitVec_srem___boxed;
+    }
+    port "BitVec.sshiftRight" = crate::arith::init::data::bit_vec::basic::sshift_right {
+        fn l_BitVec_sshiftRight(x0: &lean_obj::Nat, x1: lean_types::init::prelude::BitVec, x2: &lean_obj::Nat) -> lean_types::init::prelude::BitVec;
+        boxed l_BitVec_sshiftRight___boxed;
+    }
+    port "BitVec.sshiftRight'" = crate::arith::init::data::bit_vec::basic::sshift_right_prime {
+        fn l_BitVec_sshiftRight_x27(x0: &lean_obj::Nat, x1: &lean_obj::Nat, x2: lean_types::init::prelude::BitVec, x3: &lean_types::init::prelude::BitVec) -> lean_types::init::prelude::BitVec;
+        boxed l_BitVec_sshiftRight_x27___boxed;
+        red_arg l_BitVec_sshiftRight_x27___redArg(x0 borrowed, x2, x3 borrowed) boxed l_BitVec_sshiftRight_x27___redArg___boxed;
+    }
+    port "BitVec.toInt" = crate::arith::init::data::bit_vec::basic::to_int {
+        fn l_BitVec_toInt(x0: &lean_obj::Nat, x1: lean_types::init::prelude::BitVec) -> lean_obj::Int;
+        boxed l_BitVec_toInt___boxed;
+    }
+    port "BitVec.udiv" = crate::arith::init::data::bit_vec::basic::udiv {
+        fn l_BitVec_udiv(x0: &lean_obj::Nat, x1: &lean_types::init::prelude::BitVec, x2: &lean_types::init::prelude::BitVec) -> lean_types::init::prelude::BitVec;
+        boxed l_BitVec_udiv___boxed;
+        red_arg l_BitVec_udiv___redArg(x1 borrowed, x2 borrowed) boxed l_BitVec_udiv___redArg___boxed;
+    }
+    port "BitVec.ule" = crate::arith::init::data::bit_vec::basic::ule {
+        fn l_BitVec_ule(x0: &lean_obj::Nat, x1: &lean_types::init::prelude::BitVec, x2: &lean_types::init::prelude::BitVec) -> bool;
+        boxed l_BitVec_ule___boxed;
+        red_arg l_BitVec_ule___redArg(x1 borrowed, x2 borrowed) boxed l_BitVec_ule___redArg___boxed;
+    }
+    port "BitVec.ult" = crate::arith::init::data::bit_vec::basic::ult {
+        fn l_BitVec_ult(x0: &lean_obj::Nat, x1: &lean_types::init::prelude::BitVec, x2: &lean_types::init::prelude::BitVec) -> bool;
+        boxed l_BitVec_ult___boxed;
+        red_arg l_BitVec_ult___redArg(x1 borrowed, x2 borrowed) boxed l_BitVec_ult___redArg___boxed;
+    }
+    port "BitVec.umod" = crate::arith::init::data::bit_vec::basic::umod {
+        fn l_BitVec_umod(x0: &lean_obj::Nat, x1: &lean_types::init::prelude::BitVec, x2: &lean_types::init::prelude::BitVec) -> lean_types::init::prelude::BitVec;
+        boxed l_BitVec_umod___boxed;
+        red_arg l_BitVec_umod___redArg(x1 borrowed, x2 borrowed) boxed l_BitVec_umod___redArg___boxed;
+    }
+    port "BitVec.ushiftRight" = crate::arith::init::data::bit_vec::basic::ushift_right {
+        fn l_BitVec_ushiftRight(x0: &lean_obj::Nat, x1: &lean_types::init::prelude::BitVec, x2: &lean_obj::Nat) -> lean_types::init::prelude::BitVec;
+        boxed l_BitVec_ushiftRight___boxed;
+        red_arg l_BitVec_ushiftRight___redArg(x1 borrowed, x2 borrowed) boxed l_BitVec_ushiftRight___redArg___boxed;
+    }
+    port "BitVec.xor" = crate::arith::init::data::bit_vec::basic::xor {
+        fn l_BitVec_xor(x0: &lean_obj::Nat, x1: &lean_types::init::prelude::BitVec, x2: &lean_types::init::prelude::BitVec) -> lean_types::init::prelude::BitVec;
+        boxed l_BitVec_xor___boxed;
+        red_arg l_BitVec_xor___redArg(x1 borrowed, x2 borrowed) boxed l_BitVec_xor___redArg___boxed;
+    }
+    port "BitVec.zeroExtend" = crate::arith::init::data::bit_vec::basic::zero_extend {
+        fn l_BitVec_zeroExtend(x0: &lean_obj::Nat, x1: &lean_obj::Nat, x2: &lean_types::init::prelude::BitVec) -> lean_types::init::prelude::BitVec;
+        boxed l_BitVec_zeroExtend___boxed;
+    }
+    global l_BitVec_nil = crate::gen_constants::c_l_bitvec_nil;
+    global l_BitVec_toHex___boxed__const__1 = crate::gen_constants::c_l_bitvec_tohex_boxed_const_1;
+}
+
+lean_obj::export! {
+    module init_data_bitvec_basicaux = "Init.Data.BitVec.BasicAux";
+    initializers runtime_initialize_Init_Data_BitVec_BasicAux, meta_initialize_Init_Data_BitVec_BasicAux, initialize_Init_Data_BitVec_BasicAux;
+    imports [
+        Init_Grind_Tactics: runtime_initialize_Init_Grind_Tactics, initialize_Init_Grind_Tactics;
+        Init_Data_Nat_Basic: runtime_initialize_Init_Data_Nat_Basic, initialize_Init_Data_Nat_Basic;
+    ];
+    phases runtime [runtime_initialize_Init_Grind_Tactics, runtime_initialize_Init_Data_Nat_Basic] meta [];
+    forward [
+        l_BitVec_instAdd(O) -> O; // BitVec.instAdd def (TObject) : Object
+        l_BitVec_instOfNat(O, O) -> O; // BitVec.instOfNat def (@& TObject, @& TObject) : TObject
+        l_BitVec_instOfNat___boxed(O, O) -> O; // BitVec.instOfNat (boxed)
+        l_BitVec_instSub(O) -> O; // BitVec.instSub def (TObject) : Object
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    port "BitVec.add" = crate::arith::init::data::bit_vec::basic_aux::add {
+        fn l_BitVec_add(x0: &lean_obj::Nat, x1: &lean_types::init::prelude::BitVec, x2: &lean_types::init::prelude::BitVec) -> lean_types::init::prelude::BitVec;
+        boxed l_BitVec_add___boxed;
+    }
+    port "BitVec.ofNatClamp" = crate::arith::init::data::bit_vec::basic_aux::of_nat_clamp {
+        fn l_BitVec_ofNatClamp(x0: &lean_obj::Nat, x1: &lean_obj::Nat) -> lean_types::init::prelude::BitVec;
+        boxed l_BitVec_ofNatClamp___boxed;
+    }
+    port "BitVec.sub" = crate::arith::init::data::bit_vec::basic_aux::sub {
+        fn l_BitVec_sub(x0: &lean_obj::Nat, x1: &lean_types::init::prelude::BitVec, x2: &lean_types::init::prelude::BitVec) -> lean_types::init::prelude::BitVec;
+        boxed l_BitVec_sub___boxed;
+    }
+}
+
+lean_obj::export! {
+    module init_data_fin_basic = "Init.Data.Fin.Basic";
+    initializers runtime_initialize_Init_Data_Fin_Basic, meta_initialize_Init_Data_Fin_Basic, initialize_Init_Data_Fin_Basic;
+    imports [
+        Init_Data_Nat_Bitwise_Basic: runtime_initialize_Init_Data_Nat_Bitwise_Basic, initialize_Init_Data_Nat_Bitwise_Basic;
+        Init_Data_Nat_Basic: runtime_initialize_Init_Data_Nat_Basic, initialize_Init_Data_Nat_Basic;
+        Init_Data_Nat_Div_Basic: runtime_initialize_Init_Data_Nat_Div_Basic, initialize_Init_Data_Nat_Div_Basic;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Nat_Bitwise_Basic, runtime_initialize_Init_Data_Nat_Basic, runtime_initialize_Init_Data_Nat_Div_Basic] meta [];
+    forward [
+        l_Fin_addNat(O, O, O) -> O; // Fin.addNat def (@& TObject, @& TObject, @& TObject) : TObject
+        l_Fin_addNat___boxed(O, O, O) -> O; // Fin.addNat (boxed)
+        l_Fin_addNat___redArg(O, O) -> O; // Fin.addNat._redArg def (@& TObject, @& TObject) : TObject
+        l_Fin_addNat___redArg___boxed(O, O) -> O; // Fin.addNat._redArg (boxed)
+        l_Fin_cast(O, O, O, O) -> O; // Fin.cast def (@& TObject, @& TObject, Erased, @& TObject) : TObject
+        l_Fin_castAdd(O, O, O) -> O; // Fin.castAdd def (@& TObject, @& TObject, @& TObject) : TObject
+        l_Fin_castAdd___boxed(O, O, O) -> O; // Fin.castAdd (boxed)
+        l_Fin_castAdd___redArg(O) -> O; // Fin.castAdd._redArg def (@& TObject) : TObject
+        l_Fin_castAdd___redArg___boxed(O) -> O; // Fin.castAdd._redArg (boxed)
+        l_Fin_castLE(O, O, O, O) -> O; // Fin.castLE def (@& TObject, @& TObject, Erased, @& TObject) : TObject
+        l_Fin_castLE___boxed(O, O, O, O) -> O; // Fin.castLE (boxed)
+        l_Fin_castLE___redArg(O) -> O; // Fin.castLE._redArg def (@& TObject) : TObject
+        l_Fin_castLE___redArg___boxed(O) -> O; // Fin.castLE._redArg (boxed)
+        l_Fin_castLT(O, O, O, O) -> O; // Fin.castLT def (@& TObject, @& TObject, @& TObject, Erased) : TObject
+        l_Fin_castLT___boxed(O, O, O, O) -> O; // Fin.castLT (boxed)
+        l_Fin_castLT___redArg(O) -> O; // Fin.castLT._redArg def (@& TObject) : TObject
+        l_Fin_castLT___redArg___boxed(O) -> O; // Fin.castLT._redArg (boxed)
+        l_Fin_castSucc(O, O) -> O; // Fin.castSucc def (@& TObject, @& TObject) : TObject
+        l_Fin_castSucc___boxed(O, O) -> O; // Fin.castSucc (boxed)
+        l_Fin_castSucc___redArg(O) -> O; // Fin.castSucc._redArg def (@& TObject) : TObject
+        l_Fin_castSucc___redArg___boxed(O) -> O; // Fin.castSucc._redArg (boxed)
+        l_Fin_cast___boxed(O, O, O, O) -> O; // Fin.cast (boxed)
+        l_Fin_cast___redArg(O) -> O; // Fin.cast._redArg def (@& TObject) : TObject
+        l_Fin_cast___redArg___boxed(O) -> O; // Fin.cast._redArg (boxed)
+        l_Fin_coeToNat(O) -> O; // Fin.coeToNat def (@& TObject) : Object
+        l_Fin_coeToNat___boxed(O) -> O; // Fin.coeToNat (boxed)
+        l_Fin_coeToNat___redArg() -> O; // Fin.coeToNat._redArg def (Void) : Object
+        l_Fin_coeToNat___redArg___boxed(O) -> O; // Fin.coeToNat._redArg (boxed)
+        l_Fin_elim0(O, O) -> O; // Fin.elim0 def (Erased, @& TObject) : TObject
+        l_Fin_elim0___boxed(O, O) -> O; // Fin.elim0 (boxed)
+        l_Fin_elim0___redArg() -> O; // Fin.elim0._redArg def (Void) : TObject
+        l_Fin_elim0___redArg___boxed(O) -> O; // Fin.elim0._redArg (boxed)
+        l_Fin_instAdd(O) -> O; // Fin.instAdd def (TObject) : Object
+        l_Fin_instAndOp(O) -> O; // Fin.instAndOp def (TObject) : Object
+        l_Fin_instDiv(O) -> O; // Fin.instDiv def (TObject) : Object
+        l_Fin_instInhabited(O, O) -> O; // Fin.instInhabited def (@& TObject, Erased) : TObject
+        l_Fin_instInhabited___boxed(O, O) -> O; // Fin.instInhabited (boxed)
+        l_Fin_instInhabited___redArg() -> O; // Fin.instInhabited._redArg def (Void) : TObject
+        l_Fin_instInhabited___redArg___boxed(O) -> O; // Fin.instInhabited._redArg (boxed)
+        l_Fin_instMod(O) -> O; // Fin.instMod def (TObject) : Object
+        l_Fin_instMul(O) -> O; // Fin.instMul def (TObject) : Object
+        l_Fin_instOfNat(O, O, O) -> O; // Fin.instOfNat def (@& TObject, Erased, @& TObject) : TObject
+        l_Fin_instOfNat___boxed(O, O, O) -> O; // Fin.instOfNat (boxed)
+        l_Fin_instOfNat___redArg(O, O) -> O; // Fin.instOfNat._redArg def (@& TObject, @& TObject) : TObject
+        l_Fin_instOfNat___redArg___boxed(O, O) -> O; // Fin.instOfNat._redArg (boxed)
+        l_Fin_instOrOp(O) -> O; // Fin.instOrOp def (TObject) : Object
+        l_Fin_instShiftLeft(O) -> O; // Fin.instShiftLeft def (TObject) : Object
+        l_Fin_instShiftRight(O) -> O; // Fin.instShiftRight def (TObject) : Object
+        l_Fin_instSub(O) -> O; // Fin.instSub def (TObject) : Object
+        l_Fin_instXorOp(O) -> O; // Fin.instXorOp def (TObject) : Object
+        l_Fin_last(O) -> O; // Fin.last def (@& TObject) : TObject
+        l_Fin_last___boxed(O) -> O; // Fin.last (boxed)
+        l_Fin_modn(O, O, O) -> O; // Fin.modn def (@& TObject, @& TObject, @& TObject) : TObject
+        l_Fin_modn___boxed(O, O, O) -> O; // Fin.modn (boxed)
+        l_Fin_modn___redArg(O, O) -> O; // Fin.modn._redArg def (@& TObject, @& TObject) : TObject
+        l_Fin_modn___redArg___boxed(O, O) -> O; // Fin.modn._redArg (boxed)
+        l_Fin_natAdd(O, O, O) -> O; // Fin.natAdd def (@& TObject, @& TObject, @& TObject) : TObject
+        l_Fin_natAdd___boxed(O, O, O) -> O; // Fin.natAdd (boxed)
+        l_Fin_natAdd___redArg(O, O) -> O; // Fin.natAdd._redArg def (@& TObject, @& TObject) : TObject
+        l_Fin_natAdd___redArg___boxed(O, O) -> O; // Fin.natAdd._redArg (boxed)
+        l_Fin_neg(O) -> O; // Fin.neg def (TObject) : Object
+        l_Fin_neg___lam__0___boxed(O, O) -> O; // Fin.neg._lam_0 (boxed)
+        l_Fin_ofNat(O, O, O) -> O; // Fin.ofNat def (@& TObject, Erased, @& TObject) : TObject
+        l_Fin_ofNat___boxed(O, O, O) -> O; // Fin.ofNat (boxed)
+        l_Fin_ofNat___redArg(O, O) -> O; // Fin.ofNat._redArg def (@& TObject, @& TObject) : TObject
+        l_Fin_ofNat___redArg___boxed(O, O) -> O; // Fin.ofNat._redArg (boxed)
+        l_Fin_pred(O, O, O) -> O; // Fin.pred def (@& TObject, @& TObject, Erased) : TObject
+        l_Fin_pred___boxed(O, O, O) -> O; // Fin.pred (boxed)
+        l_Fin_pred___redArg(O) -> O; // Fin.pred._redArg def (@& TObject) : TObject
+        l_Fin_pred___redArg___boxed(O) -> O; // Fin.pred._redArg (boxed)
+        l_Fin_rev(O, O) -> O; // Fin.rev def (@& TObject, @& TObject) : TObject
+        l_Fin_rev___boxed(O, O) -> O; // Fin.rev (boxed)
+        l_Fin_subNat(O, O, O, O) -> O; // Fin.subNat def (@& TObject, @& TObject, @& TObject, Erased) : TObject
+        l_Fin_subNat___boxed(O, O, O, O) -> O; // Fin.subNat (boxed)
+        l_Fin_subNat___redArg(O, O) -> O; // Fin.subNat._redArg def (@& TObject, @& TObject) : TObject
+        l_Fin_subNat___redArg___boxed(O, O) -> O; // Fin.subNat._redArg (boxed)
+        l_Fin_succ(O, O) -> O; // Fin.succ def (@& TObject, @& TObject) : TObject
+        l_Fin_succ___boxed(O, O) -> O; // Fin.succ (boxed)
+        l_Fin_succ___redArg(O) -> O; // Fin.succ._redArg def (@& TObject) : TObject
+        l_Fin_succ___redArg___boxed(O) -> O; // Fin.succ._redArg (boxed)
+        l_Fin_toNat(O, O) -> O; // Fin.toNat def (@& TObject, @& TObject) : TObject
+        l_Fin_toNat___boxed(O, O) -> O; // Fin.toNat (boxed)
+        l_Fin_toNat___redArg(O) -> O; // Fin.toNat._redArg def (@& TObject) : TObject
+        l_Fin_toNat___redArg___boxed(O) -> O; // Fin.toNat._redArg (boxed)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    port "Fin.add" = crate::arith::init::data::fin::basic::add {
+        fn l_Fin_add(x0: &lean_obj::Nat, x1: &lean_types::init::prelude::Fin, x2: &lean_types::init::prelude::Fin) -> lean_types::init::prelude::Fin;
+        boxed l_Fin_add___boxed;
+    }
+    port "Fin.div" = crate::arith::init::data::fin::basic::div {
+        fn l_Fin_div(x0: &lean_obj::Nat, x1: &lean_types::init::prelude::Fin, x2: &lean_types::init::prelude::Fin) -> lean_types::init::prelude::Fin;
+        boxed l_Fin_div___boxed;
+        red_arg l_Fin_div___redArg(x1 borrowed, x2 borrowed) boxed l_Fin_div___redArg___boxed;
+    }
+    port "Fin.land" = crate::arith::init::data::fin::basic::land {
+        fn l_Fin_land(x0: &lean_obj::Nat, x1: &lean_types::init::prelude::Fin, x2: &lean_types::init::prelude::Fin) -> lean_types::init::prelude::Fin;
+        boxed l_Fin_land___boxed;
+    }
+    port "Fin.lor" = crate::arith::init::data::fin::basic::lor {
+        fn l_Fin_lor(x0: &lean_obj::Nat, x1: &lean_types::init::prelude::Fin, x2: &lean_types::init::prelude::Fin) -> lean_types::init::prelude::Fin;
+        boxed l_Fin_lor___boxed;
+    }
+    port "Fin.mod" = crate::arith::init::data::fin::basic::r_mod {
+        fn l_Fin_mod(x0: &lean_obj::Nat, x1: &lean_types::init::prelude::Fin, x2: &lean_types::init::prelude::Fin) -> lean_types::init::prelude::Fin;
+        boxed l_Fin_mod___boxed;
+        red_arg l_Fin_mod___redArg(x1 borrowed, x2 borrowed) boxed l_Fin_mod___redArg___boxed;
+    }
+    port "Fin.mul" = crate::arith::init::data::fin::basic::mul {
+        fn l_Fin_mul(x0: &lean_obj::Nat, x1: &lean_types::init::prelude::Fin, x2: &lean_types::init::prelude::Fin) -> lean_types::init::prelude::Fin;
+        boxed l_Fin_mul___boxed;
+    }
+    port "Fin.shiftLeft" = crate::arith::init::data::fin::basic::shift_left {
+        fn l_Fin_shiftLeft(x0: &lean_obj::Nat, x1: &lean_types::init::prelude::Fin, x2: &lean_types::init::prelude::Fin) -> lean_types::init::prelude::Fin;
+        boxed l_Fin_shiftLeft___boxed;
+    }
+    port "Fin.shiftRight" = crate::arith::init::data::fin::basic::shift_right {
+        fn l_Fin_shiftRight(x0: &lean_obj::Nat, x1: &lean_types::init::prelude::Fin, x2: &lean_types::init::prelude::Fin) -> lean_types::init::prelude::Fin;
+        boxed l_Fin_shiftRight___boxed;
+    }
+    port "Fin.sub" = crate::arith::init::data::fin::basic::sub {
+        fn l_Fin_sub(x0: &lean_obj::Nat, x1: &lean_types::init::prelude::Fin, x2: &lean_types::init::prelude::Fin) -> lean_types::init::prelude::Fin;
+        boxed l_Fin_sub___boxed;
+    }
+    port "Fin.xor" = crate::arith::init::data::fin::basic::xor {
+        fn l_Fin_xor(x0: &lean_obj::Nat, x1: &lean_types::init::prelude::Fin, x2: &lean_types::init::prelude::Fin) -> lean_types::init::prelude::Fin;
+        boxed l_Fin_xor___boxed;
+    }
+}
+
+lean_obj::export! {
+    module init_data_int_bitwise_basic = "Init.Data.Int.Bitwise.Basic";
+    initializers runtime_initialize_Init_Data_Int_Bitwise_Basic, meta_initialize_Init_Data_Int_Bitwise_Basic, initialize_Init_Data_Int_Bitwise_Basic;
+    imports [
+        Init_Data_Int_Basic: runtime_initialize_Init_Data_Int_Basic, initialize_Init_Data_Int_Basic;
+        Init_Data_Nat_Bitwise_Basic: runtime_initialize_Init_Data_Nat_Bitwise_Basic, initialize_Init_Data_Nat_Bitwise_Basic;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Int_Basic, runtime_initialize_Init_Data_Nat_Bitwise_Basic] meta [];
+    forward [
+    ];
+    aliases [l_Int_instComplement, l_Int_instHShiftLeftNat, l_Int_instHShiftRightNat];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    port "Int.not" = crate::arith::init::data::int::bitwise::basic::not {
+        fn l_Int_not(x0: &lean_obj::Int) -> lean_obj::Int;
+        boxed l_Int_not___boxed;
+    }
+    port "Int.shiftLeft" = crate::arith::init::data::int::bitwise::basic::shift_left {
+        fn l_Int_shiftLeft(x0: &lean_obj::Int, x1: &lean_obj::Nat) -> lean_obj::Int;
+        boxed l_Int_shiftLeft___boxed;
+    }
+    port "Int.shiftRight" = crate::arith::init::data::int::bitwise::basic::shift_right {
+        fn l_Int_shiftRight(x0: &lean_obj::Int, x1: &lean_obj::Nat) -> lean_obj::Int;
+        boxed l_Int_shiftRight___boxed;
+    }
+}
+
+lean_obj::export! {
+    module init_data_int_divmod_basic = "Init.Data.Int.DivMod.Basic";
+    initializers runtime_initialize_Init_Data_Int_DivMod_Basic, meta_initialize_Init_Data_Int_DivMod_Basic, initialize_Init_Data_Int_DivMod_Basic;
+    imports [
+        Init_Data_Int_Basic: runtime_initialize_Init_Data_Int_Basic, initialize_Init_Data_Int_Basic;
+        Init_Data_Nat_Div_Basic: runtime_initialize_Init_Data_Nat_Div_Basic, initialize_Init_Data_Nat_Div_Basic;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Int_Basic, runtime_initialize_Init_Data_Nat_Div_Basic] meta [];
+    forward [
+        l_Int_divExact___boxed(O, O, O) -> O; // Int.divExact (boxed)
+        l_Int_ediv___boxed(O, O) -> O; // Int.ediv (boxed)
+        l_Int_emod___boxed(O, O) -> O; // Int.emod (boxed)
+        l_Int_tdiv___boxed(O, O) -> O; // Int.tdiv (boxed)
+        l_Int_tmod___boxed(O, O) -> O; // Int.tmod (boxed)
+    ];
+    aliases [l_Int_instDiv, l_Int_instMod];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    port "Int.bdiv" = crate::arith::init::data::int::div_mod::basic::bdiv {
+        fn l_Int_bdiv(x0: &lean_obj::Int, x1: lean_obj::Nat) -> lean_obj::Int;
+        boxed l_Int_bdiv___boxed;
+    }
+    port "Int.bmod" = crate::arith::init::data::int::div_mod::basic::bmod {
+        fn l_Int_bmod(x0: &lean_obj::Int, x1: lean_obj::Nat) -> lean_obj::Int;
+        boxed l_Int_bmod___boxed;
+    }
+    port "Int.fdiv" = crate::arith::init::data::int::div_mod::basic::fdiv {
+        fn l_Int_fdiv(x0: &lean_obj::Int, x1: &lean_obj::Int) -> lean_obj::Int;
+        boxed l_Int_fdiv___boxed;
+    }
+    port "Int.fmod" = crate::arith::init::data::int::div_mod::basic::fmod {
+        fn l_Int_fmod(x0: &lean_obj::Int, x1: &lean_obj::Int) -> lean_obj::Int;
+        boxed l_Int_fmod___boxed;
+    }
+}
+
+lean_obj::export! {
+    module init_data_int_linear = "Init.Data.Int.Linear";
+    initializers runtime_initialize_Init_Data_Int_Linear, meta_initialize_Init_Data_Int_Linear, initialize_Init_Data_Int_Linear;
+    imports [
+        Init_Data_Int_Gcd: runtime_initialize_Init_Data_Int_Gcd, initialize_Init_Data_Int_Gcd;
+        Init_Data_AC: runtime_initialize_Init_Data_AC, initialize_Init_Data_AC;
+        Init_LawfulBEqTactics: runtime_initialize_Init_LawfulBEqTactics, initialize_Init_LawfulBEqTactics;
+        Init_Data_Bool: runtime_initialize_Init_Data_Bool, initialize_Init_Data_Bool;
+        Init_Data_RArray: runtime_initialize_Init_Data_RArray, initialize_Init_Data_RArray;
+        Init_Data_Int_Cooper: runtime_initialize_Init_Data_Int_Cooper, initialize_Init_Data_Int_Cooper;
+        Init_Data_Int_LemmasAux: runtime_initialize_Init_Data_Int_LemmasAux, initialize_Init_Data_Int_LemmasAux;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Int_Gcd, runtime_initialize_Init_Data_AC, runtime_initialize_Init_LawfulBEqTactics, runtime_initialize_Init_Data_Bool, runtime_initialize_Init_Data_RArray, runtime_initialize_Init_Data_Int_Cooper, runtime_initialize_Init_Data_Int_LemmasAux] meta [];
+    forward [
+        l_Int_Internal_Linear_Expr_add_elim(O, O, O, O) -> O; // Int.Internal.Linear.Expr.add.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Int_Internal_Linear_Expr_add_elim___redArg(O, O) -> O; // Int.Internal.Linear.Expr.add.elim._redArg def (Object, TObject) : TObject
+        l_Int_Internal_Linear_Expr_ctorElim(O, O, O, O, O) -> O; // Int.Internal.Linear.Expr.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_Int_Internal_Linear_Expr_ctorElim___boxed(O, O, O, O, O) -> O; // Int.Internal.Linear.Expr.ctorElim (boxed)
+        l_Int_Internal_Linear_Expr_ctorElim___redArg(O, O) -> O; // Int.Internal.Linear.Expr.ctorElim._redArg def (Object, TObject) : TObject
+        l_Int_Internal_Linear_Expr_denote(O, O) -> O; // Int.Internal.Linear.Expr.denote def (@& Object, @& Object) : TObject
+        l_Int_Internal_Linear_Expr_denote___boxed(O, O) -> O; // Int.Internal.Linear.Expr.denote (boxed)
+        l_Int_Internal_Linear_Expr_mulL_elim(O, O, O, O) -> O; // Int.Internal.Linear.Expr.mulL.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Int_Internal_Linear_Expr_mulL_elim___redArg(O, O) -> O; // Int.Internal.Linear.Expr.mulL.elim._redArg def (Object, TObject) : TObject
+        l_Int_Internal_Linear_Expr_mulR_elim(O, O, O, O) -> O; // Int.Internal.Linear.Expr.mulR.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Int_Internal_Linear_Expr_mulR_elim___redArg(O, O) -> O; // Int.Internal.Linear.Expr.mulR.elim._redArg def (Object, TObject) : TObject
+        l_Int_Internal_Linear_Expr_neg_elim(O, O, O, O) -> O; // Int.Internal.Linear.Expr.neg.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Int_Internal_Linear_Expr_neg_elim___redArg(O, O) -> O; // Int.Internal.Linear.Expr.neg.elim._redArg def (Object, TObject) : TObject
+        l_Int_Internal_Linear_Expr_num_elim(O, O, O, O) -> O; // Int.Internal.Linear.Expr.num.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Int_Internal_Linear_Expr_num_elim___redArg(O, O) -> O; // Int.Internal.Linear.Expr.num.elim._redArg def (Object, TObject) : TObject
+        l_Int_Internal_Linear_Expr_sub_elim(O, O, O, O) -> O; // Int.Internal.Linear.Expr.sub.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Int_Internal_Linear_Expr_sub_elim___redArg(O, O) -> O; // Int.Internal.Linear.Expr.sub.elim._redArg def (Object, TObject) : TObject
+        l_Int_Internal_Linear_Expr_toPoly_x27(O) -> O; // Int.Internal.Linear.Expr.toPoly' def (@& Object) : Object
+        l_Int_Internal_Linear_Expr_toPoly_x27___boxed(O) -> O; // Int.Internal.Linear.Expr.toPoly' (boxed)
+        l_Int_Internal_Linear_Expr_toPoly_x27_go(O, O, O) -> O; // Int.Internal.Linear.Expr.toPoly'.go def (TObject, @& Object, Object) : Object
+        l_Int_Internal_Linear_Expr_toPoly_x27_go___boxed(O, O, O) -> O; // Int.Internal.Linear.Expr.toPoly'.go (boxed)
+        l_Int_Internal_Linear_Expr_var_elim(O, O, O, O) -> O; // Int.Internal.Linear.Expr.var.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Int_Internal_Linear_Expr_var_elim___redArg(O, O) -> O; // Int.Internal.Linear.Expr.var.elim._redArg def (Object, TObject) : TObject
+        l_Int_Internal_Linear_Poly_add_elim(O, O, O, O) -> O; // Int.Internal.Linear.Poly.add.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Int_Internal_Linear_Poly_add_elim___redArg(O, O) -> O; // Int.Internal.Linear.Poly.add.elim._redArg def (Object, TObject) : TObject
+        l_Int_Internal_Linear_Poly_append(O, O) -> O; // Int.Internal.Linear.Poly.append def (Object, Object) : Object
+        l_Int_Internal_Linear_Poly_casesOnAdd(O, O) -> u8; // Int.Internal.Linear.Poly.casesOnAdd def (Object, Object) : UInt8
+        l_Int_Internal_Linear_Poly_casesOnAdd___boxed(O, O) -> O; // Int.Internal.Linear.Poly.casesOnAdd (boxed)
+        l_Int_Internal_Linear_Poly_casesOnNum(O, O) -> u8; // Int.Internal.Linear.Poly.casesOnNum def (Object, Object) : UInt8
+        l_Int_Internal_Linear_Poly_casesOnNum___boxed(O, O) -> O; // Int.Internal.Linear.Poly.casesOnNum (boxed)
+        l_Int_Internal_Linear_Poly_combine_x27(O, O, O) -> O; // Int.Internal.Linear.Poly.combine' def (TObject, Object, Object) : Object
+        l_Int_Internal_Linear_Poly_ctorElim(O, O, O, O, O) -> O; // Int.Internal.Linear.Poly.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_Int_Internal_Linear_Poly_ctorElim___boxed(O, O, O, O, O) -> O; // Int.Internal.Linear.Poly.ctorElim (boxed)
+        l_Int_Internal_Linear_Poly_ctorElim___redArg(O, O) -> O; // Int.Internal.Linear.Poly.ctorElim._redArg def (Object, TObject) : TObject
+        l_Int_Internal_Linear_Poly_denote(O, O) -> O; // Int.Internal.Linear.Poly.denote def (@& Object, @& Object) : TObject
+        l_Int_Internal_Linear_Poly_denote___boxed(O, O) -> O; // Int.Internal.Linear.Poly.denote (boxed)
+        l_Int_Internal_Linear_Poly_divAll(O, O) -> u8; // Int.Internal.Linear.Poly.divAll def (@& TObject, @& Object) : UInt8
+        l_Int_Internal_Linear_Poly_divAll___boxed(O, O) -> O; // Int.Internal.Linear.Poly.divAll (boxed)
+        l_Int_Internal_Linear_Poly_divCoeffs(O, O) -> u8; // Int.Internal.Linear.Poly.divCoeffs def (@& TObject, @& Object) : UInt8
+        l_Int_Internal_Linear_Poly_divCoeffs___boxed(O, O) -> O; // Int.Internal.Linear.Poly.divCoeffs (boxed)
+        l_Int_Internal_Linear_Poly_mul_x27(O, O) -> O; // Int.Internal.Linear.Poly.mul' def (Object, @& TObject) : Object
+        l_Int_Internal_Linear_Poly_mul_x27___boxed(O, O) -> O; // Int.Internal.Linear.Poly.mul' (boxed)
+        l_Int_Internal_Linear_Poly_num_elim(O, O, O, O) -> O; // Int.Internal.Linear.Poly.num.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Int_Internal_Linear_Poly_num_elim___redArg(O, O) -> O; // Int.Internal.Linear.Poly.num.elim._redArg def (Object, TObject) : TObject
+        l_Int_Internal_Linear_Var_denote(O, O) -> O; // Int.Internal.Linear.Var.denote def (@& Object, @& TObject) : TObject
+        l_Int_Internal_Linear_Var_denote___boxed(O, O) -> O; // Int.Internal.Linear.Var.denote (boxed)
+        l_Int_Internal_Linear_abs(O) -> O; // Int.Internal.Linear.abs def (@& TObject) : TObject
+        l_Int_Internal_Linear_abs___boxed(O) -> O; // Int.Internal.Linear.abs (boxed)
+        l_Int_Internal_Linear_cmod(O, O) -> O; // Int.Internal.Linear.cmod def (@& TObject, @& TObject) : TObject
+        l_Int_Internal_Linear_cmod___boxed(O, O) -> O; // Int.Internal.Linear.cmod (boxed)
+        l_Int_Internal_Linear_emod__le__cert(O, O) -> u8; // Int.Internal.Linear.emod_le_cert def (@& TObject, @& TObject) : UInt8
+        l_Int_Internal_Linear_emod__le__cert___boxed(O, O) -> O; // Int.Internal.Linear.emod_le_cert (boxed)
+        l_Int_Internal_Linear_instBEqExpr_beq(O, O) -> u8; // Int.Internal.Linear.instBEqExpr.beq def (@& Object, @& Object) : UInt8
+        l_Int_Internal_Linear_instBEqExpr_beq___boxed(O, O) -> O; // Int.Internal.Linear.instBEqExpr.beq (boxed)
+        l_Int_Internal_Linear_instBEqPoly_beq(O, O) -> u8; // Int.Internal.Linear.instBEqPoly.beq def (@& Object, @& Object) : UInt8
+        l_Int_Internal_Linear_instBEqPoly_beq___boxed(O, O) -> O; // Int.Internal.Linear.instBEqPoly.beq (boxed)
+        l_Int_Internal_Linear_le__of__le__cert(O, O) -> u8; // Int.Internal.Linear.le_of_le_cert def (@& Object, @& Object) : UInt8
+        l_Int_Internal_Linear_le__of__le__cert___boxed(O, O) -> O; // Int.Internal.Linear.le_of_le_cert (boxed)
+        l_Int_Internal_Linear_not__le__of__le__cert(O, O) -> u8; // Int.Internal.Linear.not_le_of_le_cert def (@& Object, @& Object) : UInt8
+        l_Int_Internal_Linear_not__le__of__le__cert___boxed(O, O) -> O; // Int.Internal.Linear.not_le_of_le_cert (boxed)
+    ];
+    aliases [l_Int_Internal_Linear_instBEqExpr, l_Int_Internal_Linear_instBEqPoly];
+    globals [l_Int_Internal_Linear_hugeFuel, l_Int_Internal_Linear_instInhabitedExpr, l_Int_Internal_Linear_instInhabitedExpr_default];
+    scalar_globals [];
+    port "Int.Internal.Linear.Expr.norm" = crate::arith::init::data::int::linear::expr_norm {
+        fn l_Int_Internal_Linear_Expr_norm(x0: &lean_types::init::data::int::linear::Expr) -> lean_types::init::data::int::linear::Poly;
+        boxed l_Int_Internal_Linear_Expr_norm___boxed;
+    }
+    port "Int.Internal.Linear.Poly.addConst" = crate::arith::init::data::int::linear::add_const {
+        fn l_Int_Internal_Linear_Poly_addConst(x0: lean_types::init::data::int::linear::Poly, x1: &lean_obj::Int) -> lean_types::init::data::int::linear::Poly;
+        boxed l_Int_Internal_Linear_Poly_addConst___boxed;
+    }
+    port "Int.Internal.Linear.Poly.coeff" = crate::arith::init::data::int::linear::coeff {
+        fn l_Int_Internal_Linear_Poly_coeff(x0: &lean_types::init::data::int::linear::Poly, x1: &lean_obj::Nat) -> lean_obj::Int;
+        boxed l_Int_Internal_Linear_Poly_coeff___boxed;
+    }
+    port "Int.Internal.Linear.Poly.combine" = crate::arith::init::data::int::linear::combine {
+        fn l_Int_Internal_Linear_Poly_combine(x0: lean_types::init::data::int::linear::Poly, x1: lean_types::init::data::int::linear::Poly) -> lean_types::init::data::int::linear::Poly;
+    }
+    port "Int.Internal.Linear.Poly.div" = crate::arith::init::data::int::linear::div {
+        fn l_Int_Internal_Linear_Poly_div(x0: &lean_obj::Int, x1: lean_types::init::data::int::linear::Poly) -> lean_types::init::data::int::linear::Poly;
+        boxed l_Int_Internal_Linear_Poly_div___boxed;
+    }
+    port "Int.Internal.Linear.Poly.gcdCoeffs" = crate::arith::init::data::int::linear::gcd_coeffs {
+        fn l_Int_Internal_Linear_Poly_gcdCoeffs(x0: &lean_types::init::data::int::linear::Poly, x1: lean_obj::Int) -> lean_obj::Int;
+        boxed l_Int_Internal_Linear_Poly_gcdCoeffs___boxed;
+    }
+    port "Int.Internal.Linear.Poly.getConst" = crate::arith::init::data::int::linear::get_const {
+        fn l_Int_Internal_Linear_Poly_getConst(x0: &lean_types::init::data::int::linear::Poly) -> lean_obj::Int;
+        boxed l_Int_Internal_Linear_Poly_getConst___boxed;
+    }
+    port "Int.Internal.Linear.Poly.insert" = crate::arith::init::data::int::linear::insert {
+        fn l_Int_Internal_Linear_Poly_insert(x0: lean_obj::Int, x1: lean_obj::Nat, x2: lean_types::init::data::int::linear::Poly) -> lean_types::init::data::int::linear::Poly;
+    }
+    port "Int.Internal.Linear.Poly.isUnsatDiseq" = crate::arith::init::data::int::linear::is_unsat_diseq {
+        fn l_Int_Internal_Linear_Poly_isUnsatDiseq(x0: &lean_types::init::data::int::linear::Poly) -> bool;
+        boxed l_Int_Internal_Linear_Poly_isUnsatDiseq___boxed;
+    }
+    port "Int.Internal.Linear.Poly.isUnsatDvd" = crate::arith::init::data::int::linear::is_unsat_dvd {
+        fn l_Int_Internal_Linear_Poly_isUnsatDvd(x0: lean_obj::Int, x1: &lean_types::init::data::int::linear::Poly) -> bool;
+        boxed l_Int_Internal_Linear_Poly_isUnsatDvd___boxed;
+    }
+    port "Int.Internal.Linear.Poly.isUnsatEq" = crate::arith::init::data::int::linear::is_unsat_eq {
+        fn l_Int_Internal_Linear_Poly_isUnsatEq(x0: &lean_types::init::data::int::linear::Poly) -> bool;
+        boxed l_Int_Internal_Linear_Poly_isUnsatEq___boxed;
+    }
+    port "Int.Internal.Linear.Poly.isUnsatLe" = crate::arith::init::data::int::linear::is_unsat_le {
+        fn l_Int_Internal_Linear_Poly_isUnsatLe(x0: &lean_types::init::data::int::linear::Poly) -> bool;
+        boxed l_Int_Internal_Linear_Poly_isUnsatLe___boxed;
+    }
+    port "Int.Internal.Linear.Poly.isValidEq" = crate::arith::init::data::int::linear::is_valid_eq {
+        fn l_Int_Internal_Linear_Poly_isValidEq(x0: &lean_types::init::data::int::linear::Poly) -> bool;
+        boxed l_Int_Internal_Linear_Poly_isValidEq___boxed;
+    }
+    port "Int.Internal.Linear.Poly.isValidLe" = crate::arith::init::data::int::linear::is_valid_le {
+        fn l_Int_Internal_Linear_Poly_isValidLe(x0: &lean_types::init::data::int::linear::Poly) -> bool;
+        boxed l_Int_Internal_Linear_Poly_isValidLe___boxed;
+    }
+    port "Int.Internal.Linear.Poly.leadCoeff" = crate::arith::init::data::int::linear::lead_coeff {
+        fn l_Int_Internal_Linear_Poly_leadCoeff(x0: &lean_types::init::data::int::linear::Poly) -> lean_obj::Int;
+        boxed l_Int_Internal_Linear_Poly_leadCoeff___boxed;
+    }
+    port "Int.Internal.Linear.Poly.mul" = crate::arith::init::data::int::linear::mul {
+        fn l_Int_Internal_Linear_Poly_mul(x0: lean_types::init::data::int::linear::Poly, x1: &lean_obj::Int) -> lean_types::init::data::int::linear::Poly;
+        boxed l_Int_Internal_Linear_Poly_mul___boxed;
+    }
+    port "Int.Internal.Linear.Poly.norm" = crate::arith::init::data::int::linear::poly_norm {
+        fn l_Int_Internal_Linear_Poly_norm(x0: lean_types::init::data::int::linear::Poly) -> lean_types::init::data::int::linear::Poly;
+    }
+    port "Int.Internal.Linear.Poly.tail" = crate::arith::init::data::int::linear::tail {
+        fn l_Int_Internal_Linear_Poly_tail(x0: &lean_types::init::data::int::linear::Poly) -> lean_types::init::data::int::linear::Poly;
+        boxed l_Int_Internal_Linear_Poly_tail___boxed;
+    }
+    port "Int.Internal.Linear.cdiv" = crate::arith::init::data::int::linear::cdiv {
+        fn l_Int_Internal_Linear_cdiv(x0: &lean_obj::Int, x1: &lean_obj::Int) -> lean_obj::Int;
+        boxed l_Int_Internal_Linear_cdiv___boxed;
+    }
+}
+
+lean_obj::export! {
+    module init_data_nat_bitwise_basic = "Init.Data.Nat.Bitwise.Basic";
+    initializers runtime_initialize_Init_Data_Nat_Bitwise_Basic, meta_initialize_Init_Data_Nat_Bitwise_Basic, initialize_Init_Data_Nat_Bitwise_Basic;
+    imports [
+        Init_Grind_Tactics: runtime_initialize_Init_Grind_Tactics, initialize_Init_Grind_Tactics;
+        Init_Data_Nat_Div_Basic: runtime_initialize_Init_Data_Nat_Div_Basic, initialize_Init_Data_Nat_Div_Basic;
+        Init_MetaTypes: runtime_initialize_Init_MetaTypes, initialize_Init_MetaTypes;
+        Init_WFTactics: runtime_initialize_Init_WFTactics, initialize_Init_WFTactics;
+    ];
+    phases runtime [runtime_initialize_Init_Grind_Tactics, runtime_initialize_Init_Data_Nat_Div_Basic, runtime_initialize_Init_WFTactics] meta [runtime_initialize_Init_MetaTypes];
+    forward [
+        l_Nat_bitwise(O, O, O) -> O; // Nat.bitwise def (Object, @& TObject, @& TObject) : TObject
+        l_Nat_bitwise___boxed(O, O, O) -> O; // Nat.bitwise (boxed)
+        l_Nat_land___boxed(O, O) -> O; // Nat.land (boxed)
+        l_Nat_lor___boxed(O, O) -> O; // Nat.lor (boxed)
+        l_Nat_shiftRight___boxed(O, O) -> O; // Nat.shiftRight (boxed)
+        l_Nat_xor___boxed(O, O) -> O; // Nat.xor (boxed)
+    ];
+    extern_boxed [
+        l_Nat_shiftLeft___boxed = lean_nat_shiftl(O borrowed, O borrowed) -> O; // Nat.shiftLeft (boxed, over its extern symbol)
+    ];
+    aliases [l_Nat_instAndOp, l_Nat_instOrOp, l_Nat_instShiftLeft, l_Nat_instShiftRight, l_Nat_instXorOp];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    port "Nat.testBit" = crate::arith::init::data::nat::bitwise::basic::test_bit {
+        fn l_Nat_testBit(x0: &lean_obj::Nat, x1: &lean_obj::Nat) -> bool;
+        boxed l_Nat_testBit___boxed;
+    }
+}
+
+lean_obj::export! {
+    module init_data_nat_internal_linear = "Init.Data.Nat.Internal.Linear";
+    initializers runtime_initialize_Init_Data_Nat_Internal_Linear, meta_initialize_Init_Data_Nat_Internal_Linear, initialize_Init_Data_Nat_Internal_Linear;
+    imports [
+        Init_Data_RArray: runtime_initialize_Init_Data_RArray, initialize_Init_Data_RArray;
+        Init_LawfulBEqTactics: runtime_initialize_Init_LawfulBEqTactics, initialize_Init_LawfulBEqTactics;
+        Init_ByCases: runtime_initialize_Init_ByCases, initialize_Init_ByCases;
+        Init_Data_Prod: runtime_initialize_Init_Data_Prod, initialize_Init_Data_Prod;
+        Init_Data_Bool: runtime_initialize_Init_Data_Bool, initialize_Init_Data_Bool;
+    ];
+    phases runtime [runtime_initialize_Init_Data_RArray, runtime_initialize_Init_LawfulBEqTactics, runtime_initialize_Init_ByCases, runtime_initialize_Init_Data_Prod, runtime_initialize_Init_Data_Bool] meta [];
+    forward [
+        l_Nat_Internal_Linear_ExprCnstr_toNormPoly(O) -> O; // Nat.Internal.Linear.ExprCnstr.toNormPoly def (Object) : Object
+        l_Nat_Internal_Linear_Expr_add_elim(O, O, O, O) -> O; // Nat.Internal.Linear.Expr.add.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Nat_Internal_Linear_Expr_add_elim___redArg(O, O) -> O; // Nat.Internal.Linear.Expr.add.elim._redArg def (Object, TObject) : TObject
+        l_Nat_Internal_Linear_Expr_ctorElim(O, O, O, O, O) -> O; // Nat.Internal.Linear.Expr.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_Nat_Internal_Linear_Expr_ctorElim___boxed(O, O, O, O, O) -> O; // Nat.Internal.Linear.Expr.ctorElim (boxed)
+        l_Nat_Internal_Linear_Expr_ctorElim___redArg(O, O) -> O; // Nat.Internal.Linear.Expr.ctorElim._redArg def (Object, TObject) : TObject
+        l_Nat_Internal_Linear_Expr_mulL_elim(O, O, O, O) -> O; // Nat.Internal.Linear.Expr.mulL.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Nat_Internal_Linear_Expr_mulL_elim___redArg(O, O) -> O; // Nat.Internal.Linear.Expr.mulL.elim._redArg def (Object, TObject) : TObject
+        l_Nat_Internal_Linear_Expr_mulR_elim(O, O, O, O) -> O; // Nat.Internal.Linear.Expr.mulR.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Nat_Internal_Linear_Expr_mulR_elim___redArg(O, O) -> O; // Nat.Internal.Linear.Expr.mulR.elim._redArg def (Object, TObject) : TObject
+        l_Nat_Internal_Linear_Expr_num_elim(O, O, O, O) -> O; // Nat.Internal.Linear.Expr.num.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Nat_Internal_Linear_Expr_num_elim___redArg(O, O) -> O; // Nat.Internal.Linear.Expr.num.elim._redArg def (Object, TObject) : TObject
+        l_Nat_Internal_Linear_Expr_toNormPoly(O) -> O; // Nat.Internal.Linear.Expr.toNormPoly def (@& Object) : TObject
+        l_Nat_Internal_Linear_Expr_toNormPoly___boxed(O) -> O; // Nat.Internal.Linear.Expr.toNormPoly (boxed)
+        l_Nat_Internal_Linear_Expr_toPoly_go(O, O, O) -> O; // Nat.Internal.Linear.Expr.toPoly.go def (TObject, @& Object, TObject) : TObject
+        l_Nat_Internal_Linear_Expr_toPoly_go___boxed(O, O, O) -> O; // Nat.Internal.Linear.Expr.toPoly.go (boxed)
+        l_Nat_Internal_Linear_Expr_var_elim(O, O, O, O) -> O; // Nat.Internal.Linear.Expr.var.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Nat_Internal_Linear_Expr_var_elim___redArg(O, O) -> O; // Nat.Internal.Linear.Expr.var.elim._redArg def (Object, TObject) : TObject
+        l_Nat_Internal_Linear_Poly_cancel(O, O) -> O; // Nat.Internal.Linear.Poly.cancel def (TObject, TObject) : Object
+        l_Nat_Internal_Linear_Poly_cancelAux(O, O, O, O, O) -> O; // Nat.Internal.Linear.Poly.cancelAux def (TObject, TObject, TObject, TObject, TObject) : Object
+        l_Nat_Internal_Linear_Poly_insert(O, O, O) -> O; // Nat.Internal.Linear.Poly.insert def (TObject, TObject, TObject) : TObject
+        l_Nat_Internal_Linear_Poly_isNonZero(O) -> u8; // Nat.Internal.Linear.Poly.isNonZero def (@& TObject) : UInt8
+        l_Nat_Internal_Linear_Poly_isNonZero___boxed(O) -> O; // Nat.Internal.Linear.Poly.isNonZero (boxed)
+        l_Nat_Internal_Linear_Poly_isNum_x3f(O) -> O; // Nat.Internal.Linear.Poly.isNum? def (@& TObject) : TObject
+        l_Nat_Internal_Linear_Poly_isNum_x3f___boxed(O) -> O; // Nat.Internal.Linear.Poly.isNum? (boxed)
+        l_Nat_Internal_Linear_Poly_isZero(O) -> u8; // Nat.Internal.Linear.Poly.isZero def (@& TObject) : UInt8
+        l_Nat_Internal_Linear_Poly_isZero___boxed(O) -> O; // Nat.Internal.Linear.Poly.isZero (boxed)
+        l_Nat_Internal_Linear_Poly_norm_go(O, O) -> O; // Nat.Internal.Linear.Poly.norm.go def (TObject, TObject) : TObject
+        l_Nat_Internal_Linear_Poly_toExpr_go(O, O) -> O; // Nat.Internal.Linear.Poly.toExpr.go def (Object, TObject) : Object
+        l_Nat_Internal_Linear_instBEqExpr_beq(O, O) -> u8; // Nat.Internal.Linear.instBEqExpr.beq def (@& Object, @& Object) : UInt8
+        l_Nat_Internal_Linear_instBEqExpr_beq___boxed(O, O) -> O; // Nat.Internal.Linear.instBEqExpr.beq (boxed)
+        l_Nat_Internal_Linear_instBEqPolyCnstr_beq(O, O) -> u8; // Nat.Internal.Linear.instBEqPolyCnstr.beq def (@& Object, @& Object) : UInt8
+        l_Nat_Internal_Linear_instBEqPolyCnstr_beq___boxed(O, O) -> O; // Nat.Internal.Linear.instBEqPolyCnstr.beq (boxed)
+        l_Nat_Internal_Linear_monomialToExpr(O, O) -> O; // Nat.Internal.Linear.monomialToExpr def (TObject, TObject) : Object
+        l_Nat_Internal_elimOffset(O, O, O, O, O, O) -> O; // Nat.Internal.elimOffset def (Erased, @& TObject, @& TObject, @& TObject, Erased, TObject) : TObject
+        l_Nat_Internal_elimOffset___boxed(O, O, O, O, O, O) -> O; // Nat.Internal.elimOffset (boxed)
+        l_Nat_Internal_elimOffset___redArg(O) -> O; // Nat.Internal.elimOffset._redArg def (TObject) : TObject
+    ];
+    aliases [l_Nat_Internal_Linear_instBEqExpr, l_Nat_Internal_Linear_instBEqPolyCnstr, l_Nat_Internal_Linear_instInhabitedExpr, l_Nat_Internal_Linear_instInhabitedExpr_default];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [constant l_Nat_Internal_Linear_fixedVar "Nat.Internal.Linear.fixedVar", constant l_Nat_Internal_Linear_hugeFuel "Nat.Internal.Linear.hugeFuel"] meta [];
+    port "Nat.Internal.Linear.Expr.inc" = crate::arith::init::data::nat::internal::linear::inc {
+        fn l_Nat_Internal_Linear_Expr_inc(x0: lean_types::init::data::nat::internal::linear::Expr) -> lean_types::init::data::nat::internal::linear::Expr;
+    }
+    port "Nat.Internal.Linear.Expr.toPoly" = crate::arith::init::data::nat::internal::linear::expr_to_poly {
+        fn l_Nat_Internal_Linear_Expr_toPoly(x0: &lean_types::init::data::nat::internal::linear::Expr) -> lean_types::List<lean_types::Prod<lean_obj::Nat, lean_obj::Nat>>;
+        boxed l_Nat_Internal_Linear_Expr_toPoly___boxed;
+    }
+    port "Nat.Internal.Linear.ExprCnstr.toPoly" = crate::arith::init::data::nat::internal::linear::expr_cnstr_to_poly {
+        fn l_Nat_Internal_Linear_ExprCnstr_toPoly(x0: lean_types::init::data::nat::internal::linear::ExprCnstr) -> lean_types::init::data::nat::internal::linear::PolyCnstr;
+    }
+    port "Nat.Internal.Linear.Poly.norm" = crate::arith::init::data::nat::internal::linear::poly_norm {
+        fn l_Nat_Internal_Linear_Poly_norm(x0: lean_types::List<lean_types::Prod<lean_obj::Nat, lean_obj::Nat>>) -> lean_types::List<lean_types::Prod<lean_obj::Nat, lean_obj::Nat>>;
+    }
+    port "Nat.Internal.Linear.Poly.toExpr" = crate::arith::init::data::nat::internal::linear::poly_to_expr {
+        fn l_Nat_Internal_Linear_Poly_toExpr(x0: lean_types::List<lean_types::Prod<lean_obj::Nat, lean_obj::Nat>>) -> lean_types::init::data::nat::internal::linear::Expr;
+    }
+    port "Nat.Internal.Linear.PolyCnstr.isUnsat" = crate::arith::init::data::nat::internal::linear::is_unsat {
+        fn l_Nat_Internal_Linear_PolyCnstr_isUnsat(x0: &lean_types::init::data::nat::internal::linear::PolyCnstr) -> bool;
+        boxed l_Nat_Internal_Linear_PolyCnstr_isUnsat___boxed;
+    }
+    port "Nat.Internal.Linear.PolyCnstr.isValid" = crate::arith::init::data::nat::internal::linear::is_valid {
+        fn l_Nat_Internal_Linear_PolyCnstr_isValid(x0: &lean_types::init::data::nat::internal::linear::PolyCnstr) -> bool;
+        boxed l_Nat_Internal_Linear_PolyCnstr_isValid___boxed;
+    }
+    port "Nat.Internal.Linear.PolyCnstr.norm" = crate::arith::init::data::nat::internal::linear::poly_cnstr_norm {
+        fn l_Nat_Internal_Linear_PolyCnstr_norm(x0: lean_types::init::data::nat::internal::linear::PolyCnstr) -> lean_types::init::data::nat::internal::linear::PolyCnstr;
+    }
+    port "Nat.Internal.Linear.PolyCnstr.toExpr" = crate::arith::init::data::nat::internal::linear::poly_cnstr_to_expr {
+        fn l_Nat_Internal_Linear_PolyCnstr_toExpr(x0: lean_types::init::data::nat::internal::linear::PolyCnstr) -> lean_types::init::data::nat::internal::linear::ExprCnstr;
+    }
+    global l_Nat_Internal_Linear_fixedVar = crate::gen_constants::c_l_nat_internal_linear_fixedvar;
+    global l_Nat_Internal_Linear_hugeFuel = crate::gen_constants::c_l_nat_internal_linear_hugefuel;
+}
+
+lean_obj::export! {
+    module init_data_rat_basic = "Init.Data.Rat.Basic";
+    initializers runtime_initialize_Init_Data_Rat_Basic, meta_initialize_Init_Data_Rat_Basic, initialize_Init_Data_Rat_Basic;
+    imports [
+        Init_Data_Nat_Coprime: runtime_initialize_Init_Data_Nat_Coprime, initialize_Init_Data_Nat_Coprime;
+        Init_Data_OfScientific_Basic: runtime_initialize_Init_Data_OfScientific_Basic, initialize_Init_Data_OfScientific_Basic;
+        Init_Data_Int_DivMod_Basic: runtime_initialize_Init_Data_Int_DivMod_Basic, initialize_Init_Data_Int_DivMod_Basic;
+        Init_Data_String_Defs: runtime_initialize_Init_Data_String_Defs, initialize_Init_Data_String_Defs;
+        Init_Data_ToString_Macro: runtime_initialize_Init_Data_ToString_Macro, initialize_Init_Data_ToString_Macro;
+        Init_Data_ToString_Extra: runtime_initialize_Init_Data_ToString_Extra, initialize_Init_Data_ToString_Extra;
+        Init_Data_Hashable: runtime_initialize_Init_Data_Hashable, initialize_Init_Data_Hashable;
+        Init_Data_Int_DivMod_Bootstrap: runtime_initialize_Init_Data_Int_DivMod_Bootstrap, initialize_Init_Data_Int_DivMod_Bootstrap;
+        Init_Data_Int_DivMod_Lemmas: runtime_initialize_Init_Data_Int_DivMod_Lemmas, initialize_Init_Data_Int_DivMod_Lemmas;
+        Init_Data_Int_Lemmas: runtime_initialize_Init_Data_Int_Lemmas, initialize_Init_Data_Int_Lemmas;
+        Init_Data_Int_Order: runtime_initialize_Init_Data_Int_Order, initialize_Init_Data_Int_Order;
+        Init_Data_Int_Pow: runtime_initialize_Init_Data_Int_Pow, initialize_Init_Data_Int_Pow;
+        Init_Data_Nat_Dvd: runtime_initialize_Init_Data_Nat_Dvd, initialize_Init_Data_Nat_Dvd;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Nat_Coprime, runtime_initialize_Init_Data_OfScientific_Basic, runtime_initialize_Init_Data_Int_DivMod_Basic, runtime_initialize_Init_Data_String_Defs, runtime_initialize_Init_Data_ToString_Macro, runtime_initialize_Init_Data_ToString_Extra, runtime_initialize_Init_Data_Hashable, runtime_initialize_Init_Data_Int_DivMod_Bootstrap, runtime_initialize_Init_Data_Int_DivMod_Lemmas, runtime_initialize_Init_Data_Int_Lemmas, runtime_initialize_Init_Data_Int_Order, runtime_initialize_Init_Data_Int_Pow, runtime_initialize_Init_Data_Nat_Dvd] meta [];
+    forward [
+        l_Rat_abs(O) -> O; // Rat.abs def (Object) : Object
+        l_Rat_blt(O, O) -> u8; // Rat.blt def (Object, Object) : UInt8
+        l_Rat_blt___boxed(O, O) -> O; // Rat.blt (boxed)
+        l_Rat_divInt(O, O) -> O; // Rat.divInt def (TObject, @& TObject) : Object
+        l_Rat_divInt___boxed(O, O) -> O; // Rat.divInt (boxed)
+        l_Rat_instOfNat(O) -> O; // Rat.instOfNat def (TObject) : Object
+        l_Rat_isInt(O) -> u8; // Rat.isInt def (@& Object) : UInt8
+        l_Rat_isInt___boxed(O) -> O; // Rat.isInt (boxed)
+        l_Rat_maybeNormalize(O, O, O, O, O, O, O) -> O; // Rat.maybeNormalize def (TObject, TObject, TObject, Erased, Erased, Erased, Erased) : Object
+        l_Rat_maybeNormalize___redArg(O, O, O) -> O; // Rat.maybeNormalize._redArg def (TObject, TObject, TObject) : Object
+        l_Rat_normalize(O, O, O) -> O; // Rat.normalize def (TObject, TObject, Erased) : Object
+        l_Rat_normalize___redArg(O, O) -> O; // Rat.normalize._redArg def (TObject, TObject) : Object
+        l_Rat_ofScientific(O, u8, O) -> O; // Rat.ofScientific def (TObject, UInt8, @& TObject) : Object
+        l_Rat_ofScientific___boxed(O, O, O) -> O; // Rat.ofScientific (boxed)
+        l_instDecidableEqRat(O, O) -> u8; // instDecidableEqRat def (@& Object, @& Object) : UInt8
+        l_instDecidableEqRat___boxed(O, O) -> O; // instDecidableEqRat (boxed)
+        l_instDecidableEqRat_decEq(O, O) -> u8; // instDecidableEqRat.decEq def (@& Object, @& Object) : UInt8
+        l_instDecidableEqRat_decEq___boxed(O, O) -> O; // instDecidableEqRat.decEq (boxed)
+        l_instHashableRat_hash(O) -> u64; // instHashableRat.hash def (@& Object) : UInt64
+        l_instHashableRat_hash___boxed(O) -> O; // instHashableRat.hash (boxed)
+    ];
+    aliases [l_Rat_instAdd, l_Rat_instDiv, l_Rat_instIntCast, l_Rat_instInv, l_Rat_instMax, l_Rat_instMin, l_Rat_instMul, l_Rat_instNatCast, l_Rat_instNeg, l_Rat_instOfScientific, l_Rat_instPowInt, l_Rat_instPowNat, l_Rat_instSub, l_instHashableRat, l_instReprRat, l_instToStringRat];
+    globals [l_Rat_instLE, l_Rat_instLT, l_instInhabitedRat, l_Rat_den__nz___autoParam, l_Rat_normalize___auto__1, l_Rat_reduced___autoParam];
+    scalar_globals [];
+    port "Rat.add" = crate::arith::init::data::rat::basic::add {
+        fn l_Rat_add(x0: lean_types::init::data::rat::basic::Rat, x1: lean_types::init::data::rat::basic::Rat) -> lean_types::init::data::rat::basic::Rat;
+    }
+    port "Rat.ceil" = crate::arith::init::data::rat::basic::ceil {
+        fn l_Rat_ceil(x0: lean_types::init::data::rat::basic::Rat) -> lean_obj::Int;
+    }
+    port "Rat.div" = crate::arith::init::data::rat::basic::div {
+        fn l_Rat_div(x0: &lean_types::init::data::rat::basic::Rat, x1: lean_types::init::data::rat::basic::Rat) -> lean_types::init::data::rat::basic::Rat;
+        boxed l_Rat_div___boxed;
+    }
+    port "Rat.floor" = crate::arith::init::data::rat::basic::floor {
+        fn l_Rat_floor(x0: lean_types::init::data::rat::basic::Rat) -> lean_obj::Int;
+    }
+    port "Rat.instDecidableLe" = crate::arith::init::data::rat::basic::inst_decidable_le {
+        fn l_Rat_instDecidableLe(x0: lean_types::init::data::rat::basic::Rat, x1: lean_types::init::data::rat::basic::Rat) -> bool;
+        boxed l_Rat_instDecidableLe___boxed;
+    }
+    port "Rat.instDecidableLt" = crate::arith::init::data::rat::basic::inst_decidable_lt {
+        fn l_Rat_instDecidableLt(x0: lean_types::init::data::rat::basic::Rat, x1: lean_types::init::data::rat::basic::Rat) -> bool;
+        boxed l_Rat_instDecidableLt___boxed;
+    }
+    port "Rat.instNatCast._lam_0" = crate::arith::init::data::rat::basic::inst_nat_cast_lam {
+        fn l_Rat_instNatCast___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Rat.inv" = crate::arith::init::data::rat::basic::inv {
+        fn l_Rat_inv(x0: lean_types::init::data::rat::basic::Rat) -> lean_types::init::data::rat::basic::Rat;
+    }
+    port "Rat.mul" = crate::arith::init::data::rat::basic::mul {
+        fn l_Rat_mul(x0: &lean_types::init::data::rat::basic::Rat, x1: lean_types::init::data::rat::basic::Rat) -> lean_types::init::data::rat::basic::Rat;
+        boxed l_Rat_mul___boxed;
+    }
+    port "Rat.neg" = crate::arith::init::data::rat::basic::neg {
+        fn l_Rat_neg(x0: lean_types::init::data::rat::basic::Rat) -> lean_types::init::data::rat::basic::Rat;
+    }
+    port "Rat.ofInt" = crate::arith::init::data::rat::basic::of_int {
+        fn l_Rat_ofInt(x0: lean_obj::Int) -> lean_types::init::data::rat::basic::Rat;
+    }
+    port "Rat.pow" = crate::arith::init::data::rat::basic::pow {
+        fn l_Rat_pow(x0: lean_types::init::data::rat::basic::Rat, x1: &lean_obj::Nat) -> lean_types::init::data::rat::basic::Rat;
+        boxed l_Rat_pow___boxed;
+    }
+    port "Rat.sub" = crate::arith::init::data::rat::basic::sub {
+        fn l_Rat_sub(x0: lean_types::init::data::rat::basic::Rat, x1: lean_types::init::data::rat::basic::Rat) -> lean_types::init::data::rat::basic::Rat;
+    }
+    port "Rat.zpow" = crate::arith::init::data::rat::basic::zpow {
+        fn l_Rat_zpow(x0: lean_types::init::data::rat::basic::Rat, x1: &lean_obj::Int) -> lean_types::init::data::rat::basic::Rat;
+        boxed l_Rat_zpow___boxed;
+    }
+    port "mkRat" = crate::arith::init::data::rat::basic::mk_rat {
+        fn l_mkRat(x0: lean_obj::Int, x1: lean_obj::Nat) -> lean_types::init::data::rat::basic::Rat;
+    }
+}
+
+lean_obj::export! {
+    module init_data_sint_basic = "Init.Data.SInt.Basic";
+    initializers runtime_initialize_Init_Data_SInt_Basic, meta_initialize_Init_Data_SInt_Basic, initialize_Init_Data_SInt_Basic;
+    imports [
+        Init_Data_UInt_Basic: runtime_initialize_Init_Data_UInt_Basic, initialize_Init_Data_UInt_Basic;
+        Init_Data_ToString_Extra: runtime_initialize_Init_Data_ToString_Extra, initialize_Init_Data_ToString_Extra;
+    ];
+    phases runtime [runtime_initialize_Init_Data_UInt_Basic, runtime_initialize_Init_Data_ToString_Extra] meta [];
+    forward [
+        l_Bool_toISize___boxed(O) -> O; // Bool.toISize (boxed)
+        l_Bool_toInt16___boxed(O) -> O; // Bool.toInt16 (boxed)
+        l_Bool_toInt32___boxed(O) -> O; // Bool.toInt32 (boxed)
+        l_Bool_toInt64___boxed(O) -> O; // Bool.toInt64 (boxed)
+        l_Bool_toInt8___boxed(O) -> O; // Bool.toInt8 (boxed)
+        l_ISize_abs___boxed(O) -> O; // ISize.abs (boxed)
+        l_ISize_add___boxed(O, O) -> O; // ISize.add (boxed)
+        l_ISize_complement___boxed(O) -> O; // ISize.complement (boxed)
+        l_ISize_decEq___boxed(O, O) -> O; // ISize.decEq (boxed)
+        l_ISize_decLe___boxed(O, O) -> O; // ISize.decLe (boxed)
+        l_ISize_decLt___boxed(O, O) -> O; // ISize.decLt (boxed)
+        l_ISize_div___boxed(O, O) -> O; // ISize.div (boxed)
+        l_ISize_instOfNat(O) -> usize; // ISize.instOfNat def (@& TObject) : USize
+        l_ISize_instOfNat___boxed(O) -> O; // ISize.instOfNat (boxed)
+        l_ISize_land___boxed(O, O) -> O; // ISize.land (boxed)
+        l_ISize_lor___boxed(O, O) -> O; // ISize.lor (boxed)
+        l_ISize_mod___boxed(O, O) -> O; // ISize.mod (boxed)
+        l_ISize_mul___boxed(O, O) -> O; // ISize.mul (boxed)
+        l_ISize_neg___boxed(O) -> O; // ISize.neg (boxed)
+        l_ISize_ofBitVec(O) -> usize; // ISize.ofBitVec def (TObject) : USize
+        l_ISize_ofBitVec___boxed(O) -> O; // ISize.ofBitVec (boxed)
+        l_ISize_ofIntClamp(O) -> usize; // ISize.ofIntClamp def (@& TObject) : USize
+        l_ISize_ofIntClamp___boxed(O) -> O; // ISize.ofIntClamp (boxed)
+        l_ISize_ofIntLE(O, O, O) -> usize; // ISize.ofIntLE def (@& TObject, Erased, Erased) : USize
+        l_ISize_ofIntLE___boxed(O, O, O) -> O; // ISize.ofIntLE (boxed)
+        l_ISize_ofIntLE___redArg(O) -> usize; // ISize.ofIntLE._redArg def (@& TObject) : USize
+        l_ISize_ofIntLE___redArg___boxed(O) -> O; // ISize.ofIntLE._redArg (boxed)
+        l_ISize_ofIntTruncate(O) -> usize; // ISize.ofIntTruncate def (@& TObject) : USize
+        l_ISize_ofIntTruncate___boxed(O) -> O; // ISize.ofIntTruncate (boxed)
+        l_ISize_ofInt___boxed(O) -> O; // ISize.ofInt (boxed)
+        l_ISize_ofNat___boxed(O) -> O; // ISize.ofNat (boxed)
+        l_ISize_pow(usize, O) -> usize; // ISize.pow def (USize, @& TObject) : USize
+        l_ISize_pow___boxed(O, O) -> O; // ISize.pow (boxed)
+        l_ISize_shiftLeft___boxed(O, O) -> O; // ISize.shiftLeft (boxed)
+        l_ISize_shiftRight___boxed(O, O) -> O; // ISize.shiftRight (boxed)
+        l_ISize_sub___boxed(O, O) -> O; // ISize.sub (boxed)
+        l_ISize_toBitVec(usize) -> O; // ISize.toBitVec def (USize) : TObject
+        l_ISize_toBitVec32(usize, O) -> O; // ISize.toBitVec32 def (USize, Erased) : TObject
+        l_ISize_toBitVec32___boxed(O, O) -> O; // ISize.toBitVec32 (boxed)
+        l_ISize_toBitVec32___redArg(usize) -> O; // ISize.toBitVec32._redArg def (USize) : TObject
+        l_ISize_toBitVec32___redArg___boxed(O) -> O; // ISize.toBitVec32._redArg (boxed)
+        l_ISize_toBitVec64(usize, O) -> O; // ISize.toBitVec64 def (USize, Erased) : TObject
+        l_ISize_toBitVec64___boxed(O, O) -> O; // ISize.toBitVec64 (boxed)
+        l_ISize_toBitVec64___redArg(usize) -> O; // ISize.toBitVec64._redArg def (USize) : TObject
+        l_ISize_toBitVec64___redArg___boxed(O) -> O; // ISize.toBitVec64._redArg (boxed)
+        l_ISize_toBitVec___boxed(O) -> O; // ISize.toBitVec (boxed)
+        l_ISize_toInt16___boxed(O) -> O; // ISize.toInt16 (boxed)
+        l_ISize_toInt32___boxed(O) -> O; // ISize.toInt32 (boxed)
+        l_ISize_toInt64___boxed(O) -> O; // ISize.toInt64 (boxed)
+        l_ISize_toInt8___boxed(O) -> O; // ISize.toInt8 (boxed)
+        l_ISize_toInt___boxed(O) -> O; // ISize.toInt (boxed)
+        l_ISize_toNatClampNeg(usize) -> O; // ISize.toNatClampNeg def (USize) : TObject
+        l_ISize_toNatClampNeg___boxed(O) -> O; // ISize.toNatClampNeg (boxed)
+        l_ISize_xor___boxed(O, O) -> O; // ISize.xor (boxed)
+        l_Int16_abs___boxed(O) -> O; // Int16.abs (boxed)
+        l_Int16_add___boxed(O, O) -> O; // Int16.add (boxed)
+        l_Int16_complement___boxed(O) -> O; // Int16.complement (boxed)
+        l_Int16_decEq___boxed(O, O) -> O; // Int16.decEq (boxed)
+        l_Int16_decLe___boxed(O, O) -> O; // Int16.decLe (boxed)
+        l_Int16_decLt___boxed(O, O) -> O; // Int16.decLt (boxed)
+        l_Int16_div___boxed(O, O) -> O; // Int16.div (boxed)
+        l_Int16_instOfNat(O) -> u16; // Int16.instOfNat def (@& TObject) : UInt16
+        l_Int16_instOfNat___boxed(O) -> O; // Int16.instOfNat (boxed)
+        l_Int16_land___boxed(O, O) -> O; // Int16.land (boxed)
+        l_Int16_lor___boxed(O, O) -> O; // Int16.lor (boxed)
+        l_Int16_mod___boxed(O, O) -> O; // Int16.mod (boxed)
+        l_Int16_mul___boxed(O, O) -> O; // Int16.mul (boxed)
+        l_Int16_neg___boxed(O) -> O; // Int16.neg (boxed)
+        l_Int16_ofBitVec(O) -> u16; // Int16.ofBitVec def (TObject) : UInt16
+        l_Int16_ofBitVec___boxed(O) -> O; // Int16.ofBitVec (boxed)
+        l_Int16_ofIntClamp(O) -> u16; // Int16.ofIntClamp def (@& TObject) : UInt16
+        l_Int16_ofIntClamp___boxed(O) -> O; // Int16.ofIntClamp (boxed)
+        l_Int16_ofIntLE(O, O, O) -> u16; // Int16.ofIntLE def (@& TObject, Erased, Erased) : UInt16
+        l_Int16_ofIntLE___boxed(O, O, O) -> O; // Int16.ofIntLE (boxed)
+        l_Int16_ofIntLE___redArg(O) -> u16; // Int16.ofIntLE._redArg def (@& TObject) : UInt16
+        l_Int16_ofIntLE___redArg___boxed(O) -> O; // Int16.ofIntLE._redArg (boxed)
+        l_Int16_ofIntTruncate(O) -> u16; // Int16.ofIntTruncate def (@& TObject) : UInt16
+        l_Int16_ofIntTruncate___boxed(O) -> O; // Int16.ofIntTruncate (boxed)
+        l_Int16_ofInt___boxed(O) -> O; // Int16.ofInt (boxed)
+        l_Int16_ofNat___boxed(O) -> O; // Int16.ofNat (boxed)
+        l_Int16_shiftLeft___boxed(O, O) -> O; // Int16.shiftLeft (boxed)
+        l_Int16_shiftRight___boxed(O, O) -> O; // Int16.shiftRight (boxed)
+        l_Int16_sub___boxed(O, O) -> O; // Int16.sub (boxed)
+        l_Int16_toBitVec(u16) -> O; // Int16.toBitVec def (UInt16) : TObject
+        l_Int16_toBitVec___boxed(O) -> O; // Int16.toBitVec (boxed)
+        l_Int16_toISize___boxed(O) -> O; // Int16.toISize (boxed)
+        l_Int16_toInt32___boxed(O) -> O; // Int16.toInt32 (boxed)
+        l_Int16_toInt64___boxed(O) -> O; // Int16.toInt64 (boxed)
+        l_Int16_toInt8___boxed(O) -> O; // Int16.toInt8 (boxed)
+        l_Int16_toInt___boxed(O) -> O; // Int16.toInt (boxed)
+        l_Int16_toNatClampNeg(u16) -> O; // Int16.toNatClampNeg def (UInt16) : TObject
+        l_Int16_toNatClampNeg___boxed(O) -> O; // Int16.toNatClampNeg (boxed)
+        l_Int16_xor___boxed(O, O) -> O; // Int16.xor (boxed)
+        l_Int32_abs___boxed(O) -> O; // Int32.abs (boxed)
+        l_Int32_add___boxed(O, O) -> O; // Int32.add (boxed)
+        l_Int32_complement___boxed(O) -> O; // Int32.complement (boxed)
+        l_Int32_decEq___boxed(O, O) -> O; // Int32.decEq (boxed)
+        l_Int32_decLe___boxed(O, O) -> O; // Int32.decLe (boxed)
+        l_Int32_decLt___boxed(O, O) -> O; // Int32.decLt (boxed)
+        l_Int32_div___boxed(O, O) -> O; // Int32.div (boxed)
+        l_Int32_instOfNat(O) -> u32; // Int32.instOfNat def (@& TObject) : UInt32
+        l_Int32_instOfNat___boxed(O) -> O; // Int32.instOfNat (boxed)
+        l_Int32_land___boxed(O, O) -> O; // Int32.land (boxed)
+        l_Int32_lor___boxed(O, O) -> O; // Int32.lor (boxed)
+        l_Int32_mod___boxed(O, O) -> O; // Int32.mod (boxed)
+        l_Int32_mul___boxed(O, O) -> O; // Int32.mul (boxed)
+        l_Int32_neg___boxed(O) -> O; // Int32.neg (boxed)
+        l_Int32_ofBitVec(O) -> u32; // Int32.ofBitVec def (TObject) : UInt32
+        l_Int32_ofBitVec___boxed(O) -> O; // Int32.ofBitVec (boxed)
+        l_Int32_ofIntClamp(O) -> u32; // Int32.ofIntClamp def (@& TObject) : UInt32
+        l_Int32_ofIntClamp___boxed(O) -> O; // Int32.ofIntClamp (boxed)
+        l_Int32_ofIntLE(O, O, O) -> u32; // Int32.ofIntLE def (@& TObject, Erased, Erased) : UInt32
+        l_Int32_ofIntLE___boxed(O, O, O) -> O; // Int32.ofIntLE (boxed)
+        l_Int32_ofIntLE___redArg(O) -> u32; // Int32.ofIntLE._redArg def (@& TObject) : UInt32
+        l_Int32_ofIntLE___redArg___boxed(O) -> O; // Int32.ofIntLE._redArg (boxed)
+        l_Int32_ofIntTruncate(O) -> u32; // Int32.ofIntTruncate def (@& TObject) : UInt32
+        l_Int32_ofIntTruncate___boxed(O) -> O; // Int32.ofIntTruncate (boxed)
+        l_Int32_ofInt___boxed(O) -> O; // Int32.ofInt (boxed)
+        l_Int32_ofNat___boxed(O) -> O; // Int32.ofNat (boxed)
+        l_Int32_shiftLeft___boxed(O, O) -> O; // Int32.shiftLeft (boxed)
+        l_Int32_shiftRight___boxed(O, O) -> O; // Int32.shiftRight (boxed)
+        l_Int32_sub___boxed(O, O) -> O; // Int32.sub (boxed)
+        l_Int32_toBitVec(u32) -> O; // Int32.toBitVec def (UInt32) : TObject
+        l_Int32_toBitVec___boxed(O) -> O; // Int32.toBitVec (boxed)
+        l_Int32_toISize___boxed(O) -> O; // Int32.toISize (boxed)
+        l_Int32_toInt16___boxed(O) -> O; // Int32.toInt16 (boxed)
+        l_Int32_toInt64___boxed(O) -> O; // Int32.toInt64 (boxed)
+        l_Int32_toInt8___boxed(O) -> O; // Int32.toInt8 (boxed)
+        l_Int32_toInt___boxed(O) -> O; // Int32.toInt (boxed)
+        l_Int32_toNatClampNeg(u32) -> O; // Int32.toNatClampNeg def (UInt32) : TObject
+        l_Int32_toNatClampNeg___boxed(O) -> O; // Int32.toNatClampNeg (boxed)
+        l_Int32_xor___boxed(O, O) -> O; // Int32.xor (boxed)
+        l_Int64_abs___boxed(O) -> O; // Int64.abs (boxed)
+        l_Int64_add___boxed(O, O) -> O; // Int64.add (boxed)
+        l_Int64_complement___boxed(O) -> O; // Int64.complement (boxed)
+        l_Int64_decEq___boxed(O, O) -> O; // Int64.decEq (boxed)
+        l_Int64_decLe___boxed(O, O) -> O; // Int64.decLe (boxed)
+        l_Int64_decLt___boxed(O, O) -> O; // Int64.decLt (boxed)
+        l_Int64_div___boxed(O, O) -> O; // Int64.div (boxed)
+        l_Int64_instOfNat(O) -> u64; // Int64.instOfNat def (@& TObject) : UInt64
+        l_Int64_instOfNat___boxed(O) -> O; // Int64.instOfNat (boxed)
+        l_Int64_land___boxed(O, O) -> O; // Int64.land (boxed)
+        l_Int64_lor___boxed(O, O) -> O; // Int64.lor (boxed)
+        l_Int64_mod___boxed(O, O) -> O; // Int64.mod (boxed)
+        l_Int64_mul___boxed(O, O) -> O; // Int64.mul (boxed)
+        l_Int64_neg___boxed(O) -> O; // Int64.neg (boxed)
+        l_Int64_ofBitVec(O) -> u64; // Int64.ofBitVec def (TObject) : UInt64
+        l_Int64_ofBitVec___boxed(O) -> O; // Int64.ofBitVec (boxed)
+        l_Int64_ofIntClamp(O) -> u64; // Int64.ofIntClamp def (@& TObject) : UInt64
+        l_Int64_ofIntClamp___boxed(O) -> O; // Int64.ofIntClamp (boxed)
+        l_Int64_ofIntLE(O, O, O) -> u64; // Int64.ofIntLE def (@& TObject, Erased, Erased) : UInt64
+        l_Int64_ofIntLE___boxed(O, O, O) -> O; // Int64.ofIntLE (boxed)
+        l_Int64_ofIntLE___redArg(O) -> u64; // Int64.ofIntLE._redArg def (@& TObject) : UInt64
+        l_Int64_ofIntLE___redArg___boxed(O) -> O; // Int64.ofIntLE._redArg (boxed)
+        l_Int64_ofIntTruncate(O) -> u64; // Int64.ofIntTruncate def (@& TObject) : UInt64
+        l_Int64_ofIntTruncate___boxed(O) -> O; // Int64.ofIntTruncate (boxed)
+        l_Int64_ofInt___boxed(O) -> O; // Int64.ofInt (boxed)
+        l_Int64_ofNat___boxed(O) -> O; // Int64.ofNat (boxed)
+        l_Int64_shiftLeft___boxed(O, O) -> O; // Int64.shiftLeft (boxed)
+        l_Int64_shiftRight___boxed(O, O) -> O; // Int64.shiftRight (boxed)
+        l_Int64_sub___boxed(O, O) -> O; // Int64.sub (boxed)
+        l_Int64_toBitVec(u64) -> O; // Int64.toBitVec def (UInt64) : TObject
+        l_Int64_toBitVec___boxed(O) -> O; // Int64.toBitVec (boxed)
+        l_Int64_toISize___boxed(O) -> O; // Int64.toISize (boxed)
+        l_Int64_toInt16___boxed(O) -> O; // Int64.toInt16 (boxed)
+        l_Int64_toInt32___boxed(O) -> O; // Int64.toInt32 (boxed)
+        l_Int64_toInt8___boxed(O) -> O; // Int64.toInt8 (boxed)
+        l_Int64_toInt___boxed(O) -> O; // Int64.toInt (boxed)
+        l_Int64_toNatClampNeg(u64) -> O; // Int64.toNatClampNeg def (UInt64) : TObject
+        l_Int64_toNatClampNeg___boxed(O) -> O; // Int64.toNatClampNeg (boxed)
+        l_Int64_xor___boxed(O, O) -> O; // Int64.xor (boxed)
+        l_Int8_abs___boxed(O) -> O; // Int8.abs (boxed)
+        l_Int8_add___boxed(O, O) -> O; // Int8.add (boxed)
+        l_Int8_complement___boxed(O) -> O; // Int8.complement (boxed)
+        l_Int8_decEq___boxed(O, O) -> O; // Int8.decEq (boxed)
+        l_Int8_decLe___boxed(O, O) -> O; // Int8.decLe (boxed)
+        l_Int8_decLt___boxed(O, O) -> O; // Int8.decLt (boxed)
+        l_Int8_div___boxed(O, O) -> O; // Int8.div (boxed)
+        l_Int8_instOfNat(O) -> u8; // Int8.instOfNat def (@& TObject) : UInt8
+        l_Int8_instOfNat___boxed(O) -> O; // Int8.instOfNat (boxed)
+        l_Int8_land___boxed(O, O) -> O; // Int8.land (boxed)
+        l_Int8_lor___boxed(O, O) -> O; // Int8.lor (boxed)
+        l_Int8_mod___boxed(O, O) -> O; // Int8.mod (boxed)
+        l_Int8_mul___boxed(O, O) -> O; // Int8.mul (boxed)
+        l_Int8_neg___boxed(O) -> O; // Int8.neg (boxed)
+        l_Int8_ofBitVec(O) -> u8; // Int8.ofBitVec def (TObject) : UInt8
+        l_Int8_ofBitVec___boxed(O) -> O; // Int8.ofBitVec (boxed)
+        l_Int8_ofIntClamp(O) -> u8; // Int8.ofIntClamp def (@& TObject) : UInt8
+        l_Int8_ofIntClamp___boxed(O) -> O; // Int8.ofIntClamp (boxed)
+        l_Int8_ofIntLE(O, O, O) -> u8; // Int8.ofIntLE def (@& TObject, Erased, Erased) : UInt8
+        l_Int8_ofIntLE___boxed(O, O, O) -> O; // Int8.ofIntLE (boxed)
+        l_Int8_ofIntLE___redArg(O) -> u8; // Int8.ofIntLE._redArg def (@& TObject) : UInt8
+        l_Int8_ofIntLE___redArg___boxed(O) -> O; // Int8.ofIntLE._redArg (boxed)
+        l_Int8_ofIntTruncate(O) -> u8; // Int8.ofIntTruncate def (@& TObject) : UInt8
+        l_Int8_ofIntTruncate___boxed(O) -> O; // Int8.ofIntTruncate (boxed)
+        l_Int8_ofInt___boxed(O) -> O; // Int8.ofInt (boxed)
+        l_Int8_ofNat___boxed(O) -> O; // Int8.ofNat (boxed)
+        l_Int8_shiftLeft___boxed(O, O) -> O; // Int8.shiftLeft (boxed)
+        l_Int8_shiftRight___boxed(O, O) -> O; // Int8.shiftRight (boxed)
+        l_Int8_sub___boxed(O, O) -> O; // Int8.sub (boxed)
+        l_Int8_toBitVec(u8) -> O; // Int8.toBitVec def (UInt8) : TObject
+        l_Int8_toBitVec___boxed(O) -> O; // Int8.toBitVec (boxed)
+        l_Int8_toISize___boxed(O) -> O; // Int8.toISize (boxed)
+        l_Int8_toInt16___boxed(O) -> O; // Int8.toInt16 (boxed)
+        l_Int8_toInt32___boxed(O) -> O; // Int8.toInt32 (boxed)
+        l_Int8_toInt64___boxed(O) -> O; // Int8.toInt64 (boxed)
+        l_Int8_toInt___boxed(O) -> O; // Int8.toInt (boxed)
+        l_Int8_toNatClampNeg(u8) -> O; // Int8.toNatClampNeg def (UInt8) : TObject
+        l_Int8_toNatClampNeg___boxed(O) -> O; // Int8.toNatClampNeg (boxed)
+        l_Int8_xor___boxed(O, O) -> O; // Int8.xor (boxed)
+        l_Int_toISize(O) -> usize; // Int.toISize def (@& TObject) : USize
+        l_Int_toISize___boxed(O) -> O; // Int.toISize (boxed)
+        l_Int_toInt16(O) -> u16; // Int.toInt16 def (@& TObject) : UInt16
+        l_Int_toInt16___boxed(O) -> O; // Int.toInt16 (boxed)
+        l_Int_toInt32(O) -> u32; // Int.toInt32 def (@& TObject) : UInt32
+        l_Int_toInt32___boxed(O) -> O; // Int.toInt32 (boxed)
+        l_Int_toInt64(O) -> u64; // Int.toInt64 def (@& TObject) : UInt64
+        l_Int_toInt64___boxed(O) -> O; // Int.toInt64 (boxed)
+        l_Int_toInt8(O) -> u8; // Int.toInt8 def (@& TObject) : UInt8
+        l_Int_toInt8___boxed(O) -> O; // Int.toInt8 (boxed)
+        l_Nat_toISize(O) -> usize; // Nat.toISize def (@& TObject) : USize
+        l_Nat_toISize___boxed(O) -> O; // Nat.toISize (boxed)
+        l_Nat_toInt16(O) -> u16; // Nat.toInt16 def (@& TObject) : UInt16
+        l_Nat_toInt16___boxed(O) -> O; // Nat.toInt16 (boxed)
+        l_Nat_toInt32(O) -> u32; // Nat.toInt32 def (@& TObject) : UInt32
+        l_Nat_toInt32___boxed(O) -> O; // Nat.toInt32 (boxed)
+        l_Nat_toInt64(O) -> u64; // Nat.toInt64 def (@& TObject) : UInt64
+        l_Nat_toInt64___boxed(O) -> O; // Nat.toInt64 (boxed)
+        l_Nat_toInt8(O) -> u8; // Nat.toInt8 def (@& TObject) : UInt8
+        l_Nat_toInt8___boxed(O) -> O; // Nat.toInt8 (boxed)
+        l_UInt16_toInt16(u16) -> u16; // UInt16.toInt16 def (UInt16) : UInt16
+        l_UInt16_toInt16___boxed(O) -> O; // UInt16.toInt16 (boxed)
+        l_UInt32_toInt32(u32) -> u32; // UInt32.toInt32 def (UInt32) : UInt32
+        l_UInt32_toInt32___boxed(O) -> O; // UInt32.toInt32 (boxed)
+        l_UInt64_toInt64(u64) -> u64; // UInt64.toInt64 def (UInt64) : UInt64
+        l_UInt64_toInt64___boxed(O) -> O; // UInt64.toInt64 (boxed)
+        l_UInt8_toInt8(u8) -> u8; // UInt8.toInt8 def (UInt8) : UInt8
+        l_UInt8_toInt8___boxed(O) -> O; // UInt8.toInt8 (boxed)
+        l_USize_toISize(usize) -> usize; // USize.toISize def (USize) : USize
+        l_USize_toISize___boxed(O) -> O; // USize.toISize (boxed)
+        l_instDecidableEqISize(usize, usize) -> u8; // instDecidableEqISize def (USize, USize) : UInt8
+        l_instDecidableEqISize___boxed(O, O) -> O; // instDecidableEqISize (boxed)
+        l_instDecidableEqInt16(u16, u16) -> u8; // instDecidableEqInt16 def (UInt16, UInt16) : UInt8
+        l_instDecidableEqInt16___boxed(O, O) -> O; // instDecidableEqInt16 (boxed)
+        l_instDecidableEqInt32(u32, u32) -> u8; // instDecidableEqInt32 def (UInt32, UInt32) : UInt8
+        l_instDecidableEqInt32___boxed(O, O) -> O; // instDecidableEqInt32 (boxed)
+        l_instDecidableEqInt64(u64, u64) -> u8; // instDecidableEqInt64 def (UInt64, UInt64) : UInt8
+        l_instDecidableEqInt64___boxed(O, O) -> O; // instDecidableEqInt64 (boxed)
+        l_instDecidableEqInt8(u8, u8) -> u8; // instDecidableEqInt8 def (UInt8, UInt8) : UInt8
+        l_instDecidableEqInt8___boxed(O, O) -> O; // instDecidableEqInt8 (boxed)
+        l_instMaxISize___lam__0___boxed(O, O) -> O; // instMaxISize._lam_0 (boxed)
+        l_instMaxInt16___lam__0___boxed(O, O) -> O; // instMaxInt16._lam_0 (boxed)
+        l_instMaxInt32___lam__0___boxed(O, O) -> O; // instMaxInt32._lam_0 (boxed)
+        l_instMaxInt64___lam__0___boxed(O, O) -> O; // instMaxInt64._lam_0 (boxed)
+        l_instMaxInt8___lam__0___boxed(O, O) -> O; // instMaxInt8._lam_0 (boxed)
+        l_instMinISize___lam__0___boxed(O, O) -> O; // instMinISize._lam_0 (boxed)
+        l_instMinInt16___lam__0___boxed(O, O) -> O; // instMinInt16._lam_0 (boxed)
+        l_instMinInt32___lam__0___boxed(O, O) -> O; // instMinInt32._lam_0 (boxed)
+        l_instMinInt64___lam__0___boxed(O, O) -> O; // instMinInt64._lam_0 (boxed)
+        l_instMinInt8___lam__0___boxed(O, O) -> O; // instMinInt8._lam_0 (boxed)
+    ];
+    aliases [l_ISize_instNeg, l_Int16_instNeg, l_Int32_instNeg, l_Int64_instNeg, l_Int8_instNeg, l_instAddISize, l_instAddInt16, l_instAddInt32, l_instAddInt64, l_instAddInt8, l_instAndOpISize, l_instAndOpInt16, l_instAndOpInt32, l_instAndOpInt64, l_instAndOpInt8, l_instComplementISize, l_instComplementInt16, l_instComplementInt32, l_instComplementInt64, l_instComplementInt8, l_instDivISize, l_instDivInt16, l_instDivInt32, l_instDivInt64, l_instDivInt8, l_instHashableISize, l_instHashableInt16, l_instHashableInt32, l_instHashableInt64, l_instHashableInt8, l_instMaxISize, l_instMaxInt16, l_instMaxInt32, l_instMaxInt64, l_instMaxInt8, l_instMinISize, l_instMinInt16, l_instMinInt32, l_instMinInt64, l_instMinInt8, l_instModISize, l_instModInt16, l_instModInt32, l_instModInt64, l_instModInt8, l_instMulISize, l_instMulInt16, l_instMulInt32, l_instMulInt64, l_instMulInt8, l_instOrOpISize, l_instOrOpInt16, l_instOrOpInt32, l_instOrOpInt64, l_instOrOpInt8, l_instPowISizeNat, l_instPowInt16Nat, l_instPowInt32Nat, l_instPowInt64Nat, l_instPowInt8Nat, l_instReprISize, l_instReprInt16, l_instReprInt32, l_instReprInt64, l_instReprInt8, l_instShiftLeftISize, l_instShiftLeftInt16, l_instShiftLeftInt32, l_instShiftLeftInt64, l_instShiftLeftInt8, l_instShiftRightISize, l_instShiftRightInt16, l_instShiftRightInt32, l_instShiftRightInt64, l_instShiftRightInt8, l_instSubISize, l_instSubInt16, l_instSubInt32, l_instSubInt64, l_instSubInt8, l_instToStringISize, l_instToStringInt16, l_instToStringInt32, l_instToStringInt64, l_instToStringInt8, l_instXorOpISize, l_instXorOpInt16, l_instXorOpInt32, l_instXorOpInt64, l_instXorOpInt8];
+    globals [l_ISize_size, l_Int16_size, l_Int32_size, l_Int64_size, l_Int8_size, l_instLEISize, l_instLEInt16, l_instLEInt32, l_instLEInt64, l_instLEInt8, l_instLTISize, l_instLTInt16, l_instLTInt32, l_instLTInt64, l_instLTInt8, l_instReprAtomISize, l_instReprAtomInt16, l_instReprAtomInt32, l_instReprAtomInt64, l_instReprAtomInt8];
+    scalar_globals [l_ISize_maxValue: usize, l_ISize_minValue: usize, l_Int16_maxValue: u16, l_Int16_minValue: u16, l_Int32_maxValue: u32, l_Int32_minValue: u32, l_Int64_maxValue: u64, l_Int64_minValue: u64, l_Int8_maxValue: u8, l_Int8_minValue: u8, l_instInhabitedISize: usize, l_instInhabitedInt16: u16, l_instInhabitedInt32: u32, l_instInhabitedInt64: u64, l_instInhabitedInt8: u8];
+    port "Int16.pow" = crate::arith::init::data::s_int::basic::int16_pow {
+        fn l_Int16_pow(x0: u16, x1: &lean_obj::Nat) -> u16;
+        boxed l_Int16_pow___boxed;
+    }
+    port "Int32.pow" = crate::arith::init::data::s_int::basic::int32_pow {
+        fn l_Int32_pow(x0: u32, x1: &lean_obj::Nat) -> u32;
+        boxed l_Int32_pow___boxed;
+    }
+    port "Int64.pow" = crate::arith::init::data::s_int::basic::int64_pow {
+        fn l_Int64_pow(x0: u64, x1: &lean_obj::Nat) -> u64;
+        boxed l_Int64_pow___boxed;
+    }
+    port "Int8.pow" = crate::arith::init::data::s_int::basic::int8_pow {
+        fn l_Int8_pow(x0: u8, x1: &lean_obj::Nat) -> u8;
+        boxed l_Int8_pow___boxed;
+    }
+}
+
+lean_obj::export! {
+    module init_data_uint_basic = "Init.Data.UInt.Basic";
+    initializers runtime_initialize_Init_Data_UInt_Basic, meta_initialize_Init_Data_UInt_Basic, initialize_Init_Data_UInt_Basic;
+    imports [
+        Init_Data_BitVec_Basic: runtime_initialize_Init_Data_BitVec_Basic, initialize_Init_Data_BitVec_Basic;
+    ];
+    phases runtime [runtime_initialize_Init_Data_BitVec_Basic] meta [];
+    forward [
+        l_Bool_toUInt16___boxed(O) -> O; // Bool.toUInt16 (boxed)
+        l_Bool_toUInt32___boxed(O) -> O; // Bool.toUInt32 (boxed)
+        l_Bool_toUInt64___boxed(O) -> O; // Bool.toUInt64 (boxed)
+        l_Bool_toUInt8___boxed(O) -> O; // Bool.toUInt8 (boxed)
+        l_Bool_toUSize___boxed(O) -> O; // Bool.toUSize (boxed)
+        l_UInt16_add___boxed(O, O) -> O; // UInt16.add (boxed)
+        l_UInt16_complement___boxed(O) -> O; // UInt16.complement (boxed)
+        l_UInt16_decLe___boxed(O, O) -> O; // UInt16.decLe (boxed)
+        l_UInt16_decLt___boxed(O, O) -> O; // UInt16.decLt (boxed)
+        l_UInt16_div___boxed(O, O) -> O; // UInt16.div (boxed)
+        l_UInt16_land___boxed(O, O) -> O; // UInt16.land (boxed)
+        l_UInt16_lor___boxed(O, O) -> O; // UInt16.lor (boxed)
+        l_UInt16_mod___boxed(O, O) -> O; // UInt16.mod (boxed)
+        l_UInt16_modn(u16, O) -> u16; // UInt16.modn def (UInt16, @& TObject) : UInt16
+        l_UInt16_modn___boxed(O, O) -> O; // UInt16.modn (boxed)
+        l_UInt16_mul___boxed(O, O) -> O; // UInt16.mul (boxed)
+        l_UInt16_neg___boxed(O) -> O; // UInt16.neg (boxed)
+        l_UInt16_ofFin(O) -> u16; // UInt16.ofFin def (TObject) : UInt16
+        l_UInt16_ofFin___boxed(O) -> O; // UInt16.ofFin (boxed)
+        l_UInt16_ofInt(O) -> u16; // UInt16.ofInt def (@& TObject) : UInt16
+        l_UInt16_ofInt___boxed(O) -> O; // UInt16.ofInt (boxed)
+        l_UInt16_shiftLeft___boxed(O, O) -> O; // UInt16.shiftLeft (boxed)
+        l_UInt16_shiftRight___boxed(O, O) -> O; // UInt16.shiftRight (boxed)
+        l_UInt16_sub___boxed(O, O) -> O; // UInt16.sub (boxed)
+        l_UInt16_toUSize___boxed(O) -> O; // UInt16.toUSize (boxed)
+        l_UInt16_xor___boxed(O, O) -> O; // UInt16.xor (boxed)
+        l_UInt32_complement___boxed(O) -> O; // UInt32.complement (boxed)
+        l_UInt32_div___boxed(O, O) -> O; // UInt32.div (boxed)
+        l_UInt32_land___boxed(O, O) -> O; // UInt32.land (boxed)
+        l_UInt32_lor___boxed(O, O) -> O; // UInt32.lor (boxed)
+        l_UInt32_mod___boxed(O, O) -> O; // UInt32.mod (boxed)
+        l_UInt32_modn(u32, O) -> u32; // UInt32.modn def (UInt32, @& TObject) : UInt32
+        l_UInt32_modn___boxed(O, O) -> O; // UInt32.modn (boxed)
+        l_UInt32_mul___boxed(O, O) -> O; // UInt32.mul (boxed)
+        l_UInt32_neg___boxed(O) -> O; // UInt32.neg (boxed)
+        l_UInt32_ofFin(O) -> u32; // UInt32.ofFin def (TObject) : UInt32
+        l_UInt32_ofFin___boxed(O) -> O; // UInt32.ofFin (boxed)
+        l_UInt32_ofInt(O) -> u32; // UInt32.ofInt def (@& TObject) : UInt32
+        l_UInt32_ofInt___boxed(O) -> O; // UInt32.ofInt (boxed)
+        l_UInt32_shiftLeft___boxed(O, O) -> O; // UInt32.shiftLeft (boxed)
+        l_UInt32_shiftRight___boxed(O, O) -> O; // UInt32.shiftRight (boxed)
+        l_UInt32_toUSize___boxed(O) -> O; // UInt32.toUSize (boxed)
+        l_UInt32_xor___boxed(O, O) -> O; // UInt32.xor (boxed)
+        l_UInt64_add___boxed(O, O) -> O; // UInt64.add (boxed)
+        l_UInt64_complement___boxed(O) -> O; // UInt64.complement (boxed)
+        l_UInt64_decLe___boxed(O, O) -> O; // UInt64.decLe (boxed)
+        l_UInt64_decLt___boxed(O, O) -> O; // UInt64.decLt (boxed)
+        l_UInt64_div___boxed(O, O) -> O; // UInt64.div (boxed)
+        l_UInt64_land___boxed(O, O) -> O; // UInt64.land (boxed)
+        l_UInt64_lor___boxed(O, O) -> O; // UInt64.lor (boxed)
+        l_UInt64_mod___boxed(O, O) -> O; // UInt64.mod (boxed)
+        l_UInt64_modn(u64, O) -> u64; // UInt64.modn def (UInt64, @& TObject) : UInt64
+        l_UInt64_modn___boxed(O, O) -> O; // UInt64.modn (boxed)
+        l_UInt64_mul___boxed(O, O) -> O; // UInt64.mul (boxed)
+        l_UInt64_neg___boxed(O) -> O; // UInt64.neg (boxed)
+        l_UInt64_ofFin(O) -> u64; // UInt64.ofFin def (TObject) : UInt64
+        l_UInt64_ofFin___boxed(O) -> O; // UInt64.ofFin (boxed)
+        l_UInt64_ofInt(O) -> u64; // UInt64.ofInt def (@& TObject) : UInt64
+        l_UInt64_ofInt___boxed(O) -> O; // UInt64.ofInt (boxed)
+        l_UInt64_shiftLeft___boxed(O, O) -> O; // UInt64.shiftLeft (boxed)
+        l_UInt64_shiftRight___boxed(O, O) -> O; // UInt64.shiftRight (boxed)
+        l_UInt64_sub___boxed(O, O) -> O; // UInt64.sub (boxed)
+        l_UInt64_toUSize___boxed(O) -> O; // UInt64.toUSize (boxed)
+        l_UInt64_xor___boxed(O, O) -> O; // UInt64.xor (boxed)
+        l_UInt8_add___boxed(O, O) -> O; // UInt8.add (boxed)
+        l_UInt8_complement___boxed(O) -> O; // UInt8.complement (boxed)
+        l_UInt8_div___boxed(O, O) -> O; // UInt8.div (boxed)
+        l_UInt8_land___boxed(O, O) -> O; // UInt8.land (boxed)
+        l_UInt8_lor___boxed(O, O) -> O; // UInt8.lor (boxed)
+        l_UInt8_mod___boxed(O, O) -> O; // UInt8.mod (boxed)
+        l_UInt8_modn(u8, O) -> u8; // UInt8.modn def (UInt8, @& TObject) : UInt8
+        l_UInt8_modn___boxed(O, O) -> O; // UInt8.modn (boxed)
+        l_UInt8_mul___boxed(O, O) -> O; // UInt8.mul (boxed)
+        l_UInt8_neg___boxed(O) -> O; // UInt8.neg (boxed)
+        l_UInt8_ofFin(O) -> u8; // UInt8.ofFin def (TObject) : UInt8
+        l_UInt8_ofFin___boxed(O) -> O; // UInt8.ofFin (boxed)
+        l_UInt8_ofInt(O) -> u8; // UInt8.ofInt def (@& TObject) : UInt8
+        l_UInt8_ofInt___boxed(O) -> O; // UInt8.ofInt (boxed)
+        l_UInt8_shiftLeft___boxed(O, O) -> O; // UInt8.shiftLeft (boxed)
+        l_UInt8_shiftRight___boxed(O, O) -> O; // UInt8.shiftRight (boxed)
+        l_UInt8_sub___boxed(O, O) -> O; // UInt8.sub (boxed)
+        l_UInt8_toAsciiLower(u8) -> u8; // UInt8.toAsciiLower def (UInt8) : UInt8
+        l_UInt8_toAsciiLower___boxed(O) -> O; // UInt8.toAsciiLower (boxed)
+        l_UInt8_toAsciiUpper(u8) -> u8; // UInt8.toAsciiUpper def (UInt8) : UInt8
+        l_UInt8_toAsciiUpper___boxed(O) -> O; // UInt8.toAsciiUpper (boxed)
+        l_UInt8_toUSize___boxed(O) -> O; // UInt8.toUSize (boxed)
+        l_UInt8_xor___boxed(O, O) -> O; // UInt8.xor (boxed)
+        l_USize_complement___boxed(O) -> O; // USize.complement (boxed)
+        l_USize_div___boxed(O, O) -> O; // USize.div (boxed)
+        l_USize_land___boxed(O, O) -> O; // USize.land (boxed)
+        l_USize_lor___boxed(O, O) -> O; // USize.lor (boxed)
+        l_USize_mod___boxed(O, O) -> O; // USize.mod (boxed)
+        l_USize_modn(usize, O) -> usize; // USize.modn def (USize, @& TObject) : USize
+        l_USize_modn___boxed(O, O) -> O; // USize.modn (boxed)
+        l_USize_mul___boxed(O, O) -> O; // USize.mul (boxed)
+        l_USize_neg___boxed(O) -> O; // USize.neg (boxed)
+        l_USize_ofFin(O) -> usize; // USize.ofFin def (TObject) : USize
+        l_USize_ofFin___boxed(O) -> O; // USize.ofFin (boxed)
+        l_USize_ofInt(O) -> usize; // USize.ofInt def (@& TObject) : USize
+        l_USize_ofInt___boxed(O) -> O; // USize.ofInt (boxed)
+        l_USize_ofNat32___boxed(O, O) -> O; // USize.ofNat32 (boxed)
+        l_USize_pow(usize, O) -> usize; // USize.pow def (USize, @& TObject) : USize
+        l_USize_pow___boxed(O, O) -> O; // USize.pow (boxed)
+        l_USize_shiftLeft___boxed(O, O) -> O; // USize.shiftLeft (boxed)
+        l_USize_shiftRight___boxed(O, O) -> O; // USize.shiftRight (boxed)
+        l_USize_toBitVec32(usize, O) -> O; // USize.toBitVec32 def (USize, Erased) : TObject
+        l_USize_toBitVec32___boxed(O, O) -> O; // USize.toBitVec32 (boxed)
+        l_USize_toBitVec32___redArg(usize) -> O; // USize.toBitVec32._redArg def (USize) : TObject
+        l_USize_toBitVec32___redArg___boxed(O) -> O; // USize.toBitVec32._redArg (boxed)
+        l_USize_toBitVec64(usize, O) -> O; // USize.toBitVec64 def (USize, Erased) : TObject
+        l_USize_toBitVec64___boxed(O, O) -> O; // USize.toBitVec64 (boxed)
+        l_USize_toBitVec64___redArg(usize) -> O; // USize.toBitVec64._redArg def (USize) : TObject
+        l_USize_toBitVec64___redArg___boxed(O) -> O; // USize.toBitVec64._redArg (boxed)
+        l_USize_toUInt16___boxed(O) -> O; // USize.toUInt16 (boxed)
+        l_USize_toUInt32___boxed(O) -> O; // USize.toUInt32 (boxed)
+        l_USize_toUInt64___boxed(O) -> O; // USize.toUInt64 (boxed)
+        l_USize_toUInt8___boxed(O) -> O; // USize.toUInt8 (boxed)
+        l_USize_xor___boxed(O, O) -> O; // USize.xor (boxed)
+        l_instMaxUInt16___lam__0___boxed(O, O) -> O; // instMaxUInt16._lam_0 (boxed)
+        l_instMaxUInt64___lam__0___boxed(O, O) -> O; // instMaxUInt64._lam_0 (boxed)
+        l_instMaxUInt8___lam__0___boxed(O, O) -> O; // instMaxUInt8._lam_0 (boxed)
+        l_instMaxUSize___lam__0___boxed(O, O) -> O; // instMaxUSize._lam_0 (boxed)
+        l_instMinUInt16___lam__0___boxed(O, O) -> O; // instMinUInt16._lam_0 (boxed)
+        l_instMinUInt64___lam__0___boxed(O, O) -> O; // instMinUInt64._lam_0 (boxed)
+        l_instMinUInt8___lam__0___boxed(O, O) -> O; // instMinUInt8._lam_0 (boxed)
+        l_instMinUSize___lam__0___boxed(O, O) -> O; // instMinUSize._lam_0 (boxed)
+    ];
+    aliases [l_instAddUInt16, l_instAddUInt64, l_instAddUInt8, l_instAndOpUInt16, l_instAndOpUInt32, l_instAndOpUInt64, l_instAndOpUInt8, l_instAndOpUSize, l_instComplementUInt16, l_instComplementUInt32, l_instComplementUInt64, l_instComplementUInt8, l_instComplementUSize, l_instDivUInt16, l_instDivUInt32, l_instDivUInt64, l_instDivUInt8, l_instDivUSize, l_instHModUInt16Nat, l_instHModUInt32Nat, l_instHModUInt64Nat, l_instHModUInt8Nat, l_instHModUSizeNat, l_instMaxUInt16, l_instMaxUInt64, l_instMaxUInt8, l_instMaxUSize, l_instMinUInt16, l_instMinUInt64, l_instMinUInt8, l_instMinUSize, l_instModUInt16, l_instModUInt32, l_instModUInt64, l_instModUInt8, l_instModUSize, l_instMulUInt16, l_instMulUInt32, l_instMulUInt64, l_instMulUInt8, l_instMulUSize, l_instNegUInt16, l_instNegUInt32, l_instNegUInt64, l_instNegUInt8, l_instNegUSize, l_instOrOpUInt16, l_instOrOpUInt32, l_instOrOpUInt64, l_instOrOpUInt8, l_instOrOpUSize, l_instPowUInt16Nat, l_instPowUInt32Nat, l_instPowUInt64Nat, l_instPowUInt8Nat, l_instPowUSizeNat, l_instShiftLeftUInt16, l_instShiftLeftUInt32, l_instShiftLeftUInt64, l_instShiftLeftUInt8, l_instShiftLeftUSize, l_instShiftRightUInt16, l_instShiftRightUInt32, l_instShiftRightUInt64, l_instShiftRightUInt8, l_instShiftRightUSize, l_instSubUInt16, l_instSubUInt64, l_instSubUInt8, l_instXorOpUInt16, l_instXorOpUInt32, l_instXorOpUInt64, l_instXorOpUInt8, l_instXorOpUSize];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [constant l_instLTUInt16 "instLTUInt16", constant l_instLEUInt16 "instLEUInt16", constant l_instLTUInt64 "instLTUInt64", constant l_instLEUInt64 "instLEUInt64"] meta [];
+    port "UInt16.pow" = crate::arith::init::data::u_int::basic::u_int16_pow {
+        fn l_UInt16_pow(x0: u16, x1: &lean_obj::Nat) -> u16;
+        boxed l_UInt16_pow___boxed;
+    }
+    port "UInt32.pow" = crate::arith::init::data::u_int::basic::u_int32_pow {
+        fn l_UInt32_pow(x0: u32, x1: &lean_obj::Nat) -> u32;
+        boxed l_UInt32_pow___boxed;
+    }
+    port "UInt64.pow" = crate::arith::init::data::u_int::basic::u_int64_pow {
+        fn l_UInt64_pow(x0: u64, x1: &lean_obj::Nat) -> u64;
+        boxed l_UInt64_pow___boxed;
+    }
+    port "UInt8.pow" = crate::arith::init::data::u_int::basic::u_int8_pow {
+        fn l_UInt8_pow(x0: u8, x1: &lean_obj::Nat) -> u8;
+        boxed l_UInt8_pow___boxed;
+    }
+    global l_instLEUInt16 = crate::gen_constants::c_l_instleuint16;
+    global l_instLEUInt64 = crate::gen_constants::c_l_instleuint64;
+    global l_instLTUInt16 = crate::gen_constants::c_l_instltuint16;
+    global l_instLTUInt64 = crate::gen_constants::c_l_instltuint64;
+}
+
+lean_obj::export! {
+    pending init_data_int_bitwise_basic_pending;
+    global l_Int_instComplement = crate::gen_constants::c_l_int_instcomplement;
+    global l_Int_instHShiftLeftNat = crate::gen_constants::c_l_int_insthshiftleftnat;
+    global l_Int_instHShiftRightNat = crate::gen_constants::c_l_int_insthshiftrightnat;
+}
+
+lean_obj::export! {
+    pending init_data_int_divmod_basic_pending;
+    global l_Int_instDiv = crate::gen_constants::c_l_int_instdiv;
+    global l_Int_instMod = crate::gen_constants::c_l_int_instmod;
+}
+
+lean_obj::export! {
+    pending init_data_int_linear_pending;
+    port "Int.Internal.Linear.instBEqExpr.beq" = crate::derived::int_internal_linear_inst_beq_expr_beq {
+        fn l_Int_Internal_Linear_instBEqExpr_beq(x0: &lean_types::init::data::int::linear::Expr, x1: &lean_types::init::data::int::linear::Expr) -> bool;
+        boxed l_Int_Internal_Linear_instBEqExpr_beq___boxed;
+    }
+    global l_Int_Internal_Linear_instBEqExpr = crate::derived::int_internal_linear_inst_beq_expr;
+    global l_Int_Internal_Linear_instInhabitedExpr = crate::derived::int_internal_linear_inst_inhabited_expr;
+    global l_Int_Internal_Linear_instInhabitedExpr_default = crate::derived::int_internal_linear_inst_inhabited_expr_default;
+    port "Int.Internal.Linear.instBEqPoly.beq" = crate::derived::int_internal_linear_inst_beq_poly_beq {
+        fn l_Int_Internal_Linear_instBEqPoly_beq(x0: &lean_types::init::data::int::linear::Poly, x1: &lean_types::init::data::int::linear::Poly) -> bool;
+        boxed l_Int_Internal_Linear_instBEqPoly_beq___boxed;
+    }
+    global l_Int_Internal_Linear_instBEqPoly = crate::derived::int_internal_linear_inst_beq_poly;
+    global l_Int_Internal_Linear_hugeFuel = crate::gen_constants::c_l_int_internal_linear_hugefuel;
+}
+
+lean_obj::export! {
+    pending init_data_nat_bitwise_basic_pending;
+    global l_Nat_instAndOp = crate::gen_constants::c_l_nat_instandop;
+    global l_Nat_instOrOp = crate::gen_constants::c_l_nat_instorop;
+    global l_Nat_instShiftLeft = crate::gen_constants::c_l_nat_instshiftleft;
+    global l_Nat_instShiftRight = crate::gen_constants::c_l_nat_instshiftright;
+    global l_Nat_instXorOp = crate::gen_constants::c_l_nat_instxorop;
+}
+
+lean_obj::export! {
+    pending init_data_nat_internal_linear_pending;
+    port "Nat.Internal.Linear.instBEqExpr.beq" = crate::derived::nat_internal_linear_inst_beq_expr_beq {
+        fn l_Nat_Internal_Linear_instBEqExpr_beq(x0: &lean_types::init::data::nat::internal::linear::Expr, x1: &lean_types::init::data::nat::internal::linear::Expr) -> bool;
+        boxed l_Nat_Internal_Linear_instBEqExpr_beq___boxed;
+    }
+    global l_Nat_Internal_Linear_instBEqExpr = crate::derived::nat_internal_linear_inst_beq_expr;
+    global l_Nat_Internal_Linear_instInhabitedExpr = crate::derived::nat_internal_linear_inst_inhabited_expr;
+    global l_Nat_Internal_Linear_instInhabitedExpr_default = crate::derived::nat_internal_linear_inst_inhabited_expr_default;
+    port "Nat.Internal.Linear.instBEqPolyCnstr.beq" = crate::derived::nat_internal_linear_inst_beq_poly_cnstr_beq {
+        fn l_Nat_Internal_Linear_instBEqPolyCnstr_beq(x0: &lean_types::init::data::nat::internal::linear::PolyCnstr, x1: &lean_types::init::data::nat::internal::linear::PolyCnstr) -> bool;
+        boxed l_Nat_Internal_Linear_instBEqPolyCnstr_beq___boxed;
+    }
+    global l_Nat_Internal_Linear_instBEqPolyCnstr = crate::derived::nat_internal_linear_inst_beq_poly_cnstr;
+}
+
+lean_obj::export! {
+    pending init_data_rat_basic_pending;
+    global l_Rat_instAdd = crate::gen_constants::c_l_rat_instadd;
+    global l_Rat_instDiv = crate::gen_constants::c_l_rat_instdiv;
+    global l_Rat_instIntCast = crate::gen_constants::c_l_rat_instintcast;
+    global l_Rat_instInv = crate::gen_constants::c_l_rat_instinv;
+    global l_Rat_instLE = crate::gen_constants::c_l_rat_instle;
+    global l_Rat_instLT = crate::gen_constants::c_l_rat_instlt;
+    global l_Rat_instMax = crate::gen_constants::c_l_rat_instmax;
+    global l_Rat_instMin = crate::gen_constants::c_l_rat_instmin;
+    global l_Rat_instMul = crate::gen_constants::c_l_rat_instmul;
+    global l_Rat_instNatCast = crate::gen_constants::c_l_rat_instnatcast;
+    global l_Rat_instNeg = crate::gen_constants::c_l_rat_instneg;
+    global l_Rat_instOfScientific = crate::gen_constants::c_l_rat_instofscientific;
+    global l_Rat_instPowInt = crate::gen_constants::c_l_rat_instpowint;
+    global l_Rat_instPowNat = crate::gen_constants::c_l_rat_instpownat;
+    global l_Rat_instSub = crate::gen_constants::c_l_rat_instsub;
+    global l_instReprRat = crate::gen_constants::c_l_instreprrat;
+    global l_instToStringRat = crate::gen_constants::c_l_insttostringrat;
+    global l_Rat_den__nz___autoParam = crate::gen_constants::c_l_rat_den_nz_autoparam;
+    global l_Rat_normalize___auto__1 = crate::gen_constants::c_l_rat_normalize_auto_1;
+    global l_Rat_reduced___autoParam = crate::gen_constants::c_l_rat_reduced_autoparam;
+}
+
+lean_obj::export! {
+    pending init_data_sint_basic_pending;
+    global l_ISize_instNeg = crate::gen_constants::c_l_isize_instneg;
+    global l_Int16_instNeg = crate::gen_constants::c_l_int16_instneg;
+    global l_Int16_maxValue: u16 = crate::gen_constants::c_l_int16_maxvalue;
+    global l_Int16_size = crate::gen_constants::c_l_int16_size;
+    global l_Int32_instNeg = crate::gen_constants::c_l_int32_instneg;
+    global l_Int32_maxValue: u32 = crate::gen_constants::c_l_int32_maxvalue;
+    global l_Int32_size = crate::gen_constants::c_l_int32_size;
+    global l_Int64_instNeg = crate::gen_constants::c_l_int64_instneg;
+    global l_Int64_maxValue: u64 = crate::gen_constants::c_l_int64_maxvalue;
+    global l_Int64_size = crate::gen_constants::c_l_int64_size;
+    global l_Int8_instNeg = crate::gen_constants::c_l_int8_instneg;
+    global l_Int8_maxValue: u8 = crate::gen_constants::c_l_int8_maxvalue;
+    global l_Int8_size = crate::gen_constants::c_l_int8_size;
+    global l_instAddISize = crate::gen_constants::c_l_instaddisize;
+    global l_instAddInt16 = crate::gen_constants::c_l_instaddint16;
+    global l_instAddInt32 = crate::gen_constants::c_l_instaddint32;
+    global l_instAddInt64 = crate::gen_constants::c_l_instaddint64;
+    global l_instAddInt8 = crate::gen_constants::c_l_instaddint8;
+    global l_instAndOpISize = crate::gen_constants::c_l_instandopisize;
+    global l_instAndOpInt16 = crate::gen_constants::c_l_instandopint16;
+    global l_instAndOpInt32 = crate::gen_constants::c_l_instandopint32;
+    global l_instAndOpInt64 = crate::gen_constants::c_l_instandopint64;
+    global l_instAndOpInt8 = crate::gen_constants::c_l_instandopint8;
+    global l_instComplementISize = crate::gen_constants::c_l_instcomplementisize;
+    global l_instComplementInt16 = crate::gen_constants::c_l_instcomplementint16;
+    global l_instComplementInt32 = crate::gen_constants::c_l_instcomplementint32;
+    global l_instComplementInt64 = crate::gen_constants::c_l_instcomplementint64;
+    global l_instComplementInt8 = crate::gen_constants::c_l_instcomplementint8;
+    global l_instDivISize = crate::gen_constants::c_l_instdivisize;
+    global l_instDivInt16 = crate::gen_constants::c_l_instdivint16;
+    global l_instDivInt32 = crate::gen_constants::c_l_instdivint32;
+    global l_instDivInt64 = crate::gen_constants::c_l_instdivint64;
+    global l_instDivInt8 = crate::gen_constants::c_l_instdivint8;
+    global l_instHashableISize = crate::gen_constants::c_l_insthashableisize;
+    global l_instHashableInt16 = crate::gen_constants::c_l_insthashableint16;
+    global l_instHashableInt32 = crate::gen_constants::c_l_insthashableint32;
+    global l_instHashableInt64 = crate::gen_constants::c_l_insthashableint64;
+    global l_instHashableInt8 = crate::gen_constants::c_l_insthashableint8;
+    global l_instInhabitedISize: usize = crate::gen_constants::c_l_instinhabitedisize;
+    global l_instInhabitedInt16: u16 = crate::gen_constants::c_l_instinhabitedint16;
+    global l_instInhabitedInt32: u32 = crate::gen_constants::c_l_instinhabitedint32;
+    global l_instInhabitedInt64: u64 = crate::gen_constants::c_l_instinhabitedint64;
+    global l_instInhabitedInt8: u8 = crate::gen_constants::c_l_instinhabitedint8;
+    global l_instLEISize = crate::gen_constants::c_l_instleisize;
+    global l_instLEInt16 = crate::gen_constants::c_l_instleint16;
+    global l_instLEInt32 = crate::gen_constants::c_l_instleint32;
+    global l_instLEInt64 = crate::gen_constants::c_l_instleint64;
+    global l_instLEInt8 = crate::gen_constants::c_l_instleint8;
+    global l_instLTISize = crate::gen_constants::c_l_instltisize;
+    global l_instLTInt16 = crate::gen_constants::c_l_instltint16;
+    global l_instLTInt32 = crate::gen_constants::c_l_instltint32;
+    global l_instLTInt64 = crate::gen_constants::c_l_instltint64;
+    global l_instLTInt8 = crate::gen_constants::c_l_instltint8;
+    global l_instMaxISize = crate::gen_constants::c_l_instmaxisize;
+    global l_instMaxInt16 = crate::gen_constants::c_l_instmaxint16;
+    global l_instMaxInt32 = crate::gen_constants::c_l_instmaxint32;
+    global l_instMaxInt64 = crate::gen_constants::c_l_instmaxint64;
+    global l_instMaxInt8 = crate::gen_constants::c_l_instmaxint8;
+    global l_instMinISize = crate::gen_constants::c_l_instminisize;
+    global l_instMinInt16 = crate::gen_constants::c_l_instminint16;
+    global l_instMinInt32 = crate::gen_constants::c_l_instminint32;
+    global l_instMinInt64 = crate::gen_constants::c_l_instminint64;
+    global l_instMinInt8 = crate::gen_constants::c_l_instminint8;
+    global l_instModISize = crate::gen_constants::c_l_instmodisize;
+    global l_instModInt16 = crate::gen_constants::c_l_instmodint16;
+    global l_instModInt32 = crate::gen_constants::c_l_instmodint32;
+    global l_instModInt64 = crate::gen_constants::c_l_instmodint64;
+    global l_instModInt8 = crate::gen_constants::c_l_instmodint8;
+    global l_instMulISize = crate::gen_constants::c_l_instmulisize;
+    global l_instMulInt16 = crate::gen_constants::c_l_instmulint16;
+    global l_instMulInt32 = crate::gen_constants::c_l_instmulint32;
+    global l_instMulInt64 = crate::gen_constants::c_l_instmulint64;
+    global l_instMulInt8 = crate::gen_constants::c_l_instmulint8;
+    global l_instOrOpISize = crate::gen_constants::c_l_instoropisize;
+    global l_instOrOpInt16 = crate::gen_constants::c_l_instoropint16;
+    global l_instOrOpInt32 = crate::gen_constants::c_l_instoropint32;
+    global l_instOrOpInt64 = crate::gen_constants::c_l_instoropint64;
+    global l_instOrOpInt8 = crate::gen_constants::c_l_instoropint8;
+    global l_instPowISizeNat = crate::gen_constants::c_l_instpowisizenat;
+    global l_instPowInt16Nat = crate::gen_constants::c_l_instpowint16nat;
+    global l_instPowInt32Nat = crate::gen_constants::c_l_instpowint32nat;
+    global l_instPowInt64Nat = crate::gen_constants::c_l_instpowint64nat;
+    global l_instPowInt8Nat = crate::gen_constants::c_l_instpowint8nat;
+    global l_instReprAtomISize = crate::gen_constants::c_l_instrepratomisize;
+    global l_instReprAtomInt16 = crate::gen_constants::c_l_instrepratomint16;
+    global l_instReprAtomInt32 = crate::gen_constants::c_l_instrepratomint32;
+    global l_instReprAtomInt64 = crate::gen_constants::c_l_instrepratomint64;
+    global l_instReprAtomInt8 = crate::gen_constants::c_l_instrepratomint8;
+    global l_instReprISize = crate::gen_constants::c_l_instreprisize;
+    global l_instReprInt16 = crate::gen_constants::c_l_instreprint16;
+    global l_instReprInt32 = crate::gen_constants::c_l_instreprint32;
+    global l_instReprInt64 = crate::gen_constants::c_l_instreprint64;
+    global l_instReprInt8 = crate::gen_constants::c_l_instreprint8;
+    global l_instShiftLeftISize = crate::gen_constants::c_l_instshiftleftisize;
+    global l_instShiftLeftInt16 = crate::gen_constants::c_l_instshiftleftint16;
+    global l_instShiftLeftInt32 = crate::gen_constants::c_l_instshiftleftint32;
+    global l_instShiftLeftInt64 = crate::gen_constants::c_l_instshiftleftint64;
+    global l_instShiftLeftInt8 = crate::gen_constants::c_l_instshiftleftint8;
+    global l_instShiftRightISize = crate::gen_constants::c_l_instshiftrightisize;
+    global l_instShiftRightInt16 = crate::gen_constants::c_l_instshiftrightint16;
+    global l_instShiftRightInt32 = crate::gen_constants::c_l_instshiftrightint32;
+    global l_instShiftRightInt64 = crate::gen_constants::c_l_instshiftrightint64;
+    global l_instShiftRightInt8 = crate::gen_constants::c_l_instshiftrightint8;
+    global l_instSubISize = crate::gen_constants::c_l_instsubisize;
+    global l_instSubInt16 = crate::gen_constants::c_l_instsubint16;
+    global l_instSubInt32 = crate::gen_constants::c_l_instsubint32;
+    global l_instSubInt64 = crate::gen_constants::c_l_instsubint64;
+    global l_instSubInt8 = crate::gen_constants::c_l_instsubint8;
+    global l_instToStringISize = crate::gen_constants::c_l_insttostringisize;
+    global l_instToStringInt16 = crate::gen_constants::c_l_insttostringint16;
+    global l_instToStringInt32 = crate::gen_constants::c_l_insttostringint32;
+    global l_instToStringInt64 = crate::gen_constants::c_l_insttostringint64;
+    global l_instToStringInt8 = crate::gen_constants::c_l_insttostringint8;
+    global l_instXorOpISize = crate::gen_constants::c_l_instxoropisize;
+    global l_instXorOpInt16 = crate::gen_constants::c_l_instxoropint16;
+    global l_instXorOpInt32 = crate::gen_constants::c_l_instxoropint32;
+    global l_instXorOpInt64 = crate::gen_constants::c_l_instxoropint64;
+    global l_instXorOpInt8 = crate::gen_constants::c_l_instxoropint8;
+}
+
+lean_obj::export! {
+    pending init_data_uint_basic_pending;
+    global l_instAddUInt16 = crate::gen_constants::c_l_instadduint16;
+    global l_instAddUInt64 = crate::gen_constants::c_l_instadduint64;
+    global l_instAddUInt8 = crate::gen_constants::c_l_instadduint8;
+    global l_instAndOpUInt16 = crate::gen_constants::c_l_instandopuint16;
+    global l_instAndOpUInt32 = crate::gen_constants::c_l_instandopuint32;
+    global l_instAndOpUInt64 = crate::gen_constants::c_l_instandopuint64;
+    global l_instAndOpUInt8 = crate::gen_constants::c_l_instandopuint8;
+    global l_instAndOpUSize = crate::gen_constants::c_l_instandopusize;
+    global l_instComplementUInt16 = crate::gen_constants::c_l_instcomplementuint16;
+    global l_instComplementUInt32 = crate::gen_constants::c_l_instcomplementuint32;
+    global l_instComplementUInt64 = crate::gen_constants::c_l_instcomplementuint64;
+    global l_instComplementUInt8 = crate::gen_constants::c_l_instcomplementuint8;
+    global l_instComplementUSize = crate::gen_constants::c_l_instcomplementusize;
+    global l_instDivUInt16 = crate::gen_constants::c_l_instdivuint16;
+    global l_instDivUInt32 = crate::gen_constants::c_l_instdivuint32;
+    global l_instDivUInt64 = crate::gen_constants::c_l_instdivuint64;
+    global l_instDivUInt8 = crate::gen_constants::c_l_instdivuint8;
+    global l_instDivUSize = crate::gen_constants::c_l_instdivusize;
+    global l_instHModUInt16Nat = crate::gen_constants::c_l_insthmoduint16nat;
+    global l_instHModUInt32Nat = crate::gen_constants::c_l_insthmoduint32nat;
+    global l_instHModUInt64Nat = crate::gen_constants::c_l_insthmoduint64nat;
+    global l_instHModUInt8Nat = crate::gen_constants::c_l_insthmoduint8nat;
+    global l_instHModUSizeNat = crate::gen_constants::c_l_insthmodusizenat;
+    global l_instMaxUInt16 = crate::gen_constants::c_l_instmaxuint16;
+    global l_instMaxUInt64 = crate::gen_constants::c_l_instmaxuint64;
+    global l_instMaxUInt8 = crate::gen_constants::c_l_instmaxuint8;
+    global l_instMaxUSize = crate::gen_constants::c_l_instmaxusize;
+    global l_instMinUInt16 = crate::gen_constants::c_l_instminuint16;
+    global l_instMinUInt64 = crate::gen_constants::c_l_instminuint64;
+    global l_instMinUInt8 = crate::gen_constants::c_l_instminuint8;
+    global l_instMinUSize = crate::gen_constants::c_l_instminusize;
+    global l_instModUInt16 = crate::gen_constants::c_l_instmoduint16;
+    global l_instModUInt32 = crate::gen_constants::c_l_instmoduint32;
+    global l_instModUInt64 = crate::gen_constants::c_l_instmoduint64;
+    global l_instModUInt8 = crate::gen_constants::c_l_instmoduint8;
+    global l_instModUSize = crate::gen_constants::c_l_instmodusize;
+    global l_instMulUInt16 = crate::gen_constants::c_l_instmuluint16;
+    global l_instMulUInt32 = crate::gen_constants::c_l_instmuluint32;
+    global l_instMulUInt64 = crate::gen_constants::c_l_instmuluint64;
+    global l_instMulUInt8 = crate::gen_constants::c_l_instmuluint8;
+    global l_instMulUSize = crate::gen_constants::c_l_instmulusize;
+    global l_instNegUInt16 = crate::gen_constants::c_l_instneguint16;
+    global l_instNegUInt32 = crate::gen_constants::c_l_instneguint32;
+    global l_instNegUInt64 = crate::gen_constants::c_l_instneguint64;
+    global l_instNegUInt8 = crate::gen_constants::c_l_instneguint8;
+    global l_instNegUSize = crate::gen_constants::c_l_instnegusize;
+    global l_instOrOpUInt16 = crate::gen_constants::c_l_instoropuint16;
+    global l_instOrOpUInt32 = crate::gen_constants::c_l_instoropuint32;
+    global l_instOrOpUInt64 = crate::gen_constants::c_l_instoropuint64;
+    global l_instOrOpUInt8 = crate::gen_constants::c_l_instoropuint8;
+    global l_instOrOpUSize = crate::gen_constants::c_l_instoropusize;
+    global l_instPowUInt16Nat = crate::gen_constants::c_l_instpowuint16nat;
+    global l_instPowUInt32Nat = crate::gen_constants::c_l_instpowuint32nat;
+    global l_instPowUInt64Nat = crate::gen_constants::c_l_instpowuint64nat;
+    global l_instPowUInt8Nat = crate::gen_constants::c_l_instpowuint8nat;
+    global l_instPowUSizeNat = crate::gen_constants::c_l_instpowusizenat;
+    global l_instShiftLeftUInt16 = crate::gen_constants::c_l_instshiftleftuint16;
+    global l_instShiftLeftUInt32 = crate::gen_constants::c_l_instshiftleftuint32;
+    global l_instShiftLeftUInt64 = crate::gen_constants::c_l_instshiftleftuint64;
+    global l_instShiftLeftUInt8 = crate::gen_constants::c_l_instshiftleftuint8;
+    global l_instShiftLeftUSize = crate::gen_constants::c_l_instshiftleftusize;
+    global l_instShiftRightUInt16 = crate::gen_constants::c_l_instshiftrightuint16;
+    global l_instShiftRightUInt32 = crate::gen_constants::c_l_instshiftrightuint32;
+    global l_instShiftRightUInt64 = crate::gen_constants::c_l_instshiftrightuint64;
+    global l_instShiftRightUInt8 = crate::gen_constants::c_l_instshiftrightuint8;
+    global l_instShiftRightUSize = crate::gen_constants::c_l_instshiftrightusize;
+    global l_instSubUInt16 = crate::gen_constants::c_l_instsubuint16;
+    global l_instSubUInt64 = crate::gen_constants::c_l_instsubuint64;
+    global l_instSubUInt8 = crate::gen_constants::c_l_instsubuint8;
+    global l_instXorOpUInt16 = crate::gen_constants::c_l_instxoropuint16;
+    global l_instXorOpUInt32 = crate::gen_constants::c_l_instxoropuint32;
+    global l_instXorOpUInt64 = crate::gen_constants::c_l_instxoropuint64;
+    global l_instXorOpUInt8 = crate::gen_constants::c_l_instxoropuint8;
+    global l_instXorOpUSize = crate::gen_constants::c_l_instxoropusize;
+}
+
+lean_obj::export! {
+    entry_points [init_data_bitvec_basic, init_data_bitvec_basicaux, init_data_fin_basic, init_data_int_bitwise_basic, init_data_int_divmod_basic, init_data_int_linear, init_data_nat_bitwise_basic, init_data_nat_internal_linear, init_data_rat_basic, init_data_sint_basic, init_data_uint_basic];
 }

@@ -774,7 +774,7 @@ pub fn deal_with_hard_equality(m: &mut OmegaM<'_>, p: Problem, c: &Coeffs) -> Me
         Some(_) => {}
     }
     let j2 = Justification::bmod(mm.clone(), r.clone(), i.clone(), c.clone(), j);
-    let b = lean_calls::init::data::int::div_mod::basic::bmod(&r, mm.clone());
+    let b = slean_init::arith::init::data::int::div_mod::basic::bmod(&r, mm.clone());
     let fact = Fact::mk(
         lean_calls::init::omega::constraint::bmod_coeffs(mm, &i, c.clone()),
         Constraint::mk(

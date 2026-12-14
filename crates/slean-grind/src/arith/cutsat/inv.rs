@@ -10,7 +10,7 @@ use super::util::{
     var_map, vars,
 };
 use crate::handles::{Res, panic_m};
-use lean_calls::init::data::int::linear as poly_ops;
+use slean_init::arith::init::data::int::linear as poly_ops;
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt, TreeSetExt};
 use lean_obj::{Int, Nat, Value};
 use lean_types::Option as LOption;

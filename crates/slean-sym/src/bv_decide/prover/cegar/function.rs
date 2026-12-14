@@ -499,7 +499,7 @@ fn check_uf_body(d: &mut CegarM<'_>, cex: &CounterExample) -> Res<bool> {
             let (f, v, p) = (fun_expr.clone(), value.clone(), fun_pattern.clone());
             slean_core::rt::trace::trace(d, &uf, move || {
                 let bv =
-                    lean_calls::init::data::bit_vec::basic::repr(v.w().clone(), v.bv().clone());
+                    slean_init::arith::init::data::bit_vec::basic::repr(v.w().clone(), v.bv().clone());
                 let bv = lean_calls::init::data::format::basic::pretty(
                     bv,
                     lean_calls::init::data::format::basic::DEF_WIDTH.get(),

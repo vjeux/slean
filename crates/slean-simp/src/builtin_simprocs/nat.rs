@@ -142,12 +142,7 @@ pub(super) fn nat_xor(a: &Nat, b: &Nat) -> Nat {
 
 /// `n <<< m` (`Nat.shiftLeft`, the runtime's `lean_nat_shiftl`).
 pub(super) fn nat_shift_left(a: &Nat, b: &Nat) -> Nat {
-    // v4.37 compiles `Nat.shiftLeft` to the runtime's `lean_nat_shiftl` directly (no `l_Nat_shiftLeft`).
-    slean_version::if_else_ge_4_37!({
-        a.shiftl(b)
-    } else {
-        lean_calls::init::data::nat::bitwise::basic::shift_left(a, b)
-    })
+    a.shiftl(b)
 }
 
 /// `n >>> m` (`Nat.shiftRight`).
@@ -775,7 +770,7 @@ pub mod exports {
     )]
     pub fn reduce_log2(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_unary(m, e, N_LOG2.get(), 1, |n| {
-            lean_calls::init::data::nat::log2::log2(n)
+            slean_init::arith::init::data::nat::log2::log2(n)
         })
     }
     /// `Nat.reducePowMod`.

@@ -1965,7 +1965,7 @@ pub fn normalize_rel_core(
                 let k2 = if rel == eq {
                     c.ediv(&ki)
                 } else {
-                    lean_calls::init::data::int::linear::cdiv(&c, &ki)
+                    slean_init::arith::init::data::int::linear::cdiv(&c, &ki)
                 };
                 p = cs::add_const(q.clone(), &k2);
                 tight = Some((q, ki, c));

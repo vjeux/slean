@@ -17,7 +17,7 @@ use super::util::{
 };
 use crate::handles::{Res, meta, panic_m, throw_error, trace};
 use crate::meta_calls::mk_eq_refl;
-use lean_calls::init::data::int::linear as poly_ops;
+use slean_init::arith::init::data::int::linear as poly_ops;
 use lean_containers::key::Instances;
 use lean_containers::{HashMapExt, PersistentArrayExt, PersistentHashMapExt};
 use lean_obj::{Int, LArray, LString, Nat, Value};

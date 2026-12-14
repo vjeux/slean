@@ -7,3 +7,7 @@
 use crate::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
+mod init_data_int_linear;
+pub use init_data_int_linear::*;
+mod init_data_nat_internal_linear;
+pub use init_data_nat_internal_linear::*;

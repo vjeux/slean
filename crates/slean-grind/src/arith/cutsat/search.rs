@@ -20,8 +20,8 @@ use crate::arith::cutsat::proof::{
     unsat_proof_to_expr_proof_safe as unsat_proof_to_expr_proof,
 };
 use crate::handles::{Res, config, core, panic_m, throw_error, trace};
-use lean_calls::init::data::int::linear as poly_ops;
-use lean_calls::init::data::rat::basic as rat;
+use slean_init::arith::init::data::int::linear as poly_ops;
+use slean_init::arith::init::data::rat::basic as rat;
 use lean_containers::{PersistentArrayExt, TreeSetExt};
 use lean_obj::{Int, LArray, LString, Nat, Value};
 use lean_types::init::data::int::linear::{Poly, PolyView};
@@ -500,7 +500,7 @@ pub fn find_rat_diseq_q(v: &Rat, dvals: &DiseqVals) -> LOption<DiseqCnstr> {
     LOption::from_option(
         dvals
             .iter()
-            .find(|p| rat::dec_eq(v, p.fst()))
+            .find(|p| lean_calls::init::data::rat::basic::dec_eq(v, p.fst()))
             .map(|p| p.snd().clone()),
     )
 }

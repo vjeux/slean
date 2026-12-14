@@ -16,7 +16,7 @@ use super::util::{
 };
 use super::var::to_poly;
 use crate::handles::{Res, config, meta, report_issue, trace, with_inc_rec_depth};
-use lean_calls::init::data::int::linear as poly_ops;
+use slean_init::arith::init::data::int::linear as poly_ops;
 use lean_containers::PersistentArrayExt;
 use lean_obj::{Int, Nat, Value};
 use lean_types::List;
@@ -161,7 +161,7 @@ pub fn erase(g: &mut GoalM<'_>, c: LeCnstr) -> Res<()> {
     let (lower, x) = (*a < int(0), x.clone());
     let p = c.p().clone();
     modify(g, |s| {
-        let keep = |c2: &LeCnstr| !poly_ops::inst_b_eq_poly_beq(c2.p(), &p);
+        let keep = |c2: &LeCnstr| !lean_types::derive::beq(c2.p(), &p);
         if lower {
             let b = modify_at(Bounds::from_obj(s.lowers().clone()), &x, |cs| {
                 parray_filter(&cs, keep)
@@ -219,7 +219,7 @@ fn refine_with_diseq(g: &mut GoalM<'_>, c: LeCnstr) -> Res<LeCnstr> {
         drop(s);
         let found = cs.foldl(None, |found, c2: &DiseqCnstr| {
             found.or_else(|| {
-                (poly_ops::inst_b_eq_poly_beq(c.p(), c2.p()) || is_neg_eq(c.p(), c2.p()))
+                (lean_types::derive::beq(c.p(), c2.p()) || is_neg_eq(c.p(), c2.p()))
                     .then(|| c2.clone())
             })
         });
@@ -230,7 +230,7 @@ fn refine_with_diseq(g: &mut GoalM<'_>, c: LeCnstr) -> Res<LeCnstr> {
         modify(g, |s| {
             let d = modify_at(Diseqs::from_obj(s.diseqs().clone()), &x, |cs| {
                 parray_filter(&cs, |c3: &DiseqCnstr| {
-                    !poly_ops::inst_b_eq_poly_beq(c3.p(), &p2)
+                    !lean_types::derive::beq(c3.p(), &p2)
                 })
             });
             s.with_diseqs(d.into_obj())

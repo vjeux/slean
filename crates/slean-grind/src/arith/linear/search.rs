@@ -14,7 +14,7 @@ use super::ineq_cnstr::ineq_cnstr_assert;
 use super::linear_m::{get_struct, get_var, modify_struct_with, poly_eval_q};
 use super::var::{diseq_cnstr_denote_expr, eq_cnstr_denote_expr, ineq_cnstr_denote_expr};
 use crate::handles::{Res, panic_m, throw_error, trace};
-use lean_calls::init::data::rat::basic as rat;
+use slean_init::arith::init::data::rat::basic as rat;
 use lean_calls::init::grind::ordered::linarith::{combine, mul};
 use lean_containers::PersistentArrayExt;
 use lean_obj::{Int, LArray, Nat, Value};
@@ -49,7 +49,7 @@ fn rat_lt(a: &Rat, b: &Rat) -> bool {
 }
 
 fn rat_eq(a: &Rat, b: &Rat) -> bool {
-    rat::dec_eq(a, b)
+    lean_calls::init::data::rat::basic::dec_eq(a, b)
 }
 
 /// `toString (v : Rat)`: `num` when integral, else `num/den`.

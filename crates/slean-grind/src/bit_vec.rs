@@ -6,7 +6,7 @@
 //! Safe code over the `GoalM` handle and lean-types views; entries from export!.
 
 use crate::handles::{Res, meta};
-use lean_calls::init::data::bit_vec::basic as bv;
+use slean_init::arith::init::data::bit_vec::basic as bv;
 use lean_obj::{Int, Nat, Obj, Value};
 use lean_types::List;
 use lean_types::init::core::{Sigma, SigmaApi};

@@ -18,7 +18,6 @@ use crate::lit_values::{
 use crate::name;
 use crate::simp::simp_m::{Res, meta, mk_rfl_result_cd, sym};
 use crate::sym_m::{get_false_expr, get_true_expr, share};
-use lean_calls::init::data::bit_vec::basic as bv;
 use lean_obj::{Int, LString, Nat};
 use lean_types::init::prelude::{BitVec, Name};
 use lean_types::lean::expr::{Expr, ExprView, LiteralView};
@@ -27,6 +26,7 @@ use lean_types::lean::meta::sym::simp::eval_ground::EvalStepConfig;
 use lean_types::lean::meta::sym::simp::simp_m::{Result as SResult, ResultView};
 use lean_types::monad::SimpM;
 use lean_types::prelude::*;
+use slean_init::arith::init::data::bit_vec::basic as bv;
 
 name! {
     EQ_REFL = "Eq.refl",
@@ -255,7 +255,9 @@ fn eval_xor(d: &mut SimpM<'_>, cfg: &Cfg, alpha: &Expr, a: &Expr, b: &Expr) -> R
 /// `evalInv α a`: `Rat` only.
 fn eval_inv(d: &mut SimpM<'_>, cfg: &Cfg, alpha: &Expr, a: &Expr) -> Res<SResult> {
     eval_unary(d, cfg, &[Rat], alpha, a, |v| match v {
-        Val::Rat(q) => Some(Val::Rat(lean_calls::init::data::rat::basic::inv(q.clone()))),
+        Val::Rat(q) => Some(Val::Rat(slean_init::arith::init::data::rat::basic::inv(
+            q.clone(),
+        ))),
         _ => None,
     })
 }
@@ -280,7 +282,10 @@ fn eval_log2(d: &mut SimpM<'_>, cfg: &Cfg, a: &Expr) -> Res<SResult> {
     if n > lean_calls::init::prelude::pow(&Nat::small(2), cfg.max_exponent()) {
         return Ok(rfl());
     }
-    step_val(d, &Val::Nat(lean_calls::init::data::nat::log2::log2(&n)))
+    step_val(
+        d,
+        &Val::Nat(slean_init::arith::init::data::nat::log2::log2(&n)),
+    )
 }
 
 /// `evalIntGcd a b`.
@@ -298,7 +303,9 @@ fn eval_int_bdiv(d: &mut SimpM<'_>, a: &Expr, b: &Expr) -> Res<SResult> {
     };
     step_val(
         d,
-        &Val::Int(lean_calls::init::data::int::div_mod::basic::bdiv(&a, b)),
+        &Val::Int(slean_init::arith::init::data::int::div_mod::basic::bdiv(
+            &a, b,
+        )),
     )
 }
 
@@ -309,7 +316,9 @@ fn eval_int_bmod(d: &mut SimpM<'_>, a: &Expr, b: &Expr) -> Res<SResult> {
     };
     step_val(
         d,
-        &Val::Int(lean_calls::init::data::int::div_mod::basic::bmod(&a, b)),
+        &Val::Int(slean_init::arith::init::data::int::div_mod::basic::bmod(
+            &a, b,
+        )),
     )
 }
 
@@ -356,7 +365,7 @@ fn eval_pow(
             }
             step_val(
                 d,
-                &Val::Rat(lean_calls::init::data::rat::basic::zpow(q, &k)),
+                &Val::Rat(slean_init::arith::init::data::rat::basic::zpow(q, &k)),
             )
         }
         _ => Ok(rfl()),
