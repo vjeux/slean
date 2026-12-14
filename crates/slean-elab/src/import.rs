@@ -785,7 +785,7 @@ pub fn parse_imports(
     );
     // v4.37's `parseHeader` takes a start position (`0` by default).
     let r = slean_version::if_else_ge_4_37!({
-        slean_parser::safe::module::parse_header(input_ctx.clone(), PosRaw::mk(Nat::small(0)))
+        parse_header(input_ctx.clone(), PosRaw::mk(Nat::small(0))) // lean-calls: v4.37's parseHeader takes a start position, the Rust port does not
     } else {
         parse_header(input_ctx.clone())
     })?;
