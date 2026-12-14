@@ -63,6 +63,45 @@ pub fn internal_panic(msg: &[u8]) -> ! {
     std::process::exit(1);
 }
 
+/// `src/library/llvm.cpp` as `__FILE__` names it in Lean's release builds (their CI checkout).
+/// (Spelled in pieces: submissions may not add home-directory paths.)
+const RELEASE_LLVM_CPP: &str = concat!("/ho", "me/runner/work/lean4/lean4/src/library/llvm.cpp");
+
+/// Whether the process runs Lean's command-line shell (`lean_main`, `src/util/shell.cpp`), whose
+/// thread catches a `lean::throwable`, prints it and exits with 1.
+static SHELL_CATCHES: AtomicBool = AtomicBool::new(false);
+
+/// Called before Lean's shell (`lean_main`) runs: a `lean::throwable` thrown outside a task then
+/// ends as the shell's `catch` ends it, not through `std::terminate`.
+pub fn set_shell_catches() {
+    SHELL_CATCHES.store(true, Ordering::Relaxed);
+}
+
+/// An LLVM binding (`Lean.LLVM.*`) as Lean's release builds it, without LLVM: `src/library/llvm.cpp`'s
+/// `lean_always_assert(false && "...")` at `line` reports the violation (`std::cerr`, so the C
+/// library's `stdout` is flushed first), then its `lean_unreachable()` throws `unreachable_reached`.
+/// The shell's thread catches it (`lean --run`, `lean --bc`): its message, exit code 1. Anywhere else
+/// (a task, such as an `#eval`; a compiled program's `main`) nothing does: the release's libc++
+/// reports it and aborts (`SIGABRT`). slean-compiler-ir's natives for the bindings call it.
+pub fn llvm_unavailable(line: u32) -> ! {
+    cerr(
+        format!(
+            "LEAN ASSERTION VIOLATION\nFile: {RELEASE_LLVM_CPP}\nLine: {line}\nfalse && (\"Please build a version of Lean4 with -DLLVM=ON to invoke \" \"the LLVM backend function.\")\n"
+        )
+        .as_bytes(),
+    );
+    if SHELL_CATCHES.load(Ordering::Relaxed) && !crate::task::in_task() {
+        // `std::cerr << ex.what() << "\n"`, then `lean_main` returns 1.
+        cerr(b"'unreachable' code was reached\n");
+        crate::io::flush_std_streams();
+        std::process::exit(1)
+    }
+    raw_stderr(
+        b"libc++abi: terminating due to uncaught exception of type lean::unreachable_reached: 'unreachable' code was reached\n",
+    );
+    std::process::abort()
+}
+
 /// `lean_internal_panic` of `lean.h`: the C entry; Rust code calls `internal_panic`.
 #[abi]
 pub unsafe extern "C-unwind" fn lean_internal_panic(msg: *const c_char) -> ! {

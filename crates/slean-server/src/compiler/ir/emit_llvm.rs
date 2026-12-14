@@ -4,7 +4,6 @@
 //! `M := StateRefT State (ReaderT Context (ExceptT String IO))` is [`M`]: the context's fields and
 //! the state's maps (variable slots, join-point blocks) as Rust data, `throw` as `Err(String)`.
 
-use lean_calls::lean::compiler::ir::llvm_bindings as llvm;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::ir::basic::{
@@ -14,6 +13,7 @@ use lean_types::lean::compiler::ir::basic::{
 };
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::prelude::*;
+use slean_compiler_ir::compiler::ir::llvm_natives as llvm;
 use std::collections::HashMap;
 
 type LLVMValue = usize;
@@ -346,7 +346,7 @@ impl M {
     pub fn call_lean_mark_persistent_fn(&self, builder: LLVMBuilder, arg: LLVMValue) {
         self.call_runtime(
             builder,
-            llvm::void_type(self.llvmctx),
+            llvm::void_type_in_context(self.llvmctx),
             "lean_mark_persistent",
             &[self.void_ptr()],
             &[arg],
@@ -369,7 +369,7 @@ impl M {
             if check_ref { "" } else { "_ref" },
             if delta.is_none() { "" } else { "_n" }
         );
-        let retty = llvm::void_type(self.llvmctx);
+        let retty = llvm::void_type_in_context(self.llvmctx);
         let argtys: Vec<LLVMType> = if delta.is_none() {
             vec![self.void_ptr()]
         } else {
@@ -385,7 +385,7 @@ impl M {
     pub fn call_lean_dec_ref(&self, builder: LLVMBuilder, res: LLVMValue) {
         self.call_runtime(
             builder,
-            llvm::void_type(self.llvmctx),
+            llvm::void_type_in_context(self.llvmctx),
             "lean_dec_ref",
             &[slean_compiler_ir::compiler::ir::llvm_bindings::i8_ptr_type(
                 self.llvmctx,
@@ -557,7 +557,7 @@ impl M {
         let unsigned = unsigned_type(self.llvmctx);
         self.call_runtime(
             builder,
-            llvm::void_type(self.llvmctx),
+            llvm::void_type_in_context(self.llvmctx),
             "lean_ctor_set",
             &[voidptr, unsigned, voidptr],
             &[o, i, v],
@@ -615,7 +615,7 @@ impl M {
         let u = unsigned_type(self.llvmctx);
         self.call_runtime(
             builder,
-            llvm::void_type(self.llvmctx),
+            llvm::void_type_in_context(self.llvmctx),
             "lean_closure_set",
             &[self.void_ptr(), u, self.void_ptr()],
             &[closure, ix, arg],
@@ -674,7 +674,7 @@ impl M {
     ) {
         self.call_runtime(
             builder,
-            llvm::void_type(self.llvmctx),
+            llvm::void_type_in_context(self.llvmctx),
             "lean_ctor_release",
             &[self.void_ptr(), unsigned_type(self.llvmctx)],
             &[closure, i],
@@ -692,7 +692,7 @@ impl M {
     ) {
         self.call_runtime(
             builder,
-            llvm::void_type(self.llvmctx),
+            llvm::void_type_in_context(self.llvmctx),
             "lean_ctor_set_tag",
             &[
                 self.void_ptr(),
@@ -934,7 +934,7 @@ impl M {
         name: &str,
     ) -> LLVMValue {
         let zero = self.const_int8(0);
-        llvm::build_i_cmp(
+        llvm::build_icmp(
             self.llvmctx,
             builder,
             INT_PREDICATE_NE,
@@ -1433,7 +1433,7 @@ impl M {
                     self.const_int_unsigned(0),
                     self.const_int_unsigned(i as u64),
                 ];
-                let aslot = llvm::build_in_bounds_gep2(
+                let aslot = llvm::build_inbounds_gep2(
                     c,
                     builder,
                     yty,
@@ -1557,7 +1557,7 @@ impl M {
             LitValView::Str { v } => {
                 let zero = self.const_int_unsigned(0);
                 let str_global = llvm::build_global_string(c, builder, v, LString::new(""));
-                let str_ptr = llvm::build_in_bounds_gep2(
+                let str_ptr = llvm::build_inbounds_gep2(
                     c,
                     builder,
                     llvm::opaque_pointer_type_in_context(c, 0),
@@ -2005,7 +2005,7 @@ impl M {
     /// `emitSet builder x i y`.
     pub fn emit_set(&self, builder: LLVMBuilder, x: &VarId, i: &Nat, y: &Arg) -> R<()> {
         let c = self.llvmctx;
-        let retty = llvm::void_type(c);
+        let retty = llvm::void_type_in_context(c);
         let argtys = [self.void_ptr(), unsigned_type(c), self.void_ptr()];
         let f = self.get_or_create_function_prototype(
             self.get_llvm_module(),
@@ -2026,7 +2026,7 @@ impl M {
     /// `emitUSet builder x i y`.
     pub fn emit_u_set(&self, builder: LLVMBuilder, x: &VarId, i: &Nat, y: &VarId) -> R<()> {
         let c = self.llvmctx;
-        let retty = llvm::void_type(c);
+        let retty = llvm::void_type_in_context(c);
         let argtys = [self.void_ptr(), unsigned_type(c), size_t_type(c)];
         let f = self.get_or_create_function_prototype(
             self.get_llvm_module(),
@@ -2139,7 +2139,7 @@ impl M {
             }
         };
         let argtys = [self.void_ptr(), unsigned_type(c), setty];
-        let retty = llvm::void_type(c);
+        let retty = llvm::void_type_in_context(c);
         let f =
             self.get_or_create_function_prototype(self.get_llvm_module(), retty, fn_name, &argtys);
         let xv = self.emit_lhs_val(builder, x, "")?;
@@ -2161,7 +2161,7 @@ impl M {
     pub fn emit_del(&self, builder: LLVMBuilder, x: &VarId) -> R<()> {
         let c = self.llvmctx;
         let argtys = [self.void_ptr()];
-        let retty = llvm::void_type(c);
+        let retty = llvm::void_type_in_context(c);
         let f = self.get_or_create_function_prototype(
             self.get_llvm_module(),
             retty,
@@ -2181,7 +2181,7 @@ impl M {
             self.void_ptr(),
             slean_compiler_ir::compiler::ir::llvm_bindings::i8_type(c),
         ];
-        let retty = llvm::void_type(c);
+        let retty = llvm::void_type_in_context(c);
         let f = self.get_or_create_function_prototype(
             self.get_llvm_module(),
             retty,
@@ -2308,7 +2308,7 @@ impl M {
     /// `emitUnreachable builder`.
     pub fn emit_unreachable(&self, builder: LLVMBuilder) {
         let c = self.llvmctx;
-        let retty = llvm::void_type(c);
+        let retty = llvm::void_type_in_context(c);
         let f = self.get_or_create_function_prototype(
             self.get_llvm_module(),
             retty,
@@ -2886,7 +2886,7 @@ impl M {
     pub fn call_lean_initialize(&self, builder: LLVMBuilder) {
         self.call_runtime(
             builder,
-            llvm::void_type(self.llvmctx),
+            llvm::void_type_in_context(self.llvmctx),
             "lean_initialize",
             &[],
             &[],
@@ -2933,7 +2933,7 @@ impl M {
     pub fn call_lean_initialize_runtime_module(&self, builder: LLVMBuilder) {
         self.call_runtime(
             builder,
-            llvm::void_type(self.llvmctx),
+            llvm::void_type_in_context(self.llvmctx),
             "lean_initialize_runtime_module",
             &[],
             &[],
@@ -2945,7 +2945,7 @@ impl M {
     pub fn call_lean_set_panic_messages(&self, builder: LLVMBuilder, enable: LLVMValue) {
         self.call_runtime(
             builder,
-            llvm::void_type(self.llvmctx),
+            llvm::void_type_in_context(self.llvmctx),
             "lean_set_panic_messages",
             &[slean_compiler_ir::compiler::ir::llvm_bindings::i1_type(
                 self.llvmctx,
@@ -2959,7 +2959,7 @@ impl M {
     pub fn call_lean_io_mark_end_initialization(&self, builder: LLVMBuilder) {
         self.call_runtime(
             builder,
-            llvm::void_type(self.llvmctx),
+            llvm::void_type_in_context(self.llvmctx),
             "lean_io_mark_end_initialization",
             &[],
             &[],
@@ -2988,7 +2988,7 @@ impl M {
     pub fn call_lean_init_task_manager(&self, builder: LLVMBuilder) {
         self.call_runtime(
             builder,
-            llvm::void_type(self.llvmctx),
+            llvm::void_type_in_context(self.llvmctx),
             "lean_init_task_manager",
             &[],
             &[],
@@ -3029,7 +3029,7 @@ impl M {
     pub fn call_lean_io_result_show_error(&self, builder: LLVMBuilder, v: LLVMValue, name: &str) {
         self.call_runtime(
             builder,
-            llvm::void_type(self.llvmctx),
+            llvm::void_type_in_context(self.llvmctx),
             "lean_io_result_show_error",
             &[self.void_ptr()],
             &[v],
@@ -3160,7 +3160,7 @@ impl M {
                     "argv",
                     &mut |me, builder| {
                         let iv = llvm::build_load2(c, builder, ity, islot, LString::new("iv"));
-                        Ok(llvm::build_i_cmp(
+                        Ok(llvm::build_icmp(
                             c,
                             builder,
                             INT_PREDICATE_UGT,
@@ -3354,7 +3354,7 @@ fn module_functions(llvmctx: usize, m: LLVMModule) -> Vec<LLVMValue> {
 /// with the runtime's (`lean.h.bc`, whose definitions become internal), verified and written.
 pub fn emit_llvm(env: LeanEnvironment, mod_name: Name, filepath: LString) -> Result<(), IoError> {
     use lean_types::init::system::io_error::ErrorApi as _;
-    llvm::llvm_initialize_target_info();
+    llvm::initialize_target_info();
     let llvmctx = llvm::create_context();
     let module = llvm::create_module(llvmctx, &LString::new(&name_str(&mod_name)));
     let mut m = M {
@@ -3379,13 +3379,13 @@ pub fn emit_llvm(env: LeanEnvironment, mod_name: Name, filepath: LString) -> Res
             // The names first: linking invalidates pointers into `modruntime`.
             let runtime_globals: Vec<LString> = module_globals(llvmctx, modruntime)
                 .into_iter()
-                .map(|g| llvm::get_name(llvmctx, g))
+                .map(|g| llvm::get_value_name2(llvmctx, g))
                 .collect();
             // Intrinsics and declarations (`lean_inc_ref_cold`) keep their linkage.
             let runtime_functions: Vec<LString> = module_functions(llvmctx, modruntime)
                 .into_iter()
                 .filter(|f| !llvm::is_declaration(llvmctx, *f))
-                .map(|f| llvm::get_name(llvmctx, f))
+                .map(|f| llvm::get_value_name2(llvmctx, f))
                 .collect();
             llvm::link_modules(llvmctx, module, modruntime);
             for name in &runtime_globals {

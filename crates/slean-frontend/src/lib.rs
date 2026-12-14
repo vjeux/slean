@@ -51,6 +51,8 @@ fn run(argc: c_int, argv: *mut *mut c_char) -> Option<i32> {
     std::hint::black_box(compiler_entry_points());
     std::hint::black_box(server_entry_points());
     std::hint::black_box(elab_decl_entry_points());
+    // The shell's thread catches what Lean's C++ throws (an LLVM binding's `unreachable_reached`).
+    slean_rt::object::set_shell_catches();
     // SAFETY: `argv` holds `argc` valid NUL-terminated strings followed by a null pointer and
     // outlives the call, as `main`'s arguments would.
     let code = unsafe { lean_main(argc, argv) };

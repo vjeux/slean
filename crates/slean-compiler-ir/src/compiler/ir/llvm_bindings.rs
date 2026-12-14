@@ -1,9 +1,9 @@
 //! Port of `Lean.Compiler.IR.LLVMBindings` (`src/Lean/Compiler/IR/LLVMBindings.lean`, Copyright
 //! Microsoft Corporation, Apache 2.0): the definitions over the LLVM bindings. The bindings are
-//! `@[extern]` declarations (the runtime's `lean_llvm_*`), called through lean-calls; their
-//! handles are `USize` pointers (`BaseIO` is erased in the compiled signatures).
+//! `@[extern]` declarations, this crate's natives ([`super::llvm_natives`]); their handles are
+//! `USize` pointers (`BaseIO` is erased in the compiled signatures).
 
-use lean_calls::lean::compiler::ir::llvm_bindings::{const_int, int_type_in_context, pointer_type};
+use super::llvm_natives::{const_int, int_type_in_context, pointer_type};
 
 /// `Value.isNull v`: `v.ptr == 0`.
 pub fn value_is_null(_ctx: usize, v: usize) -> bool {

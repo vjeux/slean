@@ -227,7 +227,8 @@ pub fn natives_of(text: &str) -> Vec<(String, String)> {
         let Some(eq) = item.rfind('=').filter(|i| !item[*i..].starts_with("=>")) else {
             continue;
         };
-        let path = item[eq + 1..].trim();
+        // The Rust path, without the generated glue's `boxed <symbol>` suffix.
+        let path = item[eq + 1..].split_whitespace().next().unwrap_or("");
         if !name.is_empty()
             && !path.is_empty()
             && path
@@ -2615,6 +2616,15 @@ mod tests {
                 ),
                 ("lean_expr_long".to_string(), "crate::cpp::long".to_string())
             ]
+        );
+        // The generated glue's natives (`abi-gen --exports`) name their boxed entry after the path.
+        let generated = "lean_obj::export! {\n    natives n;\n    native fn lean_llvm_create_context(x0: void) -> usize = crate::compiler::ir::llvm_natives::create_context boxed l_Lean_LLVM_createContext___boxed;\n}\n";
+        assert_eq!(
+            natives_of(generated),
+            vec![(
+                "lean_llvm_create_context".to_string(),
+                "crate::compiler::ir::llvm_natives::create_context".to_string()
+            )]
         );
     }
 

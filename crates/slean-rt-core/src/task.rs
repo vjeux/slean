@@ -20,6 +20,12 @@ thread_local! {
     static CURRENT_TASK: Cell<*mut lean_task_object> = const { Cell::new(null_mut()) };
 }
 
+/// Whether this thread is running a task's closure (a C++ exception thrown there escapes the
+/// task manager's worker: `std::terminate`).
+pub(crate) fn in_task() -> bool {
+    CURRENT_TASK.with(|c| !c.get().is_null())
+}
+
 // The `unsafe` blocks of this file rely on these invariants, cited as T1-T5, and on `lean.h`'s
 // object model (object.rs's O1-O4):
 // T1. `TaskManager::state` is read and written only while `mutex` is held: `st()`'s `&mut State`

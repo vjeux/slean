@@ -2239,6 +2239,13 @@ fn expand_native(n: &Native) -> syn::Result<Tokens> {
             continue;
         }
         let t = p.kind.cty().tokens();
+        if matches!(p.kind, Kind::Erased(_)) {
+            // An erased argument: in the C signature, not passed on.
+            let unused = format_ident!("_{}", pn);
+            decl.push(quote!(#unused: #t));
+            args.push(None);
+            continue;
+        }
         decl.push(quote!(#pn: #t));
         args.push(Some(quote!(#pn)));
     }
