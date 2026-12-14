@@ -315,17 +315,10 @@ pub unsafe fn import_fingerprint(
             })
             .collect();
         // the identity of the bytes this process mapped (recorded when the region was read),
-        // else the file's current one
+        // else the file's current one; a region of a content-addressed archive by its path alone
         let ids = slean_olean_abi::reader::read_identities(paths.iter().copied());
         for (path, id) in paths.iter().zip(ids) {
-            match id {
-                Some(id) => {
-                    d.bytes(path);
-                    d.u64(1);
-                    d.file_id(&id);
-                }
-                None => d.file(path),
-            }
+            region_identity(&mut d, path, id, content_addressed(path));
         }
         port_switches(&mut d, |v| std::env::var_os(v));
         let inputs = d.finish();
@@ -336,6 +329,44 @@ pub unsafe fn import_fingerprint(
             log_key_parts(&log, &key, &libs, imports, opts, module_names, regions);
         }
         Ok(key)
+    }
+}
+
+/// spec 011 FR17: whether the region file `path` is mapped from a content-addressed archive (spec 038
+/// DEC-2's region cache: `<cache>/<content id>/m.olean` and its other parts, which have no file of
+/// their own), whose path names its contents.
+fn content_addressed(path: &[u8]) -> bool {
+    std::str::from_utf8(path)
+        .ok()
+        .and_then(slean_olean_abi::archive::lookup)
+        .is_some_and(|(a, _)| a.content_addressed())
+}
+
+/// Adds an imported region file to an import key: its path, then the identity of the bytes this
+/// process mapped (`read`, recorded when the region was read), else the file's current one. A
+/// region of a content-addressed archive is its path alone (spec 011 FR17): the archive's own
+/// identity, which the reader records for its regions, is new whenever the region cache entry is
+/// written again with the same bytes (by another process filling it, or after the cache was
+/// cleared), and a key covering it changed after each such write: the image saved then was never
+/// hit again (oracle, `import Mathlib`: Init, Lean and Std are held natively, in the region cache).
+fn region_identity(
+    d: &mut Digest,
+    path: &[u8],
+    read: Option<slean_olean_abi::archive::FileId>,
+    content_addressed: bool,
+) {
+    if content_addressed {
+        d.bytes(path);
+        d.u64(2);
+        return;
+    }
+    match read {
+        Some(id) => {
+            d.bytes(path);
+            d.u64(1);
+            d.file_id(&id);
+        }
+        None => d.file(path),
     }
 }
 
@@ -394,10 +425,16 @@ unsafe fn log_key_parts(
             ))
             .into_owned();
             let id = slean_olean_abi::reader::read_identity(&path);
-            let src = if id.is_some() { "read" } else { "file" };
-            out += &part(&format!("region {src} {path}"), &mut |d| match &id {
-                Some(id) => d.file_id(id),
-                None => d.file(path.as_bytes()),
+            let content = content_addressed(path.as_bytes());
+            let src = if content {
+                "content"
+            } else if id.is_some() {
+                "read"
+            } else {
+                "file"
+            };
+            out += &part(&format!("region {src} {path}"), &mut |d| {
+                region_identity(d, path.as_bytes(), id, content)
             });
         }
         if let Ok(mut f) = std::fs::OpenOptions::new()
@@ -1909,5 +1946,47 @@ mod background_tests {
         let saver: u32 = std::fs::read_to_string(&out).unwrap().parse().unwrap();
         assert_ne!(saver, std::process::id(), "saved by another process");
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod region_identity_tests {
+    use super::*;
+    use slean_olean_abi::archive::FileId;
+
+    fn key(path: &[u8], id: FileId, content: bool) -> String {
+        let mut d = Digest::new();
+        region_identity(&mut d, path, Some(id), content);
+        d.finish()
+    }
+
+    /// spec 011 FR17: a region of a content-addressed archive keys by its path alone, so the
+    /// archive written again with the same bytes (a new inode and change time, which the reader
+    /// records as the region's identity) leaves the key unchanged; a region file of its own still
+    /// keys by its identity (the positive control).
+    #[test]
+    fn content_addressed_regions_key_by_their_path() {
+        let path = b"/cache/regions/0123abcd/m.olean";
+        let first = FileId {
+            size: 4096,
+            mtime: 100,
+            mtime_ns: 64,
+            ctime: 100,
+            ctime_ns: 1,
+            dev: 7,
+            ino: 11,
+        };
+        let rewritten = FileId {
+            ctime: 200,
+            ino: 12,
+            ..first
+        };
+        assert_eq!(key(path, first, true), key(path, rewritten, true));
+        assert_ne!(key(path, first, false), key(path, rewritten, false));
+        assert_ne!(
+            key(path, first, true),
+            key(b"/cache/regions/4567ef00/m.olean", first, true),
+            "another content id is another key"
+        );
     }
 }
