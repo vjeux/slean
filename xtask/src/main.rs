@@ -17,6 +17,7 @@ mod daemon_check;
 mod daemon_check_lake;
 mod direct_calls;
 mod direct_calls_classify;
+mod direct_calls_unwrap;
 mod downstream;
 mod downstream_summary;
 mod edit_replay;
