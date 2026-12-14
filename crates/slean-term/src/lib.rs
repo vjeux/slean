@@ -69,7 +69,7 @@ pub use node::{
     SUPPORT_MAX_RANGE,
 };
 pub use num_bigint::BigUint;
-pub use store::{Builder, ExprTable, Frozen, Store};
+pub use store::{Builder, ExprTable, FlatExprTable, Frozen, Store};
 pub use terms::{Terms, TermsMut, nat_from_limbs};
 
 #[cfg(test)]

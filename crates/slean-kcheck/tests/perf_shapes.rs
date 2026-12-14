@@ -222,3 +222,36 @@ fn a_term_nested_past_the_stack_is_declined() {
         Err((Failure::Decline, "deep recursion".to_string()))
     );
 }
+
+/// spec 014 FR1: a worker that reads its store's expressions straight from their contiguous
+/// block (`Worker<_, true>`, as `slean check` does on an export read in one block) gives the
+/// verdicts of one that reads them through the table (`Worker<_, false>`, as on a store built
+/// term by term), on accepted declarations and on declined ones.
+#[test]
+fn flat_and_table_reads_give_the_same_verdicts() {
+    for text in [beta_ladder(50), deep_chain(1_000), deep_chain(2_000_000)] {
+        let (flat, table) = std::thread::Builder::new()
+            .stack_size(64 << 20)
+            .spawn(move || {
+                let ex = slean_export::read_bytes(&text, 1).expect("read the export");
+                assert!(ex.store.expr_table().flat().is_some(), "one block");
+                let env = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
+                let mut flat = slean_kernel::nbe::Worker::<false, true>::new(&ex.store, &env);
+                let mut table = slean_kernel::nbe::Worker::<false, false>::new(&ex.store, &env);
+                flat.set_stack_room(64 << 20);
+                table.set_stack_room(64 << 20);
+                let n = ex.decls.len();
+                let a: Vec<_> = (0..n)
+                    .map(|k| flat.check(&ex.decls, k).map_err(|e| (e.failure, e.msg)))
+                    .collect();
+                let b: Vec<_> = (0..n)
+                    .map(|k| table.check(&ex.decls, k).map_err(|e| (e.failure, e.msg)))
+                    .collect();
+                (a, b)
+            })
+            .expect("spawn")
+            .join()
+            .expect("the check thread");
+        assert_eq!(flat, table);
+    }
+}

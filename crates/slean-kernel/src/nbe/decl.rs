@@ -29,7 +29,7 @@ fn debug_decl() -> bool {
     *S.get_or_init(|| std::env::var_os("SLEAN_DEBUG_DECL").is_some())
 }
 
-impl<const OVERLAY: bool> Vk<'_, OVERLAY> {
+impl<const OVERLAY: bool, const FLAT: bool> Vk<'_, OVERLAY, FLAT> {
     /// Starts checking a declaration with universe parameters `ps`.
     fn begin(&mut self, ps: &[NameId]) {
         let levels: smallvec::SmallVec<[LevelId; 4]> =
@@ -179,7 +179,9 @@ impl<const OVERLAY: bool> Vk<'_, OVERLAY> {
 /// checks each in: the constants before the block for the types of its types, those and its
 /// inductive types for its constructors' types, the whole block for its recursors' types.
 /// A term the evaluation-based checker declines on is left to the reference port.
-impl<const OVERLAY: bool> crate::inductive::BlockChecker for Vk<'_, OVERLAY> {
+impl<const OVERLAY: bool, const FLAT: bool> crate::inductive::BlockChecker
+    for Vk<'_, OVERLAY, FLAT>
+{
     fn check_block_term(
         &mut self,
         e: ExprId,
@@ -230,17 +232,17 @@ fn handled(d: &ExportDecl) -> bool {
 }
 
 /// One kernel thread: the evaluation-based checker and the reference port.
-pub struct Worker<'a, const OVERLAY: bool = false> {
-    pub(crate) vk: Vk<'a, OVERLAY>,
+pub struct Worker<'a, const OVERLAY: bool = false, const FLAT: bool = false> {
+    pub(crate) vk: Vk<'a, OVERLAY, FLAT>,
     pub(crate) tc: Checker<'a>,
 }
 
 /// Local terms the reference port keeps before starting a new session.
 const REF_SESSION_EXPRS: usize = 1 << 22;
 
-impl<'a, const OVERLAY: bool> Worker<'a, OVERLAY> {
+impl<'a, const OVERLAY: bool, const FLAT: bool> Worker<'a, OVERLAY, FLAT> {
     /// A worker for the declarations of `env` (built by [`crate::build_env`]).
-    pub fn new(store: &'a Frozen, env: &'a Env) -> Worker<'a, OVERLAY> {
+    pub fn new(store: &'a Frozen, env: &'a Env) -> Worker<'a, OVERLAY, FLAT> {
         Worker {
             vk: Vk::new(store, env),
             tc: Checker::new(store, env),
@@ -254,7 +256,7 @@ impl<'a, const OVERLAY: bool> Worker<'a, OVERLAY> {
         store: &'a Frozen,
         env: &'a Env,
         buffers: super::Buffers,
-    ) -> Worker<'a, OVERLAY> {
+    ) -> Worker<'a, OVERLAY, FLAT> {
         Worker {
             vk: Vk::with_buffers(store, env, buffers),
             tc: Checker::new(store, env),
@@ -403,15 +405,18 @@ pub fn check_nbe_with_env(
     decls: &[ExportDecl],
     opts: &CheckOptions,
 ) -> CheckReport {
-    // Only a check with theorem values outside the store reads overlay terms (spec 014 FR12).
-    if opts.theorem_values.is_some() {
-        check_nbe_impl::<true>(store, env, decls, opts)
-    } else {
-        check_nbe_impl::<false>(store, env, decls, opts)
+    // Only a check with theorem values outside the store reads overlay terms (spec 014 FR12),
+    // and a store with its expressions in one block is read with no test of its layout.
+    let flat = store.expr_table().flat().is_some();
+    match (opts.theorem_values.is_some(), flat) {
+        (true, true) => check_nbe_impl::<true, true>(store, env, decls, opts),
+        (true, false) => check_nbe_impl::<true, false>(store, env, decls, opts),
+        (false, true) => check_nbe_impl::<false, true>(store, env, decls, opts),
+        (false, false) => check_nbe_impl::<false, false>(store, env, decls, opts),
     }
 }
 
-fn check_nbe_impl<const OVERLAY: bool>(
+fn check_nbe_impl<const OVERLAY: bool, const FLAT: bool>(
     store: &Frozen,
     env: &Env,
     decls: &[ExportDecl],
@@ -517,7 +522,7 @@ fn check_nbe_impl<const OVERLAY: bool>(
                 .name(format!("slean-kernel-{i}"))
                 .stack_size(crate::tc::STACK_SIZE)
                 .spawn_scoped(s, move || {
-                    let mut w = Worker::<OVERLAY>::new(store, env);
+                    let mut w = Worker::<OVERLAY, FLAT>::new(store, env);
                     w.set_theorem_values(opts.theorem_values.clone());
                     w.set_stack_room(crate::tc::STACK_SIZE);
                     let mut mine: Vec<(f64, usize)> = Vec::new();

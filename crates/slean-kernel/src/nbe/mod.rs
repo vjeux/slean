@@ -400,11 +400,14 @@ fn table<T: Clone, const N: usize>(x: T) -> Box<[T; N]> {
     }
 }
 
-/// One worker of the evaluation-based checker.
-pub(crate) struct Vk<'a, const OVERLAY: bool = false> {
+/// One worker of the evaluation-based checker. With `FLAT`, its store's expressions are in
+/// one contiguous block and are read from it with no test of the table's layout.
+pub(crate) struct Vk<'a, const OVERLAY: bool = false, const FLAT: bool = false> {
     base: &'a Frozen,
     /// `base`'s expressions, read without synchronization.
     exprs: ExprTable<'a>,
+    /// The same, read straight from the block (`FLAT`; a table of one unused slot otherwise).
+    flat: FlatExprTable<'a>,
     /// Levels, level lists and big numerals made by the checker.
     st: Local<'a>,
     env: &'a Env,
@@ -679,21 +682,30 @@ impl Buffers {
     }
 }
 
-impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
+impl<'a, const OVERLAY: bool, const FLAT: bool> Vk<'a, OVERLAY, FLAT> {
     /// A worker for the declarations of `env`, whose terms are in `base`.
-    pub fn new(base: &'a Frozen, env: &'a Env) -> Vk<'a, OVERLAY> {
+    pub fn new(base: &'a Frozen, env: &'a Env) -> Vk<'a, OVERLAY, FLAT> {
         Self::with_buffers(base, env, Buffers::new())
     }
 
     /// [`Vk::new`] over the buffers of an earlier worker ([`Vk::into_buffers`]): their memory is
     /// already the process's, so a worker for one declaration does not fault in megabytes of
     /// fresh pages (spec 014 FR15).
-    pub fn with_buffers(base: &'a Frozen, env: &'a Env, b: Buffers) -> Vk<'a, OVERLAY> {
+    pub fn with_buffers(base: &'a Frozen, env: &'a Env, b: Buffers) -> Vk<'a, OVERLAY, FLAT> {
         let mut st = base.local();
         let names = Names::new(&mut st);
+        let exprs = base.expr_table();
+        let flat = if FLAT {
+            exprs
+                .flat()
+                .expect("a flat worker's store has its expressions in one block")
+        } else {
+            FlatExprTable::none()
+        };
         let mut vk = Vk {
             base,
-            exprs: base.expr_table(),
+            exprs,
+            flat,
             st,
             env,
             limit: u32::MAX,
@@ -994,7 +1006,11 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
         if OVERLAY && e.0 & LOCAL_BIT != 0 {
             ExprRef::Overlay(*self.st.expr(e))
         } else {
-            ExprRef::Store(self.exprs.get(e))
+            ExprRef::Store(if FLAT {
+                self.flat.get(e)
+            } else {
+                self.exprs.get(e)
+            })
         }
     }
 

@@ -415,18 +415,23 @@ fn pack_hf(h: u64, flags: u8) -> u32 {
     (h32 & ((1 << HASH_BITS) - 1)) | (u32::from(flags) << HASH_BITS)
 }
 
+impl ExprNode {
+    /// An unused slot.
+    pub(crate) const HOLE: ExprNode = ExprNode {
+        kind: ExprKind::Hole,
+        bits: 0,
+        lbr: 0,
+        a: 0,
+        b: 0,
+        c: 0,
+        d: 0,
+        hf: 0,
+    };
+}
+
 impl Default for ExprNode {
     fn default() -> Self {
-        ExprNode {
-            kind: ExprKind::Hole,
-            bits: 0,
-            lbr: 0,
-            a: 0,
-            b: 0,
-            c: 0,
-            d: 0,
-            hf: 0,
-        }
+        ExprNode::HOLE
     }
 }
 

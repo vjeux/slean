@@ -25,7 +25,7 @@ fn open_slot(e: ExprId, env: EnvId, sub: Sub) -> usize {
     (h as usize) & (EVAL_OPEN - 1)
 }
 
-impl<const OVERLAY: bool> Vk<'_, OVERLAY> {
+impl<const OVERLAY: bool, const FLAT: bool> Vk<'_, OVERLAY, FLAT> {
     /// The value of the term `e` in `env`, with universe substitution `sub`. The lookups
     /// are inlined; a miss calls [`Vk::eval_slow`], so the fast paths pay no frame.
     #[inline(always)]

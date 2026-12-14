@@ -849,11 +849,19 @@ impl<'a> ExprTable<'a> {
     #[inline(always)]
     pub fn get(&self, e: ExprId) -> &'a ExprNode {
         if !self.flat.is_null() {
-            // SAFETY: masked into the block, whose entries are all initialized (zeroed
-            // when unused) and which lives, unchanged, as long as the store.
-            return unsafe { &*self.flat.add((e.0 & self.mask) as usize) };
+            return read_flat(self.flat, self.mask, e);
         }
         self.get_chunked(e)
+    }
+
+    /// The table without the test of every read, when the store's expressions are in one
+    /// contiguous block.
+    pub fn flat(&self) -> Option<FlatExprTable<'a>> {
+        (!self.flat.is_null()).then_some(FlatExprTable {
+            flat: self.flat,
+            mask: self.mask,
+            _store: std::marker::PhantomData,
+        })
     }
 
     #[inline(always)]
@@ -864,6 +872,44 @@ impl<'a> ExprTable<'a> {
         // `Chunked::get`), and a frozen store's chunks live, unchanged, as long as the
         // store, which `'a` borrows.
         unsafe { &*c.add((e.0 as usize) & (crate::chunked::CHUNK_LEN - 1)) }
+    }
+}
+
+/// The read of expression `e` from a store's contiguous block `flat` of `mask + 1` entries.
+#[inline(always)]
+fn read_flat<'a>(flat: *const ExprNode, mask: u32, e: ExprId) -> &'a ExprNode {
+    // SAFETY: callers pass the block of a store that `'a` borrows: `mask + 1` entries, all
+    // initialized (zeroed when unused), unchanged as long as the store; the index is masked
+    // into it.
+    unsafe { &*flat.add((e.0 & mask) as usize) }
+}
+
+/// An unused slot, the block of [`FlatExprTable::none`].
+static HOLE: ExprNode = ExprNode::HOLE;
+
+/// [`ExprTable`] of a store whose expressions are in one contiguous block
+/// ([`ExprTable::flat`]): a read is a masked index, with no test of the table's layout.
+#[derive(Clone, Copy)]
+pub struct FlatExprTable<'a> {
+    flat: *const ExprNode,
+    mask: u32,
+    _store: std::marker::PhantomData<&'a Frozen>,
+}
+
+impl<'a> FlatExprTable<'a> {
+    /// A table of one unused slot (for code that reads a store through [`ExprTable`]).
+    pub fn none() -> FlatExprTable<'static> {
+        FlatExprTable {
+            flat: &HOLE,
+            mask: 0,
+            _store: std::marker::PhantomData,
+        }
+    }
+
+    /// The expression `e` of the store (as [`ExprTable::get`]).
+    #[inline(always)]
+    pub fn get(&self, e: ExprId) -> &'a ExprNode {
+        read_flat(self.flat, self.mask, e)
     }
 }
 

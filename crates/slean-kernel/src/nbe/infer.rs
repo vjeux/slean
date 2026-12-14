@@ -50,7 +50,7 @@ fn proj_slot(e: ExprId, sub: Sub) -> usize {
     (mix2(u64::from(e.0), u64::from(sub.0)) as usize) & (INFER_PROJ - 1)
 }
 
-impl<const OVERLAY: bool> Vk<'_, OVERLAY> {
+impl<const OVERLAY: bool, const FLAT: bool> Vk<'_, OVERLAY, FLAT> {
     /// The type of term `e` in `env` with substitution `sub`. In check mode
     /// (`infer_only == false`) the term is also checked. The cache lookup is inlined; a
     /// miss calls [`Vk::infer_slow`].
