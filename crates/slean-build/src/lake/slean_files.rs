@@ -11,21 +11,16 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 /// Whether a build keeps modules as `.slean` files (spec 038 FR2, DEC-1: the default): unless
-/// `.olean` files are asked for (`SLEAN_OLEAN=1`, `--olean`) or `SLEAN_NATIVE_SLEAN` (its value, if
-/// set) is `0`, `off` or `false`.
-pub fn wanted(value: Option<&str>, olean_only: bool) -> bool {
-    let off = value.is_some_and(|v| {
-        ["0", "off", "false"]
-            .iter()
-            .any(|o| v.trim().eq_ignore_ascii_case(o))
-    });
-    !off && !olean_only
+/// `.olean` files are asked for (`SLEAN_OLEAN=1`, `--olean`) or `off`, a value of `SLEAN_OFF`, names
+/// `native-slean` (spec 007 FR5).
+pub fn wanted(off: Option<&std::ffi::OsStr>, olean_only: bool) -> bool {
+    !slean_config::env::off_in(off, "native-slean") && !olean_only
 }
 
 /// [`wanted`] for this process's environment.
 pub fn from_env() -> bool {
     wanted(
-        std::env::var("SLEAN_NATIVE_SLEAN").ok().as_deref(),
+        std::env::var_os("SLEAN_OFF").as_deref(),
         slean_db::native::olean_only(),
     )
 }
@@ -161,8 +156,6 @@ pub fn recorded_part_hashes(
 mod tests {
     use super::*;
 
-    /// spec 038 FR2: native mode is the default (DEC-1), `SLEAN_NATIVE_SLEAN=0`, `off` or `false` turns
-    /// it off, and `SLEAN_OLEAN=1` always does.
     /// spec 038 FR2: native mode needs a slean toolchain (`slean-build.json`, or this slean's own
     /// `lean`): with Lean's, as `LEAN_SYSROOT` may name it, modules are `.olean` files.
     #[test]
@@ -177,16 +170,18 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
+    /// spec 038 FR2: native mode is the default (DEC-1), `SLEAN_OFF=native-slean` turns it off, and
+    /// `SLEAN_OLEAN=1` always does.
     #[test]
     fn native_mode_is_the_default_and_yields_to_olean() {
+        use std::ffi::OsStr;
         assert!(wanted(None, false));
-        assert!(wanted(Some(""), false));
-        assert!(wanted(Some("1"), false));
-        for off in ["0", "off", "false", " OFF "] {
-            assert!(!wanted(Some(off), false), "{off}");
+        assert!(wanted(Some(OsStr::new("")), false));
+        assert!(wanted(Some(OsStr::new("aot")), false));
+        for off in ["native-slean", "aot, native-slean"] {
+            assert!(!wanted(Some(OsStr::new(off)), false), "{off}");
         }
         assert!(!wanted(None, true));
-        assert!(!wanted(Some("1"), true));
     }
 
     /// spec 038 FR2: a natively held module's part hashes come from its trace's outputs descriptor

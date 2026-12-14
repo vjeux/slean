@@ -192,7 +192,7 @@ pub fn main(ported: &'static str) {
     // lean-patches/0070's command hooks, which Lean's compiled code (later on the link line) calls.
     std::hint::black_box(slean_build::record::entry_points());
     // spec 030 FR2: while recording, a task records into the frame of the query that spawned it.
-    if std::env::var_os("SLEAN_RECORD_LOG").is_some() {
+    if slean_config::log("record").is_some() {
         carry_frames_to_tasks();
     }
     if let Some(trace) = std::env::var_os("SLEAN_TRACE") {

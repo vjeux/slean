@@ -53,7 +53,7 @@ fn run_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &str)]) -> Result
         .env_remove("SLEAN_NATIVE_SLEAN")
         .env_remove("SLEAN_OLEAN")
         .env_remove("SLEAN_DAEMON")
-        .env_remove("SLEAN_LAKE_NATIVE")
+        .env_remove("SLEAN_OFF")
         .envs(env.iter().copied())
         .output()
         .map_err(|e| format!("{}: {e}", exe.display()))?;

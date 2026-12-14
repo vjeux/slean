@@ -7,9 +7,8 @@
 //! tasks install their spawning frame (or a frame of their own) with [`with_frame`]. When no frame
 //! is current, [`record`] is one thread-local load and a branch.
 //!
-//! Debugging: `SLEAN_RECORD_NAMES=1` keeps names for fingerprints (shown in `SLEAN_RECORD_LOG`),
-//! `SLEAN_RECORD_NOOP_DEBUG=1` prints how each state write was versioned (no-op, content diff, or
-//! by the command's inputs), `SLEAN_RECORD_FRAMELESS_DEBUG=1` prints writes made outside frames.
+//! Debugging: `SLEAN_DEBUG=record-names` keeps names for fingerprints (shown in the `record` log,
+//! `SLEAN_LOG=record=<file>`), `SLEAN_DEBUG=record-frameless` prints writes made outside frames.
 
 use rustc_hash::FxHashMap;
 use std::cell::RefCell;
@@ -389,7 +388,7 @@ impl CollectedCommand {
 
 /// Collects every command's frame (spec 030 FR18): each command elaborated from now on records
 /// into a frame that [`take_collected`] returns after the command, with the reads its tasks make
-/// later, whether or not `SLEAN_RECORD_LOG` logs it.
+/// later, whether or not `SLEAN_LOG=record` logs it.
 pub fn collect_commands(on: bool) {
     if on {
         RECORDING.store(true, std::sync::atomic::Ordering::Relaxed);
@@ -654,11 +653,11 @@ pub fn record_ext(ext: Fp) {
     }
 }
 
-/// `SLEAN_RECORD_TRACE_EXT=<extension name>` (with `SLEAN_RECORD_NAMES=1`): prints where each
+/// `SLEAN_TUNE=record-trace-ext=<extension name>` (with `SLEAN_DEBUG=record-names`): prints where each
 /// recorded whole read of that extension comes from, to find reads a key would make precise.
 fn trace_whole_read(ext: Fp) {
     static TRACED: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
-    let Some(name) = TRACED.get_or_init(|| std::env::var("SLEAN_RECORD_TRACE_EXT").ok()) else {
+    let Some(name) = TRACED.get_or_init(|| slean_config::tune::<String>("record-trace-ext")) else {
         return;
     };
     if hint_of(&Read::Ext { ext }).as_deref() == Some(name.as_str()) {
@@ -733,7 +732,7 @@ pub fn write_ext(ext: Fp) {
             }
         });
     } else {
-        if std::env::var_os("SLEAN_RECORD_FRAMELESS_DEBUG").is_some() {
+        if slean_config::debug("record-frameless") {
             eprintln!(
                 "slean-record: frameless write of {:?}\n{}",
                 hint_of(&Read::Ext { ext }),
@@ -1251,30 +1250,21 @@ impl<K: std::hash::Hash + Eq + Clone, O: Clone> ActionCache<K, O> {
 
 // ---- The command frames of lean-patches/0070 ---------------------------------------------------
 
-/// Where command recordings are logged (`SLEAN_RECORD_LOG`, one JSON line per command), which
-/// also turns recording on; `None` (the default) makes the command hooks identities.
-fn record_log() -> Option<&'static Mutex<std::fs::File>> {
-    static LOG: std::sync::OnceLock<Option<Mutex<std::fs::File>>> = std::sync::OnceLock::new();
-    LOG.get_or_init(|| {
-        let path = std::env::var_os("SLEAN_RECORD_LOG")?;
-        let f = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(path)
-            .ok()?;
-        Some(Mutex::new(f))
-    })
-    .as_ref()
+/// Where command recordings are logged (`SLEAN_LOG=record[=<file>]`, one JSON line per command),
+/// which also turns recording on; `None` (the default) makes the command hooks identities.
+fn record_log() -> Option<&'static slean_config::LogTarget> {
+    static LOG: std::sync::OnceLock<Option<slean_config::LogTarget>> = std::sync::OnceLock::new();
+    LOG.get_or_init(|| slean_config::log("record")).as_ref()
 }
 
-/// Debugging names for fingerprints (`SLEAN_RECORD_NAMES=1`): the text of each name whose
-/// fingerprint was computed, shown next to its reads in `SLEAN_RECORD_LOG`.
+/// Debugging names for fingerprints (`SLEAN_DEBUG=record-names`): the text of each name whose
+/// fingerprint was computed, shown next to its reads in the `record` log.
 static HINTS: Mutex<Option<FxHashMap<Fp, String>>> = Mutex::new(None);
 
-/// Whether names are kept for the log (`SLEAN_RECORD_NAMES=1`).
+/// Whether names are kept for the log (`SLEAN_DEBUG=record-names`).
 pub fn hints_enabled() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("SLEAN_RECORD_NAMES").is_some_and(|v| v == "1"))
+    *ON.get_or_init(|| slean_config::debug("record-names"))
 }
 
 /// Keeps `text` as the name of the fingerprint `fp` (when [`hints_enabled`]).
@@ -1286,7 +1276,7 @@ pub fn hint(fp: Fp, text: String) {
         .insert(fp, text);
 }
 
-/// The name kept for a fingerprint by [`hint`], if any (`SLEAN_RECORD_NAMES=1`).
+/// The name kept for a fingerprint by [`hint`], if any (`SLEAN_DEBUG=record-names`).
 pub fn hint_text(fp: Fp) -> Option<String> {
     HINTS.lock().unwrap().as_ref()?.get(&fp).cloned()
 }
@@ -1498,12 +1488,8 @@ pub unsafe extern "C" fn slean_record_command_end(
         collected(unbox_nat(pos) as u64, syntax, frame);
     }
     if let Some(log) = log {
-        use std::io::Write;
         let input = finish(syntax, &rec);
-        let _ = log
-            .lock()
-            .unwrap()
-            .write_all(log_line(unbox_nat(pos), syntax, input, noop, &rec).as_bytes());
+        log.write(&log_line(unbox_nat(pos), syntax, input, noop, &rec));
     }
     s
 }

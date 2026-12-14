@@ -1,4 +1,4 @@
-//! `cargo xtask record-report`: compares two `SLEAN_RECORD_LOG` files of the same file's
+//! `cargo xtask record-report`: compares two `SLEAN_LOG=record` files of the same file's
 //! elaboration by slean (before and after an edit; lean-patches/0070 and `slean_record`, spec 030
 //! FR1, FR9), command by command: which commands the second run could have reused from the first
 //! (the same syntax, and every read seeing what it saw then), and why the others could not.
@@ -9,7 +9,7 @@ use serde_json::Value;
 use std::collections::HashMap;
 
 pub const USAGE: &str = "  record-report [--verbose] <before.jsonl> <after.jsonl>
-      spec 030 FR1, FR9: two SLEAN_RECORD_LOG files of one file's elaboration (before and after
+      spec 030 FR1, FR9: two SLEAN_LOG=record files of one file's elaboration (before and after
       an edit), command by command: the commands of the second run that are new or edited, those
       it could have reused (the same syntax, every read of the first run seeing the same value),
       and why the others could not (the first read that changed or is no longer read, counted by
@@ -20,7 +20,7 @@ struct Command {
     pos: u64,
     syntax: String,
     reads: Vec<(String, String)>,
-    /// The names of read keys, when the log has them (`SLEAN_RECORD_NAMES=1`).
+    /// The names of read keys, when the log has them (`SLEAN_DEBUG=record-names`).
     names: HashMap<String, String>,
 }
 

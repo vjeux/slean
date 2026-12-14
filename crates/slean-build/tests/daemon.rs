@@ -20,10 +20,17 @@ fn tmp(name: &str) -> PathBuf {
 fn ctx(dir: &Path, extra: &[(&str, &str)]) -> ClientContext {
     let mut env: Vec<(OsString, OsString)> = vec![
         ("PATH".into(), std::env::var_os("PATH").unwrap_or_default()),
-        ("SLEAN_DAEMON_IDLE".into(), "60".into()),
+        ("SLEAN_TUNE".into(), "daemon-idle-secs=60".into()),
     ];
     for (k, v) in extra {
-        env.push((k.into(), v.into()));
+        // spec 007's lists: an item joins the variable's items (the last value of a key wins).
+        match env.iter_mut().find(|(n, _)| n == k) {
+            Some((_, old)) if matches!(*k, "SLEAN_TUNE" | "SLEAN_LOG") => {
+                old.push(",");
+                old.push(v);
+            }
+            _ => env.push((k.into(), v.into())),
+        }
     }
     ClientContext {
         exe: PathBuf::from(env!("CARGO_BIN_EXE_slean-fake-daemon")),
@@ -244,7 +251,10 @@ fn daemons_stop_and_exit_when_idle() {
     stop(&c);
     let quick = ctx(
         &d,
-        &[("SLEAN_DAEMON_IDLE", "1"), ("LEAN_TEST_DAEMON", "quick")],
+        &[
+            ("SLEAN_TUNE", "daemon-idle-secs=1"),
+            ("LEAN_TEST_DAEMON", "quick"),
+        ],
     );
     assert_eq!(run(&quick, &["A.lean"]).0, Route::Done(0));
     let socket = quick.socket().unwrap();
@@ -270,8 +280,10 @@ fn checks_run_in_the_clients_directory() {
     let mut c = ctx(&d, &[]);
     c.cwd = sub.clone();
     let mut log = d.join("log.jsonl").into_os_string();
-    c.env.push(("SLEAN_DAEMON_LOG".into(), log.clone()));
-    // The log is not part of the key (a `SLEAN_DAEMON*` variable).
+    let mut daemon_log = OsString::from("daemon=");
+    daemon_log.push(&log);
+    c.env.push(("SLEAN_LOG".into(), daemon_log));
+    // The log is not part of the key (a `daemon-*` item of SLEAN_LOG, spec 007).
     let (r, out, _) = run(&c, &["A.lean", "-Dpp.all=true"]);
     assert_eq!((r, out.as_str()), (Route::Done(0), "in sub\n"));
     log.push("");
@@ -317,14 +329,14 @@ fn a_changed_module_file_restarts_the_daemon() {
     stop(&c);
 }
 
-/// spec 030 FR17: a daemon over its memory budget (`SLEAN_DAEMON_MAX_RSS`, megabytes) leaves the
+/// spec 030 FR17: a daemon over its memory budget (`SLEAN_TUNE=daemon-max-rss-mb`) leaves the
 /// next check to a new daemon; a daemon whose binary was rebuilt exits (no client reaches it).
 #[test]
 fn daemons_exit_over_budget_or_when_their_binary_changes() {
     let d = tmp("budget");
     std::fs::create_dir_all(d.join("sockets")).unwrap();
     std::fs::write(d.join("A.lean"), "out a\n").unwrap();
-    let c = ctx(&d, &[("SLEAN_DAEMON_MAX_RSS", "1")]);
+    let c = ctx(&d, &[("SLEAN_TUNE", "daemon-max-rss-mb=1")]);
     let (r, out, _) = run(&c, &["A.lean"]);
     assert_eq!((r, out.as_str()), (Route::Done(0), "a\n"));
     let deadline = Instant::now() + Duration::from_secs(10);
@@ -380,7 +392,7 @@ fn daemons_exit_over_budget_or_when_their_binary_changes() {
 /// spec 030 FR14, FR17: files importing different modules are served by different daemons (a
 /// process runs an import's initializers once, and an extension an import registers is unknown to
 /// the environments imported before it); files with the same imports, or only the prelude, share
-/// one; `--stop` reaches them all; past `SLEAN_DAEMON_MAX` daemons, starting one stops the least
+/// one; `--stop` reaches them all; past `daemon-max` daemons, starting one stops the least
 /// recently used.
 #[test]
 fn one_daemon_per_import_set() {
@@ -396,7 +408,11 @@ fn one_daemon_per_import_set() {
         std::fs::write(d.join(f), text).unwrap();
     }
     let log = d.join("log").display().to_string();
-    let c = ctx(&d, &[("SLEAN_DAEMON_MAX", "3"), ("SLEAN_DAEMON_LOG", &log)]);
+    let daemon_log = format!("daemon={log}");
+    let c = ctx(
+        &d,
+        &[("SLEAN_TUNE", "daemon-max=3"), ("SLEAN_LOG", &daemon_log)],
+    );
     let pid_of = |c: &ClientContext, f: &str| -> u64 {
         let (r, _, _) = run(c, &[f]);
         assert_eq!(r, Route::Done(0));
@@ -445,8 +461,9 @@ fn daemons_read_images_without_writing_them() {
     std::fs::create_dir_all(d.join("sockets")).unwrap();
     std::fs::write(d.join("A.lean"), "out a\n").unwrap();
     let log = d.join("log").display().to_string();
+    let daemon_log = format!("daemon={log}");
     let images = |extra: &[(&str, &str)]| -> serde_json::Value {
-        let mut vars = vec![("SLEAN_DAEMON_LOG", log.as_str())];
+        let mut vars = vec![("SLEAN_LOG", daemon_log.as_str())];
         vars.extend_from_slice(extra);
         let c = ctx(&d, &vars);
         assert_eq!(run(&c, &["A.lean"]).0, Route::Done(0));

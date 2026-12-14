@@ -403,7 +403,7 @@ pub fn changes(
                 _ => {}
             }
         }
-        if std::env::var_os("SLEAN_DAEMON_FAST_DEBUG").is_some() {
+        if slean_config::debug("daemon-fast") {
             let status = |r: Option<&Recording>| {
                 r.map(|r| {
                     format!(

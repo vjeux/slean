@@ -113,6 +113,10 @@ pub const INTERNAL_VARS: &[Entry] = &[
         "SLEAN_INTERNAL_MEMCHECK_CHILD",
         "Marks the child processes of slean-rt-core's memory-check tests.",
     ),
+    e(
+        "SLEAN_INTERNAL_NATIVE_IMPORTS",
+        "A file of the modules slean-build compiled natively, which a child `lean` must not interpret.",
+    ),
 ];
 
 /// spec 007 FR4: the areas of `SLEAN_LOG`.
@@ -173,6 +177,22 @@ pub const LOG_AREAS: &[Entry] = &[
         "sat-bitblast",
         "The flat bitblaster against Std's compiled one, per tactic call (JSON lines).",
     ),
+    e(
+        "daemon",
+        "One JSON line per check routed to the build daemon: the request, its exit code, times, reuse.",
+    ),
+    e(
+        "record",
+        "One JSON line per command recorded (its reads and writes); also turns recording on.",
+    ),
+    e(
+        "lake-native",
+        "Each `lake` invocation: run natively (`native: …`) or handed to Lean's Lake (`delegated: …`).",
+    ),
+    e(
+        "cdn",
+        "What the CDN installed, or why not: into the file only (never stdout or stderr; spec 037 FR5).",
+    ),
 ];
 
 /// spec 007 FR5: the features of `SLEAN_OFF`.
@@ -192,6 +212,18 @@ pub const OFF_FEATURES: &[Entry] = &[
     e(
         "sat-bitblast",
         "slean-sat's flat bitblaster; Std's compiled code runs instead (spec 028 FR9).",
+    ),
+    e(
+        "daemon-fast",
+        "The build daemon's fast path for edits inside one command (spec 030 FR18).",
+    ),
+    e(
+        "lake-native",
+        "slean's Rust Lake: every `lake` command goes to Lean's Lake.",
+    ),
+    e(
+        "native-slean",
+        "Builds keep modules as `.slean` files; `.olean` files instead (spec 038 FR2).",
     ),
 ];
 
@@ -245,6 +277,54 @@ pub const TUNE_KEYS: &[Entry] = &[
         "sat-cache",
         "A directory: solver answers are kept there and reused (opt-in; spec 028 FR8).",
     ),
+    e(
+        "daemon-fast",
+        "`full`: each fast answer's full run before the next check (FR18); `deferred` (default): later.",
+    ),
+    e(
+        "daemon-dir",
+        "The directory of the build daemons' sockets, locks and logs (default: XDG_RUNTIME_DIR's).",
+    ),
+    e(
+        "daemon-idle-secs",
+        "Seconds without a request before a build daemon exits (default 900).",
+    ),
+    e(
+        "daemon-imports",
+        "Imports a daemon process serves before a new one takes over (default 3).",
+    ),
+    e(
+        "daemon-max",
+        "Build daemons of one binary and environment at once (default 3).",
+    ),
+    e(
+        "daemon-max-rss-mb",
+        "The resident memory (MiB) past which a daemon exits after a check (default: a sixth of RAM).",
+    ),
+    e(
+        "daemon-files",
+        "Files a daemon keeps elaborated (default 8).",
+    ),
+    e(
+        "daemon-start-timeout-secs",
+        "How long a client waits for a daemon to start (default 120).",
+    ),
+    e(
+        "daemon-env",
+        "`all`: every environment variable keys the daemon, not only Lean's (spec 030 FR14).",
+    ),
+    e(
+        "daemon-env-key",
+        "`A:B:…`: variables that join the daemon's key.",
+    ),
+    e(
+        "precompile",
+        "`clang`: Lake's precompiled libraries are built with clang as stock Lake does (spec 031 DEC-6).",
+    ),
+    e(
+        "record-trace-ext",
+        "An extension name: where each recorded whole read of it comes from (with `record-names`).",
+    ),
 ];
 
 /// spec 007 FR6: the flags of `SLEAN_DEBUG`.
@@ -278,27 +358,26 @@ pub const DEBUG_FLAGS: &[Entry] = &[
         "trace-pp",
         "The fast kernel prints the terms of each lazy delta step it traces.",
     ),
+    e(
+        "daemon-fast",
+        "Prints what the fast path's conflict check found changed, per command.",
+    ),
+    e(
+        "record-names",
+        "Keeps names for fingerprints, shown in the record log.",
+    ),
+    e(
+        "record-frameless",
+        "Prints the extension writes made outside command frames.",
+    ),
 ];
 
 /// spec 007 FR8: the variables read before the consolidation, not yet moved under the lists
 /// above. `cargo xtask env-check` allows them, and only them; each migration removes some, and
 /// none is ever added.
 pub const LEGACY_VARS: &[&str] = &[
-    "SLEAN_CDN_LOG",
     "SLEAN_COMPACT_DEBUG",
     "SLEAN_COVERAGE_DIR",
-    "SLEAN_DAEMON_DIR",
-    "SLEAN_DAEMON_ENV",
-    "SLEAN_DAEMON_ENV_KEY",
-    "SLEAN_DAEMON_FAST",
-    "SLEAN_DAEMON_FAST_DEBUG",
-    "SLEAN_DAEMON_FILES",
-    "SLEAN_DAEMON_IDLE",
-    "SLEAN_DAEMON_IMPORTS",
-    "SLEAN_DAEMON_LOG",
-    "SLEAN_DAEMON_MAX",
-    "SLEAN_DAEMON_MAX_RSS",
-    "SLEAN_DAEMON_START_TIMEOUT",
     "SLEAN_DB",
     "SLEAN_DB_BASE",
     "SLEAN_DB_CACHE",
@@ -316,27 +395,18 @@ pub const LEGACY_VARS: &[&str] = &[
     "SLEAN_FILL_THREADS",
     "SLEAN_HYDRATED_CACHE",
     "SLEAN_IMPORT_RESCAN_CHECK",
-    "SLEAN_LAKE_NATIVE",
-    "SLEAN_LAKE_NATIVE_LOG",
     "SLEAN_LAZY_IMPORT",
     "SLEAN_LINK_ARGS",
-    "SLEAN_NATIVE_IMPORTS",
     "SLEAN_NATIVE_SLEAN",
     "SLEAN_OLEAN_VALIDATED",
     "SLEAN_PARALLEL_IMPORT",
     "SLEAN_PAR_KERNEL",
     "SLEAN_PAR_KERNEL_LOG",
     "SLEAN_PP_UNRESOLVE_CHECK",
-    "SLEAN_PRECOMPILE_CLANG",
     "SLEAN_PROOF_CACHE_LOG",
     "SLEAN_PROOF_CACHE_MAX_GB",
     "SLEAN_PROOF_CACHE_MIN_MS",
     "SLEAN_PROOF_CACHE_PRECHECK",
-    "SLEAN_RECORD_FRAMELESS_DEBUG",
-    "SLEAN_RECORD_LOG",
-    "SLEAN_RECORD_NAMES",
-    "SLEAN_RECORD_REPORT_VERBOSE",
-    "SLEAN_RECORD_TRACE_EXT",
     "SLEAN_REGION_ARCHIVES",
     "SLEAN_REGION_CACHE",
     "SLEAN_REGION_CACHE_DAYS",
@@ -409,9 +479,10 @@ impl LogTarget {
     }
 }
 
-/// `SLEAN_LOG`'s target for `area` among `items`: `area` or `area=<file>`, else `all`.
+/// `SLEAN_LOG`'s target for `area` among `items`: its last `area` or `area=<file>`, else the last
+/// `all` (a child's items appended to its parent's win, as `SLEAN_TUNE`'s do).
 fn log_target(items: &[String], area: &str) -> Option<LogTarget> {
-    let mut all = None;
+    let (mut named, mut all) = (None, None);
     for it in items {
         let (name, file) = match it.split_once('=') {
             Some((n, f)) => (n.trim(), Some(f.trim())),
@@ -422,13 +493,12 @@ fn log_target(items: &[String], area: &str) -> Option<LogTarget> {
             _ => LogTarget::Stderr,
         };
         if name == area {
-            return Some(target);
-        }
-        if name == "all" {
+            named = Some(target);
+        } else if name == "all" {
             all = Some(target);
         }
     }
-    all
+    named.or(all)
 }
 
 /// spec 007 FR4: where `SLEAN_LOG` sends the diagnostics of `area` (one of [`LOG_AREAS`]), if
@@ -488,6 +558,35 @@ pub fn tune<T: std::str::FromStr>(key: &str) -> Option<T> {
     tune_value(&items("SLEAN_TUNE"), key)?.parse().ok()
 }
 
+/// [`tune`] on a given value of `SLEAN_TUNE` (another process's environment, or a test's).
+pub fn tune_in<T: std::str::FromStr>(value: Option<&std::ffi::OsStr>, key: &str) -> Option<T> {
+    tune_value(&parse_items(value.map(OsString::from)), key)?
+        .parse()
+        .ok()
+}
+
+/// [`log`] on a given value of `SLEAN_LOG` (another process's environment, or a test's).
+pub fn log_in(value: Option<&std::ffi::OsStr>, area: &str) -> Option<LogTarget> {
+    log_target(&parse_items(value.map(OsString::from)), area)
+}
+
+/// [`debug`] on a given value of `SLEAN_DEBUG` (another process's environment, or a test's).
+pub fn debug_in(value: Option<&std::ffi::OsStr>, flag: &str) -> bool {
+    parse_items(value.map(OsString::from))
+        .iter()
+        .any(|f| f == flag)
+}
+
+/// A list variable's `value` with only the items whose name (before any `=`) `keep` accepts, in
+/// order; `None` when none is left. The build daemon's key leaves out its own knobs this way.
+pub fn retain_items(value: &std::ffi::OsStr, keep: impl Fn(&str) -> bool) -> Option<String> {
+    let kept: Vec<String> = parse_items(Some(value.to_os_string()))
+        .into_iter()
+        .filter(|it| keep(it.split_once('=').map_or(it.as_str(), |(n, _)| n.trim())))
+        .collect();
+    (!kept.is_empty()).then(|| kept.join(","))
+}
+
 /// spec 007 FR6: whether `SLEAN_DEBUG` sets `flag` (one of [`DEBUG_FLAGS`]).
 pub fn debug(flag: &str) -> bool {
     debug_assert!(
@@ -523,7 +622,38 @@ mod tests {
             Some(LogTarget::File(PathBuf::from("/tmp/a")))
         );
         assert_eq!(log_target(&all, "jit"), Some(LogTarget::Stderr));
+        assert_eq!(
+            log_target(&list("jit=/a,jit=/b"), "jit"),
+            Some(LogTarget::File(PathBuf::from("/b")))
+        );
         assert!(parse_items(None).is_empty());
+    }
+
+    /// spec 007 FR4-FR6: the `_in` forms read a given value (a daemon client's environment), and
+    /// `retain_items` keeps the items by name.
+    #[test]
+    fn given_values_read_like_the_environment() {
+        use std::ffi::OsStr;
+        let v = Some(OsStr::new("daemon-idle-secs=5, jit-threshold=2"));
+        assert_eq!(tune_in::<u32>(v, "jit-threshold"), Some(2));
+        assert_eq!(tune_in::<u32>(v, "jit-tier2"), None);
+        assert_eq!(
+            log_in(Some(OsStr::new("jit=/tmp/j")), "jit"),
+            Some(LogTarget::File(PathBuf::from("/tmp/j")))
+        );
+        assert!(debug_in(Some(OsStr::new("a,b")), "b") && !debug_in(None, "b"));
+        assert_eq!(
+            retain_items(
+                OsStr::new("daemon-idle-secs=5,jit-threshold=2,daemon-fast=full"),
+                |n| { !n.starts_with("daemon-") || n == "daemon-fast" }
+            ),
+            Some("jit-threshold=2,daemon-fast=full".to_string())
+        );
+        assert_eq!(
+            retain_items(OsStr::new("daemon-idle-secs=5"), |n| !n
+                .starts_with("daemon-")),
+            None
+        );
     }
 
     /// spec 007 FR6: `SLEAN_TUNE` gives `key=value` pairs, the last one of a key winning.

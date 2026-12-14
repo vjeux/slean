@@ -208,12 +208,9 @@ impl<T> Cache<T> {
         }
     }
 
-    /// `SLEAN_DAEMON_FILES`, default 8.
+    /// `SLEAN_TUNE=daemon-files`, default 8.
     pub fn capacity_from_env() -> usize {
-        std::env::var("SLEAN_DAEMON_FILES")
-            .ok()
-            .and_then(|s| s.parse().ok())
-            .unwrap_or(8)
+        slean_config::tune("daemon-files").unwrap_or(8)
     }
 
     pub fn len(&self) -> usize {

@@ -16,7 +16,7 @@ pub const USAGE: &str = "  lake-precompile-check [--slean BIN] [--reference LAKE
       Checks spec 015 FR21 (spec 031 DEC-6) on Lean's tests/lake/tests/precompileLink workspace
       (`precompileModules` over a `builtin_initialize`, `precompileLibrary`,
       `precompileImports`): slean's `lake build` of each importing target must take the native
-      path (SLEAN_LAKE_NATIVE_LOG), succeed, and report the messages Lean's precompiled build
+      path (SLEAN_LOG=lake-native), succeed, and report the messages Lean's precompiled build
       reports (its `#eval`s of the precompiled modules' initialized references), and build no
       shared library where Lean's build makes them; and once Lake's own build (SLEAN_LAKE_NATIVE=0)
       built the workspace, slean's default path must build nothing again. BIN is a slean toolchain's lake (default
@@ -45,10 +45,10 @@ fn run_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &Path)]) -> Resul
         // differ (spec 040 FR54's parity defaults).
         .env("SLEAN_CDN", "0")
         .env("SLEAN_PROOF_CACHE", "0")
-        .env_remove("SLEAN_PRECOMPILE_CLANG")
+        .env_remove("SLEAN_TUNE")
         .env_remove("SLEAN_DAEMON")
-        .env_remove("SLEAN_LAKE_NATIVE")
-        .env_remove("SLEAN_LAKE_NATIVE_LOG")
+        .env_remove("SLEAN_OFF")
+        .env_remove("SLEAN_LOG")
         .envs(env.iter().copied())
         .output()
         .map_err(|e| format!("{}: {e}", exe.display()))?;
@@ -129,7 +129,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         .map(PathBuf::from)
         .unwrap_or_else(|| repo_root().join("target/slean-toolchain/bin/lake"));
     let lake = std::path::absolute(&lake).map_err(|e| format!("{}: {e}", lake.display()))?;
-    // slean's `lean` must build the modules: it runs their initializers (`SLEAN_NATIVE_IMPORTS`).
+    // slean's `lean` must build the modules: it runs their initializers (`SLEAN_INTERNAL_NATIVE_IMPORTS`).
     let sysroot = lake
         .parent()
         .and_then(Path::parent)
@@ -157,16 +157,14 @@ pub fn run(args: &Args) -> Result<(), String> {
     copy_tree(&test, &ours)?;
     copy_tree(&test, &theirs)?;
     let native_log = scratch.join("native.log");
+    let native_log_var = PathBuf::from(format!("lake-native={}", native_log.display()));
     let mut failures = Vec::new();
     for (k, target) in TARGETS.iter().enumerate() {
         let mine = run_in(
             &ours,
             &lake,
             &["build", target],
-            &[
-                ("SLEAN_LAKE_NATIVE_LOG", &native_log),
-                ("LEAN_SYSROOT", &sysroot),
-            ],
+            &[("SLEAN_LOG", &native_log_var), ("LEAN_SYSROOT", &sysroot)],
         )?;
         let path = last_line(&native_log);
         let lean = run_in(&theirs, &reference, &["build", target], &[])?;

@@ -15,7 +15,7 @@ pub const USAGE: &str = "  daemon-check --lake [--slean BIN] [--modules N] [--ru
       lakefile.toml, a module target, a missing target, a verbose no-op. Exit codes, stdout and
       stderr (each copy's directory as `<ws>`) must be byte-identical, and every served step
       after the first must have gone to the daemon. Then K no-op builds (default 10) each: cold
-      (the native path), served, and SLEAN_LAKE_NATIVE=0 (Lake's port end to end); prints the
+      (the native path), served, and SLEAN_OFF=lake-native (Lake's port end to end); prints the
       best and median times. BIN is a slean toolchain's lake (default
       target/slean-toolchain/bin/lake).
   daemon-check --lake --custom [--slean BIN] [--reference LAKE]
@@ -25,7 +25,7 @@ pub const USAGE: &str = "  daemon-check --lake [--slean BIN] [--modules N] [--ru
       through the same steps (first build, no-op, `-v` no-op, the target's input edited under
       `--no-build`, then built, no-op again). Exit codes, stdout and stderr (each copy's directory
       as `<ws>`, durations aside, lines in any order) must be identical, and the no-op steps must
-      have run natively (SLEAN_LAKE_NATIVE_LOG); a library no step builds needs a target that
+      have run natively (SLEAN_LOG=lake-native); a library no step builds needs a target that
       writes on every fetch, which must never run.
 ";
 
@@ -48,7 +48,7 @@ struct Ctx {
 enum Mode {
     Cold,
     Served,
-    /// `SLEAN_LAKE_NATIVE=0`: Lake's port end to end.
+    /// `SLEAN_OFF=lake-native`: Lake's port end to end.
     Port,
 }
 
@@ -57,11 +57,25 @@ impl Ctx {
         let mut cmd = Command::new(&self.lake);
         cmd.args(args)
             .current_dir(dir)
-            .env("SLEAN_DAEMON_DIR", &self.sockets)
-            .env("SLEAN_DAEMON_IDLE", "300")
-            .env("SLEAN_DAEMON_LOG", &self.requests)
+            .env(
+                "SLEAN_TUNE",
+                crate::util::list_env(
+                    "SLEAN_TUNE",
+                    &[
+                        format!("daemon-dir={}", self.sockets.display()),
+                        "daemon-idle-secs=300".into(),
+                    ],
+                ),
+            )
+            .env(
+                "SLEAN_LOG",
+                crate::util::list_env(
+                    "SLEAN_LOG",
+                    &[format!("daemon={}", self.requests.display())],
+                ),
+            )
             .env_remove("SLEAN_DAEMON")
-            .env_remove("SLEAN_LAKE_NATIVE")
+            .env_remove("SLEAN_OFF")
             .stdin(Stdio::null());
         match mode {
             Mode::Cold => {}
@@ -69,7 +83,7 @@ impl Ctx {
                 cmd.env("SLEAN_DAEMON", "1");
             }
             Mode::Port => {
-                cmd.env("SLEAN_LAKE_NATIVE", "0");
+                cmd.env("SLEAN_OFF", "lake-native");
             }
         }
         cmd
@@ -346,7 +360,7 @@ fn check(ctx: &Ctx, cold: &Path, served: &Path, n: usize, runs: usize) -> Result
     for (label, dir, mode) in [
         ("cold (native path)", cold, Mode::Cold),
         ("served (SLEAN_DAEMON=1)", served, Mode::Served),
-        ("SLEAN_LAKE_NATIVE=0", cold, Mode::Port),
+        ("SLEAN_OFF=lake-native", cold, Mode::Port),
     ] {
         let mut v = Vec::new();
         for _ in 0..runs {
@@ -388,16 +402,25 @@ fn run_lake(
     dir: &Path,
     args: &[&str],
     log: &Path,
-    env: &[(&str, &Path)],
+    env: &[(&str, String)],
+    log_items: &[String],
 ) -> Result<(Outcome, String), String> {
     let _ = std::fs::remove_file(log);
     let o = Command::new(exe)
         .args(args)
         .current_dir(dir)
-        .env("SLEAN_LAKE_NATIVE_LOG", log)
         .env_remove("SLEAN_DAEMON")
-        .env_remove("SLEAN_LAKE_NATIVE")
-        .envs(env.iter().copied())
+        .env_remove("SLEAN_OFF")
+        .envs(env.iter().map(|(k, v)| (k, v)))
+        .env(
+            "SLEAN_LOG",
+            crate::util::list_env(
+                "SLEAN_LOG",
+                &std::iter::once(format!("lake-native={}", log.display()))
+                    .chain(log_items.iter().cloned())
+                    .collect::<Vec<_>>(),
+            ),
+        )
         .stdin(Stdio::null())
         .output()
         .map_err(|e| format!("{}: {e}", exe.display()))?;
@@ -474,19 +497,27 @@ pub fn run_custom(args: &Args) -> Result<(), String> {
     let (sockets, requests) = (scratch.join("sockets"), scratch.join("requests.jsonl"));
     // The warm daemon (spec 030 FR19): a lakefile.lean workspace, Lake's probes in-process.
     let daemon_env = [
-        ("SLEAN_DAEMON", Path::new("1")),
-        ("SLEAN_DAEMON_DIR", sockets.as_path()),
-        ("SLEAN_DAEMON_LOG", requests.as_path()),
-        ("SLEAN_DAEMON_IDLE", Path::new("300")),
+        ("SLEAN_DAEMON", "1".to_string()),
+        (
+            "SLEAN_TUNE",
+            crate::util::list_env(
+                "SLEAN_TUNE",
+                &[
+                    format!("daemon-dir={}", sockets.display()),
+                    "daemon-idle-secs=300".into(),
+                ],
+            ),
+        ),
     ];
+    let daemon_log = [format!("daemon={}", requests.display())];
     let mut failures = Vec::new();
     for (i, (name, edit, native, step_args)) in CUSTOM_STEPS.iter().enumerate() {
         for dir in [&ours, &served, &theirs] {
             edit(dir)?;
         }
-        let (s, path) = run_lake(&lake, &ours, step_args, &log, &[])?;
-        let (d, _) = run_lake(&lake, &served, step_args, &log, &daemon_env)?;
-        let (r, _) = run_lake(&reference, &theirs, step_args, &log, &[])?;
+        let (s, path) = run_lake(&lake, &ours, step_args, &log, &[], &[])?;
+        let (d, _) = run_lake(&lake, &served, step_args, &log, &daemon_env, &daemon_log)?;
+        let (r, _) = run_lake(&reference, &theirs, step_args, &log, &[], &[])?;
         let same = |a: &Outcome| {
             a.code == r.code
                 && comparable(&a.out) == comparable(&r.out)

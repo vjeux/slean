@@ -2,14 +2,15 @@
 //! environment. The key is a BLAKE3-128 digest of the binary's identity (its canonical path,
 //! size, modification time and inode, so a rebuilt `slean` gets a new daemon) and of the
 //! variables that Lean, Lake, slean and the libraries they run read: `LEAN*`, `LAKE*`, `ELAN*`,
-//! `SLEAN_*` (but the daemon's own `SLEAN_DAEMON*`, except `SLEAN_DAEMON_FAST`), `CI`, `PATH`,
-//! `HOME`, the toolchain and locale variables, and the names `SLEAN_DAEMON_ENV_KEY` lists
-//! (comma-separated). Other variables come from the environment the daemon started in, as in
+//! `SLEAN_*` (but `SLEAN_DAEMON`, and the daemon's own `daemon-*` items of `SLEAN_TUNE`,
+//! `SLEAN_LOG`, `SLEAN_OFF` and `SLEAN_DEBUG` except `daemon-fast`: spec 007), `CI`, `PATH`, `HOME`,
+//! the toolchain and locale variables, and the names `SLEAN_TUNE=daemon-env-key=<A:B:…>` lists
+//! (colon-separated). Other variables come from the environment the daemon started in, as in
 //! Lean's language server: AI agents' harnesses set new values in every command they run (call
-//! ids, tokens), which would otherwise start a daemon per command. `SLEAN_DAEMON_ENV=all` keys on
-//! every variable instead (but the shell's bookkeeping). When `LEAN_PATH` or `LEAN_SRC_PATH` has a
-//! relative entry, the working directory is part of the key too (Lean resolves them against it
-//! once, at start).
+//! ids, tokens), which would otherwise start a daemon per command. `SLEAN_TUNE=daemon-env=all`
+//! keys on every variable instead (but the shell's bookkeeping). When `LEAN_PATH` or
+//! `LEAN_SRC_PATH` has a relative entry, the working directory is part of the key too (Lean
+//! resolves them against it once, at start).
 
 use std::ffi::{OsStr, OsString};
 use std::os::unix::ffi::OsStrExt;
@@ -55,39 +56,50 @@ const KEY_NAMES: &[&[u8]] = &[
     b"TEST_BENCH",
 ];
 
-fn list(v: Option<&OsString>) -> Vec<OsString> {
-    v.map(|v| {
-        v.as_bytes()
-            .split(|&b| b == b',')
-            .filter(|s| !s.is_empty())
-            .map(|s| OsStr::from_bytes(s).to_os_string())
-            .collect()
-    })
-    .unwrap_or_default()
-}
-
 /// The variables of `env` that make up the key, sorted.
 pub fn key_env(env: impl Iterator<Item = (OsString, OsString)>) -> Vec<(OsString, OsString)> {
     let all: Vec<(OsString, OsString)> = env.collect();
-    let get = |name: &str| all.iter().find(|(k, _)| k == name).map(|(_, v)| v);
-    let strict = get("SLEAN_DAEMON_ENV").is_some_and(|v| v == "all");
-    let extra = list(get("SLEAN_DAEMON_ENV_KEY"));
+    let tune = all
+        .iter()
+        .find(|(k, _)| k == "SLEAN_TUNE")
+        .map(|(_, v)| v.as_os_str());
+    let strict = slean_config::env::tune_in::<String>(tune, "daemon-env").as_deref() == Some("all");
+    let extra: Vec<OsString> = slean_config::env::tune_in::<String>(tune, "daemon-env-key")
+        .map(|v| {
+            v.split(':')
+                .filter(|s| !s.is_empty())
+                .map(OsString::from)
+                .collect()
+        })
+        .unwrap_or_default();
     let mut kept: Vec<(OsString, OsString)> = all
         .iter()
-        .filter(|(k, _)| {
+        .filter_map(|(k, v)| {
             let n = k.as_bytes();
-            // The daemon's own variables, but the one that changes how it answers (spec 030 FR18).
-            if n.starts_with(b"SLEAN_DAEMON") && n != b"SLEAN_DAEMON_FAST" {
-                return false;
+            // Routing through the daemon does not change an answer.
+            if n == b"SLEAN_DAEMON" {
+                return None;
             }
-            if strict {
-                return !matches!(n, b"PWD" | b"OLDPWD" | b"SHLVL" | b"_");
+            // The daemon's own knobs, but the one that changes how it answers (`daemon-fast`, spec
+            // 030 FR18): spec 007's lists without their `daemon-*` items.
+            if matches!(
+                n,
+                b"SLEAN_TUNE" | b"SLEAN_LOG" | b"SLEAN_OFF" | b"SLEAN_DEBUG"
+            ) {
+                let v = slean_config::env::retain_items(v, |item| {
+                    !item.starts_with("daemon-") || item == "daemon-fast"
+                })?;
+                return Some((k.clone(), OsString::from(v)));
             }
-            KEY_PREFIXES.iter().any(|p| n.starts_with(p))
-                || KEY_NAMES.contains(&n)
-                || extra.iter().any(|e| e == k)
+            let keep = if strict {
+                !matches!(n, b"PWD" | b"OLDPWD" | b"SHLVL" | b"_")
+            } else {
+                KEY_PREFIXES.iter().any(|p| n.starts_with(p))
+                    || KEY_NAMES.contains(&n)
+                    || extra.iter().any(|e| e == k)
+            };
+            keep.then(|| (k.clone(), v.clone()))
         })
-        .cloned()
         .collect();
     kept.sort();
     kept
@@ -147,13 +159,16 @@ pub fn daemon_dir() -> std::io::Result<PathBuf> {
 }
 
 /// spec 030 FR25: where the daemons' sockets are, the environment read through `var`:
-/// `SLEAN_DAEMON_DIR`, else `$XDG_RUNTIME_DIR/slean`, else `$XDG_CACHE_HOME/slean/run`, else
+/// `SLEAN_TUNE=daemon-dir=<dir>`, else `$XDG_RUNTIME_DIR/slean`, else `$XDG_CACHE_HOME/slean/run`, else
 /// `$HOME/.cache/slean/run` (never a predictable directory under `/tmp`, which another user could
 /// create first); empty values count as unset.
 pub fn daemon_dir_in(var: &dyn Fn(&str) -> Option<OsString>) -> std::io::Result<PathBuf> {
     let get = |k: &str| var(k).filter(|v| !v.is_empty()).map(PathBuf::from);
-    if let Some(d) = get("SLEAN_DAEMON_DIR") {
-        return Ok(d);
+    if let Some(d) =
+        slean_config::env::tune_in::<String>(var("SLEAN_TUNE").as_deref(), "daemon-dir")
+            .filter(|d| !d.is_empty())
+    {
+        return Ok(PathBuf::from(d));
     }
     if let Some(d) = get("XDG_RUNTIME_DIR") {
         return Ok(d.join("slean"));
@@ -277,7 +292,7 @@ mod tests {
                     ("OLDPWD", "/z"),
                     ("SHLVL", "3"),
                     ("SLEAN_DAEMON", "1"),
-                    ("SLEAN_DAEMON_IDLE", "60"),
+                    ("SLEAN_TUNE", "daemon-idle-secs=60"),
                     ("AGENT_TOOL_CALL_ID", "toolu_17"),
                     ("SESSION_TOKEN", "secret"),
                 ],
@@ -296,7 +311,7 @@ mod tests {
             &[
                 ("LEAN_PATH", "/a:/b"),
                 ("CI", "1"),
-                ("SLEAN_DAEMON_FAST", "1"),
+                ("SLEAN_TUNE", "daemon-fast=full"),
             ],
         ] {
             assert_ne!(k, key(changed, "/x"), "{changed:?}");
@@ -305,7 +320,7 @@ mod tests {
         let named = [
             ("LEAN_PATH", "/a:/b"),
             ("CI", "1"),
-            ("SLEAN_DAEMON_ENV_KEY", "MY_FLAG"),
+            ("SLEAN_TUNE", "daemon-env-key=MY_FLAG"),
         ];
         let with = |v: &str| {
             let mut e = named.to_vec();
@@ -317,7 +332,11 @@ mod tests {
         // Strict mode: every variable.
         let strict = |extra: (&str, &str)| {
             key(
-                &[("LEAN_PATH", "/a:/b"), ("SLEAN_DAEMON_ENV", "all"), extra],
+                &[
+                    ("LEAN_PATH", "/a:/b"),
+                    ("SLEAN_TUNE", "daemon-env=all"),
+                    extra,
+                ],
                 "/x",
             )
         };
@@ -328,7 +347,7 @@ mod tests {
         assert_eq!(strict(("PWD", "/1")), strict(("PWD", "/2")));
     }
 
-    /// spec 030 FR25: the daemons' directory is `SLEAN_DAEMON_DIR`, else under `XDG_RUNTIME_DIR`,
+    /// spec 030 FR25: the daemons' directory is `SLEAN_TUNE=daemon-dir`, else under `XDG_RUNTIME_DIR`,
     /// else under the user's cache directory, never under `/tmp`; empty values count as unset.
     #[test]
     fn daemon_dirs_are_the_users_own() {
@@ -344,7 +363,7 @@ mod tests {
             })
         };
         let all = [
-            ("SLEAN_DAEMON_DIR", "/d"),
+            ("SLEAN_TUNE", "daemon-dir=/d"),
             ("XDG_RUNTIME_DIR", "/run/user/7"),
             ("XDG_CACHE_HOME", "/c"),
             ("HOME", "/h"),
@@ -358,7 +377,7 @@ mod tests {
         );
         assert_eq!(
             dir(&[
-                ("SLEAN_DAEMON_DIR", ""),
+                ("SLEAN_TUNE", "daemon-dir="),
                 ("XDG_RUNTIME_DIR", ""),
                 ("HOME", "/h")
             ])

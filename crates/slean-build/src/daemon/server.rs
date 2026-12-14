@@ -6,7 +6,7 @@
 //! flushes Lean's buffered streams before they are restored. The server stamps every module file
 //! a check read and, before each check, makes sure none changed; when one did, it hands the
 //! request to a new daemon and exits (spec 030 FR15). The daemon also exits after
-//! `SLEAN_DAEMON_IDLE` seconds without a request (default 900), when its socket is removed or
+//! `SLEAN_TUNE=daemon-idle-secs` seconds without a request (default 900), when its socket is removed or
 //! replaced, and on a `stop` request.
 
 use super::args::{self, CheckArgs};
@@ -79,12 +79,9 @@ pub struct ServeConfig {
 }
 
 impl ServeConfig {
-    /// The idle timeout from `SLEAN_DAEMON_IDLE` (seconds, default 900).
+    /// The idle timeout from `SLEAN_TUNE=daemon-idle-secs` (seconds, default 900).
     pub fn idle_from_env() -> Duration {
-        let secs = std::env::var("SLEAN_DAEMON_IDLE")
-            .ok()
-            .and_then(|s| s.parse::<u64>().ok())
-            .unwrap_or(900);
+        let secs = slean_config::tune::<u64>("daemon-idle-secs").unwrap_or(900);
         Duration::from_secs(secs.max(1))
     }
 }
@@ -524,13 +521,10 @@ fn resident_bytes() -> Option<u64> {
 }
 
 /// The resident memory past which the daemon exits after a check (spec 030 FR17):
-/// `SLEAN_DAEMON_MAX_RSS` megabytes, else a sixth of the machine's memory (up to
-/// `SLEAN_DAEMON_MAX` daemons, one per import set, may run at once).
+/// `SLEAN_TUNE=daemon-max-rss-mb` megabytes, else a sixth of the machine's memory (up to
+/// `daemon-max` daemons, one per import set, may run at once).
 fn max_resident_bytes() -> Option<u64> {
-    if let Some(mb) = std::env::var("SLEAN_DAEMON_MAX_RSS")
-        .ok()
-        .and_then(|v| v.parse::<u64>().ok())
-    {
+    if let Some(mb) = slean_config::tune::<u64>("daemon-max-rss-mb") {
         return Some(mb << 20);
     }
     let meminfo = std::fs::read_to_string("/proc/meminfo").ok()?;

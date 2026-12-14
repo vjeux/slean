@@ -23,7 +23,7 @@ fn is_name1(n: &Name, c: &str) -> bool {
     }
 }
 
-/// The module names of `SLEAN_NATIVE_IMPORTS`' file, one per line (spec 015 FR21).
+/// The module names of `SLEAN_INTERNAL_NATIVE_IMPORTS`' file, one per line (spec 015 FR21).
 fn parse_native_imports(text: &str) -> std::collections::HashSet<String> {
     text.lines()
         .map(str::trim)
@@ -56,12 +56,12 @@ fn dotted(n: &Name) -> String {
 
 /// spec 015 FR21: whether `module` is one of the imports whose native code stock Lake loads into
 /// this process (a precompiled library's shared library, among its `--setup` plugins) and that
-/// slean's build runs natively without it: `SLEAN_NATIVE_IMPORTS` names a file of such modules,
+/// slean's build runs natively without it: `SLEAN_INTERNAL_NATIVE_IMPORTS` names a file of such modules,
 /// which slean-build writes for each module it builds so.
 fn is_native_import(module: &Name) -> bool {
     static S: std::sync::OnceLock<std::collections::HashSet<String>> = std::sync::OnceLock::new();
     let s = S.get_or_init(|| {
-        std::env::var_os("SLEAN_NATIVE_IMPORTS")
+        std::env::var_os("SLEAN_INTERNAL_NATIVE_IMPORTS")
             .and_then(|p| std::fs::read_to_string(p).ok())
             .map(|t| parse_native_imports(&t))
             .unwrap_or_default()
@@ -684,7 +684,7 @@ lean_obj::global! {
 
 #[cfg(test)]
 mod native_import_tests {
-    /// spec 015 FR21: `SLEAN_NATIVE_IMPORTS`' file lists module names one per line, blank lines and
+    /// spec 015 FR21: `SLEAN_INTERNAL_NATIVE_IMPORTS`' file lists module names one per line, blank lines and
     /// surrounding spaces ignored.
     #[test]
     fn native_imports_are_read_one_module_per_line() {

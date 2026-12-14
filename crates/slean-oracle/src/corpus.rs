@@ -1274,11 +1274,11 @@ pub fn harness_key(kind: &str, version: u64, side: H) -> KeyBuilder {
 
 /// spec 015 FR21 / spec 031 DEC-6: the variables an item of Lean's tests adds to slean's side.
 /// Lake's own tests check stock Lake's outputs exactly (the precompiled `.so` files, plugins in
-/// setup files), which slean promises only under `SLEAN_PRECOMPILE_CLANG=1`; its native
+/// setup files), which slean promises only under `SLEAN_TUNE=precompile=clang`; its native
 /// precompilation has a check of its own (`cargo xtask lake-precompile-check`; perf-daemon,
 /// Dec 13).
 pub fn item_slean_env(id: &str) -> &'static [(&'static str, &'static str)] {
-    const CLANG: (&str, &str) = ("SLEAN_PRECOMPILE_CLANG", "1");
+    const CLANG: (&str, &str) = ("SLEAN_TUNE", "precompile=clang");
     if REF_KERNEL_ITEMS.contains(&id) {
         return &[("SLEAN_KERNEL", "ref")];
     }

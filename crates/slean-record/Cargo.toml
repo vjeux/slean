@@ -9,6 +9,7 @@ repository.workspace = true
 [dependencies]
 blake3 = { workspace = true }
 # Recording's in-memory digests (`mem_fp`, spec 030 FR4): XXH3, faster than BLAKE3 on short inputs.
+slean-config = { path = "../slean-config" }
 xxhash-rust = { workspace = true, features = ["xxh3"] }
 # Frames' and versions' tables, keyed by fingerprints (a fast hash: spec 030 FR2).
 rustc-hash = { workspace = true }

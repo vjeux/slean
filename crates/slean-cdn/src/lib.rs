@@ -273,13 +273,15 @@ pub fn verify_asset(path: &Path, asset: &Asset) -> Result<(), String> {
     Ok(())
 }
 
-/// Appends a line to the log `SLEAN_CDN_LOG` names, if any (FR5): what the CDN did or why it
-/// was not used. Never standard output or standard error, whose bytes stay stock Lean's.
+/// Appends a line to the file `SLEAN_LOG=cdn=<file>` names, if any (FR5): what the CDN did or why
+/// it was not used. Never standard output or standard error, whose bytes stay stock Lean's: a
+/// `cdn` area without a file logs nothing.
 pub fn log(line: &str) {
-    log_to(
-        std::env::var_os("SLEAN_CDN_LOG").as_deref().map(Path::new),
-        line,
-    )
+    let file = match slean_config::log("cdn") {
+        Some(slean_config::LogTarget::File(f)) => Some(f),
+        _ => None,
+    };
+    log_to(file.as_deref(), line)
 }
 
 /// [`log`]s a line and, when standard error is a terminal, prints it there too (FR5, DEC-8): a
@@ -990,7 +992,8 @@ mod tests {
         let _ = std::fs::remove_dir_all(d);
     }
 
-    /// spec 037 FR5: the CDN's notes go to the log `SLEAN_CDN_LOG` names, and nowhere without one.
+    /// spec 037 FR5: the CDN's notes go to the log `SLEAN_LOG=cdn=<file>` names, and nowhere
+    /// without one.
     #[test]
     fn notes_go_to_the_named_log_only() {
         let d = scratch("log");

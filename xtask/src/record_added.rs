@@ -1,7 +1,7 @@
 //! `cargo xtask record-added [--lean <toolchain lean>]`: a recorded elaboration of a file with
 //! constant-adding commands (`def`, `theorem`, `structure`) must see each command add its
 //! constants (`slean_record::const_added`, reported as each command's `"added"` count in the
-//! `SLEAN_RECORD_LOG` lines), and a command that adds nothing must report none (spec 002 FR9:
+//! `SLEAN_LOG=record` lines), and a command that adds nothing must report none (spec 002 FR9:
 //! `registerConstAdded` is reached from `Lean.Environment`'s own `addDeclCore`, so the port's
 //! hook runs on internal paths).
 
@@ -29,7 +29,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     std::fs::write(&file, &src).map_err(|e| e.to_string())?;
     let out = Command::new(&lean)
         .arg(&file)
-        .env("SLEAN_RECORD_LOG", &log)
+        .env("SLEAN_LOG", format!("record={}", log.display()))
         .output()
         .map_err(|e| format!("{}: {e}", lean.display()))?;
     if !out.status.success() {
@@ -97,8 +97,8 @@ fn scope_writes(lean: &PathBuf, dir: &std::path::Path) -> Result<(), String> {
     std::fs::write(&file, "namespace Foo\nend Foo\n").map_err(|e| e.to_string())?;
     let out = Command::new(lean)
         .arg(&file)
-        .env("SLEAN_RECORD_LOG", &log)
-        .env("SLEAN_RECORD_NAMES", "1")
+        .env("SLEAN_LOG", format!("record={}", log.display()))
+        .env("SLEAN_DEBUG", "record-names")
         .output()
         .map_err(|e| format!("{}: {e}", lean.display()))?;
     if !out.status.success() {

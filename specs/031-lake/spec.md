@@ -10,7 +10,7 @@ slean's `lake` runs the commands its Rust implementation covers on slean-build's
 
 ## Terms
 
-- **Native**: run by the Rust path (`lake::native`), logged as `native:` in `SLEAN_LAKE_NATIVE_LOG`.
+- **Native**: run by the Rust path (`lake::native`), logged as `native:` in `SLEAN_LOG=lake-native`.
 - **Delegated**: handed to the compiled Lake, logged as `delegated (reason):`.
 
 ## Requirements
@@ -69,7 +69,7 @@ slean's `lake` runs the commands its Rust implementation covers on slean-build's
 
 ### DEC-1 — Takeover by command
 
-The Rust path takes over Lake command by command, each only when its output is Lake's; everything else, and any load or configuration error, goes to the compiled Lake, which prints its own messages. It is on by default; `SLEAN_LAKE_NATIVE=0` turns it off. Rejected: a separate `slean lake` command, which users would have to switch to. Dec 8, 2026.
+The Rust path takes over Lake command by command, each only when its output is Lake's; everything else, and any load or configuration error, goes to the compiled Lake, which prints its own messages. It is on by default; `SLEAN_OFF=lake-native` turns it off. Rejected: a separate `slean lake` command, which users would have to switch to. Dec 8, 2026.
 
 ### DEC-2 — The gate includes tests/pkg
 
@@ -89,7 +89,7 @@ Lake itself loads `lakefile.lean` workspaces (elaboration, dependency resolution
 
 ### DEC-6 — Pure-Lean `precompileModules` on Cranelift; native C toolchain stays bundled
 
-vjeux, Dec 13, 2026: "This is sketchy to download from leanc no?" and "Yes for the cranelift". `leanc` MUST NOT silently download executables over the network; `clang` and the native build libraries stay bundled in the release archive (explicit install-time opt-in only if ever split). Meanwhile, pure-Lean `precompileModules` libraries (no external C/C++ FFI) move onto slean's built-in Cranelift JIT/AOT (spec 015 FR21) instead of invoking `clang` to build `.so` plugins, keeping `clang` strictly for C/C++ FFI (`extern_lib`), standalone `lean_exe`, and native `static` libraries (`cedar-spec`), and keeping `SLEAN_PRECOMPILE_CLANG=1` for exact Lake `.so`/trace parity. Dec 13, 2026.
+vjeux, Dec 13, 2026: "This is sketchy to download from leanc no?" and "Yes for the cranelift". `leanc` MUST NOT silently download executables over the network; `clang` and the native build libraries stay bundled in the release archive (explicit install-time opt-in only if ever split). Meanwhile, pure-Lean `precompileModules` libraries (no external C/C++ FFI) move onto slean's built-in Cranelift JIT/AOT (spec 015 FR21) instead of invoking `clang` to build `.so` plugins, keeping `clang` strictly for C/C++ FFI (`extern_lib`), standalone `lean_exe`, and native `static` libraries (`cedar-spec`), and keeping `SLEAN_TUNE=precompile=clang` for exact Lake `.so`/trace parity. Dec 13, 2026.
 
 ## Open questions
 

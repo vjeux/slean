@@ -6,7 +6,7 @@
 //! `install`, DEC-4, DEC-5). The build then checks their traces as Lake would and replays them.
 //! On a terminal, a fetch and a fallback because the CDN cannot be reached each print one line on
 //! standard error (DEC-8). Everything else, and everything when standard error is not a terminal,
-//! goes to `SLEAN_CDN_LOG`, and any failure leaves the build to build what it must, as stock Lean
+//! goes to `SLEAN_LOG=cdn=<file>`, and any failure leaves the build to build what it must, as stock Lean
 //! does.
 
 use super::build::{Plan, Toolchain};

@@ -17,10 +17,10 @@ pub const USAGE: &str =
       the whole run), then edited --edits times (default 4) at random (seeded by --seed: blank
       lines, comments, deleted, duplicated and swapped lines, trailing comments and spaces,
       changed digits, the original text back; with --keep-lines only edits that keep every line
-      break, which SLEAN_DAEMON_FAST=1's fast path takes, FR18), with a cold and a served check
+      break, which the daemon's fast path takes, FR18), with a cold and a served check
       after each edit. A scenario file (`tests/daemon`) is checked version by version instead,
       split at `-- daemon-check: next version` lines; a version after `-- daemon-check: next
-      version, answered fast` must be answered by the fast path when SLEAN_DAEMON_FAST is on.
+      version, answered fast` must be answered by the fast path when SLEAN_TUNE=daemon-fast is set.
       stdout, stderr and exit codes must be byte-identical; a mismatch's texts are kept in the
       scratch tree. --lean-path sets
       LEAN_PATH (Mathlib's: `lake env printenv LEAN_PATH`). A version whose cold run exceeds
@@ -56,7 +56,7 @@ impl Rng {
 /// version by version, in order, instead of with random edits.
 const NEXT_VERSION: &str = "-- daemon-check: next version\n";
 
-/// The same line for a version that SLEAN_DAEMON_FAST's fast path must answer (spec 030 FR18):
+/// The same line for a version that the daemon's fast path must answer (spec 030 FR18):
 /// with fast answers on, a served check of it answered otherwise is a failure, so a precision the
 /// fast path has is kept.
 const NEXT_VERSION_FAST: &str = "-- daemon-check: next version, answered fast\n";
@@ -349,15 +349,24 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     std::fs::create_dir_all(scratch.join("sockets")).map_err(|e| e.to_string())?;
     let mut env: Vec<(String, String)> = vec![
         (
-            "SLEAN_DAEMON_DIR".into(),
-            scratch.join("sockets").display().to_string(),
+            "SLEAN_TUNE".into(),
+            crate::util::list_env(
+                "SLEAN_TUNE",
+                &[
+                    format!("daemon-dir={}", scratch.join("sockets").display()),
+                    "daemon-idle-secs=3600".into(),
+                    // A daemon per import set: as many as the jobs check at once, so none stops
+                    // another's.
+                    format!("daemon-max={}", jobs * 2),
+                ],
+            ),
         ),
-        ("SLEAN_DAEMON_IDLE".into(), "3600".into()),
-        // A daemon per import set: as many as the jobs check at once, so none stops another's.
-        ("SLEAN_DAEMON_MAX".into(), (jobs * 2).to_string()),
         (
-            "SLEAN_DAEMON_LOG".into(),
-            scratch.join("checks.jsonl").display().to_string(),
+            "SLEAN_LOG".into(),
+            crate::util::list_env(
+                "SLEAN_LOG",
+                &[format!("daemon={}", scratch.join("checks.jsonl").display())],
+            ),
         ),
     ];
     if let Some(lp) = args.value("lean-path") {
@@ -368,8 +377,10 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         files.len(),
         scratch.display()
     );
-    // spec 030 FR18: whether the daemons answer fast (`SLEAN_DAEMON_FAST`, inherited by them).
-    let fast_mode = std::env::var("SLEAN_DAEMON_FAST").is_ok_and(|v| v == "1" || v == "defer");
+    // spec 030 FR18: whether the check expects the daemons to answer fast (`SLEAN_TUNE=daemon-fast=
+    // full` or `deferred`, inherited by them).
+    let fast_mode =
+        slean_config::tune::<String>("daemon-fast").is_some_and(|v| v == "full" || v == "deferred");
     let done = Mutex::new(0usize);
     let reports = par_map(&files, jobs, |rel| {
         let mut report = FileReport {
@@ -472,7 +483,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     for m in &mismatches {
         println!("MISMATCH: {m}");
     }
-    // spec 030 FR18: fast answers (SLEAN_DAEMON_FAST=1), and those their full runs contradicted
+    // spec 030 FR18: fast answers (the fast path), and those their full runs contradicted
     // (the daemons log them).
     let fast = std::fs::read_to_string(scratch.join("checks.jsonl"))
         .map(|s| {

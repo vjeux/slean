@@ -16,7 +16,7 @@ pub const USAGE: &str = "  lake-cdn-check [--slean BIN] [--reference LAKE]
       published to a local mirror (`cdn build`'s object and Lake files, `cdn publish --mirror`),
       and a workspace requiring it, and a second git dependency no object holds, at those
       revisions, cloned unbuilt (`lake update`). With SLEAN_CDN naming the mirror and SLEAN_OLEAN=1, slean's
-      `lake build` must install the published dependency's modules (SLEAN_CDN_LOG) and build only
+      `lake build` must install the published dependency's modules (SLEAN_LOG=cdn) and build only
       the other dependency's and the workspace's own, and Lean's `lake build -v` must then replay
       the published one; a second build must fetch nothing (FR4: no network once built). With
       SLEAN_CDN=0 (fetching is on by default), with SLEAN_CDN naming a missing mirror, and with
@@ -43,9 +43,9 @@ fn run_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &str)]) -> Result
         // No proof-term cache (spec 038 DEC-3), whose hits and misses would make the builds compared
         // here differ (spec 040 FR54's parity defaults).
         .env("SLEAN_PROOF_CACHE", "0")
-        .env_remove("SLEAN_CDN_LOG")
+        .env_remove("SLEAN_LOG")
         .env_remove("SLEAN_DAEMON")
-        .env_remove("SLEAN_LAKE_NATIVE")
+        .env_remove("SLEAN_OFF")
         .env_remove("SLEAN_NATIVE_SLEAN")
         .env_remove("SLEAN_OLEAN")
         .envs(env.iter().copied())
@@ -245,11 +245,11 @@ pub fn run(args: &Args) -> Result<(), String> {
     // FR4: installed from the mirror, only the workspace's own module built.
     let ws = copy("cdn")?;
     let log = scratch.join("cdn.log");
-    let log_s = log.display().to_string();
+    let log_s = format!("cdn={}", log.display());
     // `.olean` files (SLEAN_OLEAN=1): the install hydrates them, which Lean's Lake then replays.
     let env = [
         ("SLEAN_CDN", channel.as_str()),
-        ("SLEAN_CDN_LOG", log_s.as_str()),
+        ("SLEAN_LOG", log_s.as_str()),
         ("XDG_CACHE_HOME", cache_s.as_str()),
         ("SLEAN_OLEAN", "1"),
     ];
@@ -271,7 +271,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     );
     if !ok {
         failures.push(format!(
-            "first build with SLEAN_CDN:\n{}{}\nSLEAN_CDN_LOG:\n{installed}",
+            "first build with SLEAN_CDN:\n{}{}\nSLEAN_LOG=cdn:\n{installed}",
             first.out, first.err
         ));
     }
@@ -330,7 +330,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     }
     let missing_ws = copy("missing")?;
     let missing_log = scratch.join("missing.log");
-    let missing_log_s = missing_log.display().to_string();
+    let missing_log_s = format!("cdn={}", missing_log.display());
     let nowhere = format!("file://{}/nowhere", scratch.display());
     let missing = run_in(
         &missing_ws,
@@ -338,7 +338,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         &["build"],
         &[
             ("SLEAN_CDN", nowhere.as_str()),
-            ("SLEAN_CDN_LOG", missing_log_s.as_str()),
+            ("SLEAN_LOG", missing_log_s.as_str()),
             ("XDG_CACHE_HOME", cache_s.as_str()),
         ],
     )?;
@@ -349,14 +349,14 @@ pub fn run(args: &Args) -> Result<(), String> {
         " 5. SLEAN_CDN, missing mirror   exit {}  {}",
         missing.code,
         if missing_same {
-            "same as Lean's, noted in SLEAN_CDN_LOG"
+            "same as Lean's, noted in SLEAN_LOG=cdn"
         } else {
             "DIFFERENT"
         }
     );
     if !missing_same {
         failures.push(format!(
-            "with a missing mirror:\n{}{}\nSLEAN_CDN_LOG:\n{noted}",
+            "with a missing mirror:\n{}{}\nSLEAN_LOG=cdn:\n{noted}",
             missing.out, missing.err
         ));
     }
@@ -364,14 +364,14 @@ pub fn run(args: &Args) -> Result<(), String> {
     // does not know the option, never sees it.
     let nocdn_ws = copy("nocdn")?;
     let nocdn_log = scratch.join("nocdn.log");
-    let nocdn_log_s = nocdn_log.display().to_string();
+    let nocdn_log_s = format!("cdn={}", nocdn_log.display());
     let nocdn = run_in(
         &nocdn_ws,
         &lake,
         &["build", "--no-cdn"],
         &[
             ("SLEAN_CDN", channel.as_str()),
-            ("SLEAN_CDN_LOG", nocdn_log_s.as_str()),
+            ("SLEAN_LOG", nocdn_log_s.as_str()),
             ("XDG_CACHE_HOME", cache_s.as_str()),
         ],
     )?;
@@ -387,7 +387,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     );
     if !nocdn_same {
         failures.push(format!(
-            "lake build --no-cdn with a mirror named:\n{}{}\nSLEAN_CDN_LOG lines: {}",
+            "lake build --no-cdn with a mirror named:\n{}{}\nSLEAN_LOG=cdn lines: {}",
             nocdn.out,
             nocdn.err,
             lines(&nocdn_log)
@@ -396,11 +396,11 @@ pub fn run(args: &Args) -> Result<(), String> {
     // spec 038 FR2: a native build gets the object as the dependency's store, nothing hydrated.
     let native_ws = copy("native")?;
     let native_log = scratch.join("native.log");
-    let native_log_s = native_log.display().to_string();
+    let native_log_s = format!("cdn={}", native_log.display());
     let sysroot_s = toolchain.display().to_string();
     let native_env = [
         ("SLEAN_CDN", channel.as_str()),
-        ("SLEAN_CDN_LOG", native_log_s.as_str()),
+        ("SLEAN_LOG", native_log_s.as_str()),
         ("XDG_CACHE_HOME", cache_s.as_str()),
         ("LEAN_SYSROOT", sysroot_s.as_str()),
     ];
@@ -427,7 +427,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     );
     if !stored {
         failures.push(format!(
-            "native build with SLEAN_CDN (store {}, hydrated {hydrated}):\n{}{}\nSLEAN_CDN_LOG:\n{nlog}",
+            "native build with SLEAN_CDN (store {}, hydrated {hydrated}):\n{}{}\nSLEAN_LOG=cdn:\n{nlog}",
             store.is_file(),
             n1.out,
             n1.err

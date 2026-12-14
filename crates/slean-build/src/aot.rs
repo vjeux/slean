@@ -114,7 +114,7 @@ fn trace_reads(trace: &Value, ir_hash: &str, compiler: &str) -> Option<Vec<(Name
 /// Whether AOT libraries are built and loaded: unless `SLEAN_OFF=aot` (spec 015 FR4, DEC-1; spec
 /// 007 FR5).
 pub fn aot_enabled() -> bool {
-    !slean_config::off("aot")
+    enabled_by(std::env::var_os("SLEAN_OFF").as_deref())
 }
 
 /// [`aot_enabled`] for a value of `SLEAN_OFF`.

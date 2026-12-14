@@ -467,7 +467,7 @@ pub struct SideRun {
     pub log: NormalizedLog,
     /// Every file the build created, restamped or deleted, with its content hash.
     pub outputs: BTreeMap<String, String>,
-    /// slean's `lake`: its `SLEAN_LAKE_NATIVE_LOG` lines (`native: …`, `delegated (why): …`).
+    /// slean's `lake`: its `SLEAN_LOG=lake-native` lines (`native: …`, `delegated (why): …`).
     #[serde(default)]
     pub lake_path: Vec<String>,
     /// The no-op rebuild that followed a successful build (FR9).
@@ -562,10 +562,15 @@ pub fn build_side(
     let _ = std::fs::remove_file(&native_log);
     let mut own = b.own_env.clone();
     if b.side == "slean" {
-        own.push((
-            "SLEAN_LAKE_NATIVE_LOG".into(),
-            native_log.to_string_lossy().to_string(),
-        ));
+        // spec 007 FR4: the item joins a SLEAN_LOG the run already sets.
+        let item = format!("lake-native={}", native_log.display());
+        match own.iter_mut().find(|(k, _)| k == "SLEAN_LOG") {
+            Some((_, v)) => {
+                v.push(',');
+                v.push_str(&item);
+            }
+            None => own.push(("SLEAN_LOG".into(), item)),
+        }
     }
     let mut args = vec!["build".to_string()];
     args.extend(pkg.targets.iter().cloned());

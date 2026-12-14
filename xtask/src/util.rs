@@ -228,6 +228,18 @@ pub fn par_map<T: Sync, R: Send>(items: &[T], jobs: usize, f: impl Fn(&T) -> R +
         .collect()
 }
 
+/// spec 007's list variable `var` (`SLEAN_TUNE`, `SLEAN_LOG`, …) for a child process: this
+/// process's items, then `items`, which win (the last value of a key or area does).
+pub fn list_env(var: &str, items: &[String]) -> String {
+    let mut all: Vec<String> = std::env::var(var)
+        .ok()
+        .filter(|v| !v.is_empty())
+        .into_iter()
+        .collect();
+    all.extend(items.iter().cloned());
+    all.join(",")
+}
+
 #[cfg(test)]
 mod build_stamp_tests {
     use super::*;

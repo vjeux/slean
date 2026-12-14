@@ -64,8 +64,8 @@ pub enum Lake {
 /// `lakefile.lean` elaborated into its `.olean`), so a request the daemon declines runs cold with
 /// the same result. `Err` names why not.
 pub fn daemon_routable(args: &[String]) -> Result<(), String> {
-    if std::env::var_os("SLEAN_LAKE_NATIVE").is_some_and(|v| v == "0") {
-        return Err("SLEAN_LAKE_NATIVE=0".into());
+    if slean_config::off("lake-native") {
+        return Err("SLEAN_OFF=lake-native".into());
     }
     if super::offer::is_child(args) {
         return Err("--slean-describe".into());
@@ -180,8 +180,8 @@ impl From<&str> for Delegated {
 /// `lake_env`).
 pub fn try_lake(args: &[String]) -> Lake {
     // On by default since Lake's tests pass with it (95 of 95, the same build outputs as Lean's
-    // Lake gives); `SLEAN_LAKE_NATIVE=0` turns it off.
-    if std::env::var_os("SLEAN_LAKE_NATIVE").is_some_and(|v| v == "0") {
+    // Lake gives); `SLEAN_OFF=lake-native` turns it off.
+    if slean_config::off("lake-native") {
         return Lake::Delegate(None);
     }
     // The native Lake follows Lean v4.36's (spec 036 FR2): v4.37's Lake changed the builds it
@@ -774,23 +774,15 @@ fn create_manifest(dir: &std::path::Path, root: &super::workspace::Package) -> R
         .map_err(|e| format!("writing lake-manifest.json: {e}"))
 }
 
-/// Appends the invocation to `SLEAN_LAKE_NATIVE_LOG`, when set (a record of what ran natively).
+/// Writes the invocation to the `lake-native` log, when on (a record of what ran natively).
 fn log_native(args: &[String]) {
     log_line(&format!("native: lake {}", args.join(" ")));
 }
 
-/// Appends a line to `SLEAN_LAKE_NATIVE_LOG`, when set: `native: …` for the invocations the Rust
-/// path ran, `delegated: …` for those it handed to Lean's Lake.
+/// Writes a line to the `lake-native` log (`SLEAN_LOG=lake-native[=<file>]`), when on: `native: …`
+/// for the invocations the Rust path ran, `delegated: …` for those it handed to Lean's Lake.
 fn log_line(line: &str) {
-    if let Some(log) = std::env::var_os("SLEAN_LAKE_NATIVE_LOG")
-        && let Ok(mut f) = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(log)
-    {
-        use std::io::Write;
-        let _ = writeln!(f, "{line}");
-    }
+    slean_config::logln!("lake-native", "{line}");
 }
 
 /// `Lean.toolchain` of the Lean release slean implements (`Init/Meta/Defs.lean`: the origin, `:v`

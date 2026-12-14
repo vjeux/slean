@@ -11,7 +11,7 @@ use crate::{Fp, NamePart};
 use lean_types::init::prelude::{Name, NameView};
 
 /// The database's fingerprint of a `Name` ([`crate::name_parts_fp`]), memoized per thread by the
-/// name's cached hash and its structure (a name never changes; with `SLEAN_RECORD_NAMES` each
+/// name's cached hash and its structure (a name never changes; with `SLEAN_DEBUG=record-names` each
 /// name is hashed again, so that its text is registered).
 pub fn name_fp(n: &Name) -> Fp {
     use lean_obj::Value;

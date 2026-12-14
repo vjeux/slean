@@ -120,7 +120,7 @@ impl Request {
 pub struct Exit {
     /// The process exit code the cold run would have.
     pub code: i32,
-    /// What the daemon did (reuse, timings), for `SLEAN_DAEMON_LOG` and the benchmarks.
+    /// What the daemon did (reuse, timings), for `SLEAN_LOG=daemon` and the benchmarks.
     pub stats: Value,
 }
 

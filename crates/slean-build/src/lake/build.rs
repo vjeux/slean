@@ -451,7 +451,7 @@ pub struct BuildOptions {
 }
 
 /// spec 030 FR20: what runs a module's `lean`. The module job hands it the toolchain's `lean`,
-/// Lake's arguments and the environment the job sets (`LEAN_PATH`, and `SLEAN_NATIVE_IMPORTS`
+/// Lake's arguments and the environment the job sets (`LEAN_PATH`, and `SLEAN_INTERNAL_NATIVE_IMPORTS`
 /// when set), and reads back the process's output; the files are written by then. A runner that
 /// returns `None` declines, and the job starts `lean` itself. A runner that keeps `lean` warm must
 /// give what a fresh process gives: the same files, stdout, stderr and exit status.
@@ -552,7 +552,7 @@ pub struct Plan {
     /// For each module, its object file job, if any.
     co_of: Vec<Option<usize>>,
     /// spec 038 FR2: modules are built as their own `.slean` files and read where they are held
-    /// natively (`SLEAN_NATIVE_SLEAN=1`, opt-in for now; never with `SLEAN_OLEAN=1`).
+    /// natively (the default, not with `SLEAN_OFF=native-slean`; never with `SLEAN_OLEAN=1`).
     pub native_slean: bool,
 }
 
@@ -600,17 +600,17 @@ enum ExtraDep {
     Delegated(OnceLock<Result<BuildTrace, String>>),
 }
 
-/// Whether `SLEAN_PRECOMPILE_CLANG` (its value, if set) asks for Lake's precompilation with clang
-/// (`.so` files and the traces stock Lake writes, spec 031 DEC-6): `1` does.
+/// Whether `SLEAN_TUNE=precompile=<value>` asks for Lake's precompilation with clang (`.so` files
+/// and the traces stock Lake writes, spec 031 DEC-6): `clang` does.
 fn precompile_clang_wanted(value: Option<&str>) -> bool {
-    value == Some("1")
+    value == Some("clang")
 }
 
 /// spec 015 FR21, spec 031 DEC-6: whether a library Lake precompiles (`precompileModules`,
 /// `precompileLibrary`, `precompileImports`) builds natively: its modules planned as any other
 /// library's, run by slean's JIT/AOT, with no `.so` and no `--load-dynlib` for importers (job counts
 /// and importers' traces are then slean's own, not stock Lake's). `Err` says why it goes to Lake
-/// instead: `clang` asked (`SLEAN_PRECOMPILE_CLANG=1`), native code linked in (`moreLinkArgs`),
+/// instead: `clang` asked (`SLEAN_TUNE=precompile=clang`), native code linked in (`moreLinkArgs`),
 /// or an extern symbol slean cannot call in one of its modules (perf-jit's detector: every
 /// module's source, and the IR of the modules built, for externs a macro generates).
 /// spec 015 FR21: whether Lake built shared libraries for package `p`: a `.so`, `.dylib` or `.dll`
@@ -644,7 +644,7 @@ fn precompile_natively(
     clang: bool,
 ) -> Result<(), String> {
     if clang {
-        return Err("SLEAN_PRECOMPILE_CLANG=1".into());
+        return Err("SLEAN_TUNE=precompile=clang".into());
     }
     if !p.config.lean.more_link_args.is_empty() || !l.lean.more_link_args.is_empty() {
         return Err("moreLinkArgs".into());
@@ -1655,9 +1655,8 @@ impl Plan {
                     .iter()
                     .filter(|x| x.pkg == m.pkg && x.lib == m.lib)
                     .collect();
-                let clang = precompile_clang_wanted(
-                    std::env::var("SLEAN_PRECOMPILE_CLANG").ok().as_deref(),
-                );
+                let clang =
+                    precompile_clang_wanted(slean_config::tune::<String>("precompile").as_deref());
                 if let Err(why) = precompile_natively(p, l, &mods, clang) {
                     bad.push(format!("{} ({why})", precompiled.join(", ")));
                 }
@@ -2897,7 +2896,7 @@ impl Plan {
     /// build: every transitive import in a library with `precompileModules`, every one in a library
     /// with `precompileLibrary` but `i`'s own, and every one when `i`'s library has
     /// `precompileImports`; in the plan's order. `lean` runs their `[builtin_init]` initializers, as
-    /// their native code would have (`SLEAN_NATIVE_IMPORTS`, perf-jit's contract).
+    /// their native code would have (`SLEAN_INTERNAL_NATIVE_IMPORTS`, perf-jit's contract).
     fn native_imports(&self, i: usize) -> Vec<Name> {
         let lib_of = |j: usize| {
             let m = &self.modules[j];
@@ -3011,7 +3010,7 @@ impl Plan {
         let mut env = vec![("LEAN_PATH".to_string(), lean_path.to_string())];
         if !natives.is_empty() {
             env.push((
-                "SLEAN_NATIVE_IMPORTS".to_string(),
+                "SLEAN_INTERNAL_NATIVE_IMPORTS".to_string(),
                 natives_file.display().to_string(),
             ));
         }
@@ -3309,11 +3308,12 @@ mod tests {
         }
     }
 
-    /// spec 015 FR21 (spec 031 DEC-6): `SLEAN_PRECOMPILE_CLANG=1` keeps Lake's precompilation with
-    /// clang; unset or any other value, slean's JIT/AOT runs a pure-Lean precompiled library.
+    /// spec 015 FR21 (spec 031 DEC-6): `SLEAN_TUNE=precompile=clang` keeps Lake's precompilation
+    /// with clang; unset or any other value, slean's JIT/AOT runs a pure-Lean precompiled library.
     #[test]
     fn precompilation_goes_to_clang_only_when_asked() {
-        assert!(precompile_clang_wanted(Some("1")));
+        assert!(precompile_clang_wanted(Some("clang")));
+        assert!(!precompile_clang_wanted(Some("1")));
         assert!(!precompile_clang_wanted(None));
         assert!(!precompile_clang_wanted(Some("0")));
         assert!(!precompile_clang_wanted(Some("")));

@@ -309,11 +309,11 @@ mod tests {
                 .count();
             assert_eq!(own, ENV_SLOTS.max(sl.env.len()), "{:?}", spec.env);
         }
-        // spec 015 FR21: an item's own variables (Lake's tests: SLEAN_PRECOMPILE_CLANG=1) take
+        // spec 015 FR21: an item's own variables (Lake's tests: SLEAN_TUNE=precompile=clang) take
         // padding slots, so the count stays the same; other items add none.
         let sl = Slean::with_env(&bin, vec![]).unwrap();
         let extra = crate::corpus::item_slean_env("tests/lake/tests/precompileLink");
-        assert_eq!(extra, &[("SLEAN_PRECOMPILE_CLANG", "1")]);
+        assert_eq!(extra, &[("SLEAN_TUNE", "precompile=clang")]);
         assert!(crate::corpus::item_slean_env("tests/elab/1234.lean").is_empty());
         // spec 013 FR4: slean's test pinning the reference kernel's heartbeats runs on it.
         assert_eq!(
@@ -323,7 +323,7 @@ mod tests {
         // spec 040 FR53: the items asserting `.olean` files also get SLEAN_OLEAN=1.
         assert_eq!(
             crate::corpus::item_slean_env("tests/lake/tests/copyDep"),
-            &[("SLEAN_PRECOMPILE_CLANG", "1"), ("SLEAN_OLEAN", "1")]
+            &[("SLEAN_TUNE", "precompile=clang"), ("SLEAN_OLEAN", "1")]
         );
         assert_eq!(
             crate::corpus::item_slean_env("tests/pkg/rebuild"),
@@ -336,11 +336,11 @@ mod tests {
             .filter(|(k, _)| k.to_string_lossy().starts_with("SLEAN_"))
             .collect();
         assert_eq!(own.len(), ENV_SLOTS, "{:?}", spec.env);
-        assert!(
-            own.iter()
-                .any(|(k, v)| k.to_string_lossy() == "SLEAN_PRECOMPILE_CLANG"
-                    && v.as_ref().is_some_and(|v| v.to_string_lossy() == "1"))
-        );
+        assert!(own.iter().any(|(k, v)| {
+            k.to_string_lossy() == "SLEAN_TUNE"
+                && v.as_ref()
+                    .is_some_and(|v| v.to_string_lossy() == "precompile=clang")
+        }));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

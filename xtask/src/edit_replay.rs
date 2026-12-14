@@ -28,8 +28,8 @@ pub const USAGE: &str =
       instead: every K edits pick a theorem proved by tactics, and each adds a `skip` or a
       failing tactic to its proof. Each version is checked cold, by a daemon with
       declaration-level reuse (FR18, its full runs deferred as by default, FR22; with --full,
-      SLEAN_DAEMON_FAST=full, each fast answer's full run finishes before the next check) and,
-      unless --no-plain, by a daemon with Lean's reuse alone (SLEAN_DAEMON_FAST=0): stdout,
+      SLEAN_TUNE=daemon-fast=full, each fast answer's full run finishes before the next check) and,
+      unless --no-plain, by a daemon with Lean's reuse alone (SLEAN_OFF=daemon-fast): stdout,
       stderr and exit codes must be byte-identical, and a contradicted answer (by its full run
       or by a delayed check) fails the run. With --back-to-back each daemon checks a file's
       versions one after the other before the cold runs, as quick edits would reach it. Prints,
@@ -544,7 +544,7 @@ pub(crate) fn session(
     texts
 }
 
-/// What a daemon logged for one check (its `SLEAN_DAEMON_LOG` line).
+/// What a daemon logged for one check (its `SLEAN_LOG=daemon` line).
 #[derive(Clone, Debug, Default, serde::Serialize)]
 struct Served {
     start: String,
@@ -739,20 +739,36 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let daemon_env = |name: &str, fast: bool| -> Result<Vec<(String, String)>, String> {
         let dir = scratch.join(format!("sockets-{name}"));
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-        let mut env = vec![
-            ("SLEAN_DAEMON_DIR".to_string(), dir.display().to_string()),
-            ("SLEAN_DAEMON_IDLE".into(), "3600".into()),
-            ("SLEAN_DAEMON_MAX".into(), (jobs * 2).to_string()),
-            (
-                "SLEAN_DAEMON_LOG".into(),
-                scratch.join(format!("{name}.jsonl")).display().to_string(),
-            ),
+        let mut tune = vec![
+            format!("daemon-dir={}", dir.display()),
+            "daemon-idle-secs=3600".to_string(),
+            format!("daemon-max={}", jobs * 2),
         ];
         // The default fast path (deferred full runs), FR18's with `--full`, or none.
-        match (fast, full) {
-            (true, true) => env.push(("SLEAN_DAEMON_FAST".into(), "full".into())),
-            (true, false) => {}
-            (false, _) => env.push(("SLEAN_DAEMON_FAST".into(), "0".into())),
+        if fast && full {
+            tune.push("daemon-fast=full".into());
+        }
+        let mut env = vec![
+            (
+                "SLEAN_TUNE".to_string(),
+                crate::util::list_env("SLEAN_TUNE", &tune),
+            ),
+            (
+                "SLEAN_LOG".into(),
+                crate::util::list_env(
+                    "SLEAN_LOG",
+                    &[format!(
+                        "daemon={}",
+                        scratch.join(format!("{name}.jsonl")).display()
+                    )],
+                ),
+            ),
+        ];
+        if !fast {
+            env.push((
+                "SLEAN_OFF".into(),
+                crate::util::list_env("SLEAN_OFF", &["daemon-fast".into()]),
+            ));
         }
         if let Some(lp) = args.value("lean-path") {
             env.push(("LEAN_PATH".into(), lp.to_string()));

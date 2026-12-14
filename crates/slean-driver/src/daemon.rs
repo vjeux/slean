@@ -36,8 +36,8 @@ const USAGE: &str = "usage: slean daemon [--socket <path>] [--idle <seconds>] [-
 Serves `slean <file>.lean` checks from a warm process: imported environments and each file's
 command snapshots stay in memory, so an edit re-elaborates only from the first changed command.
 Clients use it with SLEAN_DAEMON=1 (or `slean --daemon <file>.lean`) and start it on demand; one
-daemon serves one slean binary, environment and import set (at most SLEAN_DAEMON_MAX, default 3,
-run at once). It exits after SLEAN_DAEMON_IDLE seconds without a request (default 900).
+daemon serves one slean binary, environment and import set (at most SLEAN_TUNE=daemon-max, default
+3, run at once). It exits after SLEAN_TUNE=daemon-idle-secs seconds without a request (default 900).
 
   --status       print the state of the daemons serving this environment
   --stop         stop them
@@ -182,14 +182,11 @@ fn serve_main(_args: Obj) -> Result<Obj, Obj> {
     // Commands elaborate without incremental snapshots, as on the command line, so that their
     // messages come out in its order (spec 030 FR12).
     slean_elab::language::lean::main::set_elab_snapshots(false);
-    // The fast path with deferred full runs by default (FR22, spec 006 FR9); `SLEAN_DAEMON_FAST=full`
-    // (or `1`) keeps FR18's full runs, `=0` turns the fast path off.
-    let fast_mode = std::env::var("SLEAN_DAEMON_FAST").unwrap_or_default();
-    let (fast_on, defer) = match fast_mode.as_str() {
-        "0" => (false, false),
-        "full" | "1" => (true, false),
-        _ => (true, true),
-    };
+    // The fast path with deferred full runs by default (FR22, spec 006 FR9);
+    // `SLEAN_TUNE=daemon-fast=full` keeps FR18's full runs, `SLEAN_OFF=daemon-fast` turns the fast
+    // path off.
+    let fast_on = !slean_config::off("daemon-fast");
+    let defer = slean_config::tune::<String>("daemon-fast").as_deref() != Some("full");
     let fast = fast_on && crate::carry_frames_to_tasks();
     if fast {
         slean_build::record::collect_commands(true);
@@ -419,12 +416,12 @@ struct LeanEngine {
     /// pointer comparison identifies them).
     reported: Vec<LArray<lean_types::lean::compacted_region::CompactedRegion>>,
     checks: u64,
-    /// Edits inside one command take the fast path (spec 030 FR18; off with `SLEAN_DAEMON_FAST=0`).
+    /// Edits inside one command take the fast path (spec 030 FR18; off with `SLEAN_OFF=daemon-fast`).
     fast: bool,
     /// Why the fast path was turned off (a fast answer its full run contradicted).
     fast_off: Option<String>,
     /// Fast answers leave their full runs for later (spec 030 FR22; not with
-    /// `SLEAN_DAEMON_FAST=full`).
+    /// `SLEAN_TUNE=daemon-fast=full`).
     defer: bool,
     /// Why deferring was turned off (a deferred answer its full run contradicted).
     defer_off: Option<String>,
@@ -525,7 +522,7 @@ impl LeanEngine {
     /// and leave everything those commands read as the previous run left it, elaborates the text
     /// up to the end of the new commands alone and reports the later commands' messages from the
     /// previous run, moved by the lines the edit added or removed; the full run continues in the
-    /// background. Unless `SLEAN_DAEMON_FAST=full`, the full run waits instead (FR22): the file
+    /// background. Unless `SLEAN_TUNE=daemon-fast=full`, the full run waits instead (FR22): the file
     /// keeps the new commands' snapshot with the later commands as its tail, which the next edit
     /// of the same commands reuses again. `Err` says why not.
     fn fast_check(
@@ -689,7 +686,7 @@ impl LeanEngine {
             }
             for (k, rec) in later.iter().enumerate() {
                 if let Some(r) = fast::conflict(&rec.reads, changed) {
-                    if std::env::var_os("SLEAN_DAEMON_FAST_DEBUG").is_some() {
+                    if slean_config::debug("daemon-fast") {
                         eprintln!(
                             "slean daemon: the command at byte {} read {r:?}",
                             spans[j + k].0
@@ -1255,13 +1252,10 @@ impl Engine for LeanEngine {
     }
 
     /// Lean marks an imported environment persistent (it is never freed), so every import a
-    /// process makes stays: past `SLEAN_DAEMON_IMPORTS` imports (default 3), a new process
+    /// process makes stays: past `SLEAN_TUNE=daemon-imports` imports (default 3), a new process
     /// serves the next check (spec 030 FR17).
     fn should_exit(&self) -> Option<String> {
-        let max = std::env::var("SLEAN_DAEMON_IMPORTS")
-            .ok()
-            .and_then(|v| v.parse::<usize>().ok())
-            .unwrap_or(3);
+        let max = slean_config::tune::<usize>("daemon-imports").unwrap_or(3);
         (self.reported.len() > max).then(|| format!("{} imports", self.reported.len()))
     }
 

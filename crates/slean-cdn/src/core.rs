@@ -106,7 +106,7 @@ pub fn own_lib_lean() -> Option<PathBuf> {
 
 /// Hydrates the running toolchain's Lean core if it has to be (FR8): run at the start of every
 /// tool, it costs one `stat` once hydrated. It writes nothing to standard output or error unless it
-/// fails (the toolchain cannot then find `Init`); what it did goes to `SLEAN_CDN_LOG`.
+/// fails (the toolchain cannot then find `Init`); what it did goes to `SLEAN_LOG=cdn=<file>`.
 pub fn ensure_own() {
     let Some(lib) = own_lib_lean() else {
         return;

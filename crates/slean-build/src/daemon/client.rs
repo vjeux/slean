@@ -302,9 +302,11 @@ fn attempt(
     }
 }
 
-/// Appends one JSON line per routed check to `SLEAN_DAEMON_LOG`, when set.
+/// Writes one JSON line per routed check to the `daemon` log (`SLEAN_LOG=daemon[=<file>]`), when on.
 fn log_request(ctx: &ClientContext, req: &Request, exit: &Exit, took: Duration) {
-    let Some(path) = ctx.var("SLEAN_DAEMON_LOG") else {
+    let Some(log) =
+        slean_config::env::log_in(ctx.var("SLEAN_LOG").map(|v| v.as_os_str()), "daemon")
+    else {
         return;
     };
     let line = serde_json::json!({
@@ -313,13 +315,7 @@ fn log_request(ctx: &ClientContext, req: &Request, exit: &Exit, took: Duration) 
         "client_ms": took.as_secs_f64() * 1000.0,
         "stats": exit.stats,
     });
-    if let Ok(mut f) = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(path)
-    {
-        let _ = writeln!(f, "{line}");
-    }
+    log.write(&format!("{line}\n"));
 }
 
 /// Connects to the daemon at `socket`, starting one when none answers. A daemon that is exiting
@@ -330,10 +326,11 @@ fn connect_or_start(ctx: &ClientContext, socket: &Path) -> Option<UnixStream> {
         return Some(s);
     }
     make_room(ctx, socket);
-    let timeout = ctx
-        .var("SLEAN_DAEMON_START_TIMEOUT")
-        .and_then(|v| v.to_str()?.parse::<u64>().ok())
-        .unwrap_or(120);
+    let timeout = slean_config::env::tune_in::<u64>(
+        ctx.var("SLEAN_TUNE").map(|v| v.as_os_str()),
+        "daemon-start-timeout-secs",
+    )
+    .unwrap_or(120);
     let deadline = Instant::now() + Duration::from_secs(timeout);
     let mut wait = Duration::from_millis(5);
     let mut child: Option<std::process::Child> = None;
@@ -439,14 +436,15 @@ fn import_set(ctx: &ClientContext, check: &args::CheckArgs) -> String {
 }
 
 /// Before a new daemon starts for `socket`: stops the least recently used daemons of this binary
-/// and environment past `SLEAN_DAEMON_MAX` (default 3; spec 030 FR17), by the time their lock files
+/// and environment past `SLEAN_TUNE=daemon-max` (default 3; spec 030 FR17), by the time their lock files
 /// were last touched (after each request).
 fn make_room(ctx: &ClientContext, socket: &Path) {
-    let max = ctx
-        .var("SLEAN_DAEMON_MAX")
-        .and_then(|v| v.to_str()?.parse::<usize>().ok())
-        .unwrap_or(3)
-        .max(1);
+    let max = slean_config::env::tune_in::<usize>(
+        ctx.var("SLEAN_TUNE").map(|v| v.as_os_str()),
+        "daemon-max",
+    )
+    .unwrap_or(3)
+    .max(1);
     let Ok(sockets) = ctx.sockets() else { return };
     let mut live: Vec<(std::time::SystemTime, PathBuf)> = sockets
         .into_iter()
