@@ -493,6 +493,21 @@ pub fn shows_fresh_names(s: &str) -> bool {
     .any(|p| s.contains(p))
 }
 
+/// Whether report text shows `text`'s number of lines as a standalone number, however it was counted:
+/// from its line breaks less one to `FileMap.positions.size` (the line breaks, the start and the
+/// end): reading the file map
+/// records nothing, so a later message counting the file's lines (Mathlib's longFile linter)
+/// would show another count once an edit moved lines (spec 030 FR18). A coincidental number
+/// only costs a decline.
+pub fn shows_line_count(s: &str, text: &str) -> bool {
+    let n = text.bytes().filter(|&b| b == b'\n').count() as u64;
+    let near = [n.saturating_sub(1), n, n + 1, n + 2];
+    s.split(|c: char| !c.is_ascii_digit())
+        .filter(|t| !t.is_empty() && t.len() <= 19)
+        .filter_map(|t| t.parse::<u64>().ok())
+        .any(|v| near.contains(&v))
+}
+
 /// Whether report text shows names that carry source positions: a `sorry`'s unique tag
 /// (`Mod.54.21.54.73.21.73._sorry._@.Mod._hyg.32`, `sorryAx` with `pp.explicit` or `pp.raw`,
 /// `` sorry `«Mod:54:21» `` with `pp.sorrySource`) and other macro-scoped names, whose line numbers
@@ -966,4 +981,25 @@ pub fn parse_logged(cmd: &CommandParsedSnapshot) -> bool {
     use lean_types::lean::message::MessageLogApi;
     let log = cmd.to_snapshot().diagnostics().msg_log();
     log.reported().view().size != &Nat::small(0) || log.unreported().view().size != &Nat::small(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 030 FR18: a later message showing the file's number of lines (or one off) declines an
+    /// edit that moves lines; other numbers do not.
+    #[test]
+    fn messages_counting_the_files_lines_are_seen() {
+        let text = "a\nb\nc\nd\n";
+        assert!(shows_line_count("This file is 4 lines long", text));
+        assert!(shows_line_count("5 lines", text));
+        assert!(shows_line_count("f.lean:9:0: info: 3", text));
+        // `FileMap.positions.size`: the 4 line breaks, the start and the end.
+        assert!(shows_line_count("6 lines", text));
+        assert!(!shows_line_count("7 lines", text));
+        assert!(!shows_line_count("This file is 40 lines long", text));
+        assert!(!shows_line_count("x14 lines", text));
+        assert!(!shows_line_count("no numbers here", text));
+    }
 }

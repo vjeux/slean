@@ -410,6 +410,9 @@ fn decide(
     if shift != 0 && rl::shows_positions(&later_text) {
         return Err("lines moved and a later message shows a name with a position".into());
     }
+    if shift != 0 && rl::shows_line_count(&later_text, old_text) {
+        return Err("a later message may count the file's lines".into());
+    }
     let mut later_diags = Vec::new();
     moved_diagnostics(
         &rl::command_tree(&oc.cmds[j]),

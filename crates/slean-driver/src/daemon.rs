@@ -746,6 +746,13 @@ impl LeanEngine {
             if shift != 0 && daemon_fast::shows_positions(&report.out[report.splice_at..]) {
                 return Err("lines moved and a later message shows a name with a position".into());
             }
+            // The reused messages come from the run of `source`: the tail's for a deferred file.
+            let source: &str = old.tail.as_ref().map_or(&old.text, |t| &t.old_text);
+            if report.shift != 0
+                && daemon_fast::shows_line_count(&report.out[report.splice_at..], source)
+            {
+                return Err("a later message may count the file's lines".into());
+            }
             Ok(())
         })();
         if let Err(why) = checked {
