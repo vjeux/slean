@@ -341,6 +341,11 @@ Lean.Syntax.isNameLit? = core_data::init::meta::defs::syntax_is_name_lit_q
 Lean.quoteNameMk = core_data::init::meta::defs::quote_name_mk
 _private.Init.Meta.Defs.0.Lean.getEscapedNameParts? = core_data::init::meta::defs::get_escaped_name_parts_q
 _private.Init.Meta.Defs.0.Lean.Name.Internal.Meta.toString = core_data::init::meta::defs::name_internal_meta_to_string
+Lean.githash = core_data::init::meta::defs::githash
+Lean.versionString = core_data::init::meta::defs::version_string
+Lean.Name.reprPrec = core_data::init::meta::defs::name_repr_prec
+Lean.Name.instRepr = core_data::init::meta::defs::name_inst_repr
+Lean.instQuoteNameMkStr1 = core_data::init::meta::defs::inst_quote_name_mk_str1
 
 # Init.Syntax (Init/Syntax.lean)
 Lean.Syntax.setArgs = core_data::init::syntax::syntax_set_args
@@ -1528,7 +1533,6 @@ instLTUSize = gen_constants::c_l_instltusize
 _private.Init.Dynamic.0.DynamicPointed = gen_constants::c_l_private_init_dynamic_0_dynamicpointed
 Lean.Grind.AC.hugeFuel = gen_constants::c_l_lean_grind_ac_hugefuel
 # pending (generated constants, off until their landing gate): Lean.Grind.CommRing.hugeFuel = gen_constants::c_l_lean_grind_commring_hugefuel
-# pending (generated constants, off until their landing gate): Lean.Name.instRepr = gen_constants::c_l_lean_name_instrepr
 # pending (generated constants, off until their landing gate): Lean.Syntax.instBEq = gen_constants::c_l_lean_syntax_instbeq
 # pending (generated constants, off until their landing gate): Lean.Syntax.instCoeIdentTSyntaxConsSyntaxNodeKindMkStr4Nil = gen_constants::c_l_lean_syntax_instcoeidenttsyntaxconssyntaxnodekindmkstr4nil
 # pending (generated constants, off until their landing gate): Lean.Syntax.instCoeTermTSyntaxConsSyntaxNodeKindMkStr4Nil = gen_constants::c_l_lean_syntax_instcoetermtsyntaxconssyntaxnodekindmkstr4nil
@@ -1545,7 +1549,6 @@ Lean.Grind.AC.hugeFuel = gen_constants::c_l_lean_grind_ac_hugefuel
 # pending (generated constants, off until their landing gate): Lean.idEndEscape = gen_constants::c_l_lean_idendescape
 # pending (generated constants, off until their landing gate): Lean.instQuoteBoolMkStr1 = gen_constants::c_l_lean_instquoteboolmkstr1
 # pending (generated constants, off until their landing gate): Lean.instQuoteCharCharLitKind = gen_constants::c_l_lean_instquotecharcharlitkind
-# pending (generated constants, off until their landing gate): Lean.instQuoteNameMkStr1 = gen_constants::c_l_lean_instquotenamemkstr1
 # pending (generated constants, off until their landing gate): Lean.instQuoteNatNumLitKind = gen_constants::c_l_lean_instquotenatnumlitkind
 # pending (generated constants, off until their landing gate): Lean.instQuoteRawMkStr1 = gen_constants::c_l_lean_instquoterawmkstr1
 # pending (generated constants, off until their landing gate): Lean.instQuoteStringStrLitKind = gen_constants::c_l_lean_instquotestringstrlitkind
