@@ -13,7 +13,7 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-pub const USAGE: &str = "  link-check [--run-tests | --startup-gap] [--owner NAME] [--jobs N] [--profile P]
+pub const USAGE: &str = "  link-check [--init-std] [--run-tests | --startup-gap] [--owner NAME] [--jobs N] [--profile P]
       Links slean (the profile its toolchain was built with, or --profile) without Lean's compiled implementation (libLean.a, libLeanOriginals.a: every
       module outside Init and Std) and lists the unresolved symbols by owner and module: what the
       Rust port still needs from Lean's compiled code. Needs a `cargo xtask slean` build; captures
@@ -28,6 +28,9 @@ pub const USAGE: &str = "  link-check [--run-tests | --startup-gap] [--owner NAM
       symbols, by module. The run's directory (/tmp/slean-link-check-<pid>) is removed at the end,
       its reports (unresolved.tsv, startup-gap.tsv, discovery.tsv, link-stderr.txt) copied to
       target/link-check/; --keep keeps it, the all-Rust toolchains it builds included.
+      --init-std also leaves out Init's and Std's compiled code (libInit.a, libStd.a,
+      libInitStdOriginals.a): the unresolved symbols are the zero-C work left, by slean-init lane
+      (spec 002 FR29).
 ";
 
 /// The quoted arguments of a printed link command (`KEY="v" "cc" "-m64" ...`): the environment
@@ -129,8 +132,9 @@ struct NoImplLink {
 impl NoImplLink {
     /// The command `cargo xtask slean` links slean with (`cargo rustc --print=link-args`, keeping
     /// the codegen units' objects rustc deletes after its own link), minus libLean.a and
-    /// libLeanOriginals.a.
-    fn capture(root: &Path, profile: &str) -> Result<NoImplLink, String> {
+    /// libLeanOriginals.a, and with `init_std` minus Init's and Std's compiled code too (spec 002
+    /// FR29: libInit.a, libStd.a, libInitStdOriginals.a and Init's and Std's originals).
+    fn capture(root: &Path, profile: &str, init_std: bool) -> Result<NoImplLink, String> {
         let link_args = root.join("target/slean/link-args.txt");
         if !link_args.exists() {
             return Err(
@@ -170,14 +174,16 @@ impl NoImplLink {
         // members).
         let mut args = vec![];
         for a in rest {
-            if a.ends_with("/libLean.a") {
+            if left_out(a, init_std) {
                 continue;
             }
             if let Some(dir) = a.strip_suffix("/libLeanOriginals.a") {
-                let rsp = Path::new(dir).join("libLeanOriginals.rsp");
-                let text =
-                    std::fs::read_to_string(&rsp).map_err(|e| format!("{}: {e}", rsp.display()))?;
-                args.extend(kept_originals(&text));
+                if !init_std {
+                    let rsp = Path::new(dir).join("libLeanOriginals.rsp");
+                    let text = std::fs::read_to_string(&rsp)
+                        .map_err(|e| format!("{}: {e}", rsp.display()))?;
+                    args.extend(kept_originals(&text));
+                }
                 continue;
             }
             args.push(a.clone());
@@ -208,6 +214,17 @@ impl NoImplLink {
             String::from_utf8_lossy(&link.stderr).to_string(),
         ))
     }
+}
+
+/// Whether link-check's relink leaves out link argument `a`: Lean's compiled implementation
+/// (libLean.a) always, and with `init_std` Init's and Std's compiled code too (spec 002 FR29: what
+/// still needs it is the zero-C work left).
+fn left_out(a: &str, init_std: bool) -> bool {
+    a.ends_with("/libLean.a")
+        || (init_std
+            && ["/libInit.a", "/libStd.a", "/libInitStdOriginals.a"]
+                .iter()
+                .any(|l| a.ends_with(l)))
 }
 
 /// spec 040 FR27: the members of libLeanOriginals.a (its response file, one quoted object path per
@@ -1155,7 +1172,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         })
         .filter(|p| !p.is_empty())
         .unwrap_or_else(|| "release".into());
-    let link = NoImplLink::capture(&root, &profile)?;
+    // spec 002 FR29: `--init-std` also leaves out Init's and Std's compiled code, so what is left
+    // unresolved is the zero-C work: the Init and Std code Rust still calls, by lane.
+    let init_std = args.iter().any(|a| a == "--init-std");
+    let link = NoImplLink::capture(&root, &profile, init_std)?;
     let tmp = std::env::temp_dir().join(format!("slean-link-check-{}", std::process::id()));
     std::fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
     // The run's directory goes when link-check returns, its reports copied to
@@ -1182,8 +1202,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .output()
         .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
         .unwrap_or_default();
+    let without = if init_std {
+        "Lean's compiled implementation, Init's and Std's included"
+    } else {
+        "Lean's compiled implementation"
+    };
     if ok && undefined.is_empty() {
-        println!("link-check at {head}: slean links without Lean's compiled implementation");
+        println!("link-check at {head}: slean links without {without}");
         // spec 040 FR36: a clean link still leaves the run-time lookups (init steps, alias
         // statics, delegations to originals), which --startup-gap reports and --discover and
         // --run-tests reach by running the binary (the link went clean at 1ddb61cf, Dec 12).
@@ -1191,7 +1216,17 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             return Ok(());
         }
     }
-    let index = symbol_index(&[lib.join("libLean.rsp"), lib.join("libLeanOriginals.rsp")])?;
+    let index = if init_std {
+        symbol_index(
+            &["libInit.rsp", "libStd.rsp", "libInitStdOriginals.rsp"]
+                .map(|r| lib.join(r))
+                .into_iter()
+                .filter(|r| r.is_file())
+                .collect::<Vec<_>>(),
+        )?
+    } else {
+        symbol_index(&[lib.join("libLean.rsp"), lib.join("libLeanOriginals.rsp")])?
+    };
     let owner_of = |s: &str| {
         index
             .get(s)
@@ -1211,7 +1246,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             .or_default() += 1;
     }
     println!(
-        "link-check at {head}: {} unresolved symbols without Lean's compiled implementation\n\n| owner | symbols | modules | most |\n|---|--:|--:|---|",
+        "link-check at {head}: {} unresolved symbols without {without}\n\n| owner | symbols | modules | most |\n|---|--:|--:|---|",
         undefined.len()
     );
     let mut rows: Vec<(&String, &BTreeMap<String, usize>)> = by_owner.iter().collect();
@@ -2313,6 +2348,36 @@ mod stub_visibility_tests {
 /// the run-time lookups (--startup-gap, --discover, --run-tests).
 fn continue_after_clean_link(startup_gap: bool, discover: bool, run_tests: bool) -> bool {
     startup_gap || discover || run_tests
+}
+
+#[cfg(test)]
+mod init_std_tests {
+    /// spec 002 FR29: `--init-std` leaves Init's and Std's compiled code out of the relink, as
+    /// link-check always leaves Lean's; their originals stay otherwise.
+    #[test]
+    fn init_std_leaves_out_init_and_std_code() {
+        for a in ["/t/lib/libLean.a"] {
+            assert!(super::left_out(a, false) && super::left_out(a, true), "{a}");
+        }
+        for a in [
+            "/t/lib/libInit.a",
+            "/t/lib/libStd.a",
+            "/t/lib/libInitStdOriginals.a",
+        ] {
+            assert!(
+                !super::left_out(a, false) && super::left_out(a, true),
+                "{a}"
+            );
+        }
+        for a in [
+            "/t/lib/libslean_rt.a",
+            "-lm",
+            "/t/lib/libLeanOriginals.a",
+            "/t/libStdx.a",
+        ] {
+            assert!(!super::left_out(a, true), "{a}");
+        }
+    }
 }
 
 #[cfg(test)]

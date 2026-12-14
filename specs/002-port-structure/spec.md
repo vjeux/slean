@@ -67,7 +67,7 @@ Lean's implementation (about 210k lines of Lean: elaborator, Meta, tactics, comp
 | FR26 | `review: no environment-held callback is a Rust closure; each is a pap of an exported lambda entry`; `oracle lean-tests` (incremental snapshot tests) | review, integration |
 | FR27 | `oracle slean-tests` (tests/lean/tactic/cutsat_to_expr_shared.lean: the distinct big-number objects in cutsat's div, mod and pow proofs and in the bound of Batteries' Array.scanlMFast) | integration |
 | FR28 | `stdlib::tests::the_link_leaves_out_lean_lake_and_leanexport_code`; lean-obj-macros `only_modules_with_originals_keep_original_glue`; `util::build_stamp_tests::a_stale_or_failed_toolchain_is_refused` (the stamp names the link); `oracle lean-tests --landing-gate --full-corpus` and `oracle slean-tests` on the default build | unit, integration |
-| FR29 | `init_and_std_modules_forward_to_their_originals`, `lean_calls_name_the_symbols_rust_calls` (xtask abi_gen); review: slean-init's ports swap their modules through `xtask slean` (its stdlib step) like a Lean module's; `oracle lean-tests --landing-gate` (0 failures, spec 004 FR2) on that build; `xtask link-check` lists what still needs compiled Init and Std code | integration, review |
+| FR29 | `init_and_std_modules_forward_to_their_originals`, `lean_calls_name_the_symbols_rust_calls` (xtask abi_gen); review: slean-init's ports swap their modules through `xtask slean` (its stdlib step) like a Lean module's; `oracle lean-tests --landing-gate` (0 failures, spec 004 FR2) on that build; `xtask link-check --init-std` lists what still needs compiled Init and Std code, by lane (`init_std_leaves_out_init_and_std_code`, xtask link_check) | integration, review |
 
 ## Decision log
 
