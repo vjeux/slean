@@ -789,6 +789,7 @@ Lean.Elab.Eval
 Lean.Util.LakePath
 Lean.Elab.Frontend
 Lean.Elab.Do
+Init.Data.ByteArray.Basic
 Init.Data.ByteArray.Extra
 Lean.Data.NameTrie
 Lean.Data.PrefixTree

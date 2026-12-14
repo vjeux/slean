@@ -72,6 +72,7 @@ init::data::bit_vec::basic::zero_extend
 init::data::bit_vec::basic_aux::add
 init::data::bit_vec::basic_aux::of_nat_clamp
 init::data::bit_vec::basic_aux::sub
+init::data::byte_array::basic::copy_slice
 init::data::byte_array::extra::to_u_int64_le_bang
 init::data::fin::basic::add
 init::data::fin::basic::div

@@ -20,6 +20,18 @@ pub fn path_separator() -> u32 {
     }
 }
 
+/// `System.FilePath.pathSeparators` (a constant): `['\\', '/']` on Windows, else `['/']` (characters
+/// boxed).
+pub fn path_separators() -> lean_types::List<lean_obj::Obj> {
+    use lean_types::ListApi as _;
+    let seps: &[char] = if is_windows() { &['\\', '/'] } else { &['/'] };
+    lean_types::List::from_vec(
+        seps.iter()
+            .map(|&c| lean_obj::Obj::boxed(c as usize))
+            .collect(),
+    )
+}
+
 /// Whether `c` is one of `System.FilePath.pathSeparators` (`['\\', '/']` on Windows, else
 /// `['/']`).
 fn is_sep(c: char) -> bool {

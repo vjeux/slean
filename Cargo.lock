@@ -1568,7 +1568,6 @@ dependencies = [
  "slean-leanobj",
  "slean-rt",
  "slean-rt-core",
- "slean-test-stubs",
  "slean-version",
 ]
 

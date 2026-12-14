@@ -8,10 +8,12 @@ use lean_types::init::data::to_string::basic::{ToString, ToStringApi as _};
 use lean_types::init::prelude::{Except, ExceptApi as _, ExceptView};
 use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
 use lean_types::init::system::io::{
-    ChildApi as _, DirEntryApi as _, FileType, MetadataApi as _, Output, OutputApi as _, SpawnArgs,
-    SpawnArgsApi as _, Stdio, StdioConfig, StdioConfigApi as _, Stream, StreamApi as _,
+    Buffer, BufferApi as _, ChildApi as _, DirEntryApi as _, FileType, MetadataApi as _, Output,
+    OutputApi as _, SpawnArgs, SpawnArgsApi as _, Stdio, StdioConfig, StdioConfigApi as _, Stream,
+    StreamApi as _,
 };
-use lean_types::init::system::io_error::Error;
+use lean_types::init::system::io_error::{Error, ErrorView};
+use lean_types::init::system::st::Ref;
 use lean_types::{ByteArray, List, ListApi as _, Option, OptionApi as _, Prod, ProdApi as _, Task};
 
 type IoResult<T> = Result<T, Error>;
@@ -498,4 +500,139 @@ pub fn run(args: SpawnArgs, input: &Option<LString>) -> IoResult<LString> {
         )));
     }
     Ok(out.stdout().clone())
+}
+
+/// A closure of `IO.FS.Stream.ofBuffer`'s, over the buffer's reference.
+fn buffer_closure(
+    r: &Obj,
+    arity: usize,
+    f: impl Fn(&Ref<Obj, Buffer>, &[Obj]) -> Obj + Send + Sync + 'static,
+) -> Obj {
+    Closure::from_fn_with(vec![r.clone()], arity, move |caps, args| {
+        f(Ref::<Obj, Buffer>::cast_ref(&caps[0]), &args)
+    })
+    .into_obj()
+}
+
+/// `r.modifyGet f` on a buffer's reference: the buffer taken out, `f` applied, the new buffer put
+/// back and the value returned.
+fn modify_get_buffer(r: &Ref<Obj, Buffer>, f: impl FnOnce(Buffer) -> (Obj, Buffer)) -> Obj {
+    let b = lean_calls::init::system::st::r_ref_take(r);
+    let (v, b) = f(b);
+    drop(lean_calls::init::system::st::r_ref_put_(r, b));
+    v
+}
+
+/// `{ b with data := data.copySlice 0 b.data b.pos data.size false, pos := b.pos + data.size }`:
+/// `data` written at the buffer's position (the capacity doubling as it grows).
+fn write_buffer(b: Buffer, data: &ByteArray) -> Buffer {
+    let n = Nat::from_u64(LByteArray::cast_ref(data.as_obj()).len() as u64);
+    let pos = b.pos().clone();
+    let old = b.data().clone();
+    drop(b);
+    let new = lean_calls::init::data::byte_array::basic::copy_slice(
+        data,
+        Nat::small(0),
+        old,
+        pos.clone(),
+        n.clone(),
+        false,
+    );
+    Buffer::mk(new, pos.add(&n))
+}
+
+/// `IO.FS.Stream.ofBuffer r`: a stream that reads and writes the buffer in `r` at its position.
+pub fn of_buffer(r: Obj) -> Stream {
+    let ok = |v: Obj| est_out(Ok(v));
+    let flush = buffer_closure(&r, 1, move |_, _| ok(Obj::boxed(0)));
+    let read = buffer_closure(&r, 2, move |r, args| {
+        let n = Nat::from_u64(usize::from_boxed(args[0].clone()) as u64);
+        let v = modify_get_buffer(r, |b| {
+            // `b.data.extract b.pos (b.pos + n)`: `b.data.copySlice b.pos empty 0 n`
+            let data = lean_calls::init::data::byte_array::basic::copy_slice(
+                b.data(),
+                b.pos().clone(),
+                ByteArray::from_obj(LByteArray::new().into_obj()),
+                Nat::small(0),
+                n.clone(),
+                true,
+            );
+            let size = Nat::from_u64(LByteArray::cast_ref(data.as_obj()).len() as u64);
+            let pos = b.pos().add(&size);
+            (data.into_obj(), b.with_pos(pos))
+        });
+        ok(v)
+    });
+    let write = buffer_closure(&r, 2, move |r, args| {
+        let data = ByteArray::cast_ref(&args[0]).clone();
+        modify_get_buffer(r, |b| (Obj::boxed(0), write_buffer(b, &data)));
+        ok(Obj::boxed(0))
+    });
+    let get_line = buffer_closure(&r, 1, move |r, _| {
+        let line = modify_get_buffer(r, |b| {
+            let bytes = LByteArray::cast_ref(b.data().as_obj()).as_slice();
+            let start = b
+                .pos()
+                .to_u64()
+                .map_or(bytes.len(), |p| (p as usize).min(bytes.len()));
+            // the line ends after its `\n`, or before a `\0`
+            let end = match bytes[start..].iter().position(|&u| u == 0 || u == b'\n') {
+                Some(i) if bytes[start + i] == 0 => start + i,
+                Some(i) => start + i + 1,
+                None => bytes.len(),
+            };
+            let line = ByteArray::from_obj(LByteArray::from_slice(&bytes[start..end]).into_obj());
+            (line.into_obj(), b.with_pos(Nat::from_u64(end as u64)))
+        });
+        match from_utf8(ByteArray::from_obj(line)) {
+            Some(s) => ok(s.into_obj()),
+            None => est_out(Err(user_error("invalid UTF-8".into()).into_obj())),
+        }
+    });
+    let put_str = buffer_closure(&r, 2, move |r, args| {
+        let data =
+            lean_calls::init::prelude::string_to_byte_array(LString::cast_ref(&args[0]).clone());
+        modify_get_buffer(r, |b| (Obj::boxed(0), write_buffer(b, &data)));
+        ok(Obj::boxed(0))
+    });
+    // `BaseIO Bool`: the value itself, no `EST.Out`
+    let is_tty = buffer_closure(&r, 1, |_, _| Obj::boxed(0));
+    Stream::mk(flush, read, write, get_line, put_str, is_tty)
+}
+
+/// `walkDir.go p` (private): `p`'s entries pushed onto `acc` when `enter p` holds, each
+/// directory's own entries after it (a symlink to a directory followed, when `enter p` holds again
+/// for the parent `p`, as Lean writes it); an entry that vanished is skipped.
+fn walk_dir_go(p: FilePath, enter: &Closure, acc: &mut Vec<FilePath>) -> IoResult<()> {
+    let call_enter = |q: &FilePath| -> IoResult<bool> {
+        io(enter.apply2(q.clone().into_obj(), Obj::boxed(0))).map(|b| b.unbox() == Some(1))
+    };
+    if !call_enter(&p)? {
+        return Ok(());
+    }
+    for d in lean_calls::init::system::io::read_dir(&p)?.iter() {
+        let path = super::file_path::join(d.root().clone(), FilePath::mk(d.file_name().clone()));
+        acc.push(path.clone());
+        match lean_calls::init::system::io::metadata(&path) {
+            Ok(m) if m.r#type() == FileType::Symlink => {
+                let target = lean_calls::init::system::io::real_path(path)?;
+                if is_dir(&target) && call_enter(&p)? {
+                    walk_dir_go(target, enter, acc)?;
+                }
+            }
+            Ok(m) if m.r#type() == FileType::Dir => walk_dir_go(path, enter, acc)?,
+            Ok(_) => {}
+            Err(e) if matches!(e.view(), ErrorView::NoFileOrDirectory { .. }) => {}
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(())
+}
+
+/// `System.FilePath.walkDir p enter`: the paths a preorder traversal from `p` visits, entering
+/// the directories `enter` accepts (symlinks followed).
+pub fn walk_dir(p: FilePath, enter: Obj) -> IoResult<LArray<FilePath>> {
+    let mut acc = Vec::new();
+    walk_dir_go(p, Closure::cast_ref(&enter), &mut acc)?;
+    Ok(LArray::from_vec(acc))
 }

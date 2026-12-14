@@ -138,3 +138,100 @@ fn paths_split_and_join_as_lean_objects() {
     let abs = FilePath::mk(LString::new("/c"));
     assert_eq!(file_path::join(p, abs).to_string().as_str(), "/c");
 }
+
+/// spec 002 FR29: `IO.FS.Stream.ofBuffer`: writes land at the position and move it, `getLine`
+/// keeps its `\n` but stops before a `\0`, and `read` takes at most what is left.
+#[test]
+fn buffer_streams_read_and_write_at_their_position() {
+    use lean_obj::closure::{Closure, decode_est_out};
+    use lean_obj::{Nat, Obj};
+    use lean_types::init::system::io::{Buffer, BufferApi as _, Stream, StreamApi as _};
+    init();
+    let call = |s: &Stream, f: &Obj, args: Vec<Obj>| -> Obj {
+        let _ = s;
+        decode_est_out(Closure::cast_ref(f).apply(args)).unwrap_or_else(|_| panic!("an IO error"))
+    };
+    let empty = ByteArray::from_obj(LByteArray::new().into_obj());
+    let r = io::mk_ref(Buffer::mk(empty, Nat::small(0)).into_obj());
+    let s = io::of_buffer(r.clone());
+    call(
+        &s,
+        s.put_str(),
+        vec![LString::new("ab\n").into_obj(), Obj::boxed(0)],
+    );
+    let bytes = ByteArray::from_obj(LByteArray::from_slice(b"c\0d").into_obj());
+    call(&s, s.write(), vec![bytes.into_obj(), Obj::boxed(0)]);
+    let b = lean_calls::init::system::st::r_ref_get_(lean_types::init::system::st::Ref::<
+        Obj,
+        Buffer,
+    >::cast_ref(&r));
+    assert_eq!(
+        LByteArray::cast_ref(b.data().as_obj()).as_slice(),
+        b"ab\nc\0d"
+    );
+    assert_eq!(b.pos().to_u64(), Some(6));
+
+    // the same bytes read back from the start
+    let r = io::mk_ref(b.with_pos(Nat::small(0)).into_obj());
+    let s = io::of_buffer(r);
+    let line = call(&s, s.get_line(), vec![Obj::boxed(0)]);
+    assert_eq!(LString::cast_ref(&line).as_str(), "ab\n");
+    let line = call(&s, s.get_line(), vec![Obj::boxed(0)]);
+    assert_eq!(LString::cast_ref(&line).as_str(), "c");
+    use lean_obj::ffi::IntoBoxed as _;
+    let rest = call(&s, s.read(), vec![10usize.into_boxed(), Obj::boxed(0)]);
+    assert_eq!(LByteArray::cast_ref(&rest).as_slice(), b"\0d");
+    let is_tty = Closure::cast_ref(s.is_tty()).apply1(Obj::boxed(0));
+    assert_eq!(is_tty.unbox(), Some(0));
+}
+
+/// spec 002 FR29: `System.FilePath.walkDir`: every entry under the root, a directory's entries
+/// when `enter` accepts it, and a symlinked directory entered through its link (its metadata
+/// follows the link).
+#[test]
+fn walks_visit_the_directories_enter_accepts() {
+    use lean_obj::Obj;
+    use lean_obj::closure::{Closure, est_out};
+    let d = scratch("walk");
+    std::fs::create_dir_all(d.join("a/b")).unwrap();
+    std::fs::write(d.join("a/b/c.txt"), "").unwrap();
+    std::fs::write(d.join("d.txt"), "").unwrap();
+    std::os::unix::fs::symlink(d.join("a"), d.join("link")).unwrap();
+    let walk = |enter: Obj| -> Vec<String> {
+        let ps = io::walk_dir(path(&d), enter).unwrap();
+        let mut got: Vec<String> = ps
+            .iter()
+            .map(|p| p.to_string().as_str().to_string())
+            .collect();
+        got.sort();
+        got
+    };
+    let all = Closure::from_fn_with(vec![], 2, |_, _| est_out(Ok(Obj::boxed(1)))).into_obj();
+    let want: Vec<String> = [
+        "a",
+        "a/b",
+        "a/b/c.txt",
+        "d.txt",
+        "link",
+        "link/b",
+        "link/b/c.txt",
+    ]
+    .iter()
+    .map(|s| d.join(s).display().to_string())
+    .collect();
+    assert_eq!(walk(all), want);
+    // `enter` refusing `a/b` (under either name) keeps `b` but not its entries
+    let not_b = Closure::from_fn_with(vec![], 2, |_, a| {
+        let p = lean_types::init::system::file_path::FilePath::cast_ref(&a[0]);
+        est_out(Ok(Obj::boxed(usize::from(
+            !p.to_string().as_str().ends_with("/b"),
+        ))))
+    })
+    .into_obj();
+    let want: Vec<String> = ["a", "a/b", "d.txt", "link", "link/b"]
+        .iter()
+        .map(|s| d.join(s).display().to_string())
+        .collect();
+    assert_eq!(walk(not_b), want);
+    std::fs::remove_dir_all(&d).unwrap();
+}
