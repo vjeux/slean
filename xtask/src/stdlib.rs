@@ -21,14 +21,6 @@ const PACKAGES: &[&str] = &["Lake", "LeanExport", "Lean", "Std", "Init"];
 /// but hides from `lean`'s by-name lookups (spec 004 FR26).
 const SLEAN_PACKAGES: &[&str] = &["Lean", "Std", "Init"];
 
-/// `Std` modules whose compiled code Rust replaces (spec 002 DEC-5: their declarations stay Lean,
-/// the executable code of hot functions moves to Rust by symbol replacement), swapped like a ported
-/// module of Lean's: `Std.Tactic.BVDecide.LRAT.Internal.Checker` by slean-sat-lean (spec 028).
-const STD_REPLACED: &[&str] = &[
-    "Std.Tactic.BVDecide.LRAT.Internal.Checker",
-    "Std.Tactic.BVDecide.Reflect",
-];
-
 /// Flags Lean's build uses for the generated C of its own libraries (see `leanc --print-cflags`
 /// and Lake's `-O3 -DNDEBUG` for release builds); `LEAN_EXPORTING` gives `LEAN_EXPORT` symbols
 /// default visibility, so the IR interpreter can find them with `dlsym`.
@@ -1692,7 +1684,7 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     }
     let mut ported: BTreeSet<&str> = BTreeSet::new();
     let mut originals = Vec::new();
-    // spec 002 FR28: the originals of ported Init and Std modules (`STD_REPLACED`), in an archive
+    // spec 002 FR28, FR29: the originals of ported Init and Std modules, in an archive
     // of their own: the all-Rust link keeps them (a Rust swap of a Std module may still delegate
     // to its original) and drops the rest of `LeanOriginals`.
     let mut init_std_originals = Vec::new();
@@ -1848,20 +1840,8 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
         if covered.is_empty() {
             continue;
         }
-        if !matches!(u.package, "Lean" | "Lake" | "LeanExport")
-            && !STD_REPLACED.contains(&u.module.as_str())
-        {
-            return Err(format!(
-                "{} is defined in Rust, but {} stays Lean: {}",
-                u.module,
-                u.package,
-                covered
-                    .iter()
-                    .map(|s| s.as_str())
-                    .collect::<Vec<_>>()
-                    .join(" ")
-            ));
-        }
+        // spec 002 FR29 (DEC-14, zero C): a module of Init's or Std's swaps like one of Lean's, its
+        // compiled original kept while forwarders reach it (`original_kept`).
         let (missing, missing_new) =
             missing_required(&u.module, &defs, &replaced, &referenced, &dead);
         // The `_redArg` forms and the boxed wrappers of replaced functions are warned about until
