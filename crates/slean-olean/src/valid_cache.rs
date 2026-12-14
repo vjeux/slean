@@ -273,7 +273,7 @@ fn record() -> &'static Mutex<Record> {
         if key.is_some()
             && let Some(bytes) = path.as_ref().and_then(|p| std::fs::read(p).ok())
         {
-            for e in bytes.chunks_exact(ENTRY) {
+            for e in bytes.as_chunks::<ENTRY>().0 {
                 let e = Entry::at(e);
                 sealed.insert(stable(&e.words), e);
             }
@@ -676,7 +676,7 @@ fn finish_merge(p: Pending, max: usize) -> std::io::Result<()> {
         let mut all: Vec<(Words, Entry, u64, usize)> = Vec::new();
         let mut newest = 0u64;
         if let Some(entries) = old.get(INDEX_MAGIC.len()..) {
-            for e in entries.chunks_exact(INDEX_ENTRY) {
+            for e in entries.as_chunks::<INDEX_ENTRY>().0 {
                 let epoch = u64::from_le_bytes(e[ENTRY..INDEX_ENTRY].try_into().unwrap());
                 newest = newest.max(epoch);
                 let e = Entry::at(e);
@@ -685,7 +685,7 @@ fn finish_merge(p: Pending, max: usize) -> std::io::Result<()> {
         }
         // Each log on its own: one cut short by its process ends in part of an entry.
         for bytes in &log_data {
-            for e in bytes.chunks_exact(ENTRY) {
+            for e in bytes.as_chunks::<ENTRY>().0 {
                 let e = Entry::at(e);
                 all.push((stable(&e.words), e, newest + 1, all.len()));
             }
@@ -694,9 +694,9 @@ fn finish_merge(p: Pending, max: usize) -> std::io::Result<()> {
         all.sort_by(|a, b| a.0.cmp(&b.0).then(b.2.cmp(&a.2)).then(b.3.cmp(&a.3)));
         all.dedup_by(|later, kept| later.0 == kept.0);
         if all.len() > max {
-            all.sort_by(|a, b| b.2.cmp(&a.2));
+            all.sort_by_key(|a| std::cmp::Reverse(a.2));
             all.truncate(max);
-            all.sort_by(|a, b| a.0.cmp(&b.0));
+            all.sort_by_key(|a| a.0);
         }
         let mut out = Vec::with_capacity(INDEX_MAGIC.len() + all.len() * INDEX_ENTRY);
         out.extend_from_slice(INDEX_MAGIC);

@@ -586,11 +586,7 @@ impl<W: Write> Exporter<'_, W> {
                         consts.push(s);
                     }
                 }
-                ExprView::Const(c, _) => {
-                    if seen_consts.insert(c) {
-                        consts.push(c);
-                    }
-                }
+                ExprView::Const(c, _) if seen_consts.insert(c) => consts.push(c),
                 _ => {}
             }
         }

@@ -271,11 +271,15 @@ impl Archive {
         f(file.as_ref()?)
     }
 
+    /// The `i`th record's name; empty when the range its record gives lies outside the names table
+    /// (a damaged archive, spec 038 FR7: the name matches nothing, and the module is read from its
+    /// file instead of a panic).
     fn name(&self, i: usize) -> &[u8] {
         let t = self.tables();
         let r = self.records + i * RECORD;
         let (o, l) = (u32_at(t, r) as usize, u32_at(t, r + 4) as usize);
-        &t[self.names + o..self.names + o + l]
+        let start = self.names + o;
+        t.get(start..start + l).unwrap_or(&[])
     }
 
     fn entry(&self, i: usize) -> Entry {
@@ -633,7 +637,7 @@ fn build_with(dir: &Path, base: Option<&Archive>) -> Result<BuildStats, String> 
                 continue;
             }
             let base = u64_at(&header, 80);
-            if base % PAGE != 0 {
+            if !base.is_multiple_of(PAGE) {
                 stats.skipped += 1;
                 continue;
             }
@@ -805,7 +809,7 @@ pub fn write_content_addressed(dir: &Path, regions: &[(&str, &[u8])]) -> std::io
                 return Err(bad(format!("{name}: not a region file")));
             }
             let base = u64_at(bytes, 80);
-            if base % PAGE != 0 {
+            if !base.is_multiple_of(PAGE) {
                 return Err(bad(format!("{name}: base address not page-aligned")));
             }
             out.write_all_at(bytes, pos)?;
@@ -1212,6 +1216,16 @@ mod content_addressed_tests {
         };
         assert_eq!(ar.read_at(&wrapped, 0, 8), None);
         assert!(ar.map_anywhere(&wrapped).is_none());
+        // A record whose name lies past the names table (a damaged table) matches nothing, rather
+        // than panicking.
+        let path = dir.join(FILE_NAME);
+        let mut bytes = std::fs::read(&path).unwrap();
+        let rec_off = u64_at(&bytes, 16) as usize;
+        bytes[rec_off..rec_off + 4].copy_from_slice(&u32::MAX.to_le_bytes());
+        std::fs::write(&path, &bytes).unwrap();
+        let damaged = Archive::open(&dir).unwrap();
+        let _ = damaged.find(b"m.olean");
+        assert!(damaged.find(b"zzz").is_none());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

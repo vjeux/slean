@@ -341,6 +341,10 @@ impl<N, E> ConstantInfo<N, E> {
     }
 }
 
+/// A decoded `ConstantInfo` and, when its theorem value was left undecoded, that value's pointer
+/// ([`Decoder::constant_opts`]).
+pub type ConstantWithProof<N, E> = (ConstantInfo<N, E>, Option<Ptr>);
+
 /// Decodes objects of one [`Image`] into a [`TermSink`], memoizing by address.
 pub struct Decoder<'a, S: TermSink> {
     pub img: &'a Image,
@@ -900,7 +904,7 @@ impl<'a, S: TermSink> Decoder<'a, S> {
         &mut self,
         p: Ptr,
         thm_value: bool,
-    ) -> Result<(ConstantInfo<S::Name, S::Expr>, Option<Ptr>)> {
+    ) -> Result<ConstantWithProof<S::Name, S::Expr>> {
         let mut proof = None;
         let ci = self.img.ctor(p, "a ConstantInfo")?;
         if ci.num_objs() != 1 {

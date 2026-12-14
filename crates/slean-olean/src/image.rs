@@ -141,7 +141,8 @@ impl Part {
         if data_end < data_start + 8 || data_end % 8 != 0 {
             return Err(bad("data section is not a whole number of words"));
         }
-        let root = Ptr(read_u64(&bytes, data_start).unwrap());
+        let root =
+            Ptr(read_u64(&bytes, data_start).ok_or_else(|| bad("data section past the file"))?);
         Ok(Part {
             path,
             bytes,
@@ -307,7 +308,7 @@ impl Image {
         if p.is_scalar() {
             return Err(corrupt(format!("expected an object, found {p:?}")));
         }
-        if p.0 % 8 != 0 {
+        if !p.0.is_multiple_of(8) {
             return Err(corrupt(format!("misaligned object pointer {p:?}")));
         }
         let (part, off) = self
@@ -789,8 +790,8 @@ impl<'a> Obj<'a> {
                 .get(32..32 + 4 * n)
                 .ok_or_else(|| corrupt(format!("bignum at {:?} overflows", self.ptr)))?;
             let mut limbs = vec![0u64; n.div_ceil(2)];
-            for (i, d) in bytes.chunks_exact(4).enumerate() {
-                let d = u32::from_le_bytes(d.try_into().unwrap()) as u64;
+            for (i, d) in bytes.as_chunks::<4>().0.iter().enumerate() {
+                let d = u32::from_le_bytes(*d) as u64;
                 limbs[i / 2] |= d << (32 * (i % 2));
             }
             return Ok((neg, limbs));
@@ -811,8 +812,10 @@ impl<'a> Obj<'a> {
             .get(24..24 + 8 * n)
             .ok_or_else(|| corrupt(format!("bignum at {:?} overflows", self.ptr)))?;
         let limbs = bytes
-            .chunks_exact(8)
-            .map(|c| u64::from_le_bytes(c.try_into().unwrap()))
+            .as_chunks::<8>()
+            .0
+            .iter()
+            .map(|c| u64::from_le_bytes(*c))
             .collect();
         Ok((size < 0, limbs))
     }

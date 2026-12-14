@@ -189,7 +189,7 @@ impl<Id: Copy + Eq + Hash> Compactor<Id> {
         a
     }
 
-    fn child_word<G: ObjGraph<Id = Id>>(&self, c: Child<Id>) -> u64 {
+    fn child_word(&self, c: Child<Id>) -> u64 {
         match c {
             Child::Scalar(w) => w,
             Child::Obj(id) => self.obj_table[&id],
@@ -203,7 +203,7 @@ impl<Id: Copy + Eq + Hash> Compactor<Id> {
         if let Child::Obj(id) = root {
             self.visit(g, id)?;
         }
-        let w = self.child_word::<G>(root);
+        let w = self.child_word(root);
         self.buf[slot..slot + 8].copy_from_slice(&w.to_le_bytes());
         Ok(())
     }
@@ -249,12 +249,12 @@ impl<Id: Copy + Eq + Hash> Compactor<Id> {
                 continue;
             }
             self.stack.pop();
-            self.emit::<G>(id, node)?;
+            self.emit(id, node)?;
         }
         Ok(())
     }
 
-    fn emit<G: ObjGraph<Id = Id>>(&mut self, id: Id, node: Node<'_, Id>) -> Result<()> {
+    fn emit(&mut self, id: Id, node: Node<'_, Id>) -> Result<()> {
         match node {
             Node::Ctor {
                 tag,
@@ -268,7 +268,7 @@ impl<Id: Copy + Eq + Hash> Compactor<Id> {
                 if size % 8 != 0 || size >= 1 << 16 {
                     return Err(corrupt(format!("constructor size {size}")));
                 }
-                let words: Vec<u64> = fields.iter().map(|c| self.child_word::<G>(*c)).collect();
+                let words: Vec<u64> = fields.iter().map(|c| self.child_word(*c)).collect();
                 let off = self.alloc(size);
                 self.header(off, size as u16, fields.len() as u8, tag);
                 for (i, w) in words.iter().enumerate() {
@@ -279,7 +279,7 @@ impl<Id: Copy + Eq + Hash> Compactor<Id> {
                 self.save_max_sharing(id, off, size);
             }
             Node::Array(elems) => {
-                let words: Vec<u64> = elems.iter().map(|c| self.child_word::<G>(*c)).collect();
+                let words: Vec<u64> = elems.iter().map(|c| self.child_word(*c)).collect();
                 let size = 24 + 8 * words.len();
                 let off = self.alloc(size);
                 self.header(off, 1, 0, TAG_ARRAY);
@@ -345,7 +345,7 @@ impl<Id: Copy + Eq + Hash> Compactor<Id> {
                          extension.",
                     ));
                 }
-                let words: Vec<u64> = fixed.iter().map(|c| self.child_word::<G>(*c)).collect();
+                let words: Vec<u64> = fixed.iter().map(|c| self.child_word(*c)).collect();
                 let size = 24 + 8 * words.len();
                 if size >= 1 << 16 {
                     return Err(corrupt(format!("closure size {size}")));
@@ -362,7 +362,7 @@ impl<Id: Copy + Eq + Hash> Compactor<Id> {
                 self.save(id, off);
             }
             Node::LazyThunk(c) => {
-                let w = self.child_word::<G>(c);
+                let w = self.child_word(c);
                 let off = self.alloc(24);
                 self.header(off, 24, 0, TAG_THUNK);
                 self.put(off + 16, w);
@@ -375,7 +375,7 @@ impl<Id: Copy + Eq + Hash> Compactor<Id> {
                     Node::Promise(_) => (TAG_PROMISE, 16),
                     _ => (TAG_REF, 16),
                 };
-                let w = self.child_word::<G>(c);
+                let w = self.child_word(c);
                 let off = self.alloc(size);
                 self.header(off, size as u16, 0, tag);
                 self.put(off + 8, w);

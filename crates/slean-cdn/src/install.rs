@@ -402,19 +402,20 @@ pub fn install(
             .and_then(|r| r.strip_suffix(".trace"))
         {
             done.modules += 1;
-            for ext in dir.as_ref().map_or(&[][..], |_| &REGIONS[..]) {
-                let dir = dir.as_ref().expect("Hydrate");
-                let src = dir.join(format!("{stem}.{ext}"));
-                if !src.is_file() {
-                    continue;
+            if let Some(dir) = dir.as_ref() {
+                for ext in &REGIONS[..] {
+                    let src = dir.join(format!("{stem}.{ext}"));
+                    if !src.is_file() {
+                        continue;
+                    }
+                    let to = build.join(format!("lib/lean/{stem}.{ext}"));
+                    if to.exists() {
+                        done.kept += 1;
+                        continue;
+                    }
+                    std::fs::copy(&src, &to).map_err(|e| err(&to, &e))?;
+                    done.written += 1;
                 }
-                let to = build.join(format!("lib/lean/{stem}.{ext}"));
-                if to.exists() {
-                    done.kept += 1;
-                    continue;
-                }
-                std::fs::copy(&src, &to).map_err(|e| err(&to, &e))?;
-                done.written += 1;
             }
         }
         if dst.exists() {

@@ -466,10 +466,11 @@ pub fn order_decls(
     for (mi, cs) in infos.iter().enumerate() {
         for (ci, c) in cs.iter().enumerate() {
             let n = c.name();
-            if owner.contains_key(&n) {
-                duplicates.push((n, mi as u32));
-            } else {
-                owner.insert(n, (mi as u32, ci as u32));
+            match owner.entry(n) {
+                std::collections::hash_map::Entry::Occupied(_) => duplicates.push((n, mi as u32)),
+                std::collections::hash_map::Entry::Vacant(v) => {
+                    v.insert((mi as u32, ci as u32));
+                }
             }
         }
     }
