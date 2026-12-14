@@ -518,7 +518,7 @@ fn run_setup_file(
             .sysroot
             .join("lib")
             .join("lean")
-            .join("libLake_shared.so");
+            .join(format!("libLake_shared{}", std::env::consts::DLL_SUFFIX));
         let setup = serde_json::json!({"name": "lakefile", "isModule": false, "importArts": {},
             "dynlibs": [], "plugins": [{"path": path_str(&lib)}], "options": {}});
         log_native(args);

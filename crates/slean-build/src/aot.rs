@@ -147,7 +147,10 @@ pub fn note_import(olean: &Path) {
 /// only the small overlay. The base, whose identity import images key on, stays until the
 /// overlay grows past [`overlay_limit`].
 fn overlay_path(root_dir: &Path, root_name: &str) -> PathBuf {
-    root_dir.join(format!("lib{root_name}.overlay.slean.so"))
+    root_dir.join(format!(
+        "lib{root_name}.overlay.slean{}",
+        std::env::consts::DLL_SUFFIX
+    ))
 }
 
 /// The overlay's index next to each package's [`aot::LIBRARY_FILE`], read by slean-ir's loader:
@@ -447,7 +450,10 @@ fn build_with(
     }
     let root_dir = ws.root().build_dir().join("slean");
     let root_name = ws.root().pretty_name().replace(['/', '\\'], "_");
-    let lib = root_dir.join(format!("lib{root_name}.slean.so"));
+    let lib = root_dir.join(format!(
+        "lib{root_name}.slean{}",
+        std::env::consts::DLL_SUFFIX
+    ));
     if let Some(report) = up_to_date(
         plan,
         &by_name,
