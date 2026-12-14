@@ -849,7 +849,10 @@ fn dep_ref_words(data: &[u8], data_base: u64) -> Result<Vec<u32>, String> {
         if sz == 0 {
             return Err("object of size 0 in an image".into());
         }
-        next += sz.next_multiple_of(8);
+        next = sz
+            .checked_next_multiple_of(8)
+            .and_then(|s| next.checked_add(s))
+            .ok_or("object size overflow in an image")?;
     }
     Ok(out)
 }

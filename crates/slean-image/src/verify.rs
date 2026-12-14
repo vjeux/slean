@@ -532,6 +532,7 @@ fn object_size(data: &[u8], o: usize) -> Result<(u8, usize), String> {
             .ok()
             .and_then(|n| n.checked_mul(each))
             .and_then(|b| b.checked_add(fixed))
+            .and_then(|b| b.checked_next_multiple_of(8))
             .ok_or_else(|| format!("object size overflow at {o:#x}"))
     };
     let sz = match t {
@@ -569,8 +570,9 @@ pub fn closure_code(data: &[u8]) -> Result<Vec<u64>, String> {
         if t == tag::CLOSURE {
             out.push(word(data, o + 8)?);
         }
-        o = o
-            .checked_add(sz.next_multiple_of(8))
+        o = sz
+            .checked_next_multiple_of(8)
+            .and_then(|s| o.checked_add(s))
             .ok_or("object size overflow")?;
     }
     out.sort_unstable();
@@ -824,8 +826,9 @@ pub fn validate(
             return Err(format!("object at {o:#x} is not persistent"));
         }
         let (_, sz) = object_size(data, o)?;
-        let next = o
-            .checked_add(sz.next_multiple_of(8))
+        let next = sz
+            .checked_next_multiple_of(8)
+            .and_then(|s| o.checked_add(s))
             .filter(|&n| n <= len)
             .ok_or_else(|| format!("object at {o:#x} runs past the data section"))?;
         objects.push((o / 8) as u32);
@@ -1094,6 +1097,18 @@ mod tests {
     }
 
     const ADDR: usize = 0x1000_0000;
+
+    /// spec 003 FR14: an object whose size is near `usize::MAX` is refused (perf-sat's fuzzer: a
+    /// string whose size word is 2^64 - 39). Its size rounded up to a whole word overflowed: a panic
+    /// in debug builds, and in release a step of 0 that kept the walk on the same object, pushing it
+    /// until the process ran out of memory.
+    #[test]
+    fn object_sizes_near_the_end_of_the_address_space_are_refused() {
+        let size = u64::MAX - 38;
+        let d = data(&[(ADDR + 8) as u64, header(tag::STRING, 0, 0), size, size, 0]);
+        assert!(closure_code(&d).is_err());
+        assert!(validate(&d, ADDR, &[], &[0xc0de], None).is_err());
+    }
 
     /// spec 003 FR14: a well-formed graph passes (positive control for the negative tests).
     #[test]
