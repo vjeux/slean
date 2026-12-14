@@ -1002,6 +1002,8 @@ fn link_tree(from: &Path, to: &Path) -> std::io::Result<()> {
 /// The toolchain's tools that the multi-call `lean` also is (spec 004 FR26), each a link to it in
 /// `bin` (slean-cli's `TOOLS`).
 pub const MULTICALL_TOOLS: &[&str] = &[
+    // CaDiCaL's command-line application, in place of the release's binary (spec 028 DEC-3).
+    "cadical",
     "lake",
     "leanc",
     "leanexport",
