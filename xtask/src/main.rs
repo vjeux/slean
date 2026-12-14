@@ -35,6 +35,7 @@ mod images_aot_check;
 mod interfaces;
 mod ir;
 mod kbench;
+mod kimina;
 mod lake_archive_check;
 mod lake_cdn_check;
 mod lake_precompile_check;
@@ -152,6 +153,7 @@ fn usage() -> String {
         daemon_check_lake::USAGE,
         edit_replay::USAGE,
         lsp_replay::USAGE,
+        kimina::USAGE,
         lake_cdn_check::USAGE,
         lake_slean_check::USAGE,
         lake_precompile_check::USAGE,
@@ -252,6 +254,7 @@ fn main() {
         Some("daemon-check") => daemon_check::run_cmd(args),
         Some("edit-replay") => edit_replay::run_cmd(args),
         Some("lsp-replay") => lsp_replay::run_cmd(args),
+        Some("kimina") => kimina::run_cmd(args),
         Some("lake-cdn-check") => lake_cdn_check::run_cmd(args),
         Some("lake-slean-check") => lake_slean_check::run_cmd(args),
         Some("lake-precompile-check") => lake_precompile_check::run_cmd(args),

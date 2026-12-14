@@ -62,7 +62,7 @@ Most AI provers drive Lean through the community REPL (leanprover-community/repl
 | FR9 | `xtask repl diff --suites extensions` (a tactic and a command of seconds given 300 ms, alone and in a batch, the ids after them, the session time) | integration |
 | FR10 | `xtask repl diff --suites extensions` (a theorem, an axiom, a `sorry`, a proof through a `sorry` lemma, and a declaration added without the kernel: each response against the reference's without the check, and the expected report) | integration |
 | FR11 | `xtask repl diff --suites extensions` (an isolated exit from `#eval`, stack overflow and allocation over its memory limit, and the ids after each); `--suites generated` (`process-exit`: an exit from `#eval` without isolation ends the session as the reference's) | integration |
-| FR12 | `a_repl_link_runs_the_repl`; `tools_are_links_to_the_multicall_binary`; `cargo xtask repl diff --candidate target/slean-toolchain/bin/repl` | unit, integration |
+| FR12 | `a_repl_link_runs_the_repl`; `tools_are_links_to_the_multicall_binary`; `cargo xtask repl diff --candidate target/slean-toolchain/bin/repl`; `xtask kimina bench --server` (Kimina Lean Server, started with the community REPL and again with slean's `bin/repl`, on the same proofs: every verdict equal; `kimina_verdicts_follow_its_client` classifies them as its client does) | unit, integration, benchmark |
 
 ## Decision log
 
