@@ -61,132 +61,13 @@ impl InstGraphApi for InstGraph {
     }
 }
 
-/// The fields of [`NodeInfo`] (`_private.Lean.Meta.Tactic.Grind.EMatchDiagnostics.0.Lean.Meta.Grind.NodeInfo`), borrowed.
-pub struct NodeInfoView<'a> {
-    /// `children`
-    pub children: &'a crate::lean_std::data::hash_set::basic::HashSet<
-        crate::lean::meta::tactic::grind::types::EMatchDiagNode,
-    >,
-    /// `lctx`
-    pub lctx: &'a crate::lean::local_context::LocalContext,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::NodeInfo {
-    type View<'a> = NodeInfoView<'a>;
-    fn view(o: &lean_obj::Obj) -> NodeInfoView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("NodeInfo: not a NodeInfo: {o:?}"));
-        NodeInfoView {
-            children: <crate::lean_std::data::hash_set::basic::HashSet<
-                crate::lean::meta::tactic::grind::types::EMatchDiagNode,
-            > as lean_obj::Value>::cast_ref(c.field(0)),
-            lctx: <crate::lean::local_context::LocalContext as lean_obj::Value>::cast_ref(
-                c.field(1),
-            ),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 0))
-    }
-}
-
-/// `_private.Lean.Meta.Tactic.Grind.EMatchDiagnostics.0.Lean.Meta.Grind.NodeInfo`
-pub type NodeInfo = lean_obj::Lean<kinds::NodeInfo>;
-
-/// Constructor, fields and updates of [`NodeInfo`].
-pub trait NodeInfoApi: Sized {
-    /// `_private.Lean.Meta.Tactic.Grind.EMatchDiagnostics.0.Lean.Meta.Grind.NodeInfo.mk`
-    fn mk(
-        children: crate::lean_std::data::hash_set::basic::HashSet<
-            crate::lean::meta::tactic::grind::types::EMatchDiagNode,
-        >,
-        lctx: crate::lean::local_context::LocalContext,
-    ) -> Self;
-    /// `children`
-    fn children(
-        &self,
-    ) -> &crate::lean_std::data::hash_set::basic::HashSet<
-        crate::lean::meta::tactic::grind::types::EMatchDiagNode,
-    >;
-    /// `{ self with children := v }`
-    fn with_children(
-        self,
-        v: crate::lean_std::data::hash_set::basic::HashSet<
-            crate::lean::meta::tactic::grind::types::EMatchDiagNode,
-        >,
-    ) -> Self;
-    /// `lctx`
-    fn lctx(&self) -> &crate::lean::local_context::LocalContext;
-    /// `{ self with lctx := v }`
-    fn with_lctx(self, v: crate::lean::local_context::LocalContext) -> Self;
-}
-
-impl NodeInfoApi for NodeInfo {
-    fn mk(
-        children: crate::lean_std::data::hash_set::basic::HashSet<
-            crate::lean::meta::tactic::grind::types::EMatchDiagNode,
-        >,
-        lctx: crate::lean::local_context::LocalContext,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(children),
-                    lean_obj::Value::into_obj(lctx),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn children(
-        &self,
-    ) -> &crate::lean_std::data::hash_set::basic::HashSet<
-        crate::lean::meta::tactic::grind::types::EMatchDiagNode,
-    > {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("NodeInfo: not a NodeInfo: {:?}", self.obj()));
-        <crate::lean_std::data::hash_set::basic::HashSet<
-            crate::lean::meta::tactic::grind::types::EMatchDiagNode,
-        > as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_children(
-        self,
-        v: crate::lean_std::data::hash_set::basic::HashSet<
-            crate::lean::meta::tactic::grind::types::EMatchDiagNode,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn lctx(&self) -> &crate::lean::local_context::LocalContext {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("NodeInfo: not a NodeInfo: {:?}", self.obj()));
-        <crate::lean::local_context::LocalContext as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_lctx(self, v: crate::lean::local_context::LocalContext) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
+lean_structure! {
+    "_private.Lean.Meta.Tactic.Grind.EMatchDiagnostics.0.Lean.Meta.Grind.NodeInfo" NodeInfo NodeInfoView NodeInfoApi []
+    tag 0 shape(2, 0)
+    mk "_private.Lean.Meta.Tactic.Grind.EMatchDiagnostics.0.Lean.Meta.Grind.NodeInfo.mk" [0 [children, lctx] 0 []]
+    {
+        "children" children: obj(crate::lean_std::data::hash_set::basic::HashSet<crate::lean::meta::tactic::grind::types::EMatchDiagNode>, 0) with with_children;
+        "lctx" lctx: obj(crate::lean::local_context::LocalContext, 1) with with_lctx;
     }
 }
 

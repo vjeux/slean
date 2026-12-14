@@ -30,41 +30,15 @@ impl<T0: lean_obj::Value> OrdApi<T0> for Ord<T0> {
     }
 }
 
-/// `Ordering` (an enumeration, passed unboxed as `u8`).
-#[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr, lean_derive::Inhabited)]
-#[lean(default = crate::init::data::ord::basic::Ordering::Lt)]
-#[lean(name = "Ordering", rust = crate::init::data::ord::basic::Ordering, enumeration)]
-pub enum Ordering {
-    /// `Ordering.lt`
-    #[lean(ctor = "lt", full = "Ordering.lt")]
-    Lt = 0,
-    /// `Ordering.eq`
-    #[lean(ctor = "eq", full = "Ordering.eq")]
-    Eq = 1,
-    /// `Ordering.gt`
-    #[lean(ctor = "gt", full = "Ordering.gt")]
-    Gt = 2,
-}
-
-impl Ordering {
-    pub fn from_repr(v: u8) -> Ordering {
-        match v {
-            0 => Ordering::Lt,
-            1 => Ordering::Eq,
-            2 => Ordering::Gt,
-            _ => panic!("Ordering: invalid constructor index {v}"),
-        }
-    }
-}
-
-impl crate::BoxedScalar for Ordering {
-    const BIG: bool = false;
-    fn to_bits(self) -> u64 {
-        self as u64
-    }
-    fn from_bits(b: u64) -> Self {
-        Ordering::from_repr(b as u8)
+lean_enum! {
+    "Ordering" Ordering u8
+    #[derive(lean_derive::Repr, lean_derive::Inhabited)]
+    #[lean(default = crate::init::data::ord::basic::Ordering::Lt)]
+    #[lean(name = "Ordering", rust = crate::init::data::ord::basic::Ordering, enumeration)]
+    {
+        "Ordering.lt" Lt = 0 #[lean(ctor = "lt", full = "Ordering.lt")];
+        "Ordering.eq" Eq = 1 #[lean(ctor = "eq", full = "Ordering.eq")];
+        "Ordering.gt" Gt = 2 #[lean(ctor = "gt", full = "Ordering.gt")];
     }
 }
 

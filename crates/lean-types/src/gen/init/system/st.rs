@@ -30,56 +30,14 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value> RefApi<T0, T1> for Ref<T0, T1> {
     }
 }
 
-/// The constructors of [`STWorld`] (`STWorld`), fields borrowed.
-pub enum STWorldView<'a, T1> {
-    /// `STWorld.mk`
-    Mk,
-    #[doc(hidden)]
-    _Phantom(
-        core::convert::Infallible,
-        core::marker::PhantomData<&'a (T1,)>,
-    ),
-}
-
-impl<T1: lean_obj::Value> lean_obj::Kind for kinds::STWorld<T1> {
-    type View<'a> = STWorldView<'a, T1>;
-    #[allow(unreachable_code)]
-    fn view(o: &lean_obj::Obj) -> STWorldView<'_, T1> {
-        if let Some(i) = o.unbox() {
-            return match i {
-                0 => STWorldView::Mk,
-                _ => panic!("STWorld: invalid boxed constructor {i}"),
-            };
-        }
-        let c = o
-            .ctor()
-            .unwrap_or_else(|| panic!("STWorld: not a constructor: {o:?}"));
-        match c.tag() {
-            t => panic!("STWorld: constructor {t} with {} fields", c.num_objs()),
-        }
+lean_inductive! {
+    "STWorld" STWorld STWorldView STWorldApi [T1]
+    boxed {
+        "STWorld.mk" Mk mk_ 0;
     }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        match o.unbox() {
-            Some(i) => [0usize].contains(&i),
-            None => o.ctor().is_some_and(|c| match c.tag() {
-                _ => false,
-            }),
-        }
+    units {
     }
-}
-
-/// `STWorld`
-pub type STWorld<T1> = lean_obj::Lean<kinds::STWorld<T1>>;
-
-/// Constructors of [`STWorld`].
-pub trait STWorldApi<T1>: Sized {
-    /// `STWorld.mk`
-    fn mk_() -> Self;
-}
-
-impl<T1: lean_obj::Value> STWorldApi<T1> for STWorld<T1> {
-    fn mk_() -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Obj::boxed(0))
+    objs {
     }
 }
 

@@ -61,286 +61,32 @@ impl<T0: lean_obj::Value> DiscrTreeApi<T0> for DiscrTree<T0> {
     }
 }
 
-/// The constructors of [`Key`] (`Lean.Meta.DiscrTree.Key`), fields borrowed.
-pub enum KeyView<'a> {
-    /// `Lean.Meta.DiscrTree.Key.star`
-    Star,
-    /// `Lean.Meta.DiscrTree.Key.other`
-    Other,
-    /// `Lean.Meta.DiscrTree.Key.lit`
-    Lit { a0: &'a crate::lean::expr::Literal },
-    /// `Lean.Meta.DiscrTree.Key.fvar`
-    Fvar {
-        a0: &'a crate::lean::expr::FVarId,
-        a1: &'a lean_obj::Nat,
-    },
-    /// `Lean.Meta.DiscrTree.Key.const`
-    Const {
-        a0: &'a crate::init::prelude::Name,
-        a1: &'a lean_obj::Nat,
-    },
-    /// `Lean.Meta.DiscrTree.Key.arrow`
-    Arrow,
-    /// `Lean.Meta.DiscrTree.Key.proj`
-    Proj {
-        a0: &'a crate::init::prelude::Name,
-        a1: &'a lean_obj::Nat,
-        a2: &'a lean_obj::Nat,
-    },
-    #[doc(hidden)]
-    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
-}
-
-impl lean_obj::Kind for kinds::Key {
-    type View<'a> = KeyView<'a>;
-    #[allow(unreachable_code)]
-    fn view(o: &lean_obj::Obj) -> KeyView<'_> {
-        if let Some(i) = o.unbox() {
-            return match i {
-                0 => KeyView::Star,
-                1 => KeyView::Other,
-                5 => KeyView::Arrow,
-                _ => panic!("Key: invalid boxed constructor {i}"),
-            };
-        }
-        let c = o
-            .ctor()
-            .unwrap_or_else(|| panic!("Key: not a constructor: {o:?}"));
-        match c.tag() {
-            2 if c.has_shape(1, 0) => KeyView::Lit {
-                a0: <crate::lean::expr::Literal as lean_obj::Value>::cast_ref(c.field(0)),
-            },
-            3 if c.has_shape(2, 0) => KeyView::Fvar {
-                a0: <crate::lean::expr::FVarId as lean_obj::Value>::cast_ref(c.field(0)),
-                a1: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1)),
-            },
-            4 if c.has_shape(2, 0) => KeyView::Const {
-                a0: <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0)),
-                a1: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1)),
-            },
-            6 if c.has_shape(3, 0) => KeyView::Proj {
-                a0: <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0)),
-                a1: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1)),
-                a2: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(2)),
-            },
-            t => panic!("Key: constructor {t} with {} fields", c.num_objs()),
-        }
+lean_inductive! {
+    "Lean.Meta.DiscrTree.Key" Key KeyView KeyApi []
+    boxed {
+        "Lean.Meta.DiscrTree.Key.star" Star star 0;
+        "Lean.Meta.DiscrTree.Key.other" Other other 1;
+        "Lean.Meta.DiscrTree.Key.arrow" Arrow arrow 5;
     }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        match o.unbox() {
-            Some(i) => [0usize, 1usize, 5usize].contains(&i),
-            None => o.ctor().is_some_and(|c| match c.tag() {
-                2 => c.has_shape(1, 0),
-                3 => c.has_shape(2, 0),
-                4 => c.has_shape(2, 0),
-                6 => c.has_shape(3, 0),
-                _ => false,
-            }),
-        }
+    units {
+    }
+    objs {
+        "Lean.Meta.DiscrTree.Key.lit" Lit lit 2 shape(1, 0) { "a._@._internal._hyg.0" a0: obj(crate::lean::expr::Literal, 0); } [2 [a0] 0 []];
+        "Lean.Meta.DiscrTree.Key.fvar" Fvar fvar 3 shape(2, 0) { "a._@._internal._hyg.0" a0: obj(crate::lean::expr::FVarId, 0); "a._@._internal._hyg.0" a1: obj(lean_obj::Nat, 1); } [3 [a0, a1] 0 []];
+        "Lean.Meta.DiscrTree.Key.const" Const r#const 4 shape(2, 0) { "a._@._internal._hyg.0" a0: obj(crate::init::prelude::Name, 0); "a._@._internal._hyg.0" a1: obj(lean_obj::Nat, 1); } [4 [a0, a1] 0 []];
+        "Lean.Meta.DiscrTree.Key.proj" Proj proj 6 shape(3, 0) { "a._@._internal._hyg.0" a0: obj(crate::init::prelude::Name, 0); "a._@._internal._hyg.0" a1: obj(lean_obj::Nat, 1); "a._@._internal._hyg.0" a2: obj(lean_obj::Nat, 2); } [6 [a0, a1, a2] 0 []];
     }
 }
 
-/// `Lean.Meta.DiscrTree.Key`
-pub type Key = lean_obj::Lean<kinds::Key>;
-
-/// Constructors of [`Key`].
-pub trait KeyApi: Sized {
-    /// `Lean.Meta.DiscrTree.Key.star`
-    fn star() -> Self;
-    /// `Lean.Meta.DiscrTree.Key.other`
-    fn other() -> Self;
-    /// `Lean.Meta.DiscrTree.Key.lit`
-    fn lit(a0: crate::lean::expr::Literal) -> Self;
-    /// `Lean.Meta.DiscrTree.Key.fvar`
-    fn fvar(a0: crate::lean::expr::FVarId, a1: lean_obj::Nat) -> Self;
-    /// `Lean.Meta.DiscrTree.Key.const`
-    fn r#const(a0: crate::init::prelude::Name, a1: lean_obj::Nat) -> Self;
-    /// `Lean.Meta.DiscrTree.Key.arrow`
-    fn arrow() -> Self;
-    /// `Lean.Meta.DiscrTree.Key.proj`
-    fn proj(a0: crate::init::prelude::Name, a1: lean_obj::Nat, a2: lean_obj::Nat) -> Self;
-}
-
-impl KeyApi for Key {
-    fn star() -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Obj::boxed(0))
+lean_inductive! {
+    "Lean.Meta.DiscrTree.Trie" Trie TrieView TrieApi [T0]
+    boxed {
     }
-    fn other() -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Obj::boxed(1))
+    units {
     }
-    fn lit(a0: crate::lean::expr::Literal) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(2, [lean_obj::Value::into_obj(a0)], 0).finish(),
-        )
-    }
-    fn fvar(a0: crate::lean::expr::FVarId, a1: lean_obj::Nat) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                3,
-                [lean_obj::Value::into_obj(a0), lean_obj::Value::into_obj(a1)],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn r#const(a0: crate::init::prelude::Name, a1: lean_obj::Nat) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                4,
-                [lean_obj::Value::into_obj(a0), lean_obj::Value::into_obj(a1)],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn arrow() -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Obj::boxed(5))
-    }
-    fn proj(a0: crate::init::prelude::Name, a1: lean_obj::Nat, a2: lean_obj::Nat) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                6,
-                [
-                    lean_obj::Value::into_obj(a0),
-                    lean_obj::Value::into_obj(a1),
-                    lean_obj::Value::into_obj(a2),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-}
-
-/// The constructors of [`Trie`] (`Lean.Meta.DiscrTree.Trie`), fields borrowed.
-pub enum TrieView<'a, T0> {
-    /// `Lean.Meta.DiscrTree.Trie.chain`
-    Chain {
-        key: &'a crate::lean::meta::discr_tree::types::Key,
-        child: &'a crate::lean::meta::discr_tree::types::Trie<T0>,
-    },
-    /// `Lean.Meta.DiscrTree.Trie.node`
-    Node {
-        vs: &'a lean_obj::LArray<T0>,
-        children: &'a lean_obj::LArray<
-            crate::Prod<
-                crate::lean::meta::discr_tree::types::Key,
-                crate::lean::meta::discr_tree::types::Trie<T0>,
-            >,
-        >,
-    },
-    #[doc(hidden)]
-    _Phantom(
-        core::convert::Infallible,
-        core::marker::PhantomData<&'a (T0,)>,
-    ),
-}
-
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::Trie<T0> {
-    type View<'a> = TrieView<'a, T0>;
-    #[allow(unreachable_code)]
-    fn view(o: &lean_obj::Obj) -> TrieView<'_, T0> {
-        if let Some(i) = o.unbox() {
-            return match i {
-                _ => panic!("Trie: invalid boxed constructor {i}"),
-            };
-        }
-        let c = o
-            .ctor()
-            .unwrap_or_else(|| panic!("Trie: not a constructor: {o:?}"));
-        match c.tag() {
-            0 if c.has_shape(2, 0) => TrieView::Chain {
-                key: <crate::lean::meta::discr_tree::types::Key as lean_obj::Value>::cast_ref(
-                    c.field(0),
-                ),
-                child:
-                    <crate::lean::meta::discr_tree::types::Trie<T0> as lean_obj::Value>::cast_ref(
-                        c.field(1),
-                    ),
-            },
-            1 if c.has_shape(2, 0) => TrieView::Node {
-                vs: <lean_obj::LArray<T0> as lean_obj::Value>::cast_ref(c.field(0)),
-                children: <lean_obj::LArray<
-                    crate::Prod<
-                        crate::lean::meta::discr_tree::types::Key,
-                        crate::lean::meta::discr_tree::types::Trie<T0>,
-                    >,
-                > as lean_obj::Value>::cast_ref(c.field(1)),
-            },
-            t => panic!("Trie: constructor {t} with {} fields", c.num_objs()),
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        match o.unbox() {
-            Some(i) => [].contains(&i),
-            None => o.ctor().is_some_and(|c| match c.tag() {
-                0 => c.has_shape(2, 0),
-                1 => c.has_shape(2, 0),
-                _ => false,
-            }),
-        }
-    }
-}
-
-/// `Lean.Meta.DiscrTree.Trie`
-pub type Trie<T0> = lean_obj::Lean<kinds::Trie<T0>>;
-
-/// Constructors of [`Trie`].
-pub trait TrieApi<T0>: Sized {
-    /// `Lean.Meta.DiscrTree.Trie.chain`
-    fn chain(
-        key: crate::lean::meta::discr_tree::types::Key,
-        child: crate::lean::meta::discr_tree::types::Trie<T0>,
-    ) -> Self;
-    /// `Lean.Meta.DiscrTree.Trie.node`
-    fn node(
-        vs: lean_obj::LArray<T0>,
-        children: lean_obj::LArray<
-            crate::Prod<
-                crate::lean::meta::discr_tree::types::Key,
-                crate::lean::meta::discr_tree::types::Trie<T0>,
-            >,
-        >,
-    ) -> Self;
-}
-
-impl<T0: lean_obj::Value> TrieApi<T0> for Trie<T0> {
-    fn chain(
-        key: crate::lean::meta::discr_tree::types::Key,
-        child: crate::lean::meta::discr_tree::types::Trie<T0>,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(key),
-                    lean_obj::Value::into_obj(child),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn node(
-        vs: lean_obj::LArray<T0>,
-        children: lean_obj::LArray<
-            crate::Prod<
-                crate::lean::meta::discr_tree::types::Key,
-                crate::lean::meta::discr_tree::types::Trie<T0>,
-            >,
-        >,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                1,
-                [
-                    lean_obj::Value::into_obj(vs),
-                    lean_obj::Value::into_obj(children),
-                ],
-                0,
-            )
-            .finish(),
-        )
+    objs {
+        "Lean.Meta.DiscrTree.Trie.chain" Chain chain 0 shape(2, 0) { "key" key: obj(crate::lean::meta::discr_tree::types::Key, 0); "child" child: obj(crate::lean::meta::discr_tree::types::Trie<T0>, 1); } [0 [key, child] 0 []];
+        "Lean.Meta.DiscrTree.Trie.node" Node node 1 shape(2, 0) { "vs" vs: obj(lean_obj::LArray<T0>, 0); "children" children: obj(lean_obj::LArray<crate::Prod<crate::lean::meta::discr_tree::types::Key, crate::lean::meta::discr_tree::types::Trie<T0>>>, 1); } [1 [vs, children] 0 []];
     }
 }
 

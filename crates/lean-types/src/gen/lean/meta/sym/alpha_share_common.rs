@@ -30,104 +30,14 @@ impl AlphaKeyApi for AlphaKey {
     }
 }
 
-/// The fields of [`Context`] (`Lean.Meta.Sym.AlphaShareCommon.Context`), borrowed.
-pub struct ContextView<'a> {
-    /// `env`
-    pub env: &'a crate::lean::environment::LeanEnvironment,
-    /// `checkReducible`
-    pub check_reducible: bool,
-    /// `checkProj`
-    pub check_proj: bool,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::Context {
-    type View<'a> = ContextView<'a>;
-    fn view(o: &lean_obj::Obj) -> ContextView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(1, 2))
-            .unwrap_or_else(|| panic!("Context: not a Context: {o:?}"));
-        ContextView {
-            env: <crate::lean::environment::LeanEnvironment as lean_obj::Value>::cast_ref(
-                c.field(0),
-            ),
-            check_reducible: c.u8(0) != 0,
-            check_proj: c.u8(1) != 0,
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(1, 2))
-    }
-}
-
-/// `Lean.Meta.Sym.AlphaShareCommon.Context`
-pub type Context = lean_obj::Lean<kinds::Context>;
-
-/// Constructor, fields and updates of [`Context`].
-pub trait ContextApi: Sized {
-    /// `Lean.Meta.Sym.AlphaShareCommon.Context.mk`
-    fn mk(
-        env: crate::lean::environment::LeanEnvironment,
-        check_reducible: bool,
-        check_proj: bool,
-    ) -> Self;
-    /// `env`
-    fn env(&self) -> &crate::lean::environment::LeanEnvironment;
-    /// `{ self with env := v }`
-    fn with_env(self, v: crate::lean::environment::LeanEnvironment) -> Self;
-    /// `checkReducible`
-    fn check_reducible(&self) -> bool;
-    /// `checkProj`
-    fn check_proj(&self) -> bool;
-}
-
-impl ContextApi for Context {
-    fn mk(
-        env: crate::lean::environment::LeanEnvironment,
-        check_reducible: bool,
-        check_proj: bool,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(0, [lean_obj::Value::into_obj(env)], 2)
-                .u8(0, check_reducible as u8)
-                .u8(1, check_proj as u8)
-                .finish(),
-        )
-    }
-    fn env(&self) -> &crate::lean::environment::LeanEnvironment {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(1, 2))
-            .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
-        <crate::lean::environment::LeanEnvironment as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_env(self, v: crate::lean::environment::LeanEnvironment) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn check_reducible(&self) -> bool {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(1, 2))
-            .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
-        c.u8(0) != 0
-    }
-    fn check_proj(&self) -> bool {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(1, 2))
-            .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
-        c.u8(1) != 0
+lean_structure! {
+    "Lean.Meta.Sym.AlphaShareCommon.Context" Context ContextView ContextApi []
+    tag 0 shape(1, 2)
+    mk "Lean.Meta.Sym.AlphaShareCommon.Context.mk" [0 [env] 2 [(check_reducible bool, u8, 0)(check_proj bool, u8, 1)]]
+    {
+        "env" env: obj(crate::lean::environment::LeanEnvironment, 0) with with_env;
+        "checkReducible" check_reducible: bool(u8, 0);
+        "checkProj" check_proj: bool(u8, 1);
     }
 }
 
@@ -160,129 +70,13 @@ impl AlphaShareCommonStateApi for AlphaShareCommonState {
     }
 }
 
-/// The fields of [`SymState`] (`_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.State`), borrowed.
-pub struct SymStateView<'a> {
-    /// `map`
-    pub map: &'a crate::lean_std::data::hash_map::basic::HashMap<
-        crate::lean::meta::sym::expr_ptr::ExprPtr,
-        crate::lean::expr::Expr,
-    >,
-    /// `set`
-    pub set: &'a lean_obj::Obj,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::SymState {
-    type View<'a> = SymStateView<'a>;
-    fn view(o: &lean_obj::Obj) -> SymStateView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("SymState: not a SymState: {o:?}"));
-        SymStateView {
-            map: <crate::lean_std::data::hash_map::basic::HashMap<
-                crate::lean::meta::sym::expr_ptr::ExprPtr,
-                crate::lean::expr::Expr,
-            > as lean_obj::Value>::cast_ref(c.field(0)),
-            set: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 0))
-    }
-}
-
-/// `_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.State`
-pub type SymState = lean_obj::Lean<kinds::SymState>;
-
-/// Constructor, fields and updates of [`SymState`].
-pub trait SymStateApi: Sized {
-    /// `_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.State.mk`
-    fn mk(
-        map: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::lean::meta::sym::expr_ptr::ExprPtr,
-            crate::lean::expr::Expr,
-        >,
-        set: lean_obj::Obj,
-    ) -> Self;
-    /// `map`
-    fn map(
-        &self,
-    ) -> &crate::lean_std::data::hash_map::basic::HashMap<
-        crate::lean::meta::sym::expr_ptr::ExprPtr,
-        crate::lean::expr::Expr,
-    >;
-    /// `{ self with map := v }`
-    fn with_map(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::lean::meta::sym::expr_ptr::ExprPtr,
-            crate::lean::expr::Expr,
-        >,
-    ) -> Self;
-    /// `set`
-    fn set(&self) -> &lean_obj::Obj;
-}
-
-impl SymStateApi for SymState {
-    fn mk(
-        map: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::lean::meta::sym::expr_ptr::ExprPtr,
-            crate::lean::expr::Expr,
-        >,
-        set: lean_obj::Obj,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(map),
-                    lean_obj::Value::into_obj(set),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn map(
-        &self,
-    ) -> &crate::lean_std::data::hash_map::basic::HashMap<
-        crate::lean::meta::sym::expr_ptr::ExprPtr,
-        crate::lean::expr::Expr,
-    > {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("SymState: not a SymState: {:?}", self.obj()));
-        <crate::lean_std::data::hash_map::basic::HashMap<
-            crate::lean::meta::sym::expr_ptr::ExprPtr,
-            crate::lean::expr::Expr,
-        > as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_map(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::lean::meta::sym::expr_ptr::ExprPtr,
-            crate::lean::expr::Expr,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn set(&self) -> &lean_obj::Obj {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("SymState: not a SymState: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
+lean_structure! {
+    "_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.State" SymState SymStateView SymStateApi []
+    tag 0 shape(2, 0)
+    mk "_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.State.mk" [0 [map, set] 0 []]
+    {
+        "map" map: obj(crate::lean_std::data::hash_map::basic::HashMap<crate::lean::meta::sym::expr_ptr::ExprPtr, crate::lean::expr::Expr>, 0) with with_map;
+        "set" set: obj(lean_obj::Obj, 1);
     }
 }
 

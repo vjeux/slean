@@ -30,285 +30,37 @@ impl<T0: lean_obj::Value> AddErrorMessageContextApi<T0> for AddErrorMessageConte
     }
 }
 
-/// The constructors of [`Exception`] (`Lean.Exception`), fields borrowed.
-pub enum ExceptionView<'a> {
-    /// `Lean.Exception.error`
-    Error {
-        r#ref: &'a crate::init::prelude::Syntax,
-        msg: &'a crate::lean::message::MessageData,
-    },
-    /// `Lean.Exception.internal`
-    Internal {
-        id: &'a crate::lean::internal_exception_id::InternalExceptionId,
-        extra: &'a crate::lean::data::kv_map::KVMap,
-    },
-    #[doc(hidden)]
-    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
-}
-
-impl lean_obj::Kind for kinds::Exception {
-    type View<'a> = ExceptionView<'a>;
-    #[allow(unreachable_code)]
-    fn view(o: &lean_obj::Obj) -> ExceptionView<'_> {
-        if let Some(i) = o.unbox() {
-            return match i {
-                _ => panic!("Exception: invalid boxed constructor {i}"),
-            };
-        }
-        let c = o
-            .ctor()
-            .unwrap_or_else(|| panic!("Exception: not a constructor: {o:?}"));
-        match c.tag() {
-            0 if c.has_shape(2, 0) => ExceptionView::Error { r#ref: <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(0)), msg: <crate::lean::message::MessageData as lean_obj::Value>::cast_ref(c.field(1)) },
-            1 if c.has_shape(2, 0) => ExceptionView::Internal { id: <crate::lean::internal_exception_id::InternalExceptionId as lean_obj::Value>::cast_ref(c.field(0)), extra: <crate::lean::data::kv_map::KVMap as lean_obj::Value>::cast_ref(c.field(1)) },
-            t => panic!("Exception: constructor {t} with {} fields", c.num_objs()),
-        }
+lean_inductive! {
+    "Lean.Exception" Exception ExceptionView ExceptionApi []
+    boxed {
     }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        match o.unbox() {
-            Some(i) => [].contains(&i),
-            None => o.ctor().is_some_and(|c| match c.tag() {
-                0 => c.has_shape(2, 0),
-                1 => c.has_shape(2, 0),
-                _ => false,
-            }),
-        }
+    units {
+    }
+    objs {
+        "Lean.Exception.error" Error error 0 shape(2, 0) { "ref" r#ref: obj(crate::init::prelude::Syntax, 0); "msg" msg: obj(crate::lean::message::MessageData, 1); } [0 [r#ref, msg] 0 []];
+        "Lean.Exception.internal" Internal internal 1 shape(2, 0) { "id" id: obj(crate::lean::internal_exception_id::InternalExceptionId, 0); "extra" extra: obj(crate::lean::data::kv_map::KVMap, 1); } [1 [id, extra] 0 []];
     }
 }
 
-/// `Lean.Exception`
-pub type Exception = lean_obj::Lean<kinds::Exception>;
-
-/// Constructors of [`Exception`].
-pub trait ExceptionApi: Sized {
-    /// `Lean.Exception.error`
-    fn error(r#ref: crate::init::prelude::Syntax, msg: crate::lean::message::MessageData) -> Self;
-    /// `Lean.Exception.internal`
-    fn internal(
-        id: crate::lean::internal_exception_id::InternalExceptionId,
-        extra: crate::lean::data::kv_map::KVMap,
-    ) -> Self;
-}
-
-impl ExceptionApi for Exception {
-    fn error(r#ref: crate::init::prelude::Syntax, msg: crate::lean::message::MessageData) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(r#ref),
-                    lean_obj::Value::into_obj(msg),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn internal(
-        id: crate::lean::internal_exception_id::InternalExceptionId,
-        extra: crate::lean::data::kv_map::KVMap,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                1,
-                [
-                    lean_obj::Value::into_obj(id),
-                    lean_obj::Value::into_obj(extra),
-                ],
-                0,
-            )
-            .finish(),
-        )
+lean_structure! {
+    "Lean.MonadError" MonadError MonadErrorView MonadErrorApi [T0]
+    tag 0 shape(3, 0)
+    mk "Lean.MonadError.mk" [0 [to_monad_except_of, to_monad_ref, to_add_error_message_context] 0 []]
+    {
+        "toMonadExceptOf" to_monad_except_of: obj(crate::init::prelude::MonadExceptOf<T0>, 0);
+        "toMonadRef" to_monad_ref: obj(crate::init::prelude::MonadRef<T0>, 1);
+        "toAddErrorMessageContext" to_add_error_message_context: obj(crate::lean::exception::AddErrorMessageContext<T0>, 2);
     }
 }
 
-/// The fields of [`MonadError`] (`Lean.MonadError`), borrowed.
-pub struct MonadErrorView<'a, T0> {
-    /// `toMonadExceptOf`
-    pub to_monad_except_of: &'a crate::init::prelude::MonadExceptOf<T0>,
-    /// `toMonadRef`
-    pub to_monad_ref: &'a crate::init::prelude::MonadRef<T0>,
-    /// `toAddErrorMessageContext`
-    pub to_add_error_message_context: &'a crate::lean::exception::AddErrorMessageContext<T0>,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a (T0,)>,
-}
-
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::MonadError<T0> {
-    type View<'a> = MonadErrorView<'a, T0>;
-    fn view(o: &lean_obj::Obj) -> MonadErrorView<'_, T0> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("MonadError: not a MonadError: {o:?}"));
-        MonadErrorView {
-            to_monad_except_of:
-                <crate::init::prelude::MonadExceptOf<T0> as lean_obj::Value>::cast_ref(c.field(0)),
-            to_monad_ref: <crate::init::prelude::MonadRef<T0> as lean_obj::Value>::cast_ref(
-                c.field(1),
-            ),
-            to_add_error_message_context:
-                <crate::lean::exception::AddErrorMessageContext<T0> as lean_obj::Value>::cast_ref(
-                    c.field(2),
-                ),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(3, 0))
-    }
-}
-
-/// `Lean.MonadError`
-pub type MonadError<T0> = lean_obj::Lean<kinds::MonadError<T0>>;
-
-/// Constructor, fields and updates of [`MonadError`].
-pub trait MonadErrorApi<T0>: Sized {
-    /// `Lean.MonadError.mk`
-    fn mk(
-        to_monad_except_of: crate::init::prelude::MonadExceptOf<T0>,
-        to_monad_ref: crate::init::prelude::MonadRef<T0>,
-        to_add_error_message_context: crate::lean::exception::AddErrorMessageContext<T0>,
-    ) -> Self;
-    /// `toMonadExceptOf`
-    fn to_monad_except_of(&self) -> &crate::init::prelude::MonadExceptOf<T0>;
-    /// `toMonadRef`
-    fn to_monad_ref(&self) -> &crate::init::prelude::MonadRef<T0>;
-    /// `toAddErrorMessageContext`
-    fn to_add_error_message_context(&self) -> &crate::lean::exception::AddErrorMessageContext<T0>;
-}
-
-impl<T0: lean_obj::Value> MonadErrorApi<T0> for MonadError<T0> {
-    fn mk(
-        to_monad_except_of: crate::init::prelude::MonadExceptOf<T0>,
-        to_monad_ref: crate::init::prelude::MonadRef<T0>,
-        to_add_error_message_context: crate::lean::exception::AddErrorMessageContext<T0>,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(to_monad_except_of),
-                    lean_obj::Value::into_obj(to_monad_ref),
-                    lean_obj::Value::into_obj(to_add_error_message_context),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn to_monad_except_of(&self) -> &crate::init::prelude::MonadExceptOf<T0> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("MonadError: not a MonadError: {:?}", self.obj()));
-        <crate::init::prelude::MonadExceptOf<T0> as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn to_monad_ref(&self) -> &crate::init::prelude::MonadRef<T0> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("MonadError: not a MonadError: {:?}", self.obj()));
-        <crate::init::prelude::MonadRef<T0> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn to_add_error_message_context(&self) -> &crate::lean::exception::AddErrorMessageContext<T0> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("MonadError: not a MonadError: {:?}", self.obj()));
-        <crate::lean::exception::AddErrorMessageContext<T0> as lean_obj::Value>::cast_ref(
-            c.field(2),
-        )
-    }
-}
-
-/// The fields of [`MonadRecDepth`] (`Lean.MonadRecDepth`), borrowed.
-pub struct MonadRecDepthView<'a, T0> {
-    /// `withRecDepth`
-    pub with_rec_depth: &'a lean_obj::Obj,
-    /// `getRecDepth`
-    pub get_rec_depth: &'a T0,
-    /// `getMaxRecDepth`
-    pub get_max_rec_depth: &'a T0,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a (T0,)>,
-}
-
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::MonadRecDepth<T0> {
-    type View<'a> = MonadRecDepthView<'a, T0>;
-    fn view(o: &lean_obj::Obj) -> MonadRecDepthView<'_, T0> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("MonadRecDepth: not a MonadRecDepth: {o:?}"));
-        MonadRecDepthView {
-            with_rec_depth: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)),
-            get_rec_depth: <T0 as lean_obj::Value>::cast_ref(c.field(1)),
-            get_max_rec_depth: <T0 as lean_obj::Value>::cast_ref(c.field(2)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(3, 0))
-    }
-}
-
-/// `Lean.MonadRecDepth`
-pub type MonadRecDepth<T0> = lean_obj::Lean<kinds::MonadRecDepth<T0>>;
-
-/// Constructor, fields and updates of [`MonadRecDepth`].
-pub trait MonadRecDepthApi<T0>: Sized {
-    /// `Lean.MonadRecDepth.mk`
-    fn mk(with_rec_depth: lean_obj::Obj, get_rec_depth: T0, get_max_rec_depth: T0) -> Self;
-    /// `withRecDepth`
-    fn with_rec_depth(&self) -> &lean_obj::Obj;
-    /// `getRecDepth`
-    fn get_rec_depth(&self) -> &T0;
-    /// `getMaxRecDepth`
-    fn get_max_rec_depth(&self) -> &T0;
-}
-
-impl<T0: lean_obj::Value> MonadRecDepthApi<T0> for MonadRecDepth<T0> {
-    fn mk(with_rec_depth: lean_obj::Obj, get_rec_depth: T0, get_max_rec_depth: T0) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(with_rec_depth),
-                    lean_obj::Value::into_obj(get_rec_depth),
-                    lean_obj::Value::into_obj(get_max_rec_depth),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn with_rec_depth(&self) -> &lean_obj::Obj {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("MonadRecDepth: not a MonadRecDepth: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn get_rec_depth(&self) -> &T0 {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("MonadRecDepth: not a MonadRecDepth: {:?}", self.obj()));
-        <T0 as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn get_max_rec_depth(&self) -> &T0 {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("MonadRecDepth: not a MonadRecDepth: {:?}", self.obj()));
-        <T0 as lean_obj::Value>::cast_ref(c.field(2))
+lean_structure! {
+    "Lean.MonadRecDepth" MonadRecDepth MonadRecDepthView MonadRecDepthApi [T0]
+    tag 0 shape(3, 0)
+    mk "Lean.MonadRecDepth.mk" [0 [with_rec_depth, get_rec_depth, get_max_rec_depth] 0 []]
+    {
+        "withRecDepth" with_rec_depth: obj(lean_obj::Obj, 0);
+        "getRecDepth" get_rec_depth: obj(T0, 1);
+        "getMaxRecDepth" get_max_rec_depth: obj(T0, 2);
     }
 }
 

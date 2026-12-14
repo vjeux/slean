@@ -32,326 +32,40 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value> PersistentHashMapApi<T0, T1>
     }
 }
 
-/// The constructors of [`Entry`] (`Lean.PersistentHashMap.Entry`), fields borrowed.
-pub enum EntryView<'a, T0, T1, T2> {
-    /// `Lean.PersistentHashMap.Entry.entry`
-    Entry { key: &'a T0, val: &'a T1 },
-    /// `Lean.PersistentHashMap.Entry.ref`
-    Ref { node: &'a T2 },
-    /// `Lean.PersistentHashMap.Entry.null`
-    Null,
-    #[doc(hidden)]
-    _Phantom(
-        core::convert::Infallible,
-        core::marker::PhantomData<&'a (T0, T1, T2)>,
-    ),
-}
-
-impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value> lean_obj::Kind
-    for kinds::Entry<T0, T1, T2>
-{
-    type View<'a> = EntryView<'a, T0, T1, T2>;
-    #[allow(unreachable_code)]
-    fn view(o: &lean_obj::Obj) -> EntryView<'_, T0, T1, T2> {
-        if let Some(i) = o.unbox() {
-            return match i {
-                2 => EntryView::Null,
-                _ => panic!("Entry: invalid boxed constructor {i}"),
-            };
-        }
-        let c = o
-            .ctor()
-            .unwrap_or_else(|| panic!("Entry: not a constructor: {o:?}"));
-        match c.tag() {
-            0 if c.has_shape(2, 0) => EntryView::Entry {
-                key: <T0 as lean_obj::Value>::cast_ref(c.field(0)),
-                val: <T1 as lean_obj::Value>::cast_ref(c.field(1)),
-            },
-            1 if c.has_shape(1, 0) => EntryView::Ref {
-                node: <T2 as lean_obj::Value>::cast_ref(c.field(0)),
-            },
-            t => panic!("Entry: constructor {t} with {} fields", c.num_objs()),
-        }
+lean_inductive! {
+    "Lean.PersistentHashMap.Entry" Entry EntryView EntryApi [T0, T1, T2]
+    boxed {
+        "Lean.PersistentHashMap.Entry.null" Null null 2;
     }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        match o.unbox() {
-            Some(i) => [2usize].contains(&i),
-            None => o.ctor().is_some_and(|c| match c.tag() {
-                0 => c.has_shape(2, 0),
-                1 => c.has_shape(1, 0),
-                _ => false,
-            }),
-        }
+    units {
+    }
+    objs {
+        "Lean.PersistentHashMap.Entry.entry" Entry entry 0 shape(2, 0) { "key" key: obj(T0, 0); "val" val: obj(T1, 1); } [0 [key, val] 0 []];
+        "Lean.PersistentHashMap.Entry.ref" Ref r#ref 1 shape(1, 0) { "node" node: obj(T2, 0); } [1 [node] 0 []];
     }
 }
 
-/// `Lean.PersistentHashMap.Entry`
-pub type Entry<T0, T1, T2> = lean_obj::Lean<kinds::Entry<T0, T1, T2>>;
-
-/// Constructors of [`Entry`].
-pub trait EntryApi<T0, T1, T2>: Sized {
-    /// `Lean.PersistentHashMap.Entry.entry`
-    fn entry(key: T0, val: T1) -> Self;
-    /// `Lean.PersistentHashMap.Entry.ref`
-    fn r#ref(node: T2) -> Self;
-    /// `Lean.PersistentHashMap.Entry.null`
-    fn null() -> Self;
-}
-
-impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value> EntryApi<T0, T1, T2>
-    for Entry<T0, T1, T2>
-{
-    fn entry(key: T0, val: T1) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(key),
-                    lean_obj::Value::into_obj(val),
-                ],
-                0,
-            )
-            .finish(),
-        )
+lean_inductive! {
+    "Lean.PersistentHashMap.Node" Node NodeView NodeApi [T0, T1]
+    boxed {
     }
-    fn r#ref(node: T2) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(1, [lean_obj::Value::into_obj(node)], 0).finish(),
-        )
+    units {
     }
-    fn null() -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Obj::boxed(2))
+    objs {
+        "Lean.PersistentHashMap.Node.entries" Entries entries 0 shape(1, 0) { "es" es: obj(lean_obj::LArray<crate::lean::data::persistent_hash_map::Entry<T0, T1, crate::lean::data::persistent_hash_map::Node<T0, T1>>>, 0); } [0 [es] 0 []];
+        "Lean.PersistentHashMap.Node.collision" Collision collision 1 shape(2, 0) { "ks" ks: obj(lean_obj::LArray<T0>, 0); "vs" vs: obj(lean_obj::LArray<T1>, 1); } [1 [ks, vs] 0 []];
     }
 }
 
-/// The constructors of [`Node`] (`Lean.PersistentHashMap.Node`), fields borrowed.
-pub enum NodeView<'a, T0, T1> {
-    /// `Lean.PersistentHashMap.Node.entries`
-    Entries {
-        es: &'a lean_obj::LArray<
-            crate::lean::data::persistent_hash_map::Entry<
-                T0,
-                T1,
-                crate::lean::data::persistent_hash_map::Node<T0, T1>,
-            >,
-        >,
-    },
-    /// `Lean.PersistentHashMap.Node.collision`
-    Collision {
-        ks: &'a lean_obj::LArray<T0>,
-        vs: &'a lean_obj::LArray<T1>,
-    },
-    #[doc(hidden)]
-    _Phantom(
-        core::convert::Infallible,
-        core::marker::PhantomData<&'a (T0, T1)>,
-    ),
-}
-
-impl<T0: lean_obj::Value, T1: lean_obj::Value> lean_obj::Kind for kinds::Node<T0, T1> {
-    type View<'a> = NodeView<'a, T0, T1>;
-    #[allow(unreachable_code)]
-    fn view(o: &lean_obj::Obj) -> NodeView<'_, T0, T1> {
-        if let Some(i) = o.unbox() {
-            return match i {
-                _ => panic!("Node: invalid boxed constructor {i}"),
-            };
-        }
-        let c = o
-            .ctor()
-            .unwrap_or_else(|| panic!("Node: not a constructor: {o:?}"));
-        match c.tag() {
-            0 if c.has_shape(1, 0) => NodeView::Entries {
-                es: <lean_obj::LArray<
-                    crate::lean::data::persistent_hash_map::Entry<
-                        T0,
-                        T1,
-                        crate::lean::data::persistent_hash_map::Node<T0, T1>,
-                    >,
-                > as lean_obj::Value>::cast_ref(c.field(0)),
-            },
-            1 if c.has_shape(2, 0) => NodeView::Collision {
-                ks: <lean_obj::LArray<T0> as lean_obj::Value>::cast_ref(c.field(0)),
-                vs: <lean_obj::LArray<T1> as lean_obj::Value>::cast_ref(c.field(1)),
-            },
-            t => panic!("Node: constructor {t} with {} fields", c.num_objs()),
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        match o.unbox() {
-            Some(i) => [].contains(&i),
-            None => o.ctor().is_some_and(|c| match c.tag() {
-                0 => c.has_shape(1, 0),
-                1 => c.has_shape(2, 0),
-                _ => false,
-            }),
-        }
-    }
-}
-
-/// `Lean.PersistentHashMap.Node`
-pub type Node<T0, T1> = lean_obj::Lean<kinds::Node<T0, T1>>;
-
-/// Constructors of [`Node`].
-pub trait NodeApi<T0, T1>: Sized {
-    /// `Lean.PersistentHashMap.Node.entries`
-    fn entries(
-        es: lean_obj::LArray<
-            crate::lean::data::persistent_hash_map::Entry<
-                T0,
-                T1,
-                crate::lean::data::persistent_hash_map::Node<T0, T1>,
-            >,
-        >,
-    ) -> Self;
-    /// `Lean.PersistentHashMap.Node.collision`
-    fn collision(ks: lean_obj::LArray<T0>, vs: lean_obj::LArray<T1>) -> Self;
-}
-
-impl<T0: lean_obj::Value, T1: lean_obj::Value> NodeApi<T0, T1> for Node<T0, T1> {
-    fn entries(
-        es: lean_obj::LArray<
-            crate::lean::data::persistent_hash_map::Entry<
-                T0,
-                T1,
-                crate::lean::data::persistent_hash_map::Node<T0, T1>,
-            >,
-        >,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(0, [lean_obj::Value::into_obj(es)], 0).finish(),
-        )
-    }
-    fn collision(ks: lean_obj::LArray<T0>, vs: lean_obj::LArray<T1>) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                1,
-                [lean_obj::Value::into_obj(ks), lean_obj::Value::into_obj(vs)],
-                0,
-            )
-            .finish(),
-        )
-    }
-}
-
-/// The fields of [`Stats`] (`Lean.PersistentHashMap.Stats`), borrowed.
-pub struct StatsView<'a> {
-    /// `numNodes`
-    pub num_nodes: &'a lean_obj::Nat,
-    /// `numNull`
-    pub num_null: &'a lean_obj::Nat,
-    /// `numCollisions`
-    pub num_collisions: &'a lean_obj::Nat,
-    /// `maxDepth`
-    pub max_depth: &'a lean_obj::Nat,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::Stats {
-    type View<'a> = StatsView<'a>;
-    fn view(o: &lean_obj::Obj) -> StatsView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
-            .unwrap_or_else(|| panic!("Stats: not a Stats: {o:?}"));
-        StatsView {
-            num_nodes: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(0)),
-            num_null: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1)),
-            num_collisions: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(2)),
-            max_depth: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(3)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(4, 0))
-    }
-}
-
-/// `Lean.PersistentHashMap.Stats`
-pub type Stats = lean_obj::Lean<kinds::Stats>;
-
-/// Constructor, fields and updates of [`Stats`].
-pub trait StatsApi: Sized {
-    /// `Lean.PersistentHashMap.Stats.mk`
-    fn mk(
-        num_nodes: lean_obj::Nat,
-        num_null: lean_obj::Nat,
-        num_collisions: lean_obj::Nat,
-        max_depth: lean_obj::Nat,
-    ) -> Self;
-    /// `numNodes`
-    fn num_nodes(&self) -> &lean_obj::Nat;
-    /// `numNull`
-    fn num_null(&self) -> &lean_obj::Nat;
-    /// `numCollisions`
-    fn num_collisions(&self) -> &lean_obj::Nat;
-    /// `maxDepth`
-    fn max_depth(&self) -> &lean_obj::Nat;
-    /// `{ self with maxDepth := v }`
-    fn with_max_depth(self, v: lean_obj::Nat) -> Self;
-}
-
-impl StatsApi for Stats {
-    fn mk(
-        num_nodes: lean_obj::Nat,
-        num_null: lean_obj::Nat,
-        num_collisions: lean_obj::Nat,
-        max_depth: lean_obj::Nat,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(num_nodes),
-                    lean_obj::Value::into_obj(num_null),
-                    lean_obj::Value::into_obj(num_collisions),
-                    lean_obj::Value::into_obj(max_depth),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn num_nodes(&self) -> &lean_obj::Nat {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
-            .unwrap_or_else(|| panic!("Stats: not a Stats: {:?}", self.obj()));
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn num_null(&self) -> &lean_obj::Nat {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
-            .unwrap_or_else(|| panic!("Stats: not a Stats: {:?}", self.obj()));
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn num_collisions(&self) -> &lean_obj::Nat {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
-            .unwrap_or_else(|| panic!("Stats: not a Stats: {:?}", self.obj()));
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn max_depth(&self) -> &lean_obj::Nat {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
-            .unwrap_or_else(|| panic!("Stats: not a Stats: {:?}", self.obj()));
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_max_depth(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
+lean_structure! {
+    "Lean.PersistentHashMap.Stats" Stats StatsView StatsApi []
+    tag 0 shape(4, 0)
+    mk "Lean.PersistentHashMap.Stats.mk" [0 [num_nodes, num_null, num_collisions, max_depth] 0 []]
+    {
+        "numNodes" num_nodes: obj(lean_obj::Nat, 0);
+        "numNull" num_null: obj(lean_obj::Nat, 1);
+        "numCollisions" num_collisions: obj(lean_obj::Nat, 2);
+        "maxDepth" max_depth: obj(lean_obj::Nat, 3) with with_max_depth;
     }
 }
 

@@ -59,74 +59,15 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value> ForInApi<T0, T1> for ForIn<T0, T1
     }
 }
 
-/// The constructors of [`ForInStep`] (`ForInStep`), fields borrowed.
-pub enum ForInStepView<'a, T0> {
-    /// `ForInStep.done`
-    Done { a0: &'a T0 },
-    /// `ForInStep.yield`
-    Yield { a0: &'a T0 },
-    #[doc(hidden)]
-    _Phantom(
-        core::convert::Infallible,
-        core::marker::PhantomData<&'a (T0,)>,
-    ),
-}
-
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::ForInStep<T0> {
-    type View<'a> = ForInStepView<'a, T0>;
-    #[allow(unreachable_code)]
-    fn view(o: &lean_obj::Obj) -> ForInStepView<'_, T0> {
-        if let Some(i) = o.unbox() {
-            return match i {
-                _ => panic!("ForInStep: invalid boxed constructor {i}"),
-            };
-        }
-        let c = o
-            .ctor()
-            .unwrap_or_else(|| panic!("ForInStep: not a constructor: {o:?}"));
-        match c.tag() {
-            0 if c.has_shape(1, 0) => ForInStepView::Done {
-                a0: <T0 as lean_obj::Value>::cast_ref(c.field(0)),
-            },
-            1 if c.has_shape(1, 0) => ForInStepView::Yield {
-                a0: <T0 as lean_obj::Value>::cast_ref(c.field(0)),
-            },
-            t => panic!("ForInStep: constructor {t} with {} fields", c.num_objs()),
-        }
+lean_inductive! {
+    "ForInStep" ForInStep ForInStepView ForInStepApi [T0]
+    boxed {
     }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        match o.unbox() {
-            Some(i) => [].contains(&i),
-            None => o.ctor().is_some_and(|c| match c.tag() {
-                0 => c.has_shape(1, 0),
-                1 => c.has_shape(1, 0),
-                _ => false,
-            }),
-        }
+    units {
     }
-}
-
-/// `ForInStep`
-pub type ForInStep<T0> = lean_obj::Lean<kinds::ForInStep<T0>>;
-
-/// Constructors of [`ForInStep`].
-pub trait ForInStepApi<T0>: Sized {
-    /// `ForInStep.done`
-    fn done(a0: T0) -> Self;
-    /// `ForInStep.yield`
-    fn r#yield(a0: T0) -> Self;
-}
-
-impl<T0: lean_obj::Value> ForInStepApi<T0> for ForInStep<T0> {
-    fn done(a0: T0) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(0, [lean_obj::Value::into_obj(a0)], 0).finish(),
-        )
-    }
-    fn r#yield(a0: T0) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(1, [lean_obj::Value::into_obj(a0)], 0).finish(),
-        )
+    objs {
+        "ForInStep.done" Done done 0 shape(1, 0) { "a._@._internal._hyg.0" a0: obj(T0, 0); } [0 [a0] 0 []];
+        "ForInStep.yield" Yield r#yield 1 shape(1, 0) { "a._@._internal._hyg.0" a0: obj(T0, 0); } [1 [a0] 0 []];
     }
 }
 
@@ -217,147 +158,25 @@ impl PNonScalarApi for PNonScalar {
     }
 }
 
-/// The fields of [`Sigma`] (`Sigma`), borrowed.
-pub struct SigmaView<'a, T0, T1> {
-    /// `fst`
-    pub fst: &'a T0,
-    /// `snd`
-    pub snd: &'a T1,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a (T0, T1)>,
-}
-
-impl<T0: lean_obj::Value, T1: lean_obj::Value> lean_obj::Kind for kinds::Sigma<T0, T1> {
-    type View<'a> = SigmaView<'a, T0, T1>;
-    fn view(o: &lean_obj::Obj) -> SigmaView<'_, T0, T1> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("Sigma: not a Sigma: {o:?}"));
-        SigmaView {
-            fst: <T0 as lean_obj::Value>::cast_ref(c.field(0)),
-            snd: <T1 as lean_obj::Value>::cast_ref(c.field(1)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 0))
+lean_structure! {
+    "Sigma" Sigma SigmaView SigmaApi [T0, T1]
+    tag 0 shape(2, 0)
+    mk "Sigma.mk" [0 [fst, snd] 0 []]
+    {
+        "fst" fst: obj(T0, 0);
+        "snd" snd: obj(T1, 1);
     }
 }
 
-/// `Sigma`
-pub type Sigma<T0, T1> = lean_obj::Lean<kinds::Sigma<T0, T1>>;
-
-/// Constructor, fields and updates of [`Sigma`].
-pub trait SigmaApi<T0, T1>: Sized {
-    /// `Sigma.mk`
-    fn mk(fst: T0, snd: T1) -> Self;
-    /// `fst`
-    fn fst(&self) -> &T0;
-    /// `snd`
-    fn snd(&self) -> &T1;
-}
-
-impl<T0: lean_obj::Value, T1: lean_obj::Value> SigmaApi<T0, T1> for Sigma<T0, T1> {
-    fn mk(fst: T0, snd: T1) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(fst),
-                    lean_obj::Value::into_obj(snd),
-                ],
-                0,
-            )
-            .finish(),
-        )
+lean_inductive! {
+    "Sum" Sum SumView SumApi [T0, T1]
+    boxed {
     }
-    fn fst(&self) -> &T0 {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("Sigma: not a Sigma: {:?}", self.obj()));
-        <T0 as lean_obj::Value>::cast_ref(c.field(0))
+    units {
     }
-    fn snd(&self) -> &T1 {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("Sigma: not a Sigma: {:?}", self.obj()));
-        <T1 as lean_obj::Value>::cast_ref(c.field(1))
-    }
-}
-
-/// The constructors of [`Sum`] (`Sum`), fields borrowed.
-pub enum SumView<'a, T0, T1> {
-    /// `Sum.inl`
-    Inl { val: &'a T0 },
-    /// `Sum.inr`
-    Inr { val: &'a T1 },
-    #[doc(hidden)]
-    _Phantom(
-        core::convert::Infallible,
-        core::marker::PhantomData<&'a (T0, T1)>,
-    ),
-}
-
-impl<T0: lean_obj::Value, T1: lean_obj::Value> lean_obj::Kind for kinds::Sum<T0, T1> {
-    type View<'a> = SumView<'a, T0, T1>;
-    #[allow(unreachable_code)]
-    fn view(o: &lean_obj::Obj) -> SumView<'_, T0, T1> {
-        if let Some(i) = o.unbox() {
-            return match i {
-                _ => panic!("Sum: invalid boxed constructor {i}"),
-            };
-        }
-        let c = o
-            .ctor()
-            .unwrap_or_else(|| panic!("Sum: not a constructor: {o:?}"));
-        match c.tag() {
-            0 if c.has_shape(1, 0) => SumView::Inl {
-                val: <T0 as lean_obj::Value>::cast_ref(c.field(0)),
-            },
-            1 if c.has_shape(1, 0) => SumView::Inr {
-                val: <T1 as lean_obj::Value>::cast_ref(c.field(0)),
-            },
-            t => panic!("Sum: constructor {t} with {} fields", c.num_objs()),
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        match o.unbox() {
-            Some(i) => [].contains(&i),
-            None => o.ctor().is_some_and(|c| match c.tag() {
-                0 => c.has_shape(1, 0),
-                1 => c.has_shape(1, 0),
-                _ => false,
-            }),
-        }
-    }
-}
-
-/// `Sum`
-pub type Sum<T0, T1> = lean_obj::Lean<kinds::Sum<T0, T1>>;
-
-/// Constructors of [`Sum`].
-pub trait SumApi<T0, T1>: Sized {
-    /// `Sum.inl`
-    fn inl(val: T0) -> Self;
-    /// `Sum.inr`
-    fn inr(val: T1) -> Self;
-}
-
-impl<T0: lean_obj::Value, T1: lean_obj::Value> SumApi<T0, T1> for Sum<T0, T1> {
-    fn inl(val: T0) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(0, [lean_obj::Value::into_obj(val)], 0).finish(),
-        )
-    }
-    fn inr(val: T1) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(1, [lean_obj::Value::into_obj(val)], 0).finish(),
-        )
+    objs {
+        "Sum.inl" Inl inl 0 shape(1, 0) { "val" val: obj(T0, 0); } [0 [val] 0 []];
+        "Sum.inr" Inr inr 1 shape(1, 0) { "val" val: obj(T1, 0); } [1 [val] 0 []];
     }
 }
 

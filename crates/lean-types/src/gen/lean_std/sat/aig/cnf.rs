@@ -30,99 +30,13 @@ impl<T0: lean_obj::Value> CacheApi<T0> for Cache<T0> {
     }
 }
 
-/// The fields of [`State`] (`Std.Sat.AIG.toCNF.State`), borrowed.
-pub struct StateView<'a, T0> {
-    /// `cnf`
-    pub cnf: &'a crate::lean_std::sat::cnf::basic::CNF<lean_obj::Nat>,
-    /// `cache`
-    pub cache: &'a crate::lean_std::sat::aig::cnf::Cache<T0>,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a (T0,)>,
-}
-
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::State<T0> {
-    type View<'a> = StateView<'a, T0>;
-    fn view(o: &lean_obj::Obj) -> StateView<'_, T0> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("State: not a State: {o:?}"));
-        StateView {
-            cnf:
-                <crate::lean_std::sat::cnf::basic::CNF<lean_obj::Nat> as lean_obj::Value>::cast_ref(
-                    c.field(0),
-                ),
-            cache: <crate::lean_std::sat::aig::cnf::Cache<T0> as lean_obj::Value>::cast_ref(
-                c.field(1),
-            ),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 0))
-    }
-}
-
-/// `Std.Sat.AIG.toCNF.State`
-pub type State<T0> = lean_obj::Lean<kinds::State<T0>>;
-
-/// Constructor, fields and updates of [`State`].
-pub trait StateApi<T0>: Sized {
-    /// `Std.Sat.AIG.toCNF.State.mk`
-    fn mk(
-        cnf: crate::lean_std::sat::cnf::basic::CNF<lean_obj::Nat>,
-        cache: crate::lean_std::sat::aig::cnf::Cache<T0>,
-    ) -> Self;
-    /// `cnf`
-    fn cnf(&self) -> &crate::lean_std::sat::cnf::basic::CNF<lean_obj::Nat>;
-    /// `cache`
-    fn cache(&self) -> &crate::lean_std::sat::aig::cnf::Cache<T0>;
-    /// `{ self with cache := v }`
-    fn with_cache(self, v: crate::lean_std::sat::aig::cnf::Cache<T0>) -> Self;
-}
-
-impl<T0: lean_obj::Value> StateApi<T0> for State<T0> {
-    fn mk(
-        cnf: crate::lean_std::sat::cnf::basic::CNF<lean_obj::Nat>,
-        cache: crate::lean_std::sat::aig::cnf::Cache<T0>,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(cnf),
-                    lean_obj::Value::into_obj(cache),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn cnf(&self) -> &crate::lean_std::sat::cnf::basic::CNF<lean_obj::Nat> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
-        <crate::lean_std::sat::cnf::basic::CNF<lean_obj::Nat> as lean_obj::Value>::cast_ref(
-            c.field(0),
-        )
-    }
-    fn cache(&self) -> &crate::lean_std::sat::aig::cnf::Cache<T0> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
-        <crate::lean_std::sat::aig::cnf::Cache<T0> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_cache(self, v: crate::lean_std::sat::aig::cnf::Cache<T0>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
+lean_structure! {
+    "Std.Sat.AIG.toCNF.State" State StateView StateApi [T0]
+    tag 0 shape(2, 0)
+    mk "Std.Sat.AIG.toCNF.State.mk" [0 [cnf, cache] 0 []]
+    {
+        "cnf" cnf: obj(crate::lean_std::sat::cnf::basic::CNF<lean_obj::Nat>, 0);
+        "cache" cache: obj(crate::lean_std::sat::aig::cnf::Cache<T0>, 1) with with_cache;
     }
 }
 

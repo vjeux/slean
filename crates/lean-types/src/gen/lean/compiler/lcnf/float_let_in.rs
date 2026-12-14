@@ -30,257 +30,27 @@ impl BaseFloatContextApi for BaseFloatContext {
     }
 }
 
-/// The constructors of [`Decision`] (`Lean.Compiler.LCNF.FloatLetIn.Decision`), fields borrowed.
-pub enum DecisionView<'a> {
-    /// `Lean.Compiler.LCNF.FloatLetIn.Decision.arm`
-    Arm {
-        name: &'a crate::init::prelude::Name,
-    },
-    /// `Lean.Compiler.LCNF.FloatLetIn.Decision.default`
-    Default,
-    /// `Lean.Compiler.LCNF.FloatLetIn.Decision.dont`
-    Dont,
-    /// `Lean.Compiler.LCNF.FloatLetIn.Decision.unknown`
-    Unknown,
-    #[doc(hidden)]
-    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
-}
-
-impl lean_obj::Kind for kinds::Decision {
-    type View<'a> = DecisionView<'a>;
-    #[allow(unreachable_code)]
-    fn view(o: &lean_obj::Obj) -> DecisionView<'_> {
-        if let Some(i) = o.unbox() {
-            return match i {
-                1 => DecisionView::Default,
-                2 => DecisionView::Dont,
-                3 => DecisionView::Unknown,
-                _ => panic!("Decision: invalid boxed constructor {i}"),
-            };
-        }
-        let c = o
-            .ctor()
-            .unwrap_or_else(|| panic!("Decision: not a constructor: {o:?}"));
-        match c.tag() {
-            0 if c.has_shape(1, 0) => DecisionView::Arm {
-                name: <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0)),
-            },
-            t => panic!("Decision: constructor {t} with {} fields", c.num_objs()),
-        }
+lean_inductive! {
+    "Lean.Compiler.LCNF.FloatLetIn.Decision" Decision DecisionView DecisionApi []
+    boxed {
+        "Lean.Compiler.LCNF.FloatLetIn.Decision.default" Default default 1;
+        "Lean.Compiler.LCNF.FloatLetIn.Decision.dont" Dont dont 2;
+        "Lean.Compiler.LCNF.FloatLetIn.Decision.unknown" Unknown unknown 3;
     }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        match o.unbox() {
-            Some(i) => [1usize, 2usize, 3usize].contains(&i),
-            None => o.ctor().is_some_and(|c| match c.tag() {
-                0 => c.has_shape(1, 0),
-                _ => false,
-            }),
-        }
+    units {
+    }
+    objs {
+        "Lean.Compiler.LCNF.FloatLetIn.Decision.arm" Arm arm 0 shape(1, 0) { "name" name: obj(crate::init::prelude::Name, 0); } [0 [name] 0 []];
     }
 }
 
-/// `Lean.Compiler.LCNF.FloatLetIn.Decision`
-pub type Decision = lean_obj::Lean<kinds::Decision>;
-
-/// Constructors of [`Decision`].
-pub trait DecisionApi: Sized {
-    /// `Lean.Compiler.LCNF.FloatLetIn.Decision.arm`
-    fn arm(name: crate::init::prelude::Name) -> Self;
-    /// `Lean.Compiler.LCNF.FloatLetIn.Decision.default`
-    fn default() -> Self;
-    /// `Lean.Compiler.LCNF.FloatLetIn.Decision.dont`
-    fn dont() -> Self;
-    /// `Lean.Compiler.LCNF.FloatLetIn.Decision.unknown`
-    fn unknown() -> Self;
-}
-
-impl DecisionApi for Decision {
-    fn arm(name: crate::init::prelude::Name) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(0, [lean_obj::Value::into_obj(name)], 0).finish(),
-        )
-    }
-    fn default() -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Obj::boxed(1))
-    }
-    fn dont() -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Obj::boxed(2))
-    }
-    fn unknown() -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Obj::boxed(3))
-    }
-}
-
-/// The fields of [`FloatState`] (`Lean.Compiler.LCNF.FloatLetIn.FloatState`), borrowed.
-pub struct FloatStateView<'a> {
-    /// `decision`
-    pub decision: &'a crate::lean_std::data::hash_map::basic::HashMap<
-        crate::lean::expr::FVarId,
-        crate::lean::compiler::lcnf::float_let_in::Decision,
-    >,
-    /// `newArms`
-    pub new_arms: &'a crate::lean_std::data::hash_map::basic::HashMap<
-        crate::lean::compiler::lcnf::float_let_in::Decision,
-        crate::List<crate::lean::compiler::lcnf::basic::CodeDecl>,
-    >,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::FloatState {
-    type View<'a> = FloatStateView<'a>;
-    fn view(o: &lean_obj::Obj) -> FloatStateView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("FloatState: not a FloatState: {o:?}"));
-        FloatStateView {
-            decision: <crate::lean_std::data::hash_map::basic::HashMap<
-                crate::lean::expr::FVarId,
-                crate::lean::compiler::lcnf::float_let_in::Decision,
-            > as lean_obj::Value>::cast_ref(c.field(0)),
-            new_arms: <crate::lean_std::data::hash_map::basic::HashMap<
-                crate::lean::compiler::lcnf::float_let_in::Decision,
-                crate::List<crate::lean::compiler::lcnf::basic::CodeDecl>,
-            > as lean_obj::Value>::cast_ref(c.field(1)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 0))
-    }
-}
-
-/// `Lean.Compiler.LCNF.FloatLetIn.FloatState`
-pub type FloatState = lean_obj::Lean<kinds::FloatState>;
-
-/// Constructor, fields and updates of [`FloatState`].
-pub trait FloatStateApi: Sized {
-    /// `Lean.Compiler.LCNF.FloatLetIn.FloatState.mk`
-    fn mk(
-        decision: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::lean::expr::FVarId,
-            crate::lean::compiler::lcnf::float_let_in::Decision,
-        >,
-        new_arms: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::lean::compiler::lcnf::float_let_in::Decision,
-            crate::List<crate::lean::compiler::lcnf::basic::CodeDecl>,
-        >,
-    ) -> Self;
-    /// `decision`
-    fn decision(
-        &self,
-    ) -> &crate::lean_std::data::hash_map::basic::HashMap<
-        crate::lean::expr::FVarId,
-        crate::lean::compiler::lcnf::float_let_in::Decision,
-    >;
-    /// `{ self with decision := v }`
-    fn with_decision(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::lean::expr::FVarId,
-            crate::lean::compiler::lcnf::float_let_in::Decision,
-        >,
-    ) -> Self;
-    /// `newArms`
-    fn new_arms(
-        &self,
-    ) -> &crate::lean_std::data::hash_map::basic::HashMap<
-        crate::lean::compiler::lcnf::float_let_in::Decision,
-        crate::List<crate::lean::compiler::lcnf::basic::CodeDecl>,
-    >;
-    /// `{ self with newArms := v }`
-    fn with_new_arms(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::lean::compiler::lcnf::float_let_in::Decision,
-            crate::List<crate::lean::compiler::lcnf::basic::CodeDecl>,
-        >,
-    ) -> Self;
-}
-
-impl FloatStateApi for FloatState {
-    fn mk(
-        decision: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::lean::expr::FVarId,
-            crate::lean::compiler::lcnf::float_let_in::Decision,
-        >,
-        new_arms: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::lean::compiler::lcnf::float_let_in::Decision,
-            crate::List<crate::lean::compiler::lcnf::basic::CodeDecl>,
-        >,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(decision),
-                    lean_obj::Value::into_obj(new_arms),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn decision(
-        &self,
-    ) -> &crate::lean_std::data::hash_map::basic::HashMap<
-        crate::lean::expr::FVarId,
-        crate::lean::compiler::lcnf::float_let_in::Decision,
-    > {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("FloatState: not a FloatState: {:?}", self.obj()));
-        <crate::lean_std::data::hash_map::basic::HashMap<
-            crate::lean::expr::FVarId,
-            crate::lean::compiler::lcnf::float_let_in::Decision,
-        > as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_decision(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::lean::expr::FVarId,
-            crate::lean::compiler::lcnf::float_let_in::Decision,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn new_arms(
-        &self,
-    ) -> &crate::lean_std::data::hash_map::basic::HashMap<
-        crate::lean::compiler::lcnf::float_let_in::Decision,
-        crate::List<crate::lean::compiler::lcnf::basic::CodeDecl>,
-    > {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("FloatState: not a FloatState: {:?}", self.obj()));
-        <crate::lean_std::data::hash_map::basic::HashMap<
-            crate::lean::compiler::lcnf::float_let_in::Decision,
-            crate::List<crate::lean::compiler::lcnf::basic::CodeDecl>,
-        > as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_new_arms(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::lean::compiler::lcnf::float_let_in::Decision,
-            crate::List<crate::lean::compiler::lcnf::basic::CodeDecl>,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
+lean_structure! {
+    "Lean.Compiler.LCNF.FloatLetIn.FloatState" FloatState FloatStateView FloatStateApi []
+    tag 0 shape(2, 0)
+    mk "Lean.Compiler.LCNF.FloatLetIn.FloatState.mk" [0 [decision, new_arms] 0 []]
+    {
+        "decision" decision: obj(crate::lean_std::data::hash_map::basic::HashMap<crate::lean::expr::FVarId, crate::lean::compiler::lcnf::float_let_in::Decision>, 0) with with_decision;
+        "newArms" new_arms: obj(crate::lean_std::data::hash_map::basic::HashMap<crate::lean::compiler::lcnf::float_let_in::Decision, crate::List<crate::lean::compiler::lcnf::basic::CodeDecl>>, 1) with with_new_arms;
     }
 }
 

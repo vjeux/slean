@@ -30,104 +30,14 @@ impl StringPosApi for StringPos {
     }
 }
 
-/// The fields of [`Slice`] (`String.Slice`), borrowed.
-pub struct SliceView<'a> {
-    /// `str`
-    pub str: &'a lean_obj::LString,
-    /// `startInclusive`
-    pub start_inclusive: &'a crate::init::data::string::defs::StringPos,
-    /// `endExclusive`
-    pub end_exclusive: &'a crate::init::data::string::defs::StringPos,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::Slice {
-    type View<'a> = SliceView<'a>;
-    fn view(o: &lean_obj::Obj) -> SliceView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("Slice: not a Slice: {o:?}"));
-        SliceView {
-            str: <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(0)),
-            start_inclusive:
-                <crate::init::data::string::defs::StringPos as lean_obj::Value>::cast_ref(
-                    c.field(1),
-                ),
-            end_exclusive:
-                <crate::init::data::string::defs::StringPos as lean_obj::Value>::cast_ref(
-                    c.field(2),
-                ),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(3, 0))
-    }
-}
-
-/// `String.Slice`
-pub type Slice = lean_obj::Lean<kinds::Slice>;
-
-/// Constructor, fields and updates of [`Slice`].
-pub trait SliceApi: Sized {
-    /// `String.Slice.mk`
-    fn mk(
-        str: lean_obj::LString,
-        start_inclusive: crate::init::data::string::defs::StringPos,
-        end_exclusive: crate::init::data::string::defs::StringPos,
-    ) -> Self;
-    /// `str`
-    fn str(&self) -> &lean_obj::LString;
-    /// `startInclusive`
-    fn start_inclusive(&self) -> &crate::init::data::string::defs::StringPos;
-    /// `endExclusive`
-    fn end_exclusive(&self) -> &crate::init::data::string::defs::StringPos;
-}
-
-impl SliceApi for Slice {
-    fn mk(
-        str: lean_obj::LString,
-        start_inclusive: crate::init::data::string::defs::StringPos,
-        end_exclusive: crate::init::data::string::defs::StringPos,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(str),
-                    lean_obj::Value::into_obj(start_inclusive),
-                    lean_obj::Value::into_obj(end_exclusive),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn str(&self) -> &lean_obj::LString {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("Slice: not a Slice: {:?}", self.obj()));
-        <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn start_inclusive(&self) -> &crate::init::data::string::defs::StringPos {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("Slice: not a Slice: {:?}", self.obj()));
-        <crate::init::data::string::defs::StringPos as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn end_exclusive(&self) -> &crate::init::data::string::defs::StringPos {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("Slice: not a Slice: {:?}", self.obj()));
-        <crate::init::data::string::defs::StringPos as lean_obj::Value>::cast_ref(c.field(2))
+lean_structure! {
+    "String.Slice" Slice SliceView SliceApi []
+    tag 0 shape(3, 0)
+    mk "String.Slice.mk" [0 [str, start_inclusive, end_exclusive] 0 []]
+    {
+        "str" str: obj(lean_obj::LString, 0);
+        "startInclusive" start_inclusive: obj(crate::init::data::string::defs::StringPos, 1);
+        "endExclusive" end_exclusive: obj(crate::init::data::string::defs::StringPos, 2);
     }
 }
 

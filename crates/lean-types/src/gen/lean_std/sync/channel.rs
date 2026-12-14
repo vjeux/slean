@@ -30,39 +30,13 @@ impl<T0: lean_obj::Value> ChannelApi<T0> for Channel<T0> {
     }
 }
 
-/// `Std.CloseableChannel.Error` (an enumeration, passed unboxed as `u8`).
-#[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Hashable, lean_derive::Repr)]
-#[lean(name = "Std.CloseableChannel.Error", rust = crate::lean_std::sync::channel::Error, enumeration)]
-pub enum Error {
-    /// `Std.CloseableChannel.Error.closed`
-    #[lean(ctor = "closed", full = "Std.CloseableChannel.Error.closed")]
-    Closed = 0,
-    /// `Std.CloseableChannel.Error.alreadyClosed`
-    #[lean(
-        ctor = "alreadyClosed",
-        full = "Std.CloseableChannel.Error.alreadyClosed"
-    )]
-    AlreadyClosed = 1,
-}
-
-impl Error {
-    pub fn from_repr(v: u8) -> Error {
-        match v {
-            0 => Error::Closed,
-            1 => Error::AlreadyClosed,
-            _ => panic!("Error: invalid constructor index {v}"),
-        }
-    }
-}
-
-impl crate::BoxedScalar for Error {
-    const BIG: bool = false;
-    fn to_bits(self) -> u64 {
-        self as u64
-    }
-    fn from_bits(b: u64) -> Self {
-        Error::from_repr(b as u8)
+lean_enum! {
+    "Std.CloseableChannel.Error" Error u8
+    #[derive(lean_derive::Hashable, lean_derive::Repr)]
+    #[lean(name = "Std.CloseableChannel.Error", rust = crate::lean_std::sync::channel::Error, enumeration)]
+    {
+        "Std.CloseableChannel.Error.closed" Closed = 0 #[lean(ctor = "closed", full = "Std.CloseableChannel.Error.closed")];
+        "Std.CloseableChannel.Error.alreadyClosed" AlreadyClosed = 1 #[lean(ctor = "alreadyClosed", full = "Std.CloseableChannel.Error.alreadyClosed")];
     }
 }
 

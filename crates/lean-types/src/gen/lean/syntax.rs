@@ -30,290 +30,34 @@ impl<T0: lean_obj::Value> MonadTraverserApi<T0> for MonadTraverser<T0> {
     }
 }
 
-/// The fields of [`Range`] (`Lean.Syntax.Range`), borrowed.
-pub struct RangeView<'a> {
-    /// `start`
-    pub start: &'a crate::init::prelude::PosRaw,
-    /// `stop`
-    pub stop: &'a crate::init::prelude::PosRaw,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::Range {
-    type View<'a> = RangeView<'a>;
-    fn view(o: &lean_obj::Obj) -> RangeView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("Range: not a Range: {o:?}"));
-        RangeView {
-            start: <crate::init::prelude::PosRaw as lean_obj::Value>::cast_ref(c.field(0)),
-            stop: <crate::init::prelude::PosRaw as lean_obj::Value>::cast_ref(c.field(1)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 0))
+lean_structure! {
+    "Lean.Syntax.Range" Range RangeView RangeApi []
+    tag 0 shape(2, 0)
+    mk "Lean.Syntax.Range.mk" [0 [start, stop] 0 []]
+    {
+        "start" start: obj(crate::init::prelude::PosRaw, 0) with with_start;
+        "stop" stop: obj(crate::init::prelude::PosRaw, 1) with with_stop;
     }
 }
 
-/// `Lean.Syntax.Range`
-pub type Range = lean_obj::Lean<kinds::Range>;
-
-/// Constructor, fields and updates of [`Range`].
-pub trait RangeApi: Sized {
-    /// `Lean.Syntax.Range.mk`
-    fn mk(start: crate::init::prelude::PosRaw, stop: crate::init::prelude::PosRaw) -> Self;
-    /// `start`
-    fn start(&self) -> &crate::init::prelude::PosRaw;
-    /// `{ self with start := v }`
-    fn with_start(self, v: crate::init::prelude::PosRaw) -> Self;
-    /// `stop`
-    fn stop(&self) -> &crate::init::prelude::PosRaw;
-    /// `{ self with stop := v }`
-    fn with_stop(self, v: crate::init::prelude::PosRaw) -> Self;
-}
-
-impl RangeApi for Range {
-    fn mk(start: crate::init::prelude::PosRaw, stop: crate::init::prelude::PosRaw) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(start),
-                    lean_obj::Value::into_obj(stop),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn start(&self) -> &crate::init::prelude::PosRaw {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("Range: not a Range: {:?}", self.obj()));
-        <crate::init::prelude::PosRaw as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_start(self, v: crate::init::prelude::PosRaw) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn stop(&self) -> &crate::init::prelude::PosRaw {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("Range: not a Range: {:?}", self.obj()));
-        <crate::init::prelude::PosRaw as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_stop(self, v: crate::init::prelude::PosRaw) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
+lean_structure! {
+    "Lean.Syntax.TopDown" TopDown TopDownView TopDownApi []
+    tag 0 shape(1, 1)
+    mk "Lean.Syntax.TopDown.mk" [0 [stx] 1 [(first_choice_only bool, u8, 0)]]
+    {
+        "firstChoiceOnly" first_choice_only: bool(u8, 0);
+        "stx" stx: obj(crate::init::prelude::Syntax, 0) with with_stx;
     }
 }
 
-/// The fields of [`TopDown`] (`Lean.Syntax.TopDown`), borrowed.
-pub struct TopDownView<'a> {
-    /// `firstChoiceOnly`
-    pub first_choice_only: bool,
-    /// `stx`
-    pub stx: &'a crate::init::prelude::Syntax,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::TopDown {
-    type View<'a> = TopDownView<'a>;
-    fn view(o: &lean_obj::Obj) -> TopDownView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(1, 1))
-            .unwrap_or_else(|| panic!("TopDown: not a TopDown: {o:?}"));
-        TopDownView {
-            first_choice_only: c.u8(0) != 0,
-            stx: <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(0)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(1, 1))
-    }
-}
-
-/// `Lean.Syntax.TopDown`
-pub type TopDown = lean_obj::Lean<kinds::TopDown>;
-
-/// Constructor, fields and updates of [`TopDown`].
-pub trait TopDownApi: Sized {
-    /// `Lean.Syntax.TopDown.mk`
-    fn mk(first_choice_only: bool, stx: crate::init::prelude::Syntax) -> Self;
-    /// `firstChoiceOnly`
-    fn first_choice_only(&self) -> bool;
-    /// `stx`
-    fn stx(&self) -> &crate::init::prelude::Syntax;
-    /// `{ self with stx := v }`
-    fn with_stx(self, v: crate::init::prelude::Syntax) -> Self;
-}
-
-impl TopDownApi for TopDown {
-    fn mk(first_choice_only: bool, stx: crate::init::prelude::Syntax) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(0, [lean_obj::Value::into_obj(stx)], 1)
-                .u8(0, first_choice_only as u8)
-                .finish(),
-        )
-    }
-    fn first_choice_only(&self) -> bool {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(1, 1))
-            .unwrap_or_else(|| panic!("TopDown: not a TopDown: {:?}", self.obj()));
-        c.u8(0) != 0
-    }
-    fn stx(&self) -> &crate::init::prelude::Syntax {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(1, 1))
-            .unwrap_or_else(|| panic!("TopDown: not a TopDown: {:?}", self.obj()));
-        <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_stx(self, v: crate::init::prelude::Syntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-}
-
-/// The fields of [`Traverser`] (`Lean.Syntax.Traverser`), borrowed.
-pub struct TraverserView<'a> {
-    /// `cur`
-    pub cur: &'a crate::init::prelude::Syntax,
-    /// `parents`
-    pub parents: &'a lean_obj::LArray<crate::init::prelude::Syntax>,
-    /// `idxs`
-    pub idxs: &'a lean_obj::LArray<lean_obj::Nat>,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::Traverser {
-    type View<'a> = TraverserView<'a>;
-    fn view(o: &lean_obj::Obj) -> TraverserView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("Traverser: not a Traverser: {o:?}"));
-        TraverserView {
-            cur: <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(0)),
-            parents: <lean_obj::LArray<crate::init::prelude::Syntax> as lean_obj::Value>::cast_ref(
-                c.field(1),
-            ),
-            idxs: <lean_obj::LArray<lean_obj::Nat> as lean_obj::Value>::cast_ref(c.field(2)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(3, 0))
-    }
-}
-
-/// `Lean.Syntax.Traverser`
-pub type Traverser = lean_obj::Lean<kinds::Traverser>;
-
-/// Constructor, fields and updates of [`Traverser`].
-pub trait TraverserApi: Sized {
-    /// `Lean.Syntax.Traverser.mk`
-    fn mk(
-        cur: crate::init::prelude::Syntax,
-        parents: lean_obj::LArray<crate::init::prelude::Syntax>,
-        idxs: lean_obj::LArray<lean_obj::Nat>,
-    ) -> Self;
-    /// `cur`
-    fn cur(&self) -> &crate::init::prelude::Syntax;
-    /// `{ self with cur := v }`
-    fn with_cur(self, v: crate::init::prelude::Syntax) -> Self;
-    /// `parents`
-    fn parents(&self) -> &lean_obj::LArray<crate::init::prelude::Syntax>;
-    /// `{ self with parents := v }`
-    fn with_parents(self, v: lean_obj::LArray<crate::init::prelude::Syntax>) -> Self;
-    /// `idxs`
-    fn idxs(&self) -> &lean_obj::LArray<lean_obj::Nat>;
-}
-
-impl TraverserApi for Traverser {
-    fn mk(
-        cur: crate::init::prelude::Syntax,
-        parents: lean_obj::LArray<crate::init::prelude::Syntax>,
-        idxs: lean_obj::LArray<lean_obj::Nat>,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(cur),
-                    lean_obj::Value::into_obj(parents),
-                    lean_obj::Value::into_obj(idxs),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn cur(&self) -> &crate::init::prelude::Syntax {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("Traverser: not a Traverser: {:?}", self.obj()));
-        <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_cur(self, v: crate::init::prelude::Syntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn parents(&self) -> &lean_obj::LArray<crate::init::prelude::Syntax> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("Traverser: not a Traverser: {:?}", self.obj()));
-        <lean_obj::LArray<crate::init::prelude::Syntax> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_parents(self, v: lean_obj::LArray<crate::init::prelude::Syntax>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn idxs(&self) -> &lean_obj::LArray<lean_obj::Nat> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("Traverser: not a Traverser: {:?}", self.obj()));
-        <lean_obj::LArray<lean_obj::Nat> as lean_obj::Value>::cast_ref(c.field(2))
+lean_structure! {
+    "Lean.Syntax.Traverser" Traverser TraverserView TraverserApi []
+    tag 0 shape(3, 0)
+    mk "Lean.Syntax.Traverser.mk" [0 [cur, parents, idxs] 0 []]
+    {
+        "cur" cur: obj(crate::init::prelude::Syntax, 0) with with_cur;
+        "parents" parents: obj(lean_obj::LArray<crate::init::prelude::Syntax>, 1) with with_parents;
+        "idxs" idxs: obj(lean_obj::LArray<lean_obj::Nat>, 2);
     }
 }
 

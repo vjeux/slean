@@ -175,156 +175,15 @@ impl LeanTermApi for LeanTerm {
     }
 }
 
-/// The fields of [`Local`] (`Lean.Doc.Data.Local`), borrowed.
-pub struct LocalView<'a> {
-    /// `name`
-    pub name: &'a crate::init::prelude::Name,
-    /// `fvarId`
-    pub fvar_id: &'a crate::lean::expr::FVarId,
-    /// `lctx`
-    pub lctx: &'a crate::lean::local_context::LocalContext,
-    /// `type`
-    pub r#type: &'a crate::lean::expr::Expr,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::Local {
-    type View<'a> = LocalView<'a>;
-    fn view(o: &lean_obj::Obj) -> LocalView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
-            .unwrap_or_else(|| panic!("Local: not a Local: {o:?}"));
-        LocalView {
-            name: <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0)),
-            fvar_id: <crate::lean::expr::FVarId as lean_obj::Value>::cast_ref(c.field(1)),
-            lctx: <crate::lean::local_context::LocalContext as lean_obj::Value>::cast_ref(
-                c.field(2),
-            ),
-            r#type: <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(3)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(4, 0))
-    }
-}
-
-/// `Lean.Doc.Data.Local`
-pub type Local = lean_obj::Lean<kinds::Local>;
-
-/// Constructor, fields and updates of [`Local`].
-pub trait LocalApi: Sized {
-    /// `Lean.Doc.Data.Local.mk`
-    fn mk(
-        name: crate::init::prelude::Name,
-        fvar_id: crate::lean::expr::FVarId,
-        lctx: crate::lean::local_context::LocalContext,
-        r#type: crate::lean::expr::Expr,
-    ) -> Self;
-    /// `name`
-    fn name(&self) -> &crate::init::prelude::Name;
-    /// `{ self with name := v }`
-    fn with_name(self, v: crate::init::prelude::Name) -> Self;
-    /// `fvarId`
-    fn fvar_id(&self) -> &crate::lean::expr::FVarId;
-    /// `{ self with fvarId := v }`
-    fn with_fvar_id(self, v: crate::lean::expr::FVarId) -> Self;
-    /// `lctx`
-    fn lctx(&self) -> &crate::lean::local_context::LocalContext;
-    /// `{ self with lctx := v }`
-    fn with_lctx(self, v: crate::lean::local_context::LocalContext) -> Self;
-    /// `type`
-    fn r#type(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with type := v }`
-    fn with_type(self, v: crate::lean::expr::Expr) -> Self;
-}
-
-impl LocalApi for Local {
-    fn mk(
-        name: crate::init::prelude::Name,
-        fvar_id: crate::lean::expr::FVarId,
-        lctx: crate::lean::local_context::LocalContext,
-        r#type: crate::lean::expr::Expr,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(name),
-                    lean_obj::Value::into_obj(fvar_id),
-                    lean_obj::Value::into_obj(lctx),
-                    lean_obj::Value::into_obj(r#type),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn name(&self) -> &crate::init::prelude::Name {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
-            .unwrap_or_else(|| panic!("Local: not a Local: {:?}", self.obj()));
-        <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_name(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn fvar_id(&self) -> &crate::lean::expr::FVarId {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
-            .unwrap_or_else(|| panic!("Local: not a Local: {:?}", self.obj()));
-        <crate::lean::expr::FVarId as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_fvar_id(self, v: crate::lean::expr::FVarId) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn lctx(&self) -> &crate::lean::local_context::LocalContext {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
-            .unwrap_or_else(|| panic!("Local: not a Local: {:?}", self.obj()));
-        <crate::lean::local_context::LocalContext as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_lctx(self, v: crate::lean::local_context::LocalContext) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn r#type(&self) -> &crate::lean::expr::Expr {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
-            .unwrap_or_else(|| panic!("Local: not a Local: {:?}", self.obj()));
-        <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_type(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
+lean_structure! {
+    "Lean.Doc.Data.Local" Local LocalView LocalApi []
+    tag 0 shape(4, 0)
+    mk "Lean.Doc.Data.Local.mk" [0 [name, fvar_id, lctx, r#type] 0 []]
+    {
+        "name" name: obj(crate::init::prelude::Name, 0) with with_name;
+        "fvarId" fvar_id: obj(crate::lean::expr::FVarId, 1) with with_fvar_id;
+        "lctx" lctx: obj(crate::lean::local_context::LocalContext, 2) with with_lctx;
+        "type" r#type: obj(crate::lean::expr::Expr, 3) with with_type;
     }
 }
 
@@ -357,96 +216,13 @@ impl ModuleNameApi for ModuleName {
     }
 }
 
-/// The fields of [`Option`] (`Lean.Doc.Data.Option`), borrowed.
-pub struct OptionView<'a> {
-    /// `name`
-    pub name: &'a crate::init::prelude::Name,
-    /// `declName`
-    pub decl_name: &'a crate::init::prelude::Name,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::Option {
-    type View<'a> = OptionView<'a>;
-    fn view(o: &lean_obj::Obj) -> OptionView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("Option: not a Option: {o:?}"));
-        OptionView {
-            name: <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0)),
-            decl_name: <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(1)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 0))
-    }
-}
-
-/// `Lean.Doc.Data.Option`
-pub type Option = lean_obj::Lean<kinds::Option>;
-
-/// Constructor, fields and updates of [`Option`].
-pub trait OptionApi: Sized {
-    /// `Lean.Doc.Data.Option.mk`
-    fn mk(name: crate::init::prelude::Name, decl_name: crate::init::prelude::Name) -> Self;
-    /// `name`
-    fn name(&self) -> &crate::init::prelude::Name;
-    /// `{ self with name := v }`
-    fn with_name(self, v: crate::init::prelude::Name) -> Self;
-    /// `declName`
-    fn decl_name(&self) -> &crate::init::prelude::Name;
-    /// `{ self with declName := v }`
-    fn with_decl_name(self, v: crate::init::prelude::Name) -> Self;
-}
-
-impl OptionApi for Option {
-    fn mk(name: crate::init::prelude::Name, decl_name: crate::init::prelude::Name) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(name),
-                    lean_obj::Value::into_obj(decl_name),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn name(&self) -> &crate::init::prelude::Name {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("Option: not a Option: {:?}", self.obj()));
-        <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_name(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn decl_name(&self) -> &crate::init::prelude::Name {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("Option: not a Option: {:?}", self.obj()));
-        <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_decl_name(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
+lean_structure! {
+    "Lean.Doc.Data.Option" Option OptionView OptionApi []
+    tag 0 shape(2, 0)
+    mk "Lean.Doc.Data.Option.mk" [0 [name, decl_name] 0 []]
+    {
+        "name" name: obj(crate::init::prelude::Name, 0) with with_name;
+        "declName" decl_name: obj(crate::init::prelude::Name, 1) with with_decl_name;
     }
 }
 
@@ -479,96 +255,13 @@ impl SetOptionApi for SetOption {
     }
 }
 
-/// The fields of [`Syntax`] (`Lean.Doc.Data.Syntax`), borrowed.
-pub struct SyntaxView<'a> {
-    /// `category`
-    pub category: &'a crate::init::prelude::Name,
-    /// `stx`
-    pub stx: &'a crate::init::prelude::Syntax,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::Syntax {
-    type View<'a> = SyntaxView<'a>;
-    fn view(o: &lean_obj::Obj) -> SyntaxView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("Syntax: not a Syntax: {o:?}"));
-        SyntaxView {
-            category: <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0)),
-            stx: <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(1)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 0))
-    }
-}
-
-/// `Lean.Doc.Data.Syntax`
-pub type Syntax = lean_obj::Lean<kinds::Syntax>;
-
-/// Constructor, fields and updates of [`Syntax`].
-pub trait SyntaxApi: Sized {
-    /// `Lean.Doc.Data.Syntax.mk`
-    fn mk(category: crate::init::prelude::Name, stx: crate::init::prelude::Syntax) -> Self;
-    /// `category`
-    fn category(&self) -> &crate::init::prelude::Name;
-    /// `{ self with category := v }`
-    fn with_category(self, v: crate::init::prelude::Name) -> Self;
-    /// `stx`
-    fn stx(&self) -> &crate::init::prelude::Syntax;
-    /// `{ self with stx := v }`
-    fn with_stx(self, v: crate::init::prelude::Syntax) -> Self;
-}
-
-impl SyntaxApi for Syntax {
-    fn mk(category: crate::init::prelude::Name, stx: crate::init::prelude::Syntax) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(category),
-                    lean_obj::Value::into_obj(stx),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn category(&self) -> &crate::init::prelude::Name {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("Syntax: not a Syntax: {:?}", self.obj()));
-        <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_category(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn stx(&self) -> &crate::init::prelude::Syntax {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("Syntax: not a Syntax: {:?}", self.obj()));
-        <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_stx(self, v: crate::init::prelude::Syntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
+lean_structure! {
+    "Lean.Doc.Data.Syntax" Syntax SyntaxView SyntaxApi []
+    tag 0 shape(2, 0)
+    mk "Lean.Doc.Data.Syntax.mk" [0 [category, stx] 0 []]
+    {
+        "category" category: obj(crate::init::prelude::Name, 0) with with_category;
+        "stx" stx: obj(crate::init::prelude::Syntax, 1) with with_stx;
     }
 }
 
@@ -704,191 +397,19 @@ impl DocCodeApi for DocCode {
     }
 }
 
-/// The constructors of [`DocHighlight`] (`Lean.Doc.DocHighlight`), fields borrowed.
-pub enum DocHighlightView<'a> {
-    /// `Lean.Doc.DocHighlight.const`
-    Const {
-        name: &'a crate::init::prelude::Name,
-        signature: &'a crate::init::data::format::basic::Format,
-    },
-    /// `Lean.Doc.DocHighlight.var`
-    Var {
-        user_name: &'a crate::init::prelude::Name,
-        fvar_id: &'a crate::lean::expr::FVarId,
-        r#type: &'a crate::init::data::format::basic::Format,
-    },
-    /// `Lean.Doc.DocHighlight.field`
-    Field {
-        name: &'a crate::init::prelude::Name,
-        signature: &'a crate::init::data::format::basic::Format,
-    },
-    /// `Lean.Doc.DocHighlight.option`
-    Option {
-        name: &'a crate::init::prelude::Name,
-        decl_name: &'a crate::init::prelude::Name,
-    },
-    /// `Lean.Doc.DocHighlight.keyword`
-    Keyword,
-    /// `Lean.Doc.DocHighlight.literal`
-    Literal {
-        kind: &'a crate::init::prelude::Name,
-        type_q: &'a crate::Option<crate::init::data::format::basic::Format>,
-    },
-    #[doc(hidden)]
-    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
-}
-
-impl lean_obj::Kind for kinds::DocHighlight {
-    type View<'a> = DocHighlightView<'a>;
-    #[allow(unreachable_code)]
-    fn view(o: &lean_obj::Obj) -> DocHighlightView<'_> {
-        if let Some(i) = o.unbox() {
-            return match i {
-                4 => DocHighlightView::Keyword,
-                _ => panic!("DocHighlight: invalid boxed constructor {i}"),
-            };
-        }
-        let c = o
-            .ctor()
-            .unwrap_or_else(|| panic!("DocHighlight: not a constructor: {o:?}"));
-        match c.tag() {
-            0 if c.has_shape(2, 0) => DocHighlightView::Const { name: <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0)), signature: <crate::init::data::format::basic::Format as lean_obj::Value>::cast_ref(c.field(1)) },
-            1 if c.has_shape(3, 0) => DocHighlightView::Var { user_name: <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0)), fvar_id: <crate::lean::expr::FVarId as lean_obj::Value>::cast_ref(c.field(1)), r#type: <crate::init::data::format::basic::Format as lean_obj::Value>::cast_ref(c.field(2)) },
-            2 if c.has_shape(2, 0) => DocHighlightView::Field { name: <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0)), signature: <crate::init::data::format::basic::Format as lean_obj::Value>::cast_ref(c.field(1)) },
-            3 if c.has_shape(2, 0) => DocHighlightView::Option { name: <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0)), decl_name: <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(1)) },
-            5 if c.has_shape(2, 0) => DocHighlightView::Literal { kind: <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0)), type_q: <crate::Option<crate::init::data::format::basic::Format> as lean_obj::Value>::cast_ref(c.field(1)) },
-            t => panic!("DocHighlight: constructor {t} with {} fields", c.num_objs()),
-        }
+lean_inductive! {
+    "Lean.Doc.DocHighlight" DocHighlight DocHighlightView DocHighlightApi []
+    boxed {
+        "Lean.Doc.DocHighlight.keyword" Keyword keyword 4;
     }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        match o.unbox() {
-            Some(i) => [4usize].contains(&i),
-            None => o.ctor().is_some_and(|c| match c.tag() {
-                0 => c.has_shape(2, 0),
-                1 => c.has_shape(3, 0),
-                2 => c.has_shape(2, 0),
-                3 => c.has_shape(2, 0),
-                5 => c.has_shape(2, 0),
-                _ => false,
-            }),
-        }
+    units {
     }
-}
-
-/// `Lean.Doc.DocHighlight`
-pub type DocHighlight = lean_obj::Lean<kinds::DocHighlight>;
-
-/// Constructors of [`DocHighlight`].
-pub trait DocHighlightApi: Sized {
-    /// `Lean.Doc.DocHighlight.const`
-    fn r#const(
-        name: crate::init::prelude::Name,
-        signature: crate::init::data::format::basic::Format,
-    ) -> Self;
-    /// `Lean.Doc.DocHighlight.var`
-    fn var(
-        user_name: crate::init::prelude::Name,
-        fvar_id: crate::lean::expr::FVarId,
-        r#type: crate::init::data::format::basic::Format,
-    ) -> Self;
-    /// `Lean.Doc.DocHighlight.field`
-    fn field(
-        name: crate::init::prelude::Name,
-        signature: crate::init::data::format::basic::Format,
-    ) -> Self;
-    /// `Lean.Doc.DocHighlight.option`
-    fn option(name: crate::init::prelude::Name, decl_name: crate::init::prelude::Name) -> Self;
-    /// `Lean.Doc.DocHighlight.keyword`
-    fn keyword() -> Self;
-    /// `Lean.Doc.DocHighlight.literal`
-    fn literal(
-        kind: crate::init::prelude::Name,
-        type_q: crate::Option<crate::init::data::format::basic::Format>,
-    ) -> Self;
-}
-
-impl DocHighlightApi for DocHighlight {
-    fn r#const(
-        name: crate::init::prelude::Name,
-        signature: crate::init::data::format::basic::Format,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(name),
-                    lean_obj::Value::into_obj(signature),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn var(
-        user_name: crate::init::prelude::Name,
-        fvar_id: crate::lean::expr::FVarId,
-        r#type: crate::init::data::format::basic::Format,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                1,
-                [
-                    lean_obj::Value::into_obj(user_name),
-                    lean_obj::Value::into_obj(fvar_id),
-                    lean_obj::Value::into_obj(r#type),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn field(
-        name: crate::init::prelude::Name,
-        signature: crate::init::data::format::basic::Format,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                2,
-                [
-                    lean_obj::Value::into_obj(name),
-                    lean_obj::Value::into_obj(signature),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn option(name: crate::init::prelude::Name, decl_name: crate::init::prelude::Name) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                3,
-                [
-                    lean_obj::Value::into_obj(name),
-                    lean_obj::Value::into_obj(decl_name),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn keyword() -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Obj::boxed(4))
-    }
-    fn literal(
-        kind: crate::init::prelude::Name,
-        type_q: crate::Option<crate::init::data::format::basic::Format>,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                5,
-                [
-                    lean_obj::Value::into_obj(kind),
-                    lean_obj::Value::into_obj(type_q),
-                ],
-                0,
-            )
-            .finish(),
-        )
+    objs {
+        "Lean.Doc.DocHighlight.const" Const r#const 0 shape(2, 0) { "name" name: obj(crate::init::prelude::Name, 0); "signature" signature: obj(crate::init::data::format::basic::Format, 1); } [0 [name, signature] 0 []];
+        "Lean.Doc.DocHighlight.var" Var var 1 shape(3, 0) { "userName" user_name: obj(crate::init::prelude::Name, 0); "fvarId" fvar_id: obj(crate::lean::expr::FVarId, 1); "type" r#type: obj(crate::init::data::format::basic::Format, 2); } [1 [user_name, fvar_id, r#type] 0 []];
+        "Lean.Doc.DocHighlight.field" Field field 2 shape(2, 0) { "name" name: obj(crate::init::prelude::Name, 0); "signature" signature: obj(crate::init::data::format::basic::Format, 1); } [2 [name, signature] 0 []];
+        "Lean.Doc.DocHighlight.option" Option option 3 shape(2, 0) { "name" name: obj(crate::init::prelude::Name, 0); "declName" decl_name: obj(crate::init::prelude::Name, 1); } [3 [name, decl_name] 0 []];
+        "Lean.Doc.DocHighlight.literal" Literal literal 5 shape(2, 0) { "kind" kind: obj(crate::init::prelude::Name, 0); "type?" type_q: obj(crate::Option<crate::init::data::format::basic::Format>, 1); } [5 [kind, type_q] 0 []];
     }
 }
 

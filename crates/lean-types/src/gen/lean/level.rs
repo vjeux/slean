@@ -126,194 +126,28 @@ impl LevelApi for Level {
     }
 }
 
-/// The fields of [`Context`] (`Lean.Level.PP.Context`), borrowed.
-pub struct ContextView<'a> {
-    /// `mvars`
-    pub mvars: bool,
-    /// `lIndex?`
-    pub l_index_q: &'a lean_obj::Obj,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::Context {
-    type View<'a> = ContextView<'a>;
-    fn view(o: &lean_obj::Obj) -> ContextView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(1, 1))
-            .unwrap_or_else(|| panic!("Context: not a Context: {o:?}"));
-        ContextView {
-            mvars: c.u8(0) != 0,
-            l_index_q: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(1, 1))
+lean_structure! {
+    "Lean.Level.PP.Context" Context ContextView ContextApi []
+    tag 0 shape(1, 1)
+    mk "Lean.Level.PP.Context.mk" [0 [l_index_q] 1 [(mvars bool, u8, 0)]]
+    {
+        "mvars" mvars: bool(u8, 0);
+        "lIndex?" l_index_q: obj(lean_obj::Obj, 0);
     }
 }
 
-/// `Lean.Level.PP.Context`
-pub type Context = lean_obj::Lean<kinds::Context>;
-
-/// Constructor, fields and updates of [`Context`].
-pub trait ContextApi: Sized {
-    /// `Lean.Level.PP.Context.mk`
-    fn mk(mvars: bool, l_index_q: lean_obj::Obj) -> Self;
-    /// `mvars`
-    fn mvars(&self) -> bool;
-    /// `lIndex?`
-    fn l_index_q(&self) -> &lean_obj::Obj;
-}
-
-impl ContextApi for Context {
-    fn mk(mvars: bool, l_index_q: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(0, [lean_obj::Value::into_obj(l_index_q)], 1)
-                .u8(0, mvars as u8)
-                .finish(),
-        )
+lean_inductive! {
+    "Lean.Level.PP.Result" Result ResultView ResultApi []
+    boxed {
     }
-    fn mvars(&self) -> bool {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(1, 1))
-            .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
-        c.u8(0) != 0
+    units {
     }
-    fn l_index_q(&self) -> &lean_obj::Obj {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(1, 1))
-            .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
-    }
-}
-
-/// The constructors of [`Result`] (`Lean.Level.PP.Result`), fields borrowed.
-pub enum ResultView<'a> {
-    /// `Lean.Level.PP.Result.leaf`
-    Leaf { a0: &'a crate::init::prelude::Name },
-    /// `Lean.Level.PP.Result.num`
-    Num { a0: &'a lean_obj::Nat },
-    /// `Lean.Level.PP.Result.offset`
-    Offset {
-        a0: &'a crate::lean::level::Result,
-        a1: &'a lean_obj::Nat,
-    },
-    /// `Lean.Level.PP.Result.maxNode`
-    MaxNode {
-        a0: &'a crate::List<crate::lean::level::Result>,
-    },
-    /// `Lean.Level.PP.Result.imaxNode`
-    ImaxNode {
-        a0: &'a crate::List<crate::lean::level::Result>,
-    },
-    #[doc(hidden)]
-    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
-}
-
-impl lean_obj::Kind for kinds::Result {
-    type View<'a> = ResultView<'a>;
-    #[allow(unreachable_code)]
-    fn view(o: &lean_obj::Obj) -> ResultView<'_> {
-        if let Some(i) = o.unbox() {
-            return match i {
-                _ => panic!("Result: invalid boxed constructor {i}"),
-            };
-        }
-        let c = o
-            .ctor()
-            .unwrap_or_else(|| panic!("Result: not a constructor: {o:?}"));
-        match c.tag() {
-            0 if c.has_shape(1, 0) => ResultView::Leaf {
-                a0: <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0)),
-            },
-            1 if c.has_shape(1, 0) => ResultView::Num {
-                a0: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(0)),
-            },
-            2 if c.has_shape(2, 0) => ResultView::Offset {
-                a0: <crate::lean::level::Result as lean_obj::Value>::cast_ref(c.field(0)),
-                a1: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1)),
-            },
-            3 if c.has_shape(1, 0) => ResultView::MaxNode {
-                a0: <crate::List<crate::lean::level::Result> as lean_obj::Value>::cast_ref(
-                    c.field(0),
-                ),
-            },
-            4 if c.has_shape(1, 0) => ResultView::ImaxNode {
-                a0: <crate::List<crate::lean::level::Result> as lean_obj::Value>::cast_ref(
-                    c.field(0),
-                ),
-            },
-            t => panic!("Result: constructor {t} with {} fields", c.num_objs()),
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        match o.unbox() {
-            Some(i) => [].contains(&i),
-            None => o.ctor().is_some_and(|c| match c.tag() {
-                0 => c.has_shape(1, 0),
-                1 => c.has_shape(1, 0),
-                2 => c.has_shape(2, 0),
-                3 => c.has_shape(1, 0),
-                4 => c.has_shape(1, 0),
-                _ => false,
-            }),
-        }
-    }
-}
-
-/// `Lean.Level.PP.Result`
-pub type Result = lean_obj::Lean<kinds::Result>;
-
-/// Constructors of [`Result`].
-pub trait ResultApi: Sized {
-    /// `Lean.Level.PP.Result.leaf`
-    fn leaf(a0: crate::init::prelude::Name) -> Self;
-    /// `Lean.Level.PP.Result.num`
-    fn num(a0: lean_obj::Nat) -> Self;
-    /// `Lean.Level.PP.Result.offset`
-    fn offset(a0: crate::lean::level::Result, a1: lean_obj::Nat) -> Self;
-    /// `Lean.Level.PP.Result.maxNode`
-    fn max_node(a0: crate::List<crate::lean::level::Result>) -> Self;
-    /// `Lean.Level.PP.Result.imaxNode`
-    fn imax_node(a0: crate::List<crate::lean::level::Result>) -> Self;
-}
-
-impl ResultApi for Result {
-    fn leaf(a0: crate::init::prelude::Name) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(0, [lean_obj::Value::into_obj(a0)], 0).finish(),
-        )
-    }
-    fn num(a0: lean_obj::Nat) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(1, [lean_obj::Value::into_obj(a0)], 0).finish(),
-        )
-    }
-    fn offset(a0: crate::lean::level::Result, a1: lean_obj::Nat) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                2,
-                [lean_obj::Value::into_obj(a0), lean_obj::Value::into_obj(a1)],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn max_node(a0: crate::List<crate::lean::level::Result>) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(3, [lean_obj::Value::into_obj(a0)], 0).finish(),
-        )
-    }
-    fn imax_node(a0: crate::List<crate::lean::level::Result>) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(4, [lean_obj::Value::into_obj(a0)], 0).finish(),
-        )
+    objs {
+        "Lean.Level.PP.Result.leaf" Leaf leaf 0 shape(1, 0) { "a._@._internal._hyg.0" a0: obj(crate::init::prelude::Name, 0); } [0 [a0] 0 []];
+        "Lean.Level.PP.Result.num" Num num 1 shape(1, 0) { "a._@._internal._hyg.0" a0: obj(lean_obj::Nat, 0); } [1 [a0] 0 []];
+        "Lean.Level.PP.Result.offset" Offset offset 2 shape(2, 0) { "a._@._internal._hyg.0" a0: obj(crate::lean::level::Result, 0); "a._@._internal._hyg.0" a1: obj(lean_obj::Nat, 1); } [2 [a0, a1] 0 []];
+        "Lean.Level.PP.Result.maxNode" MaxNode max_node 3 shape(1, 0) { "a._@._internal._hyg.0" a0: obj(crate::List<crate::lean::level::Result>, 0); } [3 [a0] 0 []];
+        "Lean.Level.PP.Result.imaxNode" ImaxNode imax_node 4 shape(1, 0) { "a._@._internal._hyg.0" a0: obj(crate::List<crate::lean::level::Result>, 0); } [4 [a0] 0 []];
     }
 }
 
