@@ -154,15 +154,28 @@ impl Slean {
         mut spec: crate::process::Spec,
         extra: &[(&str, &str)],
     ) -> crate::process::Spec {
-        for (k, v) in &self.env {
-            spec = spec.env(k, v);
-        }
+        // An item's variable replaces the run's, but its items join a list variable of spec 007's
+        // (`SLEAN_TUNE=precompile=clang` with the run's `SLEAN_TUNE`, whose last value of a key
+        // wins): one variable either way.
+        let mut env = self.env.clone();
         for (k, v) in extra {
+            match env.iter_mut().find(|(n, _)| n == k) {
+                Some((_, old))
+                    if matches!(*k, "SLEAN_TUNE" | "SLEAN_LOG" | "SLEAN_OFF" | "SLEAN_DEBUG") =>
+                {
+                    old.push(',');
+                    old.push_str(v);
+                }
+                Some((_, old)) => *old = v.to_string(),
+                None => env.push((k.to_string(), v.to_string())),
+            }
+        }
+        for (k, v) in &env {
             spec = spec.env(k, v);
         }
         // Padding up to ENV_SLOTS variables, as the reference gets (`corpus::reference_padding`):
         // both sides see as many variables whatever slean's environment holds.
-        let own = self.env.len() + extra.len();
+        let own = env.len();
         for i in own..own + padding_slots(own) {
             spec = spec.env(format!("SLEAN_PAD_{i}"), "0");
         }
@@ -343,6 +356,26 @@ mod tests {
                 && v.as_ref()
                     .is_some_and(|v| v.to_string_lossy() == "precompile=clang")
         }));
+        // spec 007: an item's SLEAN_TUNE joins the run's (one variable, still ENV_SLOTS of them).
+        let tuned =
+            Slean::with_env(&bin, vec![("SLEAN_TUNE".into(), "jit-threshold=1".into())]).unwrap();
+        let spec = tuned.apply_with(crate::process::Spec::new(&bin, &dir), extra);
+        let tunes: Vec<_> = spec
+            .env
+            .iter()
+            .filter(|(k, _)| k.to_string_lossy() == "SLEAN_TUNE")
+            .collect();
+        assert_eq!(tunes.len(), 1, "{:?}", spec.env);
+        assert_eq!(
+            tunes[0].1.as_ref().map(|v| v.to_string_lossy().to_string()),
+            Some("jit-threshold=1,precompile=clang".to_string())
+        );
+        let own = spec
+            .env
+            .iter()
+            .filter(|(k, _)| k.to_string_lossy().starts_with("SLEAN_"))
+            .count();
+        assert_eq!(own, ENV_SLOTS, "{:?}", spec.env);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
