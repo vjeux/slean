@@ -1,6 +1,6 @@
 //! Lean's `leanchecker` tool in Rust: a port of lean4 `src/LeanChecker.lean` (v4.36.0;
 //! Copyright (c) 2023 Kim Morrison, Apache 2.0), the executable's driver. The `leanchecker`
-//! binary (crates/slean-leanchecker-bin) initializes the Lean modules as Lean's generated C
+//! binary (crates/slean-driver/src/tools/leanchecker.rs) initializes the Lean modules as Lean's generated C
 //! `main` does and runs [`driver::main`].
 
 #![forbid(unsafe_code)]

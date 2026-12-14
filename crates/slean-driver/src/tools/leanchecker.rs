@@ -6,8 +6,6 @@
 //! exits with `main`'s `UInt32`. The compiled C of the `LeanChecker` module (`cargo xtask slean`
 //! renames its C `main` `slean_leanchecker_main`) supplies the module initializer only.
 
-#![forbid(unsafe_code)]
-
 use slean_frontend as _;
 // The library this binary runs (its driver is called only when LeanChecker is linked).
 use slean_leanchecker as _;
@@ -57,8 +55,8 @@ fn run() -> i32 {
     1
 }
 
-/// `leanchecker`'s `main`: this package's executable runs it, and so does the multi-call `lean`
-/// started as `leanchecker` (spec 004 FR26).
+/// `leanchecker`'s `main`: the multi-call `lean` runs it when started as `leanchecker` (spec 004
+/// FR26).
 pub fn main() -> ! {
     slean_panic::install_hook();
     slean_leanobj::port::set_constant_evaluator(slean_ir::interp::eval_constant_for_init);

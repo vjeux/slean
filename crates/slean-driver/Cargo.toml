@@ -52,15 +52,17 @@ slean-env = { path = "../slean-env" }
 slean-meta-match = { path = "../slean-meta-match" }
 # `slean repl`: the proof status of a proof state (`MetaOps`).
 slean-meta = { path = "../slean-meta" }
-serde_json = { workspace = true }
+# Lake's daemon (src/tools/lake/daemon.rs) writes its JSON in key order.
+serde_json = { workspace = true, features = ["preserve_order"] }
 # `slean snapshot` (spec 032 FR11).
 slean-snapshot-client = { path = "../slean-snapshot-client" }
 # The toolchain's other tools (spec 004 FR26): `bin/lake`, `bin/leanc`, `bin/leanexport`,
 # `bin/leanchecker`, `bin/leanir` and `bin/kcheck` are links to the binary, which runs the `main` of
 # the tool its link names.
-slean-lake-bin = { path = "../slean-lake-bin" }
-slean-leanexport-bin = { path = "../slean-leanexport-bin" }
-slean-leanchecker-bin = { path = "../slean-leanchecker-bin" }
+slean-lake = { path = "../slean-lake" }
+slean-leanexport = { path = "../slean-leanexport" }
+slean-leanchecker = { path = "../slean-leanchecker" }
+rayon = { workspace = true }
 slean-leanir = { path = "../slean-leanir" }
 slean-leanc = { path = "../slean-leanc" }
 # `slean verify-batch`: its workers write no core files when a checked file crashes them;
@@ -76,18 +78,18 @@ slean-tactic = { path = "../slean-tactic" }
 # linked but CaDiCaL's bindings.
 slean-runtime = [
     "slean-rt/lean-lib",
-    "slean-lake-bin/slean-runtime",
-    "slean-leanexport-bin/slean-runtime",
-    "slean-leanchecker-bin/slean-runtime",
+    "slean-lake/slean-runtime",
+    "slean-leanexport/slean-runtime",
+    "slean-leanchecker/slean-runtime",
     "slean-leanir/slean-runtime",
 ]
 # Function coverage hooks for Lean's C compiled with -fsanitize-coverage (`cargo xtask slean
 # --coverage`): the oracle maps tests to the code they reach.
 coverage = [
     "dep:slean-coverage",
-    "slean-lake-bin/coverage",
-    "slean-leanexport-bin/coverage",
-    "slean-leanchecker-bin/coverage",
+    "slean-lake/coverage",
+    "slean-leanexport/coverage",
+    "slean-leanchecker/coverage",
     "slean-leanir/coverage",
 ]
 # slean-rt's memory checking debug mode (`cargo xtask slean --memcheck`, slean-rt's src/memcheck.rs).
@@ -95,9 +97,9 @@ memcheck = [
     "slean-runtime",
     "slean-rt/memcheck",
     "slean-ir/memcheck",
-    "slean-lake-bin/memcheck",
-    "slean-leanexport-bin/memcheck",
-    "slean-leanchecker-bin/memcheck",
+    "slean-lake/memcheck",
+    "slean-leanexport/memcheck",
+    "slean-leanchecker/memcheck",
     "slean-leanir/memcheck",
 ]
 # memcheck with AddressSanitizer (`cargo xtask slean --asan`): quarantined blocks are poisoned in ASan's
@@ -105,9 +107,9 @@ memcheck = [
 asan = [
     "memcheck",
     "slean-rt/asan",
-    "slean-lake-bin/asan",
-    "slean-leanexport-bin/asan",
-    "slean-leanchecker-bin/asan",
+    "slean-lake/asan",
+    "slean-leanexport/asan",
+    "slean-leanchecker/asan",
     "slean-leanir/asan",
 ]
 

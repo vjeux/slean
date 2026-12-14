@@ -6,8 +6,6 @@
 //! commands it covers natively), with Lake's own test suite as the bar. Its `main` (`LakeMain`)
 //! is Rust: [`slean_lake::lake_main`], run as Lean's generated C `main` runs it.
 
-#![forbid(unsafe_code)]
-
 use std::ffi::CString;
 
 // slean's runtime and interpreter, which Lake's code runs on, come with the frontend crate.
@@ -79,8 +77,7 @@ fn run_with(_main: fn(lean_obj::Obj) -> Result<lean_obj::Obj, lean_obj::Obj>) ->
 #[cfg(feature = "coverage")]
 use slean_coverage as _;
 
-/// `lake`'s `main`: this package's executable runs it, and so does the multi-call `lean`
-/// started as `lake` (spec 004 FR26).
+/// `lake`'s `main`: the multi-call `lean` runs it when started as `lake` (spec 004 FR26).
 pub fn main() -> ! {
     slean_panic::install_hook();
     // `init!` steps compute some constants with the interpreter (spec 016 FR22); registered before

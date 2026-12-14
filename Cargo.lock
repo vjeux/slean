@@ -1172,6 +1172,7 @@ dependencies = [
  "lean-obj",
  "lean-types",
  "nix",
+ "rayon",
  "serde_json",
  "slean-build",
  "slean-cdn",
@@ -1186,10 +1187,10 @@ dependencies = [
  "slean-ir",
  "slean-kcheck",
  "slean-kernel",
- "slean-lake-bin",
+ "slean-lake",
  "slean-leanc",
- "slean-leanchecker-bin",
- "slean-leanexport-bin",
+ "slean-leanchecker",
+ "slean-leanexport",
  "slean-leanir",
  "slean-leanobj",
  "slean-meta",
@@ -1535,25 +1536,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "slean-lake-bin"
-version = "0.0.0"
-dependencies = [
- "lean-obj",
- "rayon",
- "serde_json",
- "slean-build",
- "slean-coverage",
- "slean-frontend",
- "slean-ir",
- "slean-lake",
- "slean-leanexport",
- "slean-leanobj",
- "slean-panic",
- "slean-rt",
- "slean-version",
-]
-
-[[package]]
 name = "slean-leanc"
 version = "0.0.0"
 dependencies = [
@@ -1593,23 +1575,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "slean-leanchecker-bin"
-version = "0.0.0"
-dependencies = [
- "lean-obj",
- "lean-types",
- "slean-coverage",
- "slean-frontend",
- "slean-ir",
- "slean-lake",
- "slean-leanchecker",
- "slean-leanexport",
- "slean-leanobj",
- "slean-panic",
- "slean-rt",
-]
-
-[[package]]
 name = "slean-leanexport"
 version = "0.0.0"
 dependencies = [
@@ -1624,22 +1589,6 @@ dependencies = [
  "slean-ir",
  "slean-leanobj",
  "slean-ndjson",
- "slean-panic",
- "slean-rt",
- "slean-version",
-]
-
-[[package]]
-name = "slean-leanexport-bin"
-version = "0.0.0"
-dependencies = [
- "lean-obj",
- "lean-types",
- "slean-coverage",
- "slean-frontend",
- "slean-ir",
- "slean-leanexport",
- "slean-leanobj",
  "slean-panic",
  "slean-rt",
  "slean-version",
