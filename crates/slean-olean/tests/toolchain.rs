@@ -369,3 +369,38 @@ fn an_archive_whose_records_overflow_does_not_open() {
     assert!(slean_olean::archive::Archive::open(&dir).is_none());
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// spec 017 FR22's region reading (perf-corpus-lake: compfiles' Usa2011P4, `2 ^ 2 ^ n`): a bignum
+/// of 64 KiB or more, whose 16-bit header size Lean's compactor writes modulo 2^16, is read back
+/// whole, its size taken from its limb count.
+#[test]
+fn a_bignum_past_64_kib_reads_back() {
+    use slean_olean::writer::{Child, Compactor, Node, ObjGraph};
+    struct Big(Vec<u64>);
+    impl ObjGraph for Big {
+        type Id = u32;
+        fn node(&self, _: u32) -> slean_olean::Result<Node<'_, u32>> {
+            Ok(Node::Mpz(false, self.0.clone()))
+        }
+    }
+    let limbs: Vec<u64> = (0..9000u64)
+        .map(|i| i.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1)
+        .collect();
+    let mut c = Compactor::new(0x1000_0000);
+    let bytes = c
+        .write_part(
+            &Big(limbs.clone()),
+            Child::Obj(0),
+            "4.36.0",
+            &"0".repeat(40),
+            slean_olean::header::FLAG_GMP,
+            2,
+        )
+        .unwrap();
+    let part = slean_olean::image::Part::from_vec(PathBuf::from("Big.olean"), bytes).unwrap();
+    let root = part.root();
+    let img = Image::from_parts(vec![part]).unwrap();
+    let (neg, back) = img.obj(root).unwrap().mpz_limbs().unwrap();
+    assert!(!neg);
+    assert_eq!(back, limbs);
+}

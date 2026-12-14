@@ -316,7 +316,8 @@ impl Image {
             .ok_or_else(|| corrupt(format!("pointer {p:?} is outside its chain")))?;
         let end = part.data_end;
         let b = &part.bytes[off..end];
-        let size = object_size(b).ok_or_else(|| corrupt(format!("malformed object at {p:?}")))?;
+        let size = object_size(b, part.header.gmp())
+            .ok_or_else(|| corrupt(format!("malformed object at {p:?}")))?;
         if size > b.len() {
             return Err(corrupt(format!(
                 "object at {p:?} ({size} bytes) runs past the end of its part"
@@ -520,8 +521,8 @@ pub enum NameComponent<'a> {
 }
 
 /// The size in bytes of the object at the start of `b`, before alignment, or `None` if its
-/// header is malformed.
-fn object_size(b: &[u8]) -> Option<usize> {
+/// header is malformed (`gmp`: its bignums are GMP's).
+fn object_size(b: &[u8], gmp: bool) -> Option<usize> {
     if b.len() < 8 {
         return None;
     }
@@ -547,11 +548,21 @@ fn object_size(b: &[u8]) -> Option<usize> {
             let cap = usize::try_from(read_u64(b, 16)?).ok()?;
             cap.checked_add(32)?
         }
+        // From its digit count: Lean's compactor writes a bignum's size into the 16-bit header
+        // field unchecked (`lean_set_non_heap_header`), so a bignum of 64 KiB or more (8,189 GMP
+        // limbs: `2 ^ 2 ^ 19`) holds its size modulo 2^16 there, which must agree.
         TAG_MPZ => {
-            if cs_sz < 24 {
+            let size = if gmp {
+                let limbs = i32::from_le_bytes(b.get(12..16)?.try_into().ok()?).unsigned_abs();
+                (limbs as usize).checked_mul(8)?.checked_add(24)?
+            } else {
+                let digits = usize::try_from(read_u64(b, 16)?).ok()?;
+                digits.checked_mul(4)?.checked_add(32)?
+            };
+            if size & 0xFFFF != cs_sz {
                 return None;
             }
-            cs_sz
+            size
         }
         TAG_THUNK | TAG_TASK => 24,
         TAG_REF | TAG_PROMISE => 16,
