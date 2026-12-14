@@ -47,6 +47,11 @@ impl<'a> Nat<'a> {
     pub fn size_in_bytes(self) -> usize {
         lean_nat_size_in_bytes(self.nat())
     }
+
+    /// The little-endian 64-bit limbs of a big number (no leading zeros); `None` for a small one.
+    pub fn limbs(self) -> Option<&'a [u64]> {
+        self.nat().limbs()
+    }
 }
 
 impl std::fmt::Display for Nat<'_> {

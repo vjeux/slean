@@ -355,6 +355,19 @@ pub(crate) fn add_checked(
 // ---------------------------------------------------------------------------------------
 // Decoding live objects into a slean-term store.
 
+/// The number with these little-endian 64-bit limbs, in time linear in their count: through
+/// decimal text (as the bridge did), a numeral of 33 M bits (Mathlib's `norm_num` on
+/// `2 ^ 2 ^ 25 % (2 ^ 25 - 1)`) took most of an hour to decode, a check the reference made in
+/// seconds.
+fn big_of_limbs(limbs: &[u64]) -> num_bigint::BigUint {
+    let mut digits = Vec::with_capacity(2 * limbs.len());
+    for &l in limbs {
+        digits.push(l as u32);
+        digits.push((l >> 32) as u32);
+    }
+    num_bigint::BigUint::new(digits)
+}
+
 /// A small natural number as a `u32` (`u32::MAX` past it).
 fn nat_u32(o: &Obj) -> u32 {
     let k = Nat::view(o);
@@ -572,12 +585,11 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                     let l = lit_value(e);
                     if literal_is_nat(l) {
                         let k = Nat::view(lit_value_nat(l));
-                        if k.is_small() {
-                            ExprView::NatSmall(k.get_small_value() as u64)
-                        } else {
-                            let v = num_bigint::BigUint::parse_bytes(k.to_string().as_bytes(), 10)
-                                .unwrap_or_default();
-                            ExprView::NatBig(self.b.intern_big_nat(v))
+                        match k.limbs() {
+                            None => ExprView::NatSmall(k.get_small_value() as u64),
+                            Some(limbs) => {
+                                ExprView::NatBig(self.b.intern_big_nat(big_of_limbs(limbs)))
+                            }
                         }
                     } else {
                         ExprView::Str(self.b.intern_str(string_to_str(lit_value_string(l))))
@@ -2094,5 +2106,18 @@ mod tests {
                 Mode::Off
             }
         );
+    }
+
+    /// spec 014 FR15: a big numeral is decoded from its limbs: the value, whatever the limbs.
+    #[test]
+    fn big_numerals_are_decoded_from_their_limbs() {
+        use num_bigint::BigUint;
+        assert_eq!(big_of_limbs(&[0, 1]), BigUint::from(1u128 << 64));
+        assert_eq!(
+            big_of_limbs(&[u64::MAX, 3]),
+            (BigUint::from(3u64) << 64u32) + BigUint::from(u64::MAX)
+        );
+        let n = (BigUint::from(1u64) << 4096u32) + BigUint::from(12345u64);
+        assert_eq!(big_of_limbs(&n.to_u64_digits()), n);
     }
 }

@@ -13,6 +13,51 @@ const ADD_DECL: &str = "fast_kernel_add_decl.lean";
 const QUOT: &str = "fast_kernel_quot.lean";
 const LAZY: &str = "fast_kernel_lazy.lean";
 const OWN_TERMS: &str = "fast_kernel_own_terms.lean";
+const BIG_NUMERAL: &str = "fast_kernel_big_numeral.lean";
+
+/// spec 014 FR15: a numeral of some 2 M bits in a declaration's terms is decoded for the fast
+/// kernel from its limbs: both kernels accept the two theorems over it, and the fast kernel's
+/// decoding takes well under the seconds it took through decimal text (7 s for this one; most of
+/// an hour for the 33 M bits of Mathlib's `norm_num` on `2 ^ 2 ^ 25 % (2 ^ 25 - 1)`).
+#[test]
+fn a_big_numeral_is_decoded_in_linear_time() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let log =
+        std::env::temp_dir().join(format!("slean-fast-kernel-big-{}.log", std::process::id()));
+    let _ = std::fs::remove_file(&log);
+    let out = run(
+        &lean,
+        BIG_NUMERAL,
+        &[
+            ("SLEAN_FAST_KERNEL_CHECK", "1".into()),
+            ("SLEAN_FAST_KERNEL_LOG_ALL", "1".into()),
+            ("SLEAN_FAST_KERNEL_LOG", log.display().to_string()),
+        ],
+    );
+    let text = std::fs::read_to_string(&log).unwrap_or_else(|e| panic!("the log: {e}\n{out}"));
+    let _ = std::fs::remove_file(&log);
+    assert!(out.trim().is_empty(), "{out}");
+    let line = text
+        .lines()
+        .find(|l| l.starts_with("slean-kernel: fkBigNumeralRfl "))
+        .unwrap_or_else(|| panic!("no fkBigNumeralRfl line in the log:\n{text}"));
+    assert!(line.contains("reference=accept fast=accept"), "{line}");
+    let fast_ms: f64 = line
+        .split(' ')
+        .find_map(|w| w.strip_prefix("fast_ms="))
+        .and_then(|v| v.parse().ok())
+        .unwrap_or_else(|| panic!("no fast_ms= in {line}"));
+    assert!(fast_ms < 2000.0, "{line}");
+    assert!(
+        text.lines()
+            .any(|l| l.starts_with("slean-kernel: fkBigNumeralMod ")
+                && l.contains("reference=accept fast=accept")),
+        "{text}"
+    );
+}
 
 /// spec 014 FR15: a check decodes its declaration's own terms into its checker's overlay, where
 /// they go with the check: two theorems whose statements are lists of 1,500 different numerals
