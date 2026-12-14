@@ -408,6 +408,49 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         total.entries, total.decls, total.changed, total.removed, total.unlocated
     );
     print!("{details}");
+    // An `# unreferenced` declaration has no port entry, but Rust may still stand in for it (a
+    // whole pass ported as one Rust function, like ToMono's `Code.toMono` in `lcnf::to_mono`): its
+    // source changing is worth a look by the crate that lists it.
+    let mut unref = String::new();
+    let mut unref_count = 0;
+    for krate in ports.keys() {
+        if only.as_ref().is_some_and(|c| c != krate) {
+            continue;
+        }
+        let Ok(text) = std::fs::read_to_string(root.join("crates").join(krate).join("ports.txt"))
+        else {
+            continue;
+        };
+        for l in text.lines() {
+            let Some(d) = l
+                .strip_prefix("# unreferenced")
+                .and_then(|r| r.rsplit_once("): "))
+                .map(|(_, d)| d.trim())
+            else {
+                continue;
+            };
+            let Some(r) = b.locate(d) else {
+                continue;
+            };
+            let Some(bt) = b.text(&r, &mut bfiles) else {
+                continue;
+            };
+            let tt = t.decls.get(&r).and_then(|_| t.text(&r, &mut tfiles));
+            if tt.as_deref() != Some(bt.as_str()) {
+                unref_count += 1;
+                let (module, ((l0, _), (l1, _))) = &b.decls[&r];
+                unref.push_str(&format!(
+                    "- {krate}: `{r}` ({module}:{l0}-{l1}){}\n",
+                    if tt.is_none() { ", removed" } else { "" }
+                ));
+            }
+        }
+    }
+    if unref_count > 0 {
+        println!(
+            "\n{unref_count} `# unreferenced` declarations (no port entry) whose source changed: check whether a Rust pass stands in for them.\n\n{unref}"
+        );
+    }
     if write_compat {
         write_compat_blocks(&root, &held, base, target)?;
     }
@@ -916,29 +959,44 @@ mod helper_tests {
         assert_eq!(code.matches("reduceExtend").count(), 1);
         assert!(code.contains("\"--\""), "{code}");
         assert!(code.contains("h' reduceExtend"), "{code}");
-        let decls: HashMap<String, ()> = [
-            ("Lean.Tactic.FunInd.deriveCases".to_owned(), ()),
-            ("Lean.Tactic.FunInd.deriveCases.doRealize".to_owned(), ()),
-            ("Lean.Meta.reduceExtend".to_owned(), ()),
+        let decls: HashMap<String, (String, Range)> = [
+            ("Lean.Tactic.FunInd.deriveCases", "M", ((10, 0), (50, 0))),
+            (
+                "Lean.Tactic.FunInd.deriveCases.doRealize",
+                "M",
+                ((40, 2), (45, 0)),
+            ),
+            ("Lean.Meta.reduceExtend", "M", ((60, 0), (70, 0))),
+            ("Lean.Compiler.LCNF.Code", "M", ((1, 0), (5, 0))),
+            ("Lean.Compiler.LCNF.Code.toMono", "M", ((100, 0), (120, 0))),
         ]
         .into_iter()
+        .map(|(n, m, r)| (n.to_owned(), (m.to_owned(), r)))
         .collect();
         assert!(is_local_helper(
             "Lean.Tactic.FunInd.deriveCases.doRealize",
             &decls
         ));
         assert!(!is_local_helper("Lean.Meta.reduceExtend", &decls));
+        assert!(!is_local_helper("Lean.Compiler.LCNF.Code.toMono", &decls));
     }
 }
 
 /// Whether `decl` is a local helper of another declaration (a `where` or `let rec` function,
-/// `f.go` of `f`): its name's prefix is a declaration too. Its source sits inside its parent's,
-/// whose own comparison already covers it, and other declarations' bare uses of its last
-/// component name their own helpers (FunInd has three `where doRealize`).
-fn is_local_helper<V>(decl: &str, decls: &HashMap<String, V>) -> bool {
+/// `f.go` of `f`): its name's prefix is a declaration whose source contains its own. The parent's
+/// comparison already covers it, and other declarations' bare uses of its last component name
+/// their own helpers (FunInd has three `where doRealize`). A function in a type's namespace
+/// (`Code.toMono` after `inductive Code`) is no local helper.
+fn is_local_helper(decl: &str, decls: &HashMap<String, (String, Range)>) -> bool {
     let base = decl.find("._@.").map_or(decl, |i| &decl[..i]);
-    base.rsplit_once('.')
-        .is_some_and(|(parent, _)| decls.contains_key(parent))
+    let Some((m, (s, e))) = decls.get(decl) else {
+        return false;
+    };
+    base.rsplit_once('.').is_some_and(|(parent, _)| {
+        decls
+            .get(parent)
+            .is_some_and(|(pm, (ps, pe))| pm == m && ps <= s && e <= pe)
+    })
 }
 
 /// A name a changed helper function may have: lower-case first (not a type, structure or class)
