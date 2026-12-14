@@ -35,17 +35,28 @@ pub const LEANC_STATIC_LINKER_FLAGS: &str = slean_version::if_else_ge_4_36!({
      -lLake -lLeanExport -Wl,--as-needed -lgmp -luv -lssl -lcrypto -lpthread -ldl -lrt -Wl,--no-as-needed \
      -Wl,--gc-sections -lm -ldl -pthread"
 } else {
-    "-Wl,--start-group -lleancpp -lLean -Wl,--end-group -lStd \
-     -Wl,--start-group -lInit -lleanrt -Wl,--end-group -Wl,-Bstatic -lc++ -lc++abi -Wl,-Bdynamic \
-     -lLake -lLeanExport -Wl,--as-needed -lgmp -luv -lssl -lcrypto -lpthread -ldl -lrt -Wl,--no-as-needed \
-     -Wl,--gc-sections -lm -ldl -pthread"
+    slean_version::if_else_ge_4_35!({
+        "-Wl,--start-group -lleancpp -lLean -Wl,--end-group -lStd \
+         -Wl,--start-group -lInit -lleanrt -Wl,--end-group -Wl,-Bstatic -lc++ -lc++abi -Wl,-Bdynamic \
+         -lLake -lLeanExport -Wl,--as-needed -lgmp -luv -lssl -lcrypto -lpthread -ldl -lrt -Wl,--no-as-needed \
+         -Wl,--gc-sections -lm -ldl -pthread"
+    } else {
+        "-Wl,--start-group -lleancpp -lLean -Wl,--end-group -lStd \
+         -Wl,--start-group -lInit -lleanrt -Wl,--end-group -Wl,-Bstatic -lc++ -lc++abi -Wl,-Bdynamic \
+         -lLake -Wl,--as-needed -lgmp -luv -lssl -lcrypto -lpthread -ldl -lrt -Wl,--no-as-needed \
+         -Wl,--gc-sections -lm -ldl -pthread"
+    })
 });
 /// (macOS: the stock darwin_aarch64 toolchain's value, spec 035 FR7.)
 #[cfg(target_os = "macos")]
 pub const LEANC_STATIC_LINKER_FLAGS: &str = slean_version::if_else_ge_4_36!({
     "-lleancpp -lInit -lStd -lLean -lleanrt -lcadical -lc++ -lLake -lLeanExport -lgmp -luv -lssl -lcrypto -Wl,-dead_strip"
 } else {
-    "-lleancpp -lInit -lStd -lLean -lleanrt -lc++ -lLake -lLeanExport -lgmp -luv -lssl -lcrypto -Wl,-dead_strip"
+    slean_version::if_else_ge_4_35!({
+        "-lleancpp -lInit -lStd -lLean -lleanrt -lc++ -lLake -lLeanExport -lgmp -luv -lssl -lcrypto -Wl,-dead_strip"
+    } else {
+        "-lleancpp -lInit -lStd -lLean -lleanrt -lc++ -lLake -lgmp -luv -lssl -lcrypto -Wl,-dead_strip"
+    })
 });
 
 /// Linker flags for linking against Lean's shared libraries.

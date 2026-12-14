@@ -1,7 +1,10 @@
 # Multi-version C-ABI trampolines for slean-server (spec 036 FR2, FR4).
 # Read ONLY by `cargo xtask abi-gen --exports --lean-version <V>` when V != 4.36.
-<=4.35 _private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens = compat_entries::collect_verso_tokens_entry
-<=4.35 _private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.go = compat_entries::collect_verso_tokens_go
+<=4.35 Lean.Server.FileWorker.collectSyntaxBasedSemanticTokens = hold
+<=4.35 _private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens = hold
+<=4.35 _private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.go = hold
+<=4.35 _private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.tok = hold
+<=4.35 _private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.codeLine = hold
 <=4.35 Lean.Server.FileWorker.setupFile = compat_entries::setup_file
 <=4.35 _private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.kmpSearch = compat_entries::kmp_search
 <=4.35 _private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.contains = compat_entries::widget_contains

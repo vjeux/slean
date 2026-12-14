@@ -74,8 +74,8 @@ pub fn compute_absolute_lsp_semantic_tokens(
         {
             continue;
         }
-        // Every token should be non-empty.
-        if !(byte(&pos) < byte(&tail_pos)) {
+        // Every token should be non-empty (added in v4.36; spec 036 FR4).
+        if slean_version::LEAN_MINOR >= 36 && !(byte(&pos) < byte(&tail_pos)) {
             continue;
         }
         let lsp_pos = slean_data::data::lsp_utf16::utf8_pos_to_lsp_pos(text.clone(), &pos);
@@ -447,6 +447,17 @@ pub fn collect_syntax_based_semantic_tokens(
     text: FileMap,
     stx: Syntax,
 ) -> LArray<LeanSemanticToken> {
+    // spec 036 FR4: held on <= v4.35 (Verso docstring highlighting predates Lean.DocString.View).
+    slean_version::if_lt_4_36! {
+        lean_obj::import! {
+            fn collect_syntax_based_semantic_tokens_le_4_35(
+                text: FileMap,
+                stx: Syntax,
+            ) -> LArray<LeanSemanticToken> =
+                "l_Lean_Server_FileWorker_collectSyntaxBasedSemanticTokens";
+        }
+        return collect_syntax_based_semantic_tokens_le_4_35(text, stx);
+    }
     use lean_calls::init::prelude as p;
     let arg = |s: &Syntax, i: usize| p::get_arg(s, &Nat::small(i));
     let term = |k: &str| support::name(&["Lean", "Parser", "Term", k]);
@@ -493,7 +504,23 @@ pub fn collect_syntax_based_semantic_tokens(
                 )
                 .into_obj()
             });
-            return crate::server::file_worker::semantic_highlighting::verso::collect_verso_tokens_entry(body, get_tokens.into_obj());
+            let _ = &text_for_v35;
+            return slean_version::if_else_ge_4_36!({
+                crate::server::file_worker::semantic_highlighting::verso::collect_verso_tokens_entry(
+                    body,
+                    get_tokens.into_obj(),
+                )
+            } else {{
+                lean_obj::import! {
+                    fn collect_verso_tokens_le_4_35(
+                        text: FileMap,
+                        stx: Syntax,
+                        get_tokens: Obj,
+                    ) -> LArray<LeanSemanticToken> =
+                        "l___private_Lean_Server_FileWorker_SemanticHighlighting_0__Lean_Server_FileWorker_collectVersoTokens";
+                }
+                collect_verso_tokens_le_4_35(text_for_v35, body, get_tokens.into_obj())
+            }});
         }
         return LArray::new();
     }
