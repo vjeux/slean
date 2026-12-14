@@ -1255,3 +1255,34 @@ fn hash_map_for_m_visits_in_fold_order() {
     assert_eq!(log, want);
     assert_eq!(log.len(), 23);
 }
+
+/// spec 002 FR29: `Simp.neutralConfig` holds Lean v4.36.0's compiled values.
+#[test]
+fn meta_types_defaults_match_lean() {
+    use lean_types::init::meta_types::SimpConfigApi;
+    use slean_init::core_data::init::meta_types as mt;
+    let n = mt::simp_neutral_config();
+    assert_eq!(n.max_steps().to_string(), "100000");
+    assert_eq!(n.max_discharge_depth().to_string(), "2");
+    assert!(n.max_suggestions().get().is_none());
+    let flags = [
+        n.memoize(),
+        n.zeta(),
+        n.beta(),
+        n.eta(),
+        n.iota(),
+        n.proj(),
+        n.dsimp(),
+        n.zeta_unused(),
+        n.let_to_have(),
+        n.index(),
+        n.locals(),
+        n.instances(),
+    ];
+    assert_eq!(
+        flags,
+        [
+            true, false, false, false, false, false, true, false, false, true, false, false
+        ]
+    );
+}
