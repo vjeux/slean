@@ -728,7 +728,10 @@ fn check_prop(e: &Expr, num_args: usize) -> ArrowProp {
             }
         }
         ExprView::ForallE { body, .. } if num_args > 0 => check_prop(body, num_args - 1),
-        ExprView::Mdata { expr, .. } => check_prop(expr, num_args),
+        // spec 036 FR4: `checkProp` added `.mdata` and applied `.bvar` fast paths in v4.36.
+        ExprView::Mdata { expr, .. } if slean_version::LEAN_MINOR >= 36 => {
+            check_prop(expr, num_args)
+        }
         ExprView::App { r#fn, arg } if r#fn.const_name() == Some(N_OUT_PARAM.get()) => {
             check_prop(arg, num_args)
         }
@@ -767,13 +770,22 @@ fn is_arrow_proposition_prime(m: &mut MetaM<'_>, e: &Expr, n: usize) -> MetaResu
             de_bruijn_index.to_small().unwrap_or(usize::MAX),
             0,
         )),
-        _ if n == 0 => match e.get_app_fn().view() {
-            ExprView::Bvar { de_bruijn_index } => Ok(ArrowProp::Bvar(
-                de_bruijn_index.to_small().unwrap_or(usize::MAX),
-                e.get_app_num_args(),
-            )),
-            _ => Ok(ArrowProp::of_lbool(is_prop_quick(m, e)?)),
-        },
+        _ if n == 0 => {
+            // spec 036 FR4: v4.36 added applied `.bvar idx numArgs` (`f α` / `motive t`) to
+            // `isArrowProposition'`. On <= v4.35 stock falls through to `isPropQuick` (and then
+            // `inferType`), consuming +1 `ngen.idx` per monadic bind / polymorphic return type.
+            slean_version::if_else_ge_4_36!({
+                match e.get_app_fn().view() {
+                    ExprView::Bvar { de_bruijn_index } => Ok(ArrowProp::Bvar(
+                        de_bruijn_index.to_small().unwrap_or(usize::MAX),
+                        e.get_app_num_args(),
+                    )),
+                    _ => Ok(ArrowProp::of_lbool(is_prop_quick(m, e)?)),
+                }
+            } else {
+                Ok(ArrowProp::of_lbool(is_prop_quick(m, e)?))
+            })
+        }
         _ => Ok(ArrowProp::Undef),
     }
 }
