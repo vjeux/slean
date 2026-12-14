@@ -411,6 +411,10 @@ enum F {
     MulLhsShiftUSize,
     First(Vec<F>),
     NatPow,
+    /// v4.37's `foldNatShiftLeft` (src/Lean/Compiler/LCNF/Simp/ConstantFold.lean): `Nat.shiftLeft`
+    /// of two literals, folded only when the shift is below `natShiftLeftThreshold` (65536); the
+    /// runtime's `Nat.shiftLeft` aborts on a shift that does not fit in 32 bits.
+    NatShiftLeft,
     OfNat(fn(&Nat) -> LitValue),
     OfNatLT(fn(&Nat) -> LitValue),
     CharOfNat,
@@ -548,6 +552,22 @@ fn run(fm: &mut FolderM<'_, '_>, f: &F, args: &[Arg]) -> Res<Option<LetValue>> {
                 return Ok(None);
             };
             Ok(Some(fm.mk_lit(op(x))?))
+        }
+        F::NatShiftLeft => {
+            let Some((a, b)) = args2(args) else {
+                return Ok(None);
+            };
+            let Some(x) = get_lit(fm.m, Ty::Nat, &a)? else {
+                return Ok(None);
+            };
+            let Some(y) = get_lit(fm.m, Ty::Nat, &b)? else {
+                return Ok(None);
+            };
+            // `natShiftLeftThreshold`
+            if nat(y.clone()) >= Nat::from_u64(65536) {
+                return Ok(None);
+            }
+            Ok(Some(fm.mk_lit(nat_shl_l(x, y))?))
         }
         F::Binary(ta, tb, op) => {
             let Some((a, b)) = args2(args) else {
@@ -1380,7 +1400,11 @@ fn builtin_folder(name_str: &str) -> Option<F> {
             SameArg(n(0)),
         ]),
         "Nat.shiftLeft" => First(vec![
-            Binary(N, N, nat_shl_l),
+            if slean_version::TARGET.minor() >= 37 {
+                NatShiftLeft
+            } else {
+                Binary(N, N, nat_shl_l)
+            },
             RightNeutral(N, n(0)),
             LeftAnnihilator(N, n(0), n(0)),
         ]),
