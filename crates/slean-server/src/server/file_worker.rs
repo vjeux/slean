@@ -376,6 +376,8 @@ pub fn update_document(
 ) -> Result<Obj, IoError> {
     let r = state_ref(st);
     let _ = lean_calls::init::system::cancel_token::set(r.get().reporter_cancel_tk());
+    // spec 030 FR24: recording starts with the first change, before the processor elaborates it.
+    fast_report::begin();
     let input = crate::server::utils::document_meta_mk_input_context(meta.clone());
     let init_snap = lean_types::lean::language::lean::types::HeaderParsedSnapshot::from_obj(
         crate::support::run_base_io(ctx.processor(), vec![input.into_obj()]),
@@ -2271,7 +2273,7 @@ pub fn init_and_run_worker(
     e: lean_types::init::system::io::Stream,
     opts: lean_types::lean::data::options::Options,
 ) -> Result<Obj, IoError> {
-    // spec 030 FR24: every command's reads recorded, for the fast report.
+    // spec 030 FR24: whether the fast report is wanted (recording starts at the first change).
     fast_report::init();
     use lean_calls::lean::data::lsp as lsp_calls;
     let init_params = lsp_calls::communication::read_lsp_request_as::<

@@ -33,7 +33,11 @@ use std::time::{Duration, Instant};
 
 pub(crate) type InteractiveDiagnostic = DiagnosticWith<TaggedText<MsgEmbed>>;
 
-/// Whether the worker records every command's reads and takes the fast path.
+/// Whether the fast path is wanted (`SLEAN_SERVER_FAST` is not `0`).
+static WANTED: AtomicBool = AtomicBool::new(false);
+
+/// Whether the worker records every command's reads: from its first change on, so that a worker
+/// that only opens its file (browsing, go-to-definition) pays nothing.
 static ENABLED: AtomicBool = AtomicBool::new(false);
 
 /// Why the fast path was turned off for the rest of the worker's life.
@@ -54,9 +58,18 @@ static KEPT: Mutex<Option<Kept>> = Mutex::new(None);
 /// not pass for the next version's commands at the same position.
 static STASH: Mutex<Vec<CollectedCommand>> = Mutex::new(Vec::new());
 
-/// Starts recording every command's reads, its tasks' included, unless `SLEAN_SERVER_FAST=0`.
+/// Whether the fast path is wanted: unless `SLEAN_SERVER_FAST=0`, read at the worker's start.
 pub(crate) fn init() {
-    if std::env::var("SLEAN_SERVER_FAST").is_ok_and(|v| v == "0") {
+    WANTED.store(
+        !std::env::var("SLEAN_SERVER_FAST").is_ok_and(|v| v == "0"),
+        Ordering::Relaxed,
+    );
+}
+
+/// Starts recording every command's reads, its tasks' included, at the first change (before the
+/// processor elaborates it): that version is recorded and kept, so the next change can be fast.
+pub(crate) fn begin() {
+    if !WANTED.load(Ordering::Relaxed) || ENABLED.swap(true, Ordering::Relaxed) {
         return;
     }
     let (capture, enter, exit, release) = slean_record::task_context_hooks();
@@ -67,8 +80,7 @@ pub(crate) fn init() {
         release,
     });
     slean_record::collect_commands(true);
-    ENABLED.store(true, Ordering::Relaxed);
-    dlog("recording every command's reads");
+    dlog("recording every command's reads from the first change on");
 }
 
 /// A line on the worker's standard error when `SLEAN_SERVER_FAST_LOG` is set.
@@ -196,6 +208,14 @@ pub(crate) fn start(
             dlog("no version kept yet");
             return None;
         };
+        // Versions that never report to the end leave their frames in the stash: keep the latest.
+        let cap = (4 * k.recs.len()).max(2000);
+        let mut stash = STASH.lock().unwrap_or_else(|e| e.into_inner());
+        if stash.len() > cap {
+            let extra = stash.len() - cap;
+            stash.drain(..extra);
+        }
+        drop(stash);
         (k.text.clone(), k.snap.clone(), k.recs.clone())
     };
     let slot = Arc::new(Mutex::new(None));

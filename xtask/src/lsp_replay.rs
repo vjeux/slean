@@ -210,6 +210,44 @@ impl Lsp {
         Ok((done, diagnostics))
     }
 
+    /// The workers' resident and peak resident memory in KiB (Linux: the server's children).
+    fn worker_memory(&self) -> (u64, u64) {
+        let pid = self.child.id();
+        let mut rss = 0;
+        let mut peak = 0;
+        // The processes whose parent is the server (`/proc/PID/task/TID/children` needs a kernel
+        // option).
+        for e in std::fs::read_dir("/proc").into_iter().flatten().flatten() {
+            if !e
+                .file_name()
+                .to_string_lossy()
+                .bytes()
+                .all(|b| b.is_ascii_digit())
+            {
+                continue;
+            }
+            let status = std::fs::read_to_string(e.path().join("status")).unwrap_or_default();
+            let ppid = status
+                .lines()
+                .find_map(|l| l.strip_prefix("PPid:"))
+                .and_then(|v| v.trim().parse::<u32>().ok());
+            if ppid != Some(pid) {
+                continue;
+            }
+            let field = |name: &str| -> u64 {
+                status
+                    .lines()
+                    .find_map(|l| l.strip_prefix(name))
+                    .and_then(|v| v.split_whitespace().next())
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(0)
+            };
+            rss += field("VmRSS:");
+            peak += field("VmHWM:");
+        }
+        (rss, peak)
+    }
+
     fn stop(mut self) {
         let _ = self.request("shutdown", Value::Null);
         let _ = self.notify("exit", Value::Null);
@@ -429,6 +467,13 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
                 .map_err(|e| format!("{} version {k} ({desc}): {e}", rel.display()))?;
             session_versions.push((k, *kind, desc.clone(), took, diagnostics));
         }
+        let (rss, peak) = lsp.worker_memory();
+        println!(
+            "lsp-replay: {}: worker memory at the end {} MiB, peak {} MiB",
+            rel.display(),
+            rss / 1024,
+            peak / 1024
+        );
         lsp.stop();
         let mut fast_versions: BTreeMap<u64, String> = BTreeMap::new();
         let text = std::fs::read_to_string(&log).unwrap_or_default();
