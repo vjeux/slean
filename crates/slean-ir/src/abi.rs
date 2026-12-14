@@ -319,67 +319,19 @@ pub fn is_hidden(name: &str) -> bool {
 }
 
 /// Looks a symbol up among the registered ones, then in the running process and every library it
-/// loaded globally; a name [`hide_symbols`] hides is not found, unless a library the program
-/// loaded itself defines it ([`note_loaded_library`]).
+/// loaded globally; a name [`hide_symbols`] hides is not found.
 pub fn lookup_symbol(name: &str) -> *mut c_void {
-    let hidden = is_hidden(name);
-    if !hidden && let Some(&p) = registered_symbols().read().unwrap().get(name) {
+    if is_hidden(name) {
+        return std::ptr::null_mut();
+    }
+    if let Some(&p) = registered_symbols().read().unwrap().get(name) {
         return p as *mut c_void;
     }
     let Ok(c) = CString::new(name) else {
         return std::ptr::null_mut();
     };
-    let loaded: Vec<usize> = if hidden {
-        dynlib_handles().read().unwrap().clone()
-    } else {
-        Vec::new()
-    };
-    lookup_in(&c, hidden, &loaded)
-}
-
-/// [`lookup_symbol`] past the registered names: the process-wide definition of `c`, unless the name
-/// is `hidden` and none of the `loaded` libraries defines it.
-///
-/// spec 004 FR26 hides this executable's compiled code of the other tools' packages, not what a
-/// library the program loads brings (`--plugin`, a `--setup` plugin, `loadDynlib`): a build that
-/// loads stock `libLake_shared.so` has Lake's initializers and code set up by the plugin's own
-/// initializer, as stock `lean` does. That initializer's calls bind to this executable's
-/// definitions (ELF interposition: the library is not `-Bsymbolic`), so the process-wide
-/// definition is the one it initialized. v4.37's `runInitAttrForMod` marks an import without
-/// native code and treats every module importing it as having none (`hasNonNativeImport`), so a
-/// hidden plugin initializer made Verso's plugin modules run their `[init]` declarations a second
-/// time ("Option already exists").
-fn lookup_in(c: &std::ffi::CStr, hidden: bool, loaded: &[usize]) -> *mut c_void {
-    if hidden
-        && !loaded
-            .iter()
-            .any(|&h| !sym_in(h as *mut c_void, c).is_null())
-    {
-        return std::ptr::null_mut();
-    }
-    sym_in(RTLD_DEFAULT, c)
-}
-
-/// `dlsym(handle, name)`: `RTLD_DEFAULT` or a handle `dlopen` returned.
-fn sym_in(handle: *mut c_void, c: &std::ffi::CStr) -> *mut c_void {
-    // SAFETY: dlsym with a valid C string and `RTLD_DEFAULT` or a live handle (libraries are never
-    // closed: Lean never unloads one).
-    unsafe { dlsym(handle, c.as_ptr()) }
-}
-
-/// The handles of the libraries the program loaded itself (`Dynlib.load`: plugins, `--load-dynlib`,
-/// `loadDynlib`), whose own definitions of names [`hide_symbols`] hides stay visible.
-fn dynlib_handles() -> &'static std::sync::RwLock<Vec<usize>> {
-    static S: std::sync::OnceLock<std::sync::RwLock<Vec<usize>>> = std::sync::OnceLock::new();
-    S.get_or_init(Default::default)
-}
-
-/// Notes a library the program loaded itself (`lean_dynlib_load`'s handle, never closed): its
-/// definitions of hidden names are found by [`lookup_symbol`] (spec 004 FR26).
-pub fn note_loaded_library(handle: *mut c_void) {
-    if !handle.is_null() {
-        dynlib_handles().write().unwrap().push(handle as usize);
-    }
+    // SAFETY: dlsym with a valid C string.
+    unsafe { dlsym(RTLD_DEFAULT, c.as_ptr()) }
 }
 
 /// Opens the shared library `path` globally (`RTLD_NOW | RTLD_GLOBAL`), noted among the objects
@@ -1292,30 +1244,6 @@ scalar_accessors! {
 
 #[cfg(test)]
 mod native_tests {
-    /// spec 004 FR26: a hidden name is not found unless a library the program loaded defines it;
-    /// then its process-wide definition is (the one that library's own calls bind to). `cbrt` stands
-    /// for a hidden package's symbol: libm defines it, the C library does not.
-    #[cfg(target_os = "linux")]
-    #[test]
-    fn a_loaded_librarys_definition_of_a_hidden_name_is_found() {
-        let libm = super::dl_open(c"libm.so.6", super::RTLD_NOW | super::RTLD_GLOBAL)
-            .expect("libm.so.6") as usize;
-        let libc = super::dl_open(c"libc.so.6", super::RTLD_NOW | super::RTLD_GLOBAL)
-            .expect("libc.so.6") as usize;
-        let name = c"cbrt";
-        let everywhere = super::lookup_in(name, false, &[]);
-        assert!(!everywhere.is_null(), "cbrt: in the process");
-        assert!(super::lookup_in(name, true, &[]).is_null(), "hidden");
-        assert!(
-            super::lookup_in(name, true, &[libc]).is_null(),
-            "hidden: the loaded library does not define it"
-        );
-        assert_eq!(
-            super::lookup_in(name, true, &[libc, libm]),
-            everywhere,
-            "a loaded library defines it: the process-wide definition"
-        );
-    }
     /// spec 003 FR14 (gap 6): a name chosen by IR reaches no function of the C library but the
     /// math functions Lean's own `Float` externs use, nor one of the dynamic loader: the process
     /// has `system`, `execve`, `memcpy` and `dlsym`, and `lookup_native` gives none of them.
