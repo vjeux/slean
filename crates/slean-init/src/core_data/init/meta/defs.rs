@@ -1775,3 +1775,39 @@ pub fn eval_prec(stx: Syntax, ctx: &MacroContext, s: MacroState) -> MacroResult<
 pub fn eval_prio(stx: Syntax, ctx: &MacroContext, s: MacroState) -> MacroResult<Nat> {
     eval_num(stx, "unexpected priority", ctx, s)
 }
+
+// ----- Tactic configurations -----
+
+static OPT_CONFIG: LeanLazy<Name> =
+    LeanLazy::new(|| lean_name(&["Lean", "Parser", "Tactic", "optConfig"]));
+static CONFIG: LeanLazy<Name> =
+    LeanLazy::new(|| lean_name(&["Lean", "Parser", "Tactic", "config"]));
+
+/// `Lean.Parser.Tactic.getConfigItems c`: the items of an `optConfig` (its first argument's
+/// arguments), a `config` as its own item, the items of each argument of a null node; nothing
+/// else (the quotation patterns compile to these kind checks).
+fn get_config_items(c: &Syntax, out: &mut Vec<Syntax>) {
+    if syntax_is_of_kind(c.clone(), &null_kind()) {
+        for a in syntax_get_args(c).iter() {
+            get_config_items(a, out);
+        }
+    } else if syntax_is_of_kind(c.clone(), OPT_CONFIG.get()) {
+        let items = syntax_get_arg(c, &Nat::small(0));
+        out.extend(syntax_get_args(&items).iter().cloned());
+    } else if syntax_is_of_kind(c.clone(), CONFIG.get()) {
+        out.push(c.clone());
+    }
+}
+
+/// `Lean.Parser.Tactic.appendConfig cfg cfg'`: an `optConfig` of both configurations' items.
+pub fn tactic_append_config(cfg: Syntax, cfg2: Syntax) -> TSyntax {
+    let mut items = Vec::new();
+    get_config_items(&cfg, &mut items);
+    get_config_items(&cfg2, &mut items);
+    // `mkOptConfig`: `Syntax.node1 .none ``optConfig (mkNullNode items)`
+    TSyntax::mk(Syntax::node(
+        SourceInfo::none(),
+        OPT_CONFIG.get().clone(),
+        LArray::from_vec(vec![mk_null_node(LArray::from_vec(items))]),
+    ))
+}

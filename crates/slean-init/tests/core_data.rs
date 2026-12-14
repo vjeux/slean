@@ -1502,3 +1502,54 @@ fn macros_expand_and_precedences_evaluate() {
         "unexpected precedence"
     );
 }
+
+/// spec 002 FR29: `appendConfig` joins the items of an `optConfig`, of a `config` and of the null
+/// nodes around them into one `optConfig`; `instInhabitedOfMonad` is `pure default`.
+#[test]
+fn configs_append_and_monadic_defaults() {
+    let node = |k: &[&str], args: Vec<Syntax>| {
+        Syntax::node(SourceInfo::none(), name(k), LArray::from_vec(args))
+    };
+    let item = |x: &str| {
+        node(
+            &["Lean", "Parser", "Tactic", "configItem"],
+            vec![p::mk_atom(s(x))],
+        )
+    };
+    let opt = node(
+        &["Lean", "Parser", "Tactic", "optConfig"],
+        vec![p::mk_null_node(LArray::from_vec(vec![
+            item("a"),
+            item("b"),
+        ]))],
+    );
+    let cfg = node(
+        &["Lean", "Parser", "Tactic", "config"],
+        vec![p::mk_atom(s("c"))],
+    );
+    let wrapped = p::mk_null_node(LArray::from_vec(vec![cfg]));
+    let r = d::tactic_append_config(opt, wrapped);
+    assert!(p::syntax_is_of_kind(
+        r.raw().clone(),
+        &name(&["Lean", "Parser", "Tactic", "optConfig"])
+    ));
+    let items = p::syntax_get_arg(r.raw(), &Nat::small(0));
+    let kinds: Vec<String> = p::syntax_get_args(&items)
+        .iter()
+        .map(|x| show(&p::syntax_get_kind(x.clone())))
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            "Lean.Parser.Tactic.configItem",
+            "Lean.Parser.Tactic.configItem",
+            "Lean.Parser.Tactic.config"
+        ]
+    );
+    let d0 = p::inst_inhabited_of_monad(
+        writer(),
+        lean_types::init::prelude::Inhabited::from_obj(Nat::small(9).into_obj()),
+    );
+    let (v, log) = run(d0.into_obj());
+    assert_eq!((nat_of(&v), log), (9, vec![]));
+}

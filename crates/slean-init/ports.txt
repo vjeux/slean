@@ -264,6 +264,7 @@ Lean.Syntax.matchesNull = core_data::init::prelude::syntax_matches_null
 Lean.Syntax.matchesIdent = core_data::init::prelude::syntax_matches_ident
 Lean.instInhabitedName = core_data::init::prelude::inst_inhabited_name
 Lean.instInhabitedSyntax = core_data::init::prelude::inst_inhabited_syntax
+instInhabitedOfMonad = core_data::init::prelude::inst_inhabited_of_monad
 panic = core_data::init::prelude::panic
 ByteArray.empty = core_data::init::prelude::byte_array_empty
 Lean.withRef = core_data::init::prelude::with_ref
@@ -359,6 +360,7 @@ Lean.mkFreshId = core_data::init::meta::defs::mk_fresh_id
 Lean.expandMacros = core_data::init::meta::defs::expand_macros
 Lean.evalPrec = core_data::init::meta::defs::eval_prec
 Lean.evalPrio = core_data::init::meta::defs::eval_prio
+Lean.Parser.Tactic.appendConfig = core_data::init::meta::defs::tactic_append_config
 
 # Init.Syntax (Init/Syntax.lean)
 Lean.Syntax.setArgs = core_data::init::syntax::syntax_set_args
@@ -1687,7 +1689,6 @@ instMonadStateOfOfMonadLift._redArg._lam_1 = gen_constants::d_l_instmonadstateof
 instMonadStateOfOfMonadLift._redArg._lam_0 = gen_constants::d_l_instmonadstateofofmonadlift_redarg_lam_0
 EStateM.instMonad._redArg._lam_2 = gen_constants::d_l_estatem_instmonad_redarg_lam_2
 ReaderT.instApplicativeOfMonad._redArg._lam_1 = gen_constants::d_l_readert_instapplicativeofmonad_redarg_lam_1
-instInhabitedOfMonad._redArg = gen_constants::d_l_instinhabitedofmonad_redarg
 EStateM.instMonad._redArg._lam_0 = gen_constants::d_l_estatem_instmonad_redarg_lam_0
 ReaderT.instMonadExceptOf._redArg._lam_0 = gen_constants::d_l_readert_instmonadexceptof_redarg_lam_0
 Lean.Macro.throwError._redArg = gen_constants::d_l_lean_macro_throwerror_redarg
