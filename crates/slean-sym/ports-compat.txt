@@ -3038,10 +3038,6 @@
 >=4.37 Lean.Grind.CommRing.Mon.collectVars = pending
 >=4.37 Lean.Grind.CommRing.Poly.collectVars = pending
 >=4.37 Lean.Grind.CommRing.Expr.collectVars = pending
->=4.37 Lean.Meta.Sym.Arith.ofPower = pending
->=4.37 Lean.Meta.Sym.Arith.ofMon = pending
->=4.37 Lean.Meta.Sym.Arith.ofPoly = pending
->=4.37 Lean.Meta.Sym.Arith.ofRingExpr = pending
 >=4.37 Lean.Meta.Sym.Arith.instToExprPower = pending
 >=4.37 Lean.Meta.Sym.Arith.instToExprMon = pending
 >=4.37 Lean.Meta.Sym.Arith.instToExprPoly = pending
@@ -3217,9 +3213,6 @@
 >=4.37 Lean.Grind.CommRing.Poly.toExpr = pending
 >=4.37 Lean.Meta.Sym.Arith.getArithType? = pending
 >=4.37 Lean.Meta.Sym.Arith.getIsCharInst? = pending
->=4.37 Lean.Meta.Sym.Arith.ofPoly = pending
->=4.37 Lean.Meta.Sym.Arith.ofPower = pending
->=4.37 Lean.Meta.Sym.Arith.ofRingExpr = pending
 >=4.37 Lean.Meta.Sym.DSimp.DSimpM.run = pending
 >=4.37 Lean.Meta.Sym.DSimp.Decls.add = pending
 >=4.37 Lean.Meta.Sym.DSimp.dsimpAppArgs = pending
@@ -3415,3 +3408,5 @@
 # evalShift and evalBitVecShiftLeftZeroExtend (v4.37 adds a maxShiftLeft argument) and the helpers whose v4.37 entries borrow their
 # arguments stay held (evalGround's Rust calls the re-ported helpers directly).
 >=4.37 Lean.Meta.Sym.DSimp.evalGround = d_simp::eval_ground::entry_eval_ground
+# tactics: Sym.Arith.ToExpr re-ported for v4.37 (spec 036 FR4): numerals as constructor applications on raw literals
+# (`mkIntLitK`, `mkRawNatLit`); ofPower, ofMon, ofPoly and ofRingExpr follow it under version gates.

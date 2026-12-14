@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Arith/ToExpr.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.36.0's (and v4.37's) `src/Lean/Meta/Sym/Arith/ToExpr.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): `ToExpr` instances for the commutative ring solver's `Power`,
 //! `Mon`, `Poly` and `Expr`. The instances themselves stay Lean's globals.
 //!
@@ -102,11 +102,42 @@ pub fn int_to_expr(i: &Int) -> Expr {
     apps(neg_fn, [konst(INT.get()), konst(INT_INST_NEG.get()), n])
 }
 
+name! {
+    INT_OF_NAT = "Int.ofNat",
+    INT_NEG_SUCC = "Int.negSucc",
+}
+
+/// `mkIntLitK k` (v4.37): `Int.ofNat n` or `Int.negSucc n` on a raw literal, which the kernel
+/// evaluates without unfolding `OfNat.ofNat` and `Neg.neg` when it checks certificates.
+pub fn mk_int_lit_k(k: &Int) -> Expr {
+    let raw = slean_data::vocab::expr::mk_raw_nat_lit;
+    if *k >= Int::from_i64(0) {
+        apps(konst(INT_OF_NAT.get()), [raw(k.to_nat())])
+    } else {
+        let n = k.neg().to_nat().sub(&Nat::small(1));
+        apps(konst(INT_NEG_SUCC.get()), [raw(n)])
+    }
+}
+
+/// A coefficient: `toExpr k` before v4.37, `mkIntLitK k` from it.
+fn coeff_expr(k: &Int) -> Expr {
+    slean_version::if_else_ge_4_37!({ mk_int_lit_k(k) } else { int_to_expr(k) })
+}
+
+/// A variable, exponent or cast numeral: `toExpr n` before v4.37, `mkRawNatLit n` from it.
+fn nat_arg_expr(n: &Nat) -> Expr {
+    slean_version::if_else_ge_4_37!({
+        slean_data::vocab::expr::mk_raw_nat_lit(n.clone())
+    } else {
+        nat_to_expr(n)
+    })
+}
+
 /// `ofPower p`: `Power.mk x k`.
 pub fn of_power(p: Power) -> Expr {
     apps(
         konst(POWER_MK.get()),
-        [nat_to_expr(p.x()), nat_to_expr(p.k())],
+        [nat_arg_expr(p.x()), nat_arg_expr(p.k())],
     )
 }
 
@@ -129,10 +160,10 @@ pub fn of_poly(p: Poly) -> Expr {
 
 fn poly_expr(p: &Poly) -> Expr {
     match p.view() {
-        PolyView::Num { k } => apps(konst(POLY_NUM.get()), [int_to_expr(k)]),
+        PolyView::Num { k } => apps(konst(POLY_NUM.get()), [coeff_expr(k)]),
         PolyView::Add { k, v, p } => apps(
             konst(POLY_ADD.get()),
-            [int_to_expr(k), mon_expr(v), poly_expr(p)],
+            [coeff_expr(k), mon_expr(v), poly_expr(p)],
         ),
     }
 }
@@ -146,15 +177,15 @@ fn ring_expr(e: &RExpr) -> Expr {
     let un = |c: &Name, a: Expr| apps(konst(c), [a]);
     let bin = |c: &Name, a: &RExpr, b: &RExpr| apps(konst(c), [ring_expr(a), ring_expr(b)]);
     match e.view() {
-        ExprView::Num { k } => un(EXPR_NUM.get(), int_to_expr(k)),
-        ExprView::IntCast { k } => un(EXPR_INT_CAST.get(), int_to_expr(k)),
-        ExprView::NatCast { k } => un(EXPR_NAT_CAST.get(), nat_to_expr(k)),
-        ExprView::Var { i } => un(EXPR_VAR.get(), nat_to_expr(i)),
+        ExprView::Num { k } => un(EXPR_NUM.get(), coeff_expr(k)),
+        ExprView::IntCast { k } => un(EXPR_INT_CAST.get(), coeff_expr(k)),
+        ExprView::NatCast { k } => un(EXPR_NAT_CAST.get(), nat_arg_expr(k)),
+        ExprView::Var { i } => un(EXPR_VAR.get(), nat_arg_expr(i)),
         ExprView::Add { a, b } => bin(EXPR_ADD.get(), a, b),
         ExprView::Mul { a, b } => bin(EXPR_MUL.get(), a, b),
         ExprView::Sub { a, b } => bin(EXPR_SUB.get(), a, b),
         ExprView::Neg { a } => un(EXPR_NEG.get(), ring_expr(a)),
-        ExprView::Pow { a, k } => apps(konst(EXPR_POW.get()), [ring_expr(a), nat_to_expr(k)]),
+        ExprView::Pow { a, k } => apps(konst(EXPR_POW.get()), [ring_expr(a), nat_arg_expr(k)]),
     }
 }
 

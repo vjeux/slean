@@ -228,7 +228,7 @@ fn mk_const0(n: &Name) -> Expr {
 
 /// Object-field indices (as the generated `with_*` setters number them): `Sym.State.canon`, and
 /// `Canon.State`'s two caches.
-const SYM_STATE_CANON: usize = slean_version::if_else_ge_4_36!({ 10 } else { 9 });
+const SYM_STATE_CANON: usize = slean_version::if_else_ge_4_37!({ 11 } else { slean_version::if_else_ge_4_36!({ 10 } else { 9 }) });
 const CANON_CACHE: usize = 0;
 const CANON_CACHE_IN_TYPE: usize = 1;
 
@@ -943,7 +943,13 @@ pub fn is_support(
 
 /// `Sym.canon e`: `e` canonicalized at reducible transparency (under the profiler's
 /// `sym canon` category when it is on).
+#[allow(unreachable_code)]
 pub fn sym_canon(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
+    // v4.37 changed `canon`'s helpers (ports-compat.txt holds it): Rust callers reach the compiled
+    // original (spec 036 FR4).
+    slean_version::if_ge_4_37! {
+        return lean_calls::lean::meta::sym::canon::sym_canon(s, e); // lean-calls: spec 036 FR4 (v4.37 held)
+    }
     let run = |s: &mut SymM<'_>, e: &Expr| -> Res<Expr> {
         use slean_meta::basic::MetaOps;
         if meta(s).transparency() == slean_meta::basic::TRANSPARENCY_REDUCIBLE {
