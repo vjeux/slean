@@ -3,6 +3,8 @@
 //! It parses one value at a time without building a tree, so a record is read with no
 //! allocation, whatever the order of its fields.
 
+#![forbid(unsafe_code)]
+
 use std::borrow::Cow;
 
 /// A parse error inside one line.

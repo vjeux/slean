@@ -16,7 +16,7 @@ slean-panic = { path = "../slean-panic" }
 slean-cdn = { path = "../slean-cdn" }
 slean-frontend = { path = "../slean-frontend" }
 slean-grind = { path = "../slean-grind" }
-slean-export = { path = "../slean-export" }
+slean-ndjson = { path = "../slean-ndjson" }
 slean-kernel = { path = "../slean-kernel" }
 slean-kcheck = { path = "../slean-kcheck" }
 slean-build = { path = "../slean-build" }

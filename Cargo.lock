@@ -1182,7 +1182,6 @@ dependencies = [
  "slean-db",
  "slean-elab",
  "slean-env",
- "slean-export",
  "slean-frontend",
  "slean-grind",
  "slean-ir",
@@ -1196,6 +1195,7 @@ dependencies = [
  "slean-leanobj",
  "slean-meta",
  "slean-meta-match",
+ "slean-ndjson",
  "slean-olean",
  "slean-olean-abi",
  "slean-panic",
@@ -1296,15 +1296,6 @@ dependencies = [
  "slean-record",
  "slean-rt",
  "slean-version",
-]
-
-[[package]]
-name = "slean-export"
-version = "0.0.0"
-dependencies = [
- "memchr",
- "slean-ndjson",
- "slean-term",
 ]
 
 [[package]]
@@ -1465,8 +1456,8 @@ dependencies = [
  "rustc-hash",
  "ruzstd",
  "slean-db",
- "slean-export",
  "slean-kernel",
+ "slean-ndjson",
  "slean-olean",
  "slean-term",
 ]
@@ -1746,6 +1737,7 @@ name = "slean-ndjson"
 version = "0.0.0"
 dependencies = [
  "memchr",
+ "slean-term",
 ]
 
 [[package]]

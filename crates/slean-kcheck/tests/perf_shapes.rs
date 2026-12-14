@@ -17,7 +17,7 @@ const LET_FOLD: &[u8] = include_bytes!("data/let-fold.ndjson.zst");
 fn verdict(text: Vec<u8>, limit: Duration) -> Result<(), slean_kernel::CheckError> {
     let (tx, rx) = mpsc::channel();
     std::thread::spawn(move || {
-        let ex = slean_export::read_bytes(&text, 2).expect("read the export");
+        let ex = slean_ndjson::read_bytes(&text, 2).expect("read the export");
         let opts = CheckOptions {
             threads: 1,
             ..CheckOptions::default()
@@ -131,7 +131,7 @@ fn a_check_declines_past_its_step_budget_or_when_cancelled() {
         std::thread::Builder::new()
             .stack_size(512 << 20)
             .spawn(move || {
-                let ex = slean_export::read_bytes(&text, 1).expect("read the export");
+                let ex = slean_ndjson::read_bytes(&text, 1).expect("read the export");
                 let env = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
                 let mut w = slean_kernel::nbe::Worker::<false>::new(&ex.store, &env);
                 w.set_stack_room(512 << 20);
@@ -203,7 +203,7 @@ fn a_term_nested_past_the_stack_is_declined() {
             .stack_size(64 << 20)
             .spawn(move || {
                 let text = deep_chain(n);
-                let ex = slean_export::read_bytes(&text, 1).expect("read the export");
+                let ex = slean_ndjson::read_bytes(&text, 1).expect("read the export");
                 let env = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
                 let mut w = slean_kernel::nbe::Worker::<false>::new(&ex.store, &env);
                 w.set_stack_room(64 << 20);
@@ -233,7 +233,7 @@ fn flat_and_table_reads_give_the_same_verdicts() {
         let (flat, table) = std::thread::Builder::new()
             .stack_size(64 << 20)
             .spawn(move || {
-                let ex = slean_export::read_bytes(&text, 1).expect("read the export");
+                let ex = slean_ndjson::read_bytes(&text, 1).expect("read the export");
                 assert!(ex.store.expr_table().flat().is_some(), "one block");
                 let env = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
                 let mut flat = slean_kernel::nbe::Worker::<false, true>::new(&ex.store, &env);

@@ -11,7 +11,7 @@ name = "slean-kcheck"
 path = "src/main.rs"
 
 [dependencies]
-slean-export = { path = "../slean-export" }
+slean-ndjson = { path = "../slean-ndjson" }
 slean-kernel = { path = "../slean-kernel" }
 slean-term = { path = "../slean-term" }
 slean-olean = { path = "../slean-olean" }

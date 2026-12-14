@@ -12,7 +12,7 @@
 
 - **Verdict**: accept, reject (the kernel found an error), or decline (slean could not decide within a resource limit; never presented as accept or reject).
 - **Arena**: leanprover/lean-kernel-arena's test corpus, run by `cargo xtask oracle arena`, with the outcome each test expects.
-- **Export reader**: `slean-export`, which builds the term store a check runs on.
+- **Export reader**: `slean-ndjson`'s reader, which builds the term store a check runs on.
 
 ## Requirements
 
@@ -78,7 +78,7 @@ The reader parses chunks on the workers and interns names, levels and declaratio
 
 The workers intern the strings of names as they parse them, and, while the thread interning records is two rounds of chunks behind theirs, the names themselves whose prefixes some thread has already interned: names are hash-consed, so which thread interns one does not change the store (FR5). That thread was busy for the whole parse (1.75–2.05 s of names); the read takes 2.07 s instead of 2.5 s at -j4, and 1.7 s instead of 2.1 s at -j8. Rejected: the workers always interning names, which makes them the slower side at -j4 (1.95 s to parse). Dec 12, 2026.
 
-`slean check` reads with the expression index deferred (`slean_export::ReadOptions::defer_index`): the read publishes the expressions unindexed, and the index is built (on twice the kernel's threads) beside the workers, which only the reference port needs (its overlays look terms up in the store); a lookup before it is done waits for it, or builds it. Dec 12, 2026.
+`slean check` reads with the expression index deferred (`slean_ndjson::ReadOptions::defer_index`): the read publishes the expressions unindexed, and the index is built (on twice the kernel's threads) beside the workers, which only the reference port needs (its overlays look terms up in the store); a lookup before it is done waits for it, or builds it. Dec 12, 2026.
 
 ### DEC-6 — Function types are instantiated along their Pi terms
 

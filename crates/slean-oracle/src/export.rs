@@ -3,7 +3,7 @@
 //! structural hash of every name, level and expression, and a per-declaration comparison of
 //! two exports.
 //!
-//! This reader belongs to the oracle and deliberately shares no code with `slean-export`, so
+//! This reader belongs to the oracle and deliberately shares no code with `slean-ndjson`, so
 //! that the oracle does not inherit the bugs of what it checks.
 //!
 //! Two exports can number their names, levels and expressions differently (the numbering

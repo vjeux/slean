@@ -68,7 +68,7 @@ fn export(n: u64, bad: bool) -> String {
 fn nbe_verdict_does_not_depend_on_threads() {
     for bad in [false, true] {
         let text = export(400, bad);
-        let ex = slean_export::read_bytes(text.as_bytes(), 2).expect("read the export");
+        let ex = slean_ndjson::read_bytes(text.as_bytes(), 2).expect("read the export");
         for threads in [1, 2, 3, 8] {
             let opts = CheckOptions {
                 threads,
@@ -136,7 +136,7 @@ fn forward_reference(n: u64) -> String {
 #[test]
 fn nbe_rejects_a_forward_reference_at_any_number_of_threads() {
     let text = forward_reference(300);
-    let ex = slean_export::read_bytes(text.as_bytes(), 2).expect("read the export");
+    let ex = slean_ndjson::read_bytes(text.as_bytes(), 2).expect("read the export");
     for threads in [1, 2, 3, 4, 8, 16] {
         for _ in 0..4 {
             let opts = CheckOptions {
@@ -243,7 +243,7 @@ fn backward_steal(n: u64, depth: u64) -> String {
 #[test]
 fn nbe_backward_steal_forgets_later_constants() {
     let text = backward_steal(300, 200);
-    let ex = slean_export::read_bytes(text.as_bytes(), 2).expect("read the export");
+    let ex = slean_ndjson::read_bytes(text.as_bytes(), 2).expect("read the export");
     assert_eq!(ex.decls.len(), 2 * (2 * 300 + 3));
     for _ in 0..8 {
         let opts = CheckOptions {

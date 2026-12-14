@@ -1,5 +1,7 @@
 //! Parsing one NDJSON line into a record that still refers to export ids.
 
+#![forbid(unsafe_code)]
+
 use crate::BinderInfo;
 use crate::json::{JResult, P};
 use crate::{DefinitionSafety, QuotKind, ReducibilityHints};
@@ -22,7 +24,7 @@ pub struct NumSpan {
 pub enum Comp {
     Str(Span),
     /// A string component its consumer already interned: the consumer's id for it (the fast
-    /// path of slean-export interns the strings of names as it parses them).
+    /// path of the reader interns the strings of names as it parses them).
     Sid(u32),
     Num(u64),
 }

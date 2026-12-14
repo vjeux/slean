@@ -386,8 +386,8 @@ fn check(args: &[String]) -> i32 {
     };
     let t0 = Instant::now();
     // The expression index is built while the kernel starts (see below).
-    let read_opts = slean_export::ReadOptions { defer_index: true };
-    let export = match slean_export::read_file_with(&a.file, a.threads, read_opts) {
+    let read_opts = slean_ndjson::ReadOptions { defer_index: true };
+    let export = match slean_ndjson::read_file_with(&a.file, a.threads, read_opts) {
         Ok(e) => e,
         Err(e) => {
             println!("rejected: malformed export: {e}");
@@ -447,8 +447,8 @@ fn check(args: &[String]) -> i32 {
         eprintln!("slowest declarations:");
         for (secs, k) in &report.slowest {
             let name = match &export.decls[*k] {
-                slean_export::ExportDecl::Constant(c) => export.store.name_to_string(c.name()),
-                slean_export::ExportDecl::Inductive { types, .. } => types
+                slean_ndjson::ExportDecl::Constant(c) => export.store.name_to_string(c.name()),
+                slean_ndjson::ExportDecl::Inductive { types, .. } => types
                     .first()
                     .map_or_else(String::new, |t| export.store.name_to_string(t.cval.name)),
             };
