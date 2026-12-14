@@ -235,3 +235,16 @@ fn jit_compiles_a_hot_quick_batch_again() {
     batch_of(&text, "loop");
     assert!(!text.contains("tier 2"), "{text}");
 }
+
+/// spec 015 FR12: two-tier code under threads: 48 tasks run the same mutually recursive functions
+/// while their batches are compiled at their first run, published and compiled again after 3
+/// more runs (`SLEAN_JIT_TIER2=3`), all calling one another through entry slots; every run prints
+/// the program's output (the null entry-slot race of Dec 13 killed Mathlib modules under load).
+#[test]
+fn jit_tiers_under_threads() {
+    for _ in 0..12 {
+        let (outcome, text) =
+            run_jit_logged_with("tier_threads.lean", 1, &[("SLEAN_JIT_TIER2", "3")]);
+        assert_eq!(outcome, Outcome::Pass, "{text}");
+    }
+}

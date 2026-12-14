@@ -155,8 +155,8 @@ fn entry_slots() -> &'static std::sync::Mutex<crate::code::FxMap<usize, &'static
 fn entry_slot(code: &Arc<crate::code::Code>) -> &'static EntrySlot {
     let mut slots = entry_slots().lock().unwrap();
     slots.entry(Arc::as_ptr(code) as usize).or_insert_with(|| {
-        // Under the lock: `publish_entry` runs after `Code::jit` is set, so either it finds this
-        // slot or the code is compiled already.
+        // Under the lock: `publish_entry` creates the slot when it finds none, so a slot made here
+        // before the code is published gets its address then.
         let addr = code.jit_code().map_or(0, |j| j.unboxed);
         Box::leak(Box::new(EntrySlot {
             _code: code.clone(),
@@ -165,18 +165,23 @@ fn entry_slot(code: &Arc<crate::code::Code>) -> &'static EntrySlot {
     })
 }
 
-/// Makes `addr`, the native code just compiled for `code` (its [`Code::jit`] already set), the
-/// entry compiled callers call.
+/// Makes `addr`, the native code just compiled for `code` (before or after its [`Code::jit`] is
+/// set), the entry compiled callers call.
 ///
 /// [`Code::jit`]: crate::code::Code::jit
 fn publish_entry(code: &Arc<crate::code::Code>, addr: usize) {
-    if let Some(s) = entry_slots()
-        .lock()
-        .unwrap()
-        .get(&(Arc::as_ptr(code) as usize))
-    {
-        s.addr.store(addr, std::sync::atomic::Ordering::Release);
-    }
+    // spec 015 FR12: the slot is created when it does not exist yet, so that from now on it holds
+    // the code, whether `Code::jit` is set before or after: a slot created between a
+    // publication that found none and `Code::jit` being set used to stay null for good, and code
+    // calling through it called address 0 (Mathlib under load, Dec 13).
+    let mut slots = entry_slots().lock().unwrap();
+    let s = slots.entry(Arc::as_ptr(code) as usize).or_insert_with(|| {
+        Box::leak(Box::new(EntrySlot {
+            _code: code.clone(),
+            addr: std::sync::atomic::AtomicUsize::new(0),
+        }))
+    });
+    s.addr.store(addr, std::sync::atomic::Ordering::Release);
 }
 
 /// Compiles `code`, which ran often in the interpreter (the JIT, on unless `SLEAN_JIT=0`), and,
@@ -636,11 +641,14 @@ enum Callee {
     /// A function only the interpreter can run.
     Interp(Arc<Decl>),
     /// A function compiled just in time earlier, at this address (its C signature), or, when it may
-    /// be compiled again (spec 015 FR12's two tiers), at the address its entry slot holds then.
+    /// be compiled again (spec 015 FR12's two tiers), at the address its entry slot holds then;
+    /// a function of the batch being compiled through its slot, or `direct` while the slot is
+    /// still empty. A slot read as empty falls back to `addr` or `direct`: never a call of 0.
     Absolute {
         addr: usize,
         decl: Arc<Decl>,
         slot: Option<usize>,
+        direct: Option<FuncId>,
     },
     /// An `extern` without an implementation, in object code: a call raises the interpreter's
     /// error with this message (`slean_ir_throw`).
@@ -1122,6 +1130,7 @@ impl Jit {
                     addr: 0,
                     decl,
                     slot: Some(slot),
+                    direct: Some(*func),
                 });
             }
             return Ok(Callee::Direct {
@@ -1194,7 +1203,12 @@ impl Jit {
                 .then(|| self.env.code(intern(f)))
                 .flatten()
                 .map(|c| entry_slot(&c).addr.as_ptr() as usize);
-            return Ok(Callee::Absolute { addr, decl, slot });
+            return Ok(Callee::Absolute {
+                addr,
+                decl,
+                slot,
+                direct: None,
+            });
         }
         Ok(Callee::Interp(decl))
     }
@@ -1721,6 +1735,10 @@ impl Translator<'_, '_> {
                 let sig = self.b.import_signature(sig);
                 let cell = self.b.ins().iconst(types::I64, slot as i64);
                 let target = self.b.ins().load(types::I64, NOTRAP, cell, 0);
+                // Its slot read as empty: the rest of this run in this code.
+                let call = self.b.create_block();
+                self.b.ins().brif(target, call, &[], body, &[]);
+                self.b.switch_to_block(call);
                 let c = self.b.ins().call_indirect(sig, target, &args);
                 let r = self.b.inst_results(c)[0];
                 self.b.ins().return_(&[r]);
@@ -2106,7 +2124,12 @@ impl Translator<'_, '_> {
                 self.charge_heartbeats(after)?;
                 Ok(r)
             }
-            Callee::Absolute { addr, decl, slot } => {
+            Callee::Absolute {
+                addr,
+                decl,
+                slot,
+                direct,
+            } => {
                 let mut args = Vec::new();
                 for (p, a) in decl.params().iter().zip(ys) {
                     if matches!(p.ty, IrType::Void) {
@@ -2121,15 +2144,40 @@ impl Translator<'_, '_> {
                 };
                 let sig = self.jit.signature(&decl, false);
                 let sig = self.b.import_signature(sig);
-                let target = match slot {
-                    Some(s) => {
-                        let cell = self.b.ins().iconst(types::I64, s as i64);
-                        self.b.ins().load(types::I64, NOTRAP, cell, 0)
-                    }
-                    None => self.b.ins().iconst(types::I64, addr as i64),
+                let Some(s) = slot else {
+                    let target = self.b.ins().iconst(types::I64, addr as i64);
+                    let c = self.b.ins().call_indirect(sig, target, &args);
+                    return Ok(self.b.inst_results(c)[0]);
                 };
-                let c = self.b.ins().call_indirect(sig, target, &args);
-                Ok(self.b.inst_results(c)[0])
+                let cell = self.b.ins().iconst(types::I64, s as i64);
+                let p = self.b.ins().load(types::I64, NOTRAP, cell, 0);
+                let Some(func) = direct else {
+                    // An empty slot: the address the function had when this code was compiled.
+                    let known = self.b.ins().iconst(types::I64, addr as i64);
+                    let empty = self.b.ins().icmp_imm_u(ir::condcodes::IntCC::Equal, p, 0);
+                    let target = self.b.ins().select(empty, known, p);
+                    let c = self.b.ins().call_indirect(sig, target, &args);
+                    return Ok(self.b.inst_results(c)[0]);
+                };
+                // A function of this batch: its own code here while its slot is still empty.
+                let indirect = self.b.create_block();
+                let local = self.b.create_block();
+                let join = self.b.create_block();
+                self.b.set_cold_block(local);
+                self.b.ins().brif(p, indirect, &[], local, &[]);
+                self.b.switch_to_block(indirect);
+                let c = self.b.ins().call_indirect(sig, p, &args);
+                let r = self.b.inst_results(c)[0];
+                let ty = self.b.func.dfg.value_type(r);
+                self.b.append_block_param(join, ty);
+                self.b.ins().jump(join, &[r.into()]);
+                self.b.switch_to_block(local);
+                let fr = self.jit.m().declare_func_in_func(func, self.b.func);
+                let c = self.b.ins().call(fr, &args);
+                let r = self.b.inst_results(c)[0];
+                self.b.ins().jump(join, &[r.into()]);
+                self.b.switch_to_block(join);
+                Ok(self.b.block_params(join)[0])
             }
             Callee::Boxed { func, decl } => {
                 let fr = self.jit.m().declare_func_in_func(func, self.b.func);
@@ -2791,4 +2839,70 @@ fn refused_symbol(name: &str) -> bool {
     let r = !abi::lookup_symbol(name).is_null() && abi::lookup_native(name).is_null();
     c.write().unwrap().insert(name.to_string(), r);
     r
+}
+
+#[cfg(test)]
+mod entry_slot_tests {
+    use std::sync::Arc;
+    use std::sync::atomic::Ordering;
+
+    fn code(name: &str) -> Arc<crate::code::Code> {
+        let d = crate::types::Decl::Extern {
+            name: crate::name::Name::from_dotted(name),
+            params: Vec::new(),
+            ty: crate::types::IrType::Object,
+            ext: Vec::new(),
+        };
+        Arc::new(crate::code::compile(&d).unwrap())
+    }
+
+    /// spec 015 FR12: native code published before its `Code::jit` is set is in its entry slot
+    /// however the slot comes to exist: made by the publication, or there already. Before, a
+    /// publication that found no slot did nothing, and a slot made after it (`Code::jit` not
+    /// set yet) stayed null for good: compiled code calling through it called address 0 (four
+    /// Mathlib modules killed by SIGSEGV under load, Dec 13).
+    #[test]
+    fn a_published_entry_is_in_its_slot_whenever_the_slot_is_made() {
+        let c = code("entrySlotTest.publishedFirst");
+        super::publish_entry(&c, 0x1234);
+        assert_eq!(super::entry_slot(&c).addr.load(Ordering::Acquire), 0x1234);
+        let c = code("entrySlotTest.slotFirst");
+        let s = super::entry_slot(&c);
+        assert_eq!(s.addr.load(Ordering::Acquire), 0);
+        super::publish_entry(&c, 0x5678);
+        assert_eq!(s.addr.load(Ordering::Acquire), 0x5678);
+    }
+
+    /// spec 015 FR12: code published by compiling threads while calling threads make the same slots
+    /// (the Mathlib crash's race: each slot published once, made by others at any time) is in
+    /// every slot afterwards.
+    #[test]
+    fn slots_made_and_published_concurrently_are_never_left_empty() {
+        let codes: Vec<_> = (0..256)
+            .map(|i| code(&format!("entrySlotTest.concurrent{i}")))
+            .collect();
+        std::thread::scope(|s| {
+            for t in 0..8 {
+                let codes = &codes;
+                // A compiling thread: publishes its share of the codes, once each.
+                s.spawn(move || {
+                    for (i, c) in codes.iter().enumerate().filter(|(i, _)| i % 8 == t) {
+                        super::publish_entry(c, 0x1000 + i);
+                    }
+                });
+                // A calling thread: makes every slot, in its own order.
+                s.spawn(move || {
+                    for k in 0..codes.len() {
+                        let _ = super::entry_slot(&codes[(k * (2 * t + 1)) % codes.len()]);
+                    }
+                });
+            }
+        });
+        for (i, c) in codes.iter().enumerate() {
+            assert_eq!(
+                super::entry_slot(c).addr.load(Ordering::Acquire),
+                0x1000 + i
+            );
+        }
+    }
 }
