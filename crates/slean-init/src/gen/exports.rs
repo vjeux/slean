@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 0b6f220dcc38c328
+//! ports.txt fingerprint: ef13468141a68baf
 
 lean_obj::export! {
     module init_control_basic = "Init.Control.Basic";
@@ -6902,6 +6902,376 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module std_data_hashmap_basic = "Std.Data.HashMap.Basic";
+    initializers runtime_initialize_Std_Data_HashMap_Basic, meta_initialize_Std_Data_HashMap_Basic, initialize_Std_Data_HashMap_Basic;
+    imports [
+        Std_Data_DHashMap_Basic: runtime_initialize_Std_Data_DHashMap_Basic, initialize_Std_Data_DHashMap_Basic;
+        Init_Data_List_Impl: runtime_initialize_Init_Data_List_Impl, initialize_Init_Data_List_Impl;
+    ];
+    phases runtime [runtime_initialize_Std_Data_DHashMap_Basic, runtime_initialize_Init_Data_List_Impl] meta [];
+    forward [
+        l_List_groupByKey(O, O, O, O, O, O) -> O; // List.groupByKey def (Erased, Erased, Object, Object, TObject, TObject) : Object
+        l_List_groupByKey___redArg(O, O, O, O) -> O; // List.groupByKey._redArg def (Object, Object, TObject, TObject) : TObject
+        l_Std_HashMap_Internal_numBuckets(O, O, O, O, O) -> O; // Std.HashMap.Internal.numBuckets def (Erased, Erased, @& Object, @& Object, @& Object) : TObject
+        l_Std_HashMap_Internal_numBuckets___boxed(O, O, O, O, O) -> O; // Std.HashMap.Internal.numBuckets (boxed)
+        l_Std_HashMap_Internal_numBuckets___redArg(O) -> O; // Std.HashMap.Internal.numBuckets._redArg def (@& Object) : TObject
+        l_Std_HashMap_Internal_numBuckets___redArg___boxed(O) -> O; // Std.HashMap.Internal.numBuckets._redArg (boxed)
+        l_Std_HashMap_all(O, O, O, O, O, O) -> u8; // Std.HashMap.all def (Erased, Erased, @& Object, @& Object, Object, Object) : UInt8
+        l_Std_HashMap_all___boxed(O, O, O, O, O, O) -> O; // Std.HashMap.all (boxed)
+        l_Std_HashMap_all___redArg(O, O) -> u8; // Std.HashMap.all._redArg def (Object, Object) : UInt8
+        l_Std_HashMap_all___redArg___boxed(O, O) -> O; // Std.HashMap.all._redArg (boxed)
+        l_Std_HashMap_alter(O, O, O, O, O, O, O) -> O; // Std.HashMap.alter def (Erased, Erased, Object, Object, Object, TObject, Object) : Object
+        l_Std_HashMap_alter___redArg(O, O, O, O, O) -> O; // Std.HashMap.alter._redArg def (Object, Object, Object, TObject, Object) : Object
+        l_Std_HashMap_any(O, O, O, O, O, O) -> u8; // Std.HashMap.any def (Erased, Erased, @& Object, @& Object, Object, Object) : UInt8
+        l_Std_HashMap_any___boxed(O, O, O, O, O, O) -> O; // Std.HashMap.any (boxed)
+        l_Std_HashMap_any___redArg(O, O) -> u8; // Std.HashMap.any._redArg def (Object, Object) : UInt8
+        l_Std_HashMap_any___redArg___boxed(O, O) -> O; // Std.HashMap.any._redArg (boxed)
+        l_Std_HashMap_beq(O, O, O, O, O, O, O) -> u8; // Std.HashMap.beq def (Erased, Object, Erased, Object, Object, Object, Object) : UInt8
+        l_Std_HashMap_beq___boxed(O, O, O, O, O, O, O) -> O; // Std.HashMap.beq (boxed)
+        l_Std_HashMap_beq___redArg(O, O, O, O, O) -> u8; // Std.HashMap.beq._redArg def (Object, Object, Object, Object, Object) : UInt8
+        l_Std_HashMap_beq___redArg___boxed(O, O, O, O, O) -> O; // Std.HashMap.beq._redArg (boxed)
+        l_Std_HashMap_contains(O, O, O, O, O, O) -> u8; // Std.HashMap.contains def (Erased, Erased, Object, Object, @& Object, TObject) : UInt8
+        l_Std_HashMap_containsThenInsert(O, O, O, O, O, O, O) -> O; // Std.HashMap.containsThenInsert def (Erased, Erased, Object, Object, Object, TObject, TObject) : Object
+        l_Std_HashMap_containsThenInsertIfNew(O, O, O, O, O, O, O) -> O; // Std.HashMap.containsThenInsertIfNew def (Erased, Erased, Object, Object, Object, TObject, TObject) : Object
+        l_Std_HashMap_containsThenInsertIfNew___redArg(O, O, O, O, O) -> O; // Std.HashMap.containsThenInsertIfNew._redArg def (Object, Object, Object, TObject, TObject) : TObject
+        l_Std_HashMap_containsThenInsert___redArg(O, O, O, O, O) -> O; // Std.HashMap.containsThenInsert._redArg def (Object, Object, Object, TObject, TObject) : TObject
+        l_Std_HashMap_contains___boxed(O, O, O, O, O, O) -> O; // Std.HashMap.contains (boxed)
+        l_Std_HashMap_contains___redArg(O, O, O, O) -> u8; // Std.HashMap.contains._redArg def (Object, Object, @& Object, TObject) : UInt8
+        l_Std_HashMap_contains___redArg___boxed(O, O, O, O) -> O; // Std.HashMap.contains._redArg (boxed)
+        l_Std_HashMap_diff(O, O, O, O, O, O) -> O; // Std.HashMap.diff def (Erased, Erased, Object, Object, Object, Object) : Object
+        l_Std_HashMap_diff___redArg(O, O, O, O) -> O; // Std.HashMap.diff._redArg def (Object, Object, Object, Object) : Object
+        l_Std_HashMap_erase(O, O, O, O, O, O) -> O; // Std.HashMap.erase def (Erased, Erased, Object, Object, Object, TObject) : Object
+        l_Std_HashMap_erase___redArg(O, O, O, O) -> O; // Std.HashMap.erase._redArg def (Object, Object, Object, TObject) : Object
+        l_Std_HashMap_fold(O, O, O, O, O, O, O, O) -> O; // Std.HashMap.fold def (Erased, Erased, @& Object, @& Object, Erased, TObject, TObject, Object) : TObject
+        l_Std_HashMap_foldM(O, O, O, O, O, O, O, O, O, O) -> O; // Std.HashMap.foldM def (Erased, Erased, @& Object, @& Object, Erased, Object, Erased, TObject, TObject, Object) : TObject
+        l_Std_HashMap_foldM___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Std.HashMap.foldM (boxed)
+        l_Std_HashMap_foldM___redArg(O, O, O, O) -> O; // Std.HashMap.foldM._redArg def (Object, TObject, TObject, Object) : TObject
+        l_Std_HashMap_fold___boxed(O, O, O, O, O, O, O, O) -> O; // Std.HashMap.fold (boxed)
+        l_Std_HashMap_fold___redArg(O, O, O) -> O; // Std.HashMap.fold._redArg def (TObject, TObject, Object) : TObject
+        l_Std_HashMap_forIn(O, O, O, O, O, O, O, O, O, O) -> O; // Std.HashMap.forIn def (Erased, Erased, @& Object, @& Object, Erased, Object, Erased, TObject, TObject, Object) : TObject
+        l_Std_HashMap_forIn___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Std.HashMap.forIn (boxed)
+        l_Std_HashMap_forIn___redArg(O, O, O, O) -> O; // Std.HashMap.forIn._redArg def (Object, TObject, TObject, Object) : TObject
+        l_Std_HashMap_forM(O, O, O, O, O, O, O, O) -> O; // Std.HashMap.forM def (Erased, Erased, @& Object, @& Object, Erased, Object, TObject, Object) : TObject
+        l_Std_HashMap_forM___boxed(O, O, O, O, O, O, O, O) -> O; // Std.HashMap.forM (boxed)
+        l_Std_HashMap_forM___redArg(O, O, O) -> O; // Std.HashMap.forM._redArg def (Object, TObject, Object) : TObject
+        l_Std_HashMap_get(O, O, O, O, O, O, O) -> O; // Std.HashMap.get def (Erased, Erased, Object, Object, @& Object, TObject, Erased) : TObject
+        l_Std_HashMap_getD(O, O, O, O, O, O, O) -> O; // Std.HashMap.getD def (Erased, Erased, Object, Object, @& Object, TObject, @& TObject) : TObject
+        l_Std_HashMap_getD___boxed(O, O, O, O, O, O, O) -> O; // Std.HashMap.getD (boxed)
+        l_Std_HashMap_getD___redArg(O, O, O, O, O) -> O; // Std.HashMap.getD._redArg def (Object, Object, @& Object, TObject, @& TObject) : TObject
+        l_Std_HashMap_getD___redArg___boxed(O, O, O, O, O) -> O; // Std.HashMap.getD._redArg (boxed)
+        l_Std_HashMap_getKey(O, O, O, O, O, O, O) -> O; // Std.HashMap.getKey def (Erased, Erased, Object, Object, @& Object, TObject, Erased) : TObject
+        l_Std_HashMap_getKeyD(O, O, O, O, O, O, O) -> O; // Std.HashMap.getKeyD def (Erased, Erased, Object, Object, @& Object, TObject, @& TObject) : TObject
+        l_Std_HashMap_getKeyD___boxed(O, O, O, O, O, O, O) -> O; // Std.HashMap.getKeyD (boxed)
+        l_Std_HashMap_getKeyD___redArg(O, O, O, O, O) -> O; // Std.HashMap.getKeyD._redArg def (Object, Object, @& Object, TObject, @& TObject) : TObject
+        l_Std_HashMap_getKeyD___redArg___boxed(O, O, O, O, O) -> O; // Std.HashMap.getKeyD._redArg (boxed)
+        l_Std_HashMap_getKey___boxed(O, O, O, O, O, O, O) -> O; // Std.HashMap.getKey (boxed)
+        l_Std_HashMap_getKey___redArg(O, O, O, O) -> O; // Std.HashMap.getKey._redArg def (Object, Object, @& Object, TObject) : TObject
+        l_Std_HashMap_getKey___redArg___boxed(O, O, O, O) -> O; // Std.HashMap.getKey._redArg (boxed)
+        l_Std_HashMap_getKey_x21(O, O, O, O, O, O, O) -> O; // Std.HashMap.getKey! def (Erased, Erased, Object, Object, @& TObject, @& Object, TObject) : TObject
+        l_Std_HashMap_getKey_x21___boxed(O, O, O, O, O, O, O) -> O; // Std.HashMap.getKey! (boxed)
+        l_Std_HashMap_getKey_x21___redArg(O, O, O, O, O) -> O; // Std.HashMap.getKey!._redArg def (Object, Object, @& TObject, @& Object, TObject) : TObject
+        l_Std_HashMap_getKey_x21___redArg___boxed(O, O, O, O, O) -> O; // Std.HashMap.getKey!._redArg (boxed)
+        l_Std_HashMap_getKey_x3f(O, O, O, O, O, O) -> O; // Std.HashMap.getKey? def (Erased, Erased, Object, Object, @& Object, TObject) : TObject
+        l_Std_HashMap_getKey_x3f___boxed(O, O, O, O, O, O) -> O; // Std.HashMap.getKey? (boxed)
+        l_Std_HashMap_getKey_x3f___redArg(O, O, O, O) -> O; // Std.HashMap.getKey?._redArg def (Object, Object, @& Object, TObject) : TObject
+        l_Std_HashMap_getKey_x3f___redArg___boxed(O, O, O, O) -> O; // Std.HashMap.getKey?._redArg (boxed)
+        l_Std_HashMap_getThenInsertIfNew_x3f(O, O, O, O, O, O, O) -> O; // Std.HashMap.getThenInsertIfNew? def (Erased, Erased, Object, Object, Object, TObject, TObject) : Object
+        l_Std_HashMap_getThenInsertIfNew_x3f___redArg(O, O, O, O, O) -> O; // Std.HashMap.getThenInsertIfNew?._redArg def (Object, Object, Object, TObject, TObject) : TObject
+        l_Std_HashMap_get___boxed(O, O, O, O, O, O, O) -> O; // Std.HashMap.get (boxed)
+        l_Std_HashMap_get___redArg(O, O, O, O) -> O; // Std.HashMap.get._redArg def (Object, Object, @& Object, TObject) : TObject
+        l_Std_HashMap_get___redArg___boxed(O, O, O, O) -> O; // Std.HashMap.get._redArg (boxed)
+        l_Std_HashMap_insertIfNew(O, O, O, O, O, O, O) -> O; // Std.HashMap.insertIfNew def (Erased, Erased, Object, Object, Object, TObject, TObject) : Object
+        l_Std_HashMap_insertIfNew___redArg(O, O, O, O, O) -> O; // Std.HashMap.insertIfNew._redArg def (Object, Object, Object, TObject, TObject) : Object
+        l_Std_HashMap_insertMany(O, O, O, O, O, O, O, O) -> O; // Std.HashMap.insertMany def (Erased, Erased, Object, Object, Erased, TObject, Object, TObject) : Object
+        l_Std_HashMap_insertManyIfNewUnit(O, O, O, O, O, O, O) -> O; // Std.HashMap.insertManyIfNewUnit def (Erased, Object, Object, Erased, TObject, Object, TObject) : Object
+        l_Std_HashMap_insertManyIfNewUnit___redArg(O, O, O, O, O) -> O; // Std.HashMap.insertManyIfNewUnit._redArg def (Object, Object, TObject, Object, TObject) : Object
+        l_Std_HashMap_insertMany___redArg(O, O, O, O, O) -> O; // Std.HashMap.insertMany._redArg def (Object, Object, TObject, Object, TObject) : Object
+        l_Std_HashMap_instBEq(O, O, O, O, O) -> O; // Std.HashMap.instBEq def (Erased, Erased, Object, Object, Object) : Object
+        l_Std_HashMap_instBEq___redArg(O, O, O) -> O; // Std.HashMap.instBEq._redArg def (Object, Object, Object) : Object
+        l_Std_HashMap_instDecidableMem(O, O, O, O, O, O) -> u8; // Std.HashMap.instDecidableMem def (Erased, Erased, Object, Object, @& Object, TObject) : UInt8
+        l_Std_HashMap_instDecidableMem___boxed(O, O, O, O, O, O) -> O; // Std.HashMap.instDecidableMem (boxed)
+        l_Std_HashMap_instDecidableMem___redArg(O, O, O, O) -> u8; // Std.HashMap.instDecidableMem._redArg def (Object, Object, @& Object, TObject) : UInt8
+        l_Std_HashMap_instDecidableMem___redArg___boxed(O, O, O, O) -> O; // Std.HashMap.instDecidableMem._redArg (boxed)
+        l_Std_HashMap_instEmptyCollection(O, O, O, O) -> O; // Std.HashMap.instEmptyCollection def (Erased, Erased, @& Object, @& Object) : Object
+        l_Std_HashMap_instEmptyCollection___boxed(O, O, O, O) -> O; // Std.HashMap.instEmptyCollection (boxed)
+        l_Std_HashMap_instEmptyCollection___redArg() -> O; // Std.HashMap.instEmptyCollection._redArg def (Void) : Object
+        l_Std_HashMap_instEmptyCollection___redArg___boxed(O) -> O; // Std.HashMap.instEmptyCollection._redArg (boxed)
+        l_Std_HashMap_instForInProdOfMonad(O, O, O, O, O, O) -> O; // Std.HashMap.instForInProdOfMonad def (Erased, Erased, @& Object, @& Object, Erased, Object) : TObject
+        l_Std_HashMap_instForInProdOfMonad___boxed(O, O, O, O, O, O) -> O; // Std.HashMap.instForInProdOfMonad (boxed)
+        l_Std_HashMap_instForInProdOfMonad___redArg(O) -> O; // Std.HashMap.instForInProdOfMonad._redArg def (Object) : TObject
+        l_Std_HashMap_instForMProdOfMonad(O, O, O, O, O, O) -> O; // Std.HashMap.instForMProdOfMonad def (Erased, Erased, @& Object, @& Object, Erased, Object) : TObject
+        l_Std_HashMap_instForMProdOfMonad___boxed(O, O, O, O, O, O) -> O; // Std.HashMap.instForMProdOfMonad (boxed)
+        l_Std_HashMap_instForMProdOfMonad___redArg(O) -> O; // Std.HashMap.instForMProdOfMonad._redArg def (Object) : TObject
+        l_Std_HashMap_instGetElem_x3fMem(O, O, O, O) -> O; // Std.HashMap.instGetElem?Mem def (Erased, Erased, Object, Object) : Object
+        l_Std_HashMap_instGetElem_x3fMem___redArg(O, O) -> O; // Std.HashMap.instGetElem?Mem._redArg def (Object, Object) : Object
+        l_Std_HashMap_instInhabited(O, O, O, O) -> O; // Std.HashMap.instInhabited def (Erased, Erased, @& Object, @& Object) : Object
+        l_Std_HashMap_instInhabited___boxed(O, O, O, O) -> O; // Std.HashMap.instInhabited (boxed)
+        l_Std_HashMap_instInhabited___redArg() -> O; // Std.HashMap.instInhabited._redArg def (Void) : Object
+        l_Std_HashMap_instInhabited___redArg___boxed(O) -> O; // Std.HashMap.instInhabited._redArg (boxed)
+        l_Std_HashMap_instInsertProd(O, O, O, O) -> O; // Std.HashMap.instInsertProd def (Erased, Erased, Object, Object) : Object
+        l_Std_HashMap_instInsertProd___redArg(O, O) -> O; // Std.HashMap.instInsertProd._redArg def (Object, Object) : Object
+        l_Std_HashMap_instInter(O, O, O, O) -> O; // Std.HashMap.instInter def (Erased, Erased, Object, Object) : Object
+        l_Std_HashMap_instInter___redArg(O, O) -> O; // Std.HashMap.instInter._redArg def (Object, Object) : Object
+        l_Std_HashMap_instMembership(O, O, O, O) -> O; // Std.HashMap.instMembership def (Erased, Erased, @& Object, @& Object) : Tagged
+        l_Std_HashMap_instMembership___boxed(O, O, O, O) -> O; // Std.HashMap.instMembership (boxed)
+        l_Std_HashMap_instMembership___redArg() -> O; // Std.HashMap.instMembership._redArg def (Void) : Tagged
+        l_Std_HashMap_instMembership___redArg___boxed(O) -> O; // Std.HashMap.instMembership._redArg (boxed)
+        l_Std_HashMap_instRepr(O, O, O, O, O, O) -> O; // Std.HashMap.instRepr def (Erased, Erased, @& Object, @& Object, Object, Object) : Object
+        l_Std_HashMap_instRepr___boxed(O, O, O, O, O, O) -> O; // Std.HashMap.instRepr (boxed)
+        l_Std_HashMap_instRepr___redArg(O, O) -> O; // Std.HashMap.instRepr._redArg def (Object, Object) : Object
+        l_Std_HashMap_instSDiff(O, O, O, O) -> O; // Std.HashMap.instSDiff def (Erased, Erased, Object, Object) : Object
+        l_Std_HashMap_instSDiff___redArg(O, O) -> O; // Std.HashMap.instSDiff._redArg def (Object, Object) : Object
+        l_Std_HashMap_instSingletonProd(O, O, O, O) -> O; // Std.HashMap.instSingletonProd def (Erased, Erased, Object, Object) : Object
+        l_Std_HashMap_instSingletonProd___redArg(O, O) -> O; // Std.HashMap.instSingletonProd._redArg def (Object, Object) : Object
+        l_Std_HashMap_instUnion(O, O, O, O) -> O; // Std.HashMap.instUnion def (Erased, Erased, Object, Object) : Object
+        l_Std_HashMap_instUnion___redArg(O, O) -> O; // Std.HashMap.instUnion._redArg def (Object, Object) : Object
+        l_Std_HashMap_inter(O, O, O, O, O, O) -> O; // Std.HashMap.inter def (Erased, Erased, Object, Object, Object, Object) : Object
+        l_Std_HashMap_inter___redArg(O, O, O, O) -> O; // Std.HashMap.inter._redArg def (Object, Object, Object, Object) : Object
+        l_Std_HashMap_keysArray(O, O, O, O, O) -> O; // Std.HashMap.keysArray def (Erased, Erased, @& Object, @& Object, Object) : Object
+        l_Std_HashMap_keysArray___boxed(O, O, O, O, O) -> O; // Std.HashMap.keysArray (boxed)
+        l_Std_HashMap_keysArray___redArg(O) -> O; // Std.HashMap.keysArray._redArg def (Object) : Object
+        l_Std_HashMap_markLinear(O, O, O, O, O) -> O; // Std.HashMap.markLinear def (Erased, Erased, @& Object, @& Object, Object) : Object
+        l_Std_HashMap_markLinear___boxed(O, O, O, O, O) -> O; // Std.HashMap.markLinear (boxed)
+        l_Std_HashMap_markLinear___redArg(O) -> O; // Std.HashMap.markLinear._redArg def (Object) : Object
+        l_Std_HashMap_modify(O, O, O, O, O, O, O) -> O; // Std.HashMap.modify def (Erased, Erased, Object, Object, Object, TObject, TObject) : Object
+        l_Std_HashMap_modify___redArg(O, O, O, O, O) -> O; // Std.HashMap.modify._redArg def (Object, Object, Object, TObject, TObject) : Object
+        l_Std_HashMap_ofArray(O, O, O, O, O) -> O; // Std.HashMap.ofArray def (Erased, Erased, Object, Object, Object) : Object
+        l_Std_HashMap_ofArray___redArg(O, O, O) -> O; // Std.HashMap.ofArray._redArg def (Object, Object, Object) : Object
+        l_Std_HashMap_partition(O, O, O, O, O, O) -> O; // Std.HashMap.partition def (Erased, Erased, Object, Object, Object, Object) : Object
+        l_Std_HashMap_partition___redArg(O, O, O, O) -> O; // Std.HashMap.partition._redArg def (Object, Object, Object, Object) : TObject
+        l_Std_HashMap_union(O, O, O, O, O, O) -> O; // Std.HashMap.union def (Erased, Erased, Object, Object, Object, Object) : Object
+        l_Std_HashMap_union___redArg(O, O, O, O) -> O; // Std.HashMap.union._redArg def (Object, Object, Object, Object) : Object
+        l_Std_HashMap_unitOfArray(O, O, O, O) -> O; // Std.HashMap.unitOfArray def (Erased, Object, Object, Object) : Object
+        l_Std_HashMap_unitOfArray___redArg(O, O, O) -> O; // Std.HashMap.unitOfArray._redArg def (Object, Object, Object) : Object
+        l_Std_HashMap_unitOfList(O, O, O, O) -> O; // Std.HashMap.unitOfList def (Erased, Object, Object, TObject) : Object
+        l_Std_HashMap_unitOfList___redArg(O, O, O) -> O; // Std.HashMap.unitOfList._redArg def (Object, Object, TObject) : Object
+        l_Std_HashMap_values(O, O, O, O, O) -> O; // Std.HashMap.values def (Erased, Erased, @& Object, @& Object, Object) : TObject
+        l_Std_HashMap_valuesArray(O, O, O, O, O) -> O; // Std.HashMap.valuesArray def (Erased, Erased, @& Object, @& Object, Object) : Object
+        l_Std_HashMap_valuesArray___boxed(O, O, O, O, O) -> O; // Std.HashMap.valuesArray (boxed)
+        l_Std_HashMap_valuesArray___redArg(O) -> O; // Std.HashMap.valuesArray._redArg def (Object) : Object
+        l_Std_HashMap_values___boxed(O, O, O, O, O) -> O; // Std.HashMap.values (boxed)
+        l_Std_HashMap_values___redArg(O) -> O; // Std.HashMap.values._redArg def (Object) : TObject
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    port "Std.HashMap.emptyWithCapacity" = crate::core_data::lean_std::data::hash_map::basic::hash_map_empty_with_capacity {
+        fn l_Std_HashMap_emptyWithCapacity(x0: _ O, x1: _ O, x2: &lean_types::init::prelude::BEq<lean_obj::Obj>, x3: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: &lean_obj::Nat) -> lean_types::lean_std::data::hash_map::basic::HashMap<lean_obj::Obj, lean_obj::Obj>;
+        boxed l_Std_HashMap_emptyWithCapacity___boxed;
+        red_arg l_Std_HashMap_emptyWithCapacity___redArg(x4 borrowed) boxed l_Std_HashMap_emptyWithCapacity___redArg___boxed;
+    }
+    port "Std.HashMap.insert" = crate::core_data::lean_std::data::hash_map::basic::hash_map_insert {
+        fn l_Std_HashMap_insert(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: lean_types::lean_std::data::hash_map::basic::HashMap<lean_obj::Obj, lean_obj::Obj>, x5: lean_obj::Obj, x6: lean_obj::Obj) -> lean_types::lean_std::data::hash_map::basic::HashMap<lean_obj::Obj, lean_obj::Obj>;
+        red_arg l_Std_HashMap_insert___redArg(x2, x3, x4, x5, x6);
+    }
+    port "Std.HashMap.get?" = crate::core_data::lean_std::data::hash_map::basic::hash_map_get_q {
+        fn l_Std_HashMap_get_x3f(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: &lean_types::lean_std::data::hash_map::basic::HashMap<lean_obj::Obj, lean_obj::Obj>, x5: lean_obj::Obj) -> lean_types::Option<lean_obj::Obj>;
+        boxed l_Std_HashMap_get_x3f___boxed;
+        red_arg l_Std_HashMap_get_x3f___redArg(x2, x3, x4 borrowed, x5) boxed l_Std_HashMap_get_x3f___redArg___boxed;
+    }
+    port "Std.HashMap.get!" = crate::core_data::lean_std::data::hash_map::basic::hash_map_get_bang {
+        fn l_Std_HashMap_get_x21(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: &lean_types::init::prelude::Inhabited<lean_obj::Obj>, x5: &lean_types::lean_std::data::hash_map::basic::HashMap<lean_obj::Obj, lean_obj::Obj>, x6: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_HashMap_get_x21___boxed;
+        red_arg l_Std_HashMap_get_x21___redArg(x2, x3, x4 borrowed, x5 borrowed, x6) boxed l_Std_HashMap_get_x21___redArg___boxed;
+    }
+    port "Std.HashMap.size" = crate::core_data::lean_std::data::hash_map::basic::hash_map_size {
+        fn l_Std_HashMap_size(x0: _ O, x1: _ O, x2: &lean_types::init::prelude::BEq<lean_obj::Obj>, x3: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: &lean_types::lean_std::data::hash_map::basic::HashMap<lean_obj::Obj, lean_obj::Obj>) -> lean_obj::Nat;
+        boxed l_Std_HashMap_size___boxed;
+        red_arg l_Std_HashMap_size___redArg(x4 borrowed) boxed l_Std_HashMap_size___redArg___boxed;
+    }
+    port "Std.HashMap.isEmpty" = crate::core_data::lean_std::data::hash_map::basic::hash_map_is_empty {
+        fn l_Std_HashMap_isEmpty(x0: _ O, x1: _ O, x2: &lean_types::init::prelude::BEq<lean_obj::Obj>, x3: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: &lean_types::lean_std::data::hash_map::basic::HashMap<lean_obj::Obj, lean_obj::Obj>) -> bool;
+        boxed l_Std_HashMap_isEmpty___boxed;
+        red_arg l_Std_HashMap_isEmpty___redArg(x4 borrowed) boxed l_Std_HashMap_isEmpty___redArg___boxed;
+    }
+    port "Std.HashMap.toList" = crate::core_data::lean_std::data::hash_map::basic::hash_map_to_list {
+        fn l_Std_HashMap_toList(x0: _ O, x1: _ O, x2: &lean_types::init::prelude::BEq<lean_obj::Obj>, x3: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: lean_types::lean_std::data::hash_map::basic::HashMap<lean_obj::Obj, lean_obj::Obj>) -> lean_types::List<lean_types::Prod<lean_obj::Obj, lean_obj::Obj>>;
+        boxed l_Std_HashMap_toList___boxed;
+        red_arg l_Std_HashMap_toList___redArg(x4);
+    }
+    port "Std.HashMap.keys" = crate::core_data::lean_std::data::hash_map::basic::hash_map_keys {
+        fn l_Std_HashMap_keys(x0: _ O, x1: _ O, x2: &lean_types::init::prelude::BEq<lean_obj::Obj>, x3: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: lean_types::lean_std::data::hash_map::basic::HashMap<lean_obj::Obj, lean_obj::Obj>) -> lean_types::List<lean_obj::Obj>;
+        boxed l_Std_HashMap_keys___boxed;
+        red_arg l_Std_HashMap_keys___redArg(x4);
+    }
+    port "Std.HashMap.toArray" = crate::core_data::lean_std::data::hash_map::basic::hash_map_to_array {
+        fn l_Std_HashMap_toArray(x0: _ O, x1: _ O, x2: &lean_types::init::prelude::BEq<lean_obj::Obj>, x3: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: lean_types::lean_std::data::hash_map::basic::HashMap<lean_obj::Obj, lean_obj::Obj>) -> lean_obj::LArray<lean_types::Prod<lean_obj::Obj, lean_obj::Obj>>;
+        boxed l_Std_HashMap_toArray___boxed;
+        red_arg l_Std_HashMap_toArray___redArg(x4);
+    }
+    port "Std.HashMap.filter" = crate::core_data::lean_std::data::hash_map::basic::hash_map_filter {
+        fn l_Std_HashMap_filter(x0: _ O, x1: _ O, x2: &lean_types::init::prelude::BEq<lean_obj::Obj>, x3: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: lean_obj::Obj, x5: lean_types::lean_std::data::hash_map::basic::HashMap<lean_obj::Obj, lean_obj::Obj>) -> lean_types::lean_std::data::hash_map::basic::HashMap<lean_obj::Obj, lean_obj::Obj>;
+        boxed l_Std_HashMap_filter___boxed;
+        red_arg l_Std_HashMap_filter___redArg(x4, x5);
+    }
+    port "Std.HashMap.ofList" = crate::core_data::lean_std::data::hash_map::basic::hash_map_of_list {
+        fn l_Std_HashMap_ofList(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: lean_types::List<lean_types::Prod<lean_obj::Obj, lean_obj::Obj>>) -> lean_types::lean_std::data::hash_map::basic::HashMap<lean_obj::Obj, lean_obj::Obj>;
+        red_arg l_Std_HashMap_ofList___redArg(x2, x3, x4);
+    }
+    port "Array.groupByKey" = crate::core_data::lean_std::data::hash_map::basic::array_group_by_key {
+        fn l_Array_groupByKey(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: lean_obj::Obj, x5: lean_obj::LArray<lean_obj::Obj>) -> lean_types::lean_std::data::hash_map::basic::HashMap<lean_obj::Obj, lean_obj::LArray<lean_obj::Obj>>;
+        red_arg l_Array_groupByKey___redArg(x2, x3, x4, x5);
+    }
+}
+
+lean_obj::export! {
+    module std_data_hashset_basic = "Std.Data.HashSet.Basic";
+    initializers runtime_initialize_Std_Data_HashSet_Basic, meta_initialize_Std_Data_HashSet_Basic, initialize_Std_Data_HashSet_Basic;
+    imports [
+        Std_Data_HashMap_Basic: runtime_initialize_Std_Data_HashMap_Basic, initialize_Std_Data_HashMap_Basic;
+    ];
+    phases runtime [runtime_initialize_Std_Data_HashMap_Basic] meta [];
+    forward [
+        l_Std_HashSet_Internal_numBuckets(O, O, O, O) -> O; // Std.HashSet.Internal.numBuckets def (Erased, @& Object, @& Object, @& Object) : TObject
+        l_Std_HashSet_Internal_numBuckets___boxed(O, O, O, O) -> O; // Std.HashSet.Internal.numBuckets (boxed)
+        l_Std_HashSet_Internal_numBuckets___redArg(O) -> O; // Std.HashSet.Internal.numBuckets._redArg def (@& Object) : TObject
+        l_Std_HashSet_Internal_numBuckets___redArg___boxed(O) -> O; // Std.HashSet.Internal.numBuckets._redArg (boxed)
+        l_Std_HashSet_all(O, O, O, O, O) -> u8; // Std.HashSet.all def (Erased, @& Object, @& Object, Object, Object) : UInt8
+        l_Std_HashSet_all___boxed(O, O, O, O, O) -> O; // Std.HashSet.all (boxed)
+        l_Std_HashSet_all___redArg(O, O) -> u8; // Std.HashSet.all._redArg def (Object, Object) : UInt8
+        l_Std_HashSet_all___redArg___boxed(O, O) -> O; // Std.HashSet.all._redArg (boxed)
+        l_Std_HashSet_any(O, O, O, O, O) -> u8; // Std.HashSet.any def (Erased, @& Object, @& Object, Object, Object) : UInt8
+        l_Std_HashSet_any___boxed(O, O, O, O, O) -> O; // Std.HashSet.any (boxed)
+        l_Std_HashSet_any___redArg(O, O) -> u8; // Std.HashSet.any._redArg def (Object, Object) : UInt8
+        l_Std_HashSet_any___redArg___boxed(O, O) -> O; // Std.HashSet.any._redArg (boxed)
+        l_Std_HashSet_beq(O, O, O, O, O) -> u8; // Std.HashSet.beq def (Erased, Object, Object, Object, Object) : UInt8
+        l_Std_HashSet_beq___boxed(O, O, O, O, O) -> O; // Std.HashSet.beq (boxed)
+        l_Std_HashSet_beq___redArg(O, O, O, O) -> u8; // Std.HashSet.beq._redArg def (Object, Object, Object, Object) : UInt8
+        l_Std_HashSet_beq___redArg___boxed(O, O, O, O) -> O; // Std.HashSet.beq._redArg (boxed)
+        l_Std_HashSet_containsThenInsert(O, O, O, O, O) -> O; // Std.HashSet.containsThenInsert def (Erased, Object, Object, Object, TObject) : Object
+        l_Std_HashSet_containsThenInsert___redArg(O, O, O, O) -> O; // Std.HashSet.containsThenInsert._redArg def (Object, Object, Object, TObject) : Object
+        l_Std_HashSet_diff(O, O, O, O, O) -> O; // Std.HashSet.diff def (Erased, Object, Object, Object, Object) : Object
+        l_Std_HashSet_diff___redArg(O, O, O, O) -> O; // Std.HashSet.diff._redArg def (Object, Object, Object, Object) : Object
+        l_Std_HashSet_erase(O, O, O, O, O) -> O; // Std.HashSet.erase def (Erased, Object, Object, Object, TObject) : Object
+        l_Std_HashSet_erase___redArg(O, O, O, O) -> O; // Std.HashSet.erase._redArg def (Object, Object, Object, TObject) : Object
+        l_Std_HashSet_foldM(O, O, O, O, O, O, O, O, O) -> O; // Std.HashSet.foldM def (Erased, @& Object, @& Object, Erased, Object, Erased, TObject, TObject, Object) : TObject
+        l_Std_HashSet_foldM___boxed(O, O, O, O, O, O, O, O, O) -> O; // Std.HashSet.foldM (boxed)
+        l_Std_HashSet_foldM___redArg(O, O, O, O) -> O; // Std.HashSet.foldM._redArg def (Object, TObject, TObject, Object) : TObject
+        l_Std_HashSet_forIn(O, O, O, O, O, O, O, O, O) -> O; // Std.HashSet.forIn def (Erased, @& Object, @& Object, Erased, Object, Erased, TObject, TObject, Object) : TObject
+        l_Std_HashSet_forIn___boxed(O, O, O, O, O, O, O, O, O) -> O; // Std.HashSet.forIn (boxed)
+        l_Std_HashSet_forIn___redArg(O, O, O, O) -> O; // Std.HashSet.forIn._redArg def (Object, TObject, TObject, Object) : TObject
+        l_Std_HashSet_forM(O, O, O, O, O, O, O) -> O; // Std.HashSet.forM def (Erased, @& Object, @& Object, Erased, Object, TObject, Object) : TObject
+        l_Std_HashSet_forM___boxed(O, O, O, O, O, O, O) -> O; // Std.HashSet.forM (boxed)
+        l_Std_HashSet_forM___redArg(O, O, O) -> O; // Std.HashSet.forM._redArg def (Object, TObject, Object) : TObject
+        l_Std_HashSet_get(O, O, O, O, O, O) -> O; // Std.HashSet.get def (Erased, Object, Object, @& Object, TObject, Erased) : TObject
+        l_Std_HashSet_getD(O, O, O, O, O, O) -> O; // Std.HashSet.getD def (Erased, Object, Object, @& Object, TObject, @& TObject) : TObject
+        l_Std_HashSet_getD___boxed(O, O, O, O, O, O) -> O; // Std.HashSet.getD (boxed)
+        l_Std_HashSet_getD___redArg(O, O, O, O, O) -> O; // Std.HashSet.getD._redArg def (Object, Object, @& Object, TObject, @& TObject) : TObject
+        l_Std_HashSet_getD___redArg___boxed(O, O, O, O, O) -> O; // Std.HashSet.getD._redArg (boxed)
+        l_Std_HashSet_get___boxed(O, O, O, O, O, O) -> O; // Std.HashSet.get (boxed)
+        l_Std_HashSet_get___redArg(O, O, O, O) -> O; // Std.HashSet.get._redArg def (Object, Object, @& Object, TObject) : TObject
+        l_Std_HashSet_get___redArg___boxed(O, O, O, O) -> O; // Std.HashSet.get._redArg (boxed)
+        l_Std_HashSet_get_x21(O, O, O, O, O, O) -> O; // Std.HashSet.get! def (Erased, Object, Object, @& TObject, @& Object, TObject) : TObject
+        l_Std_HashSet_get_x21___boxed(O, O, O, O, O, O) -> O; // Std.HashSet.get! (boxed)
+        l_Std_HashSet_get_x21___redArg(O, O, O, O, O) -> O; // Std.HashSet.get!._redArg def (Object, Object, @& TObject, @& Object, TObject) : TObject
+        l_Std_HashSet_get_x21___redArg___boxed(O, O, O, O, O) -> O; // Std.HashSet.get!._redArg (boxed)
+        l_Std_HashSet_insertMany(O, O, O, O, O, O, O) -> O; // Std.HashSet.insertMany def (Erased, Object, Object, Erased, TObject, Object, TObject) : Object
+        l_Std_HashSet_insertMany___redArg(O, O, O, O, O) -> O; // Std.HashSet.insertMany._redArg def (Object, Object, TObject, Object, TObject) : Object
+        l_Std_HashSet_instBEq(O, O, O) -> O; // Std.HashSet.instBEq def (Erased, Object, Object) : Object
+        l_Std_HashSet_instBEq___redArg(O, O) -> O; // Std.HashSet.instBEq._redArg def (Object, Object) : Object
+        l_Std_HashSet_instDecidableMem(O, O, O, O, O) -> u8; // Std.HashSet.instDecidableMem def (Erased, Object, Object, @& Object, TObject) : UInt8
+        l_Std_HashSet_instDecidableMem___boxed(O, O, O, O, O) -> O; // Std.HashSet.instDecidableMem (boxed)
+        l_Std_HashSet_instDecidableMem___redArg(O, O, O, O) -> u8; // Std.HashSet.instDecidableMem._redArg def (Object, Object, @& Object, TObject) : UInt8
+        l_Std_HashSet_instDecidableMem___redArg___boxed(O, O, O, O) -> O; // Std.HashSet.instDecidableMem._redArg (boxed)
+        l_Std_HashSet_instEmptyCollection(O, O, O) -> O; // Std.HashSet.instEmptyCollection def (Erased, @& Object, @& Object) : Object
+        l_Std_HashSet_instEmptyCollection___boxed(O, O, O) -> O; // Std.HashSet.instEmptyCollection (boxed)
+        l_Std_HashSet_instEmptyCollection___redArg() -> O; // Std.HashSet.instEmptyCollection._redArg def (Void) : Object
+        l_Std_HashSet_instEmptyCollection___redArg___boxed(O) -> O; // Std.HashSet.instEmptyCollection._redArg (boxed)
+        l_Std_HashSet_instForInOfMonad(O, O, O, O, O) -> O; // Std.HashSet.instForInOfMonad def (Erased, @& Object, @& Object, Erased, Object) : TObject
+        l_Std_HashSet_instForInOfMonad___boxed(O, O, O, O, O) -> O; // Std.HashSet.instForInOfMonad (boxed)
+        l_Std_HashSet_instForInOfMonad___redArg(O) -> O; // Std.HashSet.instForInOfMonad._redArg def (Object) : TObject
+        l_Std_HashSet_instForMOfMonad(O, O, O, O, O) -> O; // Std.HashSet.instForMOfMonad def (Erased, @& Object, @& Object, Erased, Object) : TObject
+        l_Std_HashSet_instForMOfMonad___boxed(O, O, O, O, O) -> O; // Std.HashSet.instForMOfMonad (boxed)
+        l_Std_HashSet_instForMOfMonad___redArg(O) -> O; // Std.HashSet.instForMOfMonad._redArg def (Object) : TObject
+        l_Std_HashSet_instInhabited(O, O, O) -> O; // Std.HashSet.instInhabited def (Erased, @& Object, @& Object) : Object
+        l_Std_HashSet_instInhabited___boxed(O, O, O) -> O; // Std.HashSet.instInhabited (boxed)
+        l_Std_HashSet_instInhabited___redArg() -> O; // Std.HashSet.instInhabited._redArg def (Void) : Object
+        l_Std_HashSet_instInhabited___redArg___boxed(O) -> O; // Std.HashSet.instInhabited._redArg (boxed)
+        l_Std_HashSet_instInsert(O, O, O) -> O; // Std.HashSet.instInsert def (Erased, Object, Object) : Object
+        l_Std_HashSet_instInsert___redArg(O, O) -> O; // Std.HashSet.instInsert._redArg def (Object, Object) : Object
+        l_Std_HashSet_instInter(O, O, O) -> O; // Std.HashSet.instInter def (Erased, Object, Object) : Object
+        l_Std_HashSet_instInter___redArg(O, O) -> O; // Std.HashSet.instInter._redArg def (Object, Object) : Object
+        l_Std_HashSet_instMembership(O, O, O) -> O; // Std.HashSet.instMembership def (Erased, @& Object, @& Object) : Tagged
+        l_Std_HashSet_instMembership___boxed(O, O, O) -> O; // Std.HashSet.instMembership (boxed)
+        l_Std_HashSet_instMembership___redArg() -> O; // Std.HashSet.instMembership._redArg def (Void) : Tagged
+        l_Std_HashSet_instMembership___redArg___boxed(O) -> O; // Std.HashSet.instMembership._redArg (boxed)
+        l_Std_HashSet_instRepr(O, O, O, O) -> O; // Std.HashSet.instRepr def (Erased, @& Object, @& Object, Object) : Object
+        l_Std_HashSet_instRepr___boxed(O, O, O, O) -> O; // Std.HashSet.instRepr (boxed)
+        l_Std_HashSet_instRepr___redArg(O) -> O; // Std.HashSet.instRepr._redArg def (Object) : Object
+        l_Std_HashSet_instSDiff(O, O, O) -> O; // Std.HashSet.instSDiff def (Erased, Object, Object) : Object
+        l_Std_HashSet_instSDiff___redArg(O, O) -> O; // Std.HashSet.instSDiff._redArg def (Object, Object) : Object
+        l_Std_HashSet_instSingleton(O, O, O) -> O; // Std.HashSet.instSingleton def (Erased, Object, Object) : Object
+        l_Std_HashSet_instSingleton___redArg(O, O) -> O; // Std.HashSet.instSingleton._redArg def (Object, Object) : Object
+        l_Std_HashSet_instUnion(O, O, O) -> O; // Std.HashSet.instUnion def (Erased, Object, Object) : Object
+        l_Std_HashSet_instUnion___redArg(O, O) -> O; // Std.HashSet.instUnion._redArg def (Object, Object) : Object
+        l_Std_HashSet_inter(O, O, O, O, O) -> O; // Std.HashSet.inter def (Erased, Object, Object, Object, Object) : Object
+        l_Std_HashSet_inter___redArg(O, O, O, O) -> O; // Std.HashSet.inter._redArg def (Object, Object, Object, Object) : Object
+        l_Std_HashSet_isEmpty(O, O, O, O) -> u8; // Std.HashSet.isEmpty def (Erased, @& Object, @& Object, @& Object) : UInt8
+        l_Std_HashSet_isEmpty___boxed(O, O, O, O) -> O; // Std.HashSet.isEmpty (boxed)
+        l_Std_HashSet_isEmpty___redArg(O) -> u8; // Std.HashSet.isEmpty._redArg def (@& Object) : UInt8
+        l_Std_HashSet_isEmpty___redArg___boxed(O) -> O; // Std.HashSet.isEmpty._redArg (boxed)
+        l_Std_HashSet_ofList(O, O, O, O) -> O; // Std.HashSet.ofList def (Erased, Object, Object, TObject) : Object
+        l_Std_HashSet_ofList___redArg(O, O, O) -> O; // Std.HashSet.ofList._redArg def (Object, Object, TObject) : Object
+        l_Std_HashSet_partition(O, O, O, O, O) -> O; // Std.HashSet.partition def (Erased, Object, Object, Object, Object) : Object
+        l_Std_HashSet_partition___redArg(O, O, O, O) -> O; // Std.HashSet.partition._redArg def (Object, Object, Object, Object) : Object
+        l_Std_HashSet_size(O, O, O, O) -> O; // Std.HashSet.size def (Erased, @& Object, @& Object, @& Object) : TObject
+        l_Std_HashSet_size___boxed(O, O, O, O) -> O; // Std.HashSet.size (boxed)
+        l_Std_HashSet_size___redArg(O) -> O; // Std.HashSet.size._redArg def (@& Object) : TObject
+        l_Std_HashSet_size___redArg___boxed(O) -> O; // Std.HashSet.size._redArg (boxed)
+        l_Std_HashSet_union(O, O, O, O, O) -> O; // Std.HashSet.union def (Erased, Object, Object, Object, Object) : Object
+        l_Std_HashSet_union___redArg(O, O, O, O) -> O; // Std.HashSet.union._redArg def (Object, Object, Object, Object) : Object
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    port "Std.HashSet.emptyWithCapacity" = crate::core_data::lean_std::data::hash_set::basic::hash_set_empty_with_capacity {
+        fn l_Std_HashSet_emptyWithCapacity(x0: _ O, x1: &lean_types::init::prelude::BEq<lean_obj::Obj>, x2: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x3: &lean_obj::Nat) -> lean_types::lean_std::data::hash_set::basic::HashSet<lean_obj::Obj>;
+        boxed l_Std_HashSet_emptyWithCapacity___boxed;
+        red_arg l_Std_HashSet_emptyWithCapacity___redArg(x3 borrowed) boxed l_Std_HashSet_emptyWithCapacity___redArg___boxed;
+    }
+    port "Std.HashSet.insert" = crate::core_data::lean_std::data::hash_set::basic::hash_set_insert {
+        fn l_Std_HashSet_insert(x0: _ O, x1: lean_types::init::prelude::BEq<lean_obj::Obj>, x2: lean_types::init::prelude::Hashable<lean_obj::Obj>, x3: lean_types::lean_std::data::hash_set::basic::HashSet<lean_obj::Obj>, x4: lean_obj::Obj) -> lean_types::lean_std::data::hash_set::basic::HashSet<lean_obj::Obj>;
+        red_arg l_Std_HashSet_insert___redArg(x1, x2, x3, x4);
+    }
+    port "Std.HashSet.contains" = crate::core_data::lean_std::data::hash_set::basic::hash_set_contains {
+        fn l_Std_HashSet_contains(x0: _ O, x1: lean_types::init::prelude::BEq<lean_obj::Obj>, x2: lean_types::init::prelude::Hashable<lean_obj::Obj>, x3: &lean_types::lean_std::data::hash_set::basic::HashSet<lean_obj::Obj>, x4: lean_obj::Obj) -> bool;
+        boxed l_Std_HashSet_contains___boxed;
+        red_arg l_Std_HashSet_contains___redArg(x1, x2, x3 borrowed, x4) boxed l_Std_HashSet_contains___redArg___boxed;
+    }
+    port "Std.HashSet.get?" = crate::core_data::lean_std::data::hash_set::basic::hash_set_get_q {
+        fn l_Std_HashSet_get_x3f(x0: _ O, x1: lean_types::init::prelude::BEq<lean_obj::Obj>, x2: lean_types::init::prelude::Hashable<lean_obj::Obj>, x3: &lean_types::lean_std::data::hash_set::basic::HashSet<lean_obj::Obj>, x4: lean_obj::Obj) -> lean_types::Option<lean_obj::Obj>;
+        boxed l_Std_HashSet_get_x3f___boxed;
+        red_arg l_Std_HashSet_get_x3f___redArg(x1, x2, x3 borrowed, x4) boxed l_Std_HashSet_get_x3f___redArg___boxed;
+    }
+    port "Std.HashSet.toList" = crate::core_data::lean_std::data::hash_set::basic::hash_set_to_list {
+        fn l_Std_HashSet_toList(x0: _ O, x1: &lean_types::init::prelude::BEq<lean_obj::Obj>, x2: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x3: lean_types::lean_std::data::hash_set::basic::HashSet<lean_obj::Obj>) -> lean_types::List<lean_obj::Obj>;
+        boxed l_Std_HashSet_toList___boxed;
+        red_arg l_Std_HashSet_toList___redArg(x3);
+    }
+    port "Std.HashSet.toArray" = crate::core_data::lean_std::data::hash_set::basic::hash_set_to_array {
+        fn l_Std_HashSet_toArray(x0: _ O, x1: &lean_types::init::prelude::BEq<lean_obj::Obj>, x2: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x3: lean_types::lean_std::data::hash_set::basic::HashSet<lean_obj::Obj>) -> lean_obj::LArray<lean_obj::Obj>;
+        boxed l_Std_HashSet_toArray___boxed;
+        red_arg l_Std_HashSet_toArray___redArg(x3);
+    }
+    port "Std.HashSet.fold" = crate::core_data::lean_std::data::hash_set::basic::hash_set_fold {
+        fn l_Std_HashSet_fold(x0: _ O, x1: &lean_types::init::prelude::BEq<lean_obj::Obj>, x2: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_types::lean_std::data::hash_set::basic::HashSet<lean_obj::Obj>) -> lean_obj::Obj;
+        boxed l_Std_HashSet_fold___boxed;
+        red_arg l_Std_HashSet_fold___redArg(x4, x5, x6);
+    }
+    port "Std.HashSet.filter" = crate::core_data::lean_std::data::hash_set::basic::hash_set_filter {
+        fn l_Std_HashSet_filter(x0: _ O, x1: &lean_types::init::prelude::BEq<lean_obj::Obj>, x2: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x3: lean_obj::Obj, x4: lean_types::lean_std::data::hash_set::basic::HashSet<lean_obj::Obj>) -> lean_types::lean_std::data::hash_set::basic::HashSet<lean_obj::Obj>;
+        boxed l_Std_HashSet_filter___boxed;
+        red_arg l_Std_HashSet_filter___redArg(x3, x4);
+    }
+    port "Std.HashSet.ofArray" = crate::core_data::lean_std::data::hash_set::basic::hash_set_of_array {
+        fn l_Std_HashSet_ofArray(x0: _ O, x1: lean_types::init::prelude::BEq<lean_obj::Obj>, x2: lean_types::init::prelude::Hashable<lean_obj::Obj>, x3: lean_obj::LArray<lean_obj::Obj>) -> lean_types::lean_std::data::hash_set::basic::HashSet<lean_obj::Obj>;
+        red_arg l_Std_HashSet_ofArray___redArg(x1, x2, x3);
+    }
+}
+
+lean_obj::export! {
     module std_sat_aig_basic = "Std.Sat.AIG.Basic";
     initializers runtime_initialize_Std_Sat_AIG_Basic, meta_initialize_Std_Sat_AIG_Basic, initialize_Std_Sat_AIG_Basic;
     imports [
@@ -8312,5 +8682,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [init_control_basic, init_control_except, init_control_id, init_control_option, init_control_state, init_control_stateref, init_data_ac, init_data_bitvec_basic, init_data_bitvec_basicaux, init_data_bytearray_extra, init_data_fin_basic, init_data_int_bitwise_basic, init_data_int_divmod_basic, init_data_int_linear, init_data_list_basicaux, init_data_nat_bitwise_basic, init_data_nat_internal_linear, init_data_random, init_data_rat_basic, init_data_repr, init_data_sint_basic, init_data_string_extra, init_data_tostring_name, init_data_uint_basic, init_data_uint_basicaux, init_dynamic, init_grind_ac, init_grind_module_natmodulenorm, init_grind_ordered_linarith, init_grind_ring_commsemiringadapter, init_grind_ring_commsolver, init_grind_ring_fieldsolver, init_meta_defs, init_omega_coeffs, init_omega_constraint, init_omega_intlist, init_omega_linearcombo, init_prelude, init_sharecommon, init_syntax, init_system_canceltoken, init_system_filepath, init_system_io, init_system_ioerror, init_system_platform, init_system_promise, init_system_st, init_system_uri, init_util, std_sat_aig_basic, std_sat_aig_cnf, std_sat_aig_cached, std_sat_aig_cachedgates, std_sat_aig_if, std_sync_mutex, std_tactic_bvdecide_bitblast_bvexpr_basic, std_tactic_bvdecide_bitblast_bvexpr_circuit_impl_substructure, std_tactic_bvdecide_lrat_parser];
+    entry_points [init_control_basic, init_control_except, init_control_id, init_control_option, init_control_state, init_control_stateref, init_data_ac, init_data_bitvec_basic, init_data_bitvec_basicaux, init_data_bytearray_extra, init_data_fin_basic, init_data_int_bitwise_basic, init_data_int_divmod_basic, init_data_int_linear, init_data_list_basicaux, init_data_nat_bitwise_basic, init_data_nat_internal_linear, init_data_random, init_data_rat_basic, init_data_repr, init_data_sint_basic, init_data_string_extra, init_data_tostring_name, init_data_uint_basic, init_data_uint_basicaux, init_dynamic, init_grind_ac, init_grind_module_natmodulenorm, init_grind_ordered_linarith, init_grind_ring_commsemiringadapter, init_grind_ring_commsolver, init_grind_ring_fieldsolver, init_meta_defs, init_omega_coeffs, init_omega_constraint, init_omega_intlist, init_omega_linearcombo, init_prelude, init_sharecommon, init_syntax, init_system_canceltoken, init_system_filepath, init_system_io, init_system_ioerror, init_system_platform, init_system_promise, init_system_st, init_system_uri, init_util, std_data_hashmap_basic, std_data_hashset_basic, std_sat_aig_basic, std_sat_aig_cnf, std_sat_aig_cached, std_sat_aig_cachedgates, std_sat_aig_if, std_sync_mutex, std_tactic_bvdecide_bitblast_bvexpr_basic, std_tactic_bvdecide_bitblast_bvexpr_circuit_impl_substructure, std_tactic_bvdecide_lrat_parser];
 }

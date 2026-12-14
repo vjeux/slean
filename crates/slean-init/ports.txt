@@ -555,6 +555,31 @@ instMonadControlTOfMonadControl._redArg._lam_4 = core_data::init::control::basic
 instOrElseOfAlternative = core_data::init::control::basic::inst_or_else_of_alternative
 instToBoolBool._lam_0 = core_data::init::control::basic::inst_to_bool_bool_lam_0
 
+# Std.Data.HashMap.Basic (Std/Data/HashMap/Basic.lean, over Std.DHashMap's internals)
+Std.HashMap.emptyWithCapacity = core_data::lean_std::data::hash_map::basic::hash_map_empty_with_capacity
+Std.HashMap.insert = core_data::lean_std::data::hash_map::basic::hash_map_insert
+Std.HashMap.get? = core_data::lean_std::data::hash_map::basic::hash_map_get_q
+Std.HashMap.get! = core_data::lean_std::data::hash_map::basic::hash_map_get_bang
+Std.HashMap.size = core_data::lean_std::data::hash_map::basic::hash_map_size
+Std.HashMap.isEmpty = core_data::lean_std::data::hash_map::basic::hash_map_is_empty
+Std.HashMap.toList = core_data::lean_std::data::hash_map::basic::hash_map_to_list
+Std.HashMap.keys = core_data::lean_std::data::hash_map::basic::hash_map_keys
+Std.HashMap.toArray = core_data::lean_std::data::hash_map::basic::hash_map_to_array
+Std.HashMap.filter = core_data::lean_std::data::hash_map::basic::hash_map_filter
+Std.HashMap.ofList = core_data::lean_std::data::hash_map::basic::hash_map_of_list
+Array.groupByKey = core_data::lean_std::data::hash_map::basic::array_group_by_key
+
+# Std.Data.HashSet.Basic (Std/Data/HashSet/Basic.lean)
+Std.HashSet.emptyWithCapacity = core_data::lean_std::data::hash_set::basic::hash_set_empty_with_capacity
+Std.HashSet.insert = core_data::lean_std::data::hash_set::basic::hash_set_insert
+Std.HashSet.contains = core_data::lean_std::data::hash_set::basic::hash_set_contains
+Std.HashSet.get? = core_data::lean_std::data::hash_set::basic::hash_set_get_q
+Std.HashSet.toList = core_data::lean_std::data::hash_set::basic::hash_set_to_list
+Std.HashSet.toArray = core_data::lean_std::data::hash_set::basic::hash_set_to_array
+Std.HashSet.fold = core_data::lean_std::data::hash_set::basic::hash_set_fold
+Std.HashSet.filter = core_data::lean_std::data::hash_set::basic::hash_set_filter
+Std.HashSet.ofArray = core_data::lean_std::data::hash_set::basic::hash_set_of_array
+
 # ---- arith (perf-kernel): Init.Data.{Nat,Int,Fin,UInt,SInt,BitVec,Rat,Float}.* ----
 # Init.Data.BitVec.Basic
 BitVec.abs = arith::init::data::bit_vec::basic::abs
