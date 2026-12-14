@@ -1122,7 +1122,7 @@ pub(crate) fn throw_ctor_expected_t<T>(m: &mut M<'_>, ident: LOption<Syntax>) ->
         return throw_error(m, message());
     }
     // `qsort Name.lt` (the names are distinct, so any sort gives the same order).
-    candidates.sort_by(|a, b| match lean_calls::lean::data::name::cmp(a, b) {
+    candidates.sort_by(|a, b| match slean_data::data::name::cmp(a, b) as u8 {
         0 => std::cmp::Ordering::Less,
         1 => std::cmp::Ordering::Equal,
         _ => std::cmp::Ordering::Greater,
