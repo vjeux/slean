@@ -337,10 +337,7 @@ pub fn main(args: &[String]) -> i32 {
     failures.sort_by_key(|f| f.0);
     let rejected = failures.iter().filter(|f| f.1 == Failure::Reject).count();
     let declined = failures.len() - rejected;
-    let limit = std::env::var("SLEAN_CHECK_SHOW")
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(50);
+    let limit = slean_config::tune::<usize>("check-show").unwrap_or(50);
     for (k, f, msg) in failures.iter().take(limit) {
         let name = decls
             .get(*k)

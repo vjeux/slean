@@ -335,10 +335,10 @@ pub fn check_export_with(store: &Frozen, decls: &[ExportDecl], opts: &CheckOptio
     }
 }
 
-/// Whether `SLEAN_TRACE_DELTA` asks for a trace of lazy delta steps (diagnostics).
+/// Whether `SLEAN_DEBUG=trace-delta` asks for a trace of lazy delta steps (diagnostics).
 pub(crate) fn trace_delta() -> bool {
     static T: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *T.get_or_init(|| std::env::var_os("SLEAN_TRACE_DELTA").is_some())
+    *T.get_or_init(|| slean_config::debug("trace-delta"))
 }
 
 /// Keeps the `n` largest times, sorted slowest first.

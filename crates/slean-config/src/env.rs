@@ -149,6 +149,22 @@ pub const LOG_AREAS: &[Entry] = &[
         "originals",
         "Each compiled original (`slean_lean_<symbol>`) looked up at run time (link-check --discover).",
     ),
+    e(
+        "nbe-stats",
+        "The fast kernel's operation counts for the run (non-zero in `nbe-stats` feature builds).",
+    ),
+    e(
+        "nbe-stats-decl",
+        "The fast kernel's operation counts per declaration, and for the run.",
+    ),
+    e(
+        "read-times",
+        "The phases of reading an export (parse, build, index) and their times.",
+    ),
+    e(
+        "leanchecker",
+        "What leanchecker's fast path did: declarations accepted, modules read, or why it replayed.",
+    ),
 ];
 
 /// spec 007 FR5: the features of `SLEAN_OFF`.
@@ -193,6 +209,18 @@ pub const TUNE_KEYS: &[Entry] = &[
         "purge-delay-ms",
         "How long free memory stays unused before the allocator gives it back (default 5000).",
     ),
+    e(
+        "nbe-session-log2",
+        "log2 of the values a fast-kernel session keeps before it is reset (default 18).",
+    ),
+    e(
+        "check-order",
+        "`file`: `slean check` checks declarations in file order rather than by dependencies.",
+    ),
+    e(
+        "check-show",
+        "The failures `slean check --olean` lists (default 50).",
+    ),
 ];
 
 /// spec 007 FR6: the flags of `SLEAN_DEBUG`.
@@ -209,6 +237,23 @@ pub const DEBUG_FLAGS: &[Entry] = &[
         "memcheck-sites",
         "Memcheck also records where each block was allocated and freed.",
     ),
+    e(
+        "decl",
+        "The fast kernel prints each declaration's type and value.",
+    ),
+    e(
+        "unfold",
+        "The fast kernel counts unfoldings and derived rules, and prints the values it brings to whnf.",
+    ),
+    e(
+        "panic",
+        "The fast kernel panics at its first failed definitional-equality check (a debug stop).",
+    ),
+    e("trace-delta", "The kernel traces each lazy delta step."),
+    e(
+        "trace-pp",
+        "The fast kernel prints the terms of each lazy delta step it traces.",
+    ),
 ];
 
 /// spec 007 FR8: the variables read before the consolidation, not yet moved under the lists
@@ -216,7 +261,6 @@ pub const DEBUG_FLAGS: &[Entry] = &[
 /// none is ever added.
 pub const LEGACY_VARS: &[&str] = &[
     "SLEAN_CDN_LOG",
-    "SLEAN_CHECK_SHOW",
     "SLEAN_COMPACT_DEBUG",
     "SLEAN_COVERAGE_DIR",
     "SLEAN_DAEMON_DIR",
@@ -237,9 +281,6 @@ pub const LEGACY_VARS: &[&str] = &[
     "SLEAN_DB_HYDRATE",
     "SLEAN_DB_PROOF_CACHE_MB",
     "SLEAN_DB_STATS",
-    "SLEAN_DEBUG_DECL",
-    "SLEAN_DEBUG_PANIC",
-    "SLEAN_DEBUG_UNFOLD",
     "SLEAN_DECODE_THREADS",
     "SLEAN_EXACT_INDEX",
     "SLEAN_EXACT_INDEX_LOG",
@@ -254,14 +295,10 @@ pub const LEGACY_VARS: &[&str] = &[
     "SLEAN_LAKE_NATIVE",
     "SLEAN_LAKE_NATIVE_LOG",
     "SLEAN_LAZY_IMPORT",
-    "SLEAN_LEANCHECKER_STATS",
     "SLEAN_LINK_ARGS",
     "SLEAN_NATIVE_IMPORTS",
     "SLEAN_NATIVE_SLEAN",
-    "SLEAN_NBE_SESSION",
-    "SLEAN_NBE_STATS",
     "SLEAN_OLEAN_VALIDATED",
-    "SLEAN_ORDER",
     "SLEAN_PARALLEL_IMPORT",
     "SLEAN_PAR_KERNEL",
     "SLEAN_PAR_KERNEL_LOG",
@@ -271,7 +308,6 @@ pub const LEGACY_VARS: &[&str] = &[
     "SLEAN_PROOF_CACHE_MAX_GB",
     "SLEAN_PROOF_CACHE_MIN_MS",
     "SLEAN_PROOF_CACHE_PRECHECK",
-    "SLEAN_READ_TIMES",
     "SLEAN_RECORD_FRAMELESS_DEBUG",
     "SLEAN_RECORD_LOG",
     "SLEAN_RECORD_NAMES",
@@ -295,8 +331,6 @@ pub const LEGACY_VARS: &[&str] = &[
     "SLEAN_SNAPSHOT_MAX_STUCK",
     "SLEAN_SPEC_FREEZE",
     "SLEAN_TRACE",
-    "SLEAN_TRACE_DELTA",
-    "SLEAN_TRACE_PP",
 ];
 
 /// Whether `name` is a variable slean may read: a user's, an internal one, or not yet migrated.
@@ -387,6 +421,17 @@ pub fn log(area: &str) -> Option<LogTarget> {
         "SLEAN_LOG area `{area}` is not listed"
     );
     log_target(&items("SLEAN_LOG"), area)
+}
+
+/// spec 007 FR4: writes one line to `$area`'s log ([`log`]) when it is on:
+/// `slean_config::logln!("jit", "compiled {name}")`.
+#[macro_export]
+macro_rules! logln {
+    ($area:expr, $($arg:tt)*) => {
+        if let Some(t) = $crate::log($area) {
+            t.write(&format!("{}\n", format_args!($($arg)*)));
+        }
+    };
 }
 
 /// spec 007 FR5: whether `SLEAN_OFF` turns `feature` (one of [`OFF_FEATURES`]) off.

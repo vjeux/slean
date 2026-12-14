@@ -95,6 +95,7 @@ fn problems(text: &str, found: &mut usize) -> Vec<(usize, String)> {
         }
         for (call, list, what) in [
             ("slean_config::log(\"", LOG_AREAS, "SLEAN_LOG area"),
+            ("slean_config::logln!(\"", LOG_AREAS, "SLEAN_LOG area"),
             ("slean_config::off(\"", OFF_FEATURES, "SLEAN_OFF feature"),
             ("slean_config::debug(\"", DEBUG_FLAGS, "SLEAN_DEBUG flag"),
             ("slean_config::tune(\"", TUNE_KEYS, "SLEAN_TUNE key"),
@@ -138,12 +139,13 @@ mod tests {
         let ok = "let a = std::env::var_os(\"SLEAN_JIT\"); let p = \"SLEAN_\"; let f = format!(\"SLEAN_PAD_{i}\");";
         assert!(problems(ok, &mut n).is_empty());
         assert_eq!(n, 1);
-        let bad = "let a = std::env::var_os(\"SLEAN_NO_SUCH_KNOB\");\nslean_config::log(\"no-such-area\");\nslean_config::tune::<u32>(\"no-such-key\");";
+        let bad = "let a = std::env::var_os(\"SLEAN_NO_SUCH_KNOB\");\nslean_config::log(\"no-such-area\");\nslean_config::tune::<u32>(\"no-such-key\");\nslean_config::logln!(\"other-area\", \"x\");";
         let p = problems(bad, &mut n);
-        assert_eq!(p.len(), 3, "{p:?}");
+        assert_eq!(p.len(), 4, "{p:?}");
         assert_eq!(p[0].0, 1);
         assert!(p[0].1.contains("SLEAN_NO_SUCH_KNOB"));
         assert!(p[1].1.contains("SLEAN_LOG area"));
         assert!(p[2].1.contains("SLEAN_TUNE key"));
+        assert!(p[3].1.contains("other-area"));
     }
 }

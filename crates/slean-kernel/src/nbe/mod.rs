@@ -65,7 +65,7 @@ use idtable::IdTable;
 use memomap::MemoMap;
 use value::*;
 
-/// Runs `$e` with `$label` on the diagnostic context stack (`SLEAN_DEBUG_UNFOLD`).
+/// Runs `$e` with `$label` on the diagnostic context stack (`SLEAN_DEBUG=unfold`).
 macro_rules! dbg_scope {
     ($self:ident, $label:expr, $e:expr) => {{
         if $self.debug {
@@ -90,7 +90,7 @@ const LEVEL_KEEP: usize = 1 << 20;
 /// Counted steps between polls of a check's step budget and cancel callback ([`Vk::poll`]).
 const POLL_EVERY: u32 = 4096;
 
-/// Operation counts of a worker (printed with `SLEAN_NBE_STATS=1`).
+/// Operation counts of a worker (printed with `SLEAN_LOG=nbe-stats`).
 #[derive(Default, Clone, Copy, Debug)]
 pub(crate) struct Stats {
     pub evals: u64,
@@ -179,13 +179,11 @@ impl Stats {
 /// instructions; 2^17 gains on some exports and loses on others, for 2-4% more again.
 const SESSION_VALUES: usize = 1 << 18;
 
-/// [`SESSION_VALUES`], or `SLEAN_NBE_SESSION` (log2) for experiments.
+/// [`SESSION_VALUES`], or `SLEAN_TUNE=nbe-session-log2` (its log2) for experiments.
 fn session_values() -> usize {
     static S: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
     *S.get_or_init(|| {
-        std::env::var("SLEAN_NBE_SESSION")
-            .ok()
-            .and_then(|s| s.parse::<u32>().ok())
+        slean_config::tune::<u32>("nbe-session-log2")
             .map_or(SESSION_VALUES, |k| 1usize << k.min(30))
     })
 }
@@ -547,14 +545,14 @@ pub(crate) struct Vk<
     /// Lean's `eager_reduce` mode (an argument `eagerReduce _ _` is being checked).
     eager: bool,
     debug_unfolds: u64,
-    /// Unfoldings by constant (`SLEAN_DEBUG_UNFOLD`), printed after each declaration.
+    /// Unfoldings by constant (`SLEAN_DEBUG=unfold`), printed after each declaration.
     debug_unfold_counts: FxHashMap<NameId, u64>,
-    /// Derived rules fired, by constant (`SLEAN_DEBUG_UNFOLD`).
+    /// Derived rules fired, by constant (`SLEAN_DEBUG=unfold`).
     debug_fires: u64,
     debug_fire_counts: FxHashMap<NameId, u64>,
-    /// Counters for `SLEAN_NBE_STATS`.
+    /// Counters for `SLEAN_LOG=nbe-stats`.
     pub(crate) stats: Stats,
-    /// Diagnostics (`SLEAN_DEBUG_UNFOLD`): the values being brought to whnf, and the
+    /// Diagnostics (`SLEAN_DEBUG=unfold`): the values being brought to whnf, and the
     /// operations in progress.
     debug: bool,
     debug_stack: Vec<V>,
@@ -832,7 +830,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             debug_fires: 0,
             debug_fire_counts: FxHashMap::default(),
             stats: Stats::default(),
-            debug: std::env::var_os("SLEAN_DEBUG_UNFOLD").is_some(),
+            debug: slean_config::debug("unfold"),
             debug_stack: Vec::new(),
             debug_ctx: Vec::new(),
             debug_pairs: Vec::new(),

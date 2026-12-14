@@ -499,7 +499,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 t_n.0,
                 s_n.0
             );
-            if std::env::var_os("SLEAN_TRACE_PP").is_some() {
+            if slean_config::debug("trace-pp") {
                 eprintln!("    {}\n    {}", self.pp(*t_n, 6), self.pp(*s_n, 6));
             }
         }

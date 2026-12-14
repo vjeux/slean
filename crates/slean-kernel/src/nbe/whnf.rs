@@ -221,7 +221,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                         self.pp(b, 5)
                     );
                 }
-                if std::env::var_os("SLEAN_DEBUG_PANIC").is_some() {
+                if slean_config::debug("panic") {
                     panic!("debug stop");
                 }
             }

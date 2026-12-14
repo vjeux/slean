@@ -568,7 +568,7 @@ fn read_fast_with(
     help_lag: usize,
     opts: ReadOptions,
 ) -> Option<Export> {
-    let times = std::env::var_os("SLEAN_READ_TIMES").is_some();
+    let times = slean_config::log("read-times");
     let t0 = std::time::Instant::now();
     let threads = threads.max(1);
     let (chunk_size, n_chunks) = chunking(size, threads);
@@ -791,13 +791,13 @@ fn read_fast_with(
     {
         return None;
     }
-    if times {
-        eprintln!(
-            "read phases: parse and records {:.2?} (records interned in {records_busy:.2?}), builder done {:.2?} later, index {:.2?}",
+    if let Some(t) = &times {
+        t.write(&format!(
+            "read phases: parse and records {:.2?} (records interned in {records_busy:.2?}), builder done {:.2?} later, index {:.2?}\n",
             t_parsed - t0,
             t_built.saturating_duration_since(t_parsed),
             t3.elapsed()
-        );
+        ));
     }
     let Load {
         decls, meta, line, ..

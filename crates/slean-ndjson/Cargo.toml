@@ -8,4 +8,5 @@ repository.workspace = true
 
 [dependencies]
 memchr = { workspace = true }
+slean-config = { path = "../slean-config" }
 slean-term = { path = "../slean-term" }

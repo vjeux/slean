@@ -39,9 +39,9 @@ fn enabled_by(kernel: Option<&std::ffi::OsStr>) -> bool {
     kernel.is_none_or(|v| v != "ref")
 }
 
-/// `SLEAN_LEANCHECKER_STATS=1`: what the fast path did, on stderr.
+/// `SLEAN_LOG=leanchecker`: what the fast path did (spec 007 FR4).
 pub fn stats() -> bool {
-    std::env::var_os("SLEAN_LEANCHECKER_STATS").is_some_and(|v| v == "1")
+    slean_config::log("leanchecker").is_some()
 }
 
 /// What an accepted fast check covered.

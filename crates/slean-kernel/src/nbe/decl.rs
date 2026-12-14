@@ -16,17 +16,17 @@ use crate::{CheckError, CheckOptions, CheckReport};
 /// Options of [`check_export_nbe`] (the same as the reference checker's).
 pub type NbeOptions = CheckOptions;
 
-/// Whether `SLEAN_NBE_STATS=decl` asks for the operation counts of each declaration.
+/// Whether `SLEAN_LOG=nbe-stats-decl` asks for the operation counts of each declaration.
 fn per_decl_stats() -> bool {
     static S: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *S.get_or_init(|| std::env::var("SLEAN_NBE_STATS").as_deref() == Ok("decl"))
+    *S.get_or_init(|| slean_config::log("nbe-stats-decl").is_some())
 }
 
-/// Whether `SLEAN_DEBUG_DECL` asks to print each declaration's type and value (read once:
+/// Whether `SLEAN_DEBUG=decl` asks to print each declaration's type and value (read once:
 /// a lookup of the environment per declaration is measurable on Mathlib).
 fn debug_decl() -> bool {
     static S: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *S.get_or_init(|| std::env::var_os("SLEAN_DEBUG_DECL").is_some())
+    *S.get_or_init(|| slean_config::debug("decl"))
 }
 
 impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, OVERLAY, FLAT, L> {
@@ -113,7 +113,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         let r = self.check_constant_inner(c);
         if let Some(b) = before {
             let s = self.stats;
-            eprintln!(
+            slean_config::logln!(
+                "nbe-stats-decl",
                 "nbe-decl {} evals {} eval_misses {} new_values {} pushes {} new_envs {} infers {} infer_misses {} def_eqs {} def_eq_misses {} whnfs {} unfolds {}",
                 self.name_str(c.cval().name),
                 s.evals - b.evals,
@@ -505,7 +506,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 ///
 /// The declarations are checked in namespace order (grouped by the first two components
 /// of their namespace, groups in order of first appearance, file order within a group,
-/// as gruszka does; `SLEAN_ORDER=file` keeps file order), so related declarations meet
+/// as gruszka does; `SLEAN_TUNE=check-order=file` keeps file order), so related declarations meet
 /// the same worker's caches. Each worker starts with a contiguous part of that order (a
 /// quarter with four workers). A worker whose part is done takes the second half of the
 /// largest part left, preferring one after the declarations it took.
@@ -568,7 +569,7 @@ fn check_nbe_impl<const OVERLAY: bool, const FLAT: bool>(
         }
         None => (0..decls.len()).collect(),
     };
-    let todo = if std::env::var_os("SLEAN_ORDER").is_some_and(|v| v == "file") {
+    let todo = if slean_config::tune::<String>("check-order").as_deref() == Some("file") {
         todo
     } else {
         namespace_order(store, decls, todo)
@@ -764,11 +765,13 @@ fn check_nbe_impl<const OVERLAY: bool, const FLAT: bool>(
         finished.store(true, Ordering::Relaxed);
     });
     let errors = errors.into_inner().unwrap_or_else(|p| p.into_inner());
-    if std::env::var_os("SLEAN_NBE_STATS").is_some() {
-        eprintln!(
-            "nbe: {:?}",
+    // `SLEAN_LOG=nbe-stats`, or `nbe-stats-decl`, which implies it (spec 007 FR4).
+    if let Some(t) = slean_config::log("nbe-stats").or_else(|| slean_config::log("nbe-stats-decl"))
+    {
+        t.write(&format!(
+            "nbe: {:?}\n",
             stats.into_inner().unwrap_or_else(|p| p.into_inner())
-        );
+        ));
     }
     let best = errors
         .iter()

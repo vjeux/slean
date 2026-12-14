@@ -369,7 +369,7 @@ fn replay_task(m: &Name) -> lean_types::Task<Except<IoError, Obj>> {
 
 /// spec 014 FR16: unless `SLEAN_KERNEL=ref`, the targets checked on the fast kernel
 /// ([`crate::fast::check`]); `true` when it accepted every check the reference makes, so the
-/// replay is skipped. `SLEAN_LEANCHECKER_STATS=1` says on stderr what it did.
+/// replay is skipped. `SLEAN_LOG=leanchecker` says what it did.
 fn fast_path(sp: &List<FilePath>, targets: &[Name], fresh: bool) -> bool {
     if !crate::fast::enabled() {
         return false;
@@ -381,7 +381,10 @@ fn fast_path(sp: &List<FilePath>, targets: &[Name], fresh: bool) -> bool {
         .collect();
     let Some(names) = targets.iter().map(mod_name_of).collect::<Option<Vec<_>>>() else {
         if stats {
-            eprintln!("leanchecker: replaying: a module name has a numeric component");
+            slean_config::logln!(
+                "leanchecker",
+                "leanchecker: replaying: a module name has a numeric component"
+            );
         }
         return false;
     };
@@ -389,7 +392,8 @@ fn fast_path(sp: &List<FilePath>, targets: &[Name], fresh: bool) -> bool {
     match crate::fast::check(&search, &names, fresh, threads) {
         Ok(c) => {
             if stats {
-                eprintln!(
+                slean_config::logln!(
+                    "leanchecker",
                     "leanchecker: the fast kernel accepted {} declarations of {} target modules \
                      ({} modules read in {:.2?}, checked on {threads} threads in {:.2?}; \
                      theorems declared again: {} with the same proof, {} with another)",
@@ -406,7 +410,7 @@ fn fast_path(sp: &List<FilePath>, targets: &[Name], fresh: bool) -> bool {
         }
         Err(why) => {
             if stats {
-                eprintln!("leanchecker: replaying: {why}");
+                slean_config::logln!("leanchecker", "leanchecker: replaying: {why}");
             }
             false
         }
