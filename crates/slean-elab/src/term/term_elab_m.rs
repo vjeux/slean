@@ -3169,10 +3169,8 @@ pub fn add_auto_bound_implicits(
     use lean_types::OptionApi;
     let autos: LArray<Expr> = match m.ctx().auto_bound_implicit_context().get() {
         Some(c) => ::lean_obj::retype(slean_data::data::persistent_array::to_array(
-            ::lean_obj::retype_ref(
-                &lean_types::lean::data::persistent_array::PersistentArray::<Expr>::from_obj(
-                    c.bound_variables().clone(),
-                ),
+            &lean_types::lean::data::persistent_array::PersistentArray::<Expr>::from_obj(
+                c.bound_variables().clone(),
             ),
         )),
         None => LArray::new(),
@@ -4081,9 +4079,7 @@ pub fn get_info_tree_with_context_q(
         PartialContextInfo, PartialContextInfoApi,
     };
     let st = m.get_info_state();
-    let trees = slean_data::data::persistent_array::to_array(::lean_obj::Value::cast_ref(
-        ::lean_obj::Value::as_obj(st.trees()),
-    ));
+    let trees = slean_data::data::persistent_array::to_array(st.trees());
     if trees.len() > 1 {
         let msg = lean_calls::init::util::mk_panic_message_with_decl(
             &LString::new("Lean.Elab.Term.TermElabM"),
@@ -5007,10 +5003,7 @@ pub fn inst_monad_auto_implicits_get(m: &mut TermM<'_>) -> TermResult<Obj> {
             let vars = lean_types::lean::data::persistent_array::PersistentArray::<Expr>::from_obj(
                 c.bound_variables().clone(),
             );
-            slean_data::data::persistent_array::to_array(::lean_obj::Value::cast_ref(
-                ::lean_obj::Value::as_obj(&vars),
-            ))
-            .into_obj()
+            slean_data::data::persistent_array::to_array(&vars).into_obj()
         }
         None => LArray::<Expr>::new().into_obj(),
     })

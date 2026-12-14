@@ -2818,9 +2818,7 @@ pub fn elab_parser_macro_aux(
         use lean_types::lean::meta::basic::ContextApi as _;
         m.inner().ctx().lctx().clone()
     };
-    let decls = slean_data::data::persistent_array::to_array(::lean_obj::Value::cast_ref(
-        ::lean_obj::Value::as_obj(lctx.decls()),
-    ));
+    let decls = slean_data::data::persistent_array::to_array(lctx.decls());
     let all_aux =
         decls.iter().all(
             |d| match LOption::<lean_types::lean::local_context::LocalDecl>::from_obj(

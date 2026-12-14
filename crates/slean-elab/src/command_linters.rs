@@ -305,10 +305,8 @@ impl Produced {
                 .to_small()
                 .is_none_or(|n| n > original_size);
             if info.enabled() && grew {
-                let trees = slean_data::data::persistent_array::to_array(::lean_obj::retype_ref(
-                    info.trees(),
-                ));
-                let mut added = slean_data::data::persistent_array::empty();
+                let trees = slean_data::data::persistent_array::to_array(info.trees());
+                let mut added = ::lean_obj::retype(slean_data::data::persistent_array::empty());
                 for t in trees.iter().skip(original_size) {
                     added = slean_data::data::persistent_array::push(added, t.clone());
                 }

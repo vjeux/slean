@@ -42,11 +42,7 @@ pub fn elab_info_trees(m: &mut CommandM<'_>, stx: Syntax) -> Result<(), Exceptio
     let info_state = m.with_state(|s| s.info_state().clone());
     let substituted = crate::info_tree::basic::info_state_substitute_lazy(info_state);
     let trees = substituted.get().trees().clone();
-    for t in slean_data::data::persistent_array::to_list(::lean_obj::Value::cast_ref(
-        ::lean_obj::Value::as_obj(&trees),
-    ))
-    .iter()
-    {
+    for t in slean_data::data::persistent_array::to_list(&trees).iter() {
         // `(← t.format)`, lifted from `IO` (`Command.liftIO`)
         let fmt = match crate::info_tree::main::info_tree_format(
             ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(t.clone())),

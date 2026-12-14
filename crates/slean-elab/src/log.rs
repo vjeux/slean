@@ -659,11 +659,7 @@ pub fn term_with_save_info_context(
     let r = crate::command::run(m, &x);
     let st = m.get_info_state();
     let mut all = trees_saved;
-    for tree in slean_data::data::persistent_array::to_array(::lean_obj::Value::cast_ref(
-        ::lean_obj::Value::as_obj(st.trees()),
-    ))
-    .iter()
-    {
+    for tree in slean_data::data::persistent_array::to_array(st.trees()).iter() {
         let tree = crate::info_tree::basic::substitute(
             ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(tree.clone())),
             st.assignment(),

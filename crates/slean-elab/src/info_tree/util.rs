@@ -1171,9 +1171,7 @@ pub fn visit_m_go(
                         )
                     },
                 );
-                let cs = slean_data::data::persistent_array::to_list(::lean_obj::Value::cast_ref(
-                    ::lean_obj::Value::as_obj(Trees::cast_ref(&c[3])),
-                ));
+                let cs = slean_data::data::persistent_array::to_list(Trees::cast_ref(&c[3]));
                 let as_ = list_map_m_loop(
                     lean_types::init::prelude::Monad::from_obj(c[7].clone()),
                     go.into_obj(),

@@ -233,7 +233,7 @@ pub fn get_aux(inst: &Inhabited<Obj>, n: &PNode, i: usize, shift: usize) -> Obj 
     get_aux_obj(inst, n.as_obj(), i, shift)
 }
 /// `get! t i`.
-pub fn get_bang(inst: &Inhabited<Obj>, t: &PArr, i: &Nat) -> Obj {
+fn get_bang_obj(inst: &Inhabited<Obj>, t: &PArr, i: &Nat) -> Obj {
     if i >= t.tail_off() {
         match t.tail().get(index(&i.sub(t.tail_off()))) {
             Some(v) => v.clone(),
@@ -259,7 +259,7 @@ pub fn set_aux(n: PNode, i: usize, shift: usize, a: Obj) -> PNode {
     PNode::from_obj(set_aux_obj(n.into_obj(), i, shift, a))
 }
 /// `set t i a`.
-pub fn set(t: PArr, i: &Nat, a: Obj) -> PArr {
+fn set_obj(t: PArr, i: &Nat, a: Obj) -> PArr {
     let mut p = parts(t);
     if i >= &p.tail_off {
         let j = index(&i.sub(&p.tail_off));
@@ -365,7 +365,7 @@ fn push_parts(mut p: Parts, a: Obj) -> Parts {
     }
 }
 /// `push t a`.
-pub fn push(t: PArr, a: Obj) -> PArr {
+fn push_obj(t: PArr, a: Obj) -> PArr {
     build(push_parts(parts(t), a))
 }
 
@@ -547,11 +547,11 @@ pub fn filter(as_: PArr, p: Obj) -> PArr {
     build(out)
 }
 /// `toArray t`.
-pub fn to_array(t: &PArr) -> LArray<Obj> {
+fn to_array_obj(t: &PArr) -> LArray<Obj> {
     LArray::from_vec(elems(t))
 }
 /// `append t₁ t₂`.
-pub fn append(t1: PArr, t2: &PArr) -> PArr {
+fn append_obj(t1: PArr, t2: &PArr) -> PArr {
     if t1.size().is_zero() {
         return t2.clone();
     }
@@ -584,7 +584,7 @@ pub fn find_some_rev_q(t: PArr, f: Obj) -> LOption<Obj> {
     LOption::from_option(None)
 }
 /// `toList t`.
-pub fn to_list(t: &PArr) -> List<Obj> {
+fn to_list_obj(t: &PArr) -> List<Obj> {
     elems(t)
         .into_iter()
         .rev()
@@ -1061,4 +1061,43 @@ pub fn find_map_rev_ref<T: Value, R>(
         }
     }
     array_rev(t.tail(), f).or_else(|| node(t.root(), f))
+}
+
+// spec 016 FR54: the ports over any view of the elements, as lean-calls' items are (`<T0: Value>`),
+// so callers holding typed arrays call them directly; the implementations above work on `Obj`, the
+// same objects (`lean_obj::retype` is no runtime work), and the export glue instantiates `Obj`.
+// `empty` keeps `PersistentArray<Obj>`: generic in its result only, the glue could not infer it.
+
+/// `PersistentArray.get!` ([`get_bang_obj`]).
+pub fn get_bang<T: Value>(inst: &Inhabited<T>, t: &PersistentArray<T>, i: &Nat) -> T {
+    lean_obj::retype(get_bang_obj(
+        lean_obj::retype_ref(inst),
+        lean_obj::retype_ref(t),
+        i,
+    ))
+}
+
+/// `PersistentArray.set` ([`set_obj`]).
+pub fn set<T: Value>(t: PersistentArray<T>, i: &Nat, a: T) -> PersistentArray<T> {
+    lean_obj::retype(set_obj(lean_obj::retype(t), i, a.into_obj()))
+}
+
+/// `PersistentArray.push` ([`push_obj`]).
+pub fn push<T: Value>(t: PersistentArray<T>, a: T) -> PersistentArray<T> {
+    lean_obj::retype(push_obj(lean_obj::retype(t), a.into_obj()))
+}
+
+/// `PersistentArray.toArray` ([`to_array_obj`]).
+pub fn to_array<T: Value>(t: &PersistentArray<T>) -> LArray<T> {
+    lean_obj::retype(to_array_obj(lean_obj::retype_ref(t)))
+}
+
+/// `PersistentArray.append` ([`append_obj`]).
+pub fn append<T: Value>(t1: PersistentArray<T>, t2: &PersistentArray<T>) -> PersistentArray<T> {
+    lean_obj::retype(append_obj(lean_obj::retype(t1), lean_obj::retype_ref(t2)))
+}
+
+/// `PersistentArray.toList` ([`to_list_obj`]).
+pub fn to_list<T: Value>(t: &PersistentArray<T>) -> List<T> {
+    lean_obj::retype(to_list_obj(lean_obj::retype_ref(t)))
 }

@@ -2364,11 +2364,7 @@ pub fn with_save_info_context<T>(m: &mut DocM<'_>, x: impl FnOnce(&mut DocM<'_>)
     let r = x(m);
     let st = ds::term(m).get_info_state();
     let mut trees: Vec<InfoTree> = Vec::new();
-    for tree in slean_data::data::persistent_array::to_array(::lean_obj::Value::cast_ref(
-        ::lean_obj::Value::as_obj(st.trees()),
-    ))
-    .iter()
-    {
+    for tree in slean_data::data::persistent_array::to_array(st.trees()).iter() {
         let tree = slean_elab::info_tree::basic::substitute(
             ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(tree.clone())),
             st.assignment(),
@@ -2400,8 +2396,7 @@ pub fn with_highlighting_info_trees<T>(
     let trees = ds::term(m).get_info_state().trees().clone();
     let new_trees = if enabled {
         let mut all = outer;
-        for t in slean_data::data::persistent_array::to_array(::lean_obj::retype_ref(&trees)).iter()
-        {
+        for t in slean_data::data::persistent_array::to_array(&trees).iter() {
             all = ::lean_obj::retype(slean_data::data::persistent_array::push(
                 ::lean_obj::retype(all),
                 t.clone(),

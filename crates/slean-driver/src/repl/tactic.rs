@@ -135,10 +135,7 @@ impl ProofSnapshot {
     pub fn new_info_trees(&self, old: Option<&ProofSnapshot>) -> Vec<InfoTree> {
         let info = self.core_state.info_state();
         let skip = old.map_or(0, |o| {
-            slean_data::data::persistent_array::to_list(::lean_obj::Value::cast_ref(
-                ::lean_obj::Value::as_obj(o.core_state.info_state().trees()),
-            ))
-            .len()
+            slean_data::data::persistent_array::to_list(o.core_state.info_state().trees()).len()
         });
         lean_calls::lean::data::persistent_array::to_list(info.trees())
             .iter()
