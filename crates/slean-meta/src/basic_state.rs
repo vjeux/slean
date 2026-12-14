@@ -70,9 +70,14 @@ pub fn reset_synth_instance_cache(m: &mut MetaM<'_>) {
             s.with_env(env)
         });
     }
-    modify_cache(m, |c| {
-        c.with_synth_instance(Value::from_obj(empty_phash_map()))
-    });
+    // `{}` of the cache's `synthInstance` field: an empty map up to v4.36, a `SynthInstanceCache`
+    // structure (`raw`, `shared`) in v4.37, so it is read off the compiled `default : Cache`. An empty
+    // map there crashed compiled `findCachedResult?` after `#eval`'s Repr-deriving retry.
+    let empty = lean_calls::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
+        .get()
+        .synth_instance()
+        .clone();
+    modify_cache(m, |c| c.with_synth_instance(empty));
 }
 
 /// `modifyDiag f`: only when diagnostics are enabled.
@@ -381,7 +386,7 @@ pub fn with_restore_or_save_full(
     reusable: Option<(Obj, lean_types::lean::meta::basic::SavedState)>,
     act: Obj,
 ) -> MetaResult<(Obj, lean_types::lean::meta::basic::SavedState)> {
-    use lean_types::lean::core_m::{ContextApi as _, SavedStateApi as CoreSavedStateApi};
+    use lean_types::lean::core_m::SavedStateApi as CoreSavedStateApi;
     use lean_types::lean::meta::basic::SavedStateApi as _;
     if let Some((_, state)) = &reusable {
         let meta = state.meta().clone();
