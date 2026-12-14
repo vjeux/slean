@@ -1,8 +1,10 @@
 /-!
 spec 038 FR6, DEC-3: the proof-term cache is on by default in batch elaboration, in
 `$XDG_CACHE_HOME/slean/proofs`; `SLEAN_PROOF_CACHE=0` (`off`, `false`) and `--no-proof-cache` turn
-it off; `SLEAN_PROOF_CACHE=<dir>` moves it; an unwritable directory turns it off without failing.
-Every run prints what the run with the cache off prints. A slean-only selftest (`lean --run`):
+it off; `SLEAN_PROOF_CACHE=<dir>` moves it; an unwritable directory turns it off without failing;
+`SLEAN_PROOF_CACHE_LOG=<absolute path>` appends each theorem's outcome to that file (a cached run
+logs a hit for each of the four theorems). Every run prints what the run with the cache off
+prints. A slean-only selftest (`lean --run`):
 child `lean` processes elaborate a small file under each setting, each with its own cache home.
 -/
 
@@ -62,6 +64,14 @@ def main : IO Unit := do
   check "the default run wrote no entry" ((← entries (proofs "default")) > 0)
   let second ← run file #[] (env "default" none)
   check "the cached default run prints differently" (second == off)
+  -- `SLEAN_PROOF_CACHE_LOG=<absolute path>`: one line per theorem appended to that file, what
+  -- the run prints unchanged.
+  let logFile := tmp / "proof-cache.log"
+  let logged ← run file #[] #[("XDG_CACHE_HOME", some (home "default").toString),
+    ("SLEAN_PROOF_CACHE", none), ("SLEAN_PROOF_CACHE_LOG", some logFile.toString)]
+  check "the logged cached run prints differently" (logged == off)
+  let hits := ((← IO.FS.readFile logFile).splitOn "proof-cache hit ").length - 1
+  check s!"the log file records {hits} hits, not 4" (hits == 4)
   -- `--no-proof-cache`.
   let flag ← run file #["--no-proof-cache"] (env "flag" none)
   check "--no-proof-cache prints differently" (flag == off)

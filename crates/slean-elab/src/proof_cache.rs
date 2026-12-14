@@ -1,7 +1,7 @@
 //! spec 038 FR6 (DEC-3): a machine-local, content-addressed cache of theorem proof terms, on by
 //! default in batch elaboration (`dir`: `SLEAN_PROOF_CACHE=<dir>` moves it, `SLEAN_PROOF_CACHE=0`
 //! or `--no-proof-cache` turns it off; `SLEAN_PROOF_CACHE_LOG=1` writes one line per theorem to
-//! standard error).
+//! standard error, `SLEAN_PROOF_CACHE_LOG=<absolute path>` appends it to that file).
 //!
 //! A theorem's body is keyed by its instantiated type closed over the telescope it is elaborated
 //! under (section variables, then its binders), the syntax of its whole declaration (positions
@@ -109,16 +109,60 @@ slean_core::static_name! {
     ELAB_IN_SERVER = "Elab.inServer";
 }
 
-/// Whether to log each theorem's outcome (`SLEAN_PROOF_CACHE_LOG`).
-fn log_enabled() -> bool {
-    static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("SLEAN_PROOF_CACHE_LOG").is_some_and(|v| v != "0"))
+/// Where each theorem's outcome is logged (`SLEAN_PROOF_CACHE_LOG`).
+enum LogTo {
+    /// Standard error (`SLEAN_PROOF_CACHE_LOG=1`, or any value that is not an absolute path).
+    Stderr,
+    /// Appended to this file (`SLEAN_PROOF_CACHE_LOG=<absolute path>`): a build's outputs stay
+    /// as they are (Lake folds a module's standard error into its log and trace).
+    File(PathBuf),
 }
 
-/// One line on standard error, when logging is on.
+fn log_to() -> Option<&'static LogTo> {
+    static TO: OnceLock<Option<LogTo>> = OnceLock::new();
+    TO.get_or_init(|| {
+        let v = std::env::var_os("SLEAN_PROOF_CACHE_LOG")?;
+        if v.is_empty() || v == "0" {
+            return None;
+        }
+        let p = PathBuf::from(v);
+        Some(if p.is_absolute() {
+            LogTo::File(p)
+        } else {
+            LogTo::Stderr
+        })
+    })
+    .as_ref()
+}
+
+/// Whether to log each theorem's outcome (`SLEAN_PROOF_CACHE_LOG`).
+fn log_enabled() -> bool {
+    log_to().is_some()
+}
+
+/// One line where logging goes (each line one append: processes sharing a log file do not
+/// interleave within a line).
+fn log_line(line: &str) {
+    match log_to() {
+        Some(LogTo::Stderr) => eprintln!("{line}"),
+        Some(LogTo::File(p)) => {
+            use std::io::Write as _;
+            if let Ok(mut f) = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(p)
+            {
+                let _ = f.write_all(format!("{line}\n").as_bytes());
+            }
+        }
+        None => {}
+    }
+}
+
+/// One line about the theorem `decl`, when logging is on.
 fn log(what: &str, decl: &Name, us: u128) {
     if log_enabled() {
-        eprintln!("proof-cache {what} {} {us}us", name_string(decl));
+        log_line(&format!("proof-cache {what} {} {us}us", name_string(decl)));
     }
 }
 
@@ -2634,7 +2678,7 @@ pub fn after_linters(m: &mut lean_types::monad::CommandM<'_>, stx: &Syntax, mark
                     Ok(refs) => refs,
                     Err(why) => {
                         if log_enabled() {
-                            eprintln!("proof-cache {why} {decl} 0us");
+                            log_line(&format!("proof-cache {why} {decl} 0us"));
                         }
                         continue;
                     }
