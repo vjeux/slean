@@ -6,7 +6,7 @@
 
 ## Intent
 
-When slean elaborates a file, every declaration goes through a kernel check (`addDecl`). That kernel is `slean-kernel-lean`, a line-by-line port of Lean v4.36.0's C++ kernel (`src/kernel`, with the runtime pieces it calls, such as `sharecommon` and the interrupt checks). It has to be exact rather than just correct: a file that times out, hits the recursion limit or is rejected under Lean must do the same under slean, at the same point and with the same message, because tests and Mathlib files depend on those outcomes (spec 001 FR4, FR5). The fast kernel for standalone checking (`slean-kernel`, NbE) is not covered by this spec.
+When slean elaborates a file, every declaration goes through a kernel check (`addDecl`). By default, slean checks declarations with the fast NbE kernel (`slean-kernel`, spec 014) — which does not match stock Lean's kernel heartbeat counts (DEC-1, spec 001 FR5) — and falls back silently to `slean-kernel-lean` (a line-by-line port of Lean v4.36.0's C++ kernel) on rejections, unsupported cases, or when `SLEAN_KERNEL=ref` is explicitly set. This spec governs `slean-kernel-lean` under `SLEAN_KERNEL=ref` and the fallback/speculation invariants.
 
 ## Terms
 
@@ -18,7 +18,7 @@ When slean elaborates a file, every declaration goes through a kernel check (`ad
 - **FR1 — Same verdicts.** For every declaration the elaborator adds, the port MUST accept exactly when the C++ kernel accepts, and MUST reject with the same `KernelException` constructor and payload, so the same message is shown.
 - **FR2 — Same deterministic timeouts.** The port MUST count ticks at the C++ kernel's `check_system` points and MUST raise `deterministicTimeout` on the first tick past the limit, so a check times out exactly when Lean's does, after the same work.
 - **FR3 — Same recursion limits.** The port MUST raise `deepRecursion` at the C++ kernel's limits: its recursion depth (`maxRecDepth` times the kernel's factor) and its stack check (Lean's stack buffer below the thread's stack).
-- **FR4 — Same heartbeats.** A kernel check MUST allocate the Lean objects the C++ kernel allocates, so commands report the reference's heartbeats wherever the reference's count is stable (spec 001 FR9). The kernel keeps this parity although spec 001 FR5 defers heartbeat parity for the rest of slean (spec 001 DEC-4; DEC-4 below).
+- **FR4 — Same heartbeats under `SLEAN_KERNEL=ref` only.** Default `lean` uses the fast NbE kernel (`slean-kernel`, spec 014) and MUST NOT be held to stock kernel heartbeat counts or exact kernel heartbeat-timeout boundaries (DEC-1, spec 040 FR45). When `SLEAN_KERNEL=ref` is set, `slean-kernel-lean` MUST allocate the Lean objects the C++ kernel allocates so commands report the reference's heartbeats wherever the reference's count is stable (spec 001 FR9).
 - **FR5 — Tick count resets where Lean's does.** The tick counter MUST restart at zero wherever Lean's task manager resets its own: when a task starts running on a thread, inline `(sync := true)` tasks included (lean-patches/0060's hook). Without that patch it MUST fall back to resetting when a checking entry point's cancellation token changes.
 - **FR6 — Same iteration orders.** Where the C++ kernel's result depends on the iteration order of a libstdc++ `std::unordered_map` or `unordered_set`, the port MUST iterate in libstdc++'s order, rehash points included (spec 001 FR7).
 - **FR7 — Interrupts at the same points.** The port MUST check the cancellation token where the C++ kernel calls `check_interrupted`, and MUST raise `interrupted` there.
@@ -41,9 +41,9 @@ When slean elaborates a file, every declaration goes through a kernel check (`ad
 
 ## Decision log
 
-### DEC-1 — Port the C++ kernel line by line for the elaborator
+### DEC-1 — Fast NbE kernel is the default for `lean`; `slean-kernel-lean` serves fallback and `SLEAN_KERNEL=ref`
 
-The elaborator's kernel must reproduce outcomes that depend on how much work a check does (timeouts, recursion limits, heartbeats), not only its verdict. A faster kernel (NbE, `slean-kernel`) reaches the same verdicts by other work, so it is a fast mode (spec 001 FR8) and checks exports standalone. The exact port keeps the C++ structure, its caches and their libstdc++ containers. Dec 8, 2026.
+vjeux, Dec 13, 2026: "I said that we should NOT match it. There was even a workstream about it" (following "Can you update the lean test suite for kernels to not be sensitive to error message and heartbeats?", spec 040 FR45, and "Why would we build things off by default", spec 006 FR9). Default `lean` checks declarations with the fast NbE kernel (`slean-kernel`, spec 014) with cancellation and runaway-step guards, without matching stock kernel heartbeat counts or exact heartbeat-timeout boundaries. `slean-kernel-lean` remains as the silent replay fallback for exact rejection error messages and unsupported cases, and under explicit `SLEAN_KERNEL=ref` when exact kernel heartbeat parity is requested. Dec 13, 2026.
 
 ### DEC-2 — Reset the tick count through a runtime hook
 
@@ -53,9 +53,9 @@ Lean's task manager resets the C++ tick counter when a task starts on a thread, 
 
 Lean's tests exercise the kernel through elaboration, where a wrong verdict can be masked by an earlier error, so a kernel change is held to stock Lean v4.36.0's outcomes on three corpora: Lean's tests (outputs and diagnostics), the heartbeat oracle (the objects each command allocates, FR4) and Mathlib (every module's results). No build links the C++ kernel, so these comparisons are the reference. Dec 12, 2026.
 
-### DEC-4 — The kernel keeps heartbeat parity
+### DEC-4 — Exact kernel heartbeat parity lives under `SLEAN_KERNEL=ref` only
 
-Spec 001 DEC-4 defers heartbeat parity until after the port, for code being ported. The exact kernel already matches the C++ kernel's allocations and is validated against them (`oracle heartbeats`), and timeouts inside kernel checks depend on them, so it keeps FR4. New code is not held to this standard. Dec 8, 2026.
+Default elaboration uses the fast NbE kernel (`slean-kernel`), which allocates no Lean objects and does not match stock kernel heartbeats (DEC-1, spec 040 FR45). Exact kernel heartbeat tests (such as `tests/lean/elab/kernel_speculation.lean`'s `maxHeartbeats 264/265` boundary) run under `SLEAN_KERNEL=ref`, where `slean-kernel-lean` keeps FR4 parity. Dec 13, 2026.
 
 ### DEC-5 — Parallel checks by speculation, validated by what each check read
 
