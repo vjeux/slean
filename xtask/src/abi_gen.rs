@@ -994,6 +994,25 @@ fn read_v36_lam_port_blocks(
 /// where `<pred>` is one of `<=4.3X`, `<4.3X`, `>=4.3X`, `>4.3X`, `==4.3X`.
 /// Matching overrides replace the Rust target path for `<Lean.Decl.Name>` on that minor while
 /// leaving `ports.txt` and default `v4.36.0` `src/gen/exports.rs` byte-for-byte untouched.
+/// spec 036 FR2: the declarations a version's ports-compat holds (`<pred> <decl> = pending`).
+fn held_by_compat(
+    compat: &std::collections::HashMap<String, String>,
+) -> std::collections::BTreeSet<String> {
+    compat
+        .iter()
+        .filter(|(_, r)| r.as_str() == "pending")
+        .map(|(d, _)| d.clone())
+        .collect()
+}
+
+/// spec 036 FR2: whether a version's ports-compat target drops a port: `pending` does, except for
+/// a constant generated from that version's own IR (`gen_constants::`, its `.entries.txt`), which is
+/// that version's by construction. A held constant left without a native value runs on the IR
+/// interpreter at start-up (v4.37: 10 constants, `lean --version` 1.39 s and 674 MB).
+fn compat_drops(rust: &str, target: Option<&String>) -> bool {
+    target.is_some_and(|r| r == "pending") && !rust.starts_with("gen_constants::")
+}
+
 fn read_ports_compat(
     dir: &std::path::Path,
     minor: slean_version::LeanMinor,
@@ -1504,6 +1523,8 @@ fn write_exports(
             base = without_section(&base, &ENCODERS);
             base = without_section(&base, &DECODERS);
             let abi_base = abi_out_dir(minor);
+            // The declarations this version's ports-compat holds (`= pending`).
+            let held = held_by_compat(&read_ports_compat(&dir, minor)?);
             if let Ok(d) =
                 std::fs::read_to_string(abi_base.join(format!("derived/{krate}.entries.txt")))
             {
@@ -1520,6 +1541,9 @@ fn write_exports(
                     let hand: BTreeSet<String> = base
                         .lines()
                         .filter_map(|l| l.split_once('=').map(|(d, _)| d.trim().to_owned()))
+                        // One this version's ports-compat holds (`= pending`) is not ported by
+                        // hand here: its generated constant serves it.
+                        .filter(|d| !held.contains(d))
                         .collect();
                     base.push('\n');
                     for l in c.lines() {
@@ -1553,12 +1577,13 @@ fn write_exports(
             let mut compat_matched: BTreeSet<String> = BTreeSet::new();
             let apply_compat = |ports: &mut Vec<lean_abi_gen::calls::exports::Port>,
                                 matched: &mut BTreeSet<String>| {
-                ports.retain(|p| match compat.get(&p.lean) {
-                    Some(r) if r == "pending" => {
+                ports.retain(|p| {
+                    if compat_drops(&p.rust, compat.get(&p.lean)) {
                         matched.insert(p.lean.clone());
                         false
+                    } else {
+                        true
                     }
-                    _ => true,
                 });
                 for p in ports.iter_mut() {
                     if let Some(rust) = compat.get(&p.lean) {
@@ -5729,6 +5754,32 @@ fn interprets_at_init(constants: &[String], provided: &dyn Fn(&str) -> bool) -> 
 
 #[cfg(test)]
 mod tests {
+    /// spec 036 FR2: a version's `pending` holds a hand or v4.36 port, never the constant generated
+    /// from that version's IR, so a held constant keeps a native value on it.
+    #[test]
+    fn pending_keeps_the_versions_generated_constants() {
+        let pending = "pending".to_string();
+        let other = "do_::term_do_return_v437".to_string();
+        assert!(super::compat_drops("do_::term_do_return", Some(&pending)));
+        assert!(!super::compat_drops(
+            "gen_constants::lean_parser_term_do_return",
+            Some(&pending)
+        ));
+        assert!(!super::compat_drops("do_::term_do_return", Some(&other)));
+        assert!(!super::compat_drops("do_::term_do_return", None));
+        let compat: std::collections::HashMap<String, String> = [
+            ("Lean.Parser.Term.doReturn".to_string(), pending.clone()),
+            ("Lean.Parser.Term.termReturn".to_string(), other.clone()),
+        ]
+        .into();
+        assert_eq!(
+            super::held_by_compat(&compat)
+                .into_iter()
+                .collect::<Vec<_>>(),
+            ["Lean.Parser.Term.doReturn".to_string()]
+        );
+    }
+
     /// spec 016 FR22: a module whose computed constants are all derived globals (Grind.Arith.Types)
     /// interprets nothing at init, so `abi-gen --safe` does not hold its globals; one constant
     /// without Rust holds them.
