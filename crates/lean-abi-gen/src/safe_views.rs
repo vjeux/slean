@@ -203,6 +203,100 @@ fn marker(rust_name: &str, g: &[u32]) -> String {
 }
 
 impl TypeDb {
+    /// spec 016 FR60: the types of `chosen` to emit given the ones the workspace names (`keep`):
+    /// those, the ones lean-derive derives or `updates.txt` updates or that are hot, and every type
+    /// their constructors' fields reach (a getter hands out its field's view, which the caller
+    /// uses without naming it).
+    pub fn types_reached(
+        &self,
+        chosen: &[Inductive],
+        keep: &FxHashSet<String>,
+    ) -> FxHashSet<String> {
+        let by_name: FxHashMap<&str, &Inductive> =
+            chosen.iter().map(|i| (i.name.as_str(), i)).collect();
+        let by_path: FxHashMap<String, &str> = chosen
+            .iter()
+            .filter_map(|i| Some((self.view_path(&i.name)?, i.name.as_str())))
+            .collect();
+        let updated: FxHashSet<&str> = self
+            .updates
+            .iter()
+            .filter_map(|u| u.rsplit_once('.').map(|(s, _)| s))
+            .collect();
+        let mut kept: FxHashSet<String> = FxHashSet::default();
+        let mut work: Vec<&str> = chosen
+            .iter()
+            .map(|i| i.name.as_str())
+            .filter(|n| {
+                keep.contains(*n)
+                    || self.derived.contains_key(*n)
+                    || updated.contains(n)
+                    || HOT_VIEWS.contains(n)
+            })
+            .collect();
+        fn visit<'a>(t: &RustTy, by_path: &FxHashMap<String, &'a str>, out: &mut Vec<&'a str>) {
+            match t {
+                RustTy::View { path, args, .. } => {
+                    if let Some(n) = by_path.get(path) {
+                        out.push(n);
+                    }
+                    for a in args {
+                        visit(a, by_path, out);
+                    }
+                }
+                RustTy::Enum { path, .. } => {
+                    if let Some(n) = by_path.get(path) {
+                        out.push(n);
+                    }
+                }
+                RustTy::Array(a) | RustTy::List(a) | RustTy::Option(a) => visit(a, by_path, out),
+                RustTy::Prod(a, b) => {
+                    visit(a, by_path, out);
+                    visit(b, by_path, out);
+                }
+                RustTy::Closure { args, ret } => {
+                    for a in args {
+                        visit(a, by_path, out);
+                    }
+                    visit(ret, by_path, out);
+                }
+                _ => {}
+            }
+        }
+        while let Some(n) = work.pop() {
+            if !kept.insert(n.to_string()) {
+                continue;
+            }
+            let Some(ind) = by_name.get(n) else { continue };
+            let mut next = Vec::new();
+            for c in &ind.ctors {
+                for (d, fty) in self.ctor_field_types(c, ind.num_params) {
+                    visit(&self.rust_type(fty, d, ind.num_params), &by_path, &mut next);
+                }
+            }
+            work.extend(next.into_iter().filter(|m| !kept.contains(*m)));
+        }
+        kept
+    }
+
+    /// spec 016 FR60: the (Lean name, view path) of every type that gets a safe view, before any
+    /// pruning: what `abi-gen --safe --prune-types` looks for in the workspace.
+    pub fn safe_view_names(&mut self) -> Vec<(String, String)> {
+        let keep = self.keep_types.take();
+        let (views, _) = self.emit_safe_views(&|_: &str| true);
+        drop(views);
+        let names: Vec<(String, String)> = self
+            .emitted
+            .iter()
+            .flatten()
+            .filter_map(|n| Some((n.clone(), self.view_path(n)?)))
+            .collect();
+        self.keep_types = keep;
+        self.emitted = None;
+        self.derive_emitted.clear();
+        names
+    }
+
     /// The safe views of the types of modules `select` accepts, one string per module: the
     /// module's code, and its markers (to go in the module's `kinds` submodule).
     pub fn emit_safe_views(
@@ -263,6 +357,12 @@ impl TypeDb {
             .map(|i| (i.name.clone(), i.module.clone()))
             .collect();
         self.assign_rust_names(&named);
+        // spec 016 FR60: only the types the workspace names, and the ones they reach (the names
+        // above are those of every type, so that pruning renames none).
+        if let Some(keep) = self.keep_types.clone() {
+            let kept = self.types_reached(&chosen, &keep);
+            chosen.retain(|i| kept.contains(&i.name));
+        }
         self.emitted = Some(chosen.iter().map(|i| i.name.clone()).collect());
         let mut code: BTreeMap<String, String> = BTreeMap::new();
         let mut markers: BTreeMap<String, String> = BTreeMap::new();
@@ -278,6 +378,7 @@ impl TypeDb {
         // The configuration types `#[derive(LeanConfig)]` describes (spec 002 FR20): a pseudo-class
         // with no instance export.
         let config = self.config_types();
+        self.withs_needed = config.clone();
         for ind in &chosen {
             let path = self.view_path(&ind.name).unwrap_or_default();
             let rust_name = path.rsplit("::").next().unwrap_or_default().to_string();
@@ -779,8 +880,15 @@ impl TypeDb {
                 "    fn {}(&self) -> {ret} {{\n        let c = self.obj().ctor().filter(|c| c.tag() == {} && {shape}).unwrap_or_else(|| panic!(\"{rust_name}: not a {rust_name}: {{:?}}\", self.obj()));\n        {r}\n    }}",
                 f.ident, c.cidx
             );
+            // spec 016 FR60: a functional update the workspace never calls is left out (but for the
+            // types lean-derive derives, whose expansions are not in the sources).
+            let wanted = self.derived.contains_key(&ind.name)
+                || self.withs_needed.contains(&ind.name)
+                || self.keep_withs.as_ref().is_none_or(|w| {
+                    w.contains(&format!("with_{}", f.ident.trim_start_matches("r#")))
+                });
             if c.override_sym.is_none() {
-                if let Some((d, i)) = updater(f, c, g) {
+                if wanted && let Some((d, i)) = updater(f, c, g) {
                     decls.push_str(&d);
                     impls.push_str(&i);
                 }

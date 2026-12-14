@@ -90,6 +90,7 @@ mod stdlib;
 mod stock_lean;
 mod symbols;
 mod tactic_prof;
+mod types_used;
 mod unsafe_report;
 mod util;
 mod verify_batch;

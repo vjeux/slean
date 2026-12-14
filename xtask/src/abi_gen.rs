@@ -11,9 +11,13 @@ pub const USAGE: &str = "  abi-gen --calls [--prune | --all] [--lean-version V]
       crates/lean-abi-gen/calls-used.txt lists (spec 016 FR47). --prune rewrites that list
       first from what the workspace's Rust reaches, and drops the calls-aux.txt entries nothing
       reaches; --all generates every item.
-  abi-gen --safe [--lean-version V]
+  abi-gen --safe [--prune-types] [--lean-version V]
       Safe views (lean-types), lean-glue, and derived exports for Lean V (default 4.36.0);
-      non-4.36 versions write under target/lean-abi/<minor>/ so git status stays clean.
+      non-4.36 versions write under target/lean-abi/<minor>/ so git status stays clean. 4.36's
+      views hold only the types crates/lean-abi-gen/types-used.txt lists and those they reach,
+      and the `with_<field>` updates with-used.txt lists (spec 016 FR60); --prune-types rewrites
+      both lists from the workspace first (run it when new code names a type or update lean-types
+      lacks).
   abi-gen --stats TYPE... [--lean-version V]
       Prints the layout data read from Lean's .olean files ($LEAN_SYSROOT or elan's toolchain
       for --lean-version) and the Rust type of each field of the named types.
@@ -159,7 +163,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let do_calls = args.iter().any(|a| a == "--calls");
     if do_safe || do_calls {
         if do_safe {
-            safe_views(&sysroot, minor)?;
+            safe_views(&sysroot, minor, args.iter().any(|a| a == "--prune-types"))?;
         }
         if do_calls {
             write_calls(&sysroot, &args, minor)?;
@@ -4074,7 +4078,11 @@ pub fn registrations_report(
 /// `--safe`: the safe views of every Lean module into crates/lean-types/src/gen (SAFETY.md tier
 /// 3), with each module's kind markers in its `kinds` submodule, and the prelude bringing every
 /// `<T>Api` trait into scope.
-fn safe_views(sysroot: &std::path::Path, minor: slean_version::LeanMinor) -> Result<(), String> {
+fn safe_views(
+    sysroot: &std::path::Path,
+    minor: slean_version::LeanMinor,
+    prune_types: bool,
+) -> Result<(), String> {
     let t0 = std::time::Instant::now();
     let is_default = minor.is_default();
     let lib = sysroot.join("lib").join("lean");
@@ -4090,6 +4098,60 @@ fn safe_views(sysroot: &std::path::Path, minor: slean_version::LeanMinor) -> Res
             .filter(|l| !l.is_empty() && !l.starts_with('#'))
             .map(String::from)
             .collect();
+    }
+    // spec 016 FR60: the checked-in views (the default version's) are only the types the workspace
+    // names and the ones they reach; other versions' views (target/lean-abi) stay whole.
+    if is_default {
+        let used_file = std::path::Path::new(TYPES_USED);
+        if prune_types {
+            let names = tdb.safe_view_names();
+            let views = crate::types_used::Views::new(&names);
+            let named = crate::types_used::named_in_workspace(std::path::Path::new("."), &views)?;
+            let withs = crate::types_used::withs_in_workspace(std::path::Path::new("."))?;
+            let mut wtext = String::from(
+                "# spec 016 FR60: the functional updates (`with_<field>`) the workspace calls (written by\n# `cargo xtask abi-gen --safe --prune-types`): lean-types' safe views get only these.\n",
+            );
+            for w in &withs {
+                wtext.push_str(w);
+                wtext.push('\n');
+            }
+            std::fs::write(WITH_USED, wtext).map_err(|e| format!("{WITH_USED}: {e}"))?;
+            let mut used: Vec<&str> = named.iter().map(String::as_str).collect();
+            used.sort_unstable();
+            used.dedup();
+            let mut text = String::from(
+                "# spec 016 FR60: the Lean types the workspace names (written by `cargo xtask abi-gen --safe\n# --prune-types`): lean-types gets safe views of these and of the types they reach.\n",
+            );
+            for u in &used {
+                text.push_str(u);
+                text.push('\n');
+            }
+            std::fs::write(used_file, text).map_err(|e| format!("{}: {e}", used_file.display()))?;
+            println!(
+                "abi-gen --safe --prune-types: {} of {} types named -> {}",
+                used.len(),
+                names.len(),
+                used_file.display()
+            );
+        }
+        if let Ok(text) = std::fs::read_to_string(WITH_USED) {
+            tdb.keep_withs = Some(
+                text.lines()
+                    .map(str::trim)
+                    .filter(|l| !l.is_empty() && !l.starts_with('#'))
+                    .map(String::from)
+                    .collect(),
+            );
+        }
+        if let Ok(text) = std::fs::read_to_string(used_file) {
+            tdb.keep_types = Some(
+                text.lines()
+                    .map(str::trim)
+                    .filter(|l| !l.is_empty() && !l.starts_with('#'))
+                    .map(String::from)
+                    .collect(),
+            );
+        }
     }
     // Lake's modules too, behind lean-types' `lake` feature (only slean-lake enables it): the views
     // its derived instances need (spec 002 FR17). The export glue keeps Lake types untyped.
@@ -7188,3 +7250,11 @@ fn rust_referenced_symbols(crates: &std::path::Path) -> std::collections::BTreeS
     }
     out
 }
+
+/// spec 016 FR60: the Lean types the workspace names, from which `abi-gen --safe` prunes the
+/// checked-in safe views (written by `abi-gen --safe --prune-types`).
+const TYPES_USED: &str = "crates/lean-abi-gen/types-used.txt";
+
+/// spec 016 FR60: the functional updates the workspace calls (written by `abi-gen --safe
+/// --prune-types`).
+const WITH_USED: &str = "crates/lean-abi-gen/with-used.txt";

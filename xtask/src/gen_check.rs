@@ -59,7 +59,12 @@ pub fn generators(root: &Path) -> Vec<Generator> {
             args: strs(&["abi-gen", "--safe"]),
             // Every crate's ports.txt and generated exports decide which crate a module's derived
             // instances go to (spec 002 FR17).
-            inputs: with(&["/ports.txt", "/src/gen/exports.rs"]),
+            inputs: with(&[
+                "/ports.txt",
+                "/src/gen/exports.rs",
+                "crates/lean-abi-gen/types-used.txt",
+                "crates/lean-abi-gen/with-used.txt",
+            ]),
             // The derived instances' exports too (spec 002 FR17).
             outputs: strs(&[
                 "crates/lean-types/src/",

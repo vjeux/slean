@@ -382,6 +382,16 @@ pub struct TypeDb {
     pub updates: FxHashSet<String>,
     /// The ones [`TypeDb::emit_safe_views`] generated.
     pub updates_emitted: std::sync::Mutex<FxHashSet<String>>,
+    /// spec 016 FR60: the types the workspace names (crates/lean-abi-gen/types-used.txt): when
+    /// set, [`TypeDb::emit_safe_views`] emits only those and the types they reach.
+    pub keep_types: Option<FxHashSet<String>>,
+    /// spec 016 FR60: the functional updates (`with_<field>`) the workspace calls
+    /// (crates/lean-abi-gen/with-used.txt): when set, the others are left out, but for the types
+    /// lean-derive derives.
+    pub keep_withs: Option<FxHashSet<String>>,
+    /// The types whose updates stay whatever `keep_withs` says: lean-derive's expansions (a
+    /// configuration's `LeanConfig`) call them, unseen in the sources.
+    pub withs_needed: FxHashSet<String>,
     /// Rust names of types whose last component collides within their module.
     rust_names: FxHashMap<String, String>,
     names: FxHashMap<NameId, String>,
@@ -664,6 +674,9 @@ impl TypeDb {
             inhabited_skipped: Default::default(),
             updates: Default::default(),
             updates_emitted: Default::default(),
+            keep_types: None,
+            keep_withs: None,
+            withs_needed: FxHashSet::default(),
             derive_emitted: Vec::new(),
             rust_names: FxHashMap::default(),
             names,
