@@ -5,9 +5,6 @@
 pub mod init;
 pub(crate) mod num;
 
-// The unit tests link the runtime's C ABI without Lean's Init: its stand-ins (spec 010 FR20).
-#[cfg(test)]
-use slean_test_stubs as _;
 // The big-number arithmetic lean-obj's numbers call (slean-rt-std's C entries).
 #[cfg(test)]
 use slean_rt as _;

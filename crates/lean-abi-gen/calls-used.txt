@@ -537,6 +537,7 @@ init::system::io::io_bind_task
 init::system::io::io_map_task
 init::system::io::io_wait
 init::system::io::is_dir
+init::system::io::is_tty
 init::system::io::kill
 init::system::io::lock
 init::system::io::mark_persistent
@@ -2214,6 +2215,7 @@ lean_std::sat::aig::basic::to_graphviz
 lean_std::sat::aig::cnf::empty
 lean_std::sat::aig::cnf::to_cnf
 lean_std::sat::aig::cnf::to_cnf_prime
+lean_std::sync::mutex::base_mutex_new
 lean_std::sync::mutex::lock
 lean_std::sync::mutex::mutex_new
 lean_std::sync::mutex::unlock

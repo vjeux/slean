@@ -3,3 +3,6 @@
 //! `Init.System.IO`), its declarations in `ports.txt`'s `system` section. Also the Init and Std code
 //! slean-rt calls back into (resolved by symbol: slean-rt links below this crate and binds to the
 //! ports' C entries).
+
+pub mod init;
+pub mod lean_std;

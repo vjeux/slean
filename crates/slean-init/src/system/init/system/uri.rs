@@ -1,0 +1,207 @@
+//! `Init.System.Uri` (src/Init/System/Uri.lean): `file://` URIs of paths and their `%HH`
+//! escapes.
+
+use lean_obj::{LString, Nat};
+use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
+use lean_types::{Option, OptionApi as _};
+
+/// `UriEscape.rfc3986ReservedChars`.
+const RESERVED: [char; 19] = [
+    ';', ':', '?', '#', '[', ']', '@', '&', '=', '+', '$', ',', '!', '\'', '(', ')', '*', '%', ' ',
+];
+
+/// `decodeUri.hexDigitToUInt8?` (private).
+fn hex_digit(c: u8) -> std::option::Option<u8> {
+    match c {
+        b'0'..=b'9' => Some(c - b'0'),
+        b'a'..=b'f' => Some(c - b'a' + 10),
+        b'A'..=b'F' => Some(c - b'A' + 10),
+        _ => None,
+    }
+}
+
+/// `decodeUri` on bytes: each `%HH` decoded; a `%` not followed by two hex digits keeps its bytes
+/// (and the one or two after it).
+fn decode(raw: &[u8]) -> Vec<u8> {
+    let len = raw.len();
+    let mut out = Vec::with_capacity(len);
+    let mut i = 0;
+    while i < len {
+        let c = raw[i];
+        if c == b'%' && i + 1 < len {
+            let h1 = raw[i + 1];
+            match hex_digit(h1) {
+                Some(d1) if i + 2 < len => {
+                    let h2 = raw[i + 2];
+                    match hex_digit(h2) {
+                        Some(d2) => out.push(d1 * 16 + d2),
+                        None => out.extend([c, h1, h2]),
+                    }
+                    i += 3;
+                }
+                _ => {
+                    out.extend([c, h1]);
+                    i += 2;
+                }
+            }
+        } else {
+            out.push(c);
+            i += 1;
+        }
+    }
+    out
+}
+
+/// `System.Uri.UriEscape.decodeUri uri`: `%HH` escapes decoded (a sequence of them may encode one
+/// character in UTF-8); `String.fromUTF8!` panics on bytes that are not UTF-8, giving `""`.
+pub fn decode_uri(uri: LString) -> LString {
+    match String::from_utf8(decode(uri.as_str().as_bytes())) {
+        Ok(s) => LString::new(&s),
+        Err(_) => {
+            // `String.fromUTF8!` (inlined): `panic! "invalid UTF-8 string"`
+            let msg = lean_calls::init::util::mk_panic_message_with_decl(
+                &LString::new("Init.Data.String.Basic"),
+                &LString::new("String.fromUTF8!"),
+                Nat::small(193),
+                Nat::small(46),
+                &LString::new("invalid UTF-8 string"),
+            );
+            use lean_types::init::prelude::{Inhabited, InhabitedApi as _};
+            let d = Inhabited::<LString>::mk(LString::new(""));
+            lean_calls::init::prelude::panic::<LString>(&d, msg)
+        }
+    }
+}
+
+/// `System.Uri.unescapeUri s`: `UriEscape.decodeUri s`.
+pub fn unescape_uri(s: LString) -> LString {
+    decode_uri(s)
+}
+
+/// `UriEscape.uriEscapeAsciiChar c`, appended to `out`: a reserved or control character as `%HH`
+/// (uppercase hex), other ASCII below 127 as itself, anything else as its UTF-8 bytes escaped.
+fn escape_char(out: &mut String, c: char) {
+    use std::fmt::Write as _;
+    if RESERVED.contains(&c) || c < ' ' {
+        let _ = write!(out, "%{:02X}", c as u32 as u8);
+    } else if (c as u32) < 127 {
+        out.push(c);
+    } else {
+        let mut buf = [0u8; 4];
+        for b in c.encode_utf8(&mut buf).bytes() {
+            let _ = write!(out, "%{b:02X}");
+        }
+    }
+}
+
+/// `System.Uri.UriEscape.uriEscapeAsciiChar c`.
+pub fn uri_escape_ascii_char(c: char) -> LString {
+    let mut out = String::new();
+    escape_char(&mut out, c);
+    LString::new(&out)
+}
+
+/// The escapes of `s`'s characters.
+fn escape(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        escape_char(&mut out, c);
+    }
+    out
+}
+
+/// `System.Uri.escapeUri uri`: each character through `uriEscapeAsciiChar`.
+pub fn escape_uri(uri: &LString) -> LString {
+    LString::new(&escape(uri.as_str()))
+}
+
+/// `normalizeDriveLetter uri` (private, Windows): an uppercase drive letter lowered.
+fn normalize_drive_letter(uri: &str) -> String {
+    let mut it = uri.chars();
+    match (it.next(), it.next()) {
+        (Some(d), Some(':')) if d.is_ascii_uppercase() => {
+            let mut s = String::with_capacity(uri.len());
+            s.push(d.to_ascii_lowercase());
+            s.push_str(&uri[d.len_utf8()..]);
+            s
+        }
+        _ => uri.to_string(),
+    }
+}
+
+/// `System.Uri.pathToUri fname`: the normalized path, escaped, as `file:///…` (`file://` before a
+/// path that starts with `/`); on Windows with its drive letter lowered and `\` made `/`.
+pub fn path_to_uri(fname: FilePath) -> LString {
+    let p = super::file_path::normalize(fname);
+    let mut uri = p.to_string().as_str().to_string();
+    if cfg!(windows) {
+        uri = normalize_drive_letter(&uri)
+            .chars()
+            .map(|c| if c == '\\' { '/' } else { c })
+            .collect();
+    }
+    let uri = escape(&uri);
+    LString::new(&if uri.starts_with('/') {
+        format!("file://{uri}")
+    } else {
+        format!("file:///{uri}")
+    })
+}
+
+/// `normalizeDriveExpression p` (private, Windows): `/c:…` made `C:…`.
+fn normalize_drive_expression(p: &str) -> String {
+    let mut it = p.chars();
+    match (it.next(), it.next(), it.next()) {
+        (Some('/'), Some(d), Some(':')) if d.is_ascii_alphabetic() => {
+            let rest = &p[1..];
+            let mut s = String::with_capacity(rest.len());
+            s.push(d.to_ascii_uppercase());
+            s.push_str(&rest[d.len_utf8()..]);
+            s
+        }
+        _ => p.to_string(),
+    }
+}
+
+/// `System.Uri.fileUriToPath? uri`: the unescaped URI without its `file://` prefix and host name
+/// (up to the first `/`); `none` for another scheme.
+pub fn file_uri_to_path_q(uri: LString) -> Option<FilePath> {
+    let s = unescape_uri(uri);
+    let Some(p) = s.as_str().strip_prefix("file://") else {
+        return Option::none();
+    };
+    let p = &p[p.find('/').unwrap_or(p.len())..];
+    let path = if cfg!(windows) {
+        normalize_drive_expression(p)
+            .chars()
+            .map(|c| if c == '/' { '\\' } else { c })
+            .collect()
+    } else {
+        p.to_string()
+    };
+    Option::some(FilePath::mk(LString::new(&path)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `%HH` decoding keeps a `%` not followed by two hex digits, with the bytes after it.
+    #[test]
+    fn escapes_decode_as_lean_decodes_them() {
+        assert_eq!(decode(b"a%20b"), b"a b");
+        assert_eq!(decode(b"%C3%A9"), "é".as_bytes());
+        assert_eq!(decode(b"%G1x"), b"%G1x");
+        assert_eq!(decode(b"%4"), b"%4");
+        assert_eq!(decode(b"%4G"), b"%4G");
+        assert_eq!(decode(b"%"), b"%");
+    }
+
+    /// Reserved and control characters and non-ASCII ones are escaped, uppercase.
+    #[test]
+    fn characters_escape_as_lean_escapes_them() {
+        assert_eq!(escape("/a b/é:#"), "/a%20b/%C3%A9%3A%23");
+        assert_eq!(escape("\u{7f}\n"), "%7F%0A");
+        assert_eq!(escape("plain-name_1.lean"), "plain-name_1.lean");
+    }
+}
