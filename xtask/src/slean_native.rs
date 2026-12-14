@@ -15,7 +15,8 @@ pub const USAGE: &str = "  slean-native-check [--lean PATH]
       the module's .slean, as many parts read as listed); that SLEAN_OLEAN=1 reads a module's
       .olean when it exists and a module held only natively from its store or own .slean; that a
       module whose root resolves to a package directory holding only Lake files is read from
-      another directory's store holding it (a CDN install's layout); that eight processes
+      another directory's store holding it (a CDN install's layout); that leanexport exports the
+      modules of a store as it exports their .olean files; that eight processes
       reading the same uncached modules at once each print the same; and that the `.slean`
       directories hold no `.olean` file afterwards. PATH defaults to
       target/slean-toolchain/bin/lean.
@@ -366,6 +367,28 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
             ],
         ),
     )?;
+    // spec 038 FR3: `leanexport` exports the modules a store holds (no `.olean` file beside them)
+    // as it exports their `.olean` files. It runs `lean` from PATH: the toolchain's first.
+    let bin = lean.parent().ok_or("the directory of lean")?;
+    let path = std::env::join_paths(std::iter::once(bin.to_path_buf()).chain(
+        std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()),
+    ))
+    .map_err(|e| e.to_string())?;
+    let path = path.to_string_lossy();
+    let export = |lean_path: &str| {
+        lean_run(
+            &bin.join("leanexport"),
+            dir,
+            &["A", "M", "C", "--", "greet", "answer_eq", "twice", "c"],
+            &[("LEAN_PATH", lean_path), ("PATH", &path)],
+        )
+    };
+    let (over_store, over_oleans) = (export("store")?, export("ref")?);
+    if over_store != over_oleans || !over_store.contains("answer_eq") {
+        return Err(format!(
+            "leanexport over a store printed\n{over_store}\nwhere over .olean files it prints\n{over_oleans}"
+        ));
+    }
     // A package directory holding only its Lake files (a directory named after its root, as a CDN
     // install leaves it), its modules in another directory's store: `findOLean` resolves A into the
     // package's directory, and A is read from the store that holds it.
