@@ -2,7 +2,6 @@
 pub mod action;
 pub mod anchor;
 pub mod arith;
-pub mod attr;
 pub mod e_match_theorem;
 pub mod extension;
 pub mod main;

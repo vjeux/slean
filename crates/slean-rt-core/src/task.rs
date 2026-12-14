@@ -1175,7 +1175,7 @@ pub unsafe extern "C-unwind" fn lean_io_as_task(
     unsafe {
         let c = lean_alloc_closure(io_as_task_fn as *mut c_void, 2, 1);
         lean_closure_set(c, 0, act);
-        lean_task_spawn_core(c, lean_unbox(prio) as u32, true)
+        lean_task_spawn_core(c, lean_task_prio_of_nat(prio), true)
     }
 }
 
@@ -1191,7 +1191,7 @@ pub unsafe extern "C-unwind" fn lean_io_map_task(
     unsafe {
         let c = lean_alloc_closure(io_bind_task_fn as *mut c_void, 2, 1);
         lean_closure_set(c, 0, f);
-        lean_task_map_core(c, t, lean_unbox(prio) as u32, sync != 0, true)
+        lean_task_map_core(c, t, lean_task_prio_of_nat(prio), sync != 0, true)
     }
 }
 
@@ -1207,7 +1207,7 @@ pub unsafe extern "C-unwind" fn lean_io_bind_task(
     unsafe {
         let c = lean_alloc_closure(io_bind_task_fn as *mut c_void, 2, 1);
         lean_closure_set(c, 0, f);
-        lean_task_bind_core(t, c, lean_unbox(prio) as u32, sync != 0, true)
+        lean_task_bind_core(t, c, lean_task_prio_of_nat(prio), sync != 0, true)
     }
 }
 

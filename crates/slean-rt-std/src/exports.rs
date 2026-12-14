@@ -22,6 +22,32 @@ slean_version::if_else_ge_4_36!({
     }
 });
 
+// - `lean_slice_dec_lt`: `LEAN_EXPORT` in <= v4.36 (gone in v4.37).
+// - v4.37 adds `lean_nat_big_shiftl` (`lean_nat_shiftl` became lean.h's `static inline`, calling it past
+//   the small cases), `lean_nat_big_hash` (`Literal.natHash`, lean.h's `lean_nat_hash` of a big
+//   number), `lean_nat_trailing_zeros`, `lean_int_trailing_zeros`, `lean_nat_extended_gcd` and
+//   `lean_string_memcmp_{lt,compare}`.
+slean_version::if_else_ge_4_37!({
+    lean_obj::export! {
+        native fn lean_nat_big_shiftl(a: &lean_obj::Nat, b: &lean_obj::Nat) -> lean_obj::Nat = crate::nat::shiftl;
+        native fn lean_nat_big_hash(a: &lean_obj::Nat) -> u64 = crate::nat::big_hash;
+        native fn lean_nat_trailing_zeros(a: &lean_obj::Nat) -> lean_obj::Nat = crate::nat::trailing_zeros;
+        native fn lean_int_trailing_zeros(a: &lean_obj::Int) -> lean_obj::Nat = crate::nat::int_trailing_zeros;
+        native fn lean_nat_extended_gcd(a: &lean_obj::Nat, b: &lean_obj::Nat) -> lean_obj::Obj = crate::nat::extended_gcd;
+        native fn lean_string_memcmp_lt(s1: &lean_obj::LString, s2: &lean_obj::LString, lstart: &lean_obj::Nat, rstart: &lean_obj::Nat, len: &lean_obj::Nat) -> bool = crate::string::memcmp_lt;
+        native fn lean_string_memcmp_compare(s1: &lean_obj::LString, s2: &lean_obj::LString, lstart: &lean_obj::Nat, rstart: &lean_obj::Nat, len: &lean_obj::Nat) -> u8 = crate::string::memcmp_compare;
+        // lean.h's inlines behind `Literal.natHash`, `mixHash32` and `UInt64.mulMod`, as symbols for the
+        // code that calls an extern by name (lean-calls, the JIT)
+        native fn lean_nat_hash(a: &lean_obj::Nat) -> u64 = crate::nat::big_hash;
+        native fn lean_uint32_mix_hash(h: u32, k: u32) -> u32 = slean_rt::lean::lean_uint32_mix_hash;
+        native fn lean_uint64_mul_mod(a: u64, b: u64, modulus: u64) -> u64 = slean_rt::lean::lean_uint64_mul_mod;
+    }
+} else {
+    lean_obj::export! {
+        native fn lean_slice_dec_lt(a: &lean_types::init::data::string::defs::Slice, b: &lean_types::init::data::string::defs::Slice) -> bool = crate::string::slice_dec_lt;
+    }
+});
+
 lean_obj::export! {
     native fn lean_string_from_utf8_unchecked(a: lean_obj::LByteArray) -> lean_obj::LString = crate::string::from_utf8_unchecked;
     native fn lean_string_validate_utf8(a: &lean_obj::LByteArray) -> bool = crate::string::validate_utf8_array;
@@ -44,7 +70,6 @@ lean_obj::export! {
     native fn lean_string_mk(cs: lean_types::List<lean_types::Boxed<u32>>) -> lean_obj::LString = crate::string::mk_list;
     native fn lean_string_utf8_extract_fast(s: &lean_obj::LString, b: &lean_obj::Nat, e: &lean_obj::Nat) -> lean_obj::LString = crate::string::utf8_extract_fast_nat;
     native fn lean_slice_hash(s: &lean_types::init::data::string::defs::Slice) -> u64 = crate::string::slice_hash_obj;
-    native fn lean_slice_dec_lt(a: &lean_types::init::data::string::defs::Slice, b: &lean_types::init::data::string::defs::Slice) -> bool = crate::string::slice_dec_lt;
     native fn lean_big_usize_to_nat(n: usize) -> lean_obj::Nat = crate::nat::big_usize_to_nat;
     native fn lean_big_uint64_to_nat(n: u64) -> lean_obj::Nat = crate::nat::big_u64_to_nat;
     native fn lean_nat_big_succ(a: &lean_obj::Nat) -> lean_obj::Nat = crate::nat::big_succ;

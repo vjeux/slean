@@ -648,8 +648,7 @@ fn core_state(
     );
     let recorded_deps: lean_obj::Obj = slean_version::if_else_ge_4_36!({
         {
-            use lean_types::lean::core_m::{RecordedDeps, RecordedDepsApi};
-            RecordedDeps::mk(
+            lean_types::compat::recorded_deps_mk(
                 LArray::new(),
                 opts_api::empty(),
                 LArray::new(),

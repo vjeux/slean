@@ -246,6 +246,23 @@ pub fn mk_no_implicit_lambda_annotation(r#type: Expr) -> Expr {
     }
 }
 
+/// `withoutCheckDeprecated x`: up to v4.36 the term context's `checkDeprecated := false`; v4.37
+/// moved the switch to Core's context, `checkDeprecated := .none` (Lean/Elab/Term/TermElabM.lean).
+pub fn without_check_deprecated<T>(m: &mut TermM<'_>, x: impl FnOnce(&mut TermM<'_>) -> T) -> T {
+    slean_version::if_else_ge_4_37!({{
+        use lean_types::lean::core_m::ContextApi as _;
+        crate::port_util::with_core_ctx_t(
+            m,
+            |ctx| ctx.with_check_deprecated(lean_types::lean::core_m::DeprecationCheck::None),
+            x,
+        )
+    }} else {{
+        use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
+        let ctx = m.ctx().clone().with_check_deprecated(false);
+        m.with_ctx(&ctx, x)
+    }})
+}
+
 /// `saveContext`: the parts of the context `withSavedContext` restores.
 pub fn save_context(m: &mut TermM<'_>) -> TermResult<SavedContext> {
     let ctx = m.ctx().clone();
@@ -253,15 +270,30 @@ pub fn save_context(m: &mut TermM<'_>) -> TermResult<SavedContext> {
     // `getOptions`: the options, checked against reads inside a recording computation.
     let options = slean_env::core_m_ops::checked_options(m.inner().inner().ctx());
     let level_names = m.with_state(|s| s.level_names().clone());
-    Ok(SavedContext::mk(
-        ctx.decl_name_q().clone(),
-        options,
-        cold.open_decls().clone(),
-        ctx.macro_stack().clone(),
-        ctx.err_to_sorry(),
-        level_names,
-        ctx.fixed_term_elabs().clone(),
-    ))
+    // v4.37 also saves Core's `checkDeprecated` (Lean/Elab/Term/TermElabM.lean's `saveContext`).
+    Ok(slean_version::if_else_ge_4_37!({{
+        use lean_types::lean::core_m::ContextApi as _;
+        SavedContext::mk(
+            ctx.decl_name_q().clone(),
+            options,
+            cold.open_decls().clone(),
+            ctx.macro_stack().clone(),
+            ctx.err_to_sorry(),
+            level_names,
+            ctx.fixed_term_elabs().clone(),
+            m.inner().inner().ctx().check_deprecated(),
+        )
+    }} else {
+        SavedContext::mk(
+            ctx.decl_name_q().clone(),
+            options,
+            cold.open_decls().clone(),
+            ctx.macro_stack().clone(),
+            ctx.err_to_sorry(),
+            level_names,
+            ctx.fixed_term_elabs().clone(),
+        )
+    }))
 }
 
 /// `tryPostpone`: throws `Exception.postpone` when the context allows postponing.
@@ -568,6 +600,12 @@ pub(crate) fn with_saved_context_r<T>(
         .with_options(options)
         .with_open_decls(saved_ctx.open_decls().clone());
     let core = lean_types::compat::core_ctx_with_option_flags(core.with_to_cold(cold), flags);
+    // v4.37 also restores Core's `checkDeprecated` (Lean/Elab/Term/TermElabM.lean's `withSavedContext`).
+    let core = slean_version::if_else_ge_4_37!({
+        core.with_check_deprecated(saved_ctx.check_deprecated())
+    } else {
+        core
+    });
     let level_names = saved_ctx.level_names().clone();
     m.with_ctx(&term_ctx, |m| {
         with_core_ctx(m, &core, |m| with_level_names_r(m, level_names, x))
@@ -1663,24 +1701,37 @@ pub fn check_deprecated_core(
     const_name: Name,
     allow_suggestion: bool,
 ) -> TermResult<()> {
-    if m.ctx().check_deprecated() {
-        slean_version::if_else_ge_4_35!({
-            lean_calls::lean::linter::deprecated::check_deprecated(
-                m.inner_mut(),
-                const_name,
-                allow_suggestion,
-            )?;
+    // v4.37 passes a hint instead (`.ident` for `allowSuggestion := true`, `.none` for `false`, as
+    // its `mkConst` does), reads `inPattern` and Core's `checkDeprecated`: held there.
+    slean_version::if_else_ge_4_37!({{
+        use lean_types::lean::linter::deprecated::{DeprecationHint, DeprecationHintApi as _};
+        let hint = if allow_suggestion {
+            DeprecationHint::ident()
         } else {
-            {
-                let _ = allow_suggestion;
-                lean_calls::lean::linter::deprecated::check_deprecated( // lean-calls: <= v4.34 arity (spec 036 FR4)
+            DeprecationHint::none()
+        };
+        lean_calls::lean::elab::term::term_elab_m::check_deprecated_core(m, const_name, hint) // lean-calls: spec 036 FR4 (v4.37 held)
+            .map(|_| ())
+    }} else {{
+        if m.ctx().check_deprecated() {
+            slean_version::if_else_ge_4_35!({
+                lean_calls::lean::linter::deprecated::check_deprecated(
                     m.inner_mut(),
                     const_name,
+                    allow_suggestion,
                 )?;
-            }
-        });
-    }
-    Ok(())
+            } else {
+                {
+                    let _ = allow_suggestion;
+                    lean_calls::lean::linter::deprecated::check_deprecated( // lean-calls: <= v4.34 arity (spec 036 FR4)
+                        m.inner_mut(),
+                        const_name,
+                    )?;
+                }
+            });
+        }
+        Ok(())
+    }})
 }
 
 /// `<= v4.34` trampoline for `Lean.Elab.Term.checkDeprecatedCore` (no `allowSuggestion`; spec 036 FR4).
@@ -1780,8 +1831,7 @@ pub fn mk_consts(
         } else {
             (List::nil(), explicit_levels.clone())
         };
-        let ctx = m.ctx().clone().with_check_deprecated(false);
-        let c = m.with_ctx(&ctx, |m| mk_const(m, decl_name, const_levels))?;
+        let c = without_check_deprecated(m, |m| mk_const(m, decl_name, const_levels))?;
         result = List::cons(
             lean_types::Prod::new(c, lean_types::Prod::new(projs, proj_levels)),
             result,
@@ -2737,7 +2787,7 @@ pub fn synthesize_inst_mvar_core(
         max_result_size_q,
     )?;
     let throw = |m: &mut TermM<'_>, msg: MessageData| -> TermResult<bool> {
-        lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)?;
+        crate::term::term_elab_m::term_throw_error(m, msg)?;
         unreachable!("throwError returns no value")
     };
     match result.view() {
@@ -3231,7 +3281,7 @@ pub fn add_auto_bound_implicits_go(
                         "`",
                     )),
                 ];
-                lean_calls::lean::elab::term::term_elab_m::term_throw_error(
+                crate::term::term_elab_m::term_throw_error(
                     m,
                     parts
                         .into_iter()
@@ -3960,11 +4010,10 @@ fn exposed_level_mvars_cache() -> std::rc::Rc<std::cell::RefCell<ExposedLevelMVa
 
 /// The `Term.Context` built by `{}`: every field at its default.
 pub fn default_term_context() -> lean_types::lean::elab::term::term_elab_m::Context {
-    use lean_types::lean::elab::term::term_elab_m::{Context, ContextApi};
     let never = lean_obj::closure::Closure::from_fn(1, |_args| Obj::boxed(0));
     // `{}` for a `NameMap`: the empty tree (`Std.DTreeMap.Internal.Impl.leaf`, a boxed scalar).
     let empty_map = || Obj::boxed(1);
-    Context::mk(
+    lean_types::compat::term_context_mk(
         LOption::none(),
         lean_types::List::nil(),
         true,
@@ -4321,6 +4370,13 @@ pub fn mk_coe(
     )
 }
 
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `applyAttributesCore declName attrs applicationTime?` (private): v4.37's compiled original.
+        fn apply_attributes_core_v437(m: &mut TermM<'_>, decl_name0: Name, attrs1: LArray<lean_types::lean::elab::attributes::Attribute>, application_time_q2: LOption<lean_types::Boxed<lean_types::lean::attributes::AttributeApplicationTime>>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_applyAttributesCore"(decl_name0, attrs1, application_time_q2, m..6);
+    }
+}
+
 /// `applyAttributesCore declName attrs applicationTime?` (private in Lean): each attribute applied
 /// to `declName` (only those of the given application time, when one is given), with its info
 /// node, trace node and logged errors.
@@ -4332,6 +4388,11 @@ pub fn apply_attributes_core(
         lean_types::Boxed<lean_types::lean::attributes::AttributeApplicationTime>,
     >,
 ) -> TermResult<()> {
+    // Held on v4.37 (deprecated declarations and automation attributes are checked there): Rust
+    // callers reach the compiled original.
+    slean_version::if_else_ge_4_37!({
+        apply_attributes_core_v437(m, decl_name, attrs, application_time_q).map(|_| ())
+    } else {{
     use lean_obj::closure::Closure;
     use lean_types::monad::TermFamily;
     let opts = slean_env::core_m_ops::checked_options(m.inner().inner().ctx());
@@ -4384,8 +4445,10 @@ pub fn apply_attributes_core(
     });
     profileit_term(m, "attribute application", &opts, x.into_obj(), anonymous)?;
     Ok(())
+    }})
 }
 
+slean_version::if_lt_4_37! {
 /// One attribute of `applyAttributesCore`: `withTraceNode`, `withRef attr.stx` and `withLogging`
 /// around the attribute's `add`.
 fn apply_attribute(
@@ -4453,7 +4516,9 @@ fn apply_attribute(
         "",
     )
 }
+}
 
+slean_version::if_lt_4_37! {
 /// The attribute implementation's `add`, under an info node when info trees are enabled.
 fn run_attribute(
     m: &mut TermM<'_>,
@@ -4536,6 +4601,7 @@ fn run_attribute(
             Ok(Info::of_command_info(ci))
         },
     )
+}
 }
 
 mod inlay_hint_paps {
@@ -4723,6 +4789,14 @@ pub fn inst_monad_backtrack_restore_state(m: &mut TermM<'_>, b: Obj) -> TermResu
     Ok(Obj::boxed(0))
 }
 
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `elabTermAux expectedType? catchExPostpone implicitLambda stx` (private): v4.37's compiled
+        /// original (its port is held there).
+        fn elab_term_aux_v437(m: &mut lean_types::monad::TermM<'_>, expected_type_q0: LOption<Expr>, catch_ex_postpone1: bool, implicit_lambda2: bool, stx3: Syntax) -> core::result::Result<Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_elabTermAux"(expected_type_q0, catch_ex_postpone1, implicit_lambda2, stx3, m..6);
+    }
+}
+
 /// `elabTermAux expectedType? catchExPostpone implicitLambda stx` (private in Lean): one step of
 /// term elaboration in a fresh macro scope: a macro expanded (and its result elaborated), an
 /// implicit lambda introduced, the elaboration postponed, or the term elaborators tried.
@@ -4733,6 +4807,10 @@ pub fn elab_term_aux(
     implicit_lambda: bool,
     stx: Syntax,
 ) -> TermResult<Expr> {
+    // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
+    slean_version::if_else_ge_4_37!({
+        elab_term_aux_v437(m, expected_type_q, catch_ex_postpone, implicit_lambda, stx)
+    } else {{
     use lean_types::init::prelude::SyntaxView;
     use lean_types::lean::core_m::StateApi as _;
     use lean_types::lean::elab::term::term_elab_m::{ContextApi as _, UseImplicitLambdaResultView};
@@ -4968,6 +5046,7 @@ pub fn elab_term_aux(
             )
         })
     })
+    }})
 }
 
 slean_core::static_name! {
@@ -5593,6 +5672,18 @@ pub fn throw_error<T>(m: &mut TermM<'_>, msg: MessageData) -> TermResult<T> {
     let r = m.inner().inner().ctx().r#ref().clone();
     let (r, msg) = add_error_context(m, r, msg)?;
     Err(Exception::error(r, msg))
+}
+
+/// `throwError msg` in `TermElabM` through Lean's compiled specialization
+/// (`throwError._at_.….elabTermAux.spec_0.spec_3.spec_9`, calls-aux.txt) up to v4.36. v4.37's
+/// compiler names its specializations differently, so there it is [`throw_error`], the same
+/// `instAddErrorMessageContextTermElabM` path.
+pub fn term_throw_error(m: &mut TermM<'_>, msg: MessageData) -> TermResult<lean_obj::Obj> {
+    slean_version::if_else_ge_4_37!({
+        throw_error(m, msg)
+    } else {
+        lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
+    })
 }
 
 /// TermElabM's `AddErrorMessageContext.add ref msg`: the better reference given the macro stack,
@@ -6684,11 +6775,30 @@ pub fn local_decl_depends_on(
 /// backwards. Auxiliary declarations of recursive definitions match by their full names first
 /// (`matchAuxRecDecl?`), exactly by user name second; once a prefix resolves to a global
 /// declaration, auxiliary declarations are skipped for longer projection chains.
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `Lean.resolveLocalName` specialized at `TermElabM`: v4.37's compiled original (spec 036 FR4).
+        fn resolve_local_name_v437(
+            m: &mut lean_types::monad::TermM<'_>,
+            n0: Name,
+        ) -> core::result::Result<
+            LOption<lean_types::Prod<Expr, List<LString>>>,
+            lean_types::lean::exception::Exception,
+        > = "l_Lean_resolveLocalName___at___00Lean_Elab_Term_isLocalIdent_x3f_spec__0"(n0, m..6);
+    }
+}
+
 pub fn resolve_local_name(
     m: &mut TermM<'_>,
     n: Name,
 ) -> TermResult<LOption<lean_types::Prod<Expr, List<LString>>>> {
-    slean_env::resolve_name::direct::resolve_local_name(m, n)
+    // v4.37 rewrote `resolveLocalName` (Lean/ResolveName.lean: longest prefix first, the most
+    // recent local wins, auxiliary declarations compete with globals): Lean's compiled one there.
+    slean_version::if_else_ge_4_37!({
+        resolve_local_name_v437(m, n)
+    } else {
+        slean_env::resolve_name::direct::resolve_local_name(m, n)
+    })
 }
 
 mod term_monad_paps {

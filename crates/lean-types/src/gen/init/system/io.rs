@@ -994,7 +994,7 @@ impl lean_obj::Kind for kinds::Child {
     fn view(o: &lean_obj::Obj) -> ChildView<'_> {
         let c = o
             .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
+            .filter(|c| c.tag() == 0 && c.num_objs() >= 3)
             .unwrap_or_else(|| panic!("Child: not a Child: {o:?}"));
         ChildView {
             stdin: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)),
@@ -1004,7 +1004,7 @@ impl lean_obj::Kind for kinds::Child {
         }
     }
     fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(3, 0))
+        o.ctor().is_some_and(|c| c.tag() == 0 && c.num_objs() >= 3)
     }
 }
 
@@ -1048,7 +1048,7 @@ impl ChildApi for Child {
         let c = self
             .obj()
             .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
+            .filter(|c| c.tag() == 0 && c.num_objs() >= 3)
             .unwrap_or_else(|| panic!("Child: not a Child: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
     }
@@ -1064,7 +1064,7 @@ impl ChildApi for Child {
         let c = self
             .obj()
             .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
+            .filter(|c| c.tag() == 0 && c.num_objs() >= 3)
             .unwrap_or_else(|| panic!("Child: not a Child: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
     }
@@ -1080,7 +1080,7 @@ impl ChildApi for Child {
         let c = self
             .obj()
             .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
+            .filter(|c| c.tag() == 0 && c.num_objs() >= 3)
             .unwrap_or_else(|| panic!("Child: not a Child: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(2))
     }

@@ -2893,11 +2893,26 @@ pub fn elab_try_core(
     })
 }
 
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `Lean.Elab.Tactic.Try.collectTryCoreSuggestions config`: v4.37's compiled original (its
+        /// port is held there with the rest of try?).
+        fn collect_try_core_suggestions_v437(t: &mut TacticM<'_>, config0: Config) -> core::result::Result<LArray<TSyntax>, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_Try_collectTryCoreSuggestions"(config0, t..8);
+    }
+}
+
 /// `collectTryCoreSuggestions config`: `elabTryCore`'s suggestions as tactic syntax, not reported.
+#[allow(unreachable_code)]
 pub fn collect_try_core_suggestions(
     t: &mut TacticM<'_>,
     config: &Config,
 ) -> TacticResult<Vec<TSyntax>> {
+    // spec 036 FR4: try?'s evaluators changed in v4.37 and the family is held there; AutoTry's hook
+    // (not held) calls this from Rust, so on v4.37 it reaches the compiled original.
+    slean_version::if_ge_4_37! {
+        return collect_try_core_suggestions_v437(t, config.clone())
+            .map(|a| a.iter().cloned().collect());
+    }
     slean_tactic::elab::tactic::basic::focus(t, |t| {
         slean_tactic::elab::tactic::basic::with_main_context(t, |t| {
             let original_max_heartbeats = get_max_heartbeats(t);

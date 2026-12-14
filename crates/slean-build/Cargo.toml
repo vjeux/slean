@@ -7,12 +7,12 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+slean-version = { path = "../slean-version" }
 slean-panic = { path = "../slean-panic" }
 slean-record = { path = "../slean-record" }
 slean-term = { path = "../slean-term" }
 slean-ir = { path = "../slean-ir" }
 slean-olean = { path = "../slean-olean" }
-slean-version = { path = "../slean-version" }
 serde_json = { version = "1", features = ["preserve_order"] }
 rayon = "1.10"
 # spec 037 FR4: prebuilt dependencies from the CDN before a native `lake build`.

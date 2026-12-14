@@ -108,19 +108,39 @@ pub fn lift_loose_bvars(e: &Expr, s: u32, d: u32) -> Expr {
 }
 
 // The C entries' functions (slean-frontend's `native fn` lines name them, and Rust callers call
-// them directly instead of through lean-calls).
+// them directly instead of through lean-calls). Up to v4.36 C++ takes indices as `unsigned`, so a
+// `Nat` index past 32 bits is truncated; from v4.37 as `size_t` (lean4#12746, spec 036 FR2).
+
+/// Whether the target keeps an index's high bits (v4.37's `size_t`), not truncating it to 32.
+fn wide() -> bool {
+    slean_version::TARGET.minor() >= 37
+}
+
+/// The index as the C++ takes it: truncated to 32 bits up to v4.36; from v4.37 `None` past 32
+/// bits, where no expression's loose bound variable range reaches (the call is then the identity).
+fn narrow(v: usize) -> Option<u32> {
+    if wide() {
+        u32::try_from(v).ok()
+    } else {
+        Some(v as u32)
+    }
+}
 
 /// `Expr.hasLooseBVar e i` (false for a big `i`).
 pub fn has_loose_bvar_at(e: &Expr, i: &Nat) -> bool {
     i.as_obj()
         .unbox()
-        .is_some_and(|i| has_loose_bvar(e, i as u32))
+        .and_then(narrow)
+        .is_some_and(|i| has_loose_bvar(e, i))
 }
 
 /// `Expr.lowerLooseBVars e s d` (`e` itself for big arguments or `s < d`).
 pub fn lower(e: &Expr, s: &Nat, d: &Nat) -> Expr {
     match (s.as_obj().unbox(), d.as_obj().unbox()) {
-        (Some(s), Some(d)) if s >= d => lower_loose_bvars(e, s as u32, d as u32),
+        (Some(s), Some(d)) if s >= d => match (narrow(s), narrow(d)) {
+            (Some(s), Some(d)) => lower_loose_bvars(e, s, d),
+            _ => e.clone(),
+        },
         _ => e.clone(),
     }
 }
@@ -128,7 +148,37 @@ pub fn lower(e: &Expr, s: &Nat, d: &Nat) -> Expr {
 /// `Expr.liftLooseBVars e s d` (`e` itself for big arguments).
 pub fn lift(e: &Expr, s: &Nat, d: &Nat) -> Expr {
     match (s.as_obj().unbox(), d.as_obj().unbox()) {
-        (Some(s), Some(d)) => lift_loose_bvars(e, s as u32, d as u32),
+        (Some(s), Some(d)) => match (narrow(s), narrow(d)) {
+            (Some(s), Some(d)) => lift_loose_bvars(e, s, d),
+            (None, _) => e.clone(),
+            (Some(s), None) => lift_wide(e, s, d),
+        },
         _ => e.clone(),
     }
+}
+
+/// v4.37's `lift_loose_bvars(e, s, d)` for a shift `d` past 32 bits: the loose bound variables
+/// `>= s` move up by `d`, their indices as big `Nat`s.
+fn lift_wide(e: &Expr, s: u32, d: usize) -> Expr {
+    if s >= e.loose_bvar_range() {
+        return e.clone();
+    }
+    let d = Nat::from_u64(d as u64);
+    replace_keeping(e, keep_below(s), |e, offset| {
+        let s1 = s.wrapping_add(offset);
+        if s1 < s {
+            return Some(e.clone());
+        }
+        let en = ExprNode::of(e);
+        if s1 >= en.loose_bvar_range() {
+            return Some(e.clone());
+        }
+        if en.kind == ExprKind::BVar && idx_ge(&en.fields[0], s1) {
+            Some(mk_bvar(
+                &Nat::add(Nat::cast_ref(&en.fields[0]), &d).into_obj(),
+            ))
+        } else {
+            None
+        }
+    })
 }

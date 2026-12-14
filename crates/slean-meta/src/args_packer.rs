@@ -454,14 +454,33 @@ pub mod unary {
 pub mod mutual {
     use super::*;
 
-    /// `Mutual.packType ds`.
+    /// `Mutual.packType ds`. From v4.37 on, the `PSum`s form a balanced binary tree, so the nesting
+    /// depth is logarithmic in the number of functions; up to three functions it is the same
+    /// `t₁ ⊕' t₂ ⊕' t₃` as the right-nested chain of v4.36.
     pub fn pack_type(m: &mut MetaM<'_>, ds: &[Expr]) -> R<Expr> {
-        let (last, rest) = ds.split_last().expect("Mutual.packType: an empty array");
-        let mut r = last.clone();
-        for d in rest.iter().rev() {
-            r = crate::app_builder::mk_app_m(m, N_PSUM.get(), &[d.clone(), r])?;
-        }
-        Ok(r)
+        slean_version::if_else_ge_4_37!({{
+            if ds.len() <= 1 {
+                return Ok(ds.first().cloned().unwrap_or_else(default_expr));
+            }
+            let k = num_left(ds.len());
+            let l = pack_type(m, &ds[..k])?;
+            let r = pack_type(m, &ds[k..])?;
+            crate::app_builder::mk_app_m(m, N_PSUM.get(), &[l, r])
+        }} else {{
+            let (last, rest) = ds.split_last().expect("Mutual.packType: an empty array");
+            let mut r = last.clone();
+            for d in rest.iter().rev() {
+                r = crate::app_builder::mk_app_m(m, N_PSUM.get(), &[d.clone(), r])?;
+            }
+            Ok(r)
+        }})
+    }
+
+    /// `numLeft n` (private, v4.37): the number of functions in the left subtree of a tree of
+    /// `n ≥ 2` functions.
+    #[allow(dead_code)] // v4.37's balanced tree only
+    fn num_left(n: usize) -> usize {
+        n / 2
     }
 
     /// `Mutual.unpackType n type`.
@@ -476,9 +495,16 @@ pub mod mutual {
                         m!("Mutual.unpackType: Expected PSum type, got ", ty.clone()),
                     );
                 };
-                let mut r = vec![ab[0].clone()];
-                r.extend(unpack_type(m, n - 1, &ab[1])?);
-                Ok(r)
+                slean_version::if_else_ge_4_37!({{
+                    let k = num_left(n);
+                    let mut r = unpack_type(m, k, &ab[0])?;
+                    r.extend(unpack_type(m, n - k, &ab[1])?);
+                    Ok(r)
+                }} else {{
+                    let mut r = vec![ab[0].clone()];
+                    r.extend(unpack_type(m, n - 1, &ab[1])?);
+                    Ok(r)
+                }})
             }
         }
     }
@@ -526,26 +552,76 @@ pub mod mutual {
                 ))
             }
         }
-        go(m, num_funcs, fidx, arg, 0, domain)
+        slean_version::if_else_ge_4_37!({{
+            let _ = go;
+            if num_funcs <= 1 {
+                return Ok(arg.clone());
+            }
+            let t = whnf_d(m, domain.clone())?;
+            let f = t.get_app_fn().clone();
+            let args = t.get_app_args();
+            if args.len() != 2 {
+                return Ok(panic_expr(
+                    "Lean.Meta.ArgsPacker.Mutual.pack",
+                    283,
+                    4,
+                    "assertion violation: args.size == 2\n    ",
+                ));
+            }
+            let k = num_left(num_funcs);
+            if fidx < k {
+                let r = pack(m, k, &args[0], fidx, arg)?;
+                Ok(app_n(
+                    konst(N_PSUM_INL.get(), const_levels(&f)),
+                    &[args[0].clone(), args[1].clone(), r],
+                ))
+            } else {
+                let r = pack(m, num_funcs - k, &args[1], fidx - k, arg)?;
+                Ok(app_n(
+                    konst(N_PSUM_INR.get(), const_levels(&f)),
+                    &[args[0].clone(), args[1].clone(), r],
+                ))
+            }
+        }} else {{
+            go(m, num_funcs, fidx, arg, 0, domain)
+        }})
     }
 
     /// `Mutual.unpack numFuncs expr`.
     pub fn unpack(num_funcs: usize, expr: &Expr) -> Option<(usize, Expr)> {
-        let mut funidx = 0;
-        let mut e = expr.clone();
-        while funidx + 1 < num_funcs {
-            if slean_data::vocab::expr::is_app_of_arity(&e, N_PSUM_INR.get(), Nat::small(3)) {
-                e = e.get_app_args()[2].clone();
-                funidx += 1;
-            } else if slean_data::vocab::expr::is_app_of_arity(&e, N_PSUM_INL.get(), Nat::small(3))
-            {
-                e = e.get_app_args()[2].clone();
-                break;
-            } else {
-                return None;
+        slean_version::if_else_ge_4_37!({{
+            if num_funcs <= 1 {
+                return Some((0, expr.clone()));
             }
-        }
-        Some((funidx, e))
+            let k = num_left(num_funcs);
+            if slean_data::vocab::expr::is_app_of_arity(expr, N_PSUM_INL.get(), Nat::small(3)) {
+                unpack(k, &expr.get_app_args()[2])
+            } else if slean_data::vocab::expr::is_app_of_arity(expr, N_PSUM_INR.get(), Nat::small(3)) {
+                let (funidx, e) = unpack(num_funcs - k, &expr.get_app_args()[2])?;
+                Some((k + funidx, e))
+            } else {
+                None
+            }
+        }} else {{
+            let mut funidx = 0;
+            let mut e = expr.clone();
+            while funidx + 1 < num_funcs {
+                if slean_data::vocab::expr::is_app_of_arity(&e, N_PSUM_INR.get(), Nat::small(3)) {
+                    e = e.get_app_args()[2].clone();
+                    funidx += 1;
+                } else if slean_data::vocab::expr::is_app_of_arity(
+                    &e,
+                    N_PSUM_INL.get(),
+                    Nat::small(3),
+                ) {
+                    e = e.get_app_args()[2].clone();
+                    break;
+                } else {
+                    return None;
+                }
+            }
+            Some((funidx, e))
+        }})
     }
 
     /// `Mutual.mkCodomain types x`.
@@ -585,7 +661,65 @@ pub mod mutual {
                 Ok(instantiate1(&binding_body(&types[i]), x))
             }
         }
-        go(m, types, &u, x, 0)
+        slean_version::if_else_ge_4_37!({{
+            let _ = go;
+            go_balanced(m, &u, types, x)
+        }} else {{
+            go(m, types, &u, x, 0)
+        }})
+    }
+
+    /// v4.37's `mkCodomain.go u types x`: the case splits follow the balanced `PSum` tree.
+    #[allow(dead_code)] // v4.37 only
+    fn go_balanced(m: &mut MetaM<'_>, u: &Level, types: &[Expr], x: &Expr) -> R<Expr> {
+        if types.len() <= 1 {
+            return Ok(instantiate1(&binding_body(&types[0]), x));
+        }
+        let k = num_left(types.len());
+        let xt = m.infer_type(x.clone())?;
+        let x_type = whnf_d(m, xt)?;
+        if !slean_data::vocab::expr::is_app_of_arity(&x_type, N_PSUM.get(), Nat::small(2)) {
+            return Ok(panic_expr(
+                "Lean.Meta.ArgsPacker.Mutual.mkCodomain.go",
+                330,
+                4,
+                "assertion violation: xType.isAppOfArity ``PSum 2\n    ",
+            ));
+        }
+        let x_args = x_type.get_app_args();
+        let n1 = mk_fresh_user_name(m, N__X.get())?;
+        let minor1 = with_local_decl_d(m, n1, x_args[0].clone(), |m, y| {
+            let r = go_balanced(m, u, &types[..k], &y)?;
+            lambda_fvars(m, &[y], r)
+        })?;
+        let n2 = mk_fresh_user_name(m, N__X.get())?;
+        let minor2 = with_local_decl_d(m, n2, x_args[1].clone(), |m, y| {
+            let r = go_balanced(m, u, &types[k..], &y)?;
+            lambda_fvars(m, &[y], r)
+        })?;
+        Ok(mk_cases_on(u, &x_type, x, minor1, minor2))
+    }
+
+    /// v4.37's `mkCodomain.mkCasesOn u xType x minor1 minor2`: the case split on `x : A ⊕' B`
+    /// into `minor1 : A → Sort u` and `minor2 : B → Sort u`, omitted when both branches have the
+    /// same type, which does not depend on the branch's argument.
+    #[allow(dead_code)] // v4.37 only
+    fn mk_cases_on(u: &Level, x_type: &Expr, x: &Expr, minor1: Expr, minor2: Expr) -> Expr {
+        let r1 = binding_body(&minor1);
+        if r1.loose_bvar_range() == 0
+            && slean_leanobj::expr_eq::expr_eqv(&r1, &binding_body(&minor2))
+        {
+            return r1;
+        }
+        let motive = Expr::lam(
+            N__X.get().clone(),
+            x_type.clone(),
+            Expr::sort(u.clone()),
+            BinderInfo::Default,
+        );
+        let us = List::cons(Level::succ(u.clone()), const_levels(x_type.get_app_fn()));
+        let cases_on = app_n(konst(N_PSUM_CASES_ON.get(), us), &x_type.get_app_args());
+        app_n(cases_on, &[motive, x.clone(), minor1, minor2])
     }
 
     /// `Mutual.uncurryType types`.
@@ -652,8 +786,57 @@ pub mod mutual {
         mk_arrow(m, domain, codomain)
     }
 
-    /// `casesOn x codomain alts`.
+    /// `casesOn x codomain alts` (private). From v4.37 on, the case splits follow the balanced `PSum`
+    /// tree.
     fn cases_on(m: &mut MetaM<'_>, x: &Expr, codomain: &Expr, alts: &[Expr]) -> R<Expr> {
+        slean_version::if_else_ge_4_37!({
+            cases_on_balanced(m, x, codomain, alts)
+        } else {
+            cases_on_chain(m, x, codomain, alts)
+        })
+    }
+
+    /// v4.37's `casesOn x codomain alts`: `PSum.casesOn` on `x`, each half of `alts` in a branch.
+    #[allow(dead_code)] // v4.37 only
+    fn cases_on_balanced(m: &mut MetaM<'_>, x: &Expr, codomain: &Expr, alts: &[Expr]) -> R<Expr> {
+        if alts.is_empty() {
+            return throw(m, m!("Mutual.casesOn: no alternatives"));
+        }
+        if alts.len() == 1 {
+            return Ok(beta(&alts[0], &[x.clone()]));
+        }
+        let t = m.infer_type(x.clone())?;
+        let Some(ab) = crate::expr_match::safe::app_args_m(m, &t, N_PSUM.get(), 2) else {
+            return throw(m, m!("Mutual.casesOn: Expected PSum type, got ", t));
+        };
+        let (a, b) = (ab[0].clone(), ab[1].clone());
+        let u = crate::infer_type::get_level(m, codomain)?;
+        let us = const_levels(t.get_app_fn());
+        let motive = lambda_fvars(m, &[x.clone()], codomain.clone())?;
+        let mk_alt = |m: &mut MetaM<'_>, ctor: &Name, d: &Expr, alts: &[Expr]| -> R<Expr> {
+            if alts.len() == 1 {
+                return Ok(alts[0].clone());
+            }
+            let n = mk_fresh_user_name(m, N__X.get())?;
+            with_local_decl_d(m, n, d.clone(), |m, y| {
+                let c = app_n(konst(ctor, us.clone()), &[a.clone(), b.clone(), y.clone()]);
+                let codomain2 = beta(&motive, &[c]);
+                let r = cases_on_balanced(m, &y, &codomain2, alts)?;
+                lambda_fvars(m, &[y], r)
+            })
+        };
+        let k = num_left(alts.len());
+        let alt1 = mk_alt(m, N_PSUM_INL.get(), &a, &alts[..k])?;
+        let alt2 = mk_alt(m, N_PSUM_INR.get(), &b, &alts[k..])?;
+        Ok(app_n(
+            konst(N_PSUM_CASES_ON.get(), List::cons(u, us.clone())),
+            &[a.clone(), b.clone(), motive.clone(), x.clone(), alt1, alt2],
+        ))
+    }
+
+    /// v4.36's `casesOn x codomain alts`: the right-nested chain.
+    #[allow(dead_code)] // up to v4.36
+    fn cases_on_chain(m: &mut MetaM<'_>, x: &Expr, codomain: &Expr, alts: &[Expr]) -> R<Expr> {
         match alts {
             [] => throw(m, m!("Mutual.casesOn: no alternatives")),
             [alt] => Ok(beta(alt, &[x.clone()])),
@@ -676,7 +859,7 @@ pub mod mutual {
                             &[a.clone(), b.clone(), y.clone()],
                         );
                         let codomain2 = beta(&motive, &[inr]);
-                        let r = cases_on(m, &y, &codomain2, rest)?;
+                        let r = cases_on_chain(m, &y, &codomain2, rest)?;
                         lambda_fvars(m, &[y], r)
                     })?
                 };
@@ -802,10 +985,28 @@ pub fn uncurry_with_type(
     mutual::uncurry_with_type(m, result_type, &un)
 }
 
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `ArgsPacker.uncurryND argsPacker es`: v4.37's compiled original (held there: v4.37 packs
+        /// the functions' arguments in a balanced tree of `PSum`s).
+        fn uncurry_nd_v437(m: &mut MetaM<'_>, args_packer0: &lean_types::lean::meta::args_packer::basic::ArgsPacker, es1: &LArray<Expr>) -> core::result::Result<Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_ArgsPacker_uncurryND"(args_packer0, es1, m..4);
+    }
+}
+
 /// `ArgsPacker.uncurryND argsPacker es`.
 pub fn uncurry_nd(m: &mut MetaM<'_>, vn: &[Vec<Name>], es: &[Expr]) -> R<Expr> {
-    let un = zip_unary_uncurry(m, vn, es)?;
-    mutual::uncurry_nd(m, &un)
+    // v4.37 packs the arguments in a balanced tree of `PSum`s (Lean/Meta/ArgsPacker.lean): every
+    // ArgsPacker port is held there, and Rust callers reach the compiled original.
+    slean_version::if_else_ge_4_37!({{
+        use lean_types::lean::meta::args_packer::basic::{ArgsPacker, ArgsPackerApi as _};
+        let var_namess: LArray<LArray<Name>> =
+            LArray::from_vec(vn.iter().map(|ns| LArray::from_vec(ns.clone())).collect());
+        let ap = ArgsPacker::mk(var_namess);
+        uncurry_nd_v437(m, &ap, &LArray::from_vec(es.to_vec()))
+    }} else {{
+        let un = zip_unary_uncurry(m, vn, es)?;
+        mutual::uncurry_nd(m, &un)
+    }})
 }
 
 /// `ArgsPacker.curryProj argsPacker e i`.

@@ -7,6 +7,7 @@
 //! sharing test (`replace_rec_fn` caches only shared subterms; Lean functions update their
 //! arguments in place when they are exclusive).
 
+use crate::V4_37;
 use crate::cpp_map::{CppKey, CppMap};
 use crate::declaration::*;
 use crate::environment::{Diagnostics, Environment};
@@ -266,13 +267,18 @@ pub struct TypeChecker<'d> {
     lparams: Option<Obj>,
 }
 
-/// `to_proj_idx`: the projection index, if it fits in 32 bits.
-fn to_proj_idx(idx: &Obj) -> Option<u32> {
+/// `to_proj_idx`: the projection index, if small; up to v4.36 also only if it fits in 32 bits
+/// (projection indices were `unsigned` there, `size_t` from v4.37).
+fn to_proj_idx(idx: &Obj) -> Option<usize> {
     let n = Nat::view(idx);
     if !n.is_small() {
         return None;
     }
-    u32::try_from(n.get_small_value()).ok()
+    let v = n.get_small_value();
+    if !V4_37 && u32::try_from(v).is_err() {
+        return None;
+    }
+    usize::try_from(v).ok()
 }
 
 fn is_eager_reduce_app(e: &Obj) -> bool {
@@ -666,7 +672,7 @@ impl<'d> TypeChecker<'d> {
                 if is_prop_type && !self.is_prop(binding_domain(&r))? {
                     return Err(KernelError::invalid_proj(self.env(), &self.lctx, e));
                 }
-                let p = mk_proj(i_name, &Nat::from_u64(u64::from(i)), proj_expr(e));
+                let p = mk_proj(i_name, &Nat::from_u64(i as u64), proj_expr(e));
                 r = instantiate1(binding_body(&r), &p);
             } else {
                 r = binding_body(&r).clone();
@@ -800,7 +806,7 @@ impl<'d> TypeChecker<'d> {
         Ok(e.clone())
     }
 
-    fn reduce_proj_core(&mut self, mut c: Obj, sname: &Obj, idx: u32) -> R<Option<Obj>> {
+    fn reduce_proj_core(&mut self, mut c: Obj, sname: &Obj, idx: usize) -> R<Option<Obj>> {
         if is_string_lit(&c) {
             let k = string_lit_to_constructor(&c);
             c = self.whnf(&k)?;
@@ -819,8 +825,8 @@ impl<'d> TypeChecker<'d> {
             return Ok(None);
         }
         let nparams = mk_val.ctor_nparams();
-        if nparams + (idx as usize) < args.len() {
-            Ok(Some(args[nparams + idx as usize].clone()))
+        if nparams + idx < args.len() {
+            Ok(Some(args[nparams + idx].clone()))
         } else {
             Ok(None)
         }
@@ -1280,6 +1286,9 @@ impl<'d> TypeChecker<'d> {
     }
 
     fn try_eta_struct_core(&mut self, t: &Obj, s: &Obj) -> R<bool> {
+        if V4_37 {
+            return self.try_eta_struct_core_v4_37(t, s);
+        }
         let f = get_app_fn(s).clone();
         if !is_const(&f) {
             return Ok(false);
@@ -1314,6 +1323,65 @@ impl<'d> TypeChecker<'d> {
             }
         }
         Ok(true)
+    }
+
+    /// v4.37's `try_eta_struct_core`: `s` may also be a constructor applied to fewer than all its
+    /// parameters and fields. Once the types agree, both sides are applied to new free variables
+    /// for the missing arguments (the binders of `s`'s type, a constructor's
+    /// `As → fields → I As`, so no `whnf`), in a local context restored afterwards; then each
+    /// field of `s` must be the corresponding projection of `t`.
+    fn try_eta_struct_core_v4_37(&mut self, t: &Obj, s: &Obj) -> R<bool> {
+        let sf = get_app_fn(s).clone();
+        if !is_const(&sf) {
+            return Ok(false);
+        }
+        let sf_info = self.get_const(const_name(&sf))?;
+        if !sf_info.is_constructor() {
+            return Ok(false);
+        }
+        let sf_val = sf_info.to_constructor_val();
+        if !is_non_rec_structure(self.env(), sf_val.ctor_induct()) {
+            return Ok(false);
+        }
+        let t_type = self.infer(t)?;
+        let s_type = self.infer(s)?;
+        if !self.is_def_eq(&t_type, &s_type)? {
+            return Ok(false);
+        }
+        drop(t_type);
+        self.with_saved_lctx(|tc| {
+            let num_ctor_args = sf_val.ctor_nparams() + sf_val.ctor_nfields();
+            let (mut t, mut s) = (t.clone(), s.clone());
+            if get_app_num_args(&s) < num_ctor_args {
+                let mut fvars: Args = Args::new();
+                let mut s_type = s_type;
+                while is_pi(&s_type) {
+                    let x = tc.lctx.mk_local_decl(
+                        &mut tc.st.ngen,
+                        binding_name(&s_type),
+                        binding_domain(&s_type),
+                        binding_info(&s_type),
+                    );
+                    s_type = instantiate1(binding_body(&s_type), &x);
+                    fvars.push(x);
+                }
+                t = mk_app_n(&t, &fvars);
+                s = mk_app_n(&s, &fvars);
+            }
+            let mut s_args: Args = Args::new();
+            get_app_args(&s, &mut s_args);
+            for i in sf_val.ctor_nparams()..s_args.len() {
+                let proj = mk_proj(
+                    sf_val.ctor_induct(),
+                    &Nat::from_u64((i - sf_val.ctor_nparams()) as u64),
+                    &t,
+                );
+                if !tc.is_def_eq(&proj, &s_args[i])? {
+                    return Ok(false);
+                }
+            }
+            Ok(true)
+        })
     }
 
     fn try_eta_struct(&mut self, t: &Obj, s: &Obj) -> R<bool> {
@@ -1581,6 +1649,13 @@ impl<'d> TypeChecker<'d> {
                 return Ok(true);
             }
         }
+        // v4.37 tries proof irrelevance before `whnf_core`, on the terms themselves.
+        if V4_37 {
+            let r = self.is_def_eq_proof_irrel(t, s)?;
+            if r != LBool::Undef {
+                return Ok(r == LBool::True);
+            }
+        }
         let mut t_n = self.whnf_core(t, false, true)?;
         let mut s_n = self.whnf_core(s, false, true)?;
         if !is_eqp(&t_n, t) || !is_eqp(&s_n, s) {
@@ -1589,9 +1664,11 @@ impl<'d> TypeChecker<'d> {
                 return Ok(r == LBool::True);
             }
         }
-        let r = self.is_def_eq_proof_irrel(&t_n, &s_n)?;
-        if r != LBool::Undef {
-            return Ok(r == LBool::True);
+        if !V4_37 {
+            let r = self.is_def_eq_proof_irrel(&t_n, &s_n)?;
+            if r != LBool::Undef {
+                return Ok(r == LBool::True);
+            }
         }
         let r = self.lazy_delta_reduction(&mut t_n, &mut s_n)?;
         if r != LBool::Undef {

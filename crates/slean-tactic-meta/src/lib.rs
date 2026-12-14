@@ -21,7 +21,10 @@ pub mod helpers;
 pub mod meta;
 pub mod meta_startup;
 pub mod quote;
-pub mod tactic_doc_attrs;
+// spec 036 FR4: Parser.Tactic.Doc's attribute initFns are held on v4.37 (their lambdas were renumbered there).
+slean_version::if_lt_4_37! {
+    pub mod tactic_doc_attrs;
+}
 pub mod try_startup;
 /// slean-parser's port of `Lean.Parser.Tactic.Doc`, whose entries this crate holds with the
 /// module's attributes (one export block per module).

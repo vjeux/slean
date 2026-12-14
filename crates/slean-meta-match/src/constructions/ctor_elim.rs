@@ -454,8 +454,12 @@ pub mod exports {
         ctor_elim_name(&ind_name)
     }
 
-    pub fn mk_constructor_elim_name(ind_name: &Name, con_name: Name) -> Name {
-        crate::constructions::constructor_elim_name(ind_name, &con_name)
+    /// `indName` is borrowed by v4.36's compiled signature and owned by v4.37's.
+    pub fn mk_constructor_elim_name(
+        ind_name: impl std::borrow::Borrow<Name>,
+        con_name: Name,
+    ) -> Name {
+        crate::constructions::constructor_elim_name(ind_name.borrow(), &con_name)
     }
 
     pub fn mk_ctor_elim(m: &mut MetaM<'_>, ind_name: Name) -> R<()> {
@@ -493,9 +497,10 @@ pub mod private_entries {
         })
     }
     /// `asPrivateAs n1 n2`: `n1`'s user name under `n2`'s private prefix, if any.
-    pub fn as_private_as_e(n1: Name, n2: &Name) -> Name {
+    /// `n₂` is borrowed by v4.36's compiled signature and owned by v4.37's.
+    pub fn as_private_as_e(n1: Name, n2: impl std::borrow::Borrow<Name>) -> Name {
         let user = slean_core::private_name::private_to_user_name(n1);
-        match slean_core::private_name::private_prefix_q(n2).get() {
+        match slean_core::private_name::private_prefix_q(n2.borrow()).get() {
             Some(p) => lean_calls::init::prelude::name_append_core(p, user),
             None => user,
         }

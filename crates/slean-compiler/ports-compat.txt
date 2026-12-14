@@ -15,3 +15,20 @@
 <=4.34 _private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateDelImp = compat_entries::update_del_imp_v433
 <=4.34 _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.quoteString = compat_entries::quote_string_entry_v433
 <=4.34 Lean.Compiler.LCNF.toDecl = hold
+
+# ---- port-drift 4.36 → 4.37: ports whose Lean source 4.37 changed, held there until re-ported (cargo xtask port-drift --write-compat) ----
+>=4.37 Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders = pending
+>=4.37 Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_153._boxed_const_1 = pending
+>=4.37 Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_157._boxed_const_1 = pending
+>=4.37 Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_97._boxed_const_1 = pending
+>=4.37 Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._lam_0 = pending
+>=4.37 Lean.Compiler.LCNF.toLCNFType = pending
+>=4.37 _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.ctorElim = pending
+>=4.37 _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.infer = pending
+>=4.37 _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.litValueImpureType = pending
+>=4.37 _private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.impureIrrelevantType = pending
+# ---- end of port-drift 4.37 ----
+# perf-elab-kernel: redone for v4.37 (infer.collectLetValue owns a let-bound literal allocated at run time: OwnReason.literalResult)
+>=4.37 _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.infer = lcnf::impure::infer_borrow::infer
+# perf-elab-kernel: redone for v4.37 (a Nat literal past 2^31 - 1 is tobject: Nat.isPossibleRef)
+>=4.37 _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.litValueImpureType = lcnf::impure::to_impure::lit_value_impure_type

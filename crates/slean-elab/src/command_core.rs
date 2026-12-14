@@ -103,6 +103,14 @@ pub fn run_core_with<A>(m: &mut CommandM<'_>, x: impl FnOnce(&mut CoreM<'_>) -> 
         ctx.suppress_elab_errors(),
         false,
     );
+    // v4.37's `checkDeprecated := ctx.checkDeprecated`: the command's (`Command.withoutCheckDeprecated`
+    // turns it off for generated code such as `declare_config_elab`'s, tests/elab/deprecated_config).
+    let core_ctx = slean_version::if_else_ge_4_37!({{
+        use lean_types::lean::elab::command::ContextApi as _;
+        lean_types::compat::core_ctx_with_check_deprecated(core_ctx, ctx.check_deprecated())
+    }} else {
+        core_ctx
+    });
     let info: InfoState = s.info_state().clone();
     let core_info = InfoState::mk(
         info.enabled(),
@@ -111,7 +119,7 @@ pub fn run_core_with<A>(m: &mut CommandM<'_>, x: impl FnOnce(&mut CoreM<'_>) -> 
         ::lean_obj::retype(slean_data::data::persistent_array::empty()),
     );
     let recorded_deps: Obj = slean_version::if_else_ge_4_36!({
-        lean_types::lean::core_m::RecordedDeps::mk(
+        lean_types::compat::recorded_deps_mk(
             LArray::new(),
             slean_data::lean_globals::lean::data::options::EMPTY.get().clone(),
             LArray::new(),
@@ -198,7 +206,7 @@ pub fn lift_command_elab_m_core(core: &mut CoreM<'_>, cmd: Obj, throw_on_error: 
     let s = core.get_state();
     let ctx = core.ctx().clone();
     let cold = ctx.to_cold().clone();
-    let cmd_ctx = lean_types::lean::elab::command::Context::mk(
+    let cmd_ctx = lean_types::compat::command_context_mk(
         cold.file_name().clone(),
         cold.file_map().clone(),
         ctx.curr_rec_depth().clone(),
@@ -211,6 +219,13 @@ pub fn lift_command_elab_m_core(core: &mut CoreM<'_>, cmd: Obj, throw_on_error: 
         cold.cancel_tk_q().clone(),
         ctx.suppress_elab_errors(),
     );
+    // v4.37 forwards Core's `checkDeprecated` (Lean/Elab/Command.lean's `liftCommandElabMCore`).
+    let cmd_ctx = slean_version::if_else_ge_4_37!({{
+        use lean_types::lean::elab::command::ContextApi as _;
+        cmd_ctx.with_check_deprecated(ctx.check_deprecated())
+    }} else {
+        cmd_ctx
+    });
     let scope = Scope::mk(
         LString::new(""),
         cold.options().clone(),

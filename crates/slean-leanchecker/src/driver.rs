@@ -218,10 +218,25 @@ pub fn replay_from_fresh(module: Name) -> Result<(), IoError> {
     let r = (|| -> Result<(), IoError> {
         let empty = slean_env::environment::mk_empty_environment(0)?;
         let constants = slean_env::environment::constants(env.clone());
-        let map1: HashMap<Name, ConstantInfo> = {
-            use lean_types::lean::data::s_map::SMapApi;
-            constants.map1().clone()
-        };
+        // v4.37: `env.constants.map₁.foldl (fun m n c => m.insert n c) ({} : Std.HashMap Name
+        // ConstantInfo)` (the imported constants in their tries' order); before, `map₁` itself.
+        let map1: HashMap<Name, ConstantInfo> = slean_version::if_else_ge_4_37!({
+            {
+                use lean_types::lean::const_map::ConstMapApi as _;
+                lean_containers::const_trie::fold(
+                    lean_obj::Value::as_obj(constants.map1()),
+                    HashMap::empty(),
+                    |m: HashMap<Name, ConstantInfo>, n, c| {
+                        m.insert(n.clone(), ConstantInfo::cast_ref(c).clone())
+                    },
+                )
+            }
+        } else {
+            {
+                use lean_types::lean::data::s_map::SMapApi;
+                constants.map1().clone()
+            }
+        });
         kernel_replay(map1, slean_env::environment::to_kernel_env(empty))?;
         Ok(())
     })();
@@ -540,4 +555,31 @@ pub fn main(args: List<LString>) -> Result<u32, IoError> {
         let fresh = has("--fresh");
         check_olean(&args, fresh, verbose, silent)
     }
+}
+
+/// `finalizeImport s imports opts trustLevel leakEnv loadExts level isModule loadIRSig`, called
+/// the version's way: from v4.37 the compiled function takes the import state owned.
+#[allow(clippy::too_many_arguments)]
+fn finalize_import(
+    s: &ImportState,
+    imports: lean_obj::LArray<lean_types::lean::setup::Import>,
+    opts: lean_types::lean::data::options::Options,
+    trust_level: u32,
+    leak_env: bool,
+    load_exts: bool,
+    level: u8,
+    is_module: bool,
+    load_ir_sig: bool,
+) -> Result<lean_types::lean::environment::LeanEnvironment, IoError> {
+    slean_env::module_data::finalize_import(
+        s,
+        imports,
+        opts,
+        trust_level,
+        leak_env,
+        load_exts,
+        lean_types::lean::environment::OLeanLevel::from_repr(level),
+        is_module,
+        load_ir_sig,
+    )
 }

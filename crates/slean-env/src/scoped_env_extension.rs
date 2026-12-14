@@ -903,18 +903,42 @@ pub fn register_simple_scoped_env_extension(
     } else {
         (false, false, LOption::none())
     });
-    let d = lean_types::compat::scoped_env_ext_descr_mk::<Obj, Obj, Obj>(
-        descr.name().clone(),
-        rsse_mk_initial_lam_pap(descr.initial().clone()).into_obj(),
-        rsse_of_olean_entry_lam_pap().into_obj(),
-        rsse_id_lam_pap().into_obj(),
-        descr.add_entry().clone(),
-        descr.finalize_import().clone(),
-        descr.export_entry_q().clone(),
-        track_gen,
-        log_writes,
-        entry_decl_q,
-    );
+    let d = slean_version::if_else_ge_4_37!({
+        {
+            // v4.37 passes the descriptor's own `addImportedEntry` and `importGlobals` (defaults:
+            // `addEntry`, and `addImportedGlobals (pure initial) (fun _ a => pure a) addImportedEntry`).
+            use lean_types::lean::scoped_env_extension::{
+                ScopedEnvExtensionDescr, ScopedEnvExtensionDescrApi as _,
+            };
+            ScopedEnvExtensionDescr::<Obj, Obj, Obj>::mk(
+                descr.name().clone(),
+                rsse_mk_initial_lam_pap(descr.initial().clone()).into_obj(),
+                rsse_of_olean_entry_lam_pap().into_obj(),
+                rsse_id_lam_pap().into_obj(),
+                descr.add_entry().clone(),
+                descr.add_imported_entry().clone(),
+                descr.finalize_import().clone(),
+                descr.export_entry_q().clone(),
+                track_gen,
+                log_writes,
+                entry_decl_q,
+                descr.import_globals().clone(),
+            )
+        }
+    } else {
+        lean_types::compat::scoped_env_ext_descr_mk::<Obj, Obj, Obj>(
+            descr.name().clone(),
+            rsse_mk_initial_lam_pap(descr.initial().clone()).into_obj(),
+            rsse_of_olean_entry_lam_pap().into_obj(),
+            rsse_id_lam_pap().into_obj(),
+            descr.add_entry().clone(),
+            descr.finalize_import().clone(),
+            descr.export_entry_q().clone(),
+            track_gen,
+            log_writes,
+            entry_decl_q,
+        )
+    });
     let ext = register_scoped_env_extension_unsafe(d)?;
     // Pure by construction (`ofOLeanEntry` returns its entry, `mkInitial` the initial state):
     // `SLEAN_PARALLEL_IMPORT` may compute its imported state on a worker, `SLEAN_LAZY_IMPORT` on

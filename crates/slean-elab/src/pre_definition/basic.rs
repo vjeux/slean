@@ -296,8 +296,12 @@ fn is_unsafe(pre_def: &PreDefinition) -> bool {
     pre_def.modifiers().is_unsafe()
 }
 
-/// `addAsAxiom preDef`: the predefinition added (temporarily) as an axiom.
-pub fn add_as_axiom(m: &mut MetaM<'_>, pre_def: &PreDefinition) -> Result<()> {
+/// `addAsAxiom preDef`: the predefinition added (temporarily) as an axiom (`preDef` owned from v4.37, spec 036 FR4).
+pub fn add_as_axiom(
+    m: &mut MetaM<'_>,
+    pre_def: impl std::borrow::Borrow<PreDefinition>,
+) -> Result<()> {
+    let pre_def = pre_def.borrow();
     with_ref_meta(m, pre_def.r#ref(), |m| {
         let decl = Declaration::axiom_decl(AxiomVal::mk(constant_val(pre_def), is_unsafe(pre_def)));
         slean_env::add_decl::add_decl(m.inner_mut(), decl, false)?;

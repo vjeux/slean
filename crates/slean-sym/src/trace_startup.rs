@@ -199,6 +199,9 @@ lean_obj::import! {
 }
 }
 
+// spec 036 FR4: held on v4.37, whose registerReservedNamePredicate takes a filter first: the compiled
+// initFns of PartialFixpoint.Induction register Lean's own predicates there.
+slean_version::if_lt_4_37! {
 /// `registerReservedNamePredicate p; registerReservedNameAction act` with both closures over
 /// exported entries (spec 002 FR26), every value multi-threaded (FR25); `fast` is the predicate's
 /// form over borrowed arguments, which `isReservedName` calls instead of applying `p`.
@@ -299,4 +302,5 @@ lean_obj::import! {
     pap fn induct_action_pap(empty: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_PreDefinition_PartialFixpoint_Induction_0__Lean_Elab_PartialFixpoint_initFn___lam__0_00___x40_Lean_Elab_PreDefinition_PartialFixpoint_Induction_411941085____hygCtx___hyg_2____boxed" / 5;
     pap fn is_partial_correctness_name_pap() -> lean_obj::closure::Closure = "l___private_Lean_Elab_PreDefinition_PartialFixpoint_Induction_0__Lean_Elab_PartialFixpoint_isPartialCorrectnessName___boxed" / 2;
     pap fn partial_correctness_action_pap(empty: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_PreDefinition_PartialFixpoint_Induction_0__Lean_Elab_PartialFixpoint_initFn___lam__0_00___x40_Lean_Elab_PreDefinition_PartialFixpoint_Induction_2457962117____hygCtx___hyg_2____boxed" / 5;
+}
 }

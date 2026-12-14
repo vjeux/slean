@@ -6,9 +6,7 @@ use lean_obj::{LString, Obj, Value};
 use lean_types::Option as LOption;
 use lean_types::init::prelude::{Except, Name, Syntax};
 use lean_types::init::system::io_error::Error as IoError;
-use lean_types::lean::attributes::{
-    AttributeApplicationTime, AttributeImplCore, ParametricAttribute, ParametricAttributeImpl,
-};
+use lean_types::lean::attributes::ParametricAttribute;
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::exception::Exception;
 use lean_types::monad::CoreM;
@@ -88,23 +86,35 @@ slean_core::static_name! {
     selection = "46:19-46:36"
 )]
 pub fn init_fn() -> Result<ParametricAttribute<Name>, IoError> {
-    use lean_types::lean::attributes::{
-        AttributeImplCoreApi as _, ParametricAttributeImplApi as _,
-    };
-    let core = AttributeImplCore::mk(
-        LEAN_COMPILER_IMPLEMENTED_BY_ATTR.get().clone(),
-        IMPLEMENTED_BY.get().clone(),
-        LString::new("name of the Lean (probably unsafe) function that implements opaque constant"),
-        AttributeApplicationTime::AfterTypeChecking,
-    );
-    let r#impl = ParametricAttributeImpl::<lean_obj::Obj>::mk(
-        core,
-        init_fn_get_param().into_obj(),
-        init_fn_after_set().into_obj(),
-        false,
-        init_fn_filter_export(0).into_obj(),
-    );
-    slean_env::attributes::register_parametric_attribute(crate::shared(r#impl)).map(crate::recast)
+    // v4.37 renamed and rewrote this initFn (and renumbered its lambdas): ports-compat holds it
+    // there, so Lean's compiled initFn registers the attribute and this port is never called.
+    slean_version::if_else_ge_4_37!({
+        unreachable!("v4.37 holds ImplementedByAttr's initFn: its compiled original runs")
+    } else {
+        {
+            use lean_types::lean::attributes::{
+                AttributeApplicationTime, AttributeImplCore, AttributeImplCoreApi as _,
+                ParametricAttributeImpl, ParametricAttributeImplApi as _,
+            };
+            let core = AttributeImplCore::mk(
+                LEAN_COMPILER_IMPLEMENTED_BY_ATTR.get().clone(),
+                IMPLEMENTED_BY.get().clone(),
+                LString::new(
+                    "name of the Lean (probably unsafe) function that implements opaque constant",
+                ),
+                AttributeApplicationTime::AfterTypeChecking,
+            );
+            let r#impl = ParametricAttributeImpl::<lean_obj::Obj>::mk(
+                core,
+                init_fn_get_param().into_obj(),
+                init_fn_after_set().into_obj(),
+                false,
+                init_fn_filter_export(0).into_obj(),
+            );
+            slean_env::attributes::register_parametric_attribute(crate::shared(r#impl))
+                .map(crate::recast)
+        }
+    })
 }
 
 /// `withoutExporting x` in `CoreM` (`withExporting (isExporting := false)`): the environment
@@ -224,8 +234,10 @@ fn get_const_info(
 /// `getConstVal` at `CoreM`: slean-core's.
 use slean_core::rt::monad_env::get_const_val;
 
-lean_obj::import! {
-    pap fn init_fn_get_param() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_ImplementedByAttr_0__Lean_Compiler_initFn___lam__1_00___x40_Lean_Compiler_ImplementedByAttr_2873759278____hygCtx___hyg_2____boxed" / 5;
-    pap fn init_fn_after_set() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_ImplementedByAttr_0__Lean_Compiler_initFn___lam__2_00___x40_Lean_Compiler_ImplementedByAttr_2873759278____hygCtx___hyg_2____boxed" / 5;
-    pap fn init_fn_filter_export(skip_realize: u8) -> lean_obj::closure::Closure = "l___private_Lean_Compiler_ImplementedByAttr_0__Lean_Compiler_initFn___lam__3_00___x40_Lean_Compiler_ImplementedByAttr_2873759278____hygCtx___hyg_2____boxed" / 4;
+slean_version::if_lt_4_37! {
+    lean_obj::import! {
+        pap fn init_fn_get_param() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_ImplementedByAttr_0__Lean_Compiler_initFn___lam__1_00___x40_Lean_Compiler_ImplementedByAttr_2873759278____hygCtx___hyg_2____boxed" / 5;
+        pap fn init_fn_after_set() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_ImplementedByAttr_0__Lean_Compiler_initFn___lam__2_00___x40_Lean_Compiler_ImplementedByAttr_2873759278____hygCtx___hyg_2____boxed" / 5;
+        pap fn init_fn_filter_export(skip_realize: u8) -> lean_obj::closure::Closure = "l___private_Lean_Compiler_ImplementedByAttr_0__Lean_Compiler_initFn___lam__3_00___x40_Lean_Compiler_ImplementedByAttr_2873759278____hygCtx___hyg_2____boxed" / 4;
+    }
 }

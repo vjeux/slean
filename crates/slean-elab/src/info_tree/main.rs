@@ -1250,9 +1250,7 @@ pub(crate) fn meta_state_with_mctx(
     mctx: lean_types::lean::metavar_context::MetavarContext,
 ) -> lean_types::lean::meta::basic::State {
     use lean_containers::persistent_array::PersistentArrayExt as _;
-    use lean_types::lean::meta::basic::{
-        Cache, CacheApi as _, Diagnostics, DiagnosticsApi as _, State, StateApi as _,
-    };
+    use lean_types::lean::meta::basic::{Diagnostics, DiagnosticsApi as _, State, StateApi as _};
     // An empty `PersistentHashMap` is the same object whatever its key and value types.
     fn empty<T: lean_obj::Value>() -> T {
         use lean_containers::PersistentHashMapExt as _;
@@ -1262,7 +1260,16 @@ pub(crate) fn meta_state_with_mctx(
     }
     State::mk(
         mctx,
-        Cache::mk(empty(), empty(), empty(), empty(), empty(), empty()),
+        // `{}`; v4.37's caches are typed (a BudgetedCache, the SynthInstanceCache, the unfold cache):
+        // its `Inhabited` default there.
+        slean_version::if_else_ge_4_37!({
+            lean_calls::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
+                .get()
+                .clone()
+        } else {{
+            use lean_types::lean::meta::basic::{Cache, CacheApi as _};
+            Cache::mk(empty(), empty(), empty(), empty(), empty(), empty())
+        }}),
         lean_types::lean_std::data::tree_set::basic::TreeSet::from_obj(
             slean_data::lean_globals::lean::expr::INST_EMPTY_COLLECTION_F_VAR_ID_SET
                 .get()
@@ -1670,8 +1677,7 @@ pub fn context_info_run_core_m(
         || lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty();
     let recorded_deps: lean_obj::Obj = slean_version::if_else_ge_4_36!({
         {
-            use lean_types::lean::core_m::{RecordedDeps, RecordedDepsApi as _};
-            RecordedDeps::mk(
+            lean_types::compat::recorded_deps_mk(
                 lean_obj::LArray::new(),
                 slean_data::lean_globals::lean::data::options::EMPTY.get().clone(),
                 lean_obj::LArray::new(),

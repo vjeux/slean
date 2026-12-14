@@ -219,10 +219,15 @@ pub fn map_ext_contains<T: Value>(
     async_mode: &AsyncMode,
 ) -> bool {
     let _ = async_mode;
-    slean_version::if_else_ge_4_36!({
-        lean_calls::lean::env_extension::contains(inst, ext, env, decl_name, async_mode) // lean-calls: spec 036 FR4 (multi-version compat)
+    slean_version::if_else_ge_4_37!({
+        // v4.37 borrows the instance (`@&`).
+        lean_calls::lean::env_extension::contains(&inst, ext, env, decl_name, async_mode) // lean-calls: spec 036 FR4 (multi-version compat)
     } else {
-        lean_calls::lean::env_extension::contains(inst, ext, env, decl_name) // lean-calls: spec 036 FR4 (multi-version compat)
+        slean_version::if_else_ge_4_36!({
+            lean_calls::lean::env_extension::contains(inst, ext, env, decl_name, async_mode) // lean-calls: spec 036 FR4 (multi-version compat)
+        } else {
+            lean_calls::lean::env_extension::contains(inst, ext, env, decl_name) // lean-calls: spec 036 FR4 (multi-version compat)
+        })
     })
 }
 
@@ -298,7 +303,10 @@ pub fn core_ctx_option_flags(ctx: &lean_types::lean::core_m::Context) -> u16 {
     slean_version::if_else_ge_4_36!({
         ctx.option_flags()
     } else {
-        super::imports::option_flags_of_options(ctx.to_cold().options())
+        {
+            use lean_types::lean::core_m::ColdApi as _;
+            super::imports::option_flags_of_options(ctx.to_cold().options())
+        }
     })
 }
 
@@ -313,7 +321,10 @@ pub fn core_ctx_checked_options(
     slean_version::if_else_ge_4_36!({
         lean_calls::lean::core_m::checked_options(ctx) // lean-calls: spec 036 FR4 (multi-version compat)
     } else {
-        ctx.to_cold().options().clone()
+        {
+            use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+            ctx.to_cold().options().clone()
+        }
     })
 }
 

@@ -8,6 +8,9 @@
 //!   constants       : Array ConstantInfo
 //!   extraConstNames : Array Name
 //!   entries         : Array (Name × Array EnvExtensionEntry)
+//!   -- v4.37.0 adds the prefix trees `writeModule` sets (lean4 src/Lean/ConstTrie.lean):
+//!   constTrie?      : Option (ConstTrie ConstantInfo) := none
+//!   extraConstTrie? : Option (ConstTrie Unit) := none
 //!
 //! structure Import where              -- lean4 src/Lean/Setup.lean
 //!   module     : Name
@@ -45,12 +48,16 @@ pub struct ModuleData {
     pub extra_const_names: Vec<Ptr>,
     /// Per persistent environment extension: its name and the `Array` of its entries.
     pub entries: Vec<(Ptr, Ptr)>,
+    /// v4.37: the `Option (ConstTrie ConstantInfo)` and `Option (ConstTrie Unit)` objects
+    /// (`constTrie?`, `extraConstTrie?`); `None` in an earlier release's file.
+    pub const_tries: Option<(Ptr, Ptr)>,
 }
 
 impl ModuleData {
     pub fn read(img: &Image, p: Ptr) -> Result<ModuleData> {
         let o = img.ctor(p, "ModuleData")?;
-        if o.tag() != 0 || o.num_objs() != 5 {
+        // 5 objects up to v4.36, 7 from v4.37 (`constTrie?`, `extraConstTrie?`).
+        if o.tag() != 0 || (o.num_objs() != 5 && o.num_objs() != 7) {
             return Err(corrupt(format!("expected ModuleData at {p:?}")));
         }
         let is_module = o.scalar_bool(0)?;
@@ -85,6 +92,11 @@ impl ModuleData {
             }
             entries.push((pair.field(0)?, pair.field(1)?));
         }
+        let const_tries = if o.num_objs() == 7 {
+            Some((o.field(5)?, o.field(6)?))
+        } else {
+            None
+        };
         Ok(ModuleData {
             ptr: p,
             is_module,
@@ -93,6 +105,7 @@ impl ModuleData {
             constants,
             extra_const_names,
             entries,
+            const_tries,
         })
     }
 

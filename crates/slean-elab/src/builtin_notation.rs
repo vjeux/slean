@@ -5,7 +5,6 @@
 
 use crate::options::name_of;
 use crate::term::term_elab_m::{elab_term, elab_type, try_postpone_if_none_or_mvar};
-use lean_calls::lean::elab::term::term_elab_m::term_throw_error;
 use lean_obj::{HashEq, LArray, LString, LeanLazy, Nat, Value};
 use lean_types::Option as LOption;
 use lean_types::init::prelude::{Name, Syntax, SyntaxView};
@@ -1525,7 +1524,10 @@ pub fn elab_t_parser_macro_aux(
         let msg = slean_data::vocab::message_format::string_to_message_data_port(LString::new(
             "invalid `trailing_parser` macro, it must be used in definitions",
         ));
-        term_throw_error(m, msg)?;
+        crate::term::term_elab_m::throw_error_spec(
+            m,
+            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
+        )?;
         unreachable!("throwError returns no value")
     };
     use lean_types::init::meta::defs::QuoteApi as _;

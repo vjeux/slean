@@ -6,7 +6,6 @@
 //! What an `initFn` stores in a global table is made persistent-safe first
 //! (`lean_obj::Shared::new(v).into_inner()`): the originals register closed terms.
 
-use lean_obj::closure::Closure;
 use lean_obj::{LArray, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::prelude::*;
@@ -14,6 +13,7 @@ use lean_types::prelude::*;
 type IoError = lean_types::init::system::io_error::Error;
 
 /// `Lean.Doc.<s>`.
+#[allow(dead_code)] // v4.37 holds the extensions' initFns, its only users.
 fn doc_name(s: &str) -> Name {
     let n = Name::str(Name::anonymous(), lean_obj::LString::new("Lean"));
     let n = Name::str(n, lean_obj::LString::new("Doc"));
@@ -70,6 +70,11 @@ pub fn init_fn_builtin_code_block_suggestions() -> Result<Obj, IoError> {
 }
 
 // ----- the scoped extensions (`registerSimpleScopedEnvExtension { addEntry, initial }`) -----
+
+// Up to v4.36: v4.37's scoped-extension descriptors have more lambdas (renumbered), so these
+// initFns and their lambdas are held there and the compiled originals register the extensions.
+slean_version::if_lt_4_37! {
+use lean_obj::closure::Closure;
 
 lean_obj::import! {
     pap fn name_set_insert_pap() -> Closure = "l_Lean_NameSet_insert" / 2;
@@ -171,6 +176,7 @@ pub fn init_fn_doc_command_ext() -> Result<Obj, IoError> {
         empty_name_map(),
         export_entry_map_pap(),
     )
+}
 }
 
 /// Port entries of the lambdas the scoped extensions above close over (aux declarations; the

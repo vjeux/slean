@@ -492,9 +492,7 @@ pub fn remove_unused_vars(
     >,
 > {
     // `collectUsed`: `Expr.collectFVars` instantiates metavariables first.
-    let mut used = slean_data::lean_globals::lean::util::collect_f_vars::DEFAULT
-        .get()
-        .clone();
+    let mut used = slean_meta::imports::collect_fvars_state_default();
     let collect = |m: &mut TermM<'_>,
                    used: &mut lean_types::lean::util::collect_f_vars::State,
                    e: Expr|
@@ -1021,9 +1019,7 @@ pub fn with_header_sec_vars(
         Ok(slean_data::util::collect_fvars::collect_fvars(st, e))
     };
     // `collectUsed revSectionFVars`
-    let mut st = slean_data::lean_globals::lean::util::collect_f_vars::DEFAULT
-        .get()
-        .clone();
+    let mut st = slean_meta::imports::collect_fvars_state_default();
     for h in headers.iter() {
         st = collect(m, st, header_type(h))?;
     }
@@ -1061,13 +1057,7 @@ pub fn with_header_sec_vars(
         }
         // `getFVars ldecl.type` (hoisted out of the condition, as the compiled code evaluates it)
         let ty = slean_data::vocab::local_context::ty(&ldecl);
-        let used = collect(
-            m,
-            slean_data::lean_globals::lean::util::collect_f_vars::DEFAULT
-                .get()
-                .clone(),
-            ty,
-        )?;
+        let used = collect(m, slean_meta::imports::collect_fvars_state_default(), ty)?;
         let bi = lean_calls::lean::local_context::binder_info(&ldecl);
         if bi == lean_types::lean::expr::BinderInfo::InstImplicit as u8 {
             let all = used
@@ -2755,6 +2745,13 @@ pub fn log_goals_accomplished_snapshot_task(
     Ok(())
 }
 
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `Term.elabMutualDef vars sc views`: v4.37's compiled original (its port is held there).
+        fn term_elab_mutual_def_v437(m: &mut TermM<'_>, vars0: LArray<Expr>, sc1: lean_types::lean::elab::command::scope::Scope, views2: LArray<DefView>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_elabMutualDef"(vars0, sc1, views2, m..6);
+    }
+}
+
 /// `Term.elabMutualDef vars sc views`: the definitions of a mutual block (examples without
 /// changing the environment, with their diagnostics reported).
 pub fn term_elab_mutual_def(
@@ -2763,6 +2760,11 @@ pub fn term_elab_mutual_def(
     sc: lean_types::lean::elab::command::scope::Scope,
     views: LArray<DefView>,
 ) -> Result<()> {
+    // Held on v4.37 (it records each body's `DeclValueInfo` there): Rust callers reach the compiled
+    // original.
+    slean_version::if_else_ge_4_37!({
+        term_elab_mutual_def_v437(m, vars, sc, views).map(|_| ())
+    } else {{
     if !is_example(&views) {
         return elab_mutual_def_go(m, vars, sc, views);
     }
@@ -2784,6 +2786,7 @@ pub fn term_elab_mutual_def(
     });
     slean_meta::imports::meta_modify_env(m.inner_mut(), |_| saved_env);
     r
+    }})
 }
 
 /// `elabMutualDef.go`: declaration names, headers (with the instance reducibility default),

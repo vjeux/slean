@@ -10,7 +10,6 @@ pub mod def_view;
 pub mod deriving;
 pub mod r#do;
 pub mod doc_string;
-pub mod eval;
 pub mod exception;
 pub mod frontend;
 pub mod import;

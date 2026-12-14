@@ -34,7 +34,8 @@ pub fn init_fn_env_linter_options_ref()
 }
 
 /// `builtin_initialize addBuiltinLinterSet `linter.coreInternal <| NameSet.empty |>.insert
-/// `linter.coreInternal.internalModule` (src/Lean/Linter/CoreInternal.lean): its `initFn`.
+/// `linter.coreInternal.internalModule` (src/Lean/Linter/CoreInternal.lean): its `initFn`. v4.37
+/// (v4.37.0-rc2) inserts `linter.csimpNoncomputable` and `linter.redundantVisibility` after it.
 pub fn init_fn_core_internal_linter_set() -> Result<(), lean_types::init::system::io_error::Error> {
     use lean_containers::TreeSetExt as _;
     let set = lean_types::lean_std::data::tree_set::basic::TreeSet::<lean_types::init::prelude::Name>::empty()
@@ -42,6 +43,18 @@ pub fn init_fn_core_internal_linter_set() -> Result<(), lean_types::init::system
             lean_containers::name::quick_cmp,
             slean_core::rt::names::name(&["linter", "coreInternal", "internalModule"]),
         );
+    let set = slean_version::if_else_ge_4_37!({
+        set.insert(
+            lean_containers::name::quick_cmp,
+            slean_core::rt::names::name(&["linter", "csimpNoncomputable"]),
+        )
+        .insert(
+            lean_containers::name::quick_cmp,
+            slean_core::rt::names::name(&["linter", "redundantVisibility"]),
+        )
+    } else {
+        set
+    });
     crate::init::add_builtin_linter_set(
         lean_obj::Shared::new(slean_core::rt::names::name(&["linter", "coreInternal"]))
             .into_inner(),

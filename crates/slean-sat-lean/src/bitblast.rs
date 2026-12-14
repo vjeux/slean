@@ -14,9 +14,6 @@
 //! to the compiled original, so every verdict is Lean's.
 
 use lean_obj::{LString, Nat as LNat, Value};
-use lean_types::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::{
-    BoolExpr, BoolExprView, Gate,
-};
 use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{
     BVBinOp, BVBinPred, BVExpr, BVExprView, BVPred, BVPredView, BVUnOpView,
 };
@@ -26,8 +23,20 @@ use slean_sat::bitblast::{
 };
 use slean_sat::lrat::Nat;
 
-/// `Std.Tactic.BVDecide.BVLogicalExpr`.
-pub type BVLogicalExpr = BoolExpr<BVPred>;
+slean_version::if_else_ge_4_37!({
+    /// `Std.Tactic.BVDecide.BVLogicalExpr`: from v4.37 an inductive of its own (the same
+    /// constructors, with a computed `hashCode`) instead of `BoolExpr BVPred`.
+    pub use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExpr;
+    use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{
+        BVLogicalExprView as BoolExprView, Gate,
+    };
+} else {
+    use lean_types::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::{
+        BoolExpr, BoolExprView, Gate,
+    };
+    /// `Std.Tactic.BVDecide.BVLogicalExpr`.
+    pub type BVLogicalExpr = BoolExpr<BVPred>;
+});
 
 /// Widths and indices past this are left to the compiled original.
 const LIMIT: u64 = 1 << 32;

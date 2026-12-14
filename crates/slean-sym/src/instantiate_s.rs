@@ -58,16 +58,30 @@ pub fn instantiate_rev_range_s(
     end_idx: usize,
     subst: &LArray<Expr>,
 ) -> Res<Expr> {
+    // v4.37 returns a term without loose bound variables as is (spec 036 FR4).
+    slean_version::if_ge_4_37! {
+        if e.loose_bvar_range() == 0 {
+            return Ok(e.clone());
+        }
+    }
     if begin_idx > end_idx {
         return crate::sym_m::panic_default(
             s,
-            "PANIC at Lean.Meta.Sym.instantiateRevRangeS Lean.Meta.Sym.InstantiateS:19:32: unreachable code has been reached",
+            slean_version::if_else_ge_4_37!({
+                "PANIC at Lean.Meta.Sym.instantiateRevRangeS Lean.Meta.Sym.InstantiateS:20:32: unreachable code has been reached"
+            } else {
+                "PANIC at Lean.Meta.Sym.instantiateRevRangeS Lean.Meta.Sym.InstantiateS:19:32: unreachable code has been reached"
+            }),
         );
     }
     if end_idx > subst.len() {
         return crate::sym_m::panic_default(
             s,
-            "PANIC at Lean.Meta.Sym.instantiateRevRangeS Lean.Meta.Sym.InstantiateS:20:34: unreachable code has been reached",
+            slean_version::if_else_ge_4_37!({
+                "PANIC at Lean.Meta.Sym.instantiateRevRangeS Lean.Meta.Sym.InstantiateS:21:34: unreachable code has been reached"
+            } else {
+                "PANIC at Lean.Meta.Sym.instantiateRevRangeS Lean.Meta.Sym.InstantiateS:20:34: unreachable code has been reached"
+            }),
         );
     }
     let start = begin_idx;

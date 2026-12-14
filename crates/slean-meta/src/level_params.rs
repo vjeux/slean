@@ -18,9 +18,27 @@ use lean_types::lean::level::{Level, LevelView};
 use lean_types::{List, ListApi};
 use slean_core::rt::views::*;
 
-lean_obj::export! {
-    natives hook_entries;
-    hook fn slean_meta_instantiate_level_params(e: &lean_types::lean::expr::Expr, ps: lean_types::List<lean_types::init::prelude::Name>, us: lean_types::List<lean_types::lean::level::Level>) -> lean_types::lean::expr::Expr = crate::level_params::instantiate original slean_meta_lean_instantiate_level_params owned module "Lean.Util.InstantiateLevelParams";
+// Up to v4.36, lean-patches/0050's hook. v4.37 made `instantiateLevelParams` a native of its own
+// (`lean_expr_instantiate_level_params`, src/kernel/replace_fn.cpp: `Expr.replace`'s traversal
+// with `instantiateLevelParamsCore.replaceFn` inlined, levels by `Level.instantiateParams`), the
+// same walk as [`instantiate`]'s, so 0050 is not applied to v4.37 and the native takes its place.
+slean_version::if_lt_4_37! {
+    lean_obj::export! {
+        natives hook_entries;
+        hook fn slean_meta_instantiate_level_params(e: &lean_types::lean::expr::Expr, ps: lean_types::List<lean_types::init::prelude::Name>, us: lean_types::List<lean_types::lean::level::Level>) -> lean_types::lean::expr::Expr = crate::level_params::instantiate original slean_meta_lean_instantiate_level_params owned module "Lean.Util.InstantiateLevelParams";
+    }
+}
+slean_version::if_ge_4_37! {
+    lean_obj::export! {
+        natives hook_entries;
+        native fn lean_expr_instantiate_level_params(e: &lean_types::lean::expr::Expr, ps: &lean_types::List<lean_types::init::prelude::Name>, us: &lean_types::List<lean_types::lean::level::Level>) -> lean_types::lean::expr::Expr = crate::level_params::instantiate_borrowed;
+    }
+}
+
+/// v4.37's `lean_expr_instantiate_level_params e ps us` (`instantiateLevelParamsImpl`, its
+/// arguments borrowed; called with both lists non-empty): [`instantiate`].
+pub fn instantiate_borrowed(e: &Expr, ps: &List<Name>, us: &List<Level>) -> Expr {
+    instantiate(e, ps.clone(), us.clone())
 }
 
 /// The substitution: `getParamSubst ps us`, or a Lean `Name → Option Level`.

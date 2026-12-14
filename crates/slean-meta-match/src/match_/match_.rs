@@ -6,6 +6,7 @@
 
 use crate::match_::basic::*;
 use crate::match_::case_array_sizes::{case_array_sizes, default_prefixes};
+#[allow(unused_imports)] // the v4.36 processValue body (v4.37 forwards it)
 use crate::match_::case_values::{case_values, default_h_name_prefix};
 use crate::match_::matcher_info::{overlaps_empty, overlaps_insert, overlaps_overlapping};
 use crate::match_::simp_h::simp_h_q;
@@ -27,12 +28,14 @@ use lean_types::lean::meta::r#match::basic::{
     ProblemApi,
 };
 use lean_types::lean::meta::r#match::case_array_sizes::CaseArraySizesSubgoalApi;
+#[allow(unused_imports)] // the v4.36 processValue body (v4.37 forwards it)
 use lean_types::lean::meta::r#match::case_values::CaseValuesSubgoalApi;
 use lean_types::lean::meta::r#match::matcher_info::{
     AltParamInfo, AltParamInfoApi, DiscrInfo, DiscrInfoApi, Overlaps, OverlapsApi,
 };
 use lean_types::lean::meta::tactic::cases::{CasesSubgoal, CasesSubgoalApi};
 use lean_types::lean::meta::tactic::contradiction::{Config, ConfigApi};
+#[allow(unused_imports)] // subst_pairs: the v4.36 processValue body
 use lean_types::lean::meta::tactic::f_var_subst::FVarSubst;
 use lean_types::lean::meta::tactic::induction::InductionSubgoalApi;
 use lean_types::prelude::*;
@@ -1214,6 +1217,7 @@ fn trivially_complete(p: &Problem) -> bool {
     }
 }
 
+slean_version::if_lt_4_37! {
 fn subst_pairs(s: &FVarSubst) -> Vec<(FVarId, Expr)> {
     use lean_types::lean::data::assoc_list::AssocListView;
     let mut out = Vec::new();
@@ -1224,9 +1228,22 @@ fn subst_pairs(s: &FVarSubst) -> Vec<(FVarId, Expr)> {
     }
     out
 }
+}
+
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `processValue p` (private): v4.37's compiled original. Held there: it first unifies the
+        /// `Float`/`Float32` value patterns of the column (`unifyFloatValues`, `normMatchValue`).
+        fn process_value_v437(m: &mut MetaM<'_>, p0: Problem) -> core::result::Result<LArray<Problem>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_processValue"(p0, m..4);
+    }
+}
 
 /// `processValue p`: the value step.
 fn process_value(m: &mut MetaM<'_>, p: &Problem) -> R<Vec<Problem>> {
+    // Held on v4.37 (float value patterns): `process` reaches the compiled original.
+    slean_version::if_else_ge_4_37!({
+        process_value_v437(m, p.clone()).map(|ps| ps.iter().cloned().collect())
+    } else {{
     trace(m, MATCH_MATCH.get(), || m!("value step"))?;
     let (x, xs) = split_vars(p);
     let x_fvar = fvar_id_of(&x);
@@ -1304,6 +1321,7 @@ fn process_value(m: &mut MetaM<'_>, p: &Problem) -> R<Vec<Problem>> {
         }
     }
     Ok(out)
+    }})
 }
 
 fn collect_array_sizes(p: &Problem) -> Vec<usize> {
@@ -1956,9 +1974,7 @@ fn collect_local_decl(m: &mut MetaM<'_>, s: CollectState, d: &LocalDecl) -> Coll
 
 /// `input.collectDependencies`: the free variables `input` depends on.
 pub fn collect_dependencies(m: &mut MetaM<'_>, input: &MkMatcherInput) -> R<TreeSet<FVarId>> {
-    let mut s = slean_data::lean_globals::lean::util::collect_f_vars::DEFAULT
-        .get()
-        .clone();
+    let mut s = slean_meta::imports::collect_fvars_state_default();
     s = collect_expr(m, s, input.match_type());
     for lhs in input.lhss().iter() {
         for d in lhs.fvar_decls().iter() {
@@ -2833,8 +2849,9 @@ pub mod private_entries {
             super::solve_some_local_fvar_id_cnstr_q(m, &alt)?,
         ))
     }
-    pub fn is_ctor_idx_has_not_bit_q_e(e: Expr) -> LOption<FVarId> {
-        LOption::from_option(super::is_ctor_idx_has_not_bit_q(&e))
+    /// `e` is borrowed by v4.37's compiled signature and owned before.
+    pub fn is_ctor_idx_has_not_bit_q_e(e: impl std::borrow::Borrow<Expr>) -> LOption<FVarId> {
+        LOption::from_option(super::is_ctor_idx_has_not_bit_q(e.borrow()))
     }
     pub fn contradiction_e(m: &mut MetaM<'_>, mvar_id: MVarId) -> R<bool> {
         super::contradiction(m, &mvar_id)

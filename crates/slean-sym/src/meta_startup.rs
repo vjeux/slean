@@ -38,7 +38,9 @@ pub fn init_fn_int_to_bit_vec_meta_simp_attr()
 // ---- Reserved-name actions: they live in a global ref (outside the environment), so they are
 // Rust closures, built `Shared`.
 
+// spec 036 FR4: Normalize.Enums is held on <= v4.35 and >= v4.37 with the rest of BVDecide.
 #[allow(dead_code)]
+slean_version::if_lt_4_37! {
 const MATCH_EQ_COND_SUFFIX: &str = "eq_cond_enumToBitVec";
 
 // spec 036 FR4: BVDecide is v4.33-v4.35's compiled one there (held, or its modules skipped by abi-gen): its Rust is left out
@@ -296,4 +298,5 @@ pub fn init_fn_int_to_bit_vec_attr()
 lean_obj::import! {
     pap fn int_to_bit_vec_attr_add_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn___lam__0_00___x40_Lean_Meta_Tactic_BVDecide_Attr_846454893____hygCtx___hyg_2____boxed" / 6;
     pap fn int_to_bit_vec_attr_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn___lam__1_00___x40_Lean_Meta_Tactic_BVDecide_Attr_846454893____hygCtx___hyg_2____boxed" / 5;
+}
 }

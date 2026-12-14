@@ -193,8 +193,19 @@ fn env_contains(m: &TermM<'_>, n: &Name) -> bool {
     slean_env::environment::contains(env, n.clone(), true)
 }
 
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `ConfigItem.addConstInfo item projFn`: v4.37's compiled original (its port is held there).
+        fn add_const_info_v437(m: &mut TermM<'_>, item0: &ConfigItem, proj_fn1: Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_ConfigEval_ConfigItem_addConstInfo"(item0, proj_fn1, m..6);
+    }
+}
+
 /// `ConfigItem.addConstInfo item projFn`: hover information for the root (when `projFn` exists).
 pub fn add_const_info(m: &mut TermM<'_>, item: &ConfigItem, proj_fn: &Name) -> R<()> {
+    // Held on v4.37 (it reports deprecated fields there): Rust callers reach the compiled original.
+    slean_version::if_else_ge_4_37!({
+        add_const_info_v437(m, item, proj_fn.clone()).map(|_| ())
+    } else {{
     if info_enabled(m) && env_contains(m, proj_fn) {
         crate::info_tree::main::add_const_info(
             m.inner_mut().inner_mut(),
@@ -204,6 +215,7 @@ pub fn add_const_info(m: &mut TermM<'_>, item: &ConfigItem, proj_fn: &Name) -> R
         )?;
     }
     Ok(())
+    }})
 }
 
 /// `ConfigItem.addCompletionInfo item structName`: field completion at the root.

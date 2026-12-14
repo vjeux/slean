@@ -187,8 +187,7 @@ fn run_term_elab_m(
 
 /// `{}` as a `Term.State`.
 fn default_term_state() -> lean_types::lean::elab::term::term_elab_m::TermState {
-    use lean_types::lean::elab::term::term_elab_m::{TermState, TermStateApi as _};
-    TermState::mk(
+    lean_types::compat::term_state_mk(
         lean_types::List::nil(),
         lean_obj::Obj::boxed(1),
         lean_types::List::nil(),

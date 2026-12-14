@@ -31,6 +31,19 @@ thread_local! {
 
 /// `g_kernel_rec_depth_factor`.
 const KERNEL_REC_DEPTH_FACTOR: usize = 16;
+
+/// Whether recursion depth `d` exceeds the kernel's limit for `maxRecDepth` `max`
+/// (src/runtime/interrupt.cpp's `scope_rec_depth`): `max * g_kernel_rec_depth_factor`, `max = 0`
+/// meaning no limit. Up to v4.36 the product is the `size_t` one, which wraps around for a huge
+/// `max`. From v4.37 (`kernel_rec_depth_limit`, lean4#15973) a limit too large to scale is no limit.
+fn exceeds_rec_depth(d: usize, max: usize) -> bool {
+    if slean_version::TARGET.minor() >= 37 {
+        max.checked_mul(KERNEL_REC_DEPTH_FACTOR)
+            .is_some_and(|limit| limit > 0 && d > limit)
+    } else {
+        max > 0 && d > max.wrapping_mul(KERNEL_REC_DEPTH_FACTOR)
+    }
+}
 /// Stack kept free below the stack-space check (C++ `LEAN_STACK_BUFFER_SPACE`).
 const STACK_BUFFER_SPACE: usize = 128 * 1024;
 
@@ -223,7 +236,7 @@ impl RecDepthGuard {
             v
         });
         let max = MAX_REC_DEPTH.with(|m| m.get());
-        if max > 0 && d > max * KERNEL_REC_DEPTH_FACTOR {
+        if exceeds_rec_depth(d, max) {
             REC_DEPTH.with(|d| d.set(d.get() - 1));
             return Err(Box::new(KernelError::DeepRecursion));
         }
@@ -328,5 +341,24 @@ mod tests {
             assert!(check_heartbeat().is_ok());
         }
         reset_heartbeat();
+    }
+}
+
+#[cfg(test)]
+mod rec_depth_tests {
+    /// spec 036 FR2: the kernel's recursion limit is `maxRecDepth × 16`. From v4.37 a
+    /// `maxRecDepth` whose scaled limit overflows is no limit (lean4#15973), where v4.36's product
+    /// wrapped around (Lean's tests/elab/kernelMaxRecDepth.lean).
+    #[test]
+    fn rec_depth_limit_follows_the_version() {
+        assert!(!super::exceeds_rec_depth(1000, 0));
+        assert!(!super::exceeds_rec_depth(16 * 256, 256));
+        assert!(super::exceeds_rec_depth(16 * 256 + 1, 256));
+        // The smallest `maxRecDepth` whose scaled limit overflows: v4.36's product wraps to 0.
+        let huge = usize::MAX / 16 + 1;
+        assert_eq!(
+            super::exceeds_rec_depth(1, huge),
+            slean_version::TARGET.minor() < 37
+        );
     }
 }

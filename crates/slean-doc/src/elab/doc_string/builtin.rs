@@ -247,6 +247,8 @@ pub fn name_r(m: &mut DocM<'_>, full: LOption<TSyntax>, scope: Obj, xs: Obj) -> 
                         x.clone(),
                         LOption::none(),
                     )?;
+                    // v4.37: `Linter.checkDeprecatedAt r x`.
+                    ds::lift(m, |t| super::check_deprecated_expander(t, r, &x))?;
                     x
                 }
                 None => {
@@ -255,11 +257,14 @@ pub fn name_r(m: &mut DocM<'_>, full: LOption<TSyntax>, scope: Obj, xs: Obj) -> 
                         m,
                         |m| {
                             ds::lift(m, |t| {
-                                slean_elab::info_tree::main::realize_global_const_no_overload_with_info_entry(
+                                let x = slean_elab::info_tree::main::realize_global_const_no_overload_with_info_entry(
                                     t.inner_mut().inner_mut(),
                                     id,
                                     LOption::none(),
-                                )
+                                )?;
+                                // v4.37: `Linter.checkDeprecatedAt n x`.
+                                super::check_deprecated_expander(t, &n, &x)?;
+                                Ok(x)
                             })
                             .map(Ok)
                         },
@@ -3348,12 +3353,11 @@ pub fn lean(
 ) -> R<Blk> {
     use lean_types::init::prelude::{PosRaw, PosRawApi, SourceInfo, SourceInfoApi, SyntaxApi};
     use lean_types::lean::data::position::FileMapApi;
+    use lean_types::lean::elab::command::StateApi;
     use lean_types::lean::elab::command::scope::ScopeApi;
-    use lean_types::lean::elab::command::{ContextApi, StateApi};
     use lean_types::lean::elab::doc_string::StateApi as _;
     use lean_types::lean::elab::doc_string::builtin::{LeanBlock, LeanBlockApi};
     use lean_types::lean::message::{BaseMessageApi, MessageSeverity};
-    use lean_types::lean::parser::module::{ModuleParserState, ModuleParserStateApi};
     use lean_types::lean::parser::types::{
         InputContextApi, ParserModuleContext, ParserModuleContextApi,
     };
@@ -3396,7 +3400,7 @@ pub fn lean(
             (ictx.file_map().clone(), ictx, PosRaw::mk(Nat::small(0)))
         }
     };
-    let cctx = CmdContext::mk(
+    let cctx = lean_types::compat::command_context_mk(
         file_name,
         text.clone(),
         Nat::small(0),
@@ -3427,7 +3431,7 @@ pub fn lean(
         )
         .with_scopes(scopes)
         .with_max_rec_depth(max_rec_depth);
-        let mut pstate = ModuleParserState::mk(pos.clone(), false, false);
+        let mut pstate = lean_types::compat::module_parser_state_mk(pos.clone(), false, None);
         let mut cmds: Vec<Syntax> = Vec::new();
         loop {
             let scope = lean_calls::init::data::list::basic_aux::head_bang(

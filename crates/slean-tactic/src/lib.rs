@@ -25,6 +25,9 @@ pub mod quote;
 pub mod runtime;
 pub mod selftest;
 pub mod syntax;
+slean_version::if_ge_4_37! {
+    pub mod v437;
+}
 
 /// Every entry point of every port, referenced from the binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {

@@ -102,8 +102,8 @@ fn fold_stage2<A>(
     f: impl FnMut(A, &Obj, &Obj) -> A,
 ) -> A {
     let constants = kenv.constants();
-    use lean_types::lean::data::s_map::SMapApi;
-    let m2 = constants.map2();
+    use lean_containers::const_map::ConstMapExt as _;
+    let m2 = constants.local().as_obj();
     lean_containers::phash_map::raw::foldl(m2, init, f)
 }
 
@@ -158,12 +158,26 @@ pub fn mk_module_data(
         const_names = const_names.push(to_constant_val(c).name().clone());
     }
     let header = crate::environment::header_ref(&env);
-    Ok(ModuleData::mk(
+    Ok(lean_types::compat::module_data_mk(
         header.is_module(),
         header.imports().clone(),
         const_names,
         constants,
-        lean_calls::lean::environment::get_ir_extra_const_names(env.clone(), level as u8, false),
+        // v4.37: every olean part carries the same IR, so a module lists the exported level's
+        // extra constants in each (the `.ir` part lists the rest).
+        lean_calls::lean::environment::get_ir_extra_const_names(
+            env.clone(),
+            if slean_version::TARGET.minor() >= 37 {
+                if header.is_module() {
+                    OLeanLevel::Exported as u8
+                } else {
+                    OLeanLevel::Private as u8
+                }
+            } else {
+                level as u8
+            },
+            false,
+        ),
         entries,
     ))
 }
@@ -172,7 +186,7 @@ pub fn mk_module_data(
 pub fn mk_ir_data(env: LeanEnvironment) -> ModuleData {
     let env = &env;
     let header = crate::environment::header_ref(env);
-    ModuleData::mk(
+    lean_types::compat::module_data_mk(
         header.is_module(),
         header.imports().clone(),
         LArray::new(),
@@ -262,12 +276,17 @@ fn write_module_slean(
     Ok(Obj::boxed(0))
 }
 
-/// `writeModule`'s own parts: the `.olean` files Lean writes.
+/// `writeModule`'s own parts: the `.olean` files Lean writes. v4.37 adds the constant tries to each
+/// part before saving (`ModuleData.setupTries`), which this port does not build: there Lean's
+/// compiled function runs (held by ports-compat).
 fn write_module_parts(
     env: LeanEnvironment,
     fname: FilePath,
     write_ir: bool,
 ) -> Result<Obj, IoError> {
+    slean_version::if_ge_4_37! {
+        return lean_calls::lean::environment::write_module(env, fname, write_ir); // lean-calls: spec 036 FR4 (v4.37 setupTries)
+    }
     let header = crate::environment::header_ref(&env);
     let main = header.main_module().clone();
     if header.is_module() {
@@ -308,10 +327,16 @@ fn write_module_parts(
 }
 
 /// `saveModuleDataParts mod parts`: each part saved after the previous ones (`Compactor` chain).
+/// v4.37 first adds each part's constant tries (`ModuleData.setupTries`): there Lean's compiled
+/// function runs (held by ports-compat).
 pub fn save_module_data_parts(
     m: &Name,
     parts: &LArray<Prod<FilePath, ModuleData>>,
 ) -> Result<Obj, IoError> {
+    slean_version::if_ge_4_37! {
+        return save_module_data_parts_v4_37(m, parts.clone());
+    }
+    #[allow(unreachable_code)]
     let mut cs: LOption<Obj> = LOption::none();
     for p in parts.iter() {
         // `unsafe CompactedRegion.save fname mod data #[] cs`
@@ -1141,13 +1166,17 @@ pub fn olean_entries_uniform(a: Obj) -> OLeanEntries<Obj> {
 // ----- `finalizeImport` (Lean source: src/Lean/Environment.lean) -----
 
 lean_obj::import! {
+    /// `ST.Prim.mkRef`.
+    fn fi_mk_ref(v: Obj) -> Obj = "lean_st_mk_ref";
+}
+
+slean_version::if_lt_4_37! {
+lean_obj::import! {
     /// `importConstMaps moduleData extraConstNames publicData leakEnv` as an
     /// `Except (Nat × Name) maps` (slean-olean-abi's native maps): the error is the constant two
     /// modules define differently and the index of the module importing it second.
     fn fi_import_const_maps_checked(md: &Obj, extra: &Obj, public: &Obj, leak_env: u8) -> Obj =
         "slean_import_const_maps_checked";
-    /// `ST.Prim.mkRef`.
-    fn fi_mk_ref(v: Obj) -> Obj = "lean_st_mk_ref";
 }
 
 /// `const2ModIdx` as `finalizeImport`'s loop has built it when module `mod_idx` fails on
@@ -1174,20 +1203,68 @@ fn first_module_of(
         None => map,
     }
 }
+}
 
 /// `ST.Prim.mkRef v` (a fresh `IO.Ref`).
 pub(crate) fn mk_ref(v: Obj) -> Obj {
     fi_mk_ref(v)
 }
 
-/// `finalizeImport s imports opts trustLevel leakEnv loadExts level isModule loadIRSig`: the
-/// imported environment: its constant maps (slean's native `importConstMaps`; a constant two
-/// modules define differently fails the import with `throwAlreadyImported`'s error), the imported
-/// extension entries, then the extensions' finalization, the realization context last. Nothing
-/// here calls the compiled original (lean-patches' `SLEAN_IMPORT_CHECK=1` check of the native maps
-/// against Lean's runs in Lean's own `finalizeImport`, with this port switched off).
+/// `finalizeImport s imports opts trustLevel leakEnv loadExts level isModule loadIRSig`. v4.37
+/// rewrote it (the modules' prefix trees merged lazily, `checkImportConflicts`), so its port is
+/// held there (ports-compat) and the compiled original serves Rust callers too.
 #[allow(clippy::too_many_arguments)]
 pub fn finalize_import(
+    s: &ImportState,
+    imports: LArray<Import>,
+    opts: lean_types::lean::data::options::Options,
+    trust_level: u32,
+    leak_env: bool,
+    load_exts: bool,
+    level: OLeanLevel,
+    is_module: bool,
+    load_ir_sig: bool,
+) -> Result<LeanEnvironment, IoError> {
+    slean_version::if_else_ge_4_37!({
+        {
+            // spec 018 FR9: the module reads of the import (`SLEAN_DB_STATS`).
+            crate::db_import::import_done();
+            lean_calls::lean::environment::finalize_import( // lean-calls: spec 036 FR4 (v4.37 held)
+                s.clone(),
+                imports,
+                opts,
+                trust_level,
+                leak_env,
+                load_exts,
+                level as u8,
+                is_module,
+                load_ir_sig,
+            )
+        }
+    } else {
+        finalize_import_v436(
+            s,
+            imports,
+            opts,
+            trust_level,
+            leak_env,
+            load_exts,
+            level,
+            is_module,
+            load_ir_sig,
+        )
+    })
+}
+
+slean_version::if_lt_4_37! {
+/// `finalizeImport` up to v4.36: the imported environment: its constant maps (slean's native
+/// `importConstMaps`; a constant two modules define differently fails the import with
+/// `throwAlreadyImported`'s error), the imported extension entries, then the extensions'
+/// finalization, the realization context last. Nothing here calls the compiled original
+/// (lean-patches' `SLEAN_IMPORT_CHECK=1` check of the native maps against Lean's runs in Lean's
+/// own `finalizeImport`, with this port switched off).
+#[allow(clippy::too_many_arguments)]
+fn finalize_import_v436(
     s: &ImportState,
     imports: LArray<Import>,
     opts: lean_types::lean::data::options::Options,
@@ -1392,6 +1469,7 @@ pub fn finalize_import(
         r,
     );
     Ok(env.with_import_realization_ctx_q(LOption::some(ctx)))
+}
 }
 
 // ----- `importModules` (Lean source: src/Lean/Environment.lean) -----
@@ -1781,4 +1859,39 @@ pub fn throw_already_imported(
         show(cname).as_str(),
         show(const_mod_name).as_str()
     )))
+}
+
+/// v4.37's `throwAlreadyImported s prevModIdx modIdx cname`: the import of the `modIdx`-th module
+/// fails, the environment already holding `cname` from the `prevModIdx`-th (found by
+/// `checkImportConflicts`, which replaced `const2ModIdx`).
+pub fn throw_already_imported_v4_37(
+    s: &lean_types::lean::environment::ImportState,
+    prev_mod_idx: &Nat,
+    mod_idx: &Nat,
+    cname: Name,
+) -> Result<Obj, IoError> {
+    use lean_types::lean::environment::ImportStateApi;
+    // `s.moduleNames[i]!`
+    let name_at = |i: &Nat| -> Name {
+        match i.to_u64().and_then(|i| s.module_names().get(i as usize)) {
+            Some(n) => n.clone(),
+            None => Name::from_obj(array_get_panic(Name::anonymous().into_obj())),
+        }
+    };
+    let mod_name = name_at(mod_idx);
+    let const_mod_name = name_at(prev_mod_idx);
+    let show = |n: Name| lean_calls::init::data::to_string::name::to_string(n, true);
+    Err(user_error(&format!(
+        "import {} failed, environment already contains '{}' from {}",
+        show(mod_name).as_str(),
+        show(cname).as_str(),
+        show(const_mod_name).as_str()
+    )))
+}
+
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// v4.37's `saveModuleDataParts mod parts` (`mod` borrowed).
+        fn save_module_data_parts_v4_37(m: &Name, parts: LArray<Prod<FilePath, ModuleData>>) -> Result<Obj, IoError> = "l_Lean_saveModuleDataParts";
+    }
 }

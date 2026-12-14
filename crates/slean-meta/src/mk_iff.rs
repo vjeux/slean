@@ -917,9 +917,8 @@ fn constructor_bang_stx(info: SourceInfo) -> Syntax {
 /// `Term.Context {}` (the default `TermElabM.run` uses).
 pub fn default_term_context() -> lean_types::lean::elab::term::term_elab_m::Context {
     use lean_containers::TreeMapExt as _;
-    use lean_types::lean::elab::term::term_elab_m::{Context as TermContext, ContextApi as _};
     use lean_types::lean_std::data::tree_map::basic::TreeMap;
-    TermContext::mk(
+    lean_types::compat::term_context_mk(
         lean_types::Option::none(),
         List::nil(),
         true,
@@ -1111,16 +1110,17 @@ pub mod exports {
         let v: Vec<Obj> = l.iter().cloned().collect();
         List::from_vec(super::init(&v))
     }
+    /// `univs` is borrowed in v4.37's compiled signature and owned before.
     pub fn constr_to_prop(
         m: &mut MetaM<'_>,
-        univs: List<Level>,
+        univs: impl std::borrow::Borrow<List<Level>>,
         params: List<Expr>,
         idxs: List<Expr>,
         c: Name,
     ) -> R<Prod<LShape, Expr>> {
         let ps: Vec<Expr> = params.iter().cloned().collect();
         let is: Vec<Expr> = idxs.iter().cloned().collect();
-        let (s, e) = super::constr_to_prop(m, &univs, &ps, &is, &c)?;
+        let (s, e) = super::constr_to_prop(m, univs.borrow(), &ps, &is, &c)?;
         Ok(Prod::new(shape_to_lean(&s), e))
     }
     pub fn to_cases(m: &mut MetaM<'_>, mvar: MVarId, shape: List<LShape>) -> R<Obj> {

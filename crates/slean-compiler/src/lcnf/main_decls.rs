@@ -54,7 +54,8 @@ pub fn should_generate_code(m: &mut CoreM<'_>, decl_name: &Name) -> Res<bool> {
         return Ok(true);
     }
     let constants = slean_env::environment::constants(env.clone());
-    let Some(info) = constants.find(decl_name).cloned() else {
+    let Some(info) = lean_containers::const_map::ConstMapExt::find(&constants, decl_name).cloned()
+    else {
         return Ok(false);
     };
     if !slean_data::vocab::declaration::has_value(&info, true) {
@@ -487,7 +488,9 @@ fn with_phase<R>(
     m.with_ctx(&ctx, x)
 }
 
-/// `withAtLeastMaxRecDepth max x` from `CompilerM`: CoreM's `maxRecDepth` raised to `max`.
+/// `withAtLeastMaxRecDepth max x` from `CompilerM`: CoreM's `maxRecDepth` raised to `max`. From
+/// v4.37 (src/Lean/CoreM.lean) a `maxRecDepth` of 0 (no limit) stays 0; up to v4.36 it became `max`
+/// too (`Nat.max max ctx.maxRecDepth`).
 fn with_at_least_max_rec_depth<R>(
     m: &mut CompilerM<'_>,
     max: usize,
@@ -500,6 +503,9 @@ fn with_at_least_max_rec_depth<R>(
         .max_rec_depth()
         .to_u64()
         .map_or(usize::MAX, |n| n as usize);
+    if slean_version::TARGET.minor() >= 37 && (cur == 0 || max <= cur) {
+        return x(m);
+    }
     let cold = ctx
         .to_cold()
         .clone()

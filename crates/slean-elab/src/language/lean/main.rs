@@ -530,7 +530,7 @@ pub fn process_do_elab(
     cancel_tk: lean_types::init::system::cancel_token::CancelToken,
     ctx: &LeanProcessingContext,
 ) -> lean_types::lean::elab::command::State {
-    use lean_types::lean::elab::command::{Context as CommandContext, State as CommandState};
+    use lean_types::lean::elab::command::State as CommandState;
     let ictx = ctx.to_processing_context().to_input_context().clone();
     let scope = scope_head(&cmd_state);
     let stx = record_imports::slean_record_command_begin(begin_pos.byte_idx(), stx);
@@ -553,7 +553,7 @@ pub fn process_do_elab(
     } else {
         LOption::some(snap.clone())
     };
-    let cmd_ctx = CommandContext::mk(
+    let cmd_ctx = lean_types::compat::command_context_mk(
         ictx.file_name().clone(),
         ictx.file_map().clone(),
         Nat::small(0),
@@ -1307,7 +1307,7 @@ fn core_state_of(
     use lean_containers::PersistentHashMapExt as _;
     use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
     let recorded_deps: Obj = slean_version::if_else_ge_4_36!({
-        lean_types::lean::core_m::RecordedDeps::mk(
+        lean_types::compat::recorded_deps_mk(
             LArray::new(),
             slean_data::lean_globals::lean::data::options::EMPTY.get().clone(),
             LArray::new(),
@@ -1893,7 +1893,15 @@ pub fn process_parse_header(
     // `withHeaderExceptions`
     let r: Result<HeaderParsedSnapshot, IoError> = (|| {
         // parsing the header should be cheap enough to do synchronously
-        let r = lean_calls::lean::parser::module::parse_header(ictx.clone())?;
+        // v4.37's `parseHeader` takes a start position (`0` by default).
+        let r = slean_version::if_else_ge_4_37!({
+            lean_calls::lean::parser::module::parse_header(
+                ictx.clone(),
+                lean_types::init::prelude::PosRaw::mk(lean_obj::Nat::small(0)),
+            )
+        } else {
+            lean_calls::lean::parser::module::parse_header(ictx.clone())
+        })?;
         let stx = r.fst().clone();
         let parser_state = r.snd().fst().clone();
         let msg_log = r.snd().snd().clone();

@@ -2283,10 +2283,16 @@ impl Decoded {
         let mut out = Vec::new();
         for ch in &mp.chains {
             let suffixes: &[&'static str] = if ch.ir { &IR_SUFFIXES } else { &DATA_SUFFIXES };
+            // v4.37's `OLEAN_VERSION` is 4; v4.33-v4.36 plain parts are version 2 (spec 036 FR4).
+            let version = if ch.lean_version.starts_with("4.37") {
+                4
+            } else {
+                2
+            };
             let mut c = Compactor::new(ch.base_addr);
             for (&r, &s) in ch.roots.iter().zip(suffixes) {
                 let bytes = c
-                    .write_part(self, r, &ch.lean_version, &ch.githash, ch.flags)
+                    .write_part(self, r, &ch.lean_version, &ch.githash, ch.flags, version)
                     .map_err(|e| corrupt(e.to_string()))?;
                 out.push((s, bytes));
             }

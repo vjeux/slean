@@ -59,6 +59,17 @@ fn info_enabled(m: &TermM<'_>) -> bool {
     m.get_info_state().enabled()
 }
 
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `checkDeprecatedInNamespace ref pfx n` (private, v4.37's DeriveEvalTerm.lean): reports `n`
+        /// if it is deprecated, offering `pfx` and the replacement's last component when the
+        /// replacement is in the same namespace. Its compiled original.
+        fn check_deprecated_in_namespace_v437(m: &mut TermM<'_>, ref0: Syntax, pfx: LString, n: Name) -> core::result::Result<Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_ConfigEval_DeriveEvalTerm_0__Lean_Elab_ConfigEval_EvalTerm_checkDeprecatedInNamespace"(ref0, pfx, n, m..6);
+        /// `Linter.checkDeprecatedAt ref declName hint`: v4.37's compiled original.
+        fn check_deprecated_at_v437(m: &mut lean_types::monad::MetaM<'_>, ref0: &Syntax, decl_name1: Name, hint2: lean_types::lean::linter::deprecated::DeprecationHint) -> core::result::Result<Obj, lean_types::lean::exception::Exception> = "l_Lean_Linter_checkDeprecatedAt"(ref0, decl_name1, hint2, m..4);
+    }
+}
+
 /// `resolveAtomicNameForConstNamespace c id` (private): `s` when `id` resolves to `c.s`.
 pub fn resolve_atomic_name_for_const_namespace(
     m: &mut TermM<'_>,
@@ -74,10 +85,16 @@ pub fn resolve_atomic_name_for_const_namespace(
                     add_const_info(
                         m,
                         id.clone(),
-                        n2,
+                        n2.clone(),
                         lean_types::Option::<Expr>::none().into_obj(),
                     )?;
                 }
+                // v4.37: `checkDeprecatedInNamespace id "" n'`.
+                slean_version::if_else_ge_4_37!({{
+                    check_deprecated_in_namespace_v437(m, id.clone(), LString::new(""), n2)?;
+                }} else {{
+                    let _ = n2;
+                }});
                 return Ok(s.clone());
             }
         }
@@ -87,6 +104,11 @@ pub fn resolve_atomic_name_for_const_namespace(
         id.clone(),
         lean_types::Option::<Expr>::none().into_obj(),
     )?;
+    // v4.37: `Linter.checkDeprecatedAt id n`.
+    slean_version::if_ge_4_37! {{
+        use lean_types::lean::linter::deprecated::{DeprecationHint, DeprecationHintApi as _};
+        check_deprecated_at_v437(m.inner_mut(), id, n.clone(), DeprecationHint::ident())?;
+    }}
     if !lean_calls::init::prelude::has_macro_scopes(&n) && get_prefix(&n) == *c {
         if let NameView::Str { str: s, .. } = n.view() {
             return Ok(s.clone());
@@ -95,10 +117,12 @@ pub fn resolve_atomic_name_for_const_namespace(
     unsupported()
 }
 
-/// `resolveDottedAtomicNameForConstNamespace c id` (private): `.s` resolved in namespace `c`.
+/// `resolveDottedAtomicNameForConstNamespace c dotId id` (private): `.s` resolved in namespace `c`.
+/// `dotId` is the whole `.s`, where v4.37 reports a deprecated constant (unused up to v4.36).
 pub fn resolve_dotted_atomic_name_for_const_namespace(
     m: &mut TermM<'_>,
     c: &Name,
+    dot_id: &Syntax,
     id: &Syntax,
 ) -> R<LString> {
     use lean_types::lean::elab::info_tree::types::{CompletionInfo, CompletionInfoApi as _};
@@ -128,10 +152,16 @@ pub fn resolve_dotted_atomic_name_for_const_namespace(
             add_const_info(
                 m,
                 id.clone(),
-                n2,
+                n2.clone(),
                 lean_types::Option::<Expr>::none().into_obj(),
             )?;
         }
+        // v4.37: `checkDeprecatedInNamespace dotId "." n'`.
+        slean_version::if_else_ge_4_37!({{
+            check_deprecated_in_namespace_v437(m, dot_id.clone(), LString::new("."), n2)?;
+        }} else {{
+            let _ = (dot_id, n2);
+        }});
         Ok(s)
     } else {
         let id2 = lean_calls::init::meta::defs::mk_ident_from(id, n2, false)
@@ -165,14 +195,19 @@ pub fn with_simple_eval_stx(
                 return eval_stx_impl(m, c, args(&arg(&s, 1)));
             }
             if is_of_kind(&f, &dot) && is_of_kind(&arg(&f, 1), &ident) {
-                let c =
-                    resolve_dotted_atomic_name_for_const_namespace(m, ind_type_name, &arg(&f, 1))?;
+                let c = resolve_dotted_atomic_name_for_const_namespace(
+                    m,
+                    ind_type_name,
+                    &f,
+                    &arg(&f, 1),
+                )?;
                 return eval_stx_impl(m, c, args(&arg(&s, 1)));
             }
             return unsupported();
         }
         if is_of_kind(&s, &dot) && is_of_kind(&arg(&s, 1), &ident) {
-            let c = resolve_dotted_atomic_name_for_const_namespace(m, ind_type_name, &arg(&s, 1))?;
+            let c =
+                resolve_dotted_atomic_name_for_const_namespace(m, ind_type_name, &s, &arg(&s, 1))?;
             return eval_stx_impl(m, c, Vec::new());
         }
         unsupported()
@@ -242,7 +277,8 @@ pub mod entries {
         c: Name,
         id: lean_types::init::prelude::TSyntax,
     ) -> R<LString> {
-        super::resolve_dotted_atomic_name_for_const_namespace(m, &c, id.raw())
+        // Registered up to v4.36 only (held on v4.37, where it also takes `dotId`).
+        super::resolve_dotted_atomic_name_for_const_namespace(m, &c, id.raw(), id.raw())
     }
     /// `EvalTerm.withSimpleEvalStx` (its type argument erased).
     pub fn with_simple_eval_stx(

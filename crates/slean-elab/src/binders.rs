@@ -1052,8 +1052,11 @@ fn let_elab_body(
             slean_data::vocab::expr::get_app_fn(&expected_type).view(),
             lean_types::lean::expr::ExprView::Mvar { .. }
         ) {
-            return lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, no_type())
-                .map(|_| unreachable!("throwError returns no value"));
+            return crate::term::term_elab_m::throw_error_spec(
+                m,
+                ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(no_type())),
+            )
+            .map(|_| unreachable!("throwError returns no value"));
         }
         let v = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, val.clone())?;
         use lean_types::init::meta_types::{Occurrences, OccurrencesApi};

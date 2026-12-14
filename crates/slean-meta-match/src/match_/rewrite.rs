@@ -2,13 +2,18 @@
 //! `cond` with a hypothesis, and a matcher application with its congruence equation.
 
 use crate::util::*;
+#[allow(unused_imports)] // MVarId: the v4.36 rwMatcher body
 use lean_types::lean::expr::{Expr, MVarId};
 use lean_types::lean::meta::tactic::simp::types::{Result as SimpResult, ResultApi};
 use lean_types::prelude::*;
-use slean_core::m;
-use slean_core::rt::message::{indent_d, indent_expr, of_list};
-use slean_core::rt::trace::{default_trace_result, with_trace_node};
-use slean_meta::basic::{MetaM, MetaOps};
+use slean_meta::basic::MetaM;
+// Read by the v4.36 rwMatcher body only (v4.37 forwards it).
+slean_version::if_lt_4_37! {
+    use slean_core::m;
+    use slean_core::rt::message::{indent_d, indent_expr, of_list};
+    use slean_core::rt::trace::{default_trace_result, with_trace_node};
+    use slean_meta::basic::MetaOps;
+}
 use slean_meta::expr_match::safe::{app_of, spine};
 
 crate::name! {
@@ -20,9 +25,15 @@ crate::name! {
     BOOL_FALSE = "Bool.false",
     BOOL_COND_POS = "Bool.cond_pos",
     BOOL_COND_NEG = "Bool.cond_neg",
-    PSUM_CASES_ON = "PSum.casesOn",
-    PSIGMA_CASES_ON = "PSigma.casesOn",
-    MATCH_DEBUG = "Meta.Match.debug",
+}
+
+// Read by rwMatcher's v4.36 body only (v4.37 forwards it).
+slean_version::if_lt_4_37! {
+    crate::name! {
+        PSUM_CASES_ON = "PSum.casesOn",
+        PSIGMA_CASES_ON = "PSigma.casesOn",
+        MATCH_DEBUG = "Meta.Match.debug",
+    }
 }
 // spec 036 FR4: `if_pos`/`if_neg`/`dif_pos`/`dif_neg` were renamed to `ite_eq_left` etc. in v4.34.
 slean_version::if_ge_4_34! {
@@ -148,6 +159,7 @@ pub fn rw_if_with(m: &mut MetaM<'_>, hc: &Expr, e: &Expr) -> R<SimpResult> {
     Ok(result(e.clone(), None))
 }
 
+slean_version::if_lt_4_37! {
 /// `x <|> y` in `MetaM` (`Meta.orElse`).
 fn or_else<T>(
     m: &mut MetaM<'_>,
@@ -164,11 +176,15 @@ fn or_else<T>(
         }
     }
 }
+}
 
+slean_version::if_lt_4_37! {
 fn goals_msg(hs: &[MVarId]) -> lean_types::lean::message::MessageData {
     of_list(list(hs.iter().map(of_goal).collect()))
 }
+}
 
+slean_version::if_lt_4_37! {
 /// The body of `rwMatcher`'s `try`.
 fn rw_matcher_core(
     m: &mut MetaM<'_>,
@@ -237,9 +253,14 @@ fn rw_matcher_core(
                     continue;
                 }
                 let h_type = get_mvar_type(m, h)?;
-                if lean_calls::lean::meta::tactic::simp::rewrite::is_eqn_thm_hypothesis(
-                    h_type.clone(),
-                ) {
+                // v4.37's compiled `isEqnThmHypothesis` borrows its argument.
+                if slean_version::if_else_ge_4_37!({
+                    lean_calls::lean::meta::tactic::simp::rewrite::is_eqn_thm_hypothesis(&h_type) // lean-calls: spec 036 FR4 (v4.37 borrow)
+                } else {
+                    lean_calls::lean::meta::tactic::simp::rewrite::is_eqn_thm_hypothesis(
+                        h_type.clone(),
+                    )
+                }) {
                     or_else(
                         m,
                         |m| {
@@ -332,10 +353,23 @@ fn rw_matcher_core(
         "",
     )
 }
+}
+
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `rwMatcher altIdx e`: v4.37's compiled original (its port is held there).
+        fn rw_matcher_v437(m: &mut MetaM<'_>, alt_idx0: lean_obj::Nat, e1: Expr) -> core::result::Result<SimpResult, lean_types::lean::exception::Exception> = "l_Lean_Meta_rwMatcher"(alt_idx0, e1, m..4);
+    }
+}
 
 /// `rwMatcher altIdx e`: the matcher application `e` rewritten with the congruence equation of
 /// its alternative `altIdx`, or `e` unchanged without a proof.
 pub fn rw_matcher(m: &mut MetaM<'_>, alt_idx: usize, e: &Expr) -> R<SimpResult> {
+    // Held on v4.37 (it also resolves an `Eq` hypothesis where the matcher equation needs `HEq`):
+    // Rust callers reach the compiled original.
+    slean_version::if_else_ge_4_37!({
+        rw_matcher_v437(m, lean_obj::Nat::small(alt_idx), e.clone())
+    } else {{
     if is_app_of(e, PSUM_CASES_ON.get()) || is_app_of(e, PSIGMA_CASES_ON.get()) {
         let mut e = e.clone();
         loop {
@@ -391,6 +425,7 @@ pub fn rw_matcher(m: &mut MetaM<'_>, alt_idx: usize, e: &Expr) -> R<SimpResult> 
             Ok(result(e.clone(), None))
         },
     )
+    }})
 }
 
 /// The compiled entries.

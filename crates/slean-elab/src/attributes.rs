@@ -98,7 +98,6 @@ pub fn elab_attr<H: crate::util::MacroLiftM>(
     use lean_obj::Value as _;
     use lean_types::init::prelude::{ExceptView, InhabitedApi as _, Name, NameApi as _, NameView};
     use lean_types::lean::attributes::{AttributeImplApi as _, AttributeImplCoreApi as _};
-    use lean_types::lean::elab::attributes::AttributeApi as _;
     use lean_types::lean::environment::{EffectiveImportApi as _, EnvironmentHeaderApi as _};
     use lean_types::lean::message::{MessageData, MessageDataApi as _};
     let text = |s: &str| {
@@ -208,7 +207,7 @@ pub fn elab_attr<H: crate::util::MacroLiftM>(
         }
         m.macro_record_extra_mod_use(impl_ref)?;
     }
-    Ok(Attribute::mk(attr_kind, attr_name, attr))
+    Ok(lean_types::compat::attribute_mk(attr_kind, attr_name, attr))
 }
 
 /// `elabAttrs attrInstances` (Lean/Elab/Attributes.lean) at `CommandElabM`: each instance
@@ -271,7 +270,7 @@ pub fn elab_decl_attrs_cmd(
         .iter()
         .cloned()
         .collect();
-    elab_attrs_cmd(m, &insts)
+    elab_attrs_cmd(m, &insts).map(|attrs| with_decl_attrs_stx(attrs, stx))
 }
 
 /// `elabDeclAttrs stx` (`@[attr,*]`) at `TermElabM`: `elabAttrs stx[1].getSepArgs`.
@@ -283,5 +282,27 @@ pub fn elab_decl_attrs_term(
         .iter()
         .cloned()
         .collect();
-    elab_attrs_term(m, &insts)
+    elab_attrs_term(m, &insts).map(|attrs| with_decl_attrs_stx(attrs, stx))
+}
+
+/// v4.37's `.map ({ · with declAttrsStx? := stx })` in `elabDeclAttrs` (Lean/Elab/Attributes.lean):
+/// each attribute keeps the whole `@[…]` list, from which `applyAttributesCore` builds the hint
+/// to remove an automation attribute from a deprecated declaration
+/// (tests/elab/redundantDeprecatedWarnings, deprecated_automation_attr). Nothing up to v4.36.
+fn with_decl_attrs_stx(
+    attrs: lean_obj::LArray<Attribute>,
+    stx: &Syntax,
+) -> lean_obj::LArray<Attribute> {
+    slean_version::if_else_ge_4_37!({{
+        use lean_types::lean::elab::attributes::AttributeApi as _;
+        lean_obj::LArray::from_vec(
+            attrs
+                .iter()
+                .map(|a| a.clone().with_decl_attrs_stx_q(lean_types::Option::some(stx.clone())))
+                .collect(),
+        )
+    }} else {{
+        let _ = stx;
+        attrs
+    }})
 }

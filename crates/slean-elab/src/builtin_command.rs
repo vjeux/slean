@@ -1892,6 +1892,8 @@ pub fn elab_add_decl_doc(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()>
     Ok(())
 }
 
+// v4.37 reworked `deprecated_syntax` (replacements): `elabDeprecatedSyntax` is held there.
+slean_version::if_lt_4_37! {
 /// `elabDeprecatedSyntax stx`: `deprecated_syntax kind "text"? (since := "...")?` records the
 /// kind's deprecation (warning when `since` is missing).
 #[lean_obj::builtin_command_elab(
@@ -1955,6 +1957,7 @@ pub fn elab_deprecated_syntax(m: &mut CommandM<'_>, stx: Syntax) -> CommandResul
         s.with_env(env)
     });
     Ok(())
+}
 }
 
 /// The `MonadLift IO CommandElabM` conversion of an I/O error: an error at the current
