@@ -359,34 +359,46 @@ pub fn injections_go(
         {
             continue;
         }
-        // `try commitIfNoEx (injection …) catch _ => cont`.
+        // `try commitIfNoEx do match (← injection …) with | .solved => … | .subgoal … => go d …
+        // catch _ => cont`: the catch also covers the descent into the new equalities, so a
+        // deeper failure (`recursion depth exceeded` included) rolls back and goes on with the next
+        // hypothesis (spec 022 FR14).
         let (g, names2) = (mvar_id.clone(), new_names.clone());
+        let rest: Vec<FVarId> = fvar_ids.iter().cloned().collect();
+        let forbidden_cur = forbidden.clone();
+        let fvar_cur = fvar_id.clone();
         let r = lean_obj::except::try_catch(
             m,
-            |m| calls::commit_if_no_ex(m, |m| injection(m, &g, &fvar_id, names2)).map(Some),
+            |m| {
+                calls::commit_if_no_ex(m, |m| {
+                    let r = injection(m, &g, &fvar_cur, names2)?;
+                    match r.view() {
+                        InjectionResultView::Solved => Ok(InjectionsResult::solved()),
+                        InjectionResultView::Subgoal {
+                            mvar_id: g2,
+                            new_eqs,
+                            remaining_names,
+                        } => {
+                            // `mvarId.withContext <| go d (newEqs.toList ++ fvarIds) mvarId
+                            // remainingNames (forbidden.insert fvarId)`.
+                            let mut next: Vec<FVarId> = new_eqs.iter().cloned().collect();
+                            next.extend(rest.iter().cloned());
+                            let forbidden2 = forbidden_cur.insert(fvar_cmp, fvar_cur.clone());
+                            let (g2, names3) = (g2.clone(), remaining_names.clone());
+                            m.with_mvar_context(&g2.clone(), |m| {
+                                injections_go(m, depth - 1, next, g2, names3, forbidden2)
+                            })
+                        }
+                        _ => unreachable!(),
+                    }
+                })
+                .map(Some)
+            },
             |_, _| Ok(None),
         )?;
-        let Some(r) = r else {
-            continue;
-        };
-        match r.view() {
-            InjectionResultView::Solved => return Ok(InjectionsResult::solved()),
-            InjectionResultView::Subgoal {
-                mvar_id: g2,
-                new_eqs,
-                remaining_names,
-            } => {
-                // `mvarId.withContext <| go d (newEqs.toList ++ fvarIds) mvarId remainingNames
-                // (forbidden.insert fvarId)`.
-                let mut next: Vec<FVarId> = new_eqs.iter().cloned().collect();
-                next.extend(fvar_ids.into_iter());
-                let forbidden2 = forbidden.insert(fvar_cmp, fvar_id.clone());
-                let (g2, names3) = (g2.clone(), remaining_names.clone());
-                return m.with_mvar_context(&g2.clone(), |m| {
-                    injections_go(m, depth - 1, next, g2, names3, forbidden2)
-                });
-            }
-            _ => unreachable!(),
+        match r {
+            Some(res) => return Ok(res),
+            None => continue,
         }
     }
 }
