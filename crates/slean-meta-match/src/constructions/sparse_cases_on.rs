@@ -354,11 +354,11 @@ pub fn cache_lam_0(key: Obj, decl_name: Obj, s: Obj) -> Obj {
             s.into_obj()
         }
         None => slean_data::data::persistent_hash_map::insert(
-            ::lean_obj::retype(crate::lean_globals::lean::meta::constructions::sparse_cases_on::INST_B_EQ_SPARSE_CASES_ON_KEY.get().clone()),
-            ::lean_obj::retype(crate::lean_globals::lean::meta::constructions::sparse_cases_on::INST_HASHABLE_SPARSE_CASES_ON_KEY.get().clone()),
-            ::lean_obj::retype(s),
-            ::lean_obj::retype(k),
-            ::lean_obj::retype(dn),
+            crate::lean_globals::lean::meta::constructions::sparse_cases_on::INST_B_EQ_SPARSE_CASES_ON_KEY.get().clone(),
+            crate::lean_globals::lean::meta::constructions::sparse_cases_on::INST_HASHABLE_SPARSE_CASES_ON_KEY.get().clone(),
+            s,
+            k,
+            dn,
         )
         .into_obj(),
     }

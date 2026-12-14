@@ -607,23 +607,19 @@ pub fn run_frontend(
     // default `cmdlineSnapshots` to true (not done as default value for API back-compat reasons)
     // except when full-snapshotting so that enough information for resumption is available
     let opts = slean_data::data::options::option_set_if_not_set(
-        ::lean_obj::retype(bool_value()),
+        bool_value(),
         opts,
-        ::lean_obj::retype(
-            slean_env::lean_globals::lean::core_m::CMDLINE_SNAPSHOTS
-                .get()
-                .clone(),
-        ),
-        ::lean_obj::retype(lean_types::Boxed::new(
-            incr_save_file_name_q.get().is_none(),
-        )),
+        slean_env::lean_globals::lean::core_m::CMDLINE_SNAPSHOTS
+            .get()
+            .clone(),
+        lean_types::Boxed::new(incr_save_file_name_q.get().is_none()),
     );
     // default to async elaboration; see also `Elab.async` docs
     let opts = slean_data::data::options::option_set_if_not_set(
-        ::lean_obj::retype(bool_value()),
+        bool_value(),
         opts,
-        ::lean_obj::retype(slean_env::lean_globals::lean::core_m::R_ASYNC.get().clone()),
-        ::lean_obj::retype(lean_types::Boxed::new(true)),
+        slean_env::lean_globals::lean::core_m::R_ASYNC.get().clone(),
+        lean_types::Boxed::new(true),
     );
     let ctx = lean_types::lean::language::basic::ProcessingContext::mk(input_ctx.clone());
     let setup = lean_obj::closure::Closure::from_fn_with(

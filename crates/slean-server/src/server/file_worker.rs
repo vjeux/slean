@@ -2877,20 +2877,18 @@ pub mod setup {
             .get()
             .clone();
         let opts = slean_data::data::options::option_set_if_not_set(
-            ::lean_obj::retype(value_bool.clone()),
+            value_bool.clone(),
             opts,
-            ::lean_obj::retype(slean_env::lean_globals::lean::core_m::R_ASYNC.get().clone()),
-            ::lean_obj::retype(Boxed::new(true)),
+            slean_env::lean_globals::lean::core_m::R_ASYNC.get().clone(),
+            Boxed::new(true),
         );
         let opts = slean_data::data::options::option_set(
-            ::lean_obj::retype(value_bool),
+            value_bool,
             opts,
-            ::lean_obj::retype(
-                slean_env::lean_globals::lean::core_m::IN_SERVER
-                    .get()
-                    .clone(),
-            ),
-            ::lean_obj::retype(Boxed::new(true)),
+            slean_env::lean_globals::lean::core_m::IN_SERVER
+                .get()
+                .clone(),
+            Boxed::new(true),
         );
         let imports = match setup.imports_q().get() {
             Some(i) => i.clone(),

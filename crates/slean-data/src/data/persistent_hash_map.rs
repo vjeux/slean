@@ -202,7 +202,7 @@ pub fn insert_aux(
     ))
 }
 /// `insert m k v`.
-pub fn insert(beq: BEq<Obj>, hash: Hashable<Obj>, m: PMap, k: Obj, v: Obj) -> PMap {
+fn insert_obj(beq: BEq<Obj>, hash: Hashable<Obj>, m: PMap, k: Obj, v: Obj) -> PMap {
     let ops = ops(&beq, &hash);
     let h = ops.hash(&k);
     PMap::from_obj(raw::insert_aux(&ops, m.into_obj(), h, 1, k, v))
@@ -279,7 +279,7 @@ pub fn find_aux(beq: BEq<Obj>, n: &PNode, h: usize, k: Obj) -> LOption<Obj> {
     }
 }
 /// `find? m k`.
-pub fn find_q(beq: BEq<Obj>, hash: Hashable<Obj>, m: &PMap, k: Obj) -> LOption<Obj> {
+fn find_q_obj(beq: BEq<Obj>, hash: Hashable<Obj>, m: &PMap, k: Obj) -> LOption<Obj> {
     let ops = ops(&beq, &hash);
     match raw::find_entry_aux(&ops, m.as_obj(), ops.hash(&k), &k) {
         Some((_, v)) => some(v.clone()),
@@ -414,7 +414,7 @@ pub fn to_list(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, m: PMap) -> List<Prod<Obj
     })
 }
 /// `toArray m`.
-pub fn to_array(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, m: PMap) -> LArray<Prod<Obj, Obj>> {
+fn to_array_obj(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, m: PMap) -> LArray<Prod<Obj, Obj>> {
     raw::foldl(
         m.as_obj(),
         LArray::new(),
@@ -877,4 +877,55 @@ pub fn inst_for_in_lam_0(inst: Obj, map: &Obj, init: Obj, f: Obj) -> Obj {
         init,
         f,
     )
+}
+
+// spec 016 FR54: the ports over any views of the keys and values, as lean-calls' items are
+// (`<T0: Value, T1: Value>`), so callers holding typed maps call them directly; the implementations
+// above work on `Obj`, the same objects (`lean_obj::retype` is no runtime work), and the export glue
+// instantiates `Obj`. `empty` keeps `PersistentHashMap<Obj, Obj>`: its value type is in its result
+// only, which the glue could not infer.
+
+/// `PersistentHashMap.insert` ([`insert_obj`]).
+pub fn insert<K: Value, V: Value>(
+    beq: BEq<K>,
+    hash: Hashable<K>,
+    m: PersistentHashMap<K, V>,
+    k: K,
+    v: V,
+) -> PersistentHashMap<K, V> {
+    lean_obj::retype(insert_obj(
+        lean_obj::retype(beq),
+        lean_obj::retype(hash),
+        lean_obj::retype(m),
+        k.into_obj(),
+        v.into_obj(),
+    ))
+}
+
+/// `PersistentHashMap.find?` ([`find_q_obj`]).
+pub fn find_q<K: Value, V: Value>(
+    beq: BEq<K>,
+    hash: Hashable<K>,
+    m: &PersistentHashMap<K, V>,
+    k: K,
+) -> LOption<V> {
+    lean_obj::retype(find_q_obj(
+        lean_obj::retype(beq),
+        lean_obj::retype(hash),
+        lean_obj::retype_ref(m),
+        k.into_obj(),
+    ))
+}
+
+/// `PersistentHashMap.toArray` ([`to_array_obj`]).
+pub fn to_array<K: Value, V: Value>(
+    beq: &BEq<K>,
+    hash: &Hashable<K>,
+    m: PersistentHashMap<K, V>,
+) -> LArray<Prod<K, V>> {
+    lean_obj::retype(to_array_obj(
+        lean_obj::retype_ref(beq),
+        lean_obj::retype_ref(hash),
+        lean_obj::retype(m),
+    ))
 }

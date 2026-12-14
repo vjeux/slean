@@ -144,11 +144,11 @@ fn register_state(s: MatchEqnsExtState, n: &Name, me: &MatchEqns) -> MatchEqnsEx
             }
         }
         None => ::lean_obj::retype(slean_data::data::persistent_hash_map::insert(
-            ::lean_obj::retype(name_beq()),
-            ::lean_obj::retype(name_hash()),
-            ::lean_obj::retype(map),
-            ::lean_obj::retype(n.clone()),
-            ::lean_obj::retype(me.clone()),
+            name_beq(),
+            name_hash(),
+            map,
+            n.clone(),
+            me.clone(),
         )),
     };
     MatchEqnsExtState::mk(map.into_obj(), eqns.into_obj())

@@ -1033,20 +1033,18 @@ impl Engine for LeanEngine {
                 .clone()
         };
         let opts = slean_data::data::options::option_set_if_not_set(
-            ::lean_obj::retype(bool_value()),
+            bool_value(),
             lean_opts,
-            ::lean_obj::retype(
-                slean_env::lean_globals::lean::core_m::CMDLINE_SNAPSHOTS
-                    .get()
-                    .clone(),
-            ),
-            ::lean_obj::retype(lean_types::Boxed::new(false)),
+            slean_env::lean_globals::lean::core_m::CMDLINE_SNAPSHOTS
+                .get()
+                .clone(),
+            lean_types::Boxed::new(false),
         );
         let opts = slean_data::data::options::option_set_if_not_set(
-            ::lean_obj::retype(bool_value()),
+            bool_value(),
             opts,
-            ::lean_obj::retype(slean_env::lean_globals::lean::core_m::R_ASYNC.get().clone()),
-            ::lean_obj::retype(lean_types::Boxed::new(true)),
+            slean_env::lean_globals::lean::core_m::R_ASYNC.get().clone(),
+            lean_types::Boxed::new(true),
         );
         let severity_overrides = sopts.error_on_kinds().iter().fold(
             lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Obj>::empty(),

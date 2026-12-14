@@ -709,22 +709,20 @@ fn worker_main(_args: Obj) -> Result<Obj, Obj> {
             .clone()
     };
     let opts = slean_data::data::options::option_set_if_not_set(
-        ::lean_obj::retype(bool_value()),
+        bool_value(),
         slean_data::lean_globals::lean::data::options::EMPTY
             .get()
             .clone(),
-        ::lean_obj::retype(
-            slean_env::lean_globals::lean::core_m::CMDLINE_SNAPSHOTS
-                .get()
-                .clone(),
-        ),
-        ::lean_obj::retype(lean_types::Boxed::new(true)),
+        slean_env::lean_globals::lean::core_m::CMDLINE_SNAPSHOTS
+            .get()
+            .clone(),
+        lean_types::Boxed::new(true),
     );
     let opts = slean_data::data::options::option_set_if_not_set(
-        ::lean_obj::retype(bool_value()),
+        bool_value(),
         opts,
-        ::lean_obj::retype(slean_env::lean_globals::lean::core_m::R_ASYNC.get().clone()),
-        ::lean_obj::retype(lean_types::Boxed::new(true)),
+        slean_env::lean_globals::lean::core_m::R_ASYNC.get().clone(),
+        lean_types::Boxed::new(true),
     );
     let results: Vec<Option<Json>> = match import_header(&snippets[0].code, &opts) {
         Err(e) => snippets

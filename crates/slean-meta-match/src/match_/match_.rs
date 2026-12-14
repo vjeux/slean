@@ -2128,11 +2128,11 @@ pub fn mk_matcher_aux_definition(
                         |caps, mut args: Vec<lean_obj::Obj>| {
                             let s = MatcherCache::from_obj(args.pop().expect("one argument"));
                             slean_data::data::persistent_hash_map::insert(
-                                ::lean_obj::retype(crate::lean_globals::lean::meta::r#match::r#match::INST_B_EQ_MATCHER_KEY.get().clone()),
-                                ::lean_obj::retype(crate::lean_globals::lean::meta::r#match::r#match::INST_HASHABLE_MATCHER_KEY.get().clone()),
-                                ::lean_obj::retype(s),
+                                crate::lean_globals::lean::meta::r#match::r#match::INST_B_EQ_MATCHER_KEY.get().clone(),
+                                crate::lean_globals::lean::meta::r#match::r#match::INST_HASHABLE_MATCHER_KEY.get().clone(),
+                                s,
                                 lean_obj::Value::from_obj(caps[0].clone()),
-                                ::lean_obj::retype(Name::cast_ref(&caps[1]).clone()),
+                                Name::cast_ref(&caps[1]).clone(),
                             )
                             .into_obj()
                         },

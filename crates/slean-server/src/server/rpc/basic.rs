@@ -68,11 +68,11 @@ fn alive_find(m: &AliveRefs, r: usize) -> Option<ReferencedObject> {
 fn alive_insert(m: AliveRefs, r: usize, o: ReferencedObject) -> AliveRefs {
     let (beq, hash) = rpc_ref_instances();
     ::lean_obj::retype(slean_data::data::persistent_hash_map::insert(
-        ::lean_obj::retype(beq),
-        ::lean_obj::retype(hash),
-        ::lean_obj::retype(m),
-        ::lean_obj::retype(Boxed::new(r)),
-        ::lean_obj::retype(o),
+        beq,
+        hash,
+        m,
+        Boxed::new(r),
+        o,
     ))
 }
 
@@ -96,11 +96,11 @@ fn by_id_find(m: &RefsById, id: usize) -> Option<usize> {
 fn by_id_insert(m: RefsById, id: usize, r: usize) -> RefsById {
     let (beq, hash) = usize_instances();
     ::lean_obj::retype(slean_data::data::persistent_hash_map::insert(
-        ::lean_obj::retype(beq),
-        ::lean_obj::retype(hash),
-        ::lean_obj::retype(m),
-        ::lean_obj::retype(Boxed::new(id)),
-        ::lean_obj::retype(Boxed::new(r)),
+        beq,
+        hash,
+        m,
+        Boxed::new(id),
+        Boxed::new(r),
     ))
 }
 

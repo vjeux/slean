@@ -147,16 +147,34 @@ pub fn option_get(inst: Value_, opts: &Options, opt: &LeanOption<Obj>) -> Obj {
     options_get(inst, opts, opt.name(), opt.def_value())
 }
 /// `Option.set opts opt val`.
-pub fn option_set(inst: Value_, opts: Options, opt: LeanOption<Obj>, val: Obj) -> Options {
-    options_set(inst, opts, opt.name().clone(), val)
+/// Over any view of the value (spec 016 FR54: lean-calls' item is generic, the export glue
+/// instantiates `Obj`; the same objects).
+pub fn option_set<T: Value>(
+    inst: lean_types::lean::data::kv_map::Value<T>,
+    opts: Options,
+    opt: LeanOption<T>,
+    val: T,
+) -> Options {
+    options_set(
+        lean_obj::retype(inst),
+        opts,
+        opt.name().clone(),
+        val.into_obj(),
+    )
 }
 /// `Option.setIfNotSet opts opt val`.
-pub fn option_set_if_not_set(
-    inst: Value_,
+/// Over any view of the value (spec 016 FR54).
+pub fn option_set_if_not_set<T: Value>(
+    inst: lean_types::lean::data::kv_map::Value<T>,
     opts: Options,
-    opt: LeanOption<Obj>,
-    val: Obj,
+    opt: LeanOption<T>,
+    val: T,
 ) -> Options {
+    let (inst, opt, val): (Value_, LeanOption<Obj>, Obj) = (
+        lean_obj::retype(inst),
+        lean_obj::retype(opt),
+        val.into_obj(),
+    );
     if contains(&opts, opt.name()) {
         opts
     } else {
