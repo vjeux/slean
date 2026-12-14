@@ -658,7 +658,12 @@ fn check_nbe_impl<const OVERLAY: bool, const FLAT: bool>(
                 .name(format!("slean-kernel-{i}"))
                 .stack_size(crate::tc::STACK_SIZE)
                 .spawn_scoped(s, move || {
-                    let mut w = Worker::<OVERLAY, FLAT>::new(store, env);
+                    // Sessions sized to this worker's share (spec 014 FR17).
+                    let mut w = Worker::<OVERLAY, FLAT>::with_buffers(
+                        store,
+                        env,
+                        super::Buffers::for_workers(threads),
+                    );
                     w.set_theorem_values(opts.theorem_values.clone());
                     w.set_stack_room(crate::tc::STACK_SIZE);
                     let mut mine: Vec<(f64, usize)> = Vec::new();

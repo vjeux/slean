@@ -179,13 +179,41 @@ impl Stats {
 /// instructions; 2^17 gains on some exports and loses on others, for 2-4% more again.
 const SESSION_VALUES: usize = 1 << 18;
 
-/// [`SESSION_VALUES`], or `SLEAN_TUNE=nbe-session-log2` (its log2) for experiments.
+/// The values all the workers of one check keep together before their sessions restart: each
+/// worker's session is this split across the workers, so that many workers do not each hold a
+/// full session (kernel perf, Dec 14: `leanchecker --fresh Mathlib.Logic.Relation` on 40 threads
+/// peaked at 2,682 MB with sessions of 2^18 values and 1,800 MB with 2^14, in the same wall time).
+const SESSION_BUDGET: usize = 1 << 22;
+
+/// The smallest session a worker gets, however many check.
+const MIN_SESSION_VALUES: usize = 1 << 14;
+
+/// `SLEAN_TUNE=nbe-session-log2`: a session of 2^k values for every worker, for experiments.
+fn tuned_session() -> Option<usize> {
+    static S: std::sync::OnceLock<Option<usize>> = std::sync::OnceLock::new();
+    *S.get_or_init(|| slean_config::tune::<u32>("nbe-session-log2").map(|k| 1usize << k.min(30)))
+}
+
+/// The session of each of `workers` workers (spec 014 FR17): [`SESSION_BUDGET`] split across
+/// them, as a power of two from [`MIN_SESSION_VALUES`] to [`SESSION_VALUES`] (a lone worker and
+/// the arena's four keep 2^18, 40 get 2^16, 192 get 2^14); `SLEAN_TUNE=nbe-session-log2`
+/// overrides it.
+pub fn session_values_for(workers: usize) -> usize {
+    if let Some(v) = tuned_session() {
+        return v;
+    }
+    let share = SESSION_BUDGET / workers.max(1);
+    let pow = if share == 0 {
+        1
+    } else {
+        1usize << share.ilog2()
+    };
+    pow.clamp(MIN_SESSION_VALUES, SESSION_VALUES)
+}
+
+/// The session of a lone worker.
 fn session_values() -> usize {
-    static S: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
-    *S.get_or_init(|| {
-        slean_config::tune::<u32>("nbe-session-log2")
-            .map_or(SESSION_VALUES, |k| 1usize << k.min(30))
-    })
+    session_values_for(1)
 }
 
 /// A memo key: a term, an environment and a substitution.
@@ -504,6 +532,8 @@ pub(crate) struct Vk<
     dirty: [Dirty; 5],
     /// The size the value and environment indexes go back to between sessions ([`Buffers`]).
     keep: usize,
+    /// The values a session holds before the next one starts ([`Buffers`]).
+    session: usize,
     /// Inference results: [check mode, infer only] by (term, environment, substitution),
     /// with the universe parameters a check-mode result depends on.
     infer_memo: [MemoMap<MemoKey, (V, LevelsId)>; 2],
@@ -640,6 +670,8 @@ pub(crate) const D_INFER_PROJ: usize = 4;
 pub struct Buffers {
     /// The size the value and environment indexes go back to between sessions.
     keep: usize,
+    /// The values a session holds before the next one starts ([`session_values_for`]).
+    session: usize,
     vals: Vec<Node>,
     memo: Vec<Memo>,
     spine: Vec<V>,
@@ -665,18 +697,26 @@ impl Default for Buffers {
 }
 
 impl Buffers {
-    /// Fresh buffers.
+    /// Fresh buffers for a lone worker.
     pub fn new() -> Buffers {
+        Buffers::for_workers(1)
+    }
+
+    /// Fresh buffers for one of `workers` workers checking together: its sessions and indexes
+    /// sized to its share of [`SESSION_BUDGET`] ([`session_values_for`], spec 014 FR17).
+    pub fn for_workers(workers: usize) -> Buffers {
+        let session = session_values_for(workers);
         Buffers {
-            keep: session_values(),
+            keep: session,
+            session,
             vals: Vec::with_capacity(INITIAL_VALUES),
             memo: Vec::with_capacity(INITIAL_VALUES),
             spine: Vec::with_capacity(INITIAL_VALUES),
             big_index: HashTable::with_capacity(1 << 16),
-            val_index: IdTable::with_capacity(session_values()),
+            val_index: IdTable::with_capacity(session),
             envs: Vec::with_capacity(INITIAL_VALUES / 2),
             frame_vals: Vec::with_capacity(INITIAL_VALUES),
-            env_index: IdTable::with_capacity(session_values()),
+            env_index: IdTable::with_capacity(session),
             eval_open: table((u32::MAX, 0, 0, 0)),
             eval_closed: table((u32::MAX, 0, 0)),
             inst_cache: table((u32::MAX, 0, 0)),
@@ -695,6 +735,7 @@ impl Buffers {
     pub fn small() -> Buffers {
         Buffers {
             keep: SMALL_VALUES,
+            session: session_values(),
             vals: Vec::with_capacity(SMALL_VALUES),
             memo: Vec::with_capacity(SMALL_VALUES),
             spine: Vec::with_capacity(SMALL_VALUES),
@@ -800,6 +841,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             infer_proj: b.infer_proj,
             dirty: b.dirty,
             keep: b.keep,
+            session: b.session,
             infer_memo: [
                 MemoMap::with_capacity(1 << 10),
                 MemoMap::with_capacity(1 << 10),
@@ -989,6 +1031,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             infer_proj: self.infer_proj,
             dirty: self.dirty,
             keep: self.keep,
+            session: self.session,
             support_cache: self.support_cache,
             trim_cache: self.trim_cache,
         }
@@ -996,7 +1039,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// Whether the session holds enough values to start a new one.
     pub fn session_full(&self) -> bool {
-        let limit = session_values();
+        let limit = self.session;
         self.vals.len() > limit || self.st.num_local_exprs() > limit
     }
 
@@ -2156,6 +2199,32 @@ impl std::ops::Deref for ExprRef<'_> {
 #[cfg(test)]
 mod buffers_tests {
     use super::*;
+
+    /// spec 014 FR17: a worker's session is its share of the budget: 2^18 values alone and for up
+    /// to 16 workers (the arena's four), 2^16 for 40, 2^14 from 256 down to the floor, and its
+    /// buffers are sized to it.
+    #[test]
+    fn sessions_are_sized_to_the_worker_count() {
+        if tuned_session().is_some() {
+            return; // SLEAN_TUNE=nbe-session-log2 sizes every worker's session
+        }
+        let cases = [
+            (0, 18),
+            (1, 18),
+            (4, 18),
+            (16, 18),
+            (17, 17),
+            (40, 16),
+            (192, 14),
+        ];
+        for (workers, log2) in cases {
+            assert_eq!(session_values_for(workers), 1 << log2, "{workers} workers");
+        }
+        assert_eq!(session_values_for(100_000), 1 << 14);
+        assert_eq!(Buffers::for_workers(40).session, 1 << 16);
+        assert_eq!(Buffers::new().session, 1 << 18);
+        assert_eq!(Buffers::small().session, 1 << 18);
+    }
 
     /// spec 014 FR15: a worker made per declaration hands its buffers to the next: `small` builds
     /// none of `new`'s large arrays, and `trim` gives back what one large check grew them to.
