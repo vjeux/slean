@@ -2642,8 +2642,12 @@ pub fn is_incremental_elab(m: &mut CommandM<'_>, decl: &Name) -> CommandResult<b
 
 /// `Lean.throwError` specialized at `elabCommandUsing` (`CommandElabM`; the symbol hand-written
 /// Rust calls through lean-calls): [`throw_error`].
-pub fn throw_error_spec(m: &mut CommandM<'_>, msg: Obj) -> CommandResult<Obj> {
-    throw_error(m, lean_types::lean::message::MessageData::from_obj(msg))
+/// Over any view of the message (spec 016 FR54: callers hold a `MessageData`, the glue an `Obj`).
+pub fn throw_error_spec<M: lean_obj::Value>(m: &mut CommandM<'_>, msg: M) -> CommandResult<Obj> {
+    throw_error(
+        m,
+        lean_types::lean::message::MessageData::from_obj(msg.into_obj()),
+    )
 }
 
 /// `logException` specialized at `runLinters` (`CommandElabM`; the symbol hand-written Rust calls

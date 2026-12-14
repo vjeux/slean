@@ -559,7 +559,7 @@ pub fn get_f_type_prime(m: &mut ElabAppArgsM<'_>) -> Result<Expr> {
     let t = get_f_type(m)?;
     let t = ::lean_obj::retype(crate::term::term_elab_m::instantiate_mvars_spec(
         m.inner_mut(),
-        ::lean_obj::retype(t),
+        t,
     )?);
     modify(m, move |s| s.with_f_type(t));
     Ok(st(m, |s| s.f_type().clone()))
@@ -1415,11 +1415,8 @@ pub fn process_explicit_arg(m: &mut ElabAppArgsM<'_>, arg_name: Name) -> Result<
                     ),
                     text("` is not a constant"),
                 );
-                return crate::term::term_elab_m::throw_error_spec(
-                    m.inner_mut(),
-                    ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
-                )
-                .map(|_| unreachable!("throwError returns no value"));
+                return crate::term::term_elab_m::throw_error_spec(m.inner_mut(), msg)
+                    .map(|_| unreachable!("throwError returns no value"));
             };
             let tactic_decl = tactic_decl.clone();
             let core = m.inner().inner().inner();
@@ -1436,11 +1433,8 @@ pub fn process_explicit_arg(m: &mut ElabAppArgsM<'_>, arg_name: Name) -> Result<
                 ExceptView::Error { a0: err } => {
                     let msg =
                         slean_data::vocab::message_format::string_to_message_data_port(err.clone());
-                    return crate::term::term_elab_m::throw_error_spec(
-                        m.inner_mut(),
-                        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
-                    )
-                    .map(|_| unreachable!("throwError returns no value"));
+                    return crate::term::term_elab_m::throw_error_spec(m.inner_mut(), msg)
+                        .map(|_| unreachable!("throwError returns no value"));
                 }
                 ExceptView::Ok { a0 } => a0.clone(),
                 _ => unreachable!("Except has two constructors"),
@@ -1795,10 +1789,7 @@ pub fn elab_elim_mk_motive(
             Occurrences::all(),
         )?;
         let t = lean_calls::lean::meta::basic::infer_type(m, discr)?;
-        let t = ::lean_obj::retype(crate::app::instantiate_mvars_meta_spec(
-            m,
-            ::lean_obj::retype(t),
-        )?);
+        let t = ::lean_obj::retype(crate::app::instantiate_mvars_meta_spec(m, t)?);
         // transform t (usedLetOnly := true) with the default callbacks
         let discr_type = slean_meta::transform::transform(
             m,
@@ -1848,10 +1839,7 @@ pub fn elab_elim_revert_args(
             m.inner_mut(),
             ::lean_obj::retype(val.clone()),
         )?;
-        let t = ::lean_obj::retype(crate::term::term_elab_m::instantiate_mvars_spec(
-            m,
-            ::lean_obj::retype(t),
-        )?);
+        let t = ::lean_obj::retype(crate::term::term_elab_m::instantiate_mvars_spec(m, t)?);
         let val_type = slean_meta::transform::transform(
             m.inner_mut(),
             &t,
@@ -2029,10 +2017,7 @@ pub fn elab_app_args(
             && result_is_out_param_support
             && !explicit;
     let f_type = slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), f.clone())?;
-    let f_type = ::lean_obj::retype(crate::term::term_elab_m::instantiate_mvars_spec(
-        m,
-        ::lean_obj::retype(f_type),
-    )?);
+    let f_type = ::lean_obj::retype(crate::term::term_elab_m::instantiate_mvars_spec(m, f_type)?);
     let (nargs, nnamed, f2) = (args.len(), named_args.len(), f.clone());
     slean_core::rt::trace::with_trace_node_before(
         m,
@@ -2177,11 +2162,8 @@ fn elab_app_args_body(
         )?;
         let not_available = "failed to elaborate eliminator, expected type is not available";
         let Some(expected_type) = expected_type_q.get().cloned() else {
-            return crate::term::term_elab_m::throw_error_spec(
-                m,
-                ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(text(not_available))),
-            )
-            .map(|_| unreachable!("throwError returns no value"));
+            return crate::term::term_elab_m::throw_error_spec(m, text(not_available))
+                .map(|_| unreachable!("throwError returns no value"));
         };
         let expected_type =
             lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, expected_type)?;
@@ -2707,11 +2689,8 @@ pub fn elab_app_lvals_aux_loop(
                         ),
                         text("` is private"),
                     );
-                    return crate::term::term_elab_m::throw_error_spec(
-                        m,
-                        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
-                    )
-                    .map(|_| unreachable!("throwError returns no value"));
+                    return crate::term::term_elab_m::throw_error_spec(m, msg)
+                        .map(|_| unreachable!("throwError returns no value"));
                 }
                 let levels = levels.clone();
                 let proj_fn = crate::term::term_elab_m::with_ref(m, &lref, |m| {
@@ -3097,10 +3076,7 @@ pub fn get_successes(m: &mut TermM<'_>, candidates: &LArray<Obj>) -> Result<LArr
                     PostponeBehavior::Yes,
                     false,
                 )?;
-                let e = ::lean_obj::retype(crate::term::term_elab_m::instantiate_mvars_spec(
-                    m,
-                    ::lean_obj::retype(e),
-                )?);
+                let e = ::lean_obj::retype(crate::term::term_elab_m::instantiate_mvars_spec(m, e)?);
                 if is_mvar_expr(&e) {
                     if let Some(decl) =
                         crate::term::term_elab_m::get_synthetic_mvar_decl_q(m, &mvar_id_of(&e))?
@@ -4100,10 +4076,7 @@ pub fn resolve_lval_aux(
     let inline =
         |t: &Expr| slean_data::vocab::message_inline::inline_expr(t.clone(), Nat::from_u64(30));
     let throw = |m: &mut TermM<'_>, msg: MessageData| -> Result<LValResolution> {
-        crate::term::term_elab_m::throw_error_spec(
-            m,
-            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
-        )?;
+        crate::term::term_elab_m::throw_error_spec(m, msg)?;
         unreachable!("throwError returns no value")
     };
     let invalid_field = || name_of(&["lean", "invalidField"]);
@@ -4616,10 +4589,7 @@ pub fn synthesize_pending_and_normalize_fun_type(m: &mut ElabAppArgsM<'_>) -> Re
     .into_iter()
     .reduce(MessageData::compose)
     .expect("nonempty");
-    crate::term::term_elab_m::throw_error_spec(
-        m.inner_mut(),
-        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
-    )?;
+    crate::term::term_elab_m::throw_error_spec(m.inner_mut(), msg)?;
     unreachable!("throwError returns no value")
 }
 
@@ -4729,18 +4699,13 @@ pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
             text("failed to elaborate eliminator, unused named arguments: "),
             names,
         );
-        crate::term::term_elab_m::throw_error_spec(
-            m.inner_mut(),
-            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
-        )?;
+        crate::term::term_elab_m::throw_error_spec(m.inner_mut(), msg)?;
         unreachable!("throwError returns no value")
     }
     let Some(motive) = est(m, |s| s.motive_q().get().cloned()) else {
         crate::term::term_elab_m::throw_error_spec(
             m.inner_mut(),
-            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(text(
-                "failed to elaborate eliminator, insufficient number of arguments",
-            ))),
+            text("failed to elaborate eliminator, insufficient number of arguments"),
         )?;
         unreachable!("throwError returns no value")
     };
@@ -4781,10 +4746,7 @@ pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
                     ),
                     slean_data::vocab::message_format::indent_expr_port(et.clone()),
                 );
-                crate::term::term_elab_m::throw_error_spec(
-                    m.inner_mut(),
-                    ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
-                )?;
+                crate::term::term_elab_m::throw_error_spec(m.inner_mut(), msg)?;
                 unreachable!("throwError returns no value")
             };
             let mut f = est(m, |s| s.f().clone());
@@ -4857,10 +4819,7 @@ pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
                         ),
                         slean_data::vocab::message_format::indent_expr_port(expected_type.clone()),
                     );
-                    crate::term::term_elab_m::throw_error_spec(
-                        m.inner_mut(),
-                        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
-                    )?;
+                    crate::term::term_elab_m::throw_error_spec(m.inner_mut(), msg)?;
                     unreachable!("throwError returns no value")
                 }
             }
@@ -4891,9 +4850,9 @@ pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
             {
                 crate::term::term_elab_m::throw_error_spec(
                     m.inner_mut(),
-                    ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(text(
+                    text(
                         "Internal error, eliminator target type isn't an application of the motive",
-                    ))),
+                    ),
                 )?;
                 unreachable!("throwError returns no value")
             }
@@ -4914,10 +4873,7 @@ pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
                         slean_data::vocab::message_format::of_expr_port(motive_val.clone()),
                     ),
                 );
-                crate::term::term_elab_m::throw_error_spec(
-                    m.inner_mut(),
-                    ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
-                )?;
+                crate::term::term_elab_m::throw_error_spec(m.inner_mut(), msg)?;
                 unreachable!("throwError returns no value")
             }
             if !slean_meta::meta_basic::exports::is_expr_def_eq(
@@ -4929,10 +4885,7 @@ pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
                     text("failed to elaborate eliminator, invalid motive"),
                     slean_data::vocab::message_format::indent_expr_port(motive_val),
                 );
-                crate::term::term_elab_m::throw_error_spec(
-                    m.inner_mut(),
-                    ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
-                )?;
+                crate::term::term_elab_m::throw_error_spec(m.inner_mut(), msg)?;
                 unreachable!("throwError returns no value")
             }
             let inst_mvars = est(m, |s| s.inst_m_vars().clone());
@@ -5456,10 +5409,7 @@ pub fn resolve_dotted_ident_fn(
             ),
             text("` must be atomic"),
         );
-        crate::term::term_elab_m::throw_error_spec(
-            m,
-            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
-        )?;
+        crate::term::term_elab_m::throw_error_spec(m, msg)?;
         unreachable!("throwError returns no value")
     }
     crate::term::term_elab_m::try_postpone_if_none_or_mvar(m, expected_type_q.clone())?;
@@ -5730,7 +5680,7 @@ pub fn resolve_dotted_ident_fn_go(
         |s: &str| slean_data::vocab::message_format::string_to_message_data_port(LString::new(s));
     let result_type = ::lean_obj::retype(crate::app::instantiate_mvars_meta_spec(
         m.inner_mut(),
-        ::lean_obj::retype(result_type),
+        result_type,
     )?);
     let result_type_fn = slean_data::vocab::expr::get_app_fn(&result_type);
     let invalid_dotted_ident = || name_of(&["lean", "invalidDottedIdent"]);
@@ -5751,10 +5701,7 @@ pub fn resolve_dotted_ident_fn_go(
                         ),
                         text("` is not accessible in the current context"),
                     );
-                    crate::term::term_elab_m::throw_error_spec(
-                        m,
-                        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
-                    )?;
+                    crate::term::term_elab_m::throw_error_spec(m, msg)?;
                 }
                 let core_ctx = m.inner().inner().ctx().clone();
                 let full_name = lean_calls::init::prelude::name_append(
@@ -5939,15 +5886,16 @@ pub fn throw_named_error_meta_spec(
 }
 
 /// `instantiateMVars` specialized in `ElabElim.mkMotive` (`MetaM`; called through lean-calls).
-pub fn instantiate_mvars_meta_spec(
+pub fn instantiate_mvars_meta_spec<E: lean_obj::Value>(
     m: &mut lean_types::monad::MetaM<'_>,
-    e: lean_obj::Obj,
-) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+    e: E,
+) -> core::result::Result<E, lean_types::lean::exception::Exception> {
+    // Over any view of the expression (spec 016 FR54): callers hold an `Expr`, the glue an `Obj`.
     use slean_meta::basic::MetaOps as _;
-    Ok(
-        m.instantiate_mvars(lean_types::lean::expr::Expr::from_obj(e))
+    Ok(E::from_obj(
+        m.instantiate_mvars(lean_types::lean::expr::Expr::from_obj(e.into_obj()))
             .into_obj(),
-    )
+    ))
 }
 
 /// `addCompletionInfo info` specialized in `resolveDottedIdentFn` (`TermElabM`; called through

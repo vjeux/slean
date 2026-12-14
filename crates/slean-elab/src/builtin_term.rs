@@ -24,11 +24,8 @@ fn text(s: &str) -> MessageData {
 }
 
 fn throw_error<T>(m: &mut TermM<'_>, msg: MessageData) -> Result<T> {
-    crate::term::term_elab_m::throw_error_spec(
-        m,
-        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
-    )
-    .map(|_| unreachable!("throwError returns no value"))
+    crate::term::term_elab_m::throw_error_spec(m, msg)
+        .map(|_| unreachable!("throwError returns no value"))
 }
 
 /// `throwIllFormedSyntax`.
@@ -793,10 +790,7 @@ pub fn elab_synthetic_hole(
     .cloned()
     {
         Some(val) => {
-            let val = ::lean_obj::retype(crate::term::term_elab_m::instantiate_mvars_spec(
-                m,
-                ::lean_obj::retype(val),
-            )?);
+            let val = ::lean_obj::retype(crate::term::term_elab_m::instantiate_mvars_spec(m, val)?);
             let mctx = {
                 use lean_types::lean::meta::basic::StateApi as _;
                 m.inner().with_state(|s| s.mctx().clone())
@@ -896,7 +890,7 @@ pub fn get_mvar_from_user_name(
         }
         Some(mvar_id) => ::lean_obj::retype_result(crate::app::instantiate_mvars_meta_spec(
             m,
-            ::lean_obj::retype(Expr::mvar(mvar_id)),
+            Expr::mvar(mvar_id),
         )),
     }
 }
@@ -1319,10 +1313,7 @@ pub fn resynth_inst_implicit_args(m: &mut TermM<'_>, ty: Expr) -> Result<Expr> {
     let mut all: Vec<Expr> = mvars.iter().cloned().collect();
     all.extend(args.into_iter().skip(mvars.len()));
     let e = slean_data::vocab::expr::mk_app_n(f, &lean_obj::LArray::from_vec(all));
-    ::lean_obj::retype_result(crate::term::term_elab_m::instantiate_mvars_spec(
-        m,
-        ::lean_obj::retype(e),
-    ))
+    ::lean_obj::retype_result(crate::term::term_elab_m::instantiate_mvars_spec(m, e))
 }
 
 /// `elabValueOf`: `value_of% c`: the value of a definition or local `let`.
@@ -1576,10 +1567,7 @@ pub fn elab_decl_name(
                             "invalid `decl_name%` macro, the declaration name is not available",
                         ),
                     );
-                    crate::term::term_elab_m::throw_error_spec(
-                        m,
-                        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
-                    )?;
+                    crate::term::term_elab_m::throw_error_spec(m, msg)?;
                     unreachable!("throwError returns no value")
                 };
                 use lean_types::init::meta::defs::QuoteApi as _;
@@ -1786,10 +1774,7 @@ pub fn elab_infer_instance_as(
             ),
             note,
         );
-        crate::term::term_elab_m::throw_error_spec(
-            m,
-            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
-        )?;
+        crate::term::term_elab_m::throw_error_spec(m, msg)?;
         unreachable!("throwError returns no value")
     };
     let k1 = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
@@ -2066,11 +2051,14 @@ pub fn get_expr_mvar_assignment_spec(
 
 /// `mvarId.assign val` specialized in `elabSyntheticHole` (`TermElabM`; called through lean-calls):
 /// the assignment inserted into the metavariable context.
-pub fn mvar_id_assign_spec(
+pub fn mvar_id_assign_spec<I: lean_obj::Value, V: lean_obj::Value>(
     m: &mut lean_types::monad::TermM<'_>,
-    mvar_id: lean_obj::Obj,
-    val: lean_obj::Obj,
+    mvar_id: I,
+    val: V,
 ) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+    // Over any views of its arguments (spec 016 FR54): callers hold an `MVarId` and an `Expr`, the
+    // glue `Obj`s; the same objects.
+    let (mvar_id, val) = (mvar_id.into_obj(), val.into_obj());
     use lean_containers::phash_map::PersistentHashMapExt as _;
     use lean_types::lean::metavar_context::MetavarContextApi as _;
     use slean_meta::basic::MetaOps as _;

@@ -41,11 +41,11 @@ pub fn instantiate_mvars_at_pre_decls(
     for pre_def in pre_defs.iter() {
         let r#type = ::lean_obj::retype(crate::term::term_elab_m::instantiate_mvars_spec(
             m,
-            ::lean_obj::retype(pre_def.r#type().clone()),
+            pre_def.r#type().clone(),
         )?);
         let value = ::lean_obj::retype(crate::term::term_elab_m::instantiate_mvars_spec(
             m,
-            ::lean_obj::retype(pre_def.value().clone()),
+            pre_def.value().clone(),
         )?);
         out.push(pre_def.clone().with_type(r#type).with_value(value));
     }
@@ -102,11 +102,8 @@ pub fn get_level_params_pre_decls(
     match r.view() {
         ExceptView::Error { a0: msg } => {
             let msg = slean_data::vocab::message::message_of_format(Format::text(msg.clone()));
-            crate::term::term_elab_m::throw_error_spec(
-                m,
-                ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
-            )
-            .map(|_| unreachable!("throwError returns no value"))
+            crate::term::term_elab_m::throw_error_spec(m, msg)
+                .map(|_| unreachable!("throwError returns no value"))
         }
         ExceptView::Ok { a0: level_params } => Ok(level_params.clone()),
         _ => unreachable!("Except has two constructors"),

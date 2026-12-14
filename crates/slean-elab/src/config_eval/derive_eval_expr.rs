@@ -638,10 +638,8 @@ fn eval_expr_cmds(
         let mut rec_args = Vec::with_capacity(xs.len());
         for x in &xs {
             let x_ty = slean_meta::infer_type::exports::infer_type_imp(t.inner_mut(), x.clone())?;
-            let x_ty = ::lean_obj::retype(crate::term::term_elab_m::instantiate_mvars_spec(
-                t,
-                ::lean_obj::retype(x_ty),
-            )?);
+            let x_ty =
+                ::lean_obj::retype(crate::term::term_elab_m::instantiate_mvars_spec(t, x_ty)?);
             rec_args.push(slean_leanobj::expr_eq::expr_eqv(&x_ty, ty2));
         }
         // the `foldrM`: the last argument innermost

@@ -351,11 +351,7 @@ pub fn ensure_no_unassigned_level_mvars_at_pre_def(
                 slean_data::vocab::message_format::indent_expr_port(exposed),
             ]);
             // TermElabM's `throwError` (its macro stack too)
-            crate::term::term_elab_m::throw_error_spec(
-                m,
-                ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
-            )
-            .map(|_| ())
+            crate::term::term_elab_m::throw_error_spec(m, msg).map(|_| ())
         })();
         r.map(|()| Obj::boxed(0)).map_err(|e| e.into_obj())
     });
@@ -1122,10 +1118,7 @@ fn add_pre_definitions_core(
                         ]);
                         return crate::term::term_elab_m::with_ref(m, &p.r#ref().clone(), |m| {
                             // TermElabM's `throwError` (its macro stack too)
-                            crate::term::term_elab_m::throw_error_spec(
-                                m,
-                                ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
-                            )?;
+                            crate::term::term_elab_m::throw_error_spec(m, msg)?;
                             unreachable!("throwError returned")
                         });
                     }

@@ -41,11 +41,8 @@ fn kind_is(stx: &Syntax, k: &Name) -> bool {
 /// `throwErrorAt ref msg` in `TermElabM`.
 fn throw_at<T>(m: &mut TermM<'_>, r: &Syntax, msg: MessageData) -> TermResult<T> {
     crate::term::term_elab_m::with_ref(m, r, |m| {
-        crate::term::term_elab_m::throw_error_spec(
-            m,
-            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
-        )
-        .map(|_| unreachable!("throwError returns no value"))
+        crate::term::term_elab_m::throw_error_spec(m, msg)
+            .map(|_| unreachable!("throwError returns no value"))
     })
 }
 
@@ -429,11 +426,8 @@ pub fn check_local_instance_parameters(m: &mut TermM<'_>, r#type: Expr) -> TermR
                 "\ndoes not have forward dependencies, type class resolution cannot use this kind of local instance because it will not be able to infer a value for this parameter.",
             ),
         );
-        return crate::term::term_elab_m::throw_error_spec(
-            m,
-            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
-        )
-        .map(|_| unreachable!("throwError returns no value"));
+        return crate::term::term_elab_m::throw_error_spec(m, msg)
+            .map(|_| unreachable!("throwError returns no value"));
     }
     let b = body.clone();
     let k = Closure::from_monadic_fn_local::<TermFamily>(1, move |m, args| {
@@ -823,9 +817,7 @@ pub fn elab_let_decl_aux(
         if config.postpone_value() {
             return crate::term::term_elab_m::throw_error_spec(
                 m,
-                ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(text(
-                    "`+postponeValue` and `+generalize` are incompatible",
-                ))),
+                text("`+postponeValue` and `+generalize` are incompatible"),
             )
             .map(|_| unreachable!("throwError returns no value"));
         }
@@ -1010,9 +1002,7 @@ pub fn elab_let_decl_aux(
                 {
                     return crate::term::term_elab_m::throw_error_spec(
                         m,
-                        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(text(
-                            "unexpected error when elaborating 'let'",
-                        ))),
+                        text("unexpected error when elaborating 'let'"),
                     )
                     .map(|_| ());
                 }
@@ -1040,11 +1030,8 @@ fn let_elab_body(
         let no_type =
             || text("failed to elaborate with `+generalize`, expected type is not available");
         let Some(expected_type) = expected_type_q.get().cloned() else {
-            return crate::term::term_elab_m::throw_error_spec(
-                m,
-                ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(no_type())),
-            )
-            .map(|_| unreachable!("throwError returns no value"));
+            return crate::term::term_elab_m::throw_error_spec(m, no_type())
+                .map(|_| unreachable!("throwError returns no value"));
         };
         let expected_type =
             lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, expected_type)?;
@@ -1075,11 +1062,8 @@ fn let_elab_body(
                     slean_data::vocab::message_format::of_expr_port(motive),
                 ),
             );
-            return crate::term::term_elab_m::throw_error_spec(
-                m,
-                ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
-            )
-            .map(|_| unreachable!("throwError returns no value"));
+            return crate::term::term_elab_m::throw_error_spec(m, msg)
+                .map(|_| unreachable!("throwError returns no value"));
         }
         expected_type_q = LOption::some(motive);
     }
@@ -1091,10 +1075,7 @@ fn let_elab_body(
         true,
         LOption::none(),
     )?;
-    ::lean_obj::retype_result(crate::term::term_elab_m::instantiate_mvars_spec(
-        m,
-        ::lean_obj::retype(e),
-    ))
+    ::lean_obj::retype_result(crate::term::term_elab_m::instantiate_mvars_spec(m, e))
 }
 
 /// The body of `elabLetDeclAux`'s `withLetDecl`: the body elaborated (with the `eq?` hypothesis
@@ -2461,9 +2442,7 @@ pub fn elab_let_decl_core(
         let throw = |m: &mut TermM<'_>, s: &str| -> TermResult<Expr> {
             crate::term::term_elab_m::throw_error_spec(
                 m,
-                ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
-                    slean_data::vocab::message_format::string_to_message_data_port(LString::new(s)),
-                )),
+                slean_data::vocab::message_format::string_to_message_data_port(LString::new(s)),
             )?;
             unreachable!("throwError returns no value")
         };

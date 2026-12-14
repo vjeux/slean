@@ -162,11 +162,8 @@ pub fn expand_decl_id(
             {
                 let msg = crate::exception::already_declared_universe_level_msg(id);
                 return crate::term::term_elab_m::with_ref(m, id_stx, |m| {
-                    crate::term::term_elab_m::throw_error_spec(
-                        m,
-                        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
-                    )
-                    .map(|_| unreachable!("throwError returns no value"))
+                    crate::term::term_elab_m::throw_error_spec(m, msg)
+                        .map(|_| unreachable!("throwError returns no value"))
                 });
             }
             level_names = lean_types::List::cons(id, level_names);
@@ -370,10 +367,7 @@ fn term_throw<T>(
     m: &mut lean_types::monad::TermM<'_>,
     msg: lean_types::lean::message::MessageData,
 ) -> TermR<T> {
-    crate::term::term_elab_m::throw_error_spec(
-        m,
-        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
-    )?;
+    crate::term::term_elab_m::throw_error_spec(m, msg)?;
     unreachable!("throwError returned")
 }
 

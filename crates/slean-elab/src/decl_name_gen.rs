@@ -149,10 +149,7 @@ fn visit_namespace(m: &mut MetaM<'_>, st: &mut MkNameState, ns: Name) {
 /// `mkBaseName e`: the base name of the winnowed type, seeded with the current namespace.
 fn mk_base_name(m: &mut MetaM<'_>, st: &mut MkNameState, e: Expr) -> Result<String> {
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
-    let e = ::lean_obj::retype(crate::app::instantiate_mvars_meta_spec(
-        m,
-        ::lean_obj::retype(e),
-    )?);
+    let e = ::lean_obj::retype(crate::app::instantiate_mvars_meta_spec(m, e)?);
     let ns = m.inner().ctx().to_cold().curr_namespace().clone();
     visit_namespace(m, st, ns);
     let e = winnow_expr(m, e)?;

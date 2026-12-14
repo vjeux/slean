@@ -1124,11 +1124,9 @@ fn elab_declaration_body(
         } else {
             crate::command::throw_error_spec(
                 m,
-                ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
-                    slean_data::vocab::message_format::string_to_message_data_port(
-                        lean_obj::LString::new("unexpected declaration"),
-                    ),
-                )),
+                slean_data::vocab::message_format::string_to_message_data_port(
+                    lean_obj::LString::new("unexpected declaration"),
+                ),
             )
             .map(drop)
         };

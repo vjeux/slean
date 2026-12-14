@@ -85,11 +85,7 @@ pub fn register_let_recs_to_lift(
                 )),
             );
             crate::term::term_elab_m::with_ref(m, view.r#ref(), |m| {
-                crate::term::term_elab_m::throw_error_spec(
-                    m,
-                    ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
-                )
-                .map(|_| ())
+                crate::term::term_elab_m::throw_error_spec(m, msg).map(|_| ())
             })?;
             unreachable!("throwError returns no value");
         }

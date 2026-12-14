@@ -91,7 +91,7 @@ pub fn elab_name_const(m: &mut TermM<'_>, stx: Syntax, expected: Opt<Expr>) -> R
         ));
         return slean_elab::term::term_elab_m::throw_error_spec(
             m,
-            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
+            msg,
         )
         .map(|_| unreachable!("throwError returns no value"));
     }

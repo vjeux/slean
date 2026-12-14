@@ -460,10 +460,7 @@ fn ctor_case(
     let mut rec_args = Vec::new();
     for x in &xs {
         let t = slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), x.clone())?;
-        let t = ::lean_obj::retype(crate::term::term_elab_m::instantiate_mvars_spec(
-            m,
-            ::lean_obj::retype(t),
-        )?);
+        let t = ::lean_obj::retype(crate::term::term_elab_m::instantiate_mvars_spec(m, t)?);
         rec_args.push(slean_leanobj::expr_eq::expr_eqv(&t, ty_prime));
     }
     // `foldrM` over `((range xs.size).zip recArgs).zip (vs.zip es)`.

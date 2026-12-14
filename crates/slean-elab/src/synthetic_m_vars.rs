@@ -142,7 +142,7 @@ pub fn elab_term_and_synthesize(
             |m| crate::term::term_elab_m::elab_term(m, stx, expected_type_q, true, true),
             synthesize_after(NO),
         )?;
-        crate::term::term_elab_m::instantiate_mvars_spec(m, ::lean_obj::retype(e))
+        crate::term::term_elab_m::instantiate_mvars_spec(m, e)
     }))
 }
 
@@ -1174,11 +1174,7 @@ pub fn synthesize_synthetic_mvar(
                     },
                 )?;
                 if defeq && typed::occurs_check(m, &mvar_id, &e) {
-                    crate::builtin_term::mvar_id_assign_spec(
-                        m,
-                        ::lean_obj::retype(mvar_id.clone()),
-                        ::lean_obj::retype(e),
-                    )?;
+                    crate::builtin_term::mvar_id_assign_spec(m, mvar_id.clone(), e)?;
                     return Ok(true);
                 }
                 let r = slean_meta::coe::exports::coerce_collecting_names_q(
@@ -1203,11 +1199,7 @@ pub fn synthesize_synthetic_mvar(
                     let info = Info::of_custom_info(CustomInfo::mk(stx.clone(), value.into_obj()));
                     crate::info_tree::main::push_info_leaf(m, info);
                     if typed::occurs_check(m, &mvar_id, &coerced) {
-                        crate::builtin_term::mvar_id_assign_spec(
-                            m,
-                            ::lean_obj::retype(mvar_id.clone()),
-                            ::lean_obj::retype(coerced),
-                        )?;
+                        crate::builtin_term::mvar_id_assign_spec(m, mvar_id.clone(), coerced)?;
                         return Ok(true);
                     }
                 }
@@ -1535,7 +1527,7 @@ pub fn resume_postponed(
                             false,
                         )?;
                         if typed::occurs_check(m, &mv2, &result) {
-                            crate::builtin_term::mvar_id_assign_spec(m, ::lean_obj::retype(mv2.clone()), ::lean_obj::retype(result))?;
+                            crate::builtin_term::mvar_id_assign_spec(m, mv2.clone(), result)?;
                             Ok(true)
                         } else {
                             Ok(false)
@@ -2002,11 +1994,7 @@ fn run_tactic_exporting(
                         typed::with_exporting(m, abs, was_exporting).map(Expr::from_obj)
                     })?;
                 }
-                crate::builtin_term::mvar_id_assign_spec(
-                    m,
-                    ::lean_obj::retype(mvar_id.clone()),
-                    ::lean_obj::retype(e),
-                )?;
+                crate::builtin_term::mvar_id_assign_spec(m, mvar_id.clone(), e)?;
             }
             Ok(())
         },

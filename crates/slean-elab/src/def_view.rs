@@ -257,11 +257,8 @@ pub fn mk_def_view(
         let msg = slean_data::vocab::message_format::string_to_message_data_port(
             lean_obj::LString::new("unexpected kind of definition"),
         );
-        crate::command::throw_error_spec(
-            m,
-            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
-        )
-        .map(|_| unreachable!("throwError returns no value"))
+        crate::command::throw_error_spec(m, msg)
+            .map(|_| unreachable!("throwError returns no value"))
     }
 }
 

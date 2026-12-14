@@ -24,11 +24,8 @@ fn text(s: &str) -> MessageData {
 }
 
 fn throw_error<T>(m: &mut TermM<'_>, msg: &str) -> Result<T> {
-    crate::term::term_elab_m::throw_error_spec(
-        m,
-        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(text(msg))),
-    )
-    .map(|_| unreachable!("throwError returns no value"))
+    crate::term::term_elab_m::throw_error_spec(m, text(msg))
+        .map(|_| unreachable!("throwError returns no value"))
 }
 
 fn name_beq(a: &Name, b: &Name) -> bool {
@@ -466,11 +463,8 @@ pub fn check_let_recs_to_lift_types(
             );
             let r = to_lift.r#ref().clone();
             return crate::term::term_elab_m::with_ref(m, &r, |m| {
-                crate::term::term_elab_m::throw_error_spec(
-                    m,
-                    ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
-                )
-                .map(|_| unreachable!("throwError returns no value"))
+                crate::term::term_elab_m::throw_error_spec(m, msg)
+                    .map(|_| unreachable!("throwError returns no value"))
             });
         }
     }
@@ -499,10 +493,7 @@ pub fn remove_unused_vars(
                    used: &mut lean_types::lean::util::collect_f_vars::State,
                    e: Expr|
      -> Result<()> {
-        let e = ::lean_obj::retype(crate::term::term_elab_m::instantiate_mvars_spec(
-            m,
-            ::lean_obj::retype(e),
-        )?);
+        let e = ::lean_obj::retype(crate::term::term_elab_m::instantiate_mvars_spec(m, e)?);
         *used = slean_data::util::collect_fvars::collect_fvars(used.clone(), e);
         Ok(())
     };
@@ -1014,10 +1005,7 @@ pub fn with_header_sec_vars(
     };
     let contains = |l: &List<Name>, n: &Name| l.iter().any(|x| name_beq(x, n));
     let collect = |m: &mut TermM<'_>, st: CollectState, e: Expr| -> Result<CollectState> {
-        let e = ::lean_obj::retype(crate::app::instantiate_mvars_meta_spec(
-            m.inner_mut(),
-            ::lean_obj::retype(e),
-        )?);
+        let e = ::lean_obj::retype(crate::app::instantiate_mvars_meta_spec(m.inner_mut(), e)?);
         Ok(slean_data::util::collect_fvars::collect_fvars(st, e))
     };
     // `collectUsed revSectionFVars`

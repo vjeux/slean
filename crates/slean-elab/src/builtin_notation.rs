@@ -30,11 +30,8 @@ fn name_beq(a: &Name, b: &Name) -> bool {
 }
 
 fn throw<T>(m: &mut TermM<'_>, msg: MessageData) -> TermResult<T> {
-    crate::term::term_elab_m::throw_error_spec(
-        m,
-        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
-    )
-    .map(|_| unreachable!("throwError returns no value"))
+    crate::term::term_elab_m::throw_error_spec(m, msg)
+        .map(|_| unreachable!("throwError returns no value"))
 }
 
 fn text(s: &str) -> MessageData {
@@ -508,10 +505,7 @@ pub fn elab_anonymous_ctor(
         "This notation can only be used when the expected type is an inductive type with a single constructor",
     ));
     let throw = |m: &mut TermM<'_>, msg: MessageData| -> TermResult<Expr> {
-        crate::term::term_elab_m::throw_error_spec(
-            m,
-            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
-        )?;
+        crate::term::term_elab_m::throw_error_spec(m, msg)?;
         unreachable!("throwError returns no value")
     };
     let unknown =
@@ -1228,10 +1222,7 @@ pub fn elab_subst(
             .expect("nonempty")
     };
     let throw = |m: &mut TermM<'_>, msg: MessageData| -> TermResult<Expr> {
-        crate::term::term_elab_m::throw_error_spec(
-            m,
-            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
-        )?;
+        crate::term::term_elab_m::throw_error_spec(m, msg)?;
         unreachable!("throwError returns no value")
     };
     let expected_type_q =

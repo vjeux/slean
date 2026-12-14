@@ -129,7 +129,7 @@ pub fn try_postpone_if_discr_type_is_m_var(m: &mut TermM<'_>, discrs: &Obj) -> R
         term_trace(m, |m| {
             let i = ::lean_obj::retype(slean_elab::term::term_elab_m::instantiate_mvars_spec(
                 m,
-                ::lean_obj::retype(dt),
+                dt,
             )?);
             Ok(dm::msg(vec![
                 text("discr "),
@@ -182,7 +182,7 @@ pub fn elab_discrs(m: &mut TermM<'_>, discr_stxs: &Obj) -> R<LArray<Discr>> {
         let discr = slean_elab::term::term_elab_m::elab_term(m, term, LOption::none(), true, true)?;
         let discr = ::lean_obj::retype(slean_elab::term::term_elab_m::instantiate_mvars_spec(
             m,
-            ::lean_obj::retype(discr),
+            discr,
         )?);
         let h_q = match h_q {
             Some(stx) if is_kind(&stx, &K_HOLE) => {

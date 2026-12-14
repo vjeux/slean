@@ -430,19 +430,13 @@ pub fn ensure_type(m: &mut TermM<'_>, e: Expr) -> TermResult<Expr> {
     }
     let e2 = ::lean_obj::retype(crate::term::term_elab_m::instantiate_mvars_spec(
         m,
-        ::lean_obj::retype(e.clone()),
+        e.clone(),
     )?);
     if slean_data::util::sorry::has_synthetic_sorry(&e2) {
         return Err(crate::exception::abort_term_exception());
     }
-    let e3 = ::lean_obj::retype(crate::term::term_elab_m::instantiate_mvars_spec(
-        m,
-        ::lean_obj::retype(e),
-    )?);
-    let t3 = ::lean_obj::retype(crate::term::term_elab_m::instantiate_mvars_spec(
-        m,
-        ::lean_obj::retype(e_type),
-    )?);
+    let e3 = ::lean_obj::retype(crate::term::term_elab_m::instantiate_mvars_spec(m, e)?);
+    let t3 = ::lean_obj::retype(crate::term::term_elab_m::instantiate_mvars_spec(m, e_type)?);
     let msg = MessageData::compose(
         MessageData::compose(
             MessageData::compose(
@@ -458,7 +452,7 @@ pub fn ensure_type(m: &mut TermM<'_>, e: Expr) -> TermResult<Expr> {
         ),
         slean_data::vocab::message_format::string_to_message_data_port(LString::new(")")),
     );
-    crate::term::term_elab_m::throw_error_spec(m, ::lean_obj::retype(msg))
+    crate::term::term_elab_m::throw_error_spec(m, msg)
         .map(|_| unreachable!("throwError returns no value"))
 }
 
@@ -514,11 +508,8 @@ pub fn with_expected_type(
         let msg = slean_data::vocab::message_format::string_to_message_data_port(LString::new(
             "expected type must be known",
         ));
-        return crate::term::term_elab_m::throw_error_spec(
-            m,
-            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
-        )
-        .map(|_| unreachable!("throwError returns no value"));
+        return crate::term::term_elab_m::throw_error_spec(m, msg)
+            .map(|_| unreachable!("throwError returns no value"));
     };
     let r = Closure::cast_ref(&x)
         .call(m, vec![expected_type.into_obj()])
@@ -603,11 +594,8 @@ pub fn throw_error_if_errors(m: &mut TermM<'_>) -> TermResult<()> {
         let msg = slean_data::vocab::message_format::string_to_message_data_port(LString::new(
             "Error(s)",
         ));
-        return crate::term::term_elab_m::throw_error_spec(
-            m,
-            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
-        )
-        .map(|_| unreachable!("throwError returns no value"));
+        return crate::term::term_elab_m::throw_error_spec(m, msg)
+            .map(|_| unreachable!("throwError returns no value"));
     }
     Ok(())
 }
@@ -1032,10 +1020,7 @@ pub fn throw_mvar_error(m: &mut TermM<'_>, msg: MessageData) -> TermResult<Obj> 
     if errors {
         return Err(crate::exception::abort_term_exception());
     }
-    crate::term::term_elab_m::throw_error_spec(
-        m,
-        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
-    )
+    crate::term::term_elab_m::throw_error_spec(m, msg)
 }
 
 static DEBUG_BY_AS_SORRY: LeanLazy<Name> =
@@ -1433,11 +1418,8 @@ pub fn elab_using_elab_fns_aux(
         )),
         slean_data::vocab::message::indent_d(slean_data::vocab::message_format::of_syntax(stx)),
     );
-    crate::term::term_elab_m::throw_error_spec(
-        m,
-        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
-    )
-    .map(|_| unreachable!("throwError returns no value"))
+    crate::term::term_elab_m::throw_error_spec(m, msg)
+        .map(|_| unreachable!("throwError returns no value"))
 }
 
 /// `elabUsingElabFns stx expectedType? catchExPostpone`: `stx` elaborated by the elaborators
@@ -1471,11 +1453,8 @@ pub fn elab_using_elab_fns(
             ),
             slean_data::vocab::message::indent_d(slean_data::vocab::message_format::of_syntax(stx)),
         );
-        return crate::term::term_elab_m::throw_error_spec(
-            m,
-            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
-        )
-        .map(|_| unreachable!("throwError returns no value"));
+        return crate::term::term_elab_m::throw_error_spec(m, msg)
+            .map(|_| unreachable!("throwError returns no value"));
     }
     elab_using_elab_fns_aux(m, s, stx, expected_type_q, catch_ex_postpone, elab_fns)
 }
@@ -1711,11 +1690,8 @@ pub fn mk_const(
             ),
             slean_data::vocab::message_format::string_to_message_data_port(LString::new("`")),
         );
-        return crate::term::term_elab_m::throw_error_spec(
-            m,
-            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
-        )
-        .map(|_| unreachable!("throwError returns no value"));
+        return crate::term::term_elab_m::throw_error_spec(m, msg)
+            .map(|_| unreachable!("throwError returns no value"));
     }
     let missing = lean_obj::Nat::from_u64((n_params - n_explicit) as u64);
     let us = slean_meta::meta_basic::exports::mk_fresh_level_mvars(m.inner_mut(), missing)?;
@@ -1750,10 +1726,7 @@ pub fn throw_invalid_explicit_universes_for_local(m: &mut TermM<'_>, e: Expr) ->
             "` is a local variable",
         )),
     );
-    crate::term::term_elab_m::throw_error_spec(
-        m,
-        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
-    )
+    crate::term::term_elab_m::throw_error_spec(m, msg)
 }
 
 /// `mkConsts candidates explicitLevels` (deprecation checks off): each candidate constant with
@@ -1897,11 +1870,8 @@ pub fn resolve_id_q(
             let msg = slean_data::vocab::message_format::string_to_message_data_port(LString::new(
                 "identifier expected",
             ));
-            return crate::term::term_elab_m::throw_error_spec(
-                m,
-                ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
-            )
-            .map(|_| unreachable!("throwError returns no value"));
+            return crate::term::term_elab_m::throw_error_spec(m, msg)
+                .map(|_| unreachable!("throwError returns no value"));
         };
         let (val, preresolved) = (val.clone(), preresolved.clone());
         let stx2 = stx.clone();
@@ -1956,11 +1926,8 @@ pub fn resolve_id_q(
                     ),
                     slean_data::vocab::message::message_of_list(msgs),
                 );
-                crate::term::term_elab_m::throw_error_spec(
-                    m,
-                    ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
-                )
-                .map(|_| unreachable!("throwError returns no value"))
+                crate::term::term_elab_m::throw_error_spec(m, msg)
+                    .map(|_| unreachable!("throwError returns no value"))
             }
         }
     })
@@ -1997,11 +1964,8 @@ pub fn resolve_name_prime(
         let msg = slean_data::vocab::message_format::string_to_message_data_port(LString::new(
             "identifier expected",
         ));
-        return crate::term::term_elab_m::throw_error_spec(
-            m,
-            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
-        )
-        .map(|_| unreachable!("throwError returns no value"));
+        return crate::term::term_elab_m::throw_error_spec(m, msg)
+            .map(|_| unreachable!("throwError returns no value"));
     };
     let (n, preresolved) = (val.clone(), preresolved.clone());
     let r = resolve_name(
@@ -2370,11 +2334,8 @@ pub fn try_postpone_if_has_mvars(
                 ),
                 slean_data::vocab::message::indent_d(ty),
             );
-            crate::term::term_elab_m::throw_error_spec(
-                m,
-                ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(m2)),
-            )
-            .map(|_| unreachable!("throwError returns no value"))
+            crate::term::term_elab_m::throw_error_spec(m, m2)
+                .map(|_| unreachable!("throwError returns no value"))
         }
     }
 }
@@ -2923,8 +2884,8 @@ pub fn expr_to_syntax(m: &mut TermM<'_>, e: Expr) -> TermResult<Syntax> {
         let mvar = elab_term(m, result.clone(), LOption::some(e_type), true, true)?;
         crate::builtin_term::mvar_id_assign_spec(
             m,
-            ::lean_obj::retype(slean_data::vocab::expr::mvar_id_bang(&mvar)),
-            ::lean_obj::retype(e),
+            slean_data::vocab::expr::mvar_id_bang(&mvar),
+            e,
         )?;
         Ok(result)
     })
@@ -3587,10 +3548,7 @@ fn contains_pending_mvar_visit(
             }
         }
         ExprView::Mvar { mvar_id } => {
-            let e2 = ::lean_obj::retype(crate::app::instantiate_mvars_meta_spec(
-                m,
-                ::lean_obj::retype(e.clone()),
-            )?);
+            let e2 = ::lean_obj::retype(crate::app::instantiate_mvars_meta_spec(m, e.clone())?);
             if !slean_leanobj::expr_eq::expr_eqv(&e2, e) {
                 contains_pending_mvar_visit(m, &e2, cache)?
             } else {
@@ -4215,11 +4173,9 @@ pub fn mk_coe(
                         LOptionView::None => {
                             crate::term::term_elab_m::throw_error_spec(
                                 m,
-                                ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
-                                    slean_data::vocab::message_format::string_to_message_data_port(
-                                        LString::new("failed"),
-                                    ),
-                                )),
+                                slean_data::vocab::message_format::string_to_message_data_port(
+                                    LString::new("failed"),
+                                ),
                             )?;
                             unreachable!("throwError returns no value")
                         }
@@ -4287,12 +4243,7 @@ pub fn mk_coe(
                             ],
                         )
                         .map_err(Exception::from_obj)?;
-                    crate::term::term_elab_m::throw_error_spec(
-                        m,
-                        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
-                            MessageData::from_obj(r),
-                        )),
-                    )?;
+                    crate::term::term_elab_m::throw_error_spec(m, MessageData::from_obj(r))?;
                     unreachable!("throwError returns no value");
                 }
                 let ety =
@@ -4477,10 +4428,7 @@ fn run_attribute(
         ExceptView::Error { a0 } => {
             use lean_types::init::data::format::basic::{Format, FormatApi};
             let msg = slean_data::vocab::message::message_of_format(Format::text(a0.clone()));
-            crate::term::term_elab_m::throw_error_spec(
-                m,
-                ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
-            )?;
+            crate::term::term_elab_m::throw_error_spec(m, msg)?;
             unreachable!("throwError returns no value")
         }
         ExceptView::Ok { a0 } => a0.clone(),
@@ -5629,17 +5577,23 @@ pub fn get_const_val(
 
 /// `Lean.throwError` specialized in `elabTermAux` (`TermElabM`; the symbol hand-written Rust calls
 /// through lean-calls): [`throw_error`].
-pub fn throw_error_spec(m: &mut TermM<'_>, msg: Obj) -> TermResult<Obj> {
-    throw_error(m, MessageData::from_obj(msg))
+/// Over any view of the message (spec 016 FR54: hand-written callers hold a `MessageData`, the
+/// export glue an `Obj`; the same object).
+pub fn throw_error_spec<M: lean_obj::Value>(m: &mut TermM<'_>, msg: M) -> TermResult<Obj> {
+    throw_error(m, MessageData::from_obj(msg.into_obj()))
 }
 
 /// `instantiateMVars e` in `TermElabM` (specialized in `MVarErrorInfo.logError`; the symbol
 /// hand-written Rust calls through lean-calls).
-pub fn instantiate_mvars_spec(m: &mut TermM<'_>, e: Obj) -> TermResult<Obj> {
+/// Over any view of the expression (spec 016 FR54: hand-written callers hold an `Expr`, the export
+/// glue an `Obj`; the same object).
+pub fn instantiate_mvars_spec<E: lean_obj::Value>(m: &mut TermM<'_>, e: E) -> TermResult<E> {
     use slean_meta::basic::MetaOps as _;
-    Ok(m.inner_mut()
-        .instantiate_mvars(Expr::from_obj(e))
-        .into_obj())
+    Ok(E::from_obj(
+        m.inner_mut()
+            .instantiate_mvars(Expr::from_obj(e.into_obj()))
+            .into_obj(),
+    ))
 }
 
 /// `mvarId.isAssigned` in `TermElabM` (specialized in `synthesizeInstMVarCore`; the symbol

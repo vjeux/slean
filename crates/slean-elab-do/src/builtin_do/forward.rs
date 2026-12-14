@@ -93,7 +93,7 @@ pub fn try_elab_forward_app_q(
     // The binders take their types from the wrapper's body slot.
     let ty = slean_meta::infer_type::exports::infer_type_imp(dm::meta(m), forwarded.clone())?;
     let slot_type =
-        slean_elab::term::term_elab_m::instantiate_mvars_spec(dm::term(m), ::lean_obj::retype(ty))?;
+        slean_elab::term::term_elab_m::instantiate_mvars_spec(dm::term(m), ty)?;
     // `(← `(_))`
     let hole = {
         let q = Q::of_core(dm::core_ctx(m));

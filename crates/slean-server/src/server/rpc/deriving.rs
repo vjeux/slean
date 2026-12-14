@@ -1267,11 +1267,8 @@ pub fn derive_instance(
         return Ok(false);
     };
     let throw = |m: &mut lean_types::monad::CommandM<'_>, msg: MessageData| -> Result<bool> {
-        slean_elab::command::throw_error_spec(
-            m,
-            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
-        )
-        .map(|_| unreachable!("throwError returns no value"))
+        slean_elab::command::throw_error_spec(m, msg)
+            .map(|_| unreachable!("throwError returns no value"))
     };
     // `getConstInfoInduct typeName`; deriving handlers get existing declarations.
     let env = m.with_state(|s| s.env().clone());

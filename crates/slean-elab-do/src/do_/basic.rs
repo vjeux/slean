@@ -2280,7 +2280,7 @@ pub fn elab_do_with(
     if slean_core::rt::trace::is_tracing_enabled_for(m.inner().inner(), ELAB_DO.get()) {
         let r = ::lean_obj::retype(slean_elab::term::term_elab_m::instantiate_mvars_spec(
             m,
-            ::lean_obj::retype(res.clone()),
+            res.clone(),
         )?);
         slean_core::rt::trace::add_trace(m, ELAB_DO.get(), dm::of_expr(&r))?;
     }

@@ -357,10 +357,7 @@ pub fn apply_coe_go(
         } => {
             let (r, trees, e) = (r#ref.clone(), info_trees.clone(), val.clone());
             let ty = slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), e.clone())?;
-            let ty = ::lean_obj::retype(crate::term::term_elab_m::instantiate_mvars_spec(
-                m,
-                ::lean_obj::retype(ty),
-            )?);
+            let ty = ::lean_obj::retype(crate::term::term_elab_m::instantiate_mvars_spec(m, ty)?);
             let ty = slean_data::vocab::expr2::cleanup_annotations(ty);
             let (e1, t1, x1) = (e.clone(), ty.clone(), max_type.clone());
             slean_core::rt::trace::trace(m, ELAB_BINOP.get(), move || {
@@ -603,9 +600,7 @@ pub fn elab_default_or_nonempty(
     let Some(expected_type) = expected_type_q.get().cloned() else {
         return crate::term::term_elab_m::throw_error_spec(
             m,
-            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(text(
-                "invalid 'default_or_ofNonempty%', expected type is not known",
-            ))),
+            text("invalid 'default_or_ofNonempty%', expected type is not known"),
         )
         .map(|_| unreachable!("throwError returns no value"));
     };
@@ -637,11 +632,8 @@ pub fn elab_default_or_nonempty(
                 "\n\nIf this type is defined using the 'structure' or 'inductive' command, you can try adding a 'deriving Nonempty' clause to it.",
             ),
         ]);
-        return crate::term::term_elab_m::throw_error_spec(
-            m,
-            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
-        )
-        .map(|_| unreachable!("throwError returns no value"));
+        return crate::term::term_elab_m::throw_error_spec(m, msg)
+            .map(|_| unreachable!("throwError returns no value"));
     }
     slean_meta::sorry::exports::mk_labeled_sorry(m.inner_mut(), expected_type, false, true)
 }

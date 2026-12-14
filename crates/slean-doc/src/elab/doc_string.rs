@@ -556,13 +556,13 @@ pub fn check_unsolved_doc_m_vars(
         if !slean_data::vocab::local_context::contains_fvar(initial_lctx, &fvar) {
             let ty = ::lean_obj::retype(slean_elab::term::term_elab_m::instantiate_mvars_spec(
                 t,
-                ::lean_obj::retype(decl_type(&decl).clone()),
+                decl_type(&decl).clone(),
             )?);
             pending.extend(get_mvars(t, ty)?);
             if let Some(v) = slean_data::vocab::local_context::value_q(&decl, false).get() {
                 let v = ::lean_obj::retype(slean_elab::term::term_elab_m::instantiate_mvars_spec(
                     t,
-                    ::lean_obj::retype(v.clone()),
+                    v.clone(),
                 )?);
                 pending.extend(get_mvars(t, v)?);
             }

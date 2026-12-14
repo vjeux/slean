@@ -25,11 +25,7 @@ static NAMESPACE: LeanLazy<Name> =
 
 fn throw<T>(m: &mut CommandM<'_>, s: &str) -> CommandResult<T> {
     let msg = slean_data::vocab::message_format::string_to_message_data_port(LString::new(s));
-    crate::command::throw_error_spec(
-        m,
-        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
-    )
-    .map(|_| unreachable!("throwError returns no value"))
+    crate::command::throw_error_spec(m, msg).map(|_| unreachable!("throwError returns no value"))
 }
 
 /// `addScope isNewNamespace header newNamespace isNoncomputable isPublic isMeta attrs`: a new scope
@@ -1079,11 +1075,8 @@ fn throw_error_at<T>(
     msg: lean_types::lean::message::MessageData,
 ) -> CommandResult<T> {
     with_ref_cmd(m, r, |m| {
-        crate::command::throw_error_spec(
-            m,
-            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
-        )
-        .map(|_| unreachable!("throwError returns no value"))
+        crate::command::throw_error_spec(m, msg)
+            .map(|_| unreachable!("throwError returns no value"))
     })
 }
 
@@ -1152,11 +1145,8 @@ pub fn elab_module_doc(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
             let msg = slean_data::vocab::message_format::string_to_message_data_port(LString::new(
                 "Can't add Markdown-format module docs because there is already Verso-format content present.",
             ));
-            return crate::command::throw_error_spec(
-                m,
-                ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
-            )
-            .map(|_| unreachable!("throwError returns no value"));
+            return crate::command::throw_error_spec(m, msg)
+                .map(|_| unreachable!("throwError returns no value"));
         }
     }
     match body.view() {
@@ -1430,11 +1420,7 @@ fn throw_msg<T>(
     m: &mut CommandM<'_>,
     msg: lean_types::lean::message::MessageData,
 ) -> CommandResult<T> {
-    crate::command::throw_error_spec(
-        m,
-        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
-    )
-    .map(|_| unreachable!("throwError returns no value"))
+    crate::command::throw_error_spec(m, msg).map(|_| unreachable!("throwError returns no value"))
 }
 
 /// `throwMissingName name`: `end` without the current scope's name, with the hint adding it.
