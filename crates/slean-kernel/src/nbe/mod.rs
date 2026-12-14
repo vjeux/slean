@@ -692,22 +692,55 @@ impl Buffers {
 
     /// Buffers for workers made per declaration (the kernel on `addDecl`, spec 014 FR15): small
     /// indexes, kept small between sessions, so that starting a session for a small declaration
-    /// clears kilobytes rather than megabytes; a large check grows them as it needs.
+    /// clears kilobytes rather than megabytes; a large check grows them as it needs. (Not built
+    /// from [`Buffers::new`]: its arrays, megabytes each, were made and dropped for every one.)
     pub fn small() -> Buffers {
         Buffers {
-            keep: 1 << 12,
-            vals: Vec::with_capacity(1 << 12),
-            memo: Vec::with_capacity(1 << 12),
-            spine: Vec::with_capacity(1 << 12),
+            keep: SMALL_VALUES,
+            vals: Vec::with_capacity(SMALL_VALUES),
+            memo: Vec::with_capacity(SMALL_VALUES),
+            spine: Vec::with_capacity(SMALL_VALUES),
             big_index: HashTable::with_capacity(1 << 8),
-            val_index: IdTable::with_capacity(1 << 12),
-            envs: Vec::with_capacity(1 << 11),
-            frame_vals: Vec::with_capacity(1 << 12),
-            env_index: IdTable::with_capacity(1 << 11),
-            ..Buffers::new()
+            val_index: IdTable::with_capacity(SMALL_VALUES),
+            envs: Vec::with_capacity(SMALL_VALUES / 2),
+            frame_vals: Vec::with_capacity(SMALL_VALUES),
+            env_index: IdTable::with_capacity(SMALL_VALUES / 2),
+            eval_open: table((u32::MAX, 0, 0, 0)),
+            eval_closed: table((u32::MAX, 0, 0)),
+            inst_cache: table((u32::MAX, 0, 0)),
+            infer_cache: table(infer::InferEntry::EMPTY),
+            infer_proj: table(infer::InferEntry::EMPTY),
+            dirty: Default::default(),
+            support_cache: table((u32::MAX, 0)),
+            trim_cache: table((u32::MAX, 0, 0)),
         }
     }
+
+    /// Gives back what a check grew these buffers to past [`Buffers::small`]'s sizes (spec 014
+    /// FR15): a worker made per declaration hands its buffers to the next, and one large check's
+    /// arrays (hundreds of megabytes) were otherwise kept by its thread for every check after it.
+    /// Their contents go: the next worker's session starts by clearing them.
+    pub fn trim(&mut self) {
+        fn trim_vec<T>(v: &mut Vec<T>, n: usize) {
+            if v.capacity() > 4 * n {
+                *v = Vec::with_capacity(n);
+            }
+        }
+        trim_vec(&mut self.vals, SMALL_VALUES);
+        trim_vec(&mut self.memo, SMALL_VALUES);
+        trim_vec(&mut self.spine, SMALL_VALUES);
+        trim_vec(&mut self.envs, SMALL_VALUES / 2);
+        trim_vec(&mut self.frame_vals, SMALL_VALUES);
+        if self.big_index.capacity() > 1 << 10 {
+            self.big_index = HashTable::with_capacity(1 << 8);
+        }
+        self.val_index.reset(self.keep);
+        self.env_index.reset(self.keep / 2);
+    }
 }
+
+/// The values [`Buffers::small`] has room for.
+const SMALL_VALUES: usize = 1 << 12;
 
 impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     Vk<'a, OVERLAY, FLAT, L>
@@ -2079,5 +2112,26 @@ impl std::ops::Deref for ExprRef<'_> {
             ExprRef::Store(n) => n,
             ExprRef::Overlay(n) => n,
         }
+    }
+}
+
+#[cfg(test)]
+mod buffers_tests {
+    use super::*;
+
+    /// spec 014 FR15: a worker made per declaration hands its buffers to the next: `small` builds
+    /// none of `new`'s large arrays, and `trim` gives back what one large check grew them to.
+    #[test]
+    fn buffers_are_trimmed_back_to_small_ones() {
+        let mut b = Buffers::small();
+        assert!(b.vals.capacity() <= 4 * SMALL_VALUES);
+        assert!(b.memo.capacity() <= 4 * SMALL_VALUES);
+        b.vals.reserve(1 << 20);
+        b.memo.reserve(1 << 20);
+        b.spine.reserve(1 << 20);
+        b.trim();
+        assert!(b.vals.capacity() <= 4 * SMALL_VALUES);
+        assert!(b.memo.capacity() <= 4 * SMALL_VALUES);
+        assert!(b.spine.capacity() <= 4 * SMALL_VALUES);
     }
 }

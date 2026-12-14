@@ -12,6 +12,49 @@ fn lean() -> Option<PathBuf> {
 const ADD_DECL: &str = "fast_kernel_add_decl.lean";
 const QUOT: &str = "fast_kernel_quot.lean";
 const LAZY: &str = "fast_kernel_lazy.lean";
+const OWN_TERMS: &str = "fast_kernel_own_terms.lean";
+
+/// spec 014 FR15: a check decodes its declaration's own terms into its checker's overlay, where
+/// they go with the check: two theorems whose statements are lists of 1,500 different numerals
+/// (some 4,500 expressions each) leave their thread's store with the constants they loaded only
+/// (it held each theorem's list too, for the rest of the process).
+#[test]
+fn a_checks_own_terms_go_with_it() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let log =
+        std::env::temp_dir().join(format!("slean-fast-kernel-own-{}.log", std::process::id()));
+    let _ = std::fs::remove_file(&log);
+    let out = run(
+        &lean,
+        OWN_TERMS,
+        &[
+            ("SLEAN_FAST_KERNEL_CHECK", "1".into()),
+            ("SLEAN_FAST_KERNEL_LOG_ALL", "1".into()),
+            ("SLEAN_FAST_KERNEL_LOG", log.display().to_string()),
+        ],
+    );
+    let text = std::fs::read_to_string(&log).unwrap_or_else(|e| panic!("the log: {e}\n{out}"));
+    let _ = std::fs::remove_file(&log);
+    assert!(out.trim().is_empty(), "{out}");
+    for name in ["fkOwn1", "fkOwn2"] {
+        let line = text
+            .lines()
+            .find(|l| l.starts_with(&format!("slean-kernel: {name} ")))
+            .unwrap_or_else(|| panic!("no {name} line in the log:\n{text}"));
+        assert!(line.contains("reference=accept fast=accept"), "{line}");
+        let store: usize = line
+            .split(' ')
+            .find_map(|w| w.strip_prefix("store="))
+            .and_then(|v| v.parse().ok())
+            .unwrap_or_else(|| panic!("no store= in {line}"));
+        // The constants a check of `[…].length = 1500` loads take one or two blocks of 1,024
+        // expressions; the statement's list alone would take five.
+        assert!(store <= 2048, "{line}");
+    }
+}
 
 fn data(name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -33,6 +76,29 @@ fn run_path(lean: &PathBuf, path: &std::path::Path, env: &[(&str, String)]) -> S
     }
     let out = c.output().expect("run lean");
     String::from_utf8_lossy(&out.stdout).into_owned() + &String::from_utf8_lossy(&out.stderr)
+}
+
+/// spec 014 FR15: a mutual block that declares a name twice is the reference kernel's to reject
+/// (`add_mutual`'s duplicate check, with its message): with the fast kernel deciding, Lean's test
+/// gives the reference's output (it was accepted, and Lean's `AsyncConsts.add` panicked on the
+/// duplicate). Skipped when Lean's sources are not in `target/lean4`.
+#[test]
+fn a_block_that_declares_a_name_twice_is_the_references() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../target/lean4/tests/elab/kernelMutualDupName.lean");
+    if !path.exists() {
+        eprintln!("skipped: no {}", path.display());
+        return;
+    }
+    let reference = run_path(&lean, &path, &[("SLEAN_KERNEL", "ref".into())]);
+    // Every `#guard_msgs` of the test passes: nothing is printed.
+    assert!(reference.trim().is_empty(), "{reference}");
+    let nbe = run_path(&lean, &path, &[("SLEAN_KERNEL", "nbe".into())]);
+    assert_eq!(nbe, reference);
 }
 
 /// spec 014 FR15: with the fast kernel deciding, no declaration of Lean's tests that build
