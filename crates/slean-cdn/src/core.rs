@@ -127,6 +127,24 @@ pub fn ensure_own() {
     }
 }
 
+/// spec 038 DEC-2: fills the region cache with the Lean core of a toolchain whose `lib/lean` holds
+/// it as `.store.slean` (spec 038 FR2), as the first `lean` to import it would, so that none pays
+/// for it: what its installer runs. The number of modules written (0: no such store, or all were
+/// cached), or `None` when the region cache is off (`SLEAN_INTERNAL_REGION_CACHE=0`).
+pub fn fill(lib_lean: &Path) -> Result<Option<usize>, String> {
+    let store = lib_lean.join(slean_db::native::STORE_FILE);
+    if !store.is_file() {
+        return Ok(Some(0));
+    }
+    if slean_db::native::cache_root().is_none() {
+        return Ok(None);
+    }
+    let dirs = vec![lib_lean.to_path_buf()];
+    slean_db::native::fill_cache(&store, &|| dirs.clone())
+        .map(Some)
+        .map_err(|e| format!("{}: {e}", store.display()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -163,22 +181,4 @@ mod tests {
         );
         let _ = std::fs::remove_dir_all(d);
     }
-}
-
-/// spec 038 DEC-2: fills the region cache with the Lean core of a toolchain whose `lib/lean` holds
-/// it as `.store.slean` (spec 038 FR2), as the first `lean` to import it would, so that none pays
-/// for it: what its installer runs. The number of modules written (0: no such store, or all were
-/// cached), or `None` when the region cache is off (`SLEAN_INTERNAL_REGION_CACHE=0`).
-pub fn fill(lib_lean: &Path) -> Result<Option<usize>, String> {
-    let store = lib_lean.join(slean_db::native::STORE_FILE);
-    if !store.is_file() {
-        return Ok(Some(0));
-    }
-    if slean_db::native::cache_root().is_none() {
-        return Ok(None);
-    }
-    let dirs = vec![lib_lean.to_path_buf()];
-    slean_db::native::fill_cache(&store, &|| dirs.clone())
-        .map(Some)
-        .map_err(|e| format!("{}: {e}", store.display()))
 }
