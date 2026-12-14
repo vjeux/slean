@@ -2212,7 +2212,7 @@ pub fn elab_do_seq(
     catch_ex_postpone: bool,
 ) -> R<Expr> {
     let s = do_elab_m_save_state(m)?;
-    let elems = lean_calls::lean::parser::r#do::get_do_elems(do_seq.clone());
+    let elems = slean_parser::safe::term_preds::entries::get_do_elems(do_seq.clone());
     let (ds, c2) = (do_seq.clone(), cont.clone());
     dm::try_catch(
         m,

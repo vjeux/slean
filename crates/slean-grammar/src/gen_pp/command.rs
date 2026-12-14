@@ -152,7 +152,7 @@ pub fn command_decl_modifiers_formatter(
     m: &mut FormatterM<'_>,
     inline: bool,
 ) -> Result<(), Exception> {
-    slean_pp::entries::with_antiquot_formatter(m, fclo({ let inline = inline.clone(); Box::new(move |m: &mut FormatterM<'_>| crate::gen_pp::extra::mk_antiquot_formatter(m, PP_S0.get().clone(), PP_N5.get().clone(), true, false).map(drop)) }), fclo({ let inline = inline.clone(); Box::new(move |m: &mut FormatterM<'_>| crate::gen_pp::extra::leading_node_formatter_entry(m, PP_N5.get().clone(), &Nat::small(1024), fclo({ let inline = inline.clone(); Box::new(move |m: &mut FormatterM<'_>| { { { { { { crate::gen_pp::extra::optional_formatter(m, fclo({ let inline = inline.clone(); Box::new(move |m: &mut FormatterM<'_>| slean_pp::formatter::orelse_formatter_with(m, &|m: &mut FormatterM<'_>| -> Result<(), Exception> { command_partial_formatter(m) }, &|m: &mut FormatterM<'_>| -> Result<(), Exception> { command_nonrec_formatter(m) })) })).map(drop)?; crate::gen_pp::extra::optional_formatter(m, fclo({ let inline = inline.clone(); Box::new(move |m: &mut FormatterM<'_>| command_unsafe_formatter(m)) })).map(drop) }?; crate::gen_pp::extra::optional_formatter(m, fclo({ let inline = inline.clone(); Box::new(move |m: &mut FormatterM<'_>| slean_pp::formatter::orelse_formatter_with(m, &|m: &mut FormatterM<'_>| -> Result<(), Exception> { command_meta_formatter(m) }, &|m: &mut FormatterM<'_>| -> Result<(), Exception> { command_noncomputable_formatter(m) })) })).map(drop) }?; crate::gen_pp::extra::optional_formatter(m, fclo({ let inline = inline.clone(); Box::new(move |m: &mut FormatterM<'_>| command_protected_formatter(m)) })).map(drop) }?; crate::gen_pp::extra::optional_formatter(m, fclo({ let inline = inline.clone(); Box::new(move |m: &mut FormatterM<'_>| command_visibility_formatter(m)) })).map(drop) }?; crate::gen_pp::extra::optional_formatter(m, fclo({ let inline = inline.clone(); Box::new(move |m: &mut FormatterM<'_>| { if inline.clone() { lean_calls::lean::pretty_printer::formatter::skip_formatter(m).map(drop) } else { lean_calls::lean::parser::extra::pp_dedent_formatter(m, fclo({ let inline = inline.clone(); Box::new(move |m: &mut FormatterM<'_>| crate::gen_pp::extra::lean_pp_line_formatter(m).map(drop)) })).map(drop) }?; crate::gen_pp::term::term_attributes_formatter(m).map(drop) }) })).map(drop) }?; crate::gen_pp::extra::optional_formatter(m, fclo({ let inline = inline.clone(); Box::new(move |m: &mut FormatterM<'_>| crate::gen_pp::term::command_doc_comment_formatter(m).map(drop)) })).map(drop) }) })).map(drop)) })).map(drop)
+    slean_pp::entries::with_antiquot_formatter(m, fclo({ let inline = inline.clone(); Box::new(move |m: &mut FormatterM<'_>| crate::gen_pp::extra::mk_antiquot_formatter(m, PP_S0.get().clone(), PP_N5.get().clone(), true, false).map(drop)) }), fclo({ let inline = inline.clone(); Box::new(move |m: &mut FormatterM<'_>| crate::gen_pp::extra::leading_node_formatter_entry(m, PP_N5.get().clone(), &Nat::small(1024), fclo({ let inline = inline.clone(); Box::new(move |m: &mut FormatterM<'_>| { { { { { { crate::gen_pp::extra::optional_formatter(m, fclo({ let inline = inline.clone(); Box::new(move |m: &mut FormatterM<'_>| slean_pp::formatter::orelse_formatter_with(m, &|m: &mut FormatterM<'_>| -> Result<(), Exception> { command_partial_formatter(m) }, &|m: &mut FormatterM<'_>| -> Result<(), Exception> { command_nonrec_formatter(m) })) })).map(drop)?; crate::gen_pp::extra::optional_formatter(m, fclo({ let inline = inline.clone(); Box::new(move |m: &mut FormatterM<'_>| command_unsafe_formatter(m)) })).map(drop) }?; crate::gen_pp::extra::optional_formatter(m, fclo({ let inline = inline.clone(); Box::new(move |m: &mut FormatterM<'_>| slean_pp::formatter::orelse_formatter_with(m, &|m: &mut FormatterM<'_>| -> Result<(), Exception> { command_meta_formatter(m) }, &|m: &mut FormatterM<'_>| -> Result<(), Exception> { command_noncomputable_formatter(m) })) })).map(drop) }?; crate::gen_pp::extra::optional_formatter(m, fclo({ let inline = inline.clone(); Box::new(move |m: &mut FormatterM<'_>| command_protected_formatter(m)) })).map(drop) }?; crate::gen_pp::extra::optional_formatter(m, fclo({ let inline = inline.clone(); Box::new(move |m: &mut FormatterM<'_>| command_visibility_formatter(m)) })).map(drop) }?; crate::gen_pp::extra::optional_formatter(m, fclo({ let inline = inline.clone(); Box::new(move |m: &mut FormatterM<'_>| { if inline.clone() { slean_pp::entries::skip_formatter(m).map(drop) } else { slean_pp::formatter::pp_dedent_formatter(m, fclo({ let inline = inline.clone(); Box::new(move |m: &mut FormatterM<'_>| crate::gen_pp::extra::lean_pp_line_formatter(m).map(drop)) })).map(drop) }?; crate::gen_pp::term::term_attributes_formatter(m).map(drop) }) })).map(drop) }?; crate::gen_pp::extra::optional_formatter(m, fclo({ let inline = inline.clone(); Box::new(move |m: &mut FormatterM<'_>| crate::gen_pp::term::command_doc_comment_formatter(m).map(drop)) })).map(drop) }) })).map(drop)) })).map(drop)
 }
 
 /// `Lean.Parser.Command.assertNotImported.parenthesizer`
@@ -4898,7 +4898,7 @@ static PP_C87: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
 fn pp_c88(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
         command_computed_fields_formatter(m)?;
-        lean_calls::lean::parser::extra::pp_dedent_formatter(m, PP_C87.get().clone()).map(drop)
+        slean_pp::formatter::pp_dedent_formatter(m, PP_C87.get().clone()).map(drop)
     }
 }
 
@@ -5916,7 +5916,7 @@ fn pp_c172(m: &mut FormatterM<'_>) -> Result<(), Exception> {
             crate::gen_pp::term_basic::tactic_tactic_seq_indent_gt_formatter(m).map(drop)?;
             crate::gen_pp::extra::symbol_formatter(m, PP_S22.get().clone()).map(drop)
         }?;
-        lean_calls::lean::parser::extra::pp_dedent_formatter(m, PP_C87.get().clone()).map(drop)
+        slean_pp::formatter::pp_dedent_formatter(m, PP_C87.get().clone()).map(drop)
     }
 }
 
@@ -9116,7 +9116,7 @@ static PP_C430: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
     lean_obj::LeanLazyWith::new(fclo_static, pp_c430);
 
 fn pp_c431(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::pp_dedent_formatter(m, PP_C430.get().clone()).map(drop)
+    slean_pp::formatter::pp_dedent_formatter(m, PP_C430.get().clone()).map(drop)
 }
 
 static PP_C431: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
@@ -9464,7 +9464,7 @@ fn pp_c460(m: &mut FormatterM<'_>) -> Result<(), Exception> {
                 }?;
                 command_decl_body_formatter(m)
             }?;
-            lean_calls::lean::parser::extra::pp_hard_line_unless_ungrouped_formatter(m).map(drop)
+            slean_pp::formatter::pp_hard_line_unless_ungrouped_formatter(m).map(drop)
         }?;
         crate::gen_pp::extra::symbol_formatter(m, PP_S45.get().clone()).map(drop)
     }
@@ -12213,8 +12213,7 @@ static PP_C682: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
 fn pp_c683(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
         {
-            lean_calls::lean::parser::extra::pp_dedent_formatter(m, PP_C681.get().clone())
-                .map(drop)?;
+            slean_pp::formatter::pp_dedent_formatter(m, PP_C681.get().clone()).map(drop)?;
             crate::gen_pp::extra::many1_formatter(m, PP_C682.get().clone()).map(drop)
         }?;
         crate::gen_pp::extra::symbol_formatter(m, PP_S197.get().clone()).map(drop)
@@ -13048,7 +13047,7 @@ static PP_C752: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
     lean_obj::LeanLazyWith::new(fclo_static, pp_c752);
 
 fn pp_c753(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::term::comment_body_formatter(m).map(drop)
+    slean_pp::formatter::comment_body_formatter(m).map(drop)
 }
 
 static PP_C753: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
@@ -13073,7 +13072,7 @@ static PP_C754: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
     lean_obj::LeanLazyWith::new(fclo_static, pp_c754);
 
 fn pp_c755(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::pp_dedent_formatter(m, PP_C754.get().clone()).map(drop)
+    slean_pp::formatter::pp_dedent_formatter(m, PP_C754.get().clone()).map(drop)
 }
 
 static PP_C755: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
@@ -16774,7 +16773,7 @@ fn pp_c1051(m: &mut FormatterM<'_>) -> Result<(), Exception> {
             command_deriving_classes_formatter(m)?;
             crate::gen_pp::extra::atomic_formatter(m, PP_C675.get().clone()).map(drop)
         }?;
-        lean_calls::lean::parser::extra::pp_dedent_formatter(m, PP_C87.get().clone()).map(drop)
+        slean_pp::formatter::pp_dedent_formatter(m, PP_C87.get().clone()).map(drop)
     }
 }
 

@@ -317,7 +317,7 @@ pub fn do_elem_parser_formatter_entry(m: &mut FormatterM<'_>, rbp: &Nat) -> Resu
 
 /// `Lean.Parser.Term.doMatchExprAlts.formatter`
 pub fn term_do_match_expr_alts_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::pp_dedent_formatter(m, PP_C103.get().clone()).map(drop)
+    slean_pp::formatter::pp_dedent_formatter(m, PP_C103.get().clone()).map(drop)
 }
 
 /// `Lean.Parser.Term.doLoopDecreasing.parenthesizer`
@@ -877,7 +877,7 @@ pub fn term_do_while_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> 
 
 /// `Lean.Parser.Term.doMatchAlts.formatter`
 pub fn term_do_match_alts_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::pp_dedent_formatter(m, PP_C276.get().clone()).map(drop)
+    slean_pp::formatter::pp_dedent_formatter(m, PP_C276.get().clone()).map(drop)
 }
 
 /// `Lean.Parser.Term.optMetaFalse.parenthesizer`
@@ -3360,7 +3360,7 @@ fn pp_c127(m: &mut FormatterM<'_>) -> Result<(), Exception> {
             term_do_seq_formatter(m)?;
             crate::gen_pp::extra::symbol_formatter(m, PP_S63.get().clone()).map(drop)
         }?;
-        lean_calls::lean::parser::extra::pp_allow_ungrouped_formatter(m).map(drop)
+        slean_pp::formatter::pp_allow_ungrouped_formatter(m).map(drop)
     }
 }
 
@@ -3548,7 +3548,7 @@ fn pp_c142(m: &mut FormatterM<'_>) -> Result<(), Exception> {
             }?;
             crate::gen_pp::extra::atomic_formatter(m, PP_C140.get().clone()).map(drop)
         }?;
-        lean_calls::lean::parser::extra::pp_dedent_formatter(m, PP_C141.get().clone()).map(drop)
+        slean_pp::formatter::pp_dedent_formatter(m, PP_C141.get().clone()).map(drop)
     }
 }
 
@@ -5064,11 +5064,7 @@ fn pp_c258(m: &mut FormatterM<'_>) -> Result<(), Exception> {
                             crate::gen_pp::extra::symbol_formatter(m, PP_S71.get().clone())
                                 .map(drop)
                         }?;
-                        lean_calls::lean::parser::extra::pp_dedent_formatter(
-                            m,
-                            PP_C141.get().clone(),
-                        )
-                        .map(drop)
+                        slean_pp::formatter::pp_dedent_formatter(m, PP_C141.get().clone()).map(drop)
                     }?;
                     term_do_seq_formatter(m)
                 }?;
@@ -6986,7 +6982,7 @@ fn pp_c401(m: &mut FormatterM<'_>) -> Result<(), Exception> {
             term_do_match_alts_formatter(m)?;
             crate::gen_pp::extra::symbol_formatter(m, PP_S30.get().clone()).map(drop)
         }?;
-        lean_calls::lean::parser::extra::pp_dedent_formatter(m, PP_C141.get().clone()).map(drop)
+        slean_pp::formatter::pp_dedent_formatter(m, PP_C141.get().clone()).map(drop)
     }
 }
 
@@ -7050,7 +7046,7 @@ fn pp_c407(m: &mut FormatterM<'_>) -> Result<(), Exception> {
         {
             crate::gen_pp::extra::lean_pp_real_fill_formatter(m, PP_C405.get().clone())
                 .map(drop)?;
-            lean_calls::lean::parser::extra::pp_dedent_formatter(m, PP_C406.get().clone()).map(drop)
+            slean_pp::formatter::pp_dedent_formatter(m, PP_C406.get().clone()).map(drop)
         }?;
         slean_pp::entries::check_col_ge_formatter(m).map(drop)
     }
@@ -7078,7 +7074,7 @@ static PP_C408: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
 fn pp_c409(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
         crate::gen_pp::extra::lean_pp_real_fill_formatter(m, PP_C408.get().clone()).map(drop)?;
-        lean_calls::lean::parser::extra::pp_dedent_formatter(m, PP_C406.get().clone()).map(drop)
+        slean_pp::formatter::pp_dedent_formatter(m, PP_C406.get().clone()).map(drop)
     }
 }
 
@@ -8733,7 +8729,7 @@ fn pp_c542(m: &mut FormatterM<'_>) -> Result<(), Exception> {
             term_do_seq_formatter(m)?;
             crate::gen_pp::extra::symbol_formatter(m, PP_S119.get().clone()).map(drop)
         }?;
-        lean_calls::lean::parser::extra::pp_dedent_formatter(m, PP_C141.get().clone()).map(drop)
+        slean_pp::formatter::pp_dedent_formatter(m, PP_C141.get().clone()).map(drop)
     }
 }
 

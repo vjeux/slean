@@ -2107,8 +2107,7 @@ fn pp_c86(m: &mut FormatterM<'_>) -> Result<(), Exception> {
         {
             {
                 crate::gen_pp::extra::symbol_formatter(m, PP_S5.get().clone()).map(drop)?;
-                lean_calls::lean::parser::extra::pp_dedent_formatter(m, PP_C85.get().clone())
-                    .map(drop)
+                slean_pp::formatter::pp_dedent_formatter(m, PP_C85.get().clone()).map(drop)
             }?;
             tactic_sep_by_indent_semicolon_formatter(m, PP_C54.get().clone())
         }?;
@@ -2724,8 +2723,7 @@ static PP_C138: lean_obj::LeanLazyWith<slean_pp::direct::DirectFormatter, Obj> =
 fn pp_c139(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
         {
-            lean_calls::lean::parser::extra::pp_dedent_formatter(m, PP_C137.get().clone())
-                .map(drop)?;
+            slean_pp::formatter::pp_dedent_formatter(m, PP_C137.get().clone()).map(drop)?;
             term_opt_type_for_struct_inst_formatter(m)
         }?;
         crate::gen_pp::extra::many_formatter(m, PP_C138.get().clone()).map(drop)

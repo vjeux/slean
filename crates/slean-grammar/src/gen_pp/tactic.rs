@@ -499,11 +499,8 @@ fn pp_c26(m: &mut FormatterM<'_>) -> Result<(), Exception> {
             {
                 {
                     {
-                        lean_calls::lean::parser::extra::pp_dedent_formatter(
-                            m,
-                            PP_C21.get().clone(),
-                        )
-                        .map(drop)?;
+                        slean_pp::formatter::pp_dedent_formatter(m, PP_C21.get().clone())
+                            .map(drop)?;
                         crate::gen_pp::extra::symbol_formatter(m, PP_S6.get().clone()).map(drop)
                     }?;
                     crate::gen_pp::extra::sep_by1_formatter(

@@ -103,7 +103,7 @@ pub fn of_let_or_reassign(
 /// `InferControlInfo.ofSeq stx`.
 pub fn of_seq(m: &mut TermM<'_>, stx: TSyntax) -> R<ControlInfo> {
     let mut info = default_info();
-    for elem in lean_calls::lean::parser::r#do::get_do_elems(stx).iter() {
+    for elem in slean_parser::safe::term_preds::entries::get_do_elems(stx).iter() {
         let e = of_elem(m, elem.clone())?;
         info = control_info_sequence(info, e);
     }
