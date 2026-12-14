@@ -357,7 +357,10 @@ fn decide(
     }
     for rec in &later {
         if let Some(r) = fast::conflict(&rec.reads, changed) {
-            return Err(format!("a later command read {r:?}"));
+            return Err(format!(
+                "a later command read {}",
+                fast::read_name(&r, changed)
+            ));
         }
     }
     for (fp, part) in &changed.consts {

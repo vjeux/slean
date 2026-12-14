@@ -695,7 +695,10 @@ impl LeanEngine {
                             spans[j + k].0
                         );
                     }
-                    return Err(format!("a later command read {}", read_name(&r, changed)));
+                    return Err(format!(
+                        "a later command read {}",
+                        fast::read_name(&r, changed)
+                    ));
                 }
             }
             // A later command that names a declaration whose statement changed (or that came or went)
@@ -959,21 +962,6 @@ impl LeanEngine {
 
 /// A read, for the reasons the fast path gives: its kind and what it read when the edited command
 /// changed it.
-fn read_name(r: &slean_build::record::Read, changed: &fast::Changed) -> String {
-    use slean_build::record::Read;
-    let named = |fp: &u128| changed.names.get(fp).cloned().unwrap_or_default();
-    match r {
-        Read::Const { name, part } => format!("{part:?} of {}", named(name)),
-        Read::Ext { ext } => format!("extension {}", named(ext)),
-        Read::ExtKey { ext, .. } => format!("a key of extension {}", named(ext)),
-        other => format!("{other:?}")
-            .split([' ', '{'])
-            .next()
-            .unwrap_or("")
-            .to_string(),
-    }
-}
-
 impl Engine for LeanEngine {
     fn check(&mut self, req: &CheckRequest) -> CheckResult {
         self.finish_pending();

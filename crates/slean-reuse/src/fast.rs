@@ -134,6 +134,21 @@ impl Changed {
 /// such a command (and every command after it) must be elaborated again. The daemon also
 /// compares what recordings do not cover (the command state's scopes, options and name
 /// generators, the line numbers) before it trusts this.
+/// A read as a reason: the constant or extension it names (from what the edited commands changed).
+pub fn read_name(r: &Read, changed: &Changed) -> String {
+    let named = |fp: &u128| changed.names.get(fp).cloned().unwrap_or_default();
+    match r {
+        Read::Const { name, part } => format!("{part:?} of {}", named(name)),
+        Read::Ext { ext } => format!("extension {}", named(ext)),
+        Read::ExtKey { ext, .. } => format!("a key of extension {}", named(ext)),
+        other => format!("{other:?}")
+            .split([' ', '{'])
+            .next()
+            .unwrap_or("")
+            .to_string(),
+    }
+}
+
 pub fn conflict(reads: &[(Read, Fp)], changed: &Changed) -> Option<Read> {
     reads.iter().map(|&(r, _)| r).find(|r| match *r {
         Read::Const { name, part } => changed
