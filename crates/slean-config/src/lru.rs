@@ -1,0 +1,247 @@
+//! spec 007 FR9: keeping a cache directory under a budget, least recently used entries first, and
+//! what `slean gc` reports. A directory's entries are its top-level files and directories (a
+//! directory counts whole: its bytes summed, its newest modification time its use), so that no
+//! entry is ever left half removed. Entries modified in the last [`YOUNG`] are never removed: a
+//! process may still be writing or about to rename them.
+
+use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
+
+/// Entries younger than this are kept whatever the budget.
+pub const YOUNG: Duration = Duration::from_secs(600);
+
+/// One top-level entry of a cache directory.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Entry {
+    pub path: PathBuf,
+    pub bytes: u64,
+    /// The newest modification time in it.
+    pub used: SystemTime,
+}
+
+/// The bytes and the newest modification time of `p`, a file or a directory (whose files are
+/// summed, symbolic links not followed).
+fn measure(p: &Path) -> (u64, SystemTime) {
+    let Ok(m) = std::fs::symlink_metadata(p) else {
+        return (0, SystemTime::UNIX_EPOCH);
+    };
+    let mtime = m.modified().unwrap_or(SystemTime::UNIX_EPOCH);
+    if !m.is_dir() {
+        return (m.len(), mtime);
+    }
+    let (mut bytes, mut used) = (0, mtime);
+    if let Ok(rd) = std::fs::read_dir(p) {
+        for e in rd.flatten() {
+            let (b, u) = measure(&e.path());
+            bytes += b;
+            used = used.max(u);
+        }
+    }
+    (bytes, used)
+}
+
+/// The bytes `p` holds: a file's, or a directory's files summed.
+pub fn size(p: &Path) -> u64 {
+    measure(p).0
+}
+
+/// The top-level entries of `dir`, least recently used first (none when it does not exist).
+pub fn entries(dir: &Path) -> Vec<Entry> {
+    let mut out: Vec<Entry> = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| {
+            let path = e.path();
+            let (bytes, used) = measure(&path);
+            Entry { path, bytes, used }
+        })
+        .collect();
+    out.sort_by(|a, b| a.used.cmp(&b.used).then_with(|| a.path.cmp(&b.path)));
+    out
+}
+
+/// The bytes `dir` holds (0 when it does not exist).
+pub fn usage(dir: &Path) -> u64 {
+    entries(dir).iter().map(|e| e.bytes).sum()
+}
+
+/// Which of `entries` (least recently used first) to remove so that what is left holds at most
+/// nine tenths of `max_bytes`, sparing the ones used after `young_after` and those `keep` names:
+/// over the budget, the oldest go first. Nothing when the whole fits under `max_bytes`, or when
+/// `max_bytes` is 0 (no budget).
+pub fn over_budget<'a>(
+    entries: &'a [Entry],
+    max_bytes: u64,
+    young_after: SystemTime,
+    keep: &[&Path],
+) -> Vec<&'a Entry> {
+    let total: u64 = entries.iter().map(|e| e.bytes).sum();
+    if max_bytes == 0 || total <= max_bytes {
+        return Vec::new();
+    }
+    let target = max_bytes / 10 * 9;
+    let mut left = total;
+    let mut out = Vec::new();
+    for e in entries {
+        if left <= target {
+            break;
+        }
+        if e.used >= young_after || keep.iter().any(|k| *k == e.path) {
+            continue;
+        }
+        left -= e.bytes;
+        out.push(e);
+    }
+    out
+}
+
+/// spec 007 FR9: keeps `dir` under `max_bytes` (0: no budget), removing its least recently used
+/// top-level entries past nine tenths of it, never one modified in the last [`YOUNG`] or one
+/// `keep` names. Returns the entries removed and their bytes; a removal that fails is skipped.
+pub fn evict_lru(dir: &Path, max_bytes: u64, keep: &[&Path]) -> (usize, u64) {
+    let all = entries(dir);
+    let young_after = SystemTime::now()
+        .checked_sub(YOUNG)
+        .unwrap_or(SystemTime::UNIX_EPOCH);
+    let (mut n, mut freed) = (0, 0);
+    for e in over_budget(&all, max_bytes, young_after, keep) {
+        let gone = if e.path.is_dir() {
+            std::fs::remove_dir_all(&e.path)
+        } else {
+            std::fs::remove_file(&e.path)
+        };
+        if gone.is_ok() {
+            n += 1;
+            freed += e.bytes;
+        }
+    }
+    (n, freed)
+}
+
+/// What `slean gc` removes outright (spec 007 FR9): entries of the cache root no version of slean
+/// reads any more (the relational database's `db/` and `hydrated/`, `lean --version` answers kept in
+/// the root before `lean-version/`, records of validated `.olean` files of another format than
+/// `validated`, the current one's file name), and the secrets of before spec 007 FR2 in the
+/// configuration directory.
+pub fn stale_entries(root: &Path, config: Option<&Path>, validated: &str) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    for e in std::fs::read_dir(root).into_iter().flatten().flatten() {
+        let name = e.file_name().to_string_lossy().to_string();
+        let old_validated = name.starts_with("olean-validated-v")
+            && name != validated
+            && !name
+                .strip_prefix(validated)
+                .is_some_and(|s| s.starts_with('.'));
+        if name == "db" || name == "hydrated" || name.starts_with("lean-version-") || old_validated
+        {
+            out.push(e.path());
+        }
+    }
+    if let Some(c) = config {
+        for k in ["image-key", "seal.key", "olean-validated.key"] {
+            if c.join(k).exists() {
+                out.push(c.join(k));
+            }
+        }
+    }
+    out.sort();
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn at(secs: u64) -> SystemTime {
+        SystemTime::UNIX_EPOCH + Duration::from_secs(secs)
+    }
+
+    fn e(name: &str, bytes: u64, used: u64) -> Entry {
+        Entry {
+            path: PathBuf::from(name),
+            bytes,
+            used: at(used),
+        }
+    }
+
+    /// spec 007 FR9: over the budget, the least recently used entries go until nine tenths of it
+    /// are left; young and kept entries stay; under the budget (or with none) nothing goes.
+    #[test]
+    fn the_oldest_entries_go_first_down_to_nine_tenths() {
+        let all = [e("a", 40, 1), e("b", 40, 2), e("c", 40, 3), e("d", 40, 4)];
+        let names = |v: Vec<&Entry>| -> Vec<String> {
+            v.iter().map(|e| e.path.display().to_string()).collect()
+        };
+        // 160 bytes over a 100-byte budget: a and b go, leaving 80 (under nine tenths, 90).
+        assert_eq!(names(over_budget(&all, 100, at(100), &[])), ["a", "b"]);
+        assert!(over_budget(&all, 160, at(100), &[]).is_empty());
+        assert!(over_budget(&all, 0, at(100), &[]).is_empty());
+        // `a` is kept and `d` too young: b and c go instead, as far as needed.
+        let kept = Path::new("a");
+        assert_eq!(names(over_budget(&all, 100, at(4), &[kept])), ["b", "c"]);
+    }
+
+    /// spec 007 FR9: `slean gc` removes the dead directories, the root's old `lean --version`
+    /// answers, other formats' validated-olean records and the old secrets, nothing else.
+    #[test]
+    fn stale_entries_are_the_dead_ones_only() {
+        let d = std::env::temp_dir().join(format!("slean-config-stale-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let (root, conf) = (d.join("cache"), d.join("conf"));
+        for p in ["db", "hydrated", "images", "regions"] {
+            std::fs::create_dir_all(root.join(p)).unwrap();
+        }
+        for f in [
+            "lean-version-1-2",
+            "olean-validated-v1",
+            "olean-validated-v1.idx",
+            "olean-validated-v2",
+            "olean-validated-v2.idx",
+        ] {
+            std::fs::write(root.join(f), b"").unwrap();
+        }
+        std::fs::create_dir_all(&conf).unwrap();
+        for f in ["key", "seal.key", "image-key"] {
+            std::fs::write(conf.join(f), b"").unwrap();
+        }
+        let names: Vec<String> = stale_entries(&root, Some(&conf), "olean-validated-v2")
+            .iter()
+            .map(|p| p.strip_prefix(&d).unwrap().display().to_string())
+            .collect();
+        assert_eq!(
+            names,
+            [
+                "cache/db",
+                "cache/hydrated",
+                "cache/lean-version-1-2",
+                "cache/olean-validated-v1",
+                "cache/olean-validated-v1.idx",
+                "conf/image-key",
+                "conf/seal.key",
+            ]
+        );
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// spec 007 FR9: a directory entry counts whole and goes whole; a young entry stays.
+    #[test]
+    fn evict_lru_removes_whole_old_entries_only() {
+        let d = std::env::temp_dir().join(format!("slean-config-lru-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("pkg")).unwrap();
+        std::fs::write(d.join("pkg").join("x"), vec![0u8; 3000]).unwrap();
+        std::fs::write(d.join("y"), vec![0u8; 1000]).unwrap();
+        assert_eq!(usage(&d), 4000);
+        // Everything was just written: nothing is old enough to go.
+        assert_eq!(evict_lru(&d, 1000, &[]), (0, 0));
+        // Made old (in the past by more than YOUNG), the directory goes whole and first.
+        let old = SystemTime::now() - YOUNG - Duration::from_secs(60);
+        for p in [d.join("pkg").join("x"), d.join("pkg")] {
+            std::fs::File::open(&p).unwrap().set_modified(old).unwrap();
+        }
+        assert_eq!(evict_lru(&d, 1500, &[]), (1, 3000));
+        assert!(!d.join("pkg").exists() && d.join("y").exists());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+}

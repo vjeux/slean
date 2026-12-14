@@ -20,6 +20,7 @@
 #![forbid(unsafe_code)]
 
 mod daemon;
+mod gc;
 use slean_reuse::lean as daemon_fast;
 mod export;
 mod repl;
@@ -335,6 +336,14 @@ pub fn main(ported: &'static str) {
                 .map(|a| a.to_string_lossy().into_owned())
                 .collect();
             std::process::exit(daemon::main(&rest));
+        }
+        // spec 007 FR9: every cache under its budget now, and what no version reads removed.
+        Some("gc") => {
+            let rest: Vec<String> = args[2..]
+                .iter()
+                .map(|a| a.to_string_lossy().into_owned())
+                .collect();
+            std::process::exit(gc::main(&rest));
         }
         _ => {}
     }

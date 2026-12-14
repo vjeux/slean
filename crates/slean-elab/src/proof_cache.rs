@@ -1675,6 +1675,14 @@ fn note_written(len: u64) {
 /// (by modification time: a write, or a hit at most [`USE_GRAIN`] after its last), until they hold
 /// nine tenths of it; also the temporary files of interrupted writes older than [`USE_GRAIN`]. An
 /// entry being read keeps working (its file is open); the next to ask for it elaborates again.
+/// `slean gc` (spec 007 FR9): the proof-term cache kept under its bound now.
+pub fn gc() {
+    let max = max_bytes();
+    if let Some(d) = dir().filter(|_| max > 0) {
+        collect(d, max);
+    }
+}
+
 fn collect(dir: &Path, max: u64) {
     let stale = |m: &std::fs::Metadata| {
         m.modified()

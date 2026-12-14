@@ -1363,6 +1363,13 @@ fn max_bytes() -> u64 {
     slean_config::tune::<u64>("image-max-bytes").unwrap_or(20 << 30)
 }
 
+/// `slean gc` (spec 007 FR9): the image directory kept under its budget now.
+pub fn gc() {
+    if let Some(d) = image_dir() {
+        evict(&d, max_bytes(), Path::new(""));
+    }
+}
+
 /// `slean_import_image_load (imports : @& Array Import) (opts : @& Options) (trustLevel : UInt32)
 /// (flags : UInt32) (moduleNames : @& Array Name) (regions : @& Array CompactedRegion) :
 /// IO (Option Environment)`: the environment of a previous identical import, mapped back from

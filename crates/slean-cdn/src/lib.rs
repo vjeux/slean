@@ -397,6 +397,7 @@ impl Fetcher {
             "slean-cdn: fetched {what} ({} bytes) from {url}",
             asset.size
         ));
+        gc_cache(&self.cache, &dst);
         Ok(dst)
     }
 
@@ -533,6 +534,15 @@ pub fn unreachable(err: &str) -> bool {
         && [5, 6, 7, 28, 35, 52, 55, 56]
             .iter()
             .any(|c| err.contains(&format!(": exit {c}: ")))
+}
+
+/// spec 007 FR9: the CDN cache kept under `SLEAN_TUNE=cdn-max-bytes` (default 20 GiB), its
+/// hydrated objects under half of it, least recently used first; `keep` (an object just fetched)
+/// stays. What goes is fetched or hydrated again when asked for: installs hold copies or links.
+pub fn gc_cache(cache: &Path, keep: &Path) {
+    let max: u64 = slean_config::tune("cdn-max-bytes").unwrap_or(20 << 30);
+    slean_config::evict_lru(&cache.join("hydrated"), max / 2, &[]);
+    slean_config::evict_lru(cache, max, &[keep]);
 }
 
 /// slean-config's cache `cdn` (FR4: `$XDG_CACHE_HOME/slean/cdn`, else `~/.cache/slean/cdn`;

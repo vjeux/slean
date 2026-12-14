@@ -57,7 +57,7 @@ const INDEX_MAX: usize = 1 << 19;
 /// Version 2: entries are found by the identity without its change time, and carry the digest of
 /// the file's bytes (see [`known_bytes`]). Version 3: entries are sealed with keyed BLAKE3
 /// instead of HMAC-SHA256.
-const VERSION: u32 = 3;
+pub const VERSION: u32 = 3;
 /// The version a snapshot's seal is made under (unchanged by the record's). Version 2: keyed
 /// BLAKE3 instead of HMAC-SHA256.
 const SNAPSHOT_VERSION: u32 = 2;

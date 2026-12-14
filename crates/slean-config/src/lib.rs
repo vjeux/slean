@@ -10,7 +10,9 @@
 #![forbid(unsafe_code)]
 
 pub mod env;
+pub mod lru;
 pub use env::{LogTarget, debug, log, off, tune};
+pub use lru::evict_lru;
 
 use std::ffi::OsString;
 use std::io::{Read, Write};

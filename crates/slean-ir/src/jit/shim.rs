@@ -513,6 +513,13 @@ pub fn prepare(plugin: &Path) -> Result<Option<PathBuf>, String> {
     let Some((lib, name)) = build(plugin, &search_path(), &cache, &has, &key)? else {
         return Ok(None);
     };
+    // spec 007 FR9: the shims kept under `SLEAN_TUNE=plugin-shims-max-bytes` (default 1 GiB), least
+    // recently used first; one that goes is built again when a plugin asks for it.
+    slean_config::evict_lru(
+        &cache,
+        slean_config::tune("plugin-shims-max-bytes").unwrap_or(1 << 30),
+        &[&lib],
+    );
     crate::jit::seal::load_with(&key, &lib)?;
     let init = crate::name::module_init_fn_name(&name, None, IrPhases::All);
     match crate::abi::run_initializer(&init, true) {

@@ -134,6 +134,13 @@ fn cache_dir() -> Option<PathBuf> {
     slean_config::cache_dir("exact-index")
 }
 
+/// `slean gc` (spec 007 FR9): the index directory kept under its budget now.
+pub fn gc() {
+    if let Some(p) = policy() {
+        evict(&p.dir, max_bytes(p.max_bytes), Path::new(""));
+    }
+}
+
 /// The directory's budget: `SLEAN_TUNE=exact-index-max-bytes`, else the policy's.
 fn max_bytes(policy_default: u64) -> u64 {
     slean_config::tune("exact-index-max-bytes").unwrap_or(policy_default)

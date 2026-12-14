@@ -1192,6 +1192,7 @@ dependencies = [
  "slean-env",
  "slean-frontend",
  "slean-grind",
+ "slean-image",
  "slean-ir",
  "slean-kcheck",
  "slean-kernel",

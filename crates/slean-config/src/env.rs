@@ -405,6 +405,14 @@ pub const TUNE_KEYS: &[Entry] = &[
         "proof-cache-min-ms",
         "The elaboration time (ms, a decimal) below which a body is not stored (default 5; 0: every body).",
     ),
+    e(
+        "cdn-max-bytes",
+        "The CDN cache's budget, its hydrated objects under half of it (default 20 GiB; spec 007 FR9).",
+    ),
+    e(
+        "plugin-shims-max-bytes",
+        "The plugin shims' cache budget (default 1 GiB; spec 007 FR9).",
+    ),
 ];
 
 /// spec 007 FR6: the flags of `SLEAN_DEBUG`.

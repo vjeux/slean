@@ -11,6 +11,7 @@ path = "src/lib.rs"
 
 [dependencies]
 slean-config = { path = "../slean-config" }
+slean-image = { path = "../slean-image" }
 slean-version = { path = "../slean-version" }
 slean-panic = { path = "../slean-panic" }
 # spec 035 FR8: the toolchain's Lean core, written into lib/lean from its store on first use.
