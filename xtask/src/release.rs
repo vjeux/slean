@@ -1389,6 +1389,21 @@ const WARM_IMPORT_BAR: Bar = Bar {
     rss_mib: 2048,
 };
 
+/// The bars of the cold and the warm `import Lean` of the toolchain `tc`: those of a release's Lean
+/// core held as a value store (spec 038 DEC-2). A toolchain without one (a gate build smoked by
+/// hand) decodes the core's .olean files on every import, warm or not, and is not barred.
+fn import_bars(tc: &Path) -> (Option<Bar>, Option<Bar>) {
+    if tc
+        .join("lib/lean")
+        .join(slean_db::native::STORE_FILE)
+        .is_file()
+    {
+        (Some(COLD_IMPORT_BAR), Some(WARM_IMPORT_BAR))
+    } else {
+        (None, None)
+    }
+}
+
 /// spec 038 DEC-2: a barred smoke step's report line, or the release's failure when the step took
 /// more user time or memory than its bar.
 fn under_bar(label: &str, secs: f64, user: f64, mib: u64, bar: Bar) -> Result<String, String> {
@@ -1469,6 +1484,7 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
         bin.join("lean").display().to_string(),
         home256.display().to_string(),
     );
+    let (cold_bar, warm_bar) = import_bars(tc);
     let steps: Vec<SmokeStep> = vec![
         (
             "lean --version",
@@ -1495,7 +1511,7 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
             &elab,
             vec![],
             vec![("HOME", &home256_s)],
-            Some(COLD_IMPORT_BAR),
+            cold_bar,
         ),
         (
             "lean ImportLean.lean (a warm cache)",
@@ -1504,7 +1520,7 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
             &elab,
             vec![],
             vec![("HOME", &home256_s)],
-            Some(WARM_IMPORT_BAR),
+            warm_bar,
         ),
         (
             "lean Smoke.lean (at most 256 open files)",
@@ -2611,6 +2627,21 @@ mod tests {
              (allow file-read-metadata (literal \"/Users/u\"))\n\
              (allow file-read-metadata (literal \"/Users\"))\n"
         );
+    }
+
+    /// spec 038 DEC-2: only a toolchain whose Lean core is a value store has import bars; a gate
+    /// build without one decodes the core's .olean files on every import, warm or not.
+    #[test]
+    fn only_a_core_store_is_barred() {
+        let tc = std::env::temp_dir().join(format!("slean-bars-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tc);
+        std::fs::create_dir_all(tc.join("lib/lean")).unwrap();
+        assert!(matches!(import_bars(&tc), (None, None)));
+        std::fs::write(tc.join("lib/lean").join(slean_db::native::STORE_FILE), b"").unwrap();
+        let (cold, warm) = import_bars(&tc);
+        assert_eq!(cold.map(|b| b.user_s), Some(COLD_IMPORT_BAR.user_s));
+        assert_eq!(warm.map(|b| b.rss_mib), Some(WARM_IMPORT_BAR.rss_mib));
+        let _ = std::fs::remove_dir_all(&tc);
     }
 
     /// spec 035 FR2 (DEC-1): tags are `v<lean version>-slean.<major>.<minor>.<patch>`, three
