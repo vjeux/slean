@@ -295,6 +295,23 @@ pub enum ExprKind {
     Proj,
 }
 
+impl ExprKind {
+    /// A term with no subterm: a variable, a sort, a constant or a literal.
+    #[inline]
+    pub fn is_leaf(self) -> bool {
+        matches!(
+            self,
+            ExprKind::BVar
+                | ExprKind::FVar
+                | ExprKind::MVar
+                | ExprKind::Sort
+                | ExprKind::Const
+                | ExprKind::NatLit
+                | ExprKind::StrLit
+        )
+    }
+}
+
 /// The expression has a free variable.
 pub const HAS_FVAR: u8 = 1;
 /// The expression has an expression metavariable.

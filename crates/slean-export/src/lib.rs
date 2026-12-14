@@ -113,9 +113,11 @@ fn err<T>(line: Option<u64>, msg: impl Into<String>) -> Result<T, ExportError> {
 /// How the reader builds the store.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct ReadOptions {
-    /// Leave the store's expression index to be built after the read
-    /// ([`slean_term::Frozen::build_deferred_index`], or the first lookup that needs it),
-    /// so that the caller can start on the store while it is built.
+    /// Index only the leaves of the store's expressions (variables, sorts, constants,
+    /// literals), after the read ([`slean_term::Frozen::build_deferred_index`], or the first
+    /// lookup that needs it), so that the caller can start on the store while it is built.
+    /// An overlay then gives its compound terms their own ids, even where the store has the
+    /// same term (spec 014 DEC-15).
     pub defer_index: bool,
 }
 

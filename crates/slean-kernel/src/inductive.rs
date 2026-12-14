@@ -1588,7 +1588,13 @@ impl ElimState<'_> {
         let np = iv.num_params as usize;
         let i_as = tc.st.mk_apps(f, &args[..np]);
         let i_params = self.replace_params(tc, i_as, as_);
-        if let Some(&(_, aux)) = self.nested_aux.iter().find(|p| p.0 == i_params) {
+        // Structural equality, as Lean's `==` on terms: the overlay's terms need not be
+        // the store's ids for the same term.
+        if let Some(&(_, aux)) = self
+            .nested_aux
+            .iter()
+            .find(|p| crate::expr::expr_eqv(&tc.st, p.0, i_params))
+        {
             let c = tc.st.mk_const(aux, self.lvls);
             let c = tc.st.mk_apps(c, as_);
             return Ok(Some(tc.st.mk_apps(c, &args[np..])));

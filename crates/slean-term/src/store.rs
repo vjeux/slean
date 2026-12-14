@@ -492,14 +492,17 @@ impl Store {
     }
 
     /// [`Store::freeze`] for a store whose expressions `0..n` were published unindexed
-    /// ([`Store::bulk_publish_exprs_unindexed`]): their index is built on `threads` threads
-    /// when a lookup first needs it, or ahead of that by [`Frozen::build_deferred_index`].
+    /// ([`Store::bulk_publish_exprs_unindexed`]): the leaves among them are indexed on
+    /// `threads` threads when a lookup first needs it, or ahead of that by
+    /// [`Frozen::build_deferred_index`], and their compound terms never are: an overlay gives
+    /// its compound terms their own ids even where the store has the same term, so code that
+    /// may hold both compares terms structurally where Lean does (spec 014 DEC-15).
     pub fn freeze_deferring_expr_index(self, n: u32, threads: usize) -> Frozen {
         let mut f = self.freeze();
         f.deferred_exprs = Some(DeferredIndex {
             n,
             threads: threads.max(1),
-            shards: std::sync::OnceLock::new(),
+            leaves: std::sync::OnceLock::new(),
         });
         f
     }
@@ -818,10 +821,11 @@ pub struct Frozen {
 
 /// An expression index built on first use, or ahead of it by [`Frozen::build_deferred_index`].
 pub(crate) struct DeferredIndex {
-    /// The expressions `0..n` are indexed.
+    /// The expressions `0..n` are the store's.
     pub(crate) n: u32,
     pub(crate) threads: usize,
-    pub(crate) shards: std::sync::OnceLock<Box<[HashTable<u32>]>>,
+    /// The leaves among them (constants, sorts, bound variables, literals) by hash.
+    pub(crate) leaves: std::sync::OnceLock<HashTable<u32>>,
 }
 
 /// The expressions of a [`Frozen`] store by id, read without synchronization
@@ -953,12 +957,12 @@ impl Frozen {
             });
     }
 
-    /// Builds the deferred expression index now, if there is one and it is not built yet
+    /// Builds the deferred index of leaves now, if there is one and it is not built yet
     /// ([`Store::freeze_deferring_expr_index`]); lookups that need it meanwhile wait.
     pub fn build_deferred_index(&self) {
         if let Some(d) = &self.deferred_exprs {
-            d.shards
-                .get_or_init(|| crate::bulk::build_expr_shards(&self.data.exprs, d.n, d.threads));
+            d.leaves
+                .get_or_init(|| crate::bulk::build_leaf_index(&self.data.exprs, d.n, d.threads));
         }
     }
 
@@ -970,16 +974,6 @@ impl Frozen {
         hash: u64,
         eq: impl Fn(&T) -> bool,
     ) -> Option<u32> {
-        if kind == K_EXPR
-            && let Some(d) = &self.deferred_exprs
-        {
-            let shards = d
-                .shards
-                .get_or_init(|| crate::bulk::build_expr_shards(&self.data.exprs, d.n, d.threads));
-            return shards[shard_of(hash)]
-                .find(hash, |&id| eq(table.get(id)))
-                .copied();
-        }
         match &self.index {
             FrozenIndex::Heap(index) => index[kind][shard_of(hash)]
                 .find(hash, |&id| eq(table.get(id)))
@@ -990,6 +984,21 @@ impl Frozen {
 
     #[inline]
     pub(crate) fn find_expr(&self, node: &ExprNode) -> Option<ExprId> {
+        if let Some(d) = &self.deferred_exprs {
+            // The deferred index holds the leaves alone: an overlay's compound terms keep
+            // their own ids even where the store has the same term (spec 014 DEC-12).
+            if !node.kind().is_leaf() {
+                return None;
+            }
+            let exprs = &self.data.exprs;
+            let leaves = d
+                .leaves
+                .get_or_init(|| crate::bulk::build_leaf_index(exprs, d.n, d.threads));
+            return leaves
+                .find(node.hash(), |&id| exprs.get(id).same(node))
+                .copied()
+                .map(ExprId);
+        }
         self.find(K_EXPR, &self.data.exprs, node.hash(), |e| e.same(node))
             .map(ExprId)
     }

@@ -10,12 +10,20 @@
 //!   constructors, so it rejects the block (`unknown constant`). Every other check of the
 //!   block passes: the field's type reduces to `Nat` (positive, small enough), and the
 //!   export's recursor is the one the kernel generates for this constructor type.
+//! - `nested-twice.ndjson`: `inductive TT (α : Type) | text : TT α | append : Array (TT α) → TT α`
+//!   and `inductive M | w : TT M → M | t : Array (TT M) → M`, whose nested occurrence
+//!   `Array (TT M)` the reference port meets twice: written in `M.t`, and made when it
+//!   instantiates `TT.append` for the auxiliary type of `TT M`.
 
 use slean_kernel::nbe::check_export_nbe;
 use slean_kernel::{CheckOptions, Failure};
 
 const NAMES_OWN_CTOR: &str = include_str!("data/ctor-type-names-own-ctor.ndjson");
 const NAMES_A_FIELD: &str = include_str!("data/ctor-type-names-a-field.ndjson");
+const NESTED: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/tests/data/nested-twice.ndjson"
+);
 
 fn check(text: &str, threads: usize) -> Result<(), slean_kernel::CheckError> {
     let ex = slean_export::read_bytes(text.as_bytes(), threads).expect("read the export");
@@ -37,5 +45,28 @@ fn nbe_rejects_a_constructor_type_naming_its_own_constructor() {
         assert_eq!(err.error.failure, Failure::Reject, "{err}");
         assert!(err.error.msg.contains("T.a"), "{err}");
         check(NAMES_A_FIELD, threads).expect("the valid block must be accepted");
+    }
+}
+
+/// spec 014 FR9, DEC-15: read as `slean check` reads (the deferred index, which holds only the
+/// store's leaves), a block with a nested occurrence is accepted: the reference port finds its
+/// auxiliary types by comparing terms structurally, as Lean's `==` does, since an overlay's
+/// compound terms keep their own ids where the store has the same term.
+#[test]
+fn a_nested_block_is_accepted_over_the_deferred_index() {
+    for threads in [1, 3] {
+        let opts = slean_export::ReadOptions { defer_index: true };
+        let ex = slean_export::read_file_with(std::path::Path::new(NESTED), threads, opts)
+            .expect("read the export");
+        let check = CheckOptions {
+            threads,
+            ..CheckOptions::default()
+        };
+        let r = check_export_nbe(&ex.store, &ex.decls, &check).result;
+        assert!(
+            r.is_ok(),
+            "{threads} threads: {:?}",
+            r.err().map(|e| e.to_string())
+        );
     }
 }

@@ -269,10 +269,11 @@ fn names_interned_by_parsers_do_not_matter() {
     }
 }
 
-/// spec 014 FR5: a store whose expression index is built after the read (on first lookup, or
-/// ahead of it) is the same store, and its lookups find the read's expressions.
+/// spec 014 FR5, DEC-15: a store whose index is built after the read (on first lookup, or ahead
+/// of it) is the same store, its lookups find the read's leaves, and an overlay gives a compound
+/// term its own id (the deferred index holds the leaves alone).
 #[test]
-fn a_deferred_index_finds_the_same_expressions() {
+fn a_deferred_index_finds_the_leaves() {
     let opts = ReadOptions { defer_index: true };
     for threads in [1, 3] {
         let plain = read_bytes(SMALL.as_bytes(), threads).expect("read");
@@ -283,16 +284,19 @@ fn a_deferred_index_finds_the_same_expressions() {
                 deferred.store.build_deferred_index();
             }
             assert_eq!(deferred.decls.len(), plain.decls.len());
-            // Every expression of the export (`Prop`, `Nat`, `Nat → Nat` and two literals),
-            // interned again through an overlay, is the read's own id.
+            // The export's leaves (`Prop`, `Nat` and two literals), interned again through an
+            // overlay, are the read's own ids; its one compound term (`Nat → Nat`) is the
+            // overlay's, with the same view.
             let mut local = deferred.store.local();
             for id in 0..5 {
-                let view = deferred.store.expr(ExprId(id)).view();
-                assert_eq!(
-                    local.intern_expr(view),
-                    ExprId(id),
-                    "{threads} threads, built ahead: {ahead}"
-                );
+                let node = deferred.store.expr(ExprId(id));
+                let again = local.intern_expr(node.view());
+                if node.kind().is_leaf() {
+                    assert_eq!(again, ExprId(id), "{threads} threads, built ahead: {ahead}");
+                } else {
+                    assert_ne!(again, ExprId(id), "{threads} threads, built ahead: {ahead}");
+                    assert_eq!(local.expr_view(again), node.view());
+                }
             }
         }
     }
