@@ -1,6 +1,6 @@
 //! Compact databases (spec 018 FR11): the stored and distributed form of a database. The term
 //! store is in its compact form (`slean_term::Frozen::to_compact`, about 3 bytes per expression
-//! once compressed), it and every other section that can be under brotli, and nothing that can be
+//! once compressed), it and every other section that can be under zstd, and nothing that can be
 //! recomputed is kept (the term store's hashes and indexes, the name fingerprints). A compact
 //! database is unpacked once into the database it stands for, which is mapped as any other:
 //! [`crate::Db::open`] keeps the unpacked file in the user's cache directory
@@ -16,9 +16,10 @@ use std::path::{Path, PathBuf};
 /// Whether `b` is a compact database (its term store is in the compact form).
 pub fn is_compact(b: &[u8]) -> bool {
     format::parse_header(b).is_ok_and(|h| {
-        h.sections.iter().zip(&h.codecs).any(|((id, _), &c)| {
-            *id == sec::TERMS && (c == codec::COMPACT_TERMS || c == codec::COMPACT_TERMS_BROTLI)
-        })
+        h.sections
+            .iter()
+            .zip(&h.codecs)
+            .any(|((id, _), &c)| *id == sec::TERMS && c == codec::COMPACT_TERMS)
     })
 }
 
@@ -33,7 +34,7 @@ const KEPT_RAW: [u32; 6] = [
     sec::PROOF_META,
     sec::PROOF_BLOCKS,
     sec::PROOFS_Z,
-    // Range-coded already (refcode): zstd would only add its frame.
+    // Coded block by block already (refcode).
     sec::VALUES_REFS,
 ];
 
@@ -50,20 +51,15 @@ pub fn pack(db: &Db) -> Result<Vec<u8>> {
             let c = db.terms().to_compact();
             out.push((
                 *id,
-                codec::COMPACT_TERMS_BROTLI,
-                format::encode_section(codec::BROTLI, &c),
+                codec::COMPACT_TERMS,
+                format::encode_section(codec::ZSTD, &c),
             ));
         } else if KEPT_RAW.contains(id) {
             out.push((*id, codec::RAW, raw.to_vec()));
         } else {
-            // Every other section under brotli (FR10): the value store's columns, and the
-            // interface tier's records and indexes, 36% smaller than one ruzstd frame on Mathlib
-            // (Dec 13: 182.6 -> 74.9 MB besides the term store).
-            out.push((
-                *id,
-                codec::BROTLI,
-                format::encode_section(codec::BROTLI, raw),
-            ));
+            // Every other section under zstd (FR10): the value store's columns, and the interface
+            // tier's records and indexes.
+            out.push((*id, codec::ZSTD, format::encode_section(codec::ZSTD, raw)));
         }
     }
     let stored: Vec<(u32, u32, &[u8])> = out.iter().map(|(i, c, b)| (*i, *c, &b[..])).collect();
@@ -84,17 +80,12 @@ pub fn unpack(b: &[u8]) -> Result<Vec<u8>> {
         let stored = &b[r.clone()];
         let bytes = match c {
             codec::RAW => stored.to_vec(),
-            codec::COMPACT_TERMS | codec::COMPACT_TERMS_BROTLI if *id == sec::TERMS => {
-                let inner = if c == codec::COMPACT_TERMS {
-                    codec::ZSTD
-                } else {
-                    codec::BROTLI
-                };
-                let z = format::decode_section(*id, inner, stored)?;
+            codec::COMPACT_TERMS if *id == sec::TERMS => {
+                let z = format::decode_section(*id, codec::ZSTD, stored)?;
                 terms = Some(sections.len());
                 slean_term::compact_to_bytes(z.as_bytes()).map_err(Error::Corrupt)?
             }
-            codec::COMPACT_TERMS | codec::COMPACT_TERMS_BROTLI => {
+            codec::COMPACT_TERMS => {
                 return Err(Error::Corrupt(format!(
                     "section {} under the compact term codec",
                     format::section_name(*id)

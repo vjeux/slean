@@ -805,8 +805,7 @@ fn cmd_values(args: &[String]) -> slean_db::Result<()> {
         );
     }
     let t1 = t0.elapsed();
-    let z =
-        ruzstd::encoding::compress_to_vec(&stream[..], ruzstd::encoding::CompressionLevel::Fastest);
+    let z = zstd::bulk::compress(&stream[..], 1).expect("zstd compresses a buffer");
     println!(
         "{} modules: {} part bytes; {objects} objects ({bytes} bytes), {next} distinct ({:.1}%), {derived} with a derived field",
         closure.len(),
@@ -816,7 +815,8 @@ fn cmd_values(args: &[String]) -> slean_db::Result<()> {
     let zc: Vec<usize> = cols
         .iter()
         .map(|c| {
-            ruzstd::encoding::compress_to_vec(&c[..], ruzstd::encoding::CompressionLevel::Fastest)
+            zstd::bulk::compress(&c[..], 1)
+                .expect("zstd compresses a buffer")
                 .len()
         })
         .collect();
@@ -838,9 +838,9 @@ fn cmd_values(args: &[String]) -> slean_db::Result<()> {
             put_var(&mut ranked, u64::from(rank[to as usize]) << 2 | 1);
         }
     }
-    let zr =
-        ruzstd::encoding::compress_to_vec(&ranked[..], ruzstd::encoding::CompressionLevel::Fastest)
-            .len();
+    let zr = zstd::bulk::compress(&ranked[..], 1)
+        .expect("zstd compresses a buffer")
+        .len();
     println!(
         "references by rank: {} bytes raw, {zr} bytes zstd",
         ranked.len()
@@ -910,11 +910,9 @@ fn cmd_values(args: &[String]) -> slean_db::Result<()> {
             std::fs::write(p, &dumped).map_err(|e| slean_db::Error::Io(p.clone(), e))?;
             println!("{}: {} references dumped", p.display(), dumped.len() / 12);
         }
-        let zm = ruzstd::encoding::compress_to_vec(
-            &mtf[..],
-            ruzstd::encoding::CompressionLevel::Fastest,
-        )
-        .len();
+        let zm = zstd::bulk::compress(&mtf[..], 1)
+            .expect("zstd compresses a buffer")
+            .len();
         println!(
             "references by recency: {} bytes raw, {zm} bytes zstd (total with the other columns: {})",
             mtf.len(),
@@ -1350,7 +1348,9 @@ fn cmd_store(args: &[String]) -> slean_db::Result<()> {
     };
     let t_enc = t.elapsed();
     let z = |b: &[u8]| {
-        ruzstd::encoding::compress_to_vec(b, ruzstd::encoding::CompressionLevel::Fastest).len()
+        zstd::bulk::compress(b, 1)
+            .expect("zstd compresses a buffer")
+            .len()
     };
     let cols = [
         ("lens", &enc.lens),

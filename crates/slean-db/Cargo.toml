@@ -14,7 +14,5 @@ memmap2 = { workspace = true }
 rayon = { workspace = true }
 rustc-hash = { workspace = true }
 num-bigint = { workspace = true }
-# Compressed proof blocks (spec 018 FR8), pure Rust.
-ruzstd = { workspace = true }
-# spec 018 FR10: the value store's columns (codec 3), pure Rust.
-brotli = { workspace = true }
+# libzstd: every coded section (spec 018 FR10), the references' blocks (FR12) and proof blocks (FR8).
+zstd = { workspace = true }

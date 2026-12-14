@@ -124,6 +124,9 @@ pub mod sec {
     /// suffix (its index in `.olean`, `.olean.server`, `.olean.private`, `.ir.sig`, `.ir`) and hash,
     /// so that Lake traces a module held natively without decoding it. Not part of the content id.
     pub const VALUES_PART_HASHES: u32 = 76;
+    /// The value store's layout ([`crate::values::LAYOUT`]) as a little-endian `u32`: a store
+    /// without it is of layout 3 or before, which this slean does not read.
+    pub const VALUES_LAYOUT: u32 = 77;
 }
 
 /// The name of section `id` (as in [`sec`]), for statistics.
@@ -179,6 +182,7 @@ pub fn section_name(id: u32) -> &'static str {
         sec::VALUES_BASE => "VALUES_BASE",
         sec::VALUES_PROOF_CACHE => "VALUES_PROOF_CACHE",
         sec::VALUES_PART_HASHES => "VALUES_PART_HASHES",
+        sec::VALUES_LAYOUT => "VALUES_LAYOUT",
         _ => "?",
     }
 }
@@ -542,103 +546,16 @@ const _: () = assert!(std::mem::size_of::<ExtArrayRec>() == 32);
 pub mod codec {
     /// The section's bytes as they are, read in place from the mapping.
     pub const RAW: u32 = 0;
-    /// One zstd frame of the section's bytes (`ruzstd`), decoded when the database is opened.
+    /// One zstd frame of the section's bytes (libzstd), decoded when the database is opened.
     pub const ZSTD: u32 = 1;
     /// The term store's compact form (`slean_term::Frozen::to_compact`) in one zstd frame: `TERMS`
     /// only. A database with it is a compact database (spec 018 FR11), unpacked before use.
     pub const COMPACT_TERMS: u32 = 2;
-    /// Brotli (the `brotli` crate, quality 11, window 2^24) in independent chunks of at most
-    /// [`super::BROTLI_CHUNK`] bytes, encoded and decoded in parallel: `raw length: u64 | chunk
-    /// size: u32 | chunk count: u32 | each chunk's stored length: u32 | the chunks`. The value
-    /// store's lens, bodies and module table (spec 018 FR10), which it stores ~3.5x smaller than
-    /// ruzstd's only encoder.
-    pub const BROTLI: u32 = 3;
-    /// The term store's compact form under [`BROTLI`]: `TERMS` only, as [`COMPACT_TERMS`] is (a
-    /// compact database, spec 018 FR11), ~36% smaller on Mathlib (Dec 13).
-    pub const COMPACT_TERMS_BROTLI: u32 = 4;
 }
 
-/// The most bytes one [`codec::BROTLI`] chunk holds.
-pub const BROTLI_CHUNK: usize = 8 << 20;
-
-/// [`codec::BROTLI`]'s encoding: chunks compressed in parallel at quality 11.
-fn brotli_encode(raw: &[u8]) -> Vec<u8> {
-    brotli_encode_in(raw, BROTLI_CHUNK)
-}
-
-fn brotli_encode_in(raw: &[u8], chunk: usize) -> Vec<u8> {
-    use rayon::prelude::*;
-    use std::io::Write;
-    let chunks: Vec<&[u8]> = raw.chunks(chunk).collect();
-    let coded: Vec<Vec<u8>> = chunks
-        .par_iter()
-        .map(|c| {
-            let mut out = Vec::with_capacity(c.len() / 4);
-            {
-                let mut w = brotli::CompressorWriter::new(&mut out, 1 << 16, 11, 24);
-                w.write_all(c).expect("writing to a Vec");
-            }
-            out
-        })
-        .collect();
-    let mut out =
-        Vec::with_capacity(16 + 4 * coded.len() + coded.iter().map(Vec::len).sum::<usize>());
-    out.extend_from_slice(&(raw.len() as u64).to_le_bytes());
-    out.extend_from_slice(&(chunk as u32).to_le_bytes());
-    out.extend_from_slice(&(coded.len() as u32).to_le_bytes());
-    for c in &coded {
-        out.extend_from_slice(&(c.len() as u32).to_le_bytes());
-    }
-    for c in &coded {
-        out.extend_from_slice(c);
-    }
-    out
-}
-
-/// [`codec::BROTLI`]'s decoding, chunks in parallel straight into the mapping.
-fn brotli_decode(stored: &[u8]) -> std::result::Result<Decoded, String> {
-    use rayon::prelude::*;
-    use std::io::Read;
-    let word = |at: usize, n: usize| -> std::result::Result<u64, String> {
-        let b = stored.get(at..at + n).ok_or("shorter than its header")?;
-        let mut x = [0u8; 8];
-        x[..n].copy_from_slice(b);
-        Ok(u64::from_le_bytes(x))
-    };
-    let len = usize::try_from(word(0, 8)?).map_err(|e| e.to_string())?;
-    let chunk = word(8, 4)? as usize;
-    let count = word(12, 4)? as usize;
-    if chunk == 0 || count != len.div_ceil(chunk) {
-        return Err(format!("{count} chunks of {chunk} bytes for {len} bytes"));
-    }
-    let mut at = 16 + 4 * count;
-    let mut parts = Vec::with_capacity(count);
-    for i in 0..count {
-        let n = word(16 + 4 * i, 4)? as usize;
-        parts.push(stored.get(at..at + n).ok_or("a chunk past the section")?);
-        at += n;
-    }
-    if at != stored.len() {
-        return Err("bytes after its last chunk".into());
-    }
-    if len == 0 {
-        return Decoded::new(&[]).map_err(|e| e.to_string());
-    }
-    let mut m = memmap2::MmapMut::map_anon(len).map_err(|e| e.to_string())?;
-    m[..]
-        .par_chunks_mut(chunk)
-        .zip(parts.par_iter())
-        .try_for_each(|(dst, src)| -> std::result::Result<(), String> {
-            let mut d = brotli::Decompressor::new(*src, 1 << 16);
-            d.read_exact(dst).map_err(|e| e.to_string())?;
-            if d.read(&mut [0u8; 1]).map_err(|e| e.to_string())? != 0 {
-                return Err("a chunk longer than its share".into());
-            }
-            Ok(())
-        })?;
-    let map = m.make_read_only().map_err(|e| e.to_string())?;
-    Ok(Decoded { map, len })
-}
+/// The zstd level of a section stored under [`codec::ZSTD`]: a shipped store's, written once and
+/// read by every install (spec 038).
+pub const ZSTD_LEVEL: i32 = 19;
 
 /// A decoded section: its bytes in a page-aligned anonymous mapping, so that its records (`u128`
 /// fingerprints included) are read in place as a mapped section's are.
@@ -666,45 +583,48 @@ impl Decoded {
     }
 }
 
-/// A section's bytes stored under `codec`.
+/// A section's bytes stored under `codec` ([`codec::ZSTD`] at [`ZSTD_LEVEL`]).
 pub fn encode_section(codec: u32, raw: &[u8]) -> Vec<u8> {
     match codec {
-        codec::ZSTD => {
-            ruzstd::encoding::compress_to_vec(raw, ruzstd::encoding::CompressionLevel::Fastest)
+        codec::ZSTD | codec::COMPACT_TERMS => {
+            zstd::bulk::compress(raw, ZSTD_LEVEL).expect("zstd compresses a buffer")
         }
-        codec::BROTLI => brotli_encode(raw),
         _ => raw.to_vec(),
+    }
+}
+
+/// The bytes of one zstd frame, `stored`: straight into a mapping when its header gives its size.
+pub fn decode_zstd(stored: &[u8]) -> std::result::Result<Decoded, String> {
+    match zstd::zstd_safe::get_frame_content_size(stored) {
+        Ok(Some(size)) if size > 0 => {
+            let size = usize::try_from(size).map_err(|e| e.to_string())?;
+            let mut m = memmap2::MmapMut::map_anon(size).map_err(|e| e.to_string())?;
+            let n =
+                zstd::bulk::decompress_to_buffer(stored, &mut m[..]).map_err(|e| e.to_string())?;
+            if n != size {
+                return Err(format!("{n} bytes where its frame header says {size}"));
+            }
+            let map = m.make_read_only().map_err(|e| e.to_string())?;
+            Ok(Decoded { map, len: size })
+        }
+        Ok(_) => {
+            let out = zstd::stream::decode_all(stored).map_err(|e| e.to_string())?;
+            Decoded::new(&out).map_err(|e| e.to_string())
+        }
+        Err(e) => Err(format!("not a zstd frame: {e:?}")),
     }
 }
 
 /// The bytes of section `id`, stored under `codec`.
 pub fn decode_section(id: u32, codec: u32, stored: &[u8]) -> Result<Decoded> {
-    use std::io::Read;
     let corrupt = |e: &dyn std::fmt::Display| Error::Corrupt(format!("section {id}: {e}"));
     match codec {
-        codec::ZSTD => {
-            // The frame's header gives its size: decode straight into the mapping.
-            let mut probe: &[u8] = stored;
-            let mut fd = ruzstd::decoding::FrameDecoder::new();
-            fd.init(&mut probe).map_err(|e| corrupt(&e))?;
-            let size = fd.content_size() as usize;
-            let mut dec =
-                ruzstd::decoding::StreamingDecoder::new(stored).map_err(|e| corrupt(&e))?;
-            if size > 0 {
-                let mut m = memmap2::MmapMut::map_anon(size).map_err(|e| corrupt(&e))?;
-                dec.read_exact(&mut m[..]).map_err(|e| corrupt(&e))?;
-                if dec.read(&mut [0u8; 1]).map_err(|e| corrupt(&e))? != 0 {
-                    return Err(corrupt(&"longer than its frame header says"));
-                }
-                let map = m.make_read_only().map_err(|e| corrupt(&e))?;
-                return Ok(Decoded { map, len: size });
-            }
-            let mut out = Vec::new();
-            dec.read_to_end(&mut out).map_err(|e| corrupt(&e))?;
-            Decoded::new(&out)
-        }
-        codec::BROTLI => brotli_decode(stored).map_err(|e| corrupt(&e)),
+        codec::ZSTD => decode_zstd(stored).map_err(|e| corrupt(&e)),
         codec::RAW => Err(corrupt(&"raw sections are read in place")),
+        // Brotli (3, 4) was a value store's codec through layout 3: such a store is refused.
+        3 | 4 => Err(corrupt(&format!(
+            "codec {codec} (brotli, a store an older slean wrote): install it again"
+        ))),
         _ => Err(corrupt(&format!("unknown codec {codec}"))),
     }
 }
@@ -713,38 +633,29 @@ pub fn decode_section(id: u32, codec: u32, stored: &[u8]) -> Result<Decoded> {
 mod codec_tests {
     use super::*;
 
-    /// spec 018 FR10: a brotli section decodes to its bytes across its chunks (the last one short),
-    /// an empty one too, and a truncated or padded one is refused.
+    /// spec 018 FR10: a zstd section decodes to its bytes (empty or not), straight into a mapping,
+    /// and a cut-short one or another codec's is refused.
     #[test]
-    fn brotli_sections_round_trip_in_chunks() {
-        let raw: Vec<u8> = (0..10_000u32)
+    fn zstd_sections_round_trip() {
+        let raw: Vec<u8> = (0..100_000u32)
             .flat_map(|i| (i % 251).to_le_bytes())
             .collect();
-        let stored = brotli_encode_in(&raw, 4096);
-        assert!(stored.len() < raw.len() / 4, "{} bytes", stored.len());
-        let d = decode_section(72, codec::BROTLI, &stored).unwrap();
-        assert_eq!(d.as_bytes(), &raw[..]);
-        let empty = brotli_encode_in(&[], 4096);
-        assert!(
-            decode_section(72, codec::BROTLI, &empty)
-                .unwrap()
-                .as_bytes()
-                .is_empty()
-        );
-        assert!(decode_section(72, codec::BROTLI, &stored[..stored.len() - 1]).is_err());
-        let mut padded = stored.clone();
-        padded.push(0);
-        assert!(decode_section(72, codec::BROTLI, &padded).is_err());
-        let mut wrong = stored.clone();
-        wrong[8..12].fill(0);
-        assert!(
-            decode_section(72, codec::BROTLI, &wrong).is_err(),
-            "a zero chunk size"
-        );
+        for bytes in [&raw[..], &[][..], &raw[..1]] {
+            let stored = encode_section(codec::ZSTD, bytes);
+            assert_eq!(
+                decode_section(9, codec::ZSTD, &stored).unwrap().as_bytes(),
+                bytes
+            );
+        }
+        let stored = encode_section(codec::ZSTD, &raw);
+        assert!(stored.len() < raw.len() / 10);
+        assert!(decode_section(9, codec::ZSTD, &stored[..stored.len() / 2]).is_err());
+        let err = decode_section(9, 3, &stored).err().unwrap().to_string();
+        assert!(err.contains("brotli"), "{err}");
     }
 
-    /// spec 018 FR10: a zstd section decodes to its bytes, 16-byte aligned, and an unknown codec
-    /// is refused.
+    /// spec 018 FR10: a zstd section decodes 16-byte aligned (its records read in place), and an
+    /// unknown codec is refused.
     #[test]
     fn coded_sections_decode_aligned() {
         let raw: Vec<u8> = (0..10_000u32)

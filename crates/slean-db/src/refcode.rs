@@ -1,12 +1,13 @@
-//! The references column's codec (spec 018 FR12, value store layout 2): each reference is coded
-//! by what predicts it best, then context-modeled binary range coding.
+//! The references column's codec (spec 018 FR12, value store layout 4): each reference is written
+//! as what predicts it best, an outcome byte and the count it needs, and a segment's streams go
+//! under zstd.
 //!
 //! A value store's references are, per object in id order, its children: other objects (by id)
 //! or boxed scalars (raw words, odd). Within a segment of the store, an object reference is
-//! coded, in order of preference, as:
+//! written, in order of preference, as:
 //!
 //! 1. a *sibling hit*: the target that followed the same previous sibling, in the same field
-//!    of the same tag, the last time (a flag, coded only when there is such a prediction);
+//!    of the same tag, the last time;
 //! 2. a *cache hit*: one of the eight targets last referenced from the same (tag, field)
 //!    context, by its index in that context's move-to-front cache;
 //! 3. a *fresh* object: one made in this segment and not referenced yet, by how many such
@@ -14,17 +15,19 @@
 //! 4. otherwise its move-to-front recency rank over every object, the list starting at each
 //!    segment with every earlier object at its id (the caller keeps it).
 //!
-//! Every count (an index, a place, a rank, a scalar) is coded as its bucket, the bit length of
-//! `v + 1`, through a 7-level bit tree whose probabilities depend on a context (the referencing
-//! object's tag class and field, and for ranks and places the previous one's bucket class); the
-//! three bits below the top bit of `v + 1` are modeled per (tag class and field, bucket); the
-//! rest go raw. Probabilities are 16-bit, adapting fast at first (1/2, 1/3, ...) and then by
-//! 1/32 per bit.
+//! A segment's references are one block, written alone: its caches, sibling table and fresh
+//! objects start afresh, so segments decode in parallel, and nothing of one segment is read to
+//! decode another. A block holds four streams: the outcomes (one byte a reference: [`OP_ODD`] and
+//! [`OP_WORD`] for scalars, [`OP_SIBLING`], [`OP_CACHE`] plus the cache index, [`OP_FRESH`],
+//! [`OP_RANK`]), the scalars (an odd word's upper 63 bits as a varint, any other word's 8 bytes),
+//! the fresh objects' places and the ranks (varints). Kept apart, each stream is regular enough
+//! for zstd to code it about as small as a context-modeled range coder did (the Lean core's
+//! references: 97.2 MB against 96.4 MB), and it decodes at zstd's speed.
 //!
-//! A segment's references are one block, coded alone: its models, caches, sibling table and
-//! fresh objects start afresh, so segments decode in parallel, and nothing of one segment is
-//! read to decode another. Layout: the block count as a varint, then per block its reference
-//! count and byte length as varints and its bytes.
+//! Layout: the column is the block count as a varint, then per block its reference count and
+//! byte length as varints and its bytes. A block is a codec byte ([`RAW`]: the streams as they
+//! are, `lean`'s own files; [`ZSTD`]: each stream one zstd frame, a shipped store: [`compress`]),
+//! then per stream its length and its stored length as varints and its stored bytes.
 
 use crate::error::{Error, Result};
 use rustc_hash::FxHashMap;
@@ -47,200 +50,34 @@ fn corrupt(m: &str) -> Error {
     Error::Corrupt(format!("references column: {m}"))
 }
 
-// ---------------------------------------------------------------------------------------
-// The range coder.
+/// A boxed scalar (an odd word): its upper 63 bits as a varint in the scalars stream.
+const OP_ODD: u8 = 0;
+/// Any other scalar word: its 8 bytes in the scalars stream.
+const OP_WORD: u8 = 1;
+/// The sibling prediction's target.
+const OP_SIBLING: u8 = 2;
+/// The context cache's entry `op - OP_CACHE` (`OP_CACHE..OP_CACHE + CACHE`).
+const OP_CACHE: u8 = 3;
+/// A fresh object: its place in the places stream.
+const OP_FRESH: u8 = OP_CACHE + CACHE as u8;
+/// An object by its move-to-front rank, in the ranks stream.
+const OP_RANK: u8 = OP_FRESH + 1;
 
-const PROB_BITS: u32 = 16;
-const ONE: u32 = 1 << PROB_BITS;
-/// The slowest adaptation: 1/32 per bit.
-const MOVE: u8 = 5;
-const TOP: u32 = 1 << 24;
+/// A block's streams as they are.
+pub const RAW: u8 = 0;
+/// A block's streams, each one zstd frame.
+pub const ZSTD: u8 = 1;
 
-/// A bit's probability of being 0 (in 1/65536ths), and how many bits it has seen (up to
-/// [`MOVE`]): its adaptation rate is 1/2, 1/3, ... then 1/32.
-#[derive(Clone, Copy)]
-struct Prob {
-    p: u16,
-    n: u8,
-}
+/// The streams of a block: outcomes, scalars, places, ranks.
+const STREAMS: usize = 4;
 
-const HALF: Prob = Prob {
-    p: (ONE / 2) as u16,
-    n: 0,
-};
-
-impl Prob {
-    #[inline(always)]
-    fn update(&mut self, bit: bool) {
-        let s = u32::from(self.n + 1);
-        if self.n < MOVE - 1 {
-            self.n += 1;
-        }
-        let p = u32::from(self.p);
-        // No clamp is needed: from 1/2, the four fast steps stay within [9,472, 56,064], and a
-        // step of 1/32 never moves p below 31 or above 2^16 - 31.
-        self.p = (if bit {
-            p - (p >> s)
-        } else {
-            p + ((ONE - p) >> s)
-        }) as u16;
-    }
-}
-
-struct Enc {
-    low: u64,
-    range: u32,
-    cache: u8,
-    pending: u64,
-    out: Vec<u8>,
-}
-
-impl Enc {
-    fn new() -> Enc {
-        Enc {
-            low: 0,
-            range: u32::MAX,
-            cache: 0,
-            pending: 1,
-            out: Vec::new(),
-        }
-    }
-
-    fn shift_low(&mut self) {
-        if (self.low as u32) < 0xFF00_0000 || (self.low >> 32) != 0 {
-            let carry = (self.low >> 32) as u8;
-            let mut b = self.cache;
-            while self.pending > 0 {
-                self.out.push(b.wrapping_add(carry));
-                b = 0xFF;
-                self.pending -= 1;
-            }
-            self.cache = (self.low >> 24) as u8;
-        }
-        self.pending += 1;
-        self.low = (self.low & 0x00FF_FFFF) << 8;
-    }
-
-    #[inline(always)]
-    fn bit(&mut self, p: &mut Prob, b: bool) {
-        let bound = (self.range >> PROB_BITS) * u32::from(p.p);
-        if b {
-            self.low += u64::from(bound);
-            self.range -= bound;
-        } else {
-            self.range = bound;
-        }
-        p.update(b);
-        while self.range < TOP {
-            self.range <<= 8;
-            self.shift_low();
-        }
-    }
-
-    fn raw(&mut self, v: u64, n: u32) {
-        for i in (0..n).rev() {
-            self.range >>= 1;
-            if (v >> i) & 1 == 1 {
-                self.low += u64::from(self.range);
-            }
-            while self.range < TOP {
-                self.range <<= 8;
-                self.shift_low();
-            }
-        }
-    }
-
-    fn finish(mut self) -> Vec<u8> {
-        for _ in 0..5 {
-            self.shift_low();
-        }
-        self.out
-    }
-}
-
-/// The decoder reads zeros past its bytes: a block cut short gives wrong values (which the
-/// checks of [`SegDec::next`] or its caller catch), never a panic.
-struct Dec<'a> {
-    b: &'a [u8],
-    i: usize,
-    range: u32,
-    code: u32,
-}
-
-impl<'a> Dec<'a> {
-    fn new(b: &'a [u8]) -> Dec<'a> {
-        let mut d = Dec {
-            b,
-            i: 1,
-            range: u32::MAX,
-            code: 0,
-        };
-        for _ in 0..4 {
-            d.code = (d.code << 8) | u32::from(d.byte());
-        }
-        d
-    }
-
-    #[inline(always)]
-    fn byte(&mut self) -> u8 {
-        let c = self.b.get(self.i).copied().unwrap_or(0);
-        self.i += 1;
-        c
-    }
-
-    #[inline(always)]
-    fn bit(&mut self, p: &mut Prob) -> bool {
-        let bound = (self.range >> PROB_BITS) * u32::from(p.p);
-        let b = if self.code < bound {
-            self.range = bound;
-            false
-        } else {
-            self.code -= bound;
-            self.range -= bound;
-            true
-        };
-        p.update(b);
-        while self.range < TOP {
-            self.range <<= 8;
-            self.code = (self.code << 8) | u32::from(self.byte());
-        }
-        b
-    }
-
-    fn raw(&mut self, n: u32) -> u64 {
-        let mut v = 0u64;
-        for _ in 0..n {
-            self.range >>= 1;
-            let b = self.code >= self.range;
-            if b {
-                self.code -= self.range;
-            }
-            v = (v << 1) | u64::from(b);
-            while self.range < TOP {
-                self.range <<= 8;
-                self.code = (self.code << 8) | u32::from(self.byte());
-            }
-        }
-        v
-    }
-}
-
-// ---------------------------------------------------------------------------------------
-// The models.
-
-/// Mantissa bits modeled per (context, bucket).
-const MODELED: u32 = 3;
-/// Buckets: 0 (the value `u64::MAX`, whose `v + 1` wraps to 0), 1..=64 (the bit length of
-/// `v + 1`), and [`EVEN`] (a scalar whose raw word is even, its 64 bits raw).
-const BUCKETS: usize = 66;
-const EVEN: u32 = 65;
-/// (tag class, field) contexts.
+/// Contexts: 64 tag classes by 16 fields.
 const SC: usize = 64 * 16;
-/// Entries of a context's cache of recent targets.
+/// The entries of a context's move-to-front cache.
 const CACHE: usize = 8;
 
-/// A tag's class: constructor tags below 48 as they are, the special objects (arrays, strings,
-/// bignums, thunks, …, tags 244 on) after them, the rare constructors past 47 together.
+/// A tag's class: the first 48 constructor tags each, the runtime's special tags each, the rest
+/// together.
 #[inline(always)]
 fn tag_class(t: u8) -> usize {
     match t {
@@ -251,112 +88,8 @@ fn tag_class(t: u8) -> usize {
 }
 
 #[inline(always)]
-fn bucket_of(v: u64) -> u32 {
-    64 - v.wrapping_add(1).leading_zeros()
-}
-
-#[inline(always)]
-fn class(b: u32) -> usize {
-    match b {
-        0..=1 => 0,
-        2 => 1,
-        3 => 2,
-        4..=5 => 3,
-        6..=8 => 4,
-        9..=12 => 5,
-        13..=18 => 6,
-        _ => 7,
-    }
-}
-
-#[inline(always)]
 fn sc_of(c: RefCtx) -> usize {
     tag_class(c.tag) << 4 | usize::from(c.field.min(15))
-}
-
-/// Counts: a bucket tree per context (`ctxs` of them), mantissa trees per (tag class and field,
-/// bucket).
-struct Counts {
-    tree: Vec<Prob>,
-    mant: Vec<Prob>,
-    /// Contexts per (tag class, field): the tree context is `sc << shift | extra`.
-    shift: u32,
-}
-
-impl Counts {
-    fn new(shift: u32) -> Counts {
-        Counts {
-            tree: vec![HALF; (SC << shift) * 128],
-            mant: vec![HALF; (SC * BUCKETS) << MODELED],
-            shift,
-        }
-    }
-
-    fn put(&mut self, e: &mut Enc, ctx: usize, v: u64, even: bool) -> u32 {
-        let b = if even { EVEN } else { bucket_of(v) };
-        let t = &mut self.tree[ctx * 128..ctx * 128 + 128];
-        let mut node = 1usize;
-        for i in (0..7).rev() {
-            let bit = (b >> i) & 1 == 1;
-            e.bit(&mut t[node], bit);
-            node = node * 2 + usize::from(bit);
-        }
-        if even {
-            e.raw(v, 64);
-            return b;
-        }
-        if b <= 1 {
-            return b;
-        }
-        let x = v.wrapping_add(1);
-        let nb = b - 1;
-        let m = nb.min(MODELED);
-        let base = ((ctx >> self.shift) * BUCKETS + b as usize) << MODELED;
-        let mt = &mut self.mant[base..base + (1 << MODELED)];
-        let mut node = 1usize;
-        for i in 0..m {
-            let bit = (x >> (nb - 1 - i)) & 1 == 1;
-            e.bit(&mut mt[node], bit);
-            node = node * 2 + usize::from(bit);
-        }
-        if nb > m {
-            e.raw(x & ((1u64 << (nb - m)) - 1), nb - m);
-        }
-        b
-    }
-
-    /// The next value and its bucket; `None` for a bucket no encoder writes.
-    fn get(&mut self, d: &mut Dec<'_>, ctx: usize) -> Option<(u64, u32)> {
-        let t = &mut self.tree[ctx * 128..ctx * 128 + 128];
-        let mut node = 1usize;
-        for _ in 0..7 {
-            let bit = d.bit(&mut t[node]);
-            node = node * 2 + usize::from(bit);
-        }
-        let b = (node - 128) as u32;
-        match b {
-            0 => return Some((u64::MAX, 0)),
-            1 => return Some((0, 1)),
-            EVEN => return Some((d.raw(64), EVEN)),
-            66.. => return None,
-            _ => {}
-        }
-        let nb = b - 1;
-        let m = nb.min(MODELED);
-        let base = ((ctx >> self.shift) * BUCKETS + b as usize) << MODELED;
-        let mt = &mut self.mant[base..base + (1 << MODELED)];
-        let mut node = 1usize;
-        let mut x: u64 = 1;
-        for _ in 0..m {
-            let bit = d.bit(&mut mt[node]);
-            node = node * 2 + usize::from(bit);
-            x = (x << 1) | u64::from(bit);
-        }
-        if nb > m {
-            x = (x << (nb - m)) | d.raw(nb - m);
-        }
-        Some((x - 1, b))
-    }
 }
 
 /// A segment's fresh objects (made, not referenced yet), oldest first: a place counts from the
@@ -406,20 +139,10 @@ impl Fresh {
     }
 }
 
-/// The models and predictors of one segment, the same on both sides.
+/// The predictors of one segment, the same on both sides.
 struct State {
-    kind: Vec<Prob>,
-    scalars: Counts,
-    ranks: Counts,
-    places: Counts,
-    sib_hit: Vec<Prob>,
-    cache_hit: Vec<Prob>,
-    cache_idx: Vec<Prob>,
-    fresh_flag: Vec<Prob>,
     caches: Vec<[u32; CACHE]>,
     filled: Vec<u8>,
-    last_sib: Vec<bool>,
-    last_hit: Vec<bool>,
     /// (tag, field, the previous sibling's target) → the target that followed it last.
     sib: FxHashMap<u64, u32>,
     fresh: Fresh,
@@ -429,8 +152,6 @@ struct State {
     /// The parent of the previous reference, and that reference's target.
     parent: u32,
     prev_target: u32,
-    prev_rank: u32,
-    prev_place: u32,
 }
 
 /// The sibling table's key.
@@ -445,26 +166,14 @@ const NO_SIBLING: u32 = u32::MAX - 1;
 impl State {
     fn new(first: u32, objects: usize) -> State {
         State {
-            kind: vec![HALF; SC],
-            scalars: Counts::new(0),
-            ranks: Counts::new(3),
-            places: Counts::new(3),
-            sib_hit: vec![HALF; SC * 2],
-            cache_hit: vec![HALF; SC * 2],
-            cache_idx: vec![HALF; SC * CACHE],
-            fresh_flag: vec![HALF; SC * 2],
             caches: vec![[0; CACHE]; SC],
             filled: vec![0; SC],
-            last_sib: vec![false; SC],
-            last_hit: vec![false; SC],
             sib: FxHashMap::with_capacity_and_hasher(objects / 4, Default::default()),
             fresh: Fresh::new(objects),
             first,
             made: first,
             parent: u32::MAX,
             prev_target: NO_SIBLING,
-            prev_rank: 0,
-            prev_place: 0,
         }
     }
 
@@ -494,8 +203,7 @@ impl State {
         t >= self.first && t < self.made && self.fresh.is[(t - self.first) as usize]
     }
 
-    /// After an object reference to `t`: the cache (miss: `t` in front) and the sibling table (a
-    /// fresh object was taken from the fresh ones before).
+    /// After an object reference to `t`: the cache (miss: `t` in front) and the sibling table.
     fn record(&mut self, sc: usize, c: RefCtx, prev: u32, t: u32, hit: Option<usize>) {
         let cache = &mut self.caches[sc];
         match hit {
@@ -513,32 +221,35 @@ impl State {
 
 /// The encoder of one segment's references (one block).
 pub struct SegEnc {
-    e: Enc,
     s: State,
-    refs: usize,
+    ops: Vec<u8>,
+    scalars: Vec<u8>,
+    places: Vec<u8>,
+    ranks: Vec<u8>,
 }
 
 impl SegEnc {
     /// A segment whose objects are `first..first + objects`.
     pub fn new(first: u32, objects: usize) -> SegEnc {
         SegEnc {
-            e: Enc::new(),
             s: State::new(first, objects),
-            refs: 0,
+            ops: Vec::new(),
+            scalars: Vec::new(),
+            places: Vec::new(),
+            ranks: Vec::new(),
         }
     }
 
     /// A boxed scalar (its raw word `w`), a child of `parent`.
-    pub fn scalar(&mut self, c: RefCtx, parent: u32, w: u64) {
+    pub fn scalar(&mut self, _c: RefCtx, parent: u32, w: u64) {
         self.s.enter(parent).expect("parents in order");
-        let sc = sc_of(c);
-        self.e.bit(&mut self.s.kind[sc], true);
         if w & 1 == 1 {
-            self.s.scalars.put(&mut self.e, sc, w >> 1, false);
+            self.ops.push(OP_ODD);
+            put_var(&mut self.scalars, w >> 1);
         } else {
-            self.s.scalars.put(&mut self.e, sc, w, true);
+            self.ops.push(OP_WORD);
+            self.scalars.extend_from_slice(&w.to_le_bytes());
         }
-        self.refs += 1;
     }
 
     /// The object `t`, a child of `parent`, at move-to-front rank `rank` (which a decoder's
@@ -546,89 +257,164 @@ impl SegEnc {
     pub fn object(&mut self, c: RefCtx, parent: u32, t: u32, rank: u64) {
         let prev = self.s.enter(parent).expect("parents in order");
         let sc = sc_of(c);
-        let (e, s) = (&mut self.e, &mut self.s);
-        e.bit(&mut s.kind[sc], false);
-        self.refs += 1;
+        let s = &mut self.s;
+        let filled = usize::from(s.filled[sc]);
+        let k = s.caches[sc][..filled].iter().position(|&x| x == t);
         // 1. The sibling prediction.
-        if let Some(&p) = s.sib.get(&sib_key(c, prev)) {
-            let hit = p == t;
-            e.bit(&mut s.sib_hit[sc * 2 + usize::from(s.last_sib[sc])], hit);
-            s.last_sib[sc] = hit;
-            if hit {
-                let k = s.caches[sc][..usize::from(s.filled[sc])]
-                    .iter()
-                    .position(|&x| x == t);
-                s.record(sc, c, prev, t, k);
-                return;
-            }
+        if s.sib.get(&sib_key(c, prev)) == Some(&t) {
+            self.ops.push(OP_SIBLING);
+            s.record(sc, c, prev, t, k);
+            return;
         }
         // 2. The context's cache.
-        let filled = usize::from(s.filled[sc]);
-        if filled > 0 {
-            let k = s.caches[sc][..filled].iter().position(|&x| x == t);
-            e.bit(
-                &mut s.cache_hit[sc * 2 + usize::from(s.last_hit[sc])],
-                k.is_some(),
-            );
-            s.last_hit[sc] = k.is_some();
-            if let Some(k) = k {
-                let mut node = 1usize;
-                for i in (0..3).rev() {
-                    let bit = (k >> i) & 1 == 1;
-                    e.bit(&mut s.cache_idx[sc * CACHE + node], bit);
-                    node = node * 2 + usize::from(bit);
-                }
-                s.record(sc, c, prev, t, Some(k));
-                return;
-            }
+        if let Some(k) = k {
+            self.ops.push(OP_CACHE + k as u8);
+            s.record(sc, c, prev, t, Some(k));
+            return;
         }
         // 3. A fresh object, by the fresh objects made after it.
-        let fresh = s.is_fresh(t);
-        if s.fresh.total() > 0 {
-            e.bit(
-                &mut s.fresh_flag[sc * 2 + usize::from(s.prev_place > 0)],
-                fresh,
-            );
-        }
-        if fresh {
+        if s.is_fresh(t) {
             let after = s.fresh.take(t - s.first);
-            let b = s
-                .places
-                .put(e, sc << 3 | class(s.prev_place), u64::from(after), false);
-            s.prev_place = b.max(1);
+            self.ops.push(OP_FRESH);
+            put_var(&mut self.places, u64::from(after));
             s.record(sc, c, prev, t, None);
             return;
         }
-        s.prev_place = 0;
         // 4. Its rank.
-        s.prev_rank = s.ranks.put(e, sc << 3 | class(s.prev_rank), rank, false);
+        self.ops.push(OP_RANK);
+        put_var(&mut self.ranks, rank);
         s.record(sc, c, prev, t, None);
     }
 
-    /// The block's references and bytes.
+    /// The block's references and bytes (its streams raw: [`compress`] codes a column's).
     pub fn finish(self) -> (usize, Vec<u8>) {
-        (self.refs, self.e.finish())
+        let refs = self.ops.len();
+        (
+            refs,
+            block(
+                RAW,
+                [&self.ops, &self.scalars, &self.places, &self.ranks],
+                0,
+            ),
+        )
     }
 }
 
-/// The decoder of one segment's references (one block).
-pub struct SegDec<'a> {
-    d: Dec<'a>,
-    s: State,
+/// A block of `codec` holding `streams`, zstd at `level` for [`ZSTD`].
+fn block(codec: u8, streams: [&[u8]; STREAMS], level: i32) -> Vec<u8> {
+    let mut out = vec![codec];
+    for s in streams {
+        let stored = if codec == ZSTD {
+            zstd::bulk::compress(s, level).expect("zstd compresses a buffer")
+        } else {
+            s.to_vec()
+        };
+        put_var(&mut out, s.len() as u64);
+        put_var(&mut out, stored.len() as u64);
+        out.extend_from_slice(&stored);
+    }
+    out
 }
 
-impl<'a> SegDec<'a> {
+/// The streams of a block, undone from its codec. A malformed block is refused.
+fn streams(bytes: &[u8]) -> Result<[Vec<u8>; STREAMS]> {
+    let (&codec, rest) = bytes
+        .split_first()
+        .ok_or_else(|| corrupt("an empty block"))?;
+    if codec != RAW && codec != ZSTD {
+        return Err(corrupt("an unknown block codec"));
+    }
+    let mut pos = 0;
+    let mut out: [Vec<u8>; STREAMS] = Default::default();
+    for s in &mut out {
+        let len = get_var(rest, &mut pos)?;
+        let stored = get_var(rest, &mut pos)?;
+        let end = usize::try_from(stored)
+            .ok()
+            .and_then(|l| pos.checked_add(l))
+            .filter(|&e| e <= rest.len())
+            .ok_or_else(|| corrupt("a block cut short"))?;
+        let len = usize::try_from(len)
+            .ok()
+            .filter(|&l| l <= 1 << 32)
+            .ok_or_else(|| corrupt("a stream too long"))?;
+        *s = if codec == ZSTD {
+            zstd::bulk::decompress(&rest[pos..end], len)
+                .ok()
+                .filter(|d| d.len() == len)
+                .ok_or_else(|| corrupt("a stream that does not decompress to its length"))?
+        } else if end - pos == len {
+            rest[pos..end].to_vec()
+        } else {
+            return Err(corrupt("a raw stream of another length"));
+        };
+        pos = end;
+    }
+    if pos != rest.len() {
+        return Err(corrupt("bytes after a block's streams"));
+    }
+    Ok(out)
+}
+
+/// The column `column` (from [`assemble`]) with each block's streams coded as zstd frames at
+/// `level` (a shipped store's references); a block coded already is kept.
+pub fn compress(column: &[u8], level: i32) -> Result<Vec<u8>> {
+    use rayon::prelude::*;
+    let blks = blocks(column)?;
+    let coded: Vec<(usize, Vec<u8>)> = blks
+        .par_iter()
+        .map(|b| {
+            let bytes = &column[b.start..b.end];
+            if bytes.first() == Some(&ZSTD) {
+                return Ok((b.refs, bytes.to_vec()));
+            }
+            let s = streams(bytes)?;
+            Ok((b.refs, block(ZSTD, [&s[0], &s[1], &s[2], &s[3]], level)))
+        })
+        .collect::<Result<_>>()?;
+    Ok(assemble(&coded))
+}
+
+/// The column `column` with every block's streams raw, as [`SegEnc::finish`] writes them (what a
+/// store's content id is computed over); `None` when it is so already. A malformed block is
+/// refused.
+pub fn raw(column: &[u8]) -> Result<Option<Vec<u8>>> {
+    let blks = blocks(column)?;
+    if blks.iter().all(|b| column.get(b.start) != Some(&ZSTD)) {
+        return Ok(None);
+    }
+    let mut out = Vec::with_capacity(blks.len());
+    for b in &blks {
+        let s = streams(&column[b.start..b.end])?;
+        out.push((b.refs, block(RAW, [&s[0], &s[1], &s[2], &s[3]], 0)));
+    }
+    Ok(Some(assemble(&out)))
+}
+
+/// The decoder of one segment's references (one block).
+pub struct SegDec {
+    s: State,
+    st: [Vec<u8>; STREAMS],
+    pos: [usize; STREAMS],
+}
+
+impl SegDec {
     /// The block `bytes` of a segment whose objects are `first..first + objects`.
-    pub fn new(bytes: &'a [u8], first: u32, objects: usize) -> SegDec<'a> {
-        SegDec {
-            d: Dec::new(bytes),
+    pub fn new(bytes: &[u8], first: u32, objects: usize) -> Result<SegDec> {
+        Ok(SegDec {
             s: State::new(first, objects),
-        }
+            st: streams(bytes)?,
+            pos: [0; STREAMS],
+        })
+    }
+
+    fn var(&mut self, k: usize) -> Result<u64> {
+        get_var(&self.st[k], &mut self.pos[k])
     }
 
     /// The next reference, a child of `parent` in context `c`; `rank` resolves a move-to-front
     /// rank to its object (or refuses it). The caller moves the object to the front, whichever
-    /// way it was coded.
+    /// way it was written.
     pub fn next(
         &mut self,
         c: RefCtx,
@@ -637,81 +423,67 @@ impl<'a> SegDec<'a> {
     ) -> Result<Ref> {
         let prev = self.s.enter(parent)?;
         let sc = sc_of(c);
-        let (d, s) = (&mut self.d, &mut self.s);
-        if d.bit(&mut s.kind[sc]) {
-            let (v, b) = s
-                .scalars
-                .get(d, sc)
-                .ok_or_else(|| corrupt("a bad bucket"))?;
-            return Ok(Ref::Scalar(if b == EVEN { v } else { v << 1 | 1 }));
-        }
-        // 1. The sibling prediction.
-        if let Some(&p) = s.sib.get(&sib_key(c, prev)) {
-            let hit = d.bit(&mut s.sib_hit[sc * 2 + usize::from(s.last_sib[sc])]);
-            s.last_sib[sc] = hit;
-            if hit {
-                let k = s.caches[sc][..usize::from(s.filled[sc])]
-                    .iter()
-                    .position(|&x| x == p);
-                s.record(sc, c, prev, p, k);
-                return Ok(Ref::Object(p));
+        let op = *self.st[0]
+            .get(self.pos[0])
+            .ok_or_else(|| corrupt("a block cut short"))?;
+        self.pos[0] += 1;
+        match op {
+            OP_ODD => Ok(Ref::Scalar(self.var(1)? << 1 | 1)),
+            OP_WORD => {
+                let p = self.pos[1];
+                let b = self.st[1]
+                    .get(p..p + 8)
+                    .ok_or_else(|| corrupt("a block cut short"))?;
+                self.pos[1] += 8;
+                Ok(Ref::Scalar(u64::from_le_bytes(
+                    b.try_into().expect("8 bytes"),
+                )))
             }
-        }
-        // 2. The context's cache.
-        let filled = usize::from(s.filled[sc]);
-        if filled > 0 {
-            let hit = d.bit(&mut s.cache_hit[sc * 2 + usize::from(s.last_hit[sc])]);
-            s.last_hit[sc] = hit;
-            if hit {
-                let mut node = 1usize;
-                for _ in 0..3 {
-                    let bit = d.bit(&mut s.cache_idx[sc * CACHE + node]);
-                    node = node * 2 + usize::from(bit);
+            OP_SIBLING => {
+                let s = &mut self.s;
+                let t = *s
+                    .sib
+                    .get(&sib_key(c, prev))
+                    .ok_or_else(|| corrupt("a sibling hit without a prediction"))?;
+                let filled = usize::from(s.filled[sc]);
+                let k = s.caches[sc][..filled].iter().position(|&x| x == t);
+                s.record(sc, c, prev, t, k);
+                Ok(Ref::Object(t))
+            }
+            OP_FRESH => {
+                let after = self.var(2)?;
+                let s = &mut self.s;
+                if after >= u64::from(s.fresh.total()) {
+                    return Err(corrupt("a fresh object's place out of range"));
                 }
-                let k = node - CACHE;
-                if k >= filled {
+                let t = s.first + s.fresh.take_at(after as u32);
+                s.record(sc, c, prev, t, None);
+                Ok(Ref::Object(t))
+            }
+            OP_RANK => {
+                let r = self.var(3)?;
+                let t = rank(r)?;
+                self.s.record(sc, c, prev, t, None);
+                Ok(Ref::Object(t))
+            }
+            _ if (OP_CACHE..OP_FRESH).contains(&op) => {
+                let k = usize::from(op - OP_CACHE);
+                let s = &mut self.s;
+                if k >= usize::from(s.filled[sc]) {
                     return Err(corrupt("a cache index out of range"));
                 }
                 let t = s.caches[sc][k];
                 s.record(sc, c, prev, t, Some(k));
-                return Ok(Ref::Object(t));
+                Ok(Ref::Object(t))
             }
+            _ => Err(corrupt("an unknown outcome")),
         }
-        // 3. A fresh object.
-        let fresh =
-            s.fresh.total() > 0 && d.bit(&mut s.fresh_flag[sc * 2 + usize::from(s.prev_place > 0)]);
-        if fresh {
-            let (after, b) = s
-                .places
-                .get(d, sc << 3 | class(s.prev_place))
-                .ok_or_else(|| corrupt("a bad bucket"))?;
-            if b == EVEN || after >= u64::from(s.fresh.total()) {
-                return Err(corrupt("a fresh object's place out of range"));
-            }
-            let t = s.first + s.fresh.take_at(after as u32);
-            s.prev_place = b.max(1);
-            s.record(sc, c, prev, t, None);
-            return Ok(Ref::Object(t));
-        }
-        s.prev_place = 0;
-        // 4. Its rank.
-        let (r, b) = s
-            .ranks
-            .get(d, sc << 3 | class(s.prev_rank))
-            .ok_or_else(|| corrupt("a bad bucket"))?;
-        if b == EVEN {
-            return Err(corrupt("an even word as a rank"));
-        }
-        s.prev_rank = b;
-        let t = rank(r)?;
-        s.record(sc, c, prev, t, None);
-        Ok(Ref::Object(t))
     }
 
-    /// Checks that the block was read to its end (and no further than a coder's flush).
+    /// Checks that each of the block's streams was read to its end.
     pub fn done(&self) -> Result<()> {
-        if self.d.i > self.d.b.len() + 8 {
-            return Err(corrupt("a block cut short"));
+        if (0..STREAMS).any(|k| self.pos[k] != self.st[k].len()) {
+            return Err(corrupt("a block with references left over"));
         }
         Ok(())
     }
@@ -877,7 +649,7 @@ mod tests {
         refs: &[(RefCtx, u32, Ref, u64)],
         b: &[u8],
     ) -> Result<Vec<Ref>> {
-        let mut d = SegDec::new(b, first, n);
+        let mut d = SegDec::new(b, first, n)?;
         let mut out = Vec::new();
         for &(c, p, r, rank) in refs {
             let want = match r {
@@ -893,9 +665,9 @@ mod tests {
         Ok(out)
     }
 
-    /// spec 018 FR12: a segment's references decode to what was coded (sibling and cache hits,
-    /// fresh objects, ranks, scalars alike), for segments that start at 0 and past it, and a
-    /// column of blocks gives back their counts and bytes.
+    /// spec 018 FR12: a segment's references decode to what was written (sibling and cache hits,
+    /// fresh objects, ranks, scalars alike), for segments that start at 0 and past it, raw and
+    /// under zstd ([`compress`]), and a column of blocks gives back their counts and bytes.
     #[test]
     fn references_round_trip() {
         for (first, n) in [
@@ -910,91 +682,90 @@ mod tests {
             let back = decode(first, n, &refs, &b).expect("decodes");
             let want: Vec<Ref> = refs.iter().map(|r| r.2).collect();
             assert_eq!(back, want, "first {first}, n {n}");
-            let col = assemble(&[(refs.len(), b.clone()), (0, Vec::new())]);
+            let col = assemble(&[(refs.len(), b.clone()), (0, encode(0, 0, &[]))]);
             let blk = blocks(&col).unwrap();
             assert_eq!(blk.len(), 2);
             assert_eq!(&col[blk[0].start..blk[0].end], &b[..]);
             assert_eq!((blk[0].refs, blk[1].refs), (refs.len(), 0));
             assert_eq!(count(&col).unwrap(), refs.len());
+            // Under zstd: the same references, and compressing again keeps it.
+            let z = compress(&col, 19).unwrap();
+            let zb = blocks(&z).unwrap();
+            assert_eq!(z[zb[0].start], ZSTD);
+            let back = decode(first, n, &refs, &z[zb[0].start..zb[0].end]).expect("decodes");
+            assert_eq!(back, want, "zstd: first {first}, n {n}");
+            assert_eq!(compress(&z, 19).unwrap(), z);
         }
     }
 
     /// spec 003 FR14: a malformed block is refused (or decodes to values the caller checks),
-    /// never a panic: cut short, its bytes flipped, a cache index or a fresh object's place out
-    /// of range, a rank the caller refuses, parents out of order; and a malformed column is
-    /// refused.
+    /// never a panic: cut short, its bytes flipped, an unknown codec or outcome, a cache index or a
+    /// fresh object's place out of range, a sibling hit without a prediction, a rank the caller
+    /// refuses, parents out of order, streams left over; and a malformed column is refused.
     #[test]
     fn malformed_reference_columns_are_refused() {
         let (first, n) = (100u32, 3000usize);
         let refs = sample(first, n, 7);
         let b = encode(first, n, &refs);
-        for cut in [0, 1, 2, 5, b.len() / 2] {
-            assert!(decode(first, n, &refs, &b[..cut]).is_err(), "cut at {cut}");
-        }
-        let mut x = 12345u64;
-        for i in 0..300 {
-            let mut f = b.clone();
-            x = x
-                .wrapping_mul(6364136223846793005)
-                .wrapping_add(1442695040888963407);
-            let at = if i < 40 {
-                i % 12
-            } else {
-                (x >> 33) as usize % f.len()
-            };
-            f[at] ^= 1 << (x % 8);
-            let _ = decode(first, n, &refs, &f);
-        }
-        // A cache index past the filled entries. The first reference (objects 0 and 1 made, fresh)
-        // is coded by rank as object 1, which fills one cache entry and the sibling table; the
-        // second, of another parent, misses the sibling prediction and hits the cache at index 7.
-        {
-            let c = RefCtx { tag: 3, field: 0 };
-            let sc = sc_of(c);
-            let (mut e, mut s) = (Enc::new(), State::new(0, 4));
-            e.bit(&mut s.kind[sc], false);
-            e.bit(&mut s.fresh_flag[sc * 2], false);
-            s.ranks.put(&mut e, sc << 3, 0, false);
-            e.bit(&mut s.kind[sc], false);
-            e.bit(&mut s.sib_hit[sc * 2], false);
-            e.bit(&mut s.cache_hit[sc * 2], true);
-            let mut node = 1usize;
-            for i in (0..3).rev() {
-                let bit = (7 >> i) & 1 == 1;
-                e.bit(&mut s.cache_idx[sc * CACHE + node], bit);
-                node = node * 2 + usize::from(bit);
+        let col = assemble(&[(refs.len(), b.clone())]);
+        let z = compress(&col, 3).unwrap();
+        let zb = blocks(&z).unwrap();
+        let bz = z[zb[0].start..zb[0].end].to_vec();
+        for whole in [&b, &bz] {
+            for cut in [0, 1, 2, 5, whole.len() / 2, whole.len() - 1] {
+                assert!(
+                    decode(first, n, &refs, &whole[..cut]).is_err(),
+                    "cut at {cut}"
+                );
             }
-            let bytes = e.finish();
-            let mut d = SegDec::new(&bytes, 0, 4);
-            assert_eq!(d.next(c, 2, |_| Ok(1)).unwrap(), Ref::Object(1));
-            let err = d.next(c, 3, |_| Ok(1)).unwrap_err().to_string();
-            assert!(err.contains("cache index"), "{err}");
+            let mut x = 12345u64;
+            for i in 0..300 {
+                let mut f = whole.clone();
+                x = x
+                    .wrapping_mul(6364136223846793005)
+                    .wrapping_add(1442695040888963407);
+                let at = if i < 40 {
+                    i % 12
+                } else {
+                    (x >> 33) as usize % f.len()
+                };
+                f[at] ^= 1 << (x % 8);
+                let _ = decode(first, n, &refs, &f);
+            }
         }
+        let raw = |ops: &[u8], scalars: &[u8], places: &[u8], ranks: &[u8]| {
+            block(RAW, [ops, scalars, places, ranks], 0)
+        };
+        let c = RefCtx { tag: 3, field: 0 };
+        // An unknown codec, an unknown outcome.
+        let mut bad = raw(&[OP_RANK], &[], &[], &[0]);
+        bad[0] = 7;
+        assert!(SegDec::new(&bad, 0, 4).is_err());
+        let mut d = SegDec::new(&raw(&[OP_RANK + 1], &[], &[], &[]), 0, 4).unwrap();
+        assert!(d.next(c, 0, |_| Ok(0)).is_err());
+        // A cache index past the filled entries: the first reference, by rank, fills one entry;
+        // the second, of another parent, asks for entry 7.
+        let mut d = SegDec::new(&raw(&[OP_RANK, OP_CACHE + 7], &[], &[], &[0]), 0, 4).unwrap();
+        assert_eq!(d.next(c, 2, |_| Ok(1)).unwrap(), Ref::Object(1));
+        let err = d.next(c, 3, |_| Ok(1)).unwrap_err().to_string();
+        assert!(err.contains("cache index"), "{err}");
         // A fresh object's place past the fresh objects: objects 0..3 made, a place of 9.
-        {
-            let (mut e, mut s) = (Enc::new(), State::new(0, 4));
-            let c = RefCtx { tag: 5, field: 1 };
-            let sc = sc_of(c);
-            e.bit(&mut s.kind[sc], false);
-            e.bit(&mut s.fresh_flag[sc * 2], true);
-            s.places.put(&mut e, sc << 3, 9, false);
-            let bytes = e.finish();
-            let mut d = SegDec::new(&bytes, 0, 4);
-            let err = d.next(c, 3, |_| Ok(0)).unwrap_err().to_string();
-            assert!(err.contains("place out of range"), "{err}");
-        }
-        // A rank the caller refuses is refused, and parents out of order.
-        {
-            let (mut e, mut s) = (Enc::new(), State::new(0, 4));
-            let c = RefCtx { tag: 1, field: 0 };
-            let sc = sc_of(c);
-            e.bit(&mut s.kind[sc], false);
-            s.ranks.put(&mut e, sc << 3, 5, false);
-            let bytes = e.finish();
-            let mut d = SegDec::new(&bytes, 0, 4);
-            assert!(d.next(c, 0, |_| Err(corrupt("refused"))).is_err());
-        }
-        let mut d = SegDec::new(&b, first, n);
+        let mut d = SegDec::new(&raw(&[OP_FRESH], &[], &[9], &[]), 0, 4).unwrap();
+        let err = d.next(c, 3, |_| Ok(0)).unwrap_err().to_string();
+        assert!(err.contains("place out of range"), "{err}");
+        // A sibling hit with no prediction.
+        let mut d = SegDec::new(&raw(&[OP_SIBLING], &[], &[], &[]), 0, 4).unwrap();
+        let err = d.next(c, 1, |_| Ok(0)).unwrap_err().to_string();
+        assert!(err.contains("sibling"), "{err}");
+        // A rank the caller refuses.
+        let mut d = SegDec::new(&raw(&[OP_RANK], &[], &[], &[5]), 0, 4).unwrap();
+        assert!(d.next(c, 0, |_| Err(corrupt("refused"))).is_err());
+        // Streams left over.
+        let mut d = SegDec::new(&raw(&[OP_ODD], &[3, 4], &[], &[]), 0, 4).unwrap();
+        assert_eq!(d.next(c, 0, |_| Ok(0)).unwrap(), Ref::Scalar(7));
+        assert!(d.done().is_err());
+        // Parents out of order.
+        let mut d = SegDec::new(&b, first, n).unwrap();
         let c0 = refs[0].0;
         let _ = d.next(c0, first + 10, |_| Ok(first));
         assert!(
@@ -1002,7 +773,6 @@ mod tests {
             "a parent before the last"
         );
         // Columns.
-        let col = assemble(&[(refs.len(), b.clone())]);
         for cut in [0, 1, 2, col.len() - 1] {
             assert!(blocks(&col[..cut]).is_err(), "column cut at {cut}");
         }

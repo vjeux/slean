@@ -273,7 +273,9 @@ pub(crate) fn cmd_values_par(args: &[String]) -> slean_db::Result<()> {
     let z: Vec<usize> = bufs
         .par_iter()
         .map(|b| {
-            ruzstd::encoding::compress_to_vec(*b, ruzstd::encoding::CompressionLevel::Fastest).len()
+            zstd::bulk::compress(*b, 1)
+                .expect("zstd compresses a buffer")
+                .len()
         })
         .collect();
     let t_z = t.elapsed();

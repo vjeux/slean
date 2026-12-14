@@ -155,10 +155,9 @@ fn compact_database_unpacks_to_the_same_database() {
                 .find(|((id, _), _)| *id == s)
                 .map(|(_, c)| *c)
         };
-        assert_eq!(codec_of(sec::TERMS), Some(codec::COMPACT_TERMS_BROTLI));
-        assert_eq!(codec_of(sec::CONSTS), Some(codec::BROTLI));
-        // A term store cut inside its last chunk, or whose chunk table runs past the section,
-        // is refused.
+        assert_eq!(codec_of(sec::TERMS), Some(codec::COMPACT_TERMS));
+        assert_eq!(codec_of(sec::CONSTS), Some(codec::ZSTD));
+        // A term store cut short, or whose frame is damaged, is refused.
         let with_terms = |f: &dyn Fn(&mut Vec<u8>)| {
             let parts: Vec<(u32, u32, Vec<u8>)> = h
                 .sections
@@ -177,11 +176,11 @@ fn compact_database_unpacks_to_the_same_database() {
             format::assemble_coded(&h.lean_version, &h.githash, &refs)
         };
         let cut = with_terms(&|b| b.truncate(b.len() - 1));
-        assert!(slean_db::compact::unpack(&cut).is_err(), "a cut chunk");
-        let past = with_terms(&|b| b[16..20].copy_from_slice(&u32::MAX.to_le_bytes()));
+        assert!(slean_db::compact::unpack(&cut).is_err(), "a cut frame");
+        let damaged = with_terms(&|b| b[0..4].copy_from_slice(&u32::MAX.to_le_bytes()));
         assert!(
-            slean_db::compact::unpack(&past).is_err(),
-            "a chunk past the end"
+            slean_db::compact::unpack(&damaged).is_err(),
+            "a frame without its magic"
         );
         assert!(slean_db::compact::unpack(&with_terms(&|_| ())).is_ok());
     }

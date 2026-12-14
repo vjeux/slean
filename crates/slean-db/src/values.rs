@@ -508,8 +508,11 @@ pub struct ModuleParts {
 /// (spec 037's channels): 1 = count, content id and segment size, then the segment table, the
 /// search-path entries' packages, and per module its bound, entry and chains; 2 = the same, its
 /// references one block per segment, coded by sibling and cache hits, fresh objects and ranks
-/// (refcode, perf-db, Dec 13); 3 = the same, each module's own content id after its name (spec 038 FR2).
-pub const LAYOUT: u32 = 3;
+/// (refcode, perf-db, Dec 13); 3 = the same, each module's own content id after its name (spec 038 FR2);
+/// 4 = the same, the references written as outcome and count streams under zstd, every coded
+/// section libzstd's (no brotli), and the layout recorded in the store
+/// ([`crate::format::sec::VALUES_LAYOUT`]): a store of another layout is refused.
+pub const LAYOUT: u32 = 4;
 
 /// The search-path entry a module's `.olean` at `path` came from (`path` without the module's own
 /// relative path), and that entry's package: `<pkg>` for `.../.lake/packages/<pkg>/...`, the
@@ -561,6 +564,9 @@ pub struct Encoded {
     /// The Lake hashes of the modules' part files ([`crate::format::sec::VALUES_PART_HASHES`];
     /// empty: none), not part of the content id.
     pub part_hashes: Vec<u8>,
+    /// The content id its file records ([`of_file`]): computed when it was written, over its
+    /// references uncompressed, so that a store read back does not decompress them to name itself.
+    pub recorded_id: Option<[u8; 16]>,
 }
 
 /// The active time slots of the move-to-front ranks: a bit per slot, and a Fenwick tree over the
@@ -1952,6 +1958,7 @@ impl<'a> Decoder<'a> {
                 base: e.base,
                 segment: e.segment,
                 modules: e.modules.clone(),
+                recorded_id: Some(e.content_id_bytes()),
                 ..Encoded::default()
             }));
         }
@@ -2057,7 +2064,7 @@ fn segment_into(
         .filter(|b| b.refs == end_refs - s.refs)
         .ok_or_else(|| corrupt("a segment without its block"))?;
     let count = end_id - s.id;
-    let mut dec = refcode::SegDec::new(&enc.refs[blk.start..blk.end], s.id as u32, count);
+    let mut dec = refcode::SegDec::new(&enc.refs[blk.start..blk.end], s.id as u32, count)?;
     let refs = blk.refs;
     // Its objects, the move-to-front list replayed: one slot per object and per object reference,
     // an object not moved in this segment at its id.
@@ -2290,6 +2297,8 @@ impl Decoded {
                 2
             };
             let mut c = Compactor::new(ch.base_addr);
+            // The store's objects are deduplicated whole: equal bytes are one object already.
+            c.max_shared = true;
             for (&r, &s) in ch.roots.iter().zip(suffixes) {
                 let bytes = c
                     .write_part(self, r, &ch.lean_version, &ch.githash, ch.flags, version)
@@ -2479,22 +2488,17 @@ fn table_of_file(b: &[u8]) -> Result<Option<([u8; 16], Encoded)>> {
     Ok(Some((m[4..20].try_into().unwrap(), table)))
 }
 
-/// spec 018 FR14: a value store on its own, as a database file of its sections alone (the form a
-/// store ships in: a toolchain's, which only hydrates, or a delta store), under the Lean version and
-/// githash of its first module's files; its columns compressed but the references (range-coded
-/// already).
-/// The value store's sections stored under [`crate::format::codec::BROTLI`] by `compact::pack`
-/// (spec 018 FR10), and but for the module table by [`to_file`]: its lens, bodies and module table, which brotli at quality 11
-/// stores 3.5–4x smaller than ruzstd's only encoder (Mathlib, Dec 13).
-pub const BROTLI_SECTIONS: [u32; 3] = [
+/// The value store's sections a shipped store keeps under zstd (spec 018 FR10): its lens and bodies
+/// (zstd at level 19: 3.8 and 9.2 MB for the Lean core's 47 and 146 MB); its references are coded
+/// block by block ([`refcode::compress`]), and its module table stays raw.
+pub const ZSTD_SECTIONS: [u32; 2] = [
     crate::format::sec::VALUES_LENS,
     crate::format::sec::VALUES_BODIES,
-    crate::format::sec::VALUES_MODULES,
 ];
 
 /// How a store file's sections are stored (spec 038): `Distribute` for a store that is shipped (the
-/// columns under brotli at quality 11, [`to_file`]'s), `Local` for a file written and read on one
-/// machine (`lean`'s own `.slean`: every section raw, nothing to undo when it is read).
+/// columns and the references under zstd at level 19, [`to_file`]'s), `Local` for a file written and
+/// read on one machine (`lean`'s own `.slean`: every section raw, nothing to undo when it is read).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Profile {
     Distribute,
@@ -2520,31 +2524,28 @@ pub fn to_file_with(enc: Encoded, profile: Profile) -> Result<Vec<u8>> {
         .into_sections()
         .into_iter()
         .map(|(id, b)| {
-            // The module table raw: every process importing from the store reads it when it opens
-            // the store (brotli took 7 ms of a warm import Mathlib's 450 ms of user time, for 2.2 MB).
-            if id == sec::VALUES_REFS
-                || id == sec::VALUES_MODULES
-                || id == sec::VALUES_BASE
-                || id == sec::VALUES_PROOF_CACHE
-                || id == sec::VALUES_PART_HASHES
-                || profile == Profile::Local
-            {
+            Ok(if profile == Profile::Local {
                 (id, codec::RAW, b)
-            } else if BROTLI_SECTIONS.contains(&id) {
+            } else if id == sec::VALUES_REFS {
+                // Each segment's block under zstd on its own, so that segments decode in parallel.
                 (
                     id,
-                    codec::BROTLI,
-                    crate::format::encode_section(codec::BROTLI, &b),
+                    codec::RAW,
+                    refcode::compress(&b, crate::format::ZSTD_LEVEL)?,
                 )
-            } else {
+            } else if ZSTD_SECTIONS.contains(&id) {
                 (
                     id,
                     codec::ZSTD,
                     crate::format::encode_section(codec::ZSTD, &b),
                 )
-            }
+            } else {
+                // The module table raw: every process importing from the store reads it when it
+                // opens the store; the other small sections alike.
+                (id, codec::RAW, b)
+            })
         })
-        .collect();
+        .collect::<Result<_>>()?;
     let stored: Vec<(u32, u32, &[u8])> = coded.iter().map(|(i, c, b)| (*i, *c, &b[..])).collect();
     Ok(match profile {
         // Read, never mapped: packed.
@@ -2559,6 +2560,17 @@ fn of_sections(section: impl Fn(u32) -> Result<Option<Vec<u8>>>) -> Result<Optio
     let Some(m) = section(sec::VALUES_MODULES)? else {
         return Ok(None);
     };
+    // spec 018 FR10: a store of another layout (an older slean's: none recorded) is refused.
+    let layout = section(sec::VALUES_LAYOUT)?
+        .and_then(|b| <[u8; 4]>::try_from(&b[..]).ok())
+        .map(u32::from_le_bytes);
+    if layout != Some(LAYOUT) {
+        return Err(Error::Unsupported(format!(
+            "a value store of layout {} (another slean wrote it); this slean reads layout {LAYOUT}: \
+             install it again",
+            layout.map_or("3 or before".to_string(), |l| l.to_string())
+        )));
+    }
     let col = |id| section(id)?.ok_or_else(|| corrupt("a column missing"));
     if m.len() < 24 {
         return Err(corrupt(
@@ -2582,6 +2594,7 @@ fn of_sections(section: impl Fn(u32) -> Result<Option<Vec<u8>>>) -> Result<Optio
         count,
         base,
         segment,
+        recorded_id: Some(m[4..20].try_into().unwrap()),
         modules: m[24..].to_vec(),
         lens: col(sec::VALUES_LENS)?,
         bodies: col(sec::VALUES_BODIES)?,
@@ -2616,6 +2629,7 @@ impl Encoded {
         if !self.part_hashes.is_empty() {
             out.push((sec::VALUES_PART_HASHES, self.part_hashes));
         }
+        out.push((sec::VALUES_LAYOUT, LAYOUT.to_le_bytes().to_vec()));
         out
     }
 
@@ -2625,8 +2639,17 @@ impl Encoded {
         hex(&self.content_id_bytes())
     }
 
-    /// [`Encoded::content_id`]'s 16 bytes.
+    /// [`Encoded::content_id`]'s 16 bytes: the one its file records, else [`Self::computed_content_id`].
     pub fn content_id_bytes(&self) -> [u8; 16] {
+        self.recorded_id
+            .unwrap_or_else(|| self.computed_content_id())
+    }
+
+    /// The content id of its sections, its references as written uncompressed (a store's id is the
+    /// same raw and shipped).
+    pub fn computed_content_id(&self) -> [u8; 16] {
+        let raw = refcode::raw(&self.refs).ok().flatten();
+        let refs: &[u8] = raw.as_deref().unwrap_or(&self.refs);
         let mut h = blake3::Hasher::new();
         h.update(&self.count.to_le_bytes());
         h.update(&self.segment.to_le_bytes());
@@ -2636,7 +2659,7 @@ impl Encoded {
             h.update(&b.id);
             h.update(&b.count.to_le_bytes());
         }
-        for c in [&self.modules, &self.lens, &self.bodies, &self.refs] {
+        for c in [&self.modules[..], &self.lens[..], &self.bodies[..], refs] {
             h.update(&(c.len() as u64).to_le_bytes());
             h.update(c);
         }
@@ -2686,7 +2709,7 @@ pub fn hydrate_into(db: &crate::Db, dir: &std::path::Path) -> Result<bool> {
     let Some(enc) = of_db(db)? else {
         return Ok(false);
     };
-    if stored_id(db) != Some(enc.content_id_bytes()) {
+    if stored_id(db) != Some(enc.computed_content_id()) {
         return Err(corrupt("its content does not match its content id"));
     }
     let parent = dir.parent().unwrap_or(std::path::Path::new("."));

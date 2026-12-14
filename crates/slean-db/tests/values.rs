@@ -137,7 +137,7 @@ fn a_database_hydrates_its_module_files() {
         };
         assert_eq!(codec_of(sec::VALUES_REFS), codec::RAW);
         for id in [sec::VALUES_BODIES, sec::VALUES_LENS, sec::VALUES_MODULES] {
-            assert_eq!(codec_of(id), codec::BROTLI, "section {id}");
+            assert_eq!(codec_of(id), codec::ZSTD, "section {id}");
         }
         let unpacked = Db::from_vec(c).unwrap();
         for id in [
@@ -670,8 +670,8 @@ fn a_shipped_store_keeps_its_module_table_raw() {
     let codec_of = |id: u32| h.codecs[h.sections.iter().position(|s| s.0 == id).unwrap()];
     assert_eq!(codec_of(sec::VALUES_MODULES), codec::RAW);
     assert_eq!(codec_of(sec::VALUES_REFS), codec::RAW);
-    assert_eq!(codec_of(sec::VALUES_LENS), codec::BROTLI);
-    assert_eq!(codec_of(sec::VALUES_BODIES), codec::BROTLI);
+    assert_eq!(codec_of(sec::VALUES_LENS), codec::ZSTD);
+    assert_eq!(codec_of(sec::VALUES_BODIES), codec::ZSTD);
 }
 
 fn walk(d: &std::path::Path) -> Vec<PathBuf> {

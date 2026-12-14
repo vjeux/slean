@@ -1,6 +1,6 @@
 //! The proof tier (DATABASE.md "Tiers", spec 018 FR8): theorem values as blobs
 //! ([`crate::proof`]), stored in the database file or in a companion `.proofs` file, or left out,
-//! either plain or in zstd-compressed blocks (pure Rust, `ruzstd`), read through a bounded cache
+//! either plain or in zstd-compressed blocks (libzstd), read through a bounded cache
 //! of decompressed blocks so that a long-running reader stays under its memory budget.
 //!
 //! A proof is found by its index (`ConstRec::value` of a theorem): `PROOF_OFFSETS` holds the
@@ -163,12 +163,7 @@ pub fn sections(stream: Vec<u8>, offsets: &[u64], block: usize) -> Sections {
         .collect();
     let compressed: Vec<Vec<u8>> = ranges
         .par_iter()
-        .map(|r| {
-            ruzstd::encoding::compress_to_vec(
-                &stream[r.clone()],
-                ruzstd::encoding::CompressionLevel::Fastest,
-            )
-        })
+        .map(|r| zstd::bulk::compress(&stream[r.clone()], 1).expect("zstd compresses a buffer"))
         .collect();
     let mut data = Vec::with_capacity(compressed.iter().map(Vec::len).sum());
     let mut blocks = Vec::with_capacity(firsts.len());
@@ -437,10 +432,7 @@ impl ProofStore {
             .get(blk.zoff as usize..(blk.zoff + blk.zlen) as usize)
             .ok_or_else(bad)?;
         let block = self.cache.get(bi as u32, || {
-            let mut out = Vec::with_capacity(hi - lo);
-            let mut dec = ruzstd::decoding::StreamingDecoder::new(z)
-                .map_err(|e| Error::Corrupt(format!("proof block {bi}: {e}")))?;
-            std::io::Read::read_to_end(&mut dec, &mut out)
+            let out = zstd::bulk::decompress(z, hi - lo)
                 .map_err(|e| Error::Corrupt(format!("proof block {bi}: {e}")))?;
             if out.len() != hi - lo {
                 return Err(Error::Corrupt(format!("proof block {bi}: size")));
