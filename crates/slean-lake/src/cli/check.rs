@@ -187,6 +187,11 @@ fn sandbox_args(sa: &Obj, env: &[(String, String)], project_dir: &str) -> Vec<St
     }
     a.extend(
         [
+            // spec 038 DEC-3: slean's proof-term cache stays off in the sandbox: an audit
+            // elaborates every proof.
+            "--setenv",
+            "SLEAN_PROOF_CACHE",
+            "0",
             "--setenv",
             "HOME",
             "/tmp/home",

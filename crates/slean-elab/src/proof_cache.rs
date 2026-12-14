@@ -41,12 +41,18 @@ pub fn disable() {
 
 /// The cache directory, when the cache is on (spec 038 DEC-3): on by default in
 /// `$XDG_CACHE_HOME/slean/proofs` (else `~/.cache/slean/proofs`), `SLEAN_PROOF_CACHE=<dir>`
-/// elsewhere; off with `SLEAN_PROOF_CACHE=0` (`off`, `false`, empty), `--no-proof-cache`, or a
-/// directory this process cannot write.
+/// elsewhere; off with `SLEAN_PROOF_CACHE=0` (`off`, `false`, empty), `--no-proof-cache`, inside
+/// `lake check`, or with a directory this process cannot write.
 pub fn dir() -> Option<&'static Path> {
     static DIR: OnceLock<Option<PathBuf>> = OnceLock::new();
     DIR.get_or_init(|| {
         if DISABLED.load(std::sync::atomic::Ordering::Relaxed) {
+            return None;
+        }
+        // `lake check`'s sandboxed half (`LAKE_CHECK_EXPORT`, under `bwrap --clearenv`, which
+        // drops `SLEAN_PROOF_CACHE`): an audit elaborates every proof, and its `.ilean` files
+        // are compared with Lean's.
+        if std::env::var_os("LAKE_CHECK_EXPORT").is_some() {
             return None;
         }
         let d = match std::env::var_os("SLEAN_PROOF_CACHE") {
