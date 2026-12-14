@@ -71,16 +71,10 @@ pub trait TransformAltFVarsApi: Sized {
     fn with_fields(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self;
     /// `overlaps`
     fn overlaps(&self) -> &lean_obj::LArray<crate::lean::expr::Expr>;
-    /// `{ self with overlaps := v }`
-    fn with_overlaps(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self;
     /// `discrEqs`
     fn discr_eqs(&self) -> &lean_obj::LArray<crate::lean::expr::Expr>;
-    /// `{ self with discrEqs := v }`
-    fn with_discr_eqs(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self;
     /// `extraEqs`
     fn extra_eqs(&self) -> &lean_obj::LArray<crate::lean::expr::Expr>;
-    /// `{ self with extraEqs := v }`
-    fn with_extra_eqs(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self;
 }
 
 impl TransformAltFVarsApi for TransformAltFVars {
@@ -161,14 +155,6 @@ impl TransformAltFVarsApi for TransformAltFVars {
             });
         <lean_obj::LArray<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_overlaps(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn discr_eqs(&self) -> &lean_obj::LArray<crate::lean::expr::Expr> {
         let c = self
             .obj()
@@ -182,14 +168,6 @@ impl TransformAltFVarsApi for TransformAltFVars {
             });
         <lean_obj::LArray<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(3))
     }
-    fn with_discr_eqs(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn extra_eqs(&self) -> &lean_obj::LArray<crate::lean::expr::Expr> {
         let c = self
             .obj()
@@ -202,14 +180,6 @@ impl TransformAltFVarsApi for TransformAltFVars {
                 )
             });
         <lean_obj::LArray<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(4))
-    }
-    fn with_extra_eqs(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

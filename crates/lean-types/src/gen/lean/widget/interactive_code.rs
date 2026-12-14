@@ -50,138 +50,6 @@ impl crate::BoxedScalar for DiffTag {
     }
 }
 
-/// The fields of [`_1`] (`Lean.Widget.RpcEncodablePacket._@.Lean.Widget.InteractiveCode.3233133395._hygCtx._hyg.1`), borrowed.
-pub struct _1View<'a> {
-    /// `info`
-    pub info: &'a crate::lean::data::json::basic::Json,
-    /// `subexprPos`
-    pub subexpr_pos: &'a crate::lean::data::json::basic::Json,
-    /// `diffStatus?`
-    pub diff_status_q: &'a crate::Option<crate::lean::data::json::basic::Json>,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::_1 {
-    type View<'a> = _1View<'a>;
-    fn view(o: &lean_obj::Obj) -> _1View<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("_1: not a _1: {o:?}"));
-        _1View {
-            info: <crate::lean::data::json::basic::Json as lean_obj::Value>::cast_ref(c.field(0)),
-            subexpr_pos: <crate::lean::data::json::basic::Json as lean_obj::Value>::cast_ref(
-                c.field(1),
-            ),
-            diff_status_q:
-                <crate::Option<crate::lean::data::json::basic::Json> as lean_obj::Value>::cast_ref(
-                    c.field(2),
-                ),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(3, 0))
-    }
-}
-
-/// `Lean.Widget.RpcEncodablePacket._@.Lean.Widget.InteractiveCode.3233133395._hygCtx._hyg.1`
-pub type _1 = lean_obj::Lean<kinds::_1>;
-
-/// Constructor, fields and updates of [`_1`].
-pub trait _1Api: Sized {
-    /// `Lean.Widget.RpcEncodablePacket.mk._@.Lean.Widget.InteractiveCode.3233133395._hygCtx._hyg.1`
-    fn mk(
-        info: crate::lean::data::json::basic::Json,
-        subexpr_pos: crate::lean::data::json::basic::Json,
-        diff_status_q: crate::Option<crate::lean::data::json::basic::Json>,
-    ) -> Self;
-    /// `info`
-    fn info(&self) -> &crate::lean::data::json::basic::Json;
-    /// `{ self with info := v }`
-    fn with_info(self, v: crate::lean::data::json::basic::Json) -> Self;
-    /// `subexprPos`
-    fn subexpr_pos(&self) -> &crate::lean::data::json::basic::Json;
-    /// `{ self with subexprPos := v }`
-    fn with_subexpr_pos(self, v: crate::lean::data::json::basic::Json) -> Self;
-    /// `diffStatus?`
-    fn diff_status_q(&self) -> &crate::Option<crate::lean::data::json::basic::Json>;
-    /// `{ self with diffStatus? := v }`
-    fn with_diff_status_q(self, v: crate::Option<crate::lean::data::json::basic::Json>) -> Self;
-}
-
-impl _1Api for _1 {
-    fn mk(
-        info: crate::lean::data::json::basic::Json,
-        subexpr_pos: crate::lean::data::json::basic::Json,
-        diff_status_q: crate::Option<crate::lean::data::json::basic::Json>,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(info),
-                    lean_obj::Value::into_obj(subexpr_pos),
-                    lean_obj::Value::into_obj(diff_status_q),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn info(&self) -> &crate::lean::data::json::basic::Json {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("_1: not a _1: {:?}", self.obj()));
-        <crate::lean::data::json::basic::Json as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_info(self, v: crate::lean::data::json::basic::Json) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn subexpr_pos(&self) -> &crate::lean::data::json::basic::Json {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("_1: not a _1: {:?}", self.obj()));
-        <crate::lean::data::json::basic::Json as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_subexpr_pos(self, v: crate::lean::data::json::basic::Json) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn diff_status_q(&self) -> &crate::Option<crate::lean::data::json::basic::Json> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("_1: not a _1: {:?}", self.obj()));
-        <crate::Option<crate::lean::data::json::basic::Json> as lean_obj::Value>::cast_ref(
-            c.field(2),
-        )
-    }
-    fn with_diff_status_q(self, v: crate::Option<crate::lean::data::json::basic::Json>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-}
-
 /// The fields of [`SubexprInfo`] (`Lean.Widget.SubexprInfo`), borrowed.
 pub struct SubexprInfoView<'a> {
     /// `info`
@@ -246,8 +114,6 @@ pub trait SubexprInfoApi: Sized {
     ) -> Self;
     /// `subexprPos`
     fn subexpr_pos(&self) -> &lean_obj::Nat;
-    /// `{ self with subexprPos := v }`
-    fn with_subexpr_pos(self, v: lean_obj::Nat) -> Self;
     /// `diffStatus?`
     fn diff_status_q(
         &self,
@@ -312,14 +178,6 @@ impl SubexprInfoApi for SubexprInfo {
             .unwrap_or_else(|| panic!("SubexprInfo: not a SubexprInfo: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_subexpr_pos(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn diff_status_q(
         &self,
     ) -> &crate::Option<crate::Boxed<crate::lean::widget::interactive_code::DiffTag>> {
@@ -345,7 +203,6 @@ impl SubexprInfoApi for SubexprInfo {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
-    pub struct _1;
     #[derive(lean_derive::RpcEncodable)]
     #[lean(name = "Lean.Widget.SubexprInfo", rust = crate::lean::widget::interactive_code::SubexprInfo, structure)]
     #[lean(field = "info", get = info, ty = crate::lean::server::rpc::basic::WithRpcRef<crate::lean::elab::info_tree::util::InfoWithCtx>)]

@@ -77,8 +77,6 @@ pub trait ReferencedObjectApi: Sized {
     fn mk(obj_: lean_obj::Obj, id: usize, rc: lean_obj::Nat) -> Self;
     /// `obj`
     fn obj_(&self) -> &lean_obj::Obj;
-    /// `{ self with obj := v }`
-    fn with_obj_(self, v: lean_obj::Obj) -> Self;
     /// `id`
     fn id(&self) -> usize;
     /// `{ self with id := v }`
@@ -113,14 +111,6 @@ impl ReferencedObjectApi for ReferencedObject {
                 panic!("ReferencedObject: not a ReferencedObject: {:?}", self.obj())
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_obj_(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn id(&self) -> usize {
         let c = self
@@ -197,12 +187,8 @@ pub trait RpcEncodableApi<T0>: Sized {
     fn mk(rpc_encode: lean_obj::Obj, rpc_decode: lean_obj::Obj) -> Self;
     /// `rpcEncode`
     fn rpc_encode(&self) -> &lean_obj::Obj;
-    /// `{ self with rpcEncode := v }`
-    fn with_rpc_encode(self, v: lean_obj::Obj) -> Self;
     /// `rpcDecode`
     fn rpc_decode(&self) -> &lean_obj::Obj;
-    /// `{ self with rpcDecode := v }`
-    fn with_rpc_decode(self, v: lean_obj::Obj) -> Self;
 }
 
 impl<T0: lean_obj::Value> RpcEncodableApi<T0> for RpcEncodable<T0> {
@@ -227,14 +213,6 @@ impl<T0: lean_obj::Value> RpcEncodableApi<T0> for RpcEncodable<T0> {
             .unwrap_or_else(|| panic!("RpcEncodable: not a RpcEncodable: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_rpc_encode(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn rpc_decode(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -242,14 +220,6 @@ impl<T0: lean_obj::Value> RpcEncodableApi<T0> for RpcEncodable<T0> {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("RpcEncodable: not a RpcEncodable: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_rpc_decode(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -353,8 +323,6 @@ pub trait RpcObjectStoreApi: Sized {
     fn with_next_ref(self, v: usize) -> Self;
     /// `wireFormat`
     fn wire_format(&self) -> crate::lean::server::rpc::basic::RpcWireFormat;
-    /// `{ self with wireFormat := v }`
-    fn with_wire_format(self, v: crate::lean::server::rpc::basic::RpcWireFormat) -> Self;
 }
 
 impl RpcObjectStoreApi for RpcObjectStore {
@@ -467,14 +435,6 @@ impl RpcObjectStoreApi for RpcObjectStore {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 9))
             .unwrap_or_else(|| panic!("RpcObjectStore: not a RpcObjectStore: {:?}", self.obj()));
         crate::lean::server::rpc::basic::RpcWireFormat::from_repr(c.u8(8))
-    }
-    fn with_wire_format(self, v: crate::lean::server::rpc::basic::RpcWireFormat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(8, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

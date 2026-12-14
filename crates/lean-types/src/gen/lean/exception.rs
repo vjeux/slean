@@ -172,19 +172,10 @@ pub trait MonadErrorApi<T0>: Sized {
     ) -> Self;
     /// `toMonadExceptOf`
     fn to_monad_except_of(&self) -> &crate::init::prelude::MonadExceptOf<T0>;
-    /// `{ self with toMonadExceptOf := v }`
-    fn with_to_monad_except_of(self, v: crate::init::prelude::MonadExceptOf<T0>) -> Self;
     /// `toMonadRef`
     fn to_monad_ref(&self) -> &crate::init::prelude::MonadRef<T0>;
-    /// `{ self with toMonadRef := v }`
-    fn with_to_monad_ref(self, v: crate::init::prelude::MonadRef<T0>) -> Self;
     /// `toAddErrorMessageContext`
     fn to_add_error_message_context(&self) -> &crate::lean::exception::AddErrorMessageContext<T0>;
-    /// `{ self with toAddErrorMessageContext := v }`
-    fn with_to_add_error_message_context(
-        self,
-        v: crate::lean::exception::AddErrorMessageContext<T0>,
-    ) -> Self;
 }
 
 impl<T0: lean_obj::Value> MonadErrorApi<T0> for MonadError<T0> {
@@ -214,14 +205,6 @@ impl<T0: lean_obj::Value> MonadErrorApi<T0> for MonadError<T0> {
             .unwrap_or_else(|| panic!("MonadError: not a MonadError: {:?}", self.obj()));
         <crate::init::prelude::MonadExceptOf<T0> as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_to_monad_except_of(self, v: crate::init::prelude::MonadExceptOf<T0>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn to_monad_ref(&self) -> &crate::init::prelude::MonadRef<T0> {
         let c = self
             .obj()
@@ -229,14 +212,6 @@ impl<T0: lean_obj::Value> MonadErrorApi<T0> for MonadError<T0> {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("MonadError: not a MonadError: {:?}", self.obj()));
         <crate::init::prelude::MonadRef<T0> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_to_monad_ref(self, v: crate::init::prelude::MonadRef<T0>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn to_add_error_message_context(&self) -> &crate::lean::exception::AddErrorMessageContext<T0> {
         let c = self
@@ -247,17 +222,6 @@ impl<T0: lean_obj::Value> MonadErrorApi<T0> for MonadError<T0> {
         <crate::lean::exception::AddErrorMessageContext<T0> as lean_obj::Value>::cast_ref(
             c.field(2),
         )
-    }
-    fn with_to_add_error_message_context(
-        self,
-        v: crate::lean::exception::AddErrorMessageContext<T0>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -301,16 +265,10 @@ pub trait MonadRecDepthApi<T0>: Sized {
     fn mk(with_rec_depth: lean_obj::Obj, get_rec_depth: T0, get_max_rec_depth: T0) -> Self;
     /// `withRecDepth`
     fn with_rec_depth(&self) -> &lean_obj::Obj;
-    /// `{ self with withRecDepth := v }`
-    fn with_with_rec_depth(self, v: lean_obj::Obj) -> Self;
     /// `getRecDepth`
     fn get_rec_depth(&self) -> &T0;
-    /// `{ self with getRecDepth := v }`
-    fn with_get_rec_depth(self, v: T0) -> Self;
     /// `getMaxRecDepth`
     fn get_max_rec_depth(&self) -> &T0;
-    /// `{ self with getMaxRecDepth := v }`
-    fn with_get_max_rec_depth(self, v: T0) -> Self;
 }
 
 impl<T0: lean_obj::Value> MonadRecDepthApi<T0> for MonadRecDepth<T0> {
@@ -336,14 +294,6 @@ impl<T0: lean_obj::Value> MonadRecDepthApi<T0> for MonadRecDepth<T0> {
             .unwrap_or_else(|| panic!("MonadRecDepth: not a MonadRecDepth: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_with_rec_depth(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn get_rec_depth(&self) -> &T0 {
         let c = self
             .obj()
@@ -352,14 +302,6 @@ impl<T0: lean_obj::Value> MonadRecDepthApi<T0> for MonadRecDepth<T0> {
             .unwrap_or_else(|| panic!("MonadRecDepth: not a MonadRecDepth: {:?}", self.obj()));
         <T0 as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_get_rec_depth(self, v: T0) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn get_max_rec_depth(&self) -> &T0 {
         let c = self
             .obj()
@@ -367,14 +309,6 @@ impl<T0: lean_obj::Value> MonadRecDepthApi<T0> for MonadRecDepth<T0> {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("MonadRecDepth: not a MonadRecDepth: {:?}", self.obj()));
         <T0 as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_get_max_rec_depth(self, v: T0) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

@@ -49,8 +49,6 @@ pub trait DelayedMetavarAssignmentApi: Sized {
     fn with_fvars(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self;
     /// `mvarIdPending`
     fn mvar_id_pending(&self) -> &crate::lean::expr::MVarId;
-    /// `{ self with mvarIdPending := v }`
-    fn with_mvar_id_pending(self, v: crate::lean::expr::MVarId) -> Self;
 }
 
 impl DelayedMetavarAssignmentApi for DelayedMetavarAssignment {
@@ -103,14 +101,6 @@ impl DelayedMetavarAssignmentApi for DelayedMetavarAssignment {
                 )
             });
         <crate::lean::expr::MVarId as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_mvar_id_pending(self, v: crate::lean::expr::MVarId) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -1026,363 +1016,6 @@ impl MetavarContextApi for MetavarContext {
     }
 }
 
-/// The fields of [`LevelMVarToParamContext`] (`Lean.MetavarContext.LevelMVarToParam.Context`), borrowed.
-pub struct LevelMVarToParamContextView<'a> {
-    /// `paramNamePrefix`
-    pub param_name_prefix: &'a crate::init::prelude::Name,
-    /// `alreadyUsedPred`
-    pub already_used_pred: &'a lean_obj::Obj,
-    /// `except`
-    pub except: &'a lean_obj::Obj,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::LevelMVarToParamContext {
-    type View<'a> = LevelMVarToParamContextView<'a>;
-    fn view(o: &lean_obj::Obj) -> LevelMVarToParamContextView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| {
-                panic!("LevelMVarToParamContext: not a LevelMVarToParamContext: {o:?}")
-            });
-        LevelMVarToParamContextView {
-            param_name_prefix: <crate::init::prelude::Name as lean_obj::Value>::cast_ref(
-                c.field(0),
-            ),
-            already_used_pred: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1)),
-            except: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(2)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(3, 0))
-    }
-}
-
-/// `Lean.MetavarContext.LevelMVarToParam.Context`
-pub type LevelMVarToParamContext = lean_obj::Lean<kinds::LevelMVarToParamContext>;
-
-/// Constructor, fields and updates of [`LevelMVarToParamContext`].
-pub trait LevelMVarToParamContextApi: Sized {
-    /// `Lean.MetavarContext.LevelMVarToParam.Context.mk`
-    fn mk(
-        param_name_prefix: crate::init::prelude::Name,
-        already_used_pred: lean_obj::Obj,
-        except: lean_obj::Obj,
-    ) -> Self;
-    /// `paramNamePrefix`
-    fn param_name_prefix(&self) -> &crate::init::prelude::Name;
-    /// `{ self with paramNamePrefix := v }`
-    fn with_param_name_prefix(self, v: crate::init::prelude::Name) -> Self;
-    /// `alreadyUsedPred`
-    fn already_used_pred(&self) -> &lean_obj::Obj;
-    /// `{ self with alreadyUsedPred := v }`
-    fn with_already_used_pred(self, v: lean_obj::Obj) -> Self;
-    /// `except`
-    fn except(&self) -> &lean_obj::Obj;
-    /// `{ self with except := v }`
-    fn with_except(self, v: lean_obj::Obj) -> Self;
-}
-
-impl LevelMVarToParamContextApi for LevelMVarToParamContext {
-    fn mk(
-        param_name_prefix: crate::init::prelude::Name,
-        already_used_pred: lean_obj::Obj,
-        except: lean_obj::Obj,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(param_name_prefix),
-                    lean_obj::Value::into_obj(already_used_pred),
-                    lean_obj::Value::into_obj(except),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn param_name_prefix(&self) -> &crate::init::prelude::Name {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| {
-                panic!(
-                    "LevelMVarToParamContext: not a LevelMVarToParamContext: {:?}",
-                    self.obj()
-                )
-            });
-        <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_param_name_prefix(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn already_used_pred(&self) -> &lean_obj::Obj {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| {
-                panic!(
-                    "LevelMVarToParamContext: not a LevelMVarToParamContext: {:?}",
-                    self.obj()
-                )
-            });
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_already_used_pred(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn except(&self) -> &lean_obj::Obj {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| {
-                panic!(
-                    "LevelMVarToParamContext: not a LevelMVarToParamContext: {:?}",
-                    self.obj()
-                )
-            });
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_except(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-}
-
-/// The fields of [`LevelMVarToParamState`] (`Lean.MetavarContext.LevelMVarToParam.State`), borrowed.
-pub struct LevelMVarToParamStateView<'a> {
-    /// `mctx`
-    pub mctx: &'a crate::lean::metavar_context::MetavarContext,
-    /// `paramNames`
-    pub param_names: &'a lean_obj::LArray<crate::init::prelude::Name>,
-    /// `nextParamIdx`
-    pub next_param_idx: &'a lean_obj::Nat,
-    /// `cache`
-    pub cache: &'a crate::lean_std::data::hash_map::basic::HashMap<
-        crate::lean::expr::ExprStructEq,
-        crate::lean::expr::Expr,
-    >,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::LevelMVarToParamState {
-    type View<'a> = LevelMVarToParamStateView<'a>;
-    fn view(o: &lean_obj::Obj) -> LevelMVarToParamStateView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
-            .unwrap_or_else(|| panic!("LevelMVarToParamState: not a LevelMVarToParamState: {o:?}"));
-        LevelMVarToParamStateView {
-            mctx: <crate::lean::metavar_context::MetavarContext as lean_obj::Value>::cast_ref(
-                c.field(0),
-            ),
-            param_names:
-                <lean_obj::LArray<crate::init::prelude::Name> as lean_obj::Value>::cast_ref(
-                    c.field(1),
-                ),
-            next_param_idx: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(2)),
-            cache: <crate::lean_std::data::hash_map::basic::HashMap<
-                crate::lean::expr::ExprStructEq,
-                crate::lean::expr::Expr,
-            > as lean_obj::Value>::cast_ref(c.field(3)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(4, 0))
-    }
-}
-
-/// `Lean.MetavarContext.LevelMVarToParam.State`
-pub type LevelMVarToParamState = lean_obj::Lean<kinds::LevelMVarToParamState>;
-
-/// Constructor, fields and updates of [`LevelMVarToParamState`].
-pub trait LevelMVarToParamStateApi: Sized {
-    /// `Lean.MetavarContext.LevelMVarToParam.State.mk`
-    fn mk(
-        mctx: crate::lean::metavar_context::MetavarContext,
-        param_names: lean_obj::LArray<crate::init::prelude::Name>,
-        next_param_idx: lean_obj::Nat,
-        cache: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::lean::expr::ExprStructEq,
-            crate::lean::expr::Expr,
-        >,
-    ) -> Self;
-    /// `mctx`
-    fn mctx(&self) -> &crate::lean::metavar_context::MetavarContext;
-    /// `{ self with mctx := v }`
-    fn with_mctx(self, v: crate::lean::metavar_context::MetavarContext) -> Self;
-    /// `paramNames`
-    fn param_names(&self) -> &lean_obj::LArray<crate::init::prelude::Name>;
-    /// `{ self with paramNames := v }`
-    fn with_param_names(self, v: lean_obj::LArray<crate::init::prelude::Name>) -> Self;
-    /// `nextParamIdx`
-    fn next_param_idx(&self) -> &lean_obj::Nat;
-    /// `{ self with nextParamIdx := v }`
-    fn with_next_param_idx(self, v: lean_obj::Nat) -> Self;
-    /// `cache`
-    fn cache(
-        &self,
-    ) -> &crate::lean_std::data::hash_map::basic::HashMap<
-        crate::lean::expr::ExprStructEq,
-        crate::lean::expr::Expr,
-    >;
-    /// `{ self with cache := v }`
-    fn with_cache(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::lean::expr::ExprStructEq,
-            crate::lean::expr::Expr,
-        >,
-    ) -> Self;
-}
-
-impl LevelMVarToParamStateApi for LevelMVarToParamState {
-    fn mk(
-        mctx: crate::lean::metavar_context::MetavarContext,
-        param_names: lean_obj::LArray<crate::init::prelude::Name>,
-        next_param_idx: lean_obj::Nat,
-        cache: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::lean::expr::ExprStructEq,
-            crate::lean::expr::Expr,
-        >,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(mctx),
-                    lean_obj::Value::into_obj(param_names),
-                    lean_obj::Value::into_obj(next_param_idx),
-                    lean_obj::Value::into_obj(cache),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn mctx(&self) -> &crate::lean::metavar_context::MetavarContext {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
-            .unwrap_or_else(|| {
-                panic!(
-                    "LevelMVarToParamState: not a LevelMVarToParamState: {:?}",
-                    self.obj()
-                )
-            });
-        <crate::lean::metavar_context::MetavarContext as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_mctx(self, v: crate::lean::metavar_context::MetavarContext) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn param_names(&self) -> &lean_obj::LArray<crate::init::prelude::Name> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
-            .unwrap_or_else(|| {
-                panic!(
-                    "LevelMVarToParamState: not a LevelMVarToParamState: {:?}",
-                    self.obj()
-                )
-            });
-        <lean_obj::LArray<crate::init::prelude::Name> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_param_names(self, v: lean_obj::LArray<crate::init::prelude::Name>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn next_param_idx(&self) -> &lean_obj::Nat {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
-            .unwrap_or_else(|| {
-                panic!(
-                    "LevelMVarToParamState: not a LevelMVarToParamState: {:?}",
-                    self.obj()
-                )
-            });
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_next_param_idx(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn cache(
-        &self,
-    ) -> &crate::lean_std::data::hash_map::basic::HashMap<
-        crate::lean::expr::ExprStructEq,
-        crate::lean::expr::Expr,
-    > {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
-            .unwrap_or_else(|| {
-                panic!(
-                    "LevelMVarToParamState: not a LevelMVarToParamState: {:?}",
-                    self.obj()
-                )
-            });
-        <crate::lean_std::data::hash_map::basic::HashMap<
-            crate::lean::expr::ExprStructEq,
-            crate::lean::expr::Expr,
-        > as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_cache(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::lean::expr::ExprStructEq,
-            crate::lean::expr::Expr,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-}
-
 /// The fields of [`MkBindingContext`] (`Lean.MetavarContext.MkBinding.Context`), borrowed.
 pub struct MkBindingContextView<'a> {
     /// `quotContext`
@@ -1436,25 +1069,14 @@ pub trait MkBindingContextApi: Sized {
     ) -> Self;
     /// `quotContext`
     fn quot_context(&self) -> &crate::init::prelude::Name;
-    /// `{ self with quotContext := v }`
-    fn with_quot_context(self, v: crate::init::prelude::Name) -> Self;
     /// `preserveOrder`
     fn preserve_order(&self) -> bool;
-    /// `{ self with preserveOrder := v }`
-    fn with_preserve_order(self, v: bool) -> Self;
     /// `binderInfoForMVars`
     fn binder_info_for_m_vars(&self) -> crate::lean::expr::BinderInfo;
-    /// `{ self with binderInfoForMVars := v }`
-    fn with_binder_info_for_m_vars(self, v: crate::lean::expr::BinderInfo) -> Self;
     /// `mvarIdsToAbstract`
     fn mvar_ids_to_abstract(
         &self,
     ) -> &crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::MVarId>;
-    /// `{ self with mvarIdsToAbstract := v }`
-    fn with_mvar_ids_to_abstract(
-        self,
-        v: crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::MVarId>,
-    ) -> Self;
 }
 
 impl MkBindingContextApi for MkBindingContext {
@@ -1490,14 +1112,6 @@ impl MkBindingContextApi for MkBindingContext {
             });
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_quot_context(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn preserve_order(&self) -> bool {
         let c = self
             .obj()
@@ -1508,14 +1122,6 @@ impl MkBindingContextApi for MkBindingContext {
             });
         c.u8(0) != 0
     }
-    fn with_preserve_order(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn binder_info_for_m_vars(&self) -> crate::lean::expr::BinderInfo {
         let c = self
             .obj()
@@ -1525,14 +1131,6 @@ impl MkBindingContextApi for MkBindingContext {
                 panic!("MkBindingContext: not a MkBindingContext: {:?}", self.obj())
             });
         crate::lean::expr::BinderInfo::from_repr(c.u8(1))
-    }
-    fn with_binder_info_for_m_vars(self, v: crate::lean::expr::BinderInfo) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(1, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn mvar_ids_to_abstract(
         &self,
@@ -1545,17 +1143,6 @@ impl MkBindingContextApi for MkBindingContext {
                 panic!("MkBindingContext: not a MkBindingContext: {:?}", self.obj())
             });
         <crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::MVarId> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_mvar_ids_to_abstract(
-        self,
-        v: crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::MVarId>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -1621,12 +1208,8 @@ pub trait ExceptionApi: Sized {
     fn with_lctx(self, v: crate::lean::local_context::LocalContext) -> Self;
     /// `toRevert`
     fn to_revert(&self) -> &lean_obj::LArray<crate::lean::expr::Expr>;
-    /// `{ self with toRevert := v }`
-    fn with_to_revert(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self;
     /// `varName`
     fn var_name(&self) -> &lean_obj::LString;
-    /// `{ self with varName := v }`
-    fn with_var_name(self, v: lean_obj::LString) -> Self;
 }
 
 impl ExceptionApi for Exception {
@@ -1690,14 +1273,6 @@ impl ExceptionApi for Exception {
             .unwrap_or_else(|| panic!("Exception: not a Exception: {:?}", self.obj()));
         <lean_obj::LArray<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_to_revert(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn var_name(&self) -> &lean_obj::LString {
         let c = self
             .obj()
@@ -1705,14 +1280,6 @@ impl ExceptionApi for Exception {
             .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
             .unwrap_or_else(|| panic!("Exception: not a Exception: {:?}", self.obj()));
         <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_var_name(self, v: lean_obj::LString) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -1948,8 +1515,6 @@ pub trait MkBindingMContextApi: Sized {
     ) -> Self;
     /// `quotContext`
     fn quot_context(&self) -> &crate::init::prelude::Name;
-    /// `{ self with quotContext := v }`
-    fn with_quot_context(self, v: crate::init::prelude::Name) -> Self;
     /// `lctx`
     fn lctx(&self) -> &crate::lean::local_context::LocalContext;
     /// `{ self with lctx := v }`
@@ -1985,14 +1550,6 @@ impl MkBindingMContextApi for MkBindingMContext {
                 )
             });
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_quot_context(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn lctx(&self) -> &crate::lean::local_context::LocalContext {
         let c = self
@@ -2074,12 +1631,8 @@ pub trait UnivMVarParamResultApi: Sized {
     fn with_mctx(self, v: crate::lean::metavar_context::MetavarContext) -> Self;
     /// `newParamNames`
     fn new_param_names(&self) -> &lean_obj::LArray<crate::init::prelude::Name>;
-    /// `{ self with newParamNames := v }`
-    fn with_new_param_names(self, v: lean_obj::LArray<crate::init::prelude::Name>) -> Self;
     /// `nextParamIdx`
     fn next_param_idx(&self) -> &lean_obj::Nat;
-    /// `{ self with nextParamIdx := v }`
-    fn with_next_param_idx(self, v: lean_obj::Nat) -> Self;
     /// `expr`
     fn expr(&self) -> &crate::lean::expr::Expr;
     /// `{ self with expr := v }`
@@ -2141,14 +1694,6 @@ impl UnivMVarParamResultApi for UnivMVarParamResult {
             });
         <lean_obj::LArray<crate::init::prelude::Name> as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_new_param_names(self, v: lean_obj::LArray<crate::init::prelude::Name>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn next_param_idx(&self) -> &lean_obj::Nat {
         let c = self
             .obj()
@@ -2161,14 +1706,6 @@ impl UnivMVarParamResultApi for UnivMVarParamResult {
                 )
             });
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_next_param_idx(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn expr(&self) -> &crate::lean::expr::Expr {
         let c = self
@@ -2521,12 +2058,8 @@ pub trait MonadMCtxApi<T0>: Sized {
     fn mk(get_m_ctx: T0, modify_m_ctx: lean_obj::Obj) -> Self;
     /// `getMCtx`
     fn get_m_ctx(&self) -> &T0;
-    /// `{ self with getMCtx := v }`
-    fn with_get_m_ctx(self, v: T0) -> Self;
     /// `modifyMCtx`
     fn modify_m_ctx(&self) -> &lean_obj::Obj;
-    /// `{ self with modifyMCtx := v }`
-    fn with_modify_m_ctx(self, v: lean_obj::Obj) -> Self;
 }
 
 impl<T0: lean_obj::Value> MonadMCtxApi<T0> for MonadMCtx<T0> {
@@ -2551,14 +2084,6 @@ impl<T0: lean_obj::Value> MonadMCtxApi<T0> for MonadMCtx<T0> {
             .unwrap_or_else(|| panic!("MonadMCtx: not a MonadMCtx: {:?}", self.obj()));
         <T0 as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_get_m_ctx(self, v: T0) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn modify_m_ctx(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -2566,14 +2091,6 @@ impl<T0: lean_obj::Value> MonadMCtxApi<T0> for MonadMCtx<T0> {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("MonadMCtx: not a MonadMCtx: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_modify_m_ctx(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -2633,8 +2150,6 @@ pub mod kinds {
     #[lean(field = "fvar", get = fvar, ty = crate::lean::expr::Expr)]
     pub struct LocalInstance;
     pub struct MetavarContext;
-    pub struct LevelMVarToParamContext;
-    pub struct LevelMVarToParamState;
     pub struct MkBindingContext;
     pub struct Exception;
     pub struct MkBindingState;

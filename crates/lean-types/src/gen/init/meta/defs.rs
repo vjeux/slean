@@ -518,12 +518,8 @@ pub trait MonadNameGeneratorApi<T0>: Sized {
     fn mk(get_n_gen: T0, set_n_gen: lean_obj::Obj) -> Self;
     /// `getNGen`
     fn get_n_gen(&self) -> &T0;
-    /// `{ self with getNGen := v }`
-    fn with_get_n_gen(self, v: T0) -> Self;
     /// `setNGen`
     fn set_n_gen(&self) -> &lean_obj::Obj;
-    /// `{ self with setNGen := v }`
-    fn with_set_n_gen(self, v: lean_obj::Obj) -> Self;
 }
 
 impl<T0: lean_obj::Value> MonadNameGeneratorApi<T0> for MonadNameGenerator<T0> {
@@ -553,14 +549,6 @@ impl<T0: lean_obj::Value> MonadNameGeneratorApi<T0> for MonadNameGenerator<T0> {
             });
         <T0 as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_get_n_gen(self, v: T0) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn set_n_gen(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -573,14 +561,6 @@ impl<T0: lean_obj::Value> MonadNameGeneratorApi<T0> for MonadNameGenerator<T0> {
                 )
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_set_n_gen(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

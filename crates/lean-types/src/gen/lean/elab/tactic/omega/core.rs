@@ -50,16 +50,10 @@ pub trait FactApi: Sized {
     ) -> Self;
     /// `coeffs`
     fn coeffs(&self) -> &crate::List<lean_obj::Int>;
-    /// `{ self with coeffs := v }`
-    fn with_coeffs(self, v: crate::List<lean_obj::Int>) -> Self;
     /// `constraint`
     fn constraint(&self) -> &crate::init::omega::constraint::Constraint;
-    /// `{ self with constraint := v }`
-    fn with_constraint(self, v: crate::init::omega::constraint::Constraint) -> Self;
     /// `justification`
     fn justification(&self) -> &crate::lean::elab::tactic::omega::core::Justification;
-    /// `{ self with justification := v }`
-    fn with_justification(self, v: crate::lean::elab::tactic::omega::core::Justification) -> Self;
 }
 
 impl FactApi for Fact {
@@ -89,14 +83,6 @@ impl FactApi for Fact {
             .unwrap_or_else(|| panic!("Fact: not a Fact: {:?}", self.obj()));
         <crate::List<lean_obj::Int> as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_coeffs(self, v: crate::List<lean_obj::Int>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn constraint(&self) -> &crate::init::omega::constraint::Constraint {
         let c = self
             .obj()
@@ -104,14 +90,6 @@ impl FactApi for Fact {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("Fact: not a Fact: {:?}", self.obj()));
         <crate::init::omega::constraint::Constraint as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_constraint(self, v: crate::init::omega::constraint::Constraint) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn justification(&self) -> &crate::lean::elab::tactic::omega::core::Justification {
         let c = self
@@ -122,14 +100,6 @@ impl FactApi for Fact {
         <crate::lean::elab::tactic::omega::core::Justification as lean_obj::Value>::cast_ref(
             c.field(2),
         )
-    }
-    fn with_justification(self, v: crate::lean::elab::tactic::omega::core::Justification) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

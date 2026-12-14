@@ -108,14 +108,6 @@ pub trait StateApi: Sized {
         crate::Boxed<u64>,
         crate::List<crate::lean::expr::Expr>,
     >;
-    /// `{ self with keyToExprs := v }`
-    fn with_key_to_exprs(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::Boxed<u64>,
-            crate::List<crate::lean::expr::Expr>,
-        >,
-    ) -> Self;
 }
 
 impl StateApi for State {
@@ -186,20 +178,6 @@ impl StateApi for State {
             crate::Boxed<u64>,
             crate::List<crate::lean::expr::Expr>,
         > as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_key_to_exprs(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::Boxed<u64>,
-            crate::List<crate::lean::expr::Expr>,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

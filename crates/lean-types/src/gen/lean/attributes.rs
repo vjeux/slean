@@ -96,8 +96,6 @@ pub trait AttributeExtensionOLeanEntryApi: Sized {
     ) -> Self;
     /// `builderId`
     fn builder_id(&self) -> &crate::init::prelude::Name;
-    /// `{ self with builderId := v }`
-    fn with_builder_id(self, v: crate::init::prelude::Name) -> Self;
     /// `ref`
     fn r#ref(&self) -> &crate::init::prelude::Name;
     /// `{ self with ref := v }`
@@ -139,14 +137,6 @@ impl AttributeExtensionOLeanEntryApi for AttributeExtensionOLeanEntry {
                 )
             });
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_builder_id(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn r#ref(&self) -> &crate::init::prelude::Name {
         let c = self
@@ -1101,24 +1091,14 @@ pub trait ParametricAttributeImplApi<T0>: Sized {
     ) -> Self;
     /// `toAttributeImplCore`
     fn to_attribute_impl_core(&self) -> &crate::lean::attributes::AttributeImplCore;
-    /// `{ self with toAttributeImplCore := v }`
-    fn with_to_attribute_impl_core(self, v: crate::lean::attributes::AttributeImplCore) -> Self;
     /// `getParam`
     fn get_param(&self) -> &lean_obj::Obj;
-    /// `{ self with getParam := v }`
-    fn with_get_param(self, v: lean_obj::Obj) -> Self;
     /// `afterSet`
     fn after_set(&self) -> &lean_obj::Obj;
-    /// `{ self with afterSet := v }`
-    fn with_after_set(self, v: lean_obj::Obj) -> Self;
     /// `preserveOrder`
     fn preserve_order(&self) -> bool;
-    /// `{ self with preserveOrder := v }`
-    fn with_preserve_order(self, v: bool) -> Self;
     /// `filterExport`
     fn filter_export(&self) -> &lean_obj::Obj;
-    /// `{ self with filterExport := v }`
-    fn with_filter_export(self, v: lean_obj::Obj) -> Self;
 }
 
 impl<T0: lean_obj::Value> ParametricAttributeImplApi<T0> for ParametricAttributeImpl<T0> {
@@ -1157,14 +1137,6 @@ impl<T0: lean_obj::Value> ParametricAttributeImplApi<T0> for ParametricAttribute
             });
         <crate::lean::attributes::AttributeImplCore as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_to_attribute_impl_core(self, v: crate::lean::attributes::AttributeImplCore) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn get_param(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -1177,14 +1149,6 @@ impl<T0: lean_obj::Value> ParametricAttributeImplApi<T0> for ParametricAttribute
                 )
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_get_param(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn after_set(&self) -> &lean_obj::Obj {
         let c = self
@@ -1199,14 +1163,6 @@ impl<T0: lean_obj::Value> ParametricAttributeImplApi<T0> for ParametricAttribute
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_after_set(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn preserve_order(&self) -> bool {
         let c = self
             .obj()
@@ -1220,14 +1176,6 @@ impl<T0: lean_obj::Value> ParametricAttributeImplApi<T0> for ParametricAttribute
             });
         c.u8(0) != 0
     }
-    fn with_preserve_order(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn filter_export(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -1240,14 +1188,6 @@ impl<T0: lean_obj::Value> ParametricAttributeImplApi<T0> for ParametricAttribute
                 )
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_filter_export(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

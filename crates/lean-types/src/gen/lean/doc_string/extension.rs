@@ -177,11 +177,6 @@ pub trait ModuleDocApi: Sized {
     fn with_doc(self, v: lean_obj::LString) -> Self;
     /// `declarationRange`
     fn declaration_range(&self) -> &crate::lean::data::declaration_range::DeclarationRange;
-    /// `{ self with declarationRange := v }`
-    fn with_declaration_range(
-        self,
-        v: crate::lean::data::declaration_range::DeclarationRange,
-    ) -> Self;
 }
 
 impl ModuleDocApi for ModuleDoc {
@@ -226,17 +221,6 @@ impl ModuleDocApi for ModuleDoc {
         <crate::lean::data::declaration_range::DeclarationRange as lean_obj::Value>::cast_ref(
             c.field(1),
         )
-    }
-    fn with_declaration_range(
-        self,
-        v: crate::lean::data::declaration_range::DeclarationRange,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -1158,8 +1142,6 @@ pub trait DocFrameApi: Sized {
     ) -> Self;
     /// `titleString`
     fn title_string(&self) -> &lean_obj::LString;
-    /// `{ self with titleString := v }`
-    fn with_title_string(self, v: lean_obj::LString) -> Self;
     /// `title`
     fn title(
         &self,
@@ -1291,14 +1273,6 @@ impl DocFrameApi for DocFrame {
             .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
             .unwrap_or_else(|| panic!("DocFrame: not a DocFrame: {:?}", self.obj()));
         <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_title_string(self, v: lean_obj::LString) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn title(
         &self,

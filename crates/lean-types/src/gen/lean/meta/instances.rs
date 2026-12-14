@@ -45,12 +45,8 @@ pub trait DefaultInstanceEntryApi: Sized {
     ) -> Self;
     /// `className`
     fn class_name(&self) -> &crate::init::prelude::Name;
-    /// `{ self with className := v }`
-    fn with_class_name(self, v: crate::init::prelude::Name) -> Self;
     /// `instanceName`
     fn instance_name(&self) -> &crate::init::prelude::Name;
-    /// `{ self with instanceName := v }`
-    fn with_instance_name(self, v: crate::init::prelude::Name) -> Self;
     /// `priority`
     fn priority(&self) -> &lean_obj::Nat;
     /// `{ self with priority := v }`
@@ -89,14 +85,6 @@ impl DefaultInstanceEntryApi for DefaultInstanceEntry {
             });
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_class_name(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn instance_name(&self) -> &crate::init::prelude::Name {
         let c = self
             .obj()
@@ -109,14 +97,6 @@ impl DefaultInstanceEntryApi for DefaultInstanceEntry {
                 )
             });
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_instance_name(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn priority(&self) -> &lean_obj::Nat {
         let c = self

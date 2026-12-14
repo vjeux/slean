@@ -73,36 +73,20 @@ pub trait FieldsHintViewApi: Sized {
     ) -> Self;
     /// `initFieldPos?`
     fn init_field_pos_q(&self) -> &crate::Option<crate::init::prelude::PosRaw>;
-    /// `{ self with initFieldPos? := v }`
-    fn with_init_field_pos_q(self, v: crate::Option<crate::init::prelude::PosRaw>) -> Self;
     /// `lastFieldTailPos?`
     fn last_field_tail_pos_q(&self) -> &crate::Option<crate::init::prelude::PosRaw>;
-    /// `{ self with lastFieldTailPos? := v }`
-    fn with_last_field_tail_pos_q(self, v: crate::Option<crate::init::prelude::PosRaw>) -> Self;
     /// `hasWith`
     fn has_with(&self) -> bool;
-    /// `{ self with hasWith := v }`
-    fn with_has_with(self, v: bool) -> Self;
     /// `numFields`
     fn num_fields(&self) -> &lean_obj::Nat;
-    /// `{ self with numFields := v }`
-    fn with_num_fields(self, v: lean_obj::Nat) -> Self;
     /// `openingPos`
     fn opening_pos(&self) -> &crate::init::prelude::PosRaw;
-    /// `{ self with openingPos := v }`
-    fn with_opening_pos(self, v: crate::init::prelude::PosRaw) -> Self;
     /// `leaderPos`
     fn leader_pos(&self) -> &crate::init::prelude::PosRaw;
-    /// `{ self with leaderPos := v }`
-    fn with_leader_pos(self, v: crate::init::prelude::PosRaw) -> Self;
     /// `leaderTailPos`
     fn leader_tail_pos(&self) -> &crate::init::prelude::PosRaw;
-    /// `{ self with leaderTailPos := v }`
-    fn with_leader_tail_pos(self, v: crate::init::prelude::PosRaw) -> Self;
     /// `closingPos`
     fn closing_pos(&self) -> &crate::init::prelude::PosRaw;
-    /// `{ self with closingPos := v }`
-    fn with_closing_pos(self, v: crate::init::prelude::PosRaw) -> Self;
 }
 
 impl FieldsHintViewApi for FieldsHintView {
@@ -142,14 +126,6 @@ impl FieldsHintViewApi for FieldsHintView {
             .unwrap_or_else(|| panic!("FieldsHintView: not a FieldsHintView: {:?}", self.obj()));
         <crate::Option<crate::init::prelude::PosRaw> as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_init_field_pos_q(self, v: crate::Option<crate::init::prelude::PosRaw>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn last_field_tail_pos_q(&self) -> &crate::Option<crate::init::prelude::PosRaw> {
         let c = self
             .obj()
@@ -157,14 +133,6 @@ impl FieldsHintViewApi for FieldsHintView {
             .filter(|c| c.tag() == 0 && c.has_shape(7, 1))
             .unwrap_or_else(|| panic!("FieldsHintView: not a FieldsHintView: {:?}", self.obj()));
         <crate::Option<crate::init::prelude::PosRaw> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_last_field_tail_pos_q(self, v: crate::Option<crate::init::prelude::PosRaw>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn has_with(&self) -> bool {
         let c = self
@@ -174,14 +142,6 @@ impl FieldsHintViewApi for FieldsHintView {
             .unwrap_or_else(|| panic!("FieldsHintView: not a FieldsHintView: {:?}", self.obj()));
         c.u8(0) != 0
     }
-    fn with_has_with(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn num_fields(&self) -> &lean_obj::Nat {
         let c = self
             .obj()
@@ -189,14 +149,6 @@ impl FieldsHintViewApi for FieldsHintView {
             .filter(|c| c.tag() == 0 && c.has_shape(7, 1))
             .unwrap_or_else(|| panic!("FieldsHintView: not a FieldsHintView: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_num_fields(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn opening_pos(&self) -> &crate::init::prelude::PosRaw {
         let c = self
@@ -206,14 +158,6 @@ impl FieldsHintViewApi for FieldsHintView {
             .unwrap_or_else(|| panic!("FieldsHintView: not a FieldsHintView: {:?}", self.obj()));
         <crate::init::prelude::PosRaw as lean_obj::Value>::cast_ref(c.field(3))
     }
-    fn with_opening_pos(self, v: crate::init::prelude::PosRaw) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn leader_pos(&self) -> &crate::init::prelude::PosRaw {
         let c = self
             .obj()
@@ -221,14 +165,6 @@ impl FieldsHintViewApi for FieldsHintView {
             .filter(|c| c.tag() == 0 && c.has_shape(7, 1))
             .unwrap_or_else(|| panic!("FieldsHintView: not a FieldsHintView: {:?}", self.obj()));
         <crate::init::prelude::PosRaw as lean_obj::Value>::cast_ref(c.field(4))
-    }
-    fn with_leader_pos(self, v: crate::init::prelude::PosRaw) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn leader_tail_pos(&self) -> &crate::init::prelude::PosRaw {
         let c = self
@@ -238,14 +174,6 @@ impl FieldsHintViewApi for FieldsHintView {
             .unwrap_or_else(|| panic!("FieldsHintView: not a FieldsHintView: {:?}", self.obj()));
         <crate::init::prelude::PosRaw as lean_obj::Value>::cast_ref(c.field(5))
     }
-    fn with_leader_tail_pos(self, v: crate::init::prelude::PosRaw) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(5, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn closing_pos(&self) -> &crate::init::prelude::PosRaw {
         let c = self
             .obj()
@@ -253,14 +181,6 @@ impl FieldsHintViewApi for FieldsHintView {
             .filter(|c| c.tag() == 0 && c.has_shape(7, 1))
             .unwrap_or_else(|| panic!("FieldsHintView: not a FieldsHintView: {:?}", self.obj()));
         <crate::init::prelude::PosRaw as lean_obj::Value>::cast_ref(c.field(6))
-    }
-    fn with_closing_pos(self, v: crate::init::prelude::PosRaw) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(6, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

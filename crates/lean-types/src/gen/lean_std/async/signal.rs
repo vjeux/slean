@@ -114,36 +114,5 @@ impl crate::BoxedScalar for Signal {
     }
 }
 
-/// `Std.Async.Signal.Waiter`, represented by its field `native`.
-impl lean_obj::Kind for kinds::Waiter {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type Waiter = lean_obj::Lean<kinds::Waiter>;
-
-/// Constructor and field of [`Waiter`].
-pub trait WaiterApi: Sized {
-    /// `_private.Std.Async.Signal.0.Std.Async.Signal.Waiter.ofNative`
-    fn mk(native: lean_obj::Obj) -> Self;
-    fn native(&self) -> &lean_obj::Obj;
-}
-
-impl WaiterApi for Waiter {
-    fn mk(native: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(native))
-    }
-    fn native(&self) -> &lean_obj::Obj {
-        self.view()
-    }
-}
-
 /// The kind markers of this module's types (`lean_obj::Kind`).
-pub mod kinds {
-    pub struct Waiter;
-}
+pub mod kinds {}

@@ -59,28 +59,18 @@ pub trait ContextApi: Sized {
     ) -> Self;
     /// `liftInstParamOnly`
     fn lift_inst_param_only(&self) -> bool;
-    /// `{ self with liftInstParamOnly := v }`
-    fn with_lift_inst_param_only(self, v: bool) -> Self;
     /// `suffix`
     fn suffix(&self) -> &crate::init::prelude::Name;
     /// `{ self with suffix := v }`
     fn with_suffix(self, v: crate::init::prelude::Name) -> Self;
     /// `mainDecl`
     fn main_decl(&self) -> &crate::lean::compiler::lcnf::basic::Decl;
-    /// `{ self with mainDecl := v }`
-    fn with_main_decl(self, v: crate::lean::compiler::lcnf::basic::Decl) -> Self;
     /// `inheritInlineAttrs`
     fn inherit_inline_attrs(&self) -> bool;
-    /// `{ self with inheritInlineAttrs := v }`
-    fn with_inherit_inline_attrs(self, v: bool) -> Self;
     /// `minSize`
     fn min_size(&self) -> &lean_obj::Nat;
-    /// `{ self with minSize := v }`
-    fn with_min_size(self, v: lean_obj::Nat) -> Self;
     /// `allowEtaContraction`
     fn allow_eta_contraction(&self) -> bool;
-    /// `{ self with allowEtaContraction := v }`
-    fn with_allow_eta_contraction(self, v: bool) -> Self;
 }
 
 impl ContextApi for Context {
@@ -116,14 +106,6 @@ impl ContextApi for Context {
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         c.u8(0) != 0
     }
-    fn with_lift_inst_param_only(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn suffix(&self) -> &crate::init::prelude::Name {
         let c = self
             .obj()
@@ -148,14 +130,6 @@ impl ContextApi for Context {
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <crate::lean::compiler::lcnf::basic::Decl as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_main_decl(self, v: crate::lean::compiler::lcnf::basic::Decl) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn inherit_inline_attrs(&self) -> bool {
         let c = self
             .obj()
@@ -163,14 +137,6 @@ impl ContextApi for Context {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 3))
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         c.u8(1) != 0
-    }
-    fn with_inherit_inline_attrs(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(1, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn min_size(&self) -> &lean_obj::Nat {
         let c = self
@@ -180,14 +146,6 @@ impl ContextApi for Context {
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_min_size(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn allow_eta_contraction(&self) -> bool {
         let c = self
             .obj()
@@ -195,14 +153,6 @@ impl ContextApi for Context {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 3))
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         c.u8(2) != 0
-    }
-    fn with_allow_eta_contraction(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(2, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

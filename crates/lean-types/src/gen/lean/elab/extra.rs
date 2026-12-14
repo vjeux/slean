@@ -47,16 +47,10 @@ pub trait AnalyzeResultApi: Sized {
     ) -> Self;
     /// `max?`
     fn max_q(&self) -> &crate::Option<crate::lean::expr::Expr>;
-    /// `{ self with max? := v }`
-    fn with_max_q(self, v: crate::Option<crate::lean::expr::Expr>) -> Self;
     /// `hasUncomparable`
     fn has_uncomparable(&self) -> bool;
-    /// `{ self with hasUncomparable := v }`
-    fn with_has_uncomparable(self, v: bool) -> Self;
     /// `hasUnknown`
     fn has_unknown(&self) -> bool;
-    /// `{ self with hasUnknown := v }`
-    fn with_has_unknown(self, v: bool) -> Self;
 }
 
 impl AnalyzeResultApi for AnalyzeResult {
@@ -80,14 +74,6 @@ impl AnalyzeResultApi for AnalyzeResult {
             .unwrap_or_else(|| panic!("AnalyzeResult: not a AnalyzeResult: {:?}", self.obj()));
         <crate::Option<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_max_q(self, v: crate::Option<crate::lean::expr::Expr>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn has_uncomparable(&self) -> bool {
         let c = self
             .obj()
@@ -96,14 +82,6 @@ impl AnalyzeResultApi for AnalyzeResult {
             .unwrap_or_else(|| panic!("AnalyzeResult: not a AnalyzeResult: {:?}", self.obj()));
         c.u8(0) != 0
     }
-    fn with_has_uncomparable(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn has_unknown(&self) -> bool {
         let c = self
             .obj()
@@ -111,14 +89,6 @@ impl AnalyzeResultApi for AnalyzeResult {
             .filter(|c| c.tag() == 0 && c.has_shape(1, 2))
             .unwrap_or_else(|| panic!("AnalyzeResult: not a AnalyzeResult: {:?}", self.obj()));
         c.u8(1) != 0
-    }
-    fn with_has_unknown(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(1, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

@@ -40,8 +40,6 @@ pub trait MonadCacheApi<T0, T1, T2>: Sized {
     fn mk(find_cached_q: lean_obj::Obj, cache: lean_obj::Obj) -> Self;
     /// `findCached?`
     fn find_cached_q(&self) -> &lean_obj::Obj;
-    /// `{ self with findCached? := v }`
-    fn with_find_cached_q(self, v: lean_obj::Obj) -> Self;
     /// `cache`
     fn cache(&self) -> &lean_obj::Obj;
     /// `{ self with cache := v }`
@@ -71,14 +69,6 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value> MonadCacheAp
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("MonadCache: not a MonadCache: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_find_cached_q(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn cache(&self) -> &lean_obj::Obj {
         let c = self
@@ -140,12 +130,8 @@ pub trait MonadHashMapCacheAdapterApi<T0, T1, T2>: Sized {
     fn mk(get_cache: T2, modify_cache: lean_obj::Obj) -> Self;
     /// `getCache`
     fn get_cache(&self) -> &T2;
-    /// `{ self with getCache := v }`
-    fn with_get_cache(self, v: T2) -> Self;
     /// `modifyCache`
     fn modify_cache(&self) -> &lean_obj::Obj;
-    /// `{ self with modifyCache := v }`
-    fn with_modify_cache(self, v: lean_obj::Obj) -> Self;
 }
 
 impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value>
@@ -177,14 +163,6 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value>
             });
         <T2 as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_get_cache(self, v: T2) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn modify_cache(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -197,14 +175,6 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value>
                 )
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_modify_cache(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

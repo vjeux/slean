@@ -2276,13 +2276,6 @@ pub trait DocumentSymbolApi: Sized {
     ) -> &crate::lean::data::lsp::language_features::DocumentSymbolAux<
         crate::lean::data::lsp::language_features::DocumentSymbol,
     >;
-    /// `{ self with sym := v }`
-    fn with_sym(
-        self,
-        v: crate::lean::data::lsp::language_features::DocumentSymbolAux<
-            crate::lean::data::lsp::language_features::DocumentSymbol,
-        >,
-    ) -> Self;
 }
 
 impl DocumentSymbolApi for DocumentSymbol {
@@ -2308,19 +2301,6 @@ impl DocumentSymbolApi for DocumentSymbol {
         <crate::lean::data::lsp::language_features::DocumentSymbolAux<
             crate::lean::data::lsp::language_features::DocumentSymbol,
         > as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_sym(
-        self,
-        v: crate::lean::data::lsp::language_features::DocumentSymbolAux<
-            crate::lean::data::lsp::language_features::DocumentSymbol,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

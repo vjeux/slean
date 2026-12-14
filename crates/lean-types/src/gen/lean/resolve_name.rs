@@ -38,12 +38,8 @@ pub trait MonadResolveNameApi<T0>: Sized {
     fn mk(get_curr_namespace: T0, get_open_decls: T0) -> Self;
     /// `getCurrNamespace`
     fn get_curr_namespace(&self) -> &T0;
-    /// `{ self with getCurrNamespace := v }`
-    fn with_get_curr_namespace(self, v: T0) -> Self;
     /// `getOpenDecls`
     fn get_open_decls(&self) -> &T0;
-    /// `{ self with getOpenDecls := v }`
-    fn with_get_open_decls(self, v: T0) -> Self;
 }
 
 impl<T0: lean_obj::Value> MonadResolveNameApi<T0> for MonadResolveName<T0> {
@@ -70,14 +66,6 @@ impl<T0: lean_obj::Value> MonadResolveNameApi<T0> for MonadResolveName<T0> {
             });
         <T0 as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_get_curr_namespace(self, v: T0) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn get_open_decls(&self) -> &T0 {
         let c = self
             .obj()
@@ -87,14 +75,6 @@ impl<T0: lean_obj::Value> MonadResolveNameApi<T0> for MonadResolveName<T0> {
                 panic!("MonadResolveName: not a MonadResolveName: {:?}", self.obj())
             });
         <T0 as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_get_open_decls(self, v: T0) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

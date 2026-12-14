@@ -102,8 +102,6 @@ pub trait ExpandDeclIdResultApi: Sized {
     ) -> Self;
     /// `shortName`
     fn short_name(&self) -> &crate::init::prelude::Name;
-    /// `{ self with shortName := v }`
-    fn with_short_name(self, v: crate::init::prelude::Name) -> Self;
     /// `declName`
     fn decl_name(&self) -> &crate::init::prelude::Name;
     /// `{ self with declName := v }`
@@ -151,14 +149,6 @@ impl ExpandDeclIdResultApi for ExpandDeclIdResult {
                 )
             });
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_short_name(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn decl_name(&self) -> &crate::init::prelude::Name {
         let c = self

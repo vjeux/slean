@@ -184,12 +184,8 @@ pub trait AnchorRefApi: Sized {
     fn mk(num_digits: lean_obj::Nat, anchor_prefix: u64) -> Self;
     /// `numDigits`
     fn num_digits(&self) -> &lean_obj::Nat;
-    /// `{ self with numDigits := v }`
-    fn with_num_digits(self, v: lean_obj::Nat) -> Self;
     /// `anchorPrefix`
     fn anchor_prefix(&self) -> u64;
-    /// `{ self with anchorPrefix := v }`
-    fn with_anchor_prefix(self, v: u64) -> Self;
 }
 
 impl AnchorRefApi for AnchorRef {
@@ -208,14 +204,6 @@ impl AnchorRefApi for AnchorRef {
             .unwrap_or_else(|| panic!("AnchorRef: not a AnchorRef: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_num_digits(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn anchor_prefix(&self) -> u64 {
         let c = self
             .obj()
@@ -223,14 +211,6 @@ impl AnchorRefApi for AnchorRef {
             .filter(|c| c.tag() == 0 && c.has_shape(1, 8))
             .unwrap_or_else(|| panic!("AnchorRef: not a AnchorRef: {:?}", self.obj()));
         c.u64(0)
-    }
-    fn with_anchor_prefix(self, v: u64) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u64(0, v);
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -600,35 +580,6 @@ impl CleanStateApi for CleanState {
     }
 }
 
-/// `Lean.Meta.Grind.CongrKey`, represented by its field `e`.
-impl lean_obj::Kind for kinds::CongrKey {
-    type View<'a> = &'a crate::lean::expr::Expr;
-    fn view(o: &lean_obj::Obj) -> &crate::lean::expr::Expr {
-        <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type CongrKey = lean_obj::Lean<kinds::CongrKey>;
-
-/// Constructor and field of [`CongrKey`].
-pub trait CongrKeyApi: Sized {
-    /// `Lean.Meta.Grind.CongrKey.mk`
-    fn mk(e: crate::lean::expr::Expr) -> Self;
-    fn e(&self) -> &crate::lean::expr::Expr;
-}
-
-impl CongrKeyApi for CongrKey {
-    fn mk(e: crate::lean::expr::Expr) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(e))
-    }
-    fn e(&self) -> &crate::lean::expr::Expr {
-        self.view()
-    }
-}
-
 /// The fields of [`CongrTheoremCacheKey`] (`Lean.Meta.Grind.CongrTheoremCacheKey`), borrowed.
 pub struct CongrTheoremCacheKeyView<'a> {
     /// `f`
@@ -670,8 +621,6 @@ pub trait CongrTheoremCacheKeyApi: Sized {
     fn with_f(self, v: crate::lean::expr::Expr) -> Self;
     /// `numArgs`
     fn num_args(&self) -> &lean_obj::Nat;
-    /// `{ self with numArgs := v }`
-    fn with_num_args(self, v: lean_obj::Nat) -> Self;
 }
 
 impl CongrTheoremCacheKeyApi for CongrTheoremCacheKey {
@@ -721,14 +670,6 @@ impl CongrTheoremCacheKeyApi for CongrTheoremCacheKey {
                 )
             });
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_num_args(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -812,16 +753,10 @@ pub trait ContextApi: Sized {
     fn with_simp(self, v: crate::lean::meta::tactic::simp::types::Context) -> Self;
     /// `simpMethods`
     fn simp_methods(&self) -> &crate::lean::meta::tactic::simp::types::Methods;
-    /// `{ self with simpMethods := v }`
-    fn with_simp_methods(self, v: crate::lean::meta::tactic::simp::types::Methods) -> Self;
     /// `symSimpMethods`
     fn sym_simp_methods(&self) -> &crate::lean::meta::sym::simp::simp_m::Methods;
-    /// `{ self with symSimpMethods := v }`
-    fn with_sym_simp_methods(self, v: crate::lean::meta::sym::simp::simp_m::Methods) -> Self;
     /// `symDSimpMethods`
     fn sym_d_simp_methods(&self) -> &crate::lean::meta::sym::d_simp::d_simp_m::Methods;
-    /// `{ self with symDSimpMethods := v }`
-    fn with_sym_d_simp_methods(self, v: crate::lean::meta::sym::d_simp::d_simp_m::Methods) -> Self;
     /// `config`
     fn config(&self) -> &crate::init::grind::config::Config;
     /// `{ self with config := v }`
@@ -876,8 +811,6 @@ pub trait ContextApi: Sized {
     fn with_debug(self, v: bool) -> Self;
     /// `ematchDiag`
     fn ematch_diag(&self) -> bool;
-    /// `{ self with ematchDiag := v }`
-    fn with_ematch_diag(self, v: bool) -> Self;
 }
 
 impl ContextApi for Context {
@@ -947,14 +880,6 @@ impl ContextApi for Context {
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <crate::lean::meta::tactic::simp::types::Methods as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_simp_methods(self, v: crate::lean::meta::tactic::simp::types::Methods) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn sym_simp_methods(&self) -> &crate::lean::meta::sym::simp::simp_m::Methods {
         let c = self
             .obj()
@@ -963,14 +888,6 @@ impl ContextApi for Context {
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <crate::lean::meta::sym::simp::simp_m::Methods as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_sym_simp_methods(self, v: crate::lean::meta::sym::simp::simp_m::Methods) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn sym_d_simp_methods(&self) -> &crate::lean::meta::sym::d_simp::d_simp_m::Methods {
         let c = self
             .obj()
@@ -978,14 +895,6 @@ impl ContextApi for Context {
             .filter(|c| c.tag() == 0 && c.has_shape(10, 4))
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <crate::lean::meta::sym::d_simp::d_simp_m::Methods as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_sym_d_simp_methods(self, v: crate::lean::meta::sym::d_simp::d_simp_m::Methods) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn config(&self) -> &crate::init::grind::config::Config {
         let c = self
@@ -1160,14 +1069,6 @@ impl ContextApi for Context {
             .filter(|c| c.tag() == 0 && c.has_shape(10, 4))
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         c.u8(3) != 0
-    }
-    fn with_ematch_diag(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(3, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -4154,8 +4055,6 @@ pub trait SavedStateApi: Sized {
     fn with_meta(self, v: crate::lean::meta::basic::SavedState) -> Self;
     /// `grind`
     fn grind(&self) -> &crate::lean::meta::tactic::grind::types::GrindState;
-    /// `{ self with grind := v }`
-    fn with_grind(self, v: crate::lean::meta::tactic::grind::types::GrindState) -> Self;
 }
 
 impl SavedStateApi for SavedState {
@@ -4200,14 +4099,6 @@ impl SavedStateApi for SavedState {
         <crate::lean::meta::tactic::grind::types::GrindState as lean_obj::Value>::cast_ref(
             c.field(1),
         )
-    }
-    fn with_grind(self, v: crate::lean::meta::tactic::grind::types::GrindState) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -4939,8 +4830,6 @@ pub trait SplitArgApi: Sized {
     ) -> Self;
     /// `arg`
     fn arg(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with arg := v }`
-    fn with_arg(self, v: crate::lean::expr::Expr) -> Self;
     /// `type`
     fn r#type(&self) -> &crate::lean::expr::Expr;
     /// `{ self with type := v }`
@@ -4977,14 +4866,6 @@ impl SplitArgApi for SplitArg {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("SplitArg: not a SplitArg: {:?}", self.obj()));
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_arg(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn r#type(&self) -> &crate::lean::expr::Expr {
         let c = self
@@ -5081,16 +4962,12 @@ pub trait SplitDiagInfoApi: Sized {
     fn with_lctx(self, v: crate::lean::local_context::LocalContext) -> Self;
     /// `c`
     fn c(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with c := v }`
-    fn with_c(self, v: crate::lean::expr::Expr) -> Self;
     /// `gen`
     fn r#gen(&self) -> &lean_obj::Nat;
     /// `{ self with gen := v }`
     fn with_gen(self, v: lean_obj::Nat) -> Self;
     /// `numCases`
     fn num_cases(&self) -> &lean_obj::Nat;
-    /// `{ self with numCases := v }`
-    fn with_num_cases(self, v: lean_obj::Nat) -> Self;
     /// `splitSource`
     fn split_source(&self) -> &crate::lean::meta::tactic::grind::types::SplitSource;
     /// `{ self with splitSource := v }`
@@ -5144,14 +5021,6 @@ impl SplitDiagInfoApi for SplitDiagInfo {
             .unwrap_or_else(|| panic!("SplitDiagInfo: not a SplitDiagInfo: {:?}", self.obj()));
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_c(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn r#gen(&self) -> &lean_obj::Nat {
         let c = self
             .obj()
@@ -5175,14 +5044,6 @@ impl SplitDiagInfoApi for SplitDiagInfo {
             .filter(|c| c.tag() == 0 && c.has_shape(5, 0))
             .unwrap_or_else(|| panic!("SplitDiagInfo: not a SplitDiagInfo: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_num_cases(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn split_source(&self) -> &crate::lean::meta::tactic::grind::types::SplitSource {
         let c = self
@@ -6421,7 +6282,6 @@ pub mod kinds {
     #[lean(field = "used", get = used, ty = lean_obj::Obj)]
     #[lean(field = "next", get = next, ty = lean_obj::Obj)]
     pub struct CleanState;
-    pub struct CongrKey;
     pub struct CongrTheoremCacheKey;
     pub struct Context;
     #[derive(lean_derive::Inhabited)]

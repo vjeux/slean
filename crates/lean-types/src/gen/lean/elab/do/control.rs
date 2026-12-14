@@ -53,24 +53,16 @@ pub trait ControlStackApi: Sized {
     ) -> Self;
     /// `description`
     fn description(&self) -> &lean_obj::Obj;
-    /// `{ self with description := v }`
-    fn with_description(self, v: lean_obj::Obj) -> Self;
     /// `m`
     fn m(&self) -> &lean_obj::Obj;
     /// `{ self with m := v }`
     fn with_m(self, v: lean_obj::Obj) -> Self;
     /// `stM`
     fn st_m(&self) -> &lean_obj::Obj;
-    /// `{ self with stM := v }`
-    fn with_st_m(self, v: lean_obj::Obj) -> Self;
     /// `runInBase`
     fn run_in_base(&self) -> &lean_obj::Obj;
-    /// `{ self with runInBase := v }`
-    fn with_run_in_base(self, v: lean_obj::Obj) -> Self;
     /// `restoreCont`
     fn restore_cont(&self) -> &lean_obj::Obj;
-    /// `{ self with restoreCont := v }`
-    fn with_restore_cont(self, v: lean_obj::Obj) -> Self;
 }
 
 impl ControlStackApi for ControlStack {
@@ -104,14 +96,6 @@ impl ControlStackApi for ControlStack {
             .unwrap_or_else(|| panic!("ControlStack: not a ControlStack: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_description(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn m(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -136,14 +120,6 @@ impl ControlStackApi for ControlStack {
             .unwrap_or_else(|| panic!("ControlStack: not a ControlStack: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_st_m(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn run_in_base(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -152,14 +128,6 @@ impl ControlStackApi for ControlStack {
             .unwrap_or_else(|| panic!("ControlStack: not a ControlStack: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(3))
     }
-    fn with_run_in_base(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn restore_cont(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -167,14 +135,6 @@ impl ControlStackApi for ControlStack {
             .filter(|c| c.tag() == 0 && c.has_shape(5, 0))
             .unwrap_or_else(|| panic!("ControlStack: not a ControlStack: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(4))
-    }
-    fn with_restore_cont(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -226,37 +186,16 @@ pub trait EffectForwarderApi: Sized {
     ) -> Self;
     /// `origCont`
     fn orig_cont(&self) -> &crate::lean::elab::r#do::basic::DoElemCont;
-    /// `{ self with origCont := v }`
-    fn with_orig_cont(self, v: crate::lean::elab::r#do::basic::DoElemCont) -> Self;
     /// `returnBase?`
     fn return_base_q(&self) -> &crate::Option<crate::lean::elab::r#do::control::ControlStack>;
-    /// `{ self with returnBase? := v }`
-    fn with_return_base_q(
-        self,
-        v: crate::Option<crate::lean::elab::r#do::control::ControlStack>,
-    ) -> Self;
     /// `breakBase?`
     fn break_base_q(&self) -> &crate::Option<crate::lean::elab::r#do::control::ControlStack>;
-    /// `{ self with breakBase? := v }`
-    fn with_break_base_q(
-        self,
-        v: crate::Option<crate::lean::elab::r#do::control::ControlStack>,
-    ) -> Self;
     /// `continueBase?`
     fn continue_base_q(&self) -> &crate::Option<crate::lean::elab::r#do::control::ControlStack>;
-    /// `{ self with continueBase? := v }`
-    fn with_continue_base_q(
-        self,
-        v: crate::Option<crate::lean::elab::r#do::control::ControlStack>,
-    ) -> Self;
     /// `liftedStack`
     fn lifted_stack(&self) -> &crate::lean::elab::r#do::control::ControlStack;
-    /// `{ self with liftedStack := v }`
-    fn with_lifted_stack(self, v: crate::lean::elab::r#do::control::ControlStack) -> Self;
     /// `liftedDoBlockResultType`
     fn lifted_do_block_result_type(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with liftedDoBlockResultType := v }`
-    fn with_lifted_do_block_result_type(self, v: crate::lean::expr::Expr) -> Self;
 }
 
 impl EffectForwarderApi for EffectForwarder {
@@ -292,14 +231,6 @@ impl EffectForwarderApi for EffectForwarder {
             .unwrap_or_else(|| panic!("EffectForwarder: not a EffectForwarder: {:?}", self.obj()));
         <crate::lean::elab::r#do::basic::DoElemCont as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_orig_cont(self, v: crate::lean::elab::r#do::basic::DoElemCont) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn return_base_q(&self) -> &crate::Option<crate::lean::elab::r#do::control::ControlStack> {
         let c = self
             .obj()
@@ -309,17 +240,6 @@ impl EffectForwarderApi for EffectForwarder {
         <crate::Option<crate::lean::elab::r#do::control::ControlStack> as lean_obj::Value>::cast_ref(
             c.field(1),
         )
-    }
-    fn with_return_base_q(
-        self,
-        v: crate::Option<crate::lean::elab::r#do::control::ControlStack>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn break_base_q(&self) -> &crate::Option<crate::lean::elab::r#do::control::ControlStack> {
         let c = self
@@ -331,17 +251,6 @@ impl EffectForwarderApi for EffectForwarder {
             c.field(2),
         )
     }
-    fn with_break_base_q(
-        self,
-        v: crate::Option<crate::lean::elab::r#do::control::ControlStack>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn continue_base_q(&self) -> &crate::Option<crate::lean::elab::r#do::control::ControlStack> {
         let c = self
             .obj()
@@ -352,17 +261,6 @@ impl EffectForwarderApi for EffectForwarder {
             c.field(3),
         )
     }
-    fn with_continue_base_q(
-        self,
-        v: crate::Option<crate::lean::elab::r#do::control::ControlStack>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn lifted_stack(&self) -> &crate::lean::elab::r#do::control::ControlStack {
         let c = self
             .obj()
@@ -371,14 +269,6 @@ impl EffectForwarderApi for EffectForwarder {
             .unwrap_or_else(|| panic!("EffectForwarder: not a EffectForwarder: {:?}", self.obj()));
         <crate::lean::elab::r#do::control::ControlStack as lean_obj::Value>::cast_ref(c.field(4))
     }
-    fn with_lifted_stack(self, v: crate::lean::elab::r#do::control::ControlStack) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn lifted_do_block_result_type(&self) -> &crate::lean::expr::Expr {
         let c = self
             .obj()
@@ -386,14 +276,6 @@ impl EffectForwarderApi for EffectForwarder {
             .filter(|c| c.tag() == 0 && c.has_shape(6, 0))
             .unwrap_or_else(|| panic!("EffectForwarder: not a EffectForwarder: {:?}", self.obj()));
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(5))
-    }
-    fn with_lifted_do_block_result_type(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(5, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

@@ -89,12 +89,8 @@ pub trait CandidateApi: Sized {
     fn with_opts(self, v: crate::lean::data::options::Options) -> Self;
     /// `namingCtx`
     fn naming_ctx(&self) -> &crate::lean::message::NamingContext;
-    /// `{ self with namingCtx := v }`
-    fn with_naming_ctx(self, v: crate::lean::message::NamingContext) -> Self;
     /// `goal`
     fn goal(&self) -> &crate::lean::expr::MVarId;
-    /// `{ self with goal := v }`
-    fn with_goal(self, v: crate::lean::expr::MVarId) -> Self;
 }
 
 impl CandidateApi for Candidate {
@@ -212,14 +208,6 @@ impl CandidateApi for Candidate {
             .unwrap_or_else(|| panic!("Candidate: not a Candidate: {:?}", self.obj()));
         <crate::lean::message::NamingContext as lean_obj::Value>::cast_ref(c.field(5))
     }
-    fn with_naming_ctx(self, v: crate::lean::message::NamingContext) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(5, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn goal(&self) -> &crate::lean::expr::MVarId {
         let c = self
             .obj()
@@ -227,14 +215,6 @@ impl CandidateApi for Candidate {
             .filter(|c| c.tag() == 0 && c.has_shape(7, 0))
             .unwrap_or_else(|| panic!("Candidate: not a Candidate: {:?}", self.obj()));
         <crate::lean::expr::MVarId as lean_obj::Value>::cast_ref(c.field(6))
-    }
-    fn with_goal(self, v: crate::lean::expr::MVarId) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(6, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

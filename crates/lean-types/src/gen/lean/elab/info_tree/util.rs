@@ -63,16 +63,10 @@ pub trait GoalsAtResultApi: Sized {
     ) -> Self;
     /// `ctxInfo`
     fn ctx_info(&self) -> &crate::lean::elab::info_tree::types::ContextInfo;
-    /// `{ self with ctxInfo := v }`
-    fn with_ctx_info(self, v: crate::lean::elab::info_tree::types::ContextInfo) -> Self;
     /// `tacticInfo`
     fn tactic_info(&self) -> &crate::lean::elab::info_tree::types::TacticInfo;
-    /// `{ self with tacticInfo := v }`
-    fn with_tactic_info(self, v: crate::lean::elab::info_tree::types::TacticInfo) -> Self;
     /// `useAfter`
     fn use_after(&self) -> bool;
-    /// `{ self with useAfter := v }`
-    fn with_use_after(self, v: bool) -> Self;
     /// `indented`
     fn indented(&self) -> bool;
     /// `{ self with indented := v }`
@@ -120,14 +114,6 @@ impl GoalsAtResultApi for GoalsAtResult {
             .unwrap_or_else(|| panic!("GoalsAtResult: not a GoalsAtResult: {:?}", self.obj()));
         <crate::lean::elab::info_tree::types::ContextInfo as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_ctx_info(self, v: crate::lean::elab::info_tree::types::ContextInfo) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn tactic_info(&self) -> &crate::lean::elab::info_tree::types::TacticInfo {
         let c = self
             .obj()
@@ -136,14 +122,6 @@ impl GoalsAtResultApi for GoalsAtResult {
             .unwrap_or_else(|| panic!("GoalsAtResult: not a GoalsAtResult: {:?}", self.obj()));
         <crate::lean::elab::info_tree::types::TacticInfo as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_tactic_info(self, v: crate::lean::elab::info_tree::types::TacticInfo) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn use_after(&self) -> bool {
         let c = self
             .obj()
@@ -151,14 +129,6 @@ impl GoalsAtResultApi for GoalsAtResult {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 3))
             .unwrap_or_else(|| panic!("GoalsAtResult: not a GoalsAtResult: {:?}", self.obj()));
         c.u8(0) != 0
-    }
-    fn with_use_after(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn indented(&self) -> bool {
         let c = self

@@ -46,16 +46,10 @@ pub trait RecommendedSpellingApi: Sized {
     ) -> Self;
     /// `notation`
     fn notation(&self) -> &lean_obj::LString;
-    /// `{ self with notation := v }`
-    fn with_notation(self, v: lean_obj::LString) -> Self;
     /// `recommendedSpelling`
     fn recommended_spelling(&self) -> &lean_obj::LString;
-    /// `{ self with recommendedSpelling := v }`
-    fn with_recommended_spelling(self, v: lean_obj::LString) -> Self;
     /// `additionalInformation?`
     fn additional_information_q(&self) -> &crate::Option<lean_obj::LString>;
-    /// `{ self with additionalInformation? := v }`
-    fn with_additional_information_q(self, v: crate::Option<lean_obj::LString>) -> Self;
 }
 
 impl RecommendedSpellingApi for RecommendedSpelling {
@@ -90,14 +84,6 @@ impl RecommendedSpellingApi for RecommendedSpelling {
             });
         <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_notation(self, v: lean_obj::LString) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn recommended_spelling(&self) -> &lean_obj::LString {
         let c = self
             .obj()
@@ -111,14 +97,6 @@ impl RecommendedSpellingApi for RecommendedSpelling {
             });
         <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_recommended_spelling(self, v: lean_obj::LString) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn additional_information_q(&self) -> &crate::Option<lean_obj::LString> {
         let c = self
             .obj()
@@ -131,14 +109,6 @@ impl RecommendedSpellingApi for RecommendedSpelling {
                 )
             });
         <crate::Option<lean_obj::LString> as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_additional_information_q(self, v: crate::Option<lean_obj::LString>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

@@ -30,64 +30,6 @@ impl<T0: lean_obj::Value> AddApi<T0> for Add<T0> {
     }
 }
 
-/// `AndOp`, represented by its field `and`.
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::AndOp<T0> {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type AndOp<T0> = lean_obj::Lean<kinds::AndOp<T0>>;
-
-/// Constructor and field of [`AndOp`].
-pub trait AndOpApi<T0>: Sized {
-    /// `AndOp.mk`
-    fn mk(and: lean_obj::Obj) -> Self;
-    fn and(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value> AndOpApi<T0> for AndOp<T0> {
-    fn mk(and: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(and))
-    }
-    fn and(&self) -> &lean_obj::Obj {
-        self.view()
-    }
-}
-
-/// `AndThen`, represented by its field `andThen`.
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::AndThen<T0> {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type AndThen<T0> = lean_obj::Lean<kinds::AndThen<T0>>;
-
-/// Constructor and field of [`AndThen`].
-pub trait AndThenApi<T0>: Sized {
-    /// `AndThen.mk`
-    fn mk(and_then: lean_obj::Obj) -> Self;
-    fn and_then(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value> AndThenApi<T0> for AndThen<T0> {
-    fn mk(and_then: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(and_then))
-    }
-    fn and_then(&self) -> &lean_obj::Obj {
-        self.view()
-    }
-}
-
 /// `Append`, represented by its field `append`.
 impl<T0: lean_obj::Value> lean_obj::Kind for kinds::Append<T0> {
     type View<'a> = &'a lean_obj::Obj;
@@ -175,24 +117,16 @@ pub trait ApplicativeApi<T0>: Sized {
     ) -> Self;
     /// `toFunctor`
     fn to_functor(&self) -> &crate::init::prelude::Functor<T0>;
-    /// `{ self with toFunctor := v }`
-    fn with_to_functor(self, v: crate::init::prelude::Functor<T0>) -> Self;
     /// `toPure`
     fn to_pure(&self) -> &crate::init::prelude::Pure<T0>;
     /// `{ self with toPure := v }`
     fn with_to_pure(self, v: crate::init::prelude::Pure<T0>) -> Self;
     /// `toSeq`
     fn to_seq(&self) -> &crate::init::prelude::Seq<T0>;
-    /// `{ self with toSeq := v }`
-    fn with_to_seq(self, v: crate::init::prelude::Seq<T0>) -> Self;
     /// `toSeqLeft`
     fn to_seq_left(&self) -> &crate::init::prelude::SeqLeft<T0>;
-    /// `{ self with toSeqLeft := v }`
-    fn with_to_seq_left(self, v: crate::init::prelude::SeqLeft<T0>) -> Self;
     /// `toSeqRight`
     fn to_seq_right(&self) -> &crate::init::prelude::SeqRight<T0>;
-    /// `{ self with toSeqRight := v }`
-    fn with_to_seq_right(self, v: crate::init::prelude::SeqRight<T0>) -> Self;
 }
 
 impl<T0: lean_obj::Value> ApplicativeApi<T0> for Applicative<T0> {
@@ -226,14 +160,6 @@ impl<T0: lean_obj::Value> ApplicativeApi<T0> for Applicative<T0> {
             .unwrap_or_else(|| panic!("Applicative: not a Applicative: {:?}", self.obj()));
         <crate::init::prelude::Functor<T0> as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_to_functor(self, v: crate::init::prelude::Functor<T0>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn to_pure(&self) -> &crate::init::prelude::Pure<T0> {
         let c = self
             .obj()
@@ -258,14 +184,6 @@ impl<T0: lean_obj::Value> ApplicativeApi<T0> for Applicative<T0> {
             .unwrap_or_else(|| panic!("Applicative: not a Applicative: {:?}", self.obj()));
         <crate::init::prelude::Seq<T0> as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_to_seq(self, v: crate::init::prelude::Seq<T0>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn to_seq_left(&self) -> &crate::init::prelude::SeqLeft<T0> {
         let c = self
             .obj()
@@ -274,14 +192,6 @@ impl<T0: lean_obj::Value> ApplicativeApi<T0> for Applicative<T0> {
             .unwrap_or_else(|| panic!("Applicative: not a Applicative: {:?}", self.obj()));
         <crate::init::prelude::SeqLeft<T0> as lean_obj::Value>::cast_ref(c.field(3))
     }
-    fn with_to_seq_left(self, v: crate::init::prelude::SeqLeft<T0>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn to_seq_right(&self) -> &crate::init::prelude::SeqRight<T0> {
         let c = self
             .obj()
@@ -289,14 +199,6 @@ impl<T0: lean_obj::Value> ApplicativeApi<T0> for Applicative<T0> {
             .filter(|c| c.tag() == 0 && c.has_shape(5, 0))
             .unwrap_or_else(|| panic!("Applicative: not a Applicative: {:?}", self.obj()));
         <crate::init::prelude::SeqRight<T0> as lean_obj::Value>::cast_ref(c.field(4))
-    }
-    fn with_to_seq_right(self, v: crate::init::prelude::SeqRight<T0>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -418,201 +320,6 @@ impl crate::BoxedScalar for Bool {
     }
     fn from_bits(b: u64) -> Self {
         Bool::from_repr(b as u8)
-    }
-}
-
-/// `Char`, represented by its field `val`.
-pub type Char = u32;
-
-/// `Complement`, represented by its field `complement`.
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::Complement<T0> {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type Complement<T0> = lean_obj::Lean<kinds::Complement<T0>>;
-
-/// Constructor and field of [`Complement`].
-pub trait ComplementApi<T0>: Sized {
-    /// `Complement.mk`
-    fn mk(complement: lean_obj::Obj) -> Self;
-    fn complement(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value> ComplementApi<T0> for Complement<T0> {
-    fn mk(complement: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(complement))
-    }
-    fn complement(&self) -> &lean_obj::Obj {
-        self.view()
-    }
-}
-
-/// `Decidable`, represented by its field `decide`.
-pub type Decidable = bool;
-
-/// `Div`, represented by its field `div`.
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::Div<T0> {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type Div<T0> = lean_obj::Lean<kinds::Div<T0>>;
-
-/// Constructor and field of [`Div`].
-pub trait DivApi<T0>: Sized {
-    /// `Div.mk`
-    fn mk(div: lean_obj::Obj) -> Self;
-    fn div(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value> DivApi<T0> for Div<T0> {
-    fn mk(div: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(div))
-    }
-    fn div(&self) -> &lean_obj::Obj {
-        self.view()
-    }
-}
-
-/// The fields of [`Dvd`] (`Dvd`), borrowed.
-pub struct DvdView<'a, T0> {
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a (T0,)>,
-}
-
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::Dvd<T0> {
-    type View<'a> = DvdView<'a, T0>;
-    fn view(o: &lean_obj::Obj) -> DvdView<'_, T0> {
-        let c = ();
-        assert!(o.unbox() == Some(0), "Dvd: not a Dvd: {o:?}");
-        DvdView {
-            _p: {
-                let _ = c;
-                core::marker::PhantomData
-            },
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.unbox() == Some(0)
-    }
-}
-
-/// `Dvd`
-pub type Dvd<T0> = lean_obj::Lean<kinds::Dvd<T0>>;
-
-/// Constructor, fields and updates of [`Dvd`].
-pub trait DvdApi<T0>: Sized {
-    /// `Dvd.mk`
-    fn mk() -> Self;
-}
-
-impl<T0: lean_obj::Value> DvdApi<T0> for Dvd<T0> {
-    fn mk() -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Obj::boxed(0))
-    }
-}
-
-/// The fields of [`Backtrackable`] (`EStateM.Backtrackable`), borrowed.
-pub struct BacktrackableView<'a, T1> {
-    /// `save`
-    pub save: &'a lean_obj::Obj,
-    /// `restore`
-    pub restore: &'a lean_obj::Obj,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a (T1,)>,
-}
-
-impl<T1: lean_obj::Value> lean_obj::Kind for kinds::Backtrackable<T1> {
-    type View<'a> = BacktrackableView<'a, T1>;
-    fn view(o: &lean_obj::Obj) -> BacktrackableView<'_, T1> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("Backtrackable: not a Backtrackable: {o:?}"));
-        BacktrackableView {
-            save: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)),
-            restore: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 0))
-    }
-}
-
-/// `EStateM.Backtrackable`
-pub type Backtrackable<T1> = lean_obj::Lean<kinds::Backtrackable<T1>>;
-
-/// Constructor, fields and updates of [`Backtrackable`].
-pub trait BacktrackableApi<T1>: Sized {
-    /// `EStateM.Backtrackable.mk`
-    fn mk(save: lean_obj::Obj, restore: lean_obj::Obj) -> Self;
-    /// `save`
-    fn save(&self) -> &lean_obj::Obj;
-    /// `{ self with save := v }`
-    fn with_save(self, v: lean_obj::Obj) -> Self;
-    /// `restore`
-    fn restore(&self) -> &lean_obj::Obj;
-    /// `{ self with restore := v }`
-    fn with_restore(self, v: lean_obj::Obj) -> Self;
-}
-
-impl<T1: lean_obj::Value> BacktrackableApi<T1> for Backtrackable<T1> {
-    fn mk(save: lean_obj::Obj, restore: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(save),
-                    lean_obj::Value::into_obj(restore),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn save(&self) -> &lean_obj::Obj {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("Backtrackable: not a Backtrackable: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_save(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn restore(&self) -> &lean_obj::Obj {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("Backtrackable: not a Backtrackable: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_restore(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -844,8 +551,6 @@ pub trait FunctorApi<T0>: Sized {
     fn with_map(self, v: lean_obj::Obj) -> Self;
     /// `mapConst`
     fn map_const(&self) -> &lean_obj::Obj;
-    /// `{ self with mapConst := v }`
-    fn with_map_const(self, v: lean_obj::Obj) -> Self;
 }
 
 impl<T0: lean_obj::Value> FunctorApi<T0> for Functor<T0> {
@@ -886,101 +591,6 @@ impl<T0: lean_obj::Value> FunctorApi<T0> for Functor<T0> {
             .unwrap_or_else(|| panic!("Functor: not a Functor: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_map_const(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-}
-
-/// `HAdd`, represented by its field `hAdd`.
-impl<T0: lean_obj::Value, T1: lean_obj::Value> lean_obj::Kind for kinds::HAdd<T0, T1> {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type HAdd<T0, T1> = lean_obj::Lean<kinds::HAdd<T0, T1>>;
-
-/// Constructor and field of [`HAdd`].
-pub trait HAddApi<T0, T1>: Sized {
-    /// `HAdd.mk`
-    fn mk(h_add: lean_obj::Obj) -> Self;
-    fn h_add(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value, T1: lean_obj::Value> HAddApi<T0, T1> for HAdd<T0, T1> {
-    fn mk(h_add: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(h_add))
-    }
-    fn h_add(&self) -> &lean_obj::Obj {
-        self.view()
-    }
-}
-
-/// `HAnd`, represented by its field `hAnd`.
-impl<T0: lean_obj::Value, T1: lean_obj::Value> lean_obj::Kind for kinds::HAnd<T0, T1> {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type HAnd<T0, T1> = lean_obj::Lean<kinds::HAnd<T0, T1>>;
-
-/// Constructor and field of [`HAnd`].
-pub trait HAndApi<T0, T1>: Sized {
-    /// `HAnd.mk`
-    fn mk(h_and: lean_obj::Obj) -> Self;
-    fn h_and(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value, T1: lean_obj::Value> HAndApi<T0, T1> for HAnd<T0, T1> {
-    fn mk(h_and: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(h_and))
-    }
-    fn h_and(&self) -> &lean_obj::Obj {
-        self.view()
-    }
-}
-
-/// `HAndThen`, represented by its field `hAndThen`.
-impl<T0: lean_obj::Value, T1: lean_obj::Value> lean_obj::Kind for kinds::HAndThen<T0, T1> {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type HAndThen<T0, T1> = lean_obj::Lean<kinds::HAndThen<T0, T1>>;
-
-/// Constructor and field of [`HAndThen`].
-pub trait HAndThenApi<T0, T1>: Sized {
-    /// `HAndThen.mk`
-    fn mk(h_and_then: lean_obj::Obj) -> Self;
-    fn h_and_then(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value, T1: lean_obj::Value> HAndThenApi<T0, T1> for HAndThen<T0, T1> {
-    fn mk(h_and_then: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(h_and_then))
-    }
-    fn h_and_then(&self) -> &lean_obj::Obj {
-        self.view()
-    }
 }
 
 /// `HAppend`, represented by its field `hAppend`.
@@ -1008,325 +618,6 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value> HAppendApi<T0, T1> for HAppend<T0
         lean_obj::Lean::from_obj(lean_obj::Value::into_obj(h_append))
     }
     fn h_append(&self) -> &lean_obj::Obj {
-        self.view()
-    }
-}
-
-/// `HDiv`, represented by its field `hDiv`.
-impl<T0: lean_obj::Value, T1: lean_obj::Value> lean_obj::Kind for kinds::HDiv<T0, T1> {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type HDiv<T0, T1> = lean_obj::Lean<kinds::HDiv<T0, T1>>;
-
-/// Constructor and field of [`HDiv`].
-pub trait HDivApi<T0, T1>: Sized {
-    /// `HDiv.mk`
-    fn mk(h_div: lean_obj::Obj) -> Self;
-    fn h_div(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value, T1: lean_obj::Value> HDivApi<T0, T1> for HDiv<T0, T1> {
-    fn mk(h_div: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(h_div))
-    }
-    fn h_div(&self) -> &lean_obj::Obj {
-        self.view()
-    }
-}
-
-/// `HMod`, represented by its field `hMod`.
-impl<T0: lean_obj::Value, T1: lean_obj::Value> lean_obj::Kind for kinds::HMod<T0, T1> {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type HMod<T0, T1> = lean_obj::Lean<kinds::HMod<T0, T1>>;
-
-/// Constructor and field of [`HMod`].
-pub trait HModApi<T0, T1>: Sized {
-    /// `HMod.mk`
-    fn mk(h_mod: lean_obj::Obj) -> Self;
-    fn h_mod(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value, T1: lean_obj::Value> HModApi<T0, T1> for HMod<T0, T1> {
-    fn mk(h_mod: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(h_mod))
-    }
-    fn h_mod(&self) -> &lean_obj::Obj {
-        self.view()
-    }
-}
-
-/// `HMul`, represented by its field `hMul`.
-impl<T0: lean_obj::Value, T1: lean_obj::Value> lean_obj::Kind for kinds::HMul<T0, T1> {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type HMul<T0, T1> = lean_obj::Lean<kinds::HMul<T0, T1>>;
-
-/// Constructor and field of [`HMul`].
-pub trait HMulApi<T0, T1>: Sized {
-    /// `HMul.mk`
-    fn mk(h_mul: lean_obj::Obj) -> Self;
-    fn h_mul(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value, T1: lean_obj::Value> HMulApi<T0, T1> for HMul<T0, T1> {
-    fn mk(h_mul: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(h_mul))
-    }
-    fn h_mul(&self) -> &lean_obj::Obj {
-        self.view()
-    }
-}
-
-/// `HOr`, represented by its field `hOr`.
-impl<T0: lean_obj::Value, T1: lean_obj::Value> lean_obj::Kind for kinds::HOr<T0, T1> {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type HOr<T0, T1> = lean_obj::Lean<kinds::HOr<T0, T1>>;
-
-/// Constructor and field of [`HOr`].
-pub trait HOrApi<T0, T1>: Sized {
-    /// `HOr.mk`
-    fn mk(h_or: lean_obj::Obj) -> Self;
-    fn h_or(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value, T1: lean_obj::Value> HOrApi<T0, T1> for HOr<T0, T1> {
-    fn mk(h_or: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(h_or))
-    }
-    fn h_or(&self) -> &lean_obj::Obj {
-        self.view()
-    }
-}
-
-/// `HOrElse`, represented by its field `hOrElse`.
-impl<T0: lean_obj::Value, T1: lean_obj::Value> lean_obj::Kind for kinds::HOrElse<T0, T1> {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type HOrElse<T0, T1> = lean_obj::Lean<kinds::HOrElse<T0, T1>>;
-
-/// Constructor and field of [`HOrElse`].
-pub trait HOrElseApi<T0, T1>: Sized {
-    /// `HOrElse.mk`
-    fn mk(h_or_else: lean_obj::Obj) -> Self;
-    fn h_or_else(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value, T1: lean_obj::Value> HOrElseApi<T0, T1> for HOrElse<T0, T1> {
-    fn mk(h_or_else: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(h_or_else))
-    }
-    fn h_or_else(&self) -> &lean_obj::Obj {
-        self.view()
-    }
-}
-
-/// `HPow`, represented by its field `hPow`.
-impl<T0: lean_obj::Value, T1: lean_obj::Value> lean_obj::Kind for kinds::HPow<T0, T1> {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type HPow<T0, T1> = lean_obj::Lean<kinds::HPow<T0, T1>>;
-
-/// Constructor and field of [`HPow`].
-pub trait HPowApi<T0, T1>: Sized {
-    /// `HPow.mk`
-    fn mk(h_pow: lean_obj::Obj) -> Self;
-    fn h_pow(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value, T1: lean_obj::Value> HPowApi<T0, T1> for HPow<T0, T1> {
-    fn mk(h_pow: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(h_pow))
-    }
-    fn h_pow(&self) -> &lean_obj::Obj {
-        self.view()
-    }
-}
-
-/// `HSMul`, represented by its field `hSMul`.
-impl<T0: lean_obj::Value, T1: lean_obj::Value> lean_obj::Kind for kinds::HSMul<T0, T1> {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type HSMul<T0, T1> = lean_obj::Lean<kinds::HSMul<T0, T1>>;
-
-/// Constructor and field of [`HSMul`].
-pub trait HSMulApi<T0, T1>: Sized {
-    /// `HSMul.mk`
-    fn mk(h_s_mul: lean_obj::Obj) -> Self;
-    fn h_s_mul(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value, T1: lean_obj::Value> HSMulApi<T0, T1> for HSMul<T0, T1> {
-    fn mk(h_s_mul: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(h_s_mul))
-    }
-    fn h_s_mul(&self) -> &lean_obj::Obj {
-        self.view()
-    }
-}
-
-/// `HShiftLeft`, represented by its field `hShiftLeft`.
-impl<T0: lean_obj::Value, T1: lean_obj::Value> lean_obj::Kind for kinds::HShiftLeft<T0, T1> {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type HShiftLeft<T0, T1> = lean_obj::Lean<kinds::HShiftLeft<T0, T1>>;
-
-/// Constructor and field of [`HShiftLeft`].
-pub trait HShiftLeftApi<T0, T1>: Sized {
-    /// `HShiftLeft.mk`
-    fn mk(h_shift_left: lean_obj::Obj) -> Self;
-    fn h_shift_left(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value, T1: lean_obj::Value> HShiftLeftApi<T0, T1> for HShiftLeft<T0, T1> {
-    fn mk(h_shift_left: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(h_shift_left))
-    }
-    fn h_shift_left(&self) -> &lean_obj::Obj {
-        self.view()
-    }
-}
-
-/// `HShiftRight`, represented by its field `hShiftRight`.
-impl<T0: lean_obj::Value, T1: lean_obj::Value> lean_obj::Kind for kinds::HShiftRight<T0, T1> {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type HShiftRight<T0, T1> = lean_obj::Lean<kinds::HShiftRight<T0, T1>>;
-
-/// Constructor and field of [`HShiftRight`].
-pub trait HShiftRightApi<T0, T1>: Sized {
-    /// `HShiftRight.mk`
-    fn mk(h_shift_right: lean_obj::Obj) -> Self;
-    fn h_shift_right(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value, T1: lean_obj::Value> HShiftRightApi<T0, T1> for HShiftRight<T0, T1> {
-    fn mk(h_shift_right: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(h_shift_right))
-    }
-    fn h_shift_right(&self) -> &lean_obj::Obj {
-        self.view()
-    }
-}
-
-/// `HSub`, represented by its field `hSub`.
-impl<T0: lean_obj::Value, T1: lean_obj::Value> lean_obj::Kind for kinds::HSub<T0, T1> {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type HSub<T0, T1> = lean_obj::Lean<kinds::HSub<T0, T1>>;
-
-/// Constructor and field of [`HSub`].
-pub trait HSubApi<T0, T1>: Sized {
-    /// `HSub.mk`
-    fn mk(h_sub: lean_obj::Obj) -> Self;
-    fn h_sub(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value, T1: lean_obj::Value> HSubApi<T0, T1> for HSub<T0, T1> {
-    fn mk(h_sub: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(h_sub))
-    }
-    fn h_sub(&self) -> &lean_obj::Obj {
-        self.view()
-    }
-}
-
-/// `HXor`, represented by its field `hXor`.
-impl<T0: lean_obj::Value, T1: lean_obj::Value> lean_obj::Kind for kinds::HXor<T0, T1> {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type HXor<T0, T1> = lean_obj::Lean<kinds::HXor<T0, T1>>;
-
-/// Constructor and field of [`HXor`].
-pub trait HXorApi<T0, T1>: Sized {
-    /// `HXor.mk`
-    fn mk(h_xor: lean_obj::Obj) -> Self;
-    fn h_xor(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value, T1: lean_obj::Value> HXorApi<T0, T1> for HXor<T0, T1> {
-    fn mk(h_xor: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(h_xor))
-    }
-    fn h_xor(&self) -> &lean_obj::Obj {
         self.view()
     }
 }
@@ -1360,35 +651,6 @@ impl<T0: lean_obj::Value> HashableApi<T0> for Hashable<T0> {
     }
 }
 
-/// `HomogeneousPow`, represented by its field `pow`.
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::HomogeneousPow<T0> {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type HomogeneousPow<T0> = lean_obj::Lean<kinds::HomogeneousPow<T0>>;
-
-/// Constructor and field of [`HomogeneousPow`].
-pub trait HomogeneousPowApi<T0>: Sized {
-    /// `HomogeneousPow.mk`
-    fn mk(pow: lean_obj::Obj) -> Self;
-    fn pow(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value> HomogeneousPowApi<T0> for HomogeneousPow<T0> {
-    fn mk(pow: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(pow))
-    }
-    fn pow(&self) -> &lean_obj::Obj {
-        self.view()
-    }
-}
-
 /// `Inhabited`, represented by its field `default`.
 impl<T0: lean_obj::Value> lean_obj::Kind for kinds::Inhabited<T0> {
     type View<'a> = &'a T0;
@@ -1414,35 +676,6 @@ impl<T0: lean_obj::Value> InhabitedApi<T0> for Inhabited<T0> {
         lean_obj::Lean::from_obj(lean_obj::Value::into_obj(default))
     }
     fn default(&self) -> &T0 {
-        self.view()
-    }
-}
-
-/// `Inv`, represented by its field `inv`.
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::Inv<T0> {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type Inv<T0> = lean_obj::Lean<kinds::Inv<T0>>;
-
-/// Constructor and field of [`Inv`].
-pub trait InvApi<T0>: Sized {
-    /// `Inv.mk`
-    fn mk(inv: lean_obj::Obj) -> Self;
-    fn inv(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value> InvApi<T0> for Inv<T0> {
-    fn mk(inv: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(inv))
-    }
-    fn inv(&self) -> &lean_obj::Obj {
         self.view()
     }
 }
@@ -1583,8 +816,6 @@ pub trait ContextApi: Sized {
     fn with_methods(self, v: lean_obj::Obj) -> Self;
     /// `quotContext`
     fn quot_context(&self) -> &crate::init::prelude::Name;
-    /// `{ self with quotContext := v }`
-    fn with_quot_context(self, v: crate::init::prelude::Name) -> Self;
     /// `currMacroScope`
     fn curr_macro_scope(&self) -> &lean_obj::Nat;
     /// `{ self with currMacroScope := v }`
@@ -1651,14 +882,6 @@ impl ContextApi for Context {
             .filter(|c| c.tag() == 0 && c.has_shape(6, 0))
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_quot_context(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn curr_macro_scope(&self) -> &lean_obj::Nat {
         let c = self
@@ -2157,8 +1380,6 @@ pub trait MacroScopesViewApi: Sized {
     fn with_name(self, v: crate::init::prelude::Name) -> Self;
     /// `imported`
     fn imported(&self) -> &crate::init::prelude::Name;
-    /// `{ self with imported := v }`
-    fn with_imported(self, v: crate::init::prelude::Name) -> Self;
     /// `ctx`
     fn ctx(&self) -> &crate::init::prelude::Name;
     /// `{ self with ctx := v }`
@@ -2213,14 +1434,6 @@ impl MacroScopesViewApi for MacroScopesView {
             .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
             .unwrap_or_else(|| panic!("MacroScopesView: not a MacroScopesView: {:?}", self.obj()));
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_imported(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn ctx(&self) -> &crate::init::prelude::Name {
         let c = self
@@ -2306,20 +1519,12 @@ pub trait MonadQuotationApi<T0>: Sized {
     ) -> Self;
     /// `toMonadRef`
     fn to_monad_ref(&self) -> &crate::init::prelude::MonadRef<T0>;
-    /// `{ self with toMonadRef := v }`
-    fn with_to_monad_ref(self, v: crate::init::prelude::MonadRef<T0>) -> Self;
     /// `getCurrMacroScope`
     fn get_curr_macro_scope(&self) -> &T0;
-    /// `{ self with getCurrMacroScope := v }`
-    fn with_get_curr_macro_scope(self, v: T0) -> Self;
     /// `getContext`
     fn get_context(&self) -> &T0;
-    /// `{ self with getContext := v }`
-    fn with_get_context(self, v: T0) -> Self;
     /// `withFreshMacroScope`
     fn with_fresh_macro_scope(&self) -> &lean_obj::Obj;
-    /// `{ self with withFreshMacroScope := v }`
-    fn with_with_fresh_macro_scope(self, v: lean_obj::Obj) -> Self;
 }
 
 impl<T0: lean_obj::Value> MonadQuotationApi<T0> for MonadQuotation<T0> {
@@ -2351,14 +1556,6 @@ impl<T0: lean_obj::Value> MonadQuotationApi<T0> for MonadQuotation<T0> {
             .unwrap_or_else(|| panic!("MonadQuotation: not a MonadQuotation: {:?}", self.obj()));
         <crate::init::prelude::MonadRef<T0> as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_to_monad_ref(self, v: crate::init::prelude::MonadRef<T0>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn get_curr_macro_scope(&self) -> &T0 {
         let c = self
             .obj()
@@ -2366,14 +1563,6 @@ impl<T0: lean_obj::Value> MonadQuotationApi<T0> for MonadQuotation<T0> {
             .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
             .unwrap_or_else(|| panic!("MonadQuotation: not a MonadQuotation: {:?}", self.obj()));
         <T0 as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_get_curr_macro_scope(self, v: T0) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn get_context(&self) -> &T0 {
         let c = self
@@ -2383,14 +1572,6 @@ impl<T0: lean_obj::Value> MonadQuotationApi<T0> for MonadQuotation<T0> {
             .unwrap_or_else(|| panic!("MonadQuotation: not a MonadQuotation: {:?}", self.obj()));
         <T0 as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_get_context(self, v: T0) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn with_fresh_macro_scope(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -2398,14 +1579,6 @@ impl<T0: lean_obj::Value> MonadQuotationApi<T0> for MonadQuotation<T0> {
             .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
             .unwrap_or_else(|| panic!("MonadQuotation: not a MonadQuotation: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_with_fresh_macro_scope(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -2446,12 +1619,8 @@ pub trait MonadRefApi<T0>: Sized {
     fn mk(get_ref: T0, with_ref: lean_obj::Obj) -> Self;
     /// `getRef`
     fn get_ref(&self) -> &T0;
-    /// `{ self with getRef := v }`
-    fn with_get_ref(self, v: T0) -> Self;
     /// `withRef`
     fn with_ref(&self) -> &lean_obj::Obj;
-    /// `{ self with withRef := v }`
-    fn with_with_ref(self, v: lean_obj::Obj) -> Self;
 }
 
 impl<T0: lean_obj::Value> MonadRefApi<T0> for MonadRef<T0> {
@@ -2476,14 +1645,6 @@ impl<T0: lean_obj::Value> MonadRefApi<T0> for MonadRef<T0> {
             .unwrap_or_else(|| panic!("MonadRef: not a MonadRef: {:?}", self.obj()));
         <T0 as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_get_ref(self, v: T0) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn with_ref(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -2491,14 +1652,6 @@ impl<T0: lean_obj::Value> MonadRefApi<T0> for MonadRef<T0> {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("MonadRef: not a MonadRef: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_with_ref(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -3470,224 +2623,6 @@ impl TSyntaxApi for TSyntax {
     }
 }
 
-/// The fields of [`MProd`] (`MProd`), borrowed.
-pub struct MProdView<'a, T0, T1> {
-    /// `fst`
-    pub fst: &'a T0,
-    /// `snd`
-    pub snd: &'a T1,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a (T0, T1)>,
-}
-
-impl<T0: lean_obj::Value, T1: lean_obj::Value> lean_obj::Kind for kinds::MProd<T0, T1> {
-    type View<'a> = MProdView<'a, T0, T1>;
-    fn view(o: &lean_obj::Obj) -> MProdView<'_, T0, T1> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("MProd: not a MProd: {o:?}"));
-        MProdView {
-            fst: <T0 as lean_obj::Value>::cast_ref(c.field(0)),
-            snd: <T1 as lean_obj::Value>::cast_ref(c.field(1)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 0))
-    }
-}
-
-/// `MProd`
-pub type MProd<T0, T1> = lean_obj::Lean<kinds::MProd<T0, T1>>;
-
-/// Constructor, fields and updates of [`MProd`].
-pub trait MProdApi<T0, T1>: Sized {
-    /// `MProd.mk`
-    fn mk(fst: T0, snd: T1) -> Self;
-    /// `fst`
-    fn fst(&self) -> &T0;
-    /// `{ self with fst := v }`
-    fn with_fst(self, v: T0) -> Self;
-    /// `snd`
-    fn snd(&self) -> &T1;
-    /// `{ self with snd := v }`
-    fn with_snd(self, v: T1) -> Self;
-}
-
-impl<T0: lean_obj::Value, T1: lean_obj::Value> MProdApi<T0, T1> for MProd<T0, T1> {
-    fn mk(fst: T0, snd: T1) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(fst),
-                    lean_obj::Value::into_obj(snd),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn fst(&self) -> &T0 {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("MProd: not a MProd: {:?}", self.obj()));
-        <T0 as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_fst(self, v: T0) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn snd(&self) -> &T1 {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("MProd: not a MProd: {:?}", self.obj()));
-        <T1 as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_snd(self, v: T1) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-}
-
-/// `Max`, represented by its field `max`.
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::Max<T0> {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type Max<T0> = lean_obj::Lean<kinds::Max<T0>>;
-
-/// Constructor and field of [`Max`].
-pub trait MaxApi<T0>: Sized {
-    /// `Max.mk`
-    fn mk(max: lean_obj::Obj) -> Self;
-    fn max(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value> MaxApi<T0> for Max<T0> {
-    fn mk(max: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(max))
-    }
-    fn max(&self) -> &lean_obj::Obj {
-        self.view()
-    }
-}
-
-/// The fields of [`Membership`] (`Membership`), borrowed.
-pub struct MembershipView<'a, T1> {
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a (T1,)>,
-}
-
-impl<T1: lean_obj::Value> lean_obj::Kind for kinds::Membership<T1> {
-    type View<'a> = MembershipView<'a, T1>;
-    fn view(o: &lean_obj::Obj) -> MembershipView<'_, T1> {
-        let c = ();
-        assert!(o.unbox() == Some(0), "Membership: not a Membership: {o:?}");
-        MembershipView {
-            _p: {
-                let _ = c;
-                core::marker::PhantomData
-            },
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.unbox() == Some(0)
-    }
-}
-
-/// `Membership`
-pub type Membership<T1> = lean_obj::Lean<kinds::Membership<T1>>;
-
-/// Constructor, fields and updates of [`Membership`].
-pub trait MembershipApi<T1>: Sized {
-    /// `Membership.mk`
-    fn mk() -> Self;
-}
-
-impl<T1: lean_obj::Value> MembershipApi<T1> for Membership<T1> {
-    fn mk() -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Obj::boxed(0))
-    }
-}
-
-/// `Min`, represented by its field `min`.
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::Min<T0> {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type Min<T0> = lean_obj::Lean<kinds::Min<T0>>;
-
-/// Constructor and field of [`Min`].
-pub trait MinApi<T0>: Sized {
-    /// `Min.mk`
-    fn mk(min: lean_obj::Obj) -> Self;
-    fn min(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value> MinApi<T0> for Min<T0> {
-    fn mk(min: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(min))
-    }
-    fn min(&self) -> &lean_obj::Obj {
-        self.view()
-    }
-}
-
-/// `Mod`, represented by its field `mod`.
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::Mod<T0> {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type Mod<T0> = lean_obj::Lean<kinds::Mod<T0>>;
-
-/// Constructor and field of [`Mod`].
-pub trait ModApi<T0>: Sized {
-    /// `Mod.mk`
-    fn mk(r#mod: lean_obj::Obj) -> Self;
-    fn r#mod(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value> ModApi<T0> for Mod<T0> {
-    fn mk(r#mod: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(r#mod))
-    }
-    fn r#mod(&self) -> &lean_obj::Obj {
-        self.view()
-    }
-}
-
 /// The fields of [`Monad`] (`Monad`), borrowed.
 pub struct MonadView<'a, T0> {
     /// `toApplicative`
@@ -3730,12 +2665,8 @@ pub trait MonadApi<T0>: Sized {
     ) -> Self;
     /// `toApplicative`
     fn to_applicative(&self) -> &crate::init::prelude::Applicative<T0>;
-    /// `{ self with toApplicative := v }`
-    fn with_to_applicative(self, v: crate::init::prelude::Applicative<T0>) -> Self;
     /// `toBind`
     fn to_bind(&self) -> &crate::init::prelude::Bind<T0>;
-    /// `{ self with toBind := v }`
-    fn with_to_bind(self, v: crate::init::prelude::Bind<T0>) -> Self;
 }
 
 impl<T0: lean_obj::Value> MonadApi<T0> for Monad<T0> {
@@ -3763,14 +2694,6 @@ impl<T0: lean_obj::Value> MonadApi<T0> for Monad<T0> {
             .unwrap_or_else(|| panic!("Monad: not a Monad: {:?}", self.obj()));
         <crate::init::prelude::Applicative<T0> as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_to_applicative(self, v: crate::init::prelude::Applicative<T0>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn to_bind(&self) -> &crate::init::prelude::Bind<T0> {
         let c = self
             .obj()
@@ -3778,72 +2701,6 @@ impl<T0: lean_obj::Value> MonadApi<T0> for Monad<T0> {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("Monad: not a Monad: {:?}", self.obj()));
         <crate::init::prelude::Bind<T0> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_to_bind(self, v: crate::init::prelude::Bind<T0>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-}
-
-/// `MonadEval`, represented by its field `monadEval`.
-impl<T1: lean_obj::Value> lean_obj::Kind for kinds::MonadEval<T1> {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type MonadEval<T1> = lean_obj::Lean<kinds::MonadEval<T1>>;
-
-/// Constructor and field of [`MonadEval`].
-pub trait MonadEvalApi<T1>: Sized {
-    /// `MonadEval.mk`
-    fn mk(monad_eval: lean_obj::Obj) -> Self;
-    fn monad_eval(&self) -> &lean_obj::Obj;
-}
-
-impl<T1: lean_obj::Value> MonadEvalApi<T1> for MonadEval<T1> {
-    fn mk(monad_eval: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(monad_eval))
-    }
-    fn monad_eval(&self) -> &lean_obj::Obj {
-        self.view()
-    }
-}
-
-/// `MonadEvalT`, represented by its field `monadEval`.
-impl<T0: lean_obj::Value, T1: lean_obj::Value> lean_obj::Kind for kinds::MonadEvalT<T0, T1> {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type MonadEvalT<T0, T1> = lean_obj::Lean<kinds::MonadEvalT<T0, T1>>;
-
-/// Constructor and field of [`MonadEvalT`].
-pub trait MonadEvalTApi<T0, T1>: Sized {
-    /// `MonadEvalT.mk`
-    fn mk(monad_eval: lean_obj::Obj) -> Self;
-    fn monad_eval(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value, T1: lean_obj::Value> MonadEvalTApi<T0, T1> for MonadEvalT<T0, T1> {
-    fn mk(monad_eval: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(monad_eval))
-    }
-    fn monad_eval(&self) -> &lean_obj::Obj {
-        self.view()
     }
 }
 
@@ -3884,12 +2741,8 @@ pub trait MonadExceptApi<T1>: Sized {
     fn mk(throw: lean_obj::Obj, try_catch: lean_obj::Obj) -> Self;
     /// `throw`
     fn throw(&self) -> &lean_obj::Obj;
-    /// `{ self with throw := v }`
-    fn with_throw(self, v: lean_obj::Obj) -> Self;
     /// `tryCatch`
     fn try_catch(&self) -> &lean_obj::Obj;
-    /// `{ self with tryCatch := v }`
-    fn with_try_catch(self, v: lean_obj::Obj) -> Self;
 }
 
 impl<T1: lean_obj::Value> MonadExceptApi<T1> for MonadExcept<T1> {
@@ -3914,14 +2767,6 @@ impl<T1: lean_obj::Value> MonadExceptApi<T1> for MonadExcept<T1> {
             .unwrap_or_else(|| panic!("MonadExcept: not a MonadExcept: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_throw(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn try_catch(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -3929,14 +2774,6 @@ impl<T1: lean_obj::Value> MonadExceptApi<T1> for MonadExcept<T1> {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("MonadExcept: not a MonadExcept: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_try_catch(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -3977,12 +2814,8 @@ pub trait MonadExceptOfApi<T1>: Sized {
     fn mk(throw: lean_obj::Obj, try_catch: lean_obj::Obj) -> Self;
     /// `throw`
     fn throw(&self) -> &lean_obj::Obj;
-    /// `{ self with throw := v }`
-    fn with_throw(self, v: lean_obj::Obj) -> Self;
     /// `tryCatch`
     fn try_catch(&self) -> &lean_obj::Obj;
-    /// `{ self with tryCatch := v }`
-    fn with_try_catch(self, v: lean_obj::Obj) -> Self;
 }
 
 impl<T1: lean_obj::Value> MonadExceptOfApi<T1> for MonadExceptOf<T1> {
@@ -4007,14 +2840,6 @@ impl<T1: lean_obj::Value> MonadExceptOfApi<T1> for MonadExceptOf<T1> {
             .unwrap_or_else(|| panic!("MonadExceptOf: not a MonadExceptOf: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_throw(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn try_catch(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -4022,14 +2847,6 @@ impl<T1: lean_obj::Value> MonadExceptOfApi<T1> for MonadExceptOf<T1> {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("MonadExceptOf: not a MonadExceptOf: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_try_catch(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -4149,35 +2966,6 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value> MonadLiftTApi<T0, T1> for MonadLi
     }
 }
 
-/// `MonadReader`, represented by its field `read`.
-impl<T1: lean_obj::Value> lean_obj::Kind for kinds::MonadReader<T1> {
-    type View<'a> = &'a T1;
-    fn view(o: &lean_obj::Obj) -> &T1 {
-        <T1 as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type MonadReader<T1> = lean_obj::Lean<kinds::MonadReader<T1>>;
-
-/// Constructor and field of [`MonadReader`].
-pub trait MonadReaderApi<T1>: Sized {
-    /// `MonadReader.mk`
-    fn mk(read: T1) -> Self;
-    fn read(&self) -> &T1;
-}
-
-impl<T1: lean_obj::Value> MonadReaderApi<T1> for MonadReader<T1> {
-    fn mk(read: T1) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(read))
-    }
-    fn read(&self) -> &T1 {
-        self.view()
-    }
-}
-
 /// `MonadReaderOf`, represented by its field `read`.
 impl<T1: lean_obj::Value> lean_obj::Kind for kinds::MonadReaderOf<T1> {
     type View<'a> = &'a T1;
@@ -4247,16 +3035,10 @@ pub trait MonadStateApi<T1>: Sized {
     fn mk(get: T1, set: lean_obj::Obj, modify_get: lean_obj::Obj) -> Self;
     /// `get`
     fn get(&self) -> &T1;
-    /// `{ self with get := v }`
-    fn with_get(self, v: T1) -> Self;
     /// `set`
     fn set(&self) -> &lean_obj::Obj;
-    /// `{ self with set := v }`
-    fn with_set(self, v: lean_obj::Obj) -> Self;
     /// `modifyGet`
     fn modify_get(&self) -> &lean_obj::Obj;
-    /// `{ self with modifyGet := v }`
-    fn with_modify_get(self, v: lean_obj::Obj) -> Self;
 }
 
 impl<T1: lean_obj::Value> MonadStateApi<T1> for MonadState<T1> {
@@ -4282,14 +3064,6 @@ impl<T1: lean_obj::Value> MonadStateApi<T1> for MonadState<T1> {
             .unwrap_or_else(|| panic!("MonadState: not a MonadState: {:?}", self.obj()));
         <T1 as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_get(self, v: T1) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn set(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -4298,14 +3072,6 @@ impl<T1: lean_obj::Value> MonadStateApi<T1> for MonadState<T1> {
             .unwrap_or_else(|| panic!("MonadState: not a MonadState: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_set(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn modify_get(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -4313,14 +3079,6 @@ impl<T1: lean_obj::Value> MonadStateApi<T1> for MonadState<T1> {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("MonadState: not a MonadState: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_modify_get(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -4364,16 +3122,10 @@ pub trait MonadStateOfApi<T1>: Sized {
     fn mk(get: T1, set: lean_obj::Obj, modify_get: lean_obj::Obj) -> Self;
     /// `get`
     fn get(&self) -> &T1;
-    /// `{ self with get := v }`
-    fn with_get(self, v: T1) -> Self;
     /// `set`
     fn set(&self) -> &lean_obj::Obj;
-    /// `{ self with set := v }`
-    fn with_set(self, v: lean_obj::Obj) -> Self;
     /// `modifyGet`
     fn modify_get(&self) -> &lean_obj::Obj;
-    /// `{ self with modifyGet := v }`
-    fn with_modify_get(self, v: lean_obj::Obj) -> Self;
 }
 
 impl<T1: lean_obj::Value> MonadStateOfApi<T1> for MonadStateOf<T1> {
@@ -4399,14 +3151,6 @@ impl<T1: lean_obj::Value> MonadStateOfApi<T1> for MonadStateOf<T1> {
             .unwrap_or_else(|| panic!("MonadStateOf: not a MonadStateOf: {:?}", self.obj()));
         <T1 as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_get(self, v: T1) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn set(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -4415,14 +3159,6 @@ impl<T1: lean_obj::Value> MonadStateOfApi<T1> for MonadStateOf<T1> {
             .unwrap_or_else(|| panic!("MonadStateOf: not a MonadStateOf: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_set(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn modify_get(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -4430,14 +3166,6 @@ impl<T1: lean_obj::Value> MonadStateOfApi<T1> for MonadStateOf<T1> {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("MonadStateOf: not a MonadStateOf: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_modify_get(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -4499,93 +3227,6 @@ impl<T1: lean_obj::Value> MonadWithReaderOfApi<T1> for MonadWithReaderOf<T1> {
     }
 }
 
-/// `Mul`, represented by its field `mul`.
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::Mul<T0> {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type Mul<T0> = lean_obj::Lean<kinds::Mul<T0>>;
-
-/// Constructor and field of [`Mul`].
-pub trait MulApi<T0>: Sized {
-    /// `Mul.mk`
-    fn mk(mul: lean_obj::Obj) -> Self;
-    fn mul(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value> MulApi<T0> for Mul<T0> {
-    fn mk(mul: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(mul))
-    }
-    fn mul(&self) -> &lean_obj::Obj {
-        self.view()
-    }
-}
-
-/// `NatPow`, represented by its field `pow`.
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::NatPow<T0> {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type NatPow<T0> = lean_obj::Lean<kinds::NatPow<T0>>;
-
-/// Constructor and field of [`NatPow`].
-pub trait NatPowApi<T0>: Sized {
-    /// `NatPow.mk`
-    fn mk(pow: lean_obj::Obj) -> Self;
-    fn pow(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value> NatPowApi<T0> for NatPow<T0> {
-    fn mk(pow: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(pow))
-    }
-    fn pow(&self) -> &lean_obj::Obj {
-        self.view()
-    }
-}
-
-/// `Neg`, represented by its field `neg`.
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::Neg<T0> {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type Neg<T0> = lean_obj::Lean<kinds::Neg<T0>>;
-
-/// Constructor and field of [`Neg`].
-pub trait NegApi<T0>: Sized {
-    /// `Neg.mk`
-    fn mk(neg: lean_obj::Obj) -> Self;
-    fn neg(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value> NegApi<T0> for Neg<T0> {
-    fn mk(neg: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(neg))
-    }
-    fn neg(&self) -> &lean_obj::Obj {
-        self.view()
-    }
-}
-
 /// `OfNat`, represented by its field `ofNat`.
 impl<T0: lean_obj::Value> lean_obj::Kind for kinds::OfNat<T0> {
     type View<'a> = &'a T0;
@@ -4611,35 +3252,6 @@ impl<T0: lean_obj::Value> OfNatApi<T0> for OfNat<T0> {
         lean_obj::Lean::from_obj(lean_obj::Value::into_obj(of_nat))
     }
     fn of_nat(&self) -> &T0 {
-        self.view()
-    }
-}
-
-/// `One`, represented by its field `one`.
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::One<T0> {
-    type View<'a> = &'a T0;
-    fn view(o: &lean_obj::Obj) -> &T0 {
-        <T0 as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type One<T0> = lean_obj::Lean<kinds::One<T0>>;
-
-/// Constructor and field of [`One`].
-pub trait OneApi<T0>: Sized {
-    /// `One.mk`
-    fn mk(one: T0) -> Self;
-    fn one(&self) -> &T0;
-}
-
-impl<T0: lean_obj::Value> OneApi<T0> for One<T0> {
-    fn mk(one: T0) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(one))
-    }
-    fn one(&self) -> &T0 {
         self.view()
     }
 }
@@ -4673,35 +3285,6 @@ impl<T0: lean_obj::Value> OrElseApi<T0> for OrElse<T0> {
     }
 }
 
-/// `OrOp`, represented by its field `or`.
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::OrOp<T0> {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type OrOp<T0> = lean_obj::Lean<kinds::OrOp<T0>>;
-
-/// Constructor and field of [`OrOp`].
-pub trait OrOpApi<T0>: Sized {
-    /// `OrOp.mk`
-    fn mk(or: lean_obj::Obj) -> Self;
-    fn or(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value> OrOpApi<T0> for OrOp<T0> {
-    fn mk(or: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(or))
-    }
-    fn or(&self) -> &lean_obj::Obj {
-        self.view()
-    }
-}
-
 /// `PLift`, represented by its field `down`.
 impl<T0: lean_obj::Value> lean_obj::Kind for kinds::PLift<T0> {
     type View<'a> = &'a T0;
@@ -4723,128 +3306,6 @@ pub trait PLiftApi<T0>: Sized {
 }
 
 impl<T0: lean_obj::Value> PLiftApi<T0> for PLift<T0> {
-    fn mk(down: T0) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(down))
-    }
-    fn down(&self) -> &T0 {
-        self.view()
-    }
-}
-
-/// The fields of [`PProd`] (`PProd`), borrowed.
-pub struct PProdView<'a, T0, T1> {
-    /// `fst`
-    pub fst: &'a T0,
-    /// `snd`
-    pub snd: &'a T1,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a (T0, T1)>,
-}
-
-impl<T0: lean_obj::Value, T1: lean_obj::Value> lean_obj::Kind for kinds::PProd<T0, T1> {
-    type View<'a> = PProdView<'a, T0, T1>;
-    fn view(o: &lean_obj::Obj) -> PProdView<'_, T0, T1> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("PProd: not a PProd: {o:?}"));
-        PProdView {
-            fst: <T0 as lean_obj::Value>::cast_ref(c.field(0)),
-            snd: <T1 as lean_obj::Value>::cast_ref(c.field(1)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 0))
-    }
-}
-
-/// `PProd`
-pub type PProd<T0, T1> = lean_obj::Lean<kinds::PProd<T0, T1>>;
-
-/// Constructor, fields and updates of [`PProd`].
-pub trait PProdApi<T0, T1>: Sized {
-    /// `PProd.mk`
-    fn mk(fst: T0, snd: T1) -> Self;
-    /// `fst`
-    fn fst(&self) -> &T0;
-    /// `{ self with fst := v }`
-    fn with_fst(self, v: T0) -> Self;
-    /// `snd`
-    fn snd(&self) -> &T1;
-    /// `{ self with snd := v }`
-    fn with_snd(self, v: T1) -> Self;
-}
-
-impl<T0: lean_obj::Value, T1: lean_obj::Value> PProdApi<T0, T1> for PProd<T0, T1> {
-    fn mk(fst: T0, snd: T1) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(fst),
-                    lean_obj::Value::into_obj(snd),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn fst(&self) -> &T0 {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("PProd: not a PProd: {:?}", self.obj()));
-        <T0 as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_fst(self, v: T0) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn snd(&self) -> &T1 {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("PProd: not a PProd: {:?}", self.obj()));
-        <T1 as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_snd(self, v: T1) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-}
-
-/// `PULift`, represented by its field `down`.
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::PULift<T0> {
-    type View<'a> = &'a T0;
-    fn view(o: &lean_obj::Obj) -> &T0 {
-        <T0 as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type PULift<T0> = lean_obj::Lean<kinds::PULift<T0>>;
-
-/// Constructor and field of [`PULift`].
-pub trait PULiftApi<T0>: Sized {
-    /// `PULift.up`
-    fn mk(down: T0) -> Self;
-    fn down(&self) -> &T0;
-}
-
-impl<T0: lean_obj::Value> PULiftApi<T0> for PULift<T0> {
     fn mk(down: T0) -> Self {
         lean_obj::Lean::from_obj(lean_obj::Value::into_obj(down))
     }
@@ -4903,35 +3364,6 @@ impl PUnitApi for PUnit {
     }
 }
 
-/// `Pow`, represented by its field `pow`.
-impl<T0: lean_obj::Value, T1: lean_obj::Value> lean_obj::Kind for kinds::Pow<T0, T1> {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type Pow<T0, T1> = lean_obj::Lean<kinds::Pow<T0, T1>>;
-
-/// Constructor and field of [`Pow`].
-pub trait PowApi<T0, T1>: Sized {
-    /// `Pow.mk`
-    fn mk(pow: lean_obj::Obj) -> Self;
-    fn pow(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value, T1: lean_obj::Value> PowApi<T0, T1> for Pow<T0, T1> {
-    fn mk(pow: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(pow))
-    }
-    fn pow(&self) -> &lean_obj::Obj {
-        self.view()
-    }
-}
-
 /// `Pure`, represented by its field `pure`.
 impl<T0: lean_obj::Value> lean_obj::Kind for kinds::Pure<T0> {
     type View<'a> = &'a lean_obj::Obj;
@@ -4957,35 +3389,6 @@ impl<T0: lean_obj::Value> PureApi<T0> for Pure<T0> {
         lean_obj::Lean::from_obj(lean_obj::Value::into_obj(pure))
     }
     fn pure(&self) -> &lean_obj::Obj {
-        self.view()
-    }
-}
-
-/// `SMul`, represented by its field `smul`.
-impl<T0: lean_obj::Value, T1: lean_obj::Value> lean_obj::Kind for kinds::SMul<T0, T1> {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type SMul<T0, T1> = lean_obj::Lean<kinds::SMul<T0, T1>>;
-
-/// Constructor and field of [`SMul`].
-pub trait SMulApi<T0, T1>: Sized {
-    /// `SMul.mk`
-    fn mk(smul: lean_obj::Obj) -> Self;
-    fn smul(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value, T1: lean_obj::Value> SMulApi<T0, T1> for SMul<T0, T1> {
-    fn mk(smul: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(smul))
-    }
-    fn smul(&self) -> &lean_obj::Obj {
         self.view()
     }
 }
@@ -5077,64 +3480,6 @@ impl<T0: lean_obj::Value> SeqRightApi<T0> for SeqRight<T0> {
     }
 }
 
-/// `ShiftLeft`, represented by its field `shiftLeft`.
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::ShiftLeft<T0> {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type ShiftLeft<T0> = lean_obj::Lean<kinds::ShiftLeft<T0>>;
-
-/// Constructor and field of [`ShiftLeft`].
-pub trait ShiftLeftApi<T0>: Sized {
-    /// `ShiftLeft.mk`
-    fn mk(shift_left: lean_obj::Obj) -> Self;
-    fn shift_left(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value> ShiftLeftApi<T0> for ShiftLeft<T0> {
-    fn mk(shift_left: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(shift_left))
-    }
-    fn shift_left(&self) -> &lean_obj::Obj {
-        self.view()
-    }
-}
-
-/// `ShiftRight`, represented by its field `shiftRight`.
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::ShiftRight<T0> {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type ShiftRight<T0> = lean_obj::Lean<kinds::ShiftRight<T0>>;
-
-/// Constructor and field of [`ShiftRight`].
-pub trait ShiftRightApi<T0>: Sized {
-    /// `ShiftRight.mk`
-    fn mk(shift_right: lean_obj::Obj) -> Self;
-    fn shift_right(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value> ShiftRightApi<T0> for ShiftRight<T0> {
-    fn mk(shift_right: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(shift_right))
-    }
-    fn shift_right(&self) -> &lean_obj::Obj {
-        self.view()
-    }
-}
-
 /// `String.Pos.Raw`, represented by its field `byteIdx`.
 impl lean_obj::Kind for kinds::PosRaw {
     type View<'a> = &'a lean_obj::Nat;
@@ -5160,35 +3505,6 @@ impl PosRawApi for PosRaw {
         lean_obj::Lean::from_obj(lean_obj::Value::into_obj(byte_idx))
     }
     fn byte_idx(&self) -> &lean_obj::Nat {
-        self.view()
-    }
-}
-
-/// `Sub`, represented by its field `sub`.
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::Sub<T0> {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type Sub<T0> = lean_obj::Lean<kinds::Sub<T0>>;
-
-/// Constructor and field of [`Sub`].
-pub trait SubApi<T0>: Sized {
-    /// `Sub.mk`
-    fn mk(sub: lean_obj::Obj) -> Self;
-    fn sub(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value> SubApi<T0> for Sub<T0> {
-    fn mk(sub: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(sub))
-    }
-    fn sub(&self) -> &lean_obj::Obj {
         self.view()
     }
 }
@@ -5237,8 +3553,6 @@ pub trait SubstringRawApi: Sized {
     ) -> Self;
     /// `str`
     fn str(&self) -> &lean_obj::LString;
-    /// `{ self with str := v }`
-    fn with_str(self, v: lean_obj::LString) -> Self;
     /// `startPos`
     fn start_pos(&self) -> &crate::init::prelude::PosRaw;
     /// `{ self with startPos := v }`
@@ -5275,14 +3589,6 @@ impl SubstringRawApi for SubstringRaw {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("SubstringRaw: not a SubstringRaw: {:?}", self.obj()));
         <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_str(self, v: lean_obj::LString) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn start_pos(&self) -> &crate::init::prelude::PosRaw {
         let c = self
@@ -5347,49 +3653,6 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value> SubtypeApi<T0, T1> for Subtype<T0
     }
 }
 
-/// `Trans`, represented by its field `trans`.
-impl<
-    T0: lean_obj::Value,
-    T1: lean_obj::Value,
-    T2: lean_obj::Value,
-    T3: lean_obj::Value,
-    T4: lean_obj::Value,
-> lean_obj::Kind for kinds::Trans<T0, T1, T2, T3, T4>
-{
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type Trans<T0, T1, T2, T3, T4> = lean_obj::Lean<kinds::Trans<T0, T1, T2, T3, T4>>;
-
-/// Constructor and field of [`Trans`].
-pub trait TransApi<T0, T1, T2, T3, T4>: Sized {
-    /// `Trans.mk`
-    fn mk(trans: lean_obj::Obj) -> Self;
-    fn trans(&self) -> &lean_obj::Obj;
-}
-
-impl<
-    T0: lean_obj::Value,
-    T1: lean_obj::Value,
-    T2: lean_obj::Value,
-    T3: lean_obj::Value,
-    T4: lean_obj::Value,
-> TransApi<T0, T1, T2, T3, T4> for Trans<T0, T1, T2, T3, T4>
-{
-    fn mk(trans: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(trans))
-    }
-    fn trans(&self) -> &lean_obj::Obj {
-        self.view()
-    }
-}
-
 /// `ULift`, represented by its field `down`.
 impl<T0: lean_obj::Value> lean_obj::Kind for kinds::ULift<T0> {
     type View<'a> = &'a T0;
@@ -5419,101 +3682,21 @@ impl<T0: lean_obj::Value> ULiftApi<T0> for ULift<T0> {
     }
 }
 
-/// `XorOp`, represented by its field `xor`.
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::XorOp<T0> {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type XorOp<T0> = lean_obj::Lean<kinds::XorOp<T0>>;
-
-/// Constructor and field of [`XorOp`].
-pub trait XorOpApi<T0>: Sized {
-    /// `XorOp.mk`
-    fn mk(xor: lean_obj::Obj) -> Self;
-    fn xor(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value> XorOpApi<T0> for XorOp<T0> {
-    fn mk(xor: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(xor))
-    }
-    fn xor(&self) -> &lean_obj::Obj {
-        self.view()
-    }
-}
-
-/// `Zero`, represented by its field `zero`.
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::Zero<T0> {
-    type View<'a> = &'a T0;
-    fn view(o: &lean_obj::Obj) -> &T0 {
-        <T0 as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type Zero<T0> = lean_obj::Lean<kinds::Zero<T0>>;
-
-/// Constructor and field of [`Zero`].
-pub trait ZeroApi<T0>: Sized {
-    /// `Zero.mk`
-    fn mk(zero: T0) -> Self;
-    fn zero(&self) -> &T0;
-}
-
-impl<T0: lean_obj::Value> ZeroApi<T0> for Zero<T0> {
-    fn mk(zero: T0) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(zero))
-    }
-    fn zero(&self) -> &T0 {
-        self.view()
-    }
-}
-
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct Add<T0>(core::marker::PhantomData<fn() -> (T0,)>);
-    pub struct AndOp<T0>(core::marker::PhantomData<fn() -> (T0,)>);
-    pub struct AndThen<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct Append<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct Applicative<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct BEq<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct Bind<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct BitVec;
-    pub struct Complement<T0>(core::marker::PhantomData<fn() -> (T0,)>);
-    pub struct Div<T0>(core::marker::PhantomData<fn() -> (T0,)>);
-    pub struct Dvd<T0>(core::marker::PhantomData<fn() -> (T0,)>);
-    pub struct Backtrackable<T1>(core::marker::PhantomData<fn() -> (T1,)>);
     pub struct Result<T0, T1, T2>(core::marker::PhantomData<fn() -> (T0, T1, T2)>);
     pub struct Except<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
     pub struct Fin;
     pub struct Functor<T0>(core::marker::PhantomData<fn() -> (T0,)>);
-    pub struct HAdd<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
-    pub struct HAnd<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
-    pub struct HAndThen<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
     pub struct HAppend<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
-    pub struct HDiv<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
-    pub struct HMod<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
-    pub struct HMul<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
-    pub struct HOr<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
-    pub struct HOrElse<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
-    pub struct HPow<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
-    pub struct HSMul<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
-    pub struct HShiftLeft<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
-    pub struct HShiftRight<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
-    pub struct HSub<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
-    pub struct HXor<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
     pub struct Hashable<T0>(core::marker::PhantomData<fn() -> (T0,)>);
-    pub struct HomogeneousPow<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct Inhabited<T0>(core::marker::PhantomData<fn() -> (T0,)>);
-    pub struct Inv<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct LE<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct LT<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct Context;
@@ -5564,54 +3747,31 @@ pub mod kinds {
     #[lean(name = "Lean.TSyntax", rust = crate::init::prelude::TSyntax, structure)]
     #[lean(reprfield = "raw", get = raw)]
     pub struct TSyntax;
-    pub struct MProd<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
-    pub struct Max<T0>(core::marker::PhantomData<fn() -> (T0,)>);
-    pub struct Membership<T1>(core::marker::PhantomData<fn() -> (T1,)>);
-    pub struct Min<T0>(core::marker::PhantomData<fn() -> (T0,)>);
-    pub struct Mod<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct Monad<T0>(core::marker::PhantomData<fn() -> (T0,)>);
-    pub struct MonadEval<T1>(core::marker::PhantomData<fn() -> (T1,)>);
-    pub struct MonadEvalT<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
     pub struct MonadExcept<T1>(core::marker::PhantomData<fn() -> (T1,)>);
     pub struct MonadExceptOf<T1>(core::marker::PhantomData<fn() -> (T1,)>);
     pub struct MonadFunctor<T1>(core::marker::PhantomData<fn() -> (T1,)>);
     pub struct MonadFunctorT<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
     pub struct MonadLift<T1>(core::marker::PhantomData<fn() -> (T1,)>);
     pub struct MonadLiftT<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
-    pub struct MonadReader<T1>(core::marker::PhantomData<fn() -> (T1,)>);
     pub struct MonadReaderOf<T1>(core::marker::PhantomData<fn() -> (T1,)>);
     pub struct MonadState<T1>(core::marker::PhantomData<fn() -> (T1,)>);
     pub struct MonadStateOf<T1>(core::marker::PhantomData<fn() -> (T1,)>);
     pub struct MonadWithReader<T1>(core::marker::PhantomData<fn() -> (T1,)>);
     pub struct MonadWithReaderOf<T1>(core::marker::PhantomData<fn() -> (T1,)>);
-    pub struct Mul<T0>(core::marker::PhantomData<fn() -> (T0,)>);
-    pub struct NatPow<T0>(core::marker::PhantomData<fn() -> (T0,)>);
-    pub struct Neg<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct OfNat<T0>(core::marker::PhantomData<fn() -> (T0,)>);
-    pub struct One<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct OrElse<T0>(core::marker::PhantomData<fn() -> (T0,)>);
-    pub struct OrOp<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct PLift<T0>(core::marker::PhantomData<fn() -> (T0,)>);
-    pub struct PProd<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
-    pub struct PULift<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct PUnit;
-    pub struct Pow<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
     pub struct Pure<T0>(core::marker::PhantomData<fn() -> (T0,)>);
-    pub struct SMul<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
     pub struct Seq<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct SeqLeft<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct SeqRight<T0>(core::marker::PhantomData<fn() -> (T0,)>);
-    pub struct ShiftLeft<T0>(core::marker::PhantomData<fn() -> (T0,)>);
-    pub struct ShiftRight<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     #[derive(lean_derive::Hashable)]
     #[lean(name = "String.Pos.Raw", rust = crate::init::prelude::PosRaw, structure)]
     #[lean(raw = byte_idx)]
     pub struct PosRaw;
-    pub struct Sub<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct SubstringRaw;
     pub struct Subtype<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
-    pub struct Trans<T0, T1, T2, T3, T4>(core::marker::PhantomData<fn() -> (T0, T1, T2, T3, T4)>);
     pub struct ULift<T0>(core::marker::PhantomData<fn() -> (T0,)>);
-    pub struct XorOp<T0>(core::marker::PhantomData<fn() -> (T0,)>);
-    pub struct Zero<T0>(core::marker::PhantomData<fn() -> (T0,)>);
 }

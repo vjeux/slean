@@ -75,20 +75,14 @@ pub trait LetRecDeclViewApi: Sized {
     fn with_attrs(self, v: lean_obj::LArray<crate::lean::elab::attributes::Attribute>) -> Self;
     /// `shortDeclName`
     fn short_decl_name(&self) -> &crate::init::prelude::Name;
-    /// `{ self with shortDeclName := v }`
-    fn with_short_decl_name(self, v: crate::init::prelude::Name) -> Self;
     /// `declName`
     fn decl_name(&self) -> &crate::init::prelude::Name;
     /// `{ self with declName := v }`
     fn with_decl_name(self, v: crate::init::prelude::Name) -> Self;
     /// `parentName?`
     fn parent_name_q(&self) -> &crate::Option<crate::init::prelude::Name>;
-    /// `{ self with parentName? := v }`
-    fn with_parent_name_q(self, v: crate::Option<crate::init::prelude::Name>) -> Self;
     /// `binderIds`
     fn binder_ids(&self) -> &lean_obj::LArray<crate::init::prelude::Syntax>;
-    /// `{ self with binderIds := v }`
-    fn with_binder_ids(self, v: lean_obj::LArray<crate::init::prelude::Syntax>) -> Self;
     /// `binders`
     fn binders(&self) -> &crate::init::prelude::Syntax;
     /// `{ self with binders := v }`
@@ -103,16 +97,9 @@ pub trait LetRecDeclViewApi: Sized {
     fn with_mvar(self, v: crate::lean::expr::Expr) -> Self;
     /// `valStx`
     fn val_stx(&self) -> &crate::init::prelude::Syntax;
-    /// `{ self with valStx := v }`
-    fn with_val_stx(self, v: crate::init::prelude::Syntax) -> Self;
     /// `termination`
     fn termination(&self)
     -> &crate::lean::elab::pre_definition::termination_hint::TerminationHints;
-    /// `{ self with termination := v }`
-    fn with_termination(
-        self,
-        v: crate::lean::elab::pre_definition::termination_hint::TerminationHints,
-    ) -> Self;
     /// `docString?`
     fn doc_string_q(&self) -> &crate::Option<crate::init::prelude::TSyntax>;
     /// `{ self with docString? := v }`
@@ -198,14 +185,6 @@ impl LetRecDeclViewApi for LetRecDeclView {
             .unwrap_or_else(|| panic!("LetRecDeclView: not a LetRecDeclView: {:?}", self.obj()));
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_short_decl_name(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn decl_name(&self) -> &crate::init::prelude::Name {
         let c = self
             .obj()
@@ -230,14 +209,6 @@ impl LetRecDeclViewApi for LetRecDeclView {
             .unwrap_or_else(|| panic!("LetRecDeclView: not a LetRecDeclView: {:?}", self.obj()));
         <crate::Option<crate::init::prelude::Name> as lean_obj::Value>::cast_ref(c.field(4))
     }
-    fn with_parent_name_q(self, v: crate::Option<crate::init::prelude::Name>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn binder_ids(&self) -> &lean_obj::LArray<crate::init::prelude::Syntax> {
         let c = self
             .obj()
@@ -245,14 +216,6 @@ impl LetRecDeclViewApi for LetRecDeclView {
             .filter(|c| c.tag() == 0 && c.has_shape(12, 0))
             .unwrap_or_else(|| panic!("LetRecDeclView: not a LetRecDeclView: {:?}", self.obj()));
         <lean_obj::LArray<crate::init::prelude::Syntax> as lean_obj::Value>::cast_ref(c.field(5))
-    }
-    fn with_binder_ids(self, v: lean_obj::LArray<crate::init::prelude::Syntax>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(5, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn binders(&self) -> &crate::init::prelude::Syntax {
         let c = self
@@ -310,14 +273,6 @@ impl LetRecDeclViewApi for LetRecDeclView {
             .unwrap_or_else(|| panic!("LetRecDeclView: not a LetRecDeclView: {:?}", self.obj()));
         <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(9))
     }
-    fn with_val_stx(self, v: crate::init::prelude::Syntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(9, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn termination(
         &self,
     ) -> &crate::lean::elab::pre_definition::termination_hint::TerminationHints {
@@ -327,17 +282,6 @@ impl LetRecDeclViewApi for LetRecDeclView {
             .filter(|c| c.tag() == 0 && c.has_shape(12, 0))
             .unwrap_or_else(|| panic!("LetRecDeclView: not a LetRecDeclView: {:?}", self.obj()));
         <crate::lean::elab::pre_definition::termination_hint::TerminationHints as lean_obj::Value>::cast_ref(c.field(10))
-    }
-    fn with_termination(
-        self,
-        v: crate::lean::elab::pre_definition::termination_hint::TerminationHints,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(10, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn doc_string_q(&self) -> &crate::Option<crate::init::prelude::TSyntax> {
         let c = self
@@ -397,8 +341,6 @@ pub trait LetRecViewApi: Sized {
     fn with_decls(self, v: lean_obj::LArray<crate::lean::elab::let_rec::LetRecDeclView>) -> Self;
     /// `body`
     fn body(&self) -> &crate::init::prelude::Syntax;
-    /// `{ self with body := v }`
-    fn with_body(self, v: crate::init::prelude::Syntax) -> Self;
 }
 
 impl LetRecViewApi for LetRecView {
@@ -443,14 +385,6 @@ impl LetRecViewApi for LetRecView {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("LetRecView: not a LetRecView: {:?}", self.obj()));
         <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_body(self, v: crate::init::prelude::Syntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

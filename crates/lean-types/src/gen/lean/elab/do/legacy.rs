@@ -990,20 +990,12 @@ pub trait DoIfViewApi: Sized {
     fn with_ref(self, v: crate::init::prelude::Syntax) -> Self;
     /// `optIdent`
     fn opt_ident(&self) -> &crate::init::prelude::Syntax;
-    /// `{ self with optIdent := v }`
-    fn with_opt_ident(self, v: crate::init::prelude::Syntax) -> Self;
     /// `cond`
     fn cond(&self) -> &crate::init::prelude::Syntax;
-    /// `{ self with cond := v }`
-    fn with_cond(self, v: crate::init::prelude::Syntax) -> Self;
     /// `thenBranch`
     fn then_branch(&self) -> &crate::init::prelude::Syntax;
-    /// `{ self with thenBranch := v }`
-    fn with_then_branch(self, v: crate::init::prelude::Syntax) -> Self;
     /// `elseBranch`
     fn else_branch(&self) -> &crate::init::prelude::Syntax;
-    /// `{ self with elseBranch := v }`
-    fn with_else_branch(self, v: crate::init::prelude::Syntax) -> Self;
 }
 
 impl DoIfViewApi for DoIfView {
@@ -1053,14 +1045,6 @@ impl DoIfViewApi for DoIfView {
             .unwrap_or_else(|| panic!("DoIfView: not a DoIfView: {:?}", self.obj()));
         <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_opt_ident(self, v: crate::init::prelude::Syntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn cond(&self) -> &crate::init::prelude::Syntax {
         let c = self
             .obj()
@@ -1068,14 +1052,6 @@ impl DoIfViewApi for DoIfView {
             .filter(|c| c.tag() == 0 && c.has_shape(5, 0))
             .unwrap_or_else(|| panic!("DoIfView: not a DoIfView: {:?}", self.obj()));
         <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_cond(self, v: crate::init::prelude::Syntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn then_branch(&self) -> &crate::init::prelude::Syntax {
         let c = self
@@ -1085,14 +1061,6 @@ impl DoIfViewApi for DoIfView {
             .unwrap_or_else(|| panic!("DoIfView: not a DoIfView: {:?}", self.obj()));
         <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(3))
     }
-    fn with_then_branch(self, v: crate::init::prelude::Syntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn else_branch(&self) -> &crate::init::prelude::Syntax {
         let c = self
             .obj()
@@ -1100,14 +1068,6 @@ impl DoIfViewApi for DoIfView {
             .filter(|c| c.tag() == 0 && c.has_shape(5, 0))
             .unwrap_or_else(|| panic!("DoIfView: not a DoIfView: {:?}", self.obj()));
         <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(4))
-    }
-    fn with_else_branch(self, v: crate::init::prelude::Syntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -1163,8 +1123,6 @@ pub trait JPDeclApi: Sized {
     ) -> Self;
     /// `body`
     fn body(&self) -> &crate::lean::elab::r#do::legacy::Code;
-    /// `{ self with body := v }`
-    fn with_body(self, v: crate::lean::elab::r#do::legacy::Code) -> Self;
 }
 
 impl JPDeclApi for JPDecl {
@@ -1231,14 +1189,6 @@ impl JPDeclApi for JPDecl {
             .unwrap_or_else(|| panic!("JPDecl: not a JPDecl: {:?}", self.obj()));
         <crate::lean::elab::r#do::legacy::Code as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_body(self, v: crate::lean::elab::r#do::legacy::Code) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
 }
 
 /// The fields of [`Catch`] (`Lean.Elab.Term.Do.ToCodeBlock.Catch`), borrowed.
@@ -1291,12 +1241,8 @@ pub trait CatchApi: Sized {
     fn with_x(self, v: crate::init::prelude::Syntax) -> Self;
     /// `optType`
     fn opt_type(&self) -> &crate::init::prelude::Syntax;
-    /// `{ self with optType := v }`
-    fn with_opt_type(self, v: crate::init::prelude::Syntax) -> Self;
     /// `codeBlock`
     fn code_block(&self) -> &crate::lean::elab::r#do::legacy::CodeBlock;
-    /// `{ self with codeBlock := v }`
-    fn with_code_block(self, v: crate::lean::elab::r#do::legacy::CodeBlock) -> Self;
 }
 
 impl CatchApi for Catch {
@@ -1342,14 +1288,6 @@ impl CatchApi for Catch {
             .unwrap_or_else(|| panic!("Catch: not a Catch: {:?}", self.obj()));
         <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_opt_type(self, v: crate::init::prelude::Syntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn code_block(&self) -> &crate::lean::elab::r#do::legacy::CodeBlock {
         let c = self
             .obj()
@@ -1357,14 +1295,6 @@ impl CatchApi for Catch {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("Catch: not a Catch: {:?}", self.obj()));
         <crate::lean::elab::r#do::legacy::CodeBlock as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_code_block(self, v: crate::lean::elab::r#do::legacy::CodeBlock) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -1437,8 +1367,6 @@ pub trait ToCodeBlockContextApi: Sized {
     fn with_m(self, v: crate::init::prelude::Syntax) -> Self;
     /// `returnType`
     fn return_type(&self) -> &crate::init::prelude::Syntax;
-    /// `{ self with returnType := v }`
-    fn with_return_type(self, v: crate::init::prelude::Syntax) -> Self;
     /// `mutableVars`
     fn mutable_vars(
         &self,
@@ -1540,14 +1468,6 @@ impl ToCodeBlockContextApi for ToCodeBlockContext {
                 )
             });
         <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_return_type(self, v: crate::init::prelude::Syntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn mutable_vars(
         &self,
@@ -1772,8 +1692,6 @@ pub trait ToTermContextApi: Sized {
     fn with_m(self, v: crate::init::prelude::Syntax) -> Self;
     /// `returnType`
     fn return_type(&self) -> &crate::init::prelude::Syntax;
-    /// `{ self with returnType := v }`
-    fn with_return_type(self, v: crate::init::prelude::Syntax) -> Self;
     /// `uvars`
     fn uvars(&self) -> &lean_obj::LArray<crate::init::prelude::Syntax>;
     /// `{ self with uvars := v }`
@@ -1828,14 +1746,6 @@ impl ToTermContextApi for ToTermContext {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 1))
             .unwrap_or_else(|| panic!("ToTermContext: not a ToTermContext: {:?}", self.obj()));
         <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_return_type(self, v: crate::init::prelude::Syntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn uvars(&self) -> &lean_obj::LArray<crate::init::prelude::Syntax> {
         let c = self
@@ -1964,8 +1874,6 @@ pub trait ExtractMonadResultApi: Sized {
     fn with_m(self, v: crate::lean::expr::Expr) -> Self;
     /// `returnType`
     fn return_type(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with returnType := v }`
-    fn with_return_type(self, v: crate::lean::expr::Expr) -> Self;
     /// `expectedType`
     fn expected_type(&self) -> &crate::lean::expr::Expr;
     /// `{ self with expectedType := v }`
@@ -2024,14 +1932,6 @@ impl ExtractMonadResultApi for ExtractMonadResult {
                 )
             });
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_return_type(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn expected_type(&self) -> &crate::lean::expr::Expr {
         let c = self

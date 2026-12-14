@@ -57,16 +57,12 @@ pub trait WPAppApi: Sized {
     fn with_expr(self, v: crate::lean::expr::Expr) -> Self;
     /// `head`
     fn head(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with head := v }`
-    fn with_head(self, v: crate::lean::expr::Expr) -> Self;
     /// `args`
     fn args(&self) -> &lean_obj::LArray<crate::lean::expr::Expr>;
     /// `{ self with args := v }`
     fn with_args(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self;
     /// `excessArgs`
     fn excess_args(&self) -> &lean_obj::LArray<crate::lean::expr::Expr>;
-    /// `{ self with excessArgs := v }`
-    fn with_excess_args(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self;
 }
 
 impl WPAppApi for WPApp {
@@ -114,14 +110,6 @@ impl WPAppApi for WPApp {
             .unwrap_or_else(|| panic!("WPApp: not a WPApp: {:?}", self.obj()));
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_head(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn args(&self) -> &lean_obj::LArray<crate::lean::expr::Expr> {
         let c = self
             .obj()
@@ -145,14 +133,6 @@ impl WPAppApi for WPApp {
             .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
             .unwrap_or_else(|| panic!("WPApp: not a WPApp: {:?}", self.obj()));
         <lean_obj::LArray<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_excess_args(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

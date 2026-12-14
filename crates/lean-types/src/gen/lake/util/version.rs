@@ -51,35 +51,6 @@ impl crate::BoxedScalar for ComparatorOp {
     }
 }
 
-/// `Lake.DecodeVersion`, represented by its field `decodeVersion`.
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::DecodeVersion<T0> {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type DecodeVersion<T0> = lean_obj::Lean<kinds::DecodeVersion<T0>>;
-
-/// Constructor and field of [`DecodeVersion`].
-pub trait DecodeVersionApi<T0>: Sized {
-    /// `Lake.DecodeVersion.mk`
-    fn mk(decode_version: lean_obj::Obj) -> Self;
-    fn decode_version(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value> DecodeVersionApi<T0> for DecodeVersion<T0> {
-    fn mk(decode_version: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(decode_version))
-    }
-    fn decode_version(&self) -> &lean_obj::Obj {
-        self.view()
-    }
-}
-
 /// The fields of [`SemVerCore`] (`Lake.SemVerCore`), borrowed.
 pub struct SemVerCoreView<'a> {
     /// `major`
@@ -522,80 +493,8 @@ impl VerRangeApi for VerRange {
     }
 }
 
-/// The constructors of [`VerComponent`] (`_private.Lake.Util.Version.0.Lake.VerComponent`), fields borrowed.
-pub enum VerComponentView<'a> {
-    /// `_private.Lake.Util.Version.0.Lake.VerComponent.none`
-    None,
-    /// `_private.Lake.Util.Version.0.Lake.VerComponent.wild`
-    Wild,
-    /// `_private.Lake.Util.Version.0.Lake.VerComponent.nat`
-    Nat { n: &'a lean_obj::Nat },
-    #[doc(hidden)]
-    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
-}
-
-impl lean_obj::Kind for kinds::VerComponent {
-    type View<'a> = VerComponentView<'a>;
-    #[allow(unreachable_code)]
-    fn view(o: &lean_obj::Obj) -> VerComponentView<'_> {
-        if let Some(i) = o.unbox() {
-            return match i {
-                0 => VerComponentView::None,
-                1 => VerComponentView::Wild,
-                _ => panic!("VerComponent: invalid boxed constructor {i}"),
-            };
-        }
-        let c = o
-            .ctor()
-            .unwrap_or_else(|| panic!("VerComponent: not a constructor: {o:?}"));
-        match c.tag() {
-            2 if c.has_shape(1, 0) => VerComponentView::Nat {
-                n: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(0)),
-            },
-            t => panic!("VerComponent: constructor {t} with {} fields", c.num_objs()),
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        match o.unbox() {
-            Some(i) => [0usize, 1usize].contains(&i),
-            None => o.ctor().is_some_and(|c| match c.tag() {
-                2 => c.has_shape(1, 0),
-                _ => false,
-            }),
-        }
-    }
-}
-
-/// `_private.Lake.Util.Version.0.Lake.VerComponent`
-pub type VerComponent = lean_obj::Lean<kinds::VerComponent>;
-
-/// Constructors of [`VerComponent`].
-pub trait VerComponentApi: Sized {
-    /// `_private.Lake.Util.Version.0.Lake.VerComponent.none`
-    fn none() -> Self;
-    /// `_private.Lake.Util.Version.0.Lake.VerComponent.wild`
-    fn wild() -> Self;
-    /// `_private.Lake.Util.Version.0.Lake.VerComponent.nat`
-    fn nat(n: lean_obj::Nat) -> Self;
-}
-
-impl VerComponentApi for VerComponent {
-    fn none() -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Obj::boxed(0))
-    }
-    fn wild() -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Obj::boxed(1))
-    }
-    fn nat(n: lean_obj::Nat) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(2, [lean_obj::Value::into_obj(n)], 0).finish(),
-        )
-    }
-}
-
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
-    pub struct DecodeVersion<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     #[derive(
         lean_derive::Repr, lean_derive::Inhabited, lean_derive::DecidableEq, lean_derive::Ord,
     )]
@@ -637,5 +536,4 @@ pub mod kinds {
     #[lean(reprfield = "toString", get = to_string)]
     #[lean(reprfield = "clauses", get = clauses)]
     pub struct VerRange;
-    pub struct VerComponent;
 }

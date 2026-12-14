@@ -107,16 +107,10 @@ pub trait MonadTraceApi<T0>: Sized {
     ) -> Self;
     /// `modifyTraceState`
     fn modify_trace_state(&self) -> &lean_obj::Obj;
-    /// `{ self with modifyTraceState := v }`
-    fn with_modify_trace_state(self, v: lean_obj::Obj) -> Self;
     /// `getTraceState`
     fn get_trace_state(&self) -> &T0;
-    /// `{ self with getTraceState := v }`
-    fn with_get_trace_state(self, v: T0) -> Self;
     /// `getInheritedTraceOptions`
     fn get_inherited_trace_options(&self) -> &T0;
-    /// `{ self with getInheritedTraceOptions := v }`
-    fn with_get_inherited_trace_options(self, v: T0) -> Self;
 }
 
 impl<T0: lean_obj::Value> MonadTraceApi<T0> for MonadTrace<T0> {
@@ -146,14 +140,6 @@ impl<T0: lean_obj::Value> MonadTraceApi<T0> for MonadTrace<T0> {
             .unwrap_or_else(|| panic!("MonadTrace: not a MonadTrace: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_modify_trace_state(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn get_trace_state(&self) -> &T0 {
         let c = self
             .obj()
@@ -162,14 +148,6 @@ impl<T0: lean_obj::Value> MonadTraceApi<T0> for MonadTrace<T0> {
             .unwrap_or_else(|| panic!("MonadTrace: not a MonadTrace: {:?}", self.obj()));
         <T0 as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_get_trace_state(self, v: T0) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn get_inherited_trace_options(&self) -> &T0 {
         let c = self
             .obj()
@@ -177,14 +155,6 @@ impl<T0: lean_obj::Value> MonadTraceApi<T0> for MonadTrace<T0> {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("MonadTrace: not a MonadTrace: {:?}", self.obj()));
         <T0 as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_get_inherited_trace_options(self, v: T0) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

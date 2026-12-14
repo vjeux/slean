@@ -372,24 +372,14 @@ pub trait ClosureStateApi: Sized {
     ) -> Self;
     /// `newLocalDecls`
     fn new_local_decls(&self) -> &lean_obj::LArray<crate::lean::local_context::LocalDecl>;
-    /// `{ self with newLocalDecls := v }`
-    fn with_new_local_decls(
-        self,
-        v: lean_obj::LArray<crate::lean::local_context::LocalDecl>,
-    ) -> Self;
     /// `localDecls`
     fn local_decls(&self) -> &lean_obj::LArray<crate::lean::local_context::LocalDecl>;
     /// `{ self with localDecls := v }`
     fn with_local_decls(self, v: lean_obj::LArray<crate::lean::local_context::LocalDecl>) -> Self;
     /// `newLetDecls`
     fn new_let_decls(&self) -> &lean_obj::LArray<crate::lean::local_context::LocalDecl>;
-    /// `{ self with newLetDecls := v }`
-    fn with_new_let_decls(self, v: lean_obj::LArray<crate::lean::local_context::LocalDecl>)
-    -> Self;
     /// `exprArgs`
     fn expr_args(&self) -> &lean_obj::LArray<crate::lean::expr::Expr>;
-    /// `{ self with exprArgs := v }`
-    fn with_expr_args(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self;
 }
 
 impl ClosureStateApi for ClosureState {
@@ -423,17 +413,6 @@ impl ClosureStateApi for ClosureState {
             c.field(0),
         )
     }
-    fn with_new_local_decls(
-        self,
-        v: lean_obj::LArray<crate::lean::local_context::LocalDecl>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn local_decls(&self) -> &lean_obj::LArray<crate::lean::local_context::LocalDecl> {
         let c = self
             .obj()
@@ -462,17 +441,6 @@ impl ClosureStateApi for ClosureState {
             c.field(2),
         )
     }
-    fn with_new_let_decls(
-        self,
-        v: lean_obj::LArray<crate::lean::local_context::LocalDecl>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn expr_args(&self) -> &lean_obj::LArray<crate::lean::expr::Expr> {
         let c = self
             .obj()
@@ -480,14 +448,6 @@ impl ClosureStateApi for ClosureState {
             .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
             .unwrap_or_else(|| panic!("ClosureState: not a ClosureState: {:?}", self.obj()));
         <lean_obj::LArray<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_expr_args(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -628,8 +588,6 @@ pub trait LetRecClosureApi: Sized {
     fn with_local_decls(self, v: lean_obj::LArray<crate::lean::local_context::LocalDecl>) -> Self;
     /// `closed`
     fn closed(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with closed := v }`
-    fn with_closed(self, v: crate::lean::expr::Expr) -> Self;
     /// `toLift`
     fn to_lift(&self) -> &crate::lean::elab::term::term_elab_m::LetRecToLift;
     /// `{ self with toLift := v }`
@@ -698,14 +656,6 @@ impl LetRecClosureApi for LetRecClosure {
             .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
             .unwrap_or_else(|| panic!("LetRecClosure: not a LetRecClosure: {:?}", self.obj()));
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_closed(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn to_lift(&self) -> &crate::lean::elab::term::term_elab_m::LetRecToLift {
         let c = self

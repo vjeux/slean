@@ -282,16 +282,10 @@ pub trait StatsApi: Sized {
     ) -> Self;
     /// `numNodes`
     fn num_nodes(&self) -> &lean_obj::Nat;
-    /// `{ self with numNodes := v }`
-    fn with_num_nodes(self, v: lean_obj::Nat) -> Self;
     /// `numNull`
     fn num_null(&self) -> &lean_obj::Nat;
-    /// `{ self with numNull := v }`
-    fn with_num_null(self, v: lean_obj::Nat) -> Self;
     /// `numCollisions`
     fn num_collisions(&self) -> &lean_obj::Nat;
-    /// `{ self with numCollisions := v }`
-    fn with_num_collisions(self, v: lean_obj::Nat) -> Self;
     /// `maxDepth`
     fn max_depth(&self) -> &lean_obj::Nat;
     /// `{ self with maxDepth := v }`
@@ -327,14 +321,6 @@ impl StatsApi for Stats {
             .unwrap_or_else(|| panic!("Stats: not a Stats: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_num_nodes(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn num_null(&self) -> &lean_obj::Nat {
         let c = self
             .obj()
@@ -343,14 +329,6 @@ impl StatsApi for Stats {
             .unwrap_or_else(|| panic!("Stats: not a Stats: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_num_null(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn num_collisions(&self) -> &lean_obj::Nat {
         let c = self
             .obj()
@@ -358,14 +336,6 @@ impl StatsApi for Stats {
             .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
             .unwrap_or_else(|| panic!("Stats: not a Stats: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_num_collisions(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn max_depth(&self) -> &lean_obj::Nat {
         let c = self

@@ -52,35 +52,20 @@ pub trait TacticContextApi: Sized {
     ) -> Self;
     /// `exprDef`
     fn expr_def(&self) -> &crate::init::prelude::Name;
-    /// `{ self with exprDef := v }`
-    fn with_expr_def(self, v: crate::init::prelude::Name) -> Self;
     /// `certDef`
     fn cert_def(&self) -> &crate::init::prelude::Name;
-    /// `{ self with certDef := v }`
-    fn with_cert_def(self, v: crate::init::prelude::Name) -> Self;
     /// `reflectionDef`
     fn reflection_def(&self) -> &crate::init::prelude::Name;
-    /// `{ self with reflectionDef := v }`
-    fn with_reflection_def(self, v: crate::init::prelude::Name) -> Self;
     /// `solver`
     fn solver(&self) -> &crate::init::system::file_path::FilePath;
-    /// `{ self with solver := v }`
-    fn with_solver(self, v: crate::init::system::file_path::FilePath) -> Self;
     /// `lratPath`
     fn lrat_path(&self) -> &crate::init::system::file_path::FilePath;
-    /// `{ self with lratPath := v }`
-    fn with_lrat_path(self, v: crate::init::system::file_path::FilePath) -> Self;
     /// `config`
     fn config(&self) -> &crate::lean_std::tactic::bv_decide::syntax::BVDecideConfig;
     /// `{ self with config := v }`
     fn with_config(self, v: crate::lean_std::tactic::bv_decide::syntax::BVDecideConfig) -> Self;
     /// `restrictedTypes`
     fn restricted_types(&self) -> &crate::Option<lean_obj::LArray<crate::init::prelude::Name>>;
-    /// `{ self with restrictedTypes := v }`
-    fn with_restricted_types(
-        self,
-        v: crate::Option<lean_obj::LArray<crate::init::prelude::Name>>,
-    ) -> Self;
 }
 
 impl TacticContextApi for TacticContext {
@@ -118,14 +103,6 @@ impl TacticContextApi for TacticContext {
             .unwrap_or_else(|| panic!("TacticContext: not a TacticContext: {:?}", self.obj()));
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_expr_def(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn cert_def(&self) -> &crate::init::prelude::Name {
         let c = self
             .obj()
@@ -133,14 +110,6 @@ impl TacticContextApi for TacticContext {
             .filter(|c| c.tag() == 0 && c.has_shape(7, 0))
             .unwrap_or_else(|| panic!("TacticContext: not a TacticContext: {:?}", self.obj()));
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_cert_def(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn reflection_def(&self) -> &crate::init::prelude::Name {
         let c = self
@@ -150,14 +119,6 @@ impl TacticContextApi for TacticContext {
             .unwrap_or_else(|| panic!("TacticContext: not a TacticContext: {:?}", self.obj()));
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_reflection_def(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn solver(&self) -> &crate::init::system::file_path::FilePath {
         let c = self
             .obj()
@@ -166,14 +127,6 @@ impl TacticContextApi for TacticContext {
             .unwrap_or_else(|| panic!("TacticContext: not a TacticContext: {:?}", self.obj()));
         <crate::init::system::file_path::FilePath as lean_obj::Value>::cast_ref(c.field(3))
     }
-    fn with_solver(self, v: crate::init::system::file_path::FilePath) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn lrat_path(&self) -> &crate::init::system::file_path::FilePath {
         let c = self
             .obj()
@@ -181,14 +134,6 @@ impl TacticContextApi for TacticContext {
             .filter(|c| c.tag() == 0 && c.has_shape(7, 0))
             .unwrap_or_else(|| panic!("TacticContext: not a TacticContext: {:?}", self.obj()));
         <crate::init::system::file_path::FilePath as lean_obj::Value>::cast_ref(c.field(4))
-    }
-    fn with_lrat_path(self, v: crate::init::system::file_path::FilePath) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn config(&self) -> &crate::lean_std::tactic::bv_decide::syntax::BVDecideConfig {
         let c = self
@@ -217,17 +162,6 @@ impl TacticContextApi for TacticContext {
         <crate::Option<lean_obj::LArray<crate::init::prelude::Name>> as lean_obj::Value>::cast_ref(
             c.field(6),
         )
-    }
-    fn with_restricted_types(
-        self,
-        v: crate::Option<lean_obj::LArray<crate::init::prelude::Name>>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(6, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

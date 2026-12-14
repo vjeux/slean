@@ -49,8 +49,6 @@ pub trait HypApi: Sized {
     fn with_name(self, v: crate::init::prelude::Name) -> Self;
     /// `uniq`
     fn uniq(&self) -> &crate::init::prelude::Name;
-    /// `{ self with uniq := v }`
-    fn with_uniq(self, v: crate::init::prelude::Name) -> Self;
     /// `p`
     fn p(&self) -> &crate::lean::expr::Expr;
     /// `{ self with p := v }`
@@ -99,14 +97,6 @@ impl HypApi for Hyp {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("Hyp: not a Hyp: {:?}", self.obj()));
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_uniq(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn p(&self) -> &crate::lean::expr::Expr {
         let c = self

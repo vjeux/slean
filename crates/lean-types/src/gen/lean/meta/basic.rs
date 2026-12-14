@@ -2276,12 +2276,8 @@ pub trait FunInfoApi: Sized {
     ) -> Self;
     /// `paramInfo`
     fn param_info(&self) -> &lean_obj::LArray<crate::lean::meta::basic::ParamInfo>;
-    /// `{ self with paramInfo := v }`
-    fn with_param_info(self, v: lean_obj::LArray<crate::lean::meta::basic::ParamInfo>) -> Self;
     /// `resultDeps`
     fn result_deps(&self) -> &lean_obj::LArray<lean_obj::Nat>;
-    /// `{ self with resultDeps := v }`
-    fn with_result_deps(self, v: lean_obj::LArray<lean_obj::Nat>) -> Self;
 }
 
 impl FunInfoApi for FunInfo {
@@ -2311,14 +2307,6 @@ impl FunInfoApi for FunInfo {
             c.field(0),
         )
     }
-    fn with_param_info(self, v: lean_obj::LArray<crate::lean::meta::basic::ParamInfo>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn result_deps(&self) -> &lean_obj::LArray<lean_obj::Nat> {
         let c = self
             .obj()
@@ -2326,14 +2314,6 @@ impl FunInfoApi for FunInfo {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("FunInfo: not a FunInfo: {:?}", self.obj()));
         <lean_obj::LArray<lean_obj::Nat> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_result_deps(self, v: lean_obj::LArray<lean_obj::Nat>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -3693,19 +3673,10 @@ pub trait SynthNormClosureApi: Sized {
     fn fvar_set(
         &self,
     ) -> &crate::lean::data::persistent_hash_set::PersistentHashSet<crate::lean::expr::FVarId>;
-    /// `{ self with fvarSet := v }`
-    fn with_fvar_set(
-        self,
-        v: crate::lean::data::persistent_hash_set::PersistentHashSet<crate::lean::expr::FVarId>,
-    ) -> Self;
     /// `idx2fvar`
     fn idx2fvar(&self) -> &lean_obj::LArray<crate::lean::expr::Expr>;
-    /// `{ self with idx2fvar := v }`
-    fn with_idx2fvar(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self;
     /// `types`
     fn types(&self) -> &lean_obj::LArray<crate::lean::expr::Expr>;
-    /// `{ self with types := v }`
-    fn with_types(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self;
 }
 
 impl SynthNormClosureApi for SynthNormClosure {
@@ -3741,17 +3712,6 @@ impl SynthNormClosureApi for SynthNormClosure {
             });
         <crate::lean::data::persistent_hash_set::PersistentHashSet<crate::lean::expr::FVarId> as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_fvar_set(
-        self,
-        v: crate::lean::data::persistent_hash_set::PersistentHashSet<crate::lean::expr::FVarId>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn idx2fvar(&self) -> &lean_obj::LArray<crate::lean::expr::Expr> {
         let c = self
             .obj()
@@ -3762,14 +3722,6 @@ impl SynthNormClosureApi for SynthNormClosure {
             });
         <lean_obj::LArray<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_idx2fvar(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn types(&self) -> &lean_obj::LArray<crate::lean::expr::Expr> {
         let c = self
             .obj()
@@ -3779,14 +3731,6 @@ impl SynthNormClosureApi for SynthNormClosure {
                 panic!("SynthNormClosure: not a SynthNormClosure: {:?}", self.obj())
             });
         <lean_obj::LArray<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_types(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -3843,12 +3787,8 @@ pub trait SynthNormClosureMemoApi: Sized {
     fn with_decls(self, v: lean_obj::LArray<crate::lean::local_context::LocalDecl>) -> Self;
     /// `closure?`
     fn closure_q(&self) -> &crate::Option<crate::lean::meta::basic::SynthNormClosure>;
-    /// `{ self with closure? := v }`
-    fn with_closure_q(self, v: crate::Option<crate::lean::meta::basic::SynthNormClosure>) -> Self;
     /// `stuckType?`
     fn stuck_type_q(&self) -> &crate::Option<crate::lean::expr::Expr>;
-    /// `{ self with stuckType? := v }`
-    fn with_stuck_type_q(self, v: crate::Option<crate::lean::expr::Expr>) -> Self;
 }
 
 impl SynthNormClosureMemoApi for SynthNormClosureMemo {
@@ -3936,14 +3876,6 @@ impl SynthNormClosureMemoApi for SynthNormClosureMemo {
             c.field(2),
         )
     }
-    fn with_closure_q(self, v: crate::Option<crate::lean::meta::basic::SynthNormClosure>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn stuck_type_q(&self) -> &crate::Option<crate::lean::expr::Expr> {
         let c = self
             .obj()
@@ -3956,14 +3888,6 @@ impl SynthNormClosureMemoApi for SynthNormClosureMemo {
                 )
             });
         <crate::Option<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_stuck_type_q(self, v: crate::Option<crate::lean::expr::Expr>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -4260,11 +4184,6 @@ pub trait RealizeValueResultApi: Sized {
     fn res_q(
         &self,
     ) -> &crate::init::prelude::Except<crate::lean::exception::Exception, lean_obj::Obj>;
-    /// `{ self with res? := v }`
-    fn with_res_q(
-        self,
-        v: crate::init::prelude::Except<crate::lean::exception::Exception, lean_obj::Obj>,
-    ) -> Self;
     /// `snap?`
     fn snap_q(&self) -> &crate::Option<crate::lean::language::basic::SnapshotTree>;
     /// `{ self with snap? := v }`
@@ -4302,17 +4221,6 @@ impl RealizeValueResultApi for RealizeValueResult {
                 )
             });
         <crate::init::prelude::Except<crate::lean::exception::Exception, lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_res_q(
-        self,
-        v: crate::init::prelude::Except<crate::lean::exception::Exception, lean_obj::Obj>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn snap_q(&self) -> &crate::Option<crate::lean::language::basic::SnapshotTree> {
         let c = self

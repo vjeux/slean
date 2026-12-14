@@ -246,41 +246,18 @@ pub trait StateApi: Sized {
     ) -> Self;
     /// `stream`
     fn stream(&self) -> &crate::init::system::io::Stream;
-    /// `{ self with stream := v }`
-    fn with_stream(self, v: crate::init::system::io::Stream) -> Self;
     /// `nameMap`
     fn name_map(
         &self,
     ) -> &crate::lean_std::data::hash_map::basic::HashMap<lean_obj::Nat, crate::init::prelude::Name>;
-    /// `{ self with nameMap := v }`
-    fn with_name_map(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            lean_obj::Nat,
-            crate::init::prelude::Name,
-        >,
-    ) -> Self;
     /// `levelMap`
     fn level_map(
         &self,
     ) -> &crate::lean_std::data::hash_map::basic::HashMap<lean_obj::Nat, crate::lean::level::Level>;
-    /// `{ self with levelMap := v }`
-    fn with_level_map(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            lean_obj::Nat,
-            crate::lean::level::Level,
-        >,
-    ) -> Self;
     /// `exprMap`
     fn expr_map(
         &self,
     ) -> &crate::lean_std::data::hash_map::basic::HashMap<lean_obj::Nat, crate::lean::expr::Expr>;
-    /// `{ self with exprMap := v }`
-    fn with_expr_map(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<lean_obj::Nat, crate::lean::expr::Expr>,
-    ) -> Self;
     /// `recursorRuleMap`
     fn recursor_rule_map(
         &self,
@@ -288,14 +265,6 @@ pub trait StateApi: Sized {
         lean_obj::Nat,
         crate::lean::declaration::RecursorRule,
     >;
-    /// `{ self with recursorRuleMap := v }`
-    fn with_recursor_rule_map(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            lean_obj::Nat,
-            crate::lean::declaration::RecursorRule,
-        >,
-    ) -> Self;
     /// `constMap`
     fn const_map(
         &self,
@@ -303,18 +272,8 @@ pub trait StateApi: Sized {
         crate::init::prelude::Name,
         crate::lean::declaration::ConstantInfo,
     >;
-    /// `{ self with constMap := v }`
-    fn with_const_map(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::init::prelude::Name,
-            crate::lean::declaration::ConstantInfo,
-        >,
-    ) -> Self;
     /// `constOrder`
     fn const_order(&self) -> &lean_obj::LArray<crate::init::prelude::Name>;
-    /// `{ self with constOrder := v }`
-    fn with_const_order(self, v: lean_obj::LArray<crate::init::prelude::Name>) -> Self;
 }
 
 impl StateApi for State {
@@ -367,14 +326,6 @@ impl StateApi for State {
             .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
         <crate::init::system::io::Stream as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_stream(self, v: crate::init::system::io::Stream) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn name_map(
         &self,
     ) -> &crate::lean_std::data::hash_map::basic::HashMap<lean_obj::Nat, crate::init::prelude::Name>
@@ -385,20 +336,6 @@ impl StateApi for State {
             .filter(|c| c.tag() == 0 && c.has_shape(7, 0))
             .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
         <crate::lean_std::data::hash_map::basic::HashMap<lean_obj::Nat, crate::init::prelude::Name> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_name_map(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            lean_obj::Nat,
-            crate::init::prelude::Name,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn level_map(
         &self,
@@ -411,20 +348,6 @@ impl StateApi for State {
             .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
         <crate::lean_std::data::hash_map::basic::HashMap<lean_obj::Nat, crate::lean::level::Level> as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_level_map(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            lean_obj::Nat,
-            crate::lean::level::Level,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn expr_map(
         &self,
     ) -> &crate::lean_std::data::hash_map::basic::HashMap<lean_obj::Nat, crate::lean::expr::Expr>
@@ -435,17 +358,6 @@ impl StateApi for State {
             .filter(|c| c.tag() == 0 && c.has_shape(7, 0))
             .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
         <crate::lean_std::data::hash_map::basic::HashMap<lean_obj::Nat, crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_expr_map(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<lean_obj::Nat, crate::lean::expr::Expr>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn recursor_rule_map(
         &self,
@@ -463,20 +375,6 @@ impl StateApi for State {
             crate::lean::declaration::RecursorRule,
         > as lean_obj::Value>::cast_ref(c.field(4))
     }
-    fn with_recursor_rule_map(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            lean_obj::Nat,
-            crate::lean::declaration::RecursorRule,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn const_map(
         &self,
     ) -> &crate::lean_std::data::hash_map::basic::HashMap<
@@ -493,20 +391,6 @@ impl StateApi for State {
             crate::lean::declaration::ConstantInfo,
         > as lean_obj::Value>::cast_ref(c.field(5))
     }
-    fn with_const_map(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::init::prelude::Name,
-            crate::lean::declaration::ConstantInfo,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(5, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn const_order(&self) -> &lean_obj::LArray<crate::init::prelude::Name> {
         let c = self
             .obj()
@@ -514,14 +398,6 @@ impl StateApi for State {
             .filter(|c| c.tag() == 0 && c.has_shape(7, 0))
             .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
         <lean_obj::LArray<crate::init::prelude::Name> as lean_obj::Value>::cast_ref(c.field(6))
-    }
-    fn with_const_order(self, v: lean_obj::LArray<crate::init::prelude::Name>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(6, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

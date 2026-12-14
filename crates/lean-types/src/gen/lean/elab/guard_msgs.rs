@@ -34,35 +34,6 @@ impl crate::BoxedScalar for FilterSpec {
     }
 }
 
-/// `Lean.Elab.Tactic.GuardMsgs.GuardMsgFailure`, represented by its field `res`.
-impl lean_obj::Kind for kinds::GuardMsgFailure {
-    type View<'a> = &'a lean_obj::LString;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::LString {
-        <lean_obj::LString as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type GuardMsgFailure = lean_obj::Lean<kinds::GuardMsgFailure>;
-
-/// Constructor and field of [`GuardMsgFailure`].
-pub trait GuardMsgFailureApi: Sized {
-    /// `Lean.Elab.Tactic.GuardMsgs.GuardMsgFailure.mk`
-    fn mk(res: lean_obj::LString) -> Self;
-    fn res(&self) -> &lean_obj::LString;
-}
-
-impl GuardMsgFailureApi for GuardMsgFailure {
-    fn mk(res: lean_obj::LString) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(res))
-    }
-    fn res(&self) -> &lean_obj::LString {
-        self.view()
-    }
-}
-
 /// The fields of [`GuardMsgsSpec`] (`Lean.Elab.Tactic.GuardMsgs.GuardMsgsSpec`), borrowed.
 pub struct GuardMsgsSpecView<'a> {
     /// `filterFn`
@@ -115,24 +86,14 @@ pub trait GuardMsgsSpecApi: Sized {
     ) -> Self;
     /// `filterFn`
     fn filter_fn(&self) -> &lean_obj::Obj;
-    /// `{ self with filterFn := v }`
-    fn with_filter_fn(self, v: lean_obj::Obj) -> Self;
     /// `whitespace`
     fn whitespace(&self) -> crate::lean::elab::guard_msgs::WhitespaceMode;
-    /// `{ self with whitespace := v }`
-    fn with_whitespace(self, v: crate::lean::elab::guard_msgs::WhitespaceMode) -> Self;
     /// `ordering`
     fn ordering(&self) -> crate::lean::elab::guard_msgs::MessageOrdering;
-    /// `{ self with ordering := v }`
-    fn with_ordering(self, v: crate::lean::elab::guard_msgs::MessageOrdering) -> Self;
     /// `reportPositions`
     fn report_positions(&self) -> bool;
-    /// `{ self with reportPositions := v }`
-    fn with_report_positions(self, v: bool) -> Self;
     /// `substring`
     fn substring(&self) -> bool;
-    /// `{ self with substring := v }`
-    fn with_substring(self, v: bool) -> Self;
 }
 
 impl GuardMsgsSpecApi for GuardMsgsSpec {
@@ -160,14 +121,6 @@ impl GuardMsgsSpecApi for GuardMsgsSpec {
             .unwrap_or_else(|| panic!("GuardMsgsSpec: not a GuardMsgsSpec: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_filter_fn(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn whitespace(&self) -> crate::lean::elab::guard_msgs::WhitespaceMode {
         let c = self
             .obj()
@@ -175,14 +128,6 @@ impl GuardMsgsSpecApi for GuardMsgsSpec {
             .filter(|c| c.tag() == 0 && c.has_shape(1, 4))
             .unwrap_or_else(|| panic!("GuardMsgsSpec: not a GuardMsgsSpec: {:?}", self.obj()));
         crate::lean::elab::guard_msgs::WhitespaceMode::from_repr(c.u8(0))
-    }
-    fn with_whitespace(self, v: crate::lean::elab::guard_msgs::WhitespaceMode) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn ordering(&self) -> crate::lean::elab::guard_msgs::MessageOrdering {
         let c = self
@@ -192,14 +137,6 @@ impl GuardMsgsSpecApi for GuardMsgsSpec {
             .unwrap_or_else(|| panic!("GuardMsgsSpec: not a GuardMsgsSpec: {:?}", self.obj()));
         crate::lean::elab::guard_msgs::MessageOrdering::from_repr(c.u8(1))
     }
-    fn with_ordering(self, v: crate::lean::elab::guard_msgs::MessageOrdering) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(1, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn report_positions(&self) -> bool {
         let c = self
             .obj()
@@ -208,14 +145,6 @@ impl GuardMsgsSpecApi for GuardMsgsSpec {
             .unwrap_or_else(|| panic!("GuardMsgsSpec: not a GuardMsgsSpec: {:?}", self.obj()));
         c.u8(2) != 0
     }
-    fn with_report_positions(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(2, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn substring(&self) -> bool {
         let c = self
             .obj()
@@ -223,14 +152,6 @@ impl GuardMsgsSpecApi for GuardMsgsSpec {
             .filter(|c| c.tag() == 0 && c.has_shape(1, 4))
             .unwrap_or_else(|| panic!("GuardMsgsSpec: not a GuardMsgsSpec: {:?}", self.obj()));
         c.u8(3) != 0
-    }
-    fn with_substring(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(3, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -299,6 +220,5 @@ impl crate::BoxedScalar for WhitespaceMode {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
-    pub struct GuardMsgFailure;
     pub struct GuardMsgsSpec;
 }

@@ -472,8 +472,6 @@ pub trait InputContextApi: Sized {
     ) -> Self;
     /// `inputString`
     fn input_string(&self) -> &lean_obj::LString;
-    /// `{ self with inputString := v }`
-    fn with_input_string(self, v: lean_obj::LString) -> Self;
     /// `fileName`
     fn file_name(&self) -> &lean_obj::LString;
     /// `{ self with fileName := v }`
@@ -516,14 +514,6 @@ impl InputContextApi for InputContext {
             .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
             .unwrap_or_else(|| panic!("InputContext: not a InputContext: {:?}", self.obj()));
         <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_input_string(self, v: lean_obj::LString) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn file_name(&self) -> &lean_obj::LString {
         let c = self
@@ -719,8 +709,6 @@ pub trait ParserCacheApi: Sized {
     ) -> Self;
     /// `tokenCache`
     fn token_cache(&self) -> &crate::lean::parser::types::TokenCacheEntry;
-    /// `{ self with tokenCache := v }`
-    fn with_token_cache(self, v: crate::lean::parser::types::TokenCacheEntry) -> Self;
     /// `parserCache`
     fn parser_cache(
         &self,
@@ -765,14 +753,6 @@ impl ParserCacheApi for ParserCache {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("ParserCache: not a ParserCache: {:?}", self.obj()));
         <crate::lean::parser::types::TokenCacheEntry as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_token_cache(self, v: crate::lean::parser::types::TokenCacheEntry) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn parser_cache(
         &self,
@@ -865,8 +845,6 @@ pub trait ParserCacheEntryApi: Sized {
     fn with_lhs_prec(self, v: lean_obj::Nat) -> Self;
     /// `newPos`
     fn new_pos(&self) -> &crate::init::prelude::PosRaw;
-    /// `{ self with newPos := v }`
-    fn with_new_pos(self, v: crate::init::prelude::PosRaw) -> Self;
     /// `errorMsg`
     fn error_msg(&self) -> &crate::Option<crate::lean::parser::types::Error>;
     /// `{ self with errorMsg := v }`
@@ -939,14 +917,6 @@ impl ParserCacheEntryApi for ParserCacheEntry {
                 panic!("ParserCacheEntry: not a ParserCacheEntry: {:?}", self.obj())
             });
         <crate::init::prelude::PosRaw as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_new_pos(self, v: crate::init::prelude::PosRaw) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn error_msg(&self) -> &crate::Option<crate::lean::parser::types::Error> {
         let c = self
@@ -2062,8 +2032,6 @@ pub trait TokenCacheEntryApi: Sized {
     fn with_stop_pos(self, v: crate::init::prelude::PosRaw) -> Self;
     /// `token`
     fn token(&self) -> &crate::init::prelude::Syntax;
-    /// `{ self with token := v }`
-    fn with_token(self, v: crate::init::prelude::Syntax) -> Self;
 }
 
 impl TokenCacheEntryApi for TokenCacheEntry {
@@ -2124,14 +2092,6 @@ impl TokenCacheEntryApi for TokenCacheEntry {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("TokenCacheEntry: not a TokenCacheEntry: {:?}", self.obj()));
         <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_token(self, v: crate::init::prelude::Syntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

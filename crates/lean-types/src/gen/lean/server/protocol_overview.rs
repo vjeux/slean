@@ -128,8 +128,6 @@ pub trait NotificationOverviewApi: Sized {
     fn with_method(self, v: lean_obj::LString) -> Self;
     /// `direction`
     fn direction(&self) -> crate::lean::data::json_rpc::MessageDirection;
-    /// `{ self with direction := v }`
-    fn with_direction(self, v: crate::lean::data::json_rpc::MessageDirection) -> Self;
     /// `kinds`
     fn kinds(
         &self,
@@ -141,8 +139,6 @@ pub trait NotificationOverviewApi: Sized {
     ) -> Self;
     /// `description`
     fn description(&self) -> &lean_obj::LString;
-    /// `{ self with description := v }`
-    fn with_description(self, v: lean_obj::LString) -> Self;
 }
 
 impl NotificationOverviewApi for NotificationOverview {
@@ -200,14 +196,6 @@ impl NotificationOverviewApi for NotificationOverview {
             });
         crate::lean::data::json_rpc::MessageDirection::from_repr(c.u8(0))
     }
-    fn with_direction(self, v: crate::lean::data::json_rpc::MessageDirection) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn kinds(
         &self,
     ) -> &lean_obj::LArray<crate::lean::server::protocol_overview::ProtocolExtensionKind> {
@@ -246,14 +234,6 @@ impl NotificationOverviewApi for NotificationOverview {
                 )
             });
         <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_description(self, v: lean_obj::LString) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -450,8 +430,6 @@ pub trait RequestOverviewApi: Sized {
     fn with_method(self, v: lean_obj::LString) -> Self;
     /// `direction`
     fn direction(&self) -> crate::lean::data::json_rpc::MessageDirection;
-    /// `{ self with direction := v }`
-    fn with_direction(self, v: crate::lean::data::json_rpc::MessageDirection) -> Self;
     /// `kinds`
     fn kinds(
         &self,
@@ -463,8 +441,6 @@ pub trait RequestOverviewApi: Sized {
     ) -> Self;
     /// `description`
     fn description(&self) -> &lean_obj::LString;
-    /// `{ self with description := v }`
-    fn with_description(self, v: lean_obj::LString) -> Self;
 }
 
 impl RequestOverviewApi for RequestOverview {
@@ -512,14 +488,6 @@ impl RequestOverviewApi for RequestOverview {
             .unwrap_or_else(|| panic!("RequestOverview: not a RequestOverview: {:?}", self.obj()));
         crate::lean::data::json_rpc::MessageDirection::from_repr(c.u8(0))
     }
-    fn with_direction(self, v: crate::lean::data::json_rpc::MessageDirection) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn kinds(
         &self,
     ) -> &lean_obj::LArray<crate::lean::server::protocol_overview::ProtocolExtensionKind> {
@@ -548,14 +516,6 @@ impl RequestOverviewApi for RequestOverview {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 1))
             .unwrap_or_else(|| panic!("RequestOverview: not a RequestOverview: {:?}", self.obj()));
         <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_description(self, v: lean_obj::LString) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -600,8 +560,6 @@ pub trait RpcRequestOverviewApi: Sized {
     fn with_method(self, v: crate::init::prelude::Name) -> Self;
     /// `description`
     fn description(&self) -> &lean_obj::LString;
-    /// `{ self with description := v }`
-    fn with_description(self, v: lean_obj::LString) -> Self;
 }
 
 impl RpcRequestOverviewApi for RpcRequestOverview {
@@ -651,14 +609,6 @@ impl RpcRequestOverviewApi for RpcRequestOverview {
                 )
             });
         <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_description(self, v: lean_obj::LString) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

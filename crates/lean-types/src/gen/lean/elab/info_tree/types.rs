@@ -1072,12 +1072,8 @@ pub trait DelabTermInfoApi: Sized {
     ) -> Self;
     /// `mkDocString?`
     fn mk_doc_string_q(&self) -> &crate::Option<lean_obj::Obj>;
-    /// `{ self with mkDocString? := v }`
-    fn with_mk_doc_string_q(self, v: crate::Option<lean_obj::Obj>) -> Self;
     /// `explicit`
     fn explicit(&self) -> bool;
-    /// `{ self with explicit := v }`
-    fn with_explicit(self, v: bool) -> Self;
 }
 
 impl DelabTermInfoApi for DelabTermInfo {
@@ -1146,14 +1142,6 @@ impl DelabTermInfoApi for DelabTermInfo {
             .unwrap_or_else(|| panic!("DelabTermInfo: not a DelabTermInfo: {:?}", self.obj()));
         <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_mk_doc_string_q(self, v: crate::Option<lean_obj::Obj>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn explicit(&self) -> bool {
         let c = self
             .obj()
@@ -1161,14 +1149,6 @@ impl DelabTermInfoApi for DelabTermInfo {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 1))
             .unwrap_or_else(|| panic!("DelabTermInfo: not a DelabTermInfo: {:?}", self.obj()));
         c.u8(0) != 0
-    }
-    fn with_explicit(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -1504,8 +1484,6 @@ pub trait ErrorNameInfoApi: Sized {
     fn with_stx(self, v: crate::init::prelude::Syntax) -> Self;
     /// `errorName`
     fn error_name(&self) -> &crate::init::prelude::Name;
-    /// `{ self with errorName := v }`
-    fn with_error_name(self, v: crate::init::prelude::Name) -> Self;
 }
 
 impl ErrorNameInfoApi for ErrorNameInfo {
@@ -1545,14 +1523,6 @@ impl ErrorNameInfoApi for ErrorNameInfo {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("ErrorNameInfo: not a ErrorNameInfo: {:?}", self.obj()));
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_error_name(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -1608,8 +1578,6 @@ pub trait FVarAliasInfoApi: Sized {
     fn with_id(self, v: crate::lean::expr::FVarId) -> Self;
     /// `baseId`
     fn base_id(&self) -> &crate::lean::expr::FVarId;
-    /// `{ self with baseId := v }`
-    fn with_base_id(self, v: crate::lean::expr::FVarId) -> Self;
 }
 
 impl FVarAliasInfoApi for FVarAliasInfo {
@@ -1670,14 +1638,6 @@ impl FVarAliasInfoApi for FVarAliasInfo {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("FVarAliasInfo: not a FVarAliasInfo: {:?}", self.obj()));
         <crate::lean::expr::FVarId as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_base_id(self, v: crate::lean::expr::FVarId) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -2744,12 +2704,8 @@ pub trait MonadInfoTreeApi<T0>: Sized {
     fn mk(get_info_state: T0, modify_info_state: lean_obj::Obj) -> Self;
     /// `getInfoState`
     fn get_info_state(&self) -> &T0;
-    /// `{ self with getInfoState := v }`
-    fn with_get_info_state(self, v: T0) -> Self;
     /// `modifyInfoState`
     fn modify_info_state(&self) -> &lean_obj::Obj;
-    /// `{ self with modifyInfoState := v }`
-    fn with_modify_info_state(self, v: lean_obj::Obj) -> Self;
 }
 
 impl<T0: lean_obj::Value> MonadInfoTreeApi<T0> for MonadInfoTree<T0> {
@@ -2774,14 +2730,6 @@ impl<T0: lean_obj::Value> MonadInfoTreeApi<T0> for MonadInfoTree<T0> {
             .unwrap_or_else(|| panic!("MonadInfoTree: not a MonadInfoTree: {:?}", self.obj()));
         <T0 as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_get_info_state(self, v: T0) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn modify_info_state(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -2789,14 +2737,6 @@ impl<T0: lean_obj::Value> MonadInfoTreeApi<T0> for MonadInfoTree<T0> {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("MonadInfoTree: not a MonadInfoTree: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_modify_info_state(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -2877,8 +2817,6 @@ pub trait OptionInfoApi: Sized {
     fn with_stx(self, v: crate::init::prelude::Syntax) -> Self;
     /// `optionName`
     fn option_name(&self) -> &crate::init::prelude::Name;
-    /// `{ self with optionName := v }`
-    fn with_option_name(self, v: crate::init::prelude::Name) -> Self;
     /// `declName`
     fn decl_name(&self) -> &crate::init::prelude::Name;
     /// `{ self with declName := v }`
@@ -2927,14 +2865,6 @@ impl OptionInfoApi for OptionInfo {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("OptionInfo: not a OptionInfo: {:?}", self.obj()));
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_option_name(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn decl_name(&self) -> &crate::init::prelude::Name {
         let c = self
@@ -3609,8 +3539,6 @@ pub trait UserWidgetInfoApi: Sized {
     ) -> Self;
     /// `toWidgetInstance`
     fn to_widget_instance(&self) -> &crate::lean::widget::types::WidgetInstance;
-    /// `{ self with toWidgetInstance := v }`
-    fn with_to_widget_instance(self, v: crate::lean::widget::types::WidgetInstance) -> Self;
     /// `stx`
     fn stx(&self) -> &crate::init::prelude::Syntax;
     /// `{ self with stx := v }`
@@ -3641,14 +3569,6 @@ impl UserWidgetInfoApi for UserWidgetInfo {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("UserWidgetInfo: not a UserWidgetInfo: {:?}", self.obj()));
         <crate::lean::widget::types::WidgetInstance as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_to_widget_instance(self, v: crate::lean::widget::types::WidgetInstance) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn stx(&self) -> &crate::init::prelude::Syntax {
         let c = self

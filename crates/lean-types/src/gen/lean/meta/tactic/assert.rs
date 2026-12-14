@@ -207,8 +207,6 @@ pub trait HypothesisApi: Sized {
     fn with_value(self, v: crate::lean::expr::Expr) -> Self;
     /// `binderInfo`
     fn binder_info(&self) -> crate::lean::expr::BinderInfo;
-    /// `{ self with binderInfo := v }`
-    fn with_binder_info(self, v: crate::lean::expr::BinderInfo) -> Self;
     /// `kind`
     fn kind(&self) -> crate::lean::local_context::LocalDeclKind;
     /// `{ self with kind := v }`
@@ -293,14 +291,6 @@ impl HypothesisApi for Hypothesis {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 2))
             .unwrap_or_else(|| panic!("Hypothesis: not a Hypothesis: {:?}", self.obj()));
         crate::lean::expr::BinderInfo::from_repr(c.u8(0))
-    }
-    fn with_binder_info(self, v: crate::lean::expr::BinderInfo) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn kind(&self) -> crate::lean::local_context::LocalDeclKind {
         let c = self

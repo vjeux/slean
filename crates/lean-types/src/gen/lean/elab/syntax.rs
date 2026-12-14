@@ -49,20 +49,12 @@ pub trait ToParserDescrContextApi: Sized {
     ) -> Self;
     /// `catName`
     fn cat_name(&self) -> &crate::init::prelude::Name;
-    /// `{ self with catName := v }`
-    fn with_cat_name(self, v: crate::init::prelude::Name) -> Self;
     /// `first`
     fn first(&self) -> bool;
-    /// `{ self with first := v }`
-    fn with_first(self, v: bool) -> Self;
     /// `leftRec`
     fn left_rec(&self) -> bool;
-    /// `{ self with leftRec := v }`
-    fn with_left_rec(self, v: bool) -> Self;
     /// `behavior`
     fn behavior(&self) -> crate::lean::parser::basic::LeadingIdentBehavior;
-    /// `{ self with behavior := v }`
-    fn with_behavior(self, v: crate::lean::parser::basic::LeadingIdentBehavior) -> Self;
 }
 
 impl ToParserDescrContextApi for ToParserDescrContext {
@@ -93,14 +85,6 @@ impl ToParserDescrContextApi for ToParserDescrContext {
             });
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_cat_name(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn first(&self) -> bool {
         let c = self
             .obj()
@@ -113,14 +97,6 @@ impl ToParserDescrContextApi for ToParserDescrContext {
                 )
             });
         c.u8(0) != 0
-    }
-    fn with_first(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn left_rec(&self) -> bool {
         let c = self
@@ -135,14 +111,6 @@ impl ToParserDescrContextApi for ToParserDescrContext {
             });
         c.u8(1) != 0
     }
-    fn with_left_rec(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(1, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn behavior(&self) -> crate::lean::parser::basic::LeadingIdentBehavior {
         let c = self
             .obj()
@@ -155,14 +123,6 @@ impl ToParserDescrContextApi for ToParserDescrContext {
                 )
             });
         crate::lean::parser::basic::LeadingIdentBehavior::from_repr(c.u8(2))
-    }
-    fn with_behavior(self, v: crate::lean::parser::basic::LeadingIdentBehavior) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(2, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

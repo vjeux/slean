@@ -47,8 +47,6 @@ pub trait ForwardArgApi: Sized {
     fn with_binders(self, v: lean_obj::LArray<crate::init::prelude::TSyntax>) -> Self;
     /// `body`
     fn body(&self) -> &crate::init::prelude::TSyntax;
-    /// `{ self with body := v }`
-    fn with_body(self, v: crate::init::prelude::TSyntax) -> Self;
 }
 
 impl ForwardArgApi for ForwardArg {
@@ -91,14 +89,6 @@ impl ForwardArgApi for ForwardArg {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("ForwardArg: not a ForwardArg: {:?}", self.obj()));
         <crate::init::prelude::TSyntax as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_body(self, v: crate::init::prelude::TSyntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

@@ -46,8 +46,6 @@ pub trait TacticDocApi: Sized {
     ) -> Self;
     /// `internalName`
     fn internal_name(&self) -> &crate::init::prelude::Name;
-    /// `{ self with internalName := v }`
-    fn with_internal_name(self, v: crate::init::prelude::Name) -> Self;
     /// `userName`
     fn user_name(&self) -> &lean_obj::LString;
     /// `{ self with userName := v }`
@@ -61,12 +59,8 @@ pub trait TacticDocApi: Sized {
     ) -> Self;
     /// `docString`
     fn doc_string(&self) -> &crate::Option<lean_obj::LString>;
-    /// `{ self with docString := v }`
-    fn with_doc_string(self, v: crate::Option<lean_obj::LString>) -> Self;
     /// `extensionDocs`
     fn extension_docs(&self) -> &lean_obj::LArray<lean_obj::LString>;
-    /// `{ self with extensionDocs := v }`
-    fn with_extension_docs(self, v: lean_obj::LArray<lean_obj::LString>) -> Self;
 }
 
 impl TacticDocApi for TacticDoc {
@@ -99,14 +93,6 @@ impl TacticDocApi for TacticDoc {
             .filter(|c| c.tag() == 0 && c.has_shape(5, 0))
             .unwrap_or_else(|| panic!("TacticDoc: not a TacticDoc: {:?}", self.obj()));
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_internal_name(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn user_name(&self) -> &lean_obj::LString {
         let c = self
@@ -151,14 +137,6 @@ impl TacticDocApi for TacticDoc {
             .unwrap_or_else(|| panic!("TacticDoc: not a TacticDoc: {:?}", self.obj()));
         <crate::Option<lean_obj::LString> as lean_obj::Value>::cast_ref(c.field(3))
     }
-    fn with_doc_string(self, v: crate::Option<lean_obj::LString>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn extension_docs(&self) -> &lean_obj::LArray<lean_obj::LString> {
         let c = self
             .obj()
@@ -166,14 +144,6 @@ impl TacticDocApi for TacticDoc {
             .filter(|c| c.tag() == 0 && c.has_shape(5, 0))
             .unwrap_or_else(|| panic!("TacticDoc: not a TacticDoc: {:?}", self.obj()));
         <lean_obj::LArray<lean_obj::LString> as lean_obj::Value>::cast_ref(c.field(4))
-    }
-    fn with_extension_docs(self, v: lean_obj::LArray<lean_obj::LString>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

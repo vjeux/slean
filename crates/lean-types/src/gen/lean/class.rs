@@ -51,12 +51,8 @@ pub trait ClassEntryApi: Sized {
     fn with_name(self, v: crate::init::prelude::Name) -> Self;
     /// `outParams`
     fn out_params(&self) -> &lean_obj::LArray<lean_obj::Nat>;
-    /// `{ self with outParams := v }`
-    fn with_out_params(self, v: lean_obj::LArray<lean_obj::Nat>) -> Self;
     /// `outLevelParams`
     fn out_level_params(&self) -> &lean_obj::LArray<lean_obj::Nat>;
-    /// `{ self with outLevelParams := v }`
-    fn with_out_level_params(self, v: lean_obj::LArray<lean_obj::Nat>) -> Self;
 }
 
 impl ClassEntryApi for ClassEntry {
@@ -102,14 +98,6 @@ impl ClassEntryApi for ClassEntry {
             .unwrap_or_else(|| panic!("ClassEntry: not a ClassEntry: {:?}", self.obj()));
         <lean_obj::LArray<lean_obj::Nat> as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_out_params(self, v: lean_obj::LArray<lean_obj::Nat>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn out_level_params(&self) -> &lean_obj::LArray<lean_obj::Nat> {
         let c = self
             .obj()
@@ -117,14 +105,6 @@ impl ClassEntryApi for ClassEntry {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("ClassEntry: not a ClassEntry: {:?}", self.obj()));
         <lean_obj::LArray<lean_obj::Nat> as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_out_level_params(self, v: lean_obj::LArray<lean_obj::Nat>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

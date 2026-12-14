@@ -63,8 +63,6 @@ pub trait JobApi<T0>: Sized {
     fn with_caption(self, v: lean_obj::LString) -> Self;
     /// `optional`
     fn optional(&self) -> bool;
-    /// `{ self with optional := v }`
-    fn with_optional(self, v: bool) -> Self;
 }
 
 impl<T0: lean_obj::Value> JobApi<T0> for Job<T0> {
@@ -143,14 +141,6 @@ impl<T0: lean_obj::Value> JobApi<T0> for Job<T0> {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 1))
             .unwrap_or_else(|| panic!("Job: not a Job: {:?}", self.obj()));
         c.u8(0) != 0
-    }
-    fn with_optional(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

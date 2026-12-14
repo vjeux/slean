@@ -691,32 +691,24 @@ pub trait StructFieldViewApi: Sized {
     fn with_modifiers(self, v: crate::lean::elab::decl_modifiers::Modifiers) -> Self;
     /// `binderInfo`
     fn binder_info(&self) -> crate::lean::expr::BinderInfo;
-    /// `{ self with binderInfo := v }`
-    fn with_binder_info(self, v: crate::lean::expr::BinderInfo) -> Self;
     /// `declName`
     fn decl_name(&self) -> &crate::init::prelude::Name;
     /// `{ self with declName := v }`
     fn with_decl_name(self, v: crate::init::prelude::Name) -> Self;
     /// `nameId`
     fn name_id(&self) -> &crate::init::prelude::Syntax;
-    /// `{ self with nameId := v }`
-    fn with_name_id(self, v: crate::init::prelude::Syntax) -> Self;
     /// `name`
     fn name(&self) -> &crate::init::prelude::Name;
     /// `{ self with name := v }`
     fn with_name(self, v: crate::init::prelude::Name) -> Self;
     /// `rawName`
     fn raw_name(&self) -> &crate::init::prelude::Name;
-    /// `{ self with rawName := v }`
-    fn with_raw_name(self, v: crate::init::prelude::Name) -> Self;
     /// `binders`
     fn binders(&self) -> &crate::init::prelude::Syntax;
     /// `{ self with binders := v }`
     fn with_binders(self, v: crate::init::prelude::Syntax) -> Self;
     /// `type?`
     fn type_q(&self) -> &crate::Option<crate::init::prelude::Syntax>;
-    /// `{ self with type? := v }`
-    fn with_type_q(self, v: crate::Option<crate::init::prelude::Syntax>) -> Self;
     /// `default?`
     fn default_q(&self) -> &crate::Option<crate::lean::elab::structure::StructFieldViewDefault>;
     /// `{ self with default? := v }`
@@ -799,14 +791,6 @@ impl StructFieldViewApi for StructFieldView {
             .unwrap_or_else(|| panic!("StructFieldView: not a StructFieldView: {:?}", self.obj()));
         crate::lean::expr::BinderInfo::from_repr(c.u8(0))
     }
-    fn with_binder_info(self, v: crate::lean::expr::BinderInfo) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn decl_name(&self) -> &crate::init::prelude::Name {
         let c = self
             .obj()
@@ -830,14 +814,6 @@ impl StructFieldViewApi for StructFieldView {
             .filter(|c| c.tag() == 0 && c.has_shape(9, 1))
             .unwrap_or_else(|| panic!("StructFieldView: not a StructFieldView: {:?}", self.obj()));
         <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_name_id(self, v: crate::init::prelude::Syntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn name(&self) -> &crate::init::prelude::Name {
         let c = self
@@ -863,14 +839,6 @@ impl StructFieldViewApi for StructFieldView {
             .unwrap_or_else(|| panic!("StructFieldView: not a StructFieldView: {:?}", self.obj()));
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(5))
     }
-    fn with_raw_name(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(5, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn binders(&self) -> &crate::init::prelude::Syntax {
         let c = self
             .obj()
@@ -894,14 +862,6 @@ impl StructFieldViewApi for StructFieldView {
             .filter(|c| c.tag() == 0 && c.has_shape(9, 1))
             .unwrap_or_else(|| panic!("StructFieldView: not a StructFieldView: {:?}", self.obj()));
         <crate::Option<crate::init::prelude::Syntax> as lean_obj::Value>::cast_ref(c.field(7))
-    }
-    fn with_type_q(self, v: crate::Option<crate::init::prelude::Syntax>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(7, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn default_q(&self) -> &crate::Option<crate::lean::elab::structure::StructFieldViewDefault> {
         let c = self
@@ -1302,16 +1262,10 @@ pub trait StructParentViewApi: Sized {
     fn with_ref(self, v: crate::init::prelude::Syntax) -> Self;
     /// `projRef`
     fn proj_ref(&self) -> &crate::init::prelude::Syntax;
-    /// `{ self with projRef := v }`
-    fn with_proj_ref(self, v: crate::init::prelude::Syntax) -> Self;
     /// `name?`
     fn name_q(&self) -> &crate::Option<crate::init::prelude::Name>;
-    /// `{ self with name? := v }`
-    fn with_name_q(self, v: crate::Option<crate::init::prelude::Name>) -> Self;
     /// `rawName?`
     fn raw_name_q(&self) -> &crate::Option<crate::init::prelude::Name>;
-    /// `{ self with rawName? := v }`
-    fn with_raw_name_q(self, v: crate::Option<crate::init::prelude::Name>) -> Self;
     /// `type`
     fn r#type(&self) -> &crate::init::prelude::Syntax;
     /// `{ self with type := v }`
@@ -1369,14 +1323,6 @@ impl StructParentViewApi for StructParentView {
             });
         <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_proj_ref(self, v: crate::init::prelude::Syntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn name_q(&self) -> &crate::Option<crate::init::prelude::Name> {
         let c = self
             .obj()
@@ -1387,14 +1333,6 @@ impl StructParentViewApi for StructParentView {
             });
         <crate::Option<crate::init::prelude::Name> as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_name_q(self, v: crate::Option<crate::init::prelude::Name>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn raw_name_q(&self) -> &crate::Option<crate::init::prelude::Name> {
         let c = self
             .obj()
@@ -1404,14 +1342,6 @@ impl StructParentViewApi for StructParentView {
                 panic!("StructParentView: not a StructParentView: {:?}", self.obj())
             });
         <crate::Option<crate::init::prelude::Name> as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_raw_name_q(self, v: crate::Option<crate::init::prelude::Name>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn r#type(&self) -> &crate::init::prelude::Syntax {
         let c = self

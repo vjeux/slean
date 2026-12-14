@@ -704,8 +704,6 @@ pub trait IneqCnstrApi: Sized {
     fn with_p(self, v: crate::init::grind::ordered::linarith::Poly) -> Self;
     /// `strict`
     fn strict(&self) -> bool;
-    /// `{ self with strict := v }`
-    fn with_strict(self, v: bool) -> Self;
     /// `h`
     fn h(&self) -> &crate::lean::meta::tactic::grind::arith::linear::types::IneqCnstrProof;
     /// `{ self with h := v }`
@@ -754,14 +752,6 @@ impl IneqCnstrApi for IneqCnstr {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 1))
             .unwrap_or_else(|| panic!("IneqCnstr: not a IneqCnstr: {:?}", self.obj()));
         c.u8(0) != 0
-    }
-    fn with_strict(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn h(&self) -> &crate::lean::meta::tactic::grind::arith::linear::types::IneqCnstrProof {
         let c = self
@@ -1343,8 +1333,6 @@ pub trait NatStructApi: Sized {
     fn with_id(self, v: lean_obj::Nat) -> Self;
     /// `structId`
     fn struct_id(&self) -> &lean_obj::Nat;
-    /// `{ self with structId := v }`
-    fn with_struct_id(self, v: lean_obj::Nat) -> Self;
     /// `type`
     fn r#type(&self) -> &crate::lean::expr::Expr;
     /// `{ self with type := v }`
@@ -1355,56 +1343,32 @@ pub trait NatStructApi: Sized {
     fn with_u(self, v: crate::lean::level::Level) -> Self;
     /// `natModuleInst`
     fn nat_module_inst(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with natModuleInst := v }`
-    fn with_nat_module_inst(self, v: crate::lean::expr::Expr) -> Self;
     /// `leInst?`
     fn le_inst_q(&self) -> &crate::Option<crate::lean::expr::Expr>;
-    /// `{ self with leInst? := v }`
-    fn with_le_inst_q(self, v: crate::Option<crate::lean::expr::Expr>) -> Self;
     /// `ltInst?`
     fn lt_inst_q(&self) -> &crate::Option<crate::lean::expr::Expr>;
-    /// `{ self with ltInst? := v }`
-    fn with_lt_inst_q(self, v: crate::Option<crate::lean::expr::Expr>) -> Self;
     /// `lawfulOrderLTInst?`
     fn lawful_order_lt_inst_q(&self) -> &crate::Option<crate::lean::expr::Expr>;
-    /// `{ self with lawfulOrderLTInst? := v }`
-    fn with_lawful_order_lt_inst_q(self, v: crate::Option<crate::lean::expr::Expr>) -> Self;
     /// `isPreorderInst?`
     fn is_preorder_inst_q(&self) -> &crate::Option<crate::lean::expr::Expr>;
-    /// `{ self with isPreorderInst? := v }`
-    fn with_is_preorder_inst_q(self, v: crate::Option<crate::lean::expr::Expr>) -> Self;
     /// `orderedAddInst?`
     fn ordered_add_inst_q(&self) -> &crate::Option<crate::lean::expr::Expr>;
-    /// `{ self with orderedAddInst? := v }`
-    fn with_ordered_add_inst_q(self, v: crate::Option<crate::lean::expr::Expr>) -> Self;
     /// `isLinearInst?`
     fn is_linear_inst_q(&self) -> &crate::Option<crate::lean::expr::Expr>;
-    /// `{ self with isLinearInst? := v }`
-    fn with_is_linear_inst_q(self, v: crate::Option<crate::lean::expr::Expr>) -> Self;
     /// `addRightCancelInst?`
     fn add_right_cancel_inst_q(&self) -> &crate::Option<crate::lean::expr::Expr>;
     /// `{ self with addRightCancelInst? := v }`
     fn with_add_right_cancel_inst_q(self, v: crate::Option<crate::lean::expr::Expr>) -> Self;
     /// `rfl_q`
     fn rfl_q(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with rfl_q := v }`
-    fn with_rfl_q(self, v: crate::lean::expr::Expr) -> Self;
     /// `zero`
     fn zero(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with zero := v }`
-    fn with_zero(self, v: crate::lean::expr::Expr) -> Self;
     /// `toQFn`
     fn to_q_fn(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with toQFn := v }`
-    fn with_to_q_fn(self, v: crate::lean::expr::Expr) -> Self;
     /// `addFn`
     fn add_fn(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with addFn := v }`
-    fn with_add_fn(self, v: crate::lean::expr::Expr) -> Self;
     /// `smulFn`
     fn smul_fn(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with smulFn := v }`
-    fn with_smul_fn(self, v: crate::lean::expr::Expr) -> Self;
     /// `termMap`
     fn term_map(&self) -> &lean_obj::Obj;
     /// `{ self with termMap := v }`
@@ -1484,14 +1448,6 @@ impl NatStructApi for NatStruct {
             .unwrap_or_else(|| panic!("NatStruct: not a NatStruct: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_struct_id(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn r#type(&self) -> &crate::lean::expr::Expr {
         let c = self
             .obj()
@@ -1532,14 +1488,6 @@ impl NatStructApi for NatStruct {
             .unwrap_or_else(|| panic!("NatStruct: not a NatStruct: {:?}", self.obj()));
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(4))
     }
-    fn with_nat_module_inst(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn le_inst_q(&self) -> &crate::Option<crate::lean::expr::Expr> {
         let c = self
             .obj()
@@ -1547,14 +1495,6 @@ impl NatStructApi for NatStruct {
             .filter(|c| c.tag() == 0 && c.has_shape(18, 0))
             .unwrap_or_else(|| panic!("NatStruct: not a NatStruct: {:?}", self.obj()));
         <crate::Option<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(5))
-    }
-    fn with_le_inst_q(self, v: crate::Option<crate::lean::expr::Expr>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(5, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn lt_inst_q(&self) -> &crate::Option<crate::lean::expr::Expr> {
         let c = self
@@ -1564,14 +1504,6 @@ impl NatStructApi for NatStruct {
             .unwrap_or_else(|| panic!("NatStruct: not a NatStruct: {:?}", self.obj()));
         <crate::Option<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(6))
     }
-    fn with_lt_inst_q(self, v: crate::Option<crate::lean::expr::Expr>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(6, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn lawful_order_lt_inst_q(&self) -> &crate::Option<crate::lean::expr::Expr> {
         let c = self
             .obj()
@@ -1579,14 +1511,6 @@ impl NatStructApi for NatStruct {
             .filter(|c| c.tag() == 0 && c.has_shape(18, 0))
             .unwrap_or_else(|| panic!("NatStruct: not a NatStruct: {:?}", self.obj()));
         <crate::Option<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(7))
-    }
-    fn with_lawful_order_lt_inst_q(self, v: crate::Option<crate::lean::expr::Expr>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(7, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn is_preorder_inst_q(&self) -> &crate::Option<crate::lean::expr::Expr> {
         let c = self
@@ -1596,14 +1520,6 @@ impl NatStructApi for NatStruct {
             .unwrap_or_else(|| panic!("NatStruct: not a NatStruct: {:?}", self.obj()));
         <crate::Option<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(8))
     }
-    fn with_is_preorder_inst_q(self, v: crate::Option<crate::lean::expr::Expr>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(8, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn ordered_add_inst_q(&self) -> &crate::Option<crate::lean::expr::Expr> {
         let c = self
             .obj()
@@ -1612,14 +1528,6 @@ impl NatStructApi for NatStruct {
             .unwrap_or_else(|| panic!("NatStruct: not a NatStruct: {:?}", self.obj()));
         <crate::Option<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(9))
     }
-    fn with_ordered_add_inst_q(self, v: crate::Option<crate::lean::expr::Expr>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(9, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn is_linear_inst_q(&self) -> &crate::Option<crate::lean::expr::Expr> {
         let c = self
             .obj()
@@ -1627,14 +1535,6 @@ impl NatStructApi for NatStruct {
             .filter(|c| c.tag() == 0 && c.has_shape(18, 0))
             .unwrap_or_else(|| panic!("NatStruct: not a NatStruct: {:?}", self.obj()));
         <crate::Option<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(10))
-    }
-    fn with_is_linear_inst_q(self, v: crate::Option<crate::lean::expr::Expr>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(10, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn add_right_cancel_inst_q(&self) -> &crate::Option<crate::lean::expr::Expr> {
         let c = self
@@ -1660,14 +1560,6 @@ impl NatStructApi for NatStruct {
             .unwrap_or_else(|| panic!("NatStruct: not a NatStruct: {:?}", self.obj()));
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(12))
     }
-    fn with_rfl_q(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(12, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn zero(&self) -> &crate::lean::expr::Expr {
         let c = self
             .obj()
@@ -1675,14 +1567,6 @@ impl NatStructApi for NatStruct {
             .filter(|c| c.tag() == 0 && c.has_shape(18, 0))
             .unwrap_or_else(|| panic!("NatStruct: not a NatStruct: {:?}", self.obj()));
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(13))
-    }
-    fn with_zero(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(13, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn to_q_fn(&self) -> &crate::lean::expr::Expr {
         let c = self
@@ -1692,14 +1576,6 @@ impl NatStructApi for NatStruct {
             .unwrap_or_else(|| panic!("NatStruct: not a NatStruct: {:?}", self.obj()));
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(14))
     }
-    fn with_to_q_fn(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(14, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn add_fn(&self) -> &crate::lean::expr::Expr {
         let c = self
             .obj()
@@ -1708,14 +1584,6 @@ impl NatStructApi for NatStruct {
             .unwrap_or_else(|| panic!("NatStruct: not a NatStruct: {:?}", self.obj()));
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(15))
     }
-    fn with_add_fn(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(15, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn smul_fn(&self) -> &crate::lean::expr::Expr {
         let c = self
             .obj()
@@ -1723,14 +1591,6 @@ impl NatStructApi for NatStruct {
             .filter(|c| c.tag() == 0 && c.has_shape(18, 0))
             .unwrap_or_else(|| panic!("NatStruct: not a NatStruct: {:?}", self.obj()));
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(16))
-    }
-    fn with_smul_fn(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(16, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn term_map(&self) -> &lean_obj::Obj {
         let c = self
@@ -2230,8 +2090,6 @@ pub trait RingIneqCnstrApi: Sized {
     fn with_p(self, v: crate::init::grind::ring::comm_solver::Poly) -> Self;
     /// `strict`
     fn strict(&self) -> bool;
-    /// `{ self with strict := v }`
-    fn with_strict(self, v: bool) -> Self;
     /// `h`
     fn h(&self) -> &crate::lean::meta::tactic::grind::arith::linear::types::RingIneqCnstrProof;
     /// `{ self with h := v }`
@@ -2280,14 +2138,6 @@ impl RingIneqCnstrApi for RingIneqCnstr {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 1))
             .unwrap_or_else(|| panic!("RingIneqCnstr: not a RingIneqCnstr: {:?}", self.obj()));
         c.u8(0) != 0
-    }
-    fn with_strict(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn h(&self) -> &crate::lean::meta::tactic::grind::arith::linear::types::RingIneqCnstrProof {
         let c = self

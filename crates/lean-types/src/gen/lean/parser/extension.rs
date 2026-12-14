@@ -133,12 +133,8 @@ pub trait ParserAliasInfoApi: Sized {
     fn with_decl_name(self, v: crate::init::prelude::Name) -> Self;
     /// `stackSz?`
     fn stack_sz_q(&self) -> &crate::Option<lean_obj::Nat>;
-    /// `{ self with stackSz? := v }`
-    fn with_stack_sz_q(self, v: crate::Option<lean_obj::Nat>) -> Self;
     /// `autoGroupArgs`
     fn auto_group_args(&self) -> bool;
-    /// `{ self with autoGroupArgs := v }`
-    fn with_auto_group_args(self, v: bool) -> Self;
 }
 
 impl ParserAliasInfoApi for ParserAliasInfo {
@@ -184,14 +180,6 @@ impl ParserAliasInfoApi for ParserAliasInfo {
             .unwrap_or_else(|| panic!("ParserAliasInfo: not a ParserAliasInfo: {:?}", self.obj()));
         <crate::Option<lean_obj::Nat> as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_stack_sz_q(self, v: crate::Option<lean_obj::Nat>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn auto_group_args(&self) -> bool {
         let c = self
             .obj()
@@ -199,14 +187,6 @@ impl ParserAliasInfoApi for ParserAliasInfo {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 1))
             .unwrap_or_else(|| panic!("ParserAliasInfo: not a ParserAliasInfo: {:?}", self.obj()));
         c.u8(0) != 0
-    }
-    fn with_auto_group_args(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

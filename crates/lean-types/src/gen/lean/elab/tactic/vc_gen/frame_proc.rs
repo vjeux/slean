@@ -51,12 +51,8 @@ pub trait FrameBackwardRuleApi: Sized {
     fn with_rule(self, v: crate::lean::meta::sym::apply::BackwardRule) -> Self;
     /// `splitVCIdx`
     fn split_vc_idx(&self) -> &lean_obj::Nat;
-    /// `{ self with splitVCIdx := v }`
-    fn with_split_vc_idx(self, v: lean_obj::Nat) -> Self;
     /// `frameIdx`
     fn frame_idx(&self) -> &lean_obj::Nat;
-    /// `{ self with frameIdx := v }`
-    fn with_frame_idx(self, v: lean_obj::Nat) -> Self;
 }
 
 impl FrameBackwardRuleApi for FrameBackwardRule {
@@ -112,14 +108,6 @@ impl FrameBackwardRuleApi for FrameBackwardRule {
             });
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_split_vc_idx(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn frame_idx(&self) -> &lean_obj::Nat {
         let c = self
             .obj()
@@ -132,14 +120,6 @@ impl FrameBackwardRuleApi for FrameBackwardRule {
                 )
             });
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_frame_idx(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -291,28 +271,16 @@ pub trait FrameGoalApi: Sized {
     fn with_frame(self, v: crate::lean::expr::MVarId) -> Self;
     /// `footprint`
     fn footprint(&self) -> &crate::lean::expr::MVarId;
-    /// `{ self with footprint := v }`
-    fn with_footprint(self, v: crate::lean::expr::MVarId) -> Self;
     /// `framedApp`
     fn framed_app(&self) -> &crate::lean::elab::tactic::vc_gen::wp_app::WPApp;
-    /// `{ self with framedApp := v }`
-    fn with_framed_app(self, v: crate::lean::elab::tactic::vc_gen::wp_app::WPApp) -> Self;
     /// `specPre`
     fn spec_pre(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with specPre := v }`
-    fn with_spec_pre(self, v: crate::lean::expr::Expr) -> Self;
     /// `preVC`
     fn pre_vc(&self) -> &crate::lean::expr::MVarId;
-    /// `{ self with preVC := v }`
-    fn with_pre_vc(self, v: crate::lean::expr::MVarId) -> Self;
     /// `specProof`
     fn spec_proof(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with specProof := v }`
-    fn with_spec_proof(self, v: crate::lean::expr::Expr) -> Self;
     /// `splitLatticeOp?`
     fn split_lattice_op_q(&self) -> &lean_obj::Obj;
-    /// `{ self with splitLatticeOp? := v }`
-    fn with_split_lattice_op_q(self, v: lean_obj::Obj) -> Self;
 }
 
 impl FrameGoalApi for FrameGoal {
@@ -366,14 +334,6 @@ impl FrameGoalApi for FrameGoal {
             .unwrap_or_else(|| panic!("FrameGoal: not a FrameGoal: {:?}", self.obj()));
         <crate::lean::expr::MVarId as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_footprint(self, v: crate::lean::expr::MVarId) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn framed_app(&self) -> &crate::lean::elab::tactic::vc_gen::wp_app::WPApp {
         let c = self
             .obj()
@@ -381,14 +341,6 @@ impl FrameGoalApi for FrameGoal {
             .filter(|c| c.tag() == 0 && c.has_shape(7, 0))
             .unwrap_or_else(|| panic!("FrameGoal: not a FrameGoal: {:?}", self.obj()));
         <crate::lean::elab::tactic::vc_gen::wp_app::WPApp as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_framed_app(self, v: crate::lean::elab::tactic::vc_gen::wp_app::WPApp) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn spec_pre(&self) -> &crate::lean::expr::Expr {
         let c = self
@@ -398,14 +350,6 @@ impl FrameGoalApi for FrameGoal {
             .unwrap_or_else(|| panic!("FrameGoal: not a FrameGoal: {:?}", self.obj()));
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(3))
     }
-    fn with_spec_pre(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn pre_vc(&self) -> &crate::lean::expr::MVarId {
         let c = self
             .obj()
@@ -413,14 +357,6 @@ impl FrameGoalApi for FrameGoal {
             .filter(|c| c.tag() == 0 && c.has_shape(7, 0))
             .unwrap_or_else(|| panic!("FrameGoal: not a FrameGoal: {:?}", self.obj()));
         <crate::lean::expr::MVarId as lean_obj::Value>::cast_ref(c.field(4))
-    }
-    fn with_pre_vc(self, v: crate::lean::expr::MVarId) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn spec_proof(&self) -> &crate::lean::expr::Expr {
         let c = self
@@ -430,14 +366,6 @@ impl FrameGoalApi for FrameGoal {
             .unwrap_or_else(|| panic!("FrameGoal: not a FrameGoal: {:?}", self.obj()));
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(5))
     }
-    fn with_spec_proof(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(5, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn split_lattice_op_q(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -445,14 +373,6 @@ impl FrameGoalApi for FrameGoal {
             .filter(|c| c.tag() == 0 && c.has_shape(7, 0))
             .unwrap_or_else(|| panic!("FrameGoal: not a FrameGoal: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(6))
-    }
-    fn with_split_lattice_op_q(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(6, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -523,24 +443,14 @@ pub trait FrameInferenceInfoApi: Sized {
     fn with_pre(self, v: crate::lean::expr::Expr) -> Self;
     /// `le`
     fn le(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with le := v }`
-    fn with_le(self, v: crate::lean::expr::Expr) -> Self;
     /// `unframedApp`
     fn unframed_app(&self) -> &crate::lean::elab::tactic::vc_gen::wp_app::WPApp;
-    /// `{ self with unframedApp := v }`
-    fn with_unframed_app(self, v: crate::lean::elab::tactic::vc_gen::wp_app::WPApp) -> Self;
     /// `providedFrame?`
     fn provided_frame_q(&self) -> &crate::Option<crate::lean::expr::Expr>;
-    /// `{ self with providedFrame? := v }`
-    fn with_provided_frame_q(self, v: crate::Option<crate::lean::expr::Expr>) -> Self;
     /// `spec?`
     fn spec_q(&self) -> &crate::Option<crate::init::prelude::Name>;
-    /// `{ self with spec? := v }`
-    fn with_spec_q(self, v: crate::Option<crate::init::prelude::Name>) -> Self;
     /// `mkOpApp`
     fn mk_op_app(&self) -> &lean_obj::Obj;
-    /// `{ self with mkOpApp := v }`
-    fn with_mk_op_app(self, v: lean_obj::Obj) -> Self;
 }
 
 impl FrameInferenceInfoApi for FrameInferenceInfo {
@@ -602,14 +512,6 @@ impl FrameInferenceInfoApi for FrameInferenceInfo {
             });
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_le(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn unframed_app(&self) -> &crate::lean::elab::tactic::vc_gen::wp_app::WPApp {
         let c = self
             .obj()
@@ -622,14 +524,6 @@ impl FrameInferenceInfoApi for FrameInferenceInfo {
                 )
             });
         <crate::lean::elab::tactic::vc_gen::wp_app::WPApp as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_unframed_app(self, v: crate::lean::elab::tactic::vc_gen::wp_app::WPApp) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn provided_frame_q(&self) -> &crate::Option<crate::lean::expr::Expr> {
         let c = self
@@ -644,14 +538,6 @@ impl FrameInferenceInfoApi for FrameInferenceInfo {
             });
         <crate::Option<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(3))
     }
-    fn with_provided_frame_q(self, v: crate::Option<crate::lean::expr::Expr>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn spec_q(&self) -> &crate::Option<crate::init::prelude::Name> {
         let c = self
             .obj()
@@ -665,14 +551,6 @@ impl FrameInferenceInfoApi for FrameInferenceInfo {
             });
         <crate::Option<crate::init::prelude::Name> as lean_obj::Value>::cast_ref(c.field(4))
     }
-    fn with_spec_q(self, v: crate::Option<crate::init::prelude::Name>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn mk_op_app(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -685,14 +563,6 @@ impl FrameInferenceInfoApi for FrameInferenceInfo {
                 )
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(5))
-    }
-    fn with_mk_op_app(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(5, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -748,20 +618,12 @@ pub trait FrameProcApi: Sized {
     ) -> Self;
     /// `prog`
     fn prog(&self) -> &crate::init::prelude::Name;
-    /// `{ self with prog := v }`
-    fn with_prog(self, v: crate::init::prelude::Name) -> Self;
     /// `opHead`
     fn op_head(&self) -> &crate::init::prelude::Name;
-    /// `{ self with opHead := v }`
-    fn with_op_head(self, v: crate::init::prelude::Name) -> Self;
     /// `mkOpAppM`
     fn mk_op_app_m(&self) -> &lean_obj::Obj;
-    /// `{ self with mkOpAppM := v }`
-    fn with_mk_op_app_m(self, v: lean_obj::Obj) -> Self;
     /// `mkResourceTy`
     fn mk_resource_ty(&self) -> &lean_obj::Obj;
-    /// `{ self with mkResourceTy := v }`
-    fn with_mk_resource_ty(self, v: lean_obj::Obj) -> Self;
     /// `proc`
     fn proc(&self) -> &lean_obj::Obj;
     /// `{ self with proc := v }`
@@ -799,14 +661,6 @@ impl FrameProcApi for FrameProc {
             .unwrap_or_else(|| panic!("FrameProc: not a FrameProc: {:?}", self.obj()));
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_prog(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn op_head(&self) -> &crate::init::prelude::Name {
         let c = self
             .obj()
@@ -814,14 +668,6 @@ impl FrameProcApi for FrameProc {
             .filter(|c| c.tag() == 0 && c.has_shape(5, 0))
             .unwrap_or_else(|| panic!("FrameProc: not a FrameProc: {:?}", self.obj()));
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_op_head(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn mk_op_app_m(&self) -> &lean_obj::Obj {
         let c = self
@@ -831,14 +677,6 @@ impl FrameProcApi for FrameProc {
             .unwrap_or_else(|| panic!("FrameProc: not a FrameProc: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_mk_op_app_m(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn mk_resource_ty(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -846,14 +684,6 @@ impl FrameProcApi for FrameProc {
             .filter(|c| c.tag() == 0 && c.has_shape(5, 0))
             .unwrap_or_else(|| panic!("FrameProc: not a FrameProc: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_mk_resource_ty(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn proc(&self) -> &lean_obj::Obj {
         let c = self
@@ -975,12 +805,8 @@ pub trait FrameSplitApi: Sized {
     ) -> Self;
     /// `splitVCProof`
     fn split_vc_proof(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with splitVCProof := v }`
-    fn with_split_vc_proof(self, v: crate::lean::expr::Expr) -> Self;
     /// `subgoals`
     fn subgoals(&self) -> &crate::List<crate::lean::expr::MVarId>;
-    /// `{ self with subgoals := v }`
-    fn with_subgoals(self, v: crate::List<crate::lean::expr::MVarId>) -> Self;
 }
 
 impl FrameSplitApi for FrameSplit {
@@ -1008,14 +834,6 @@ impl FrameSplitApi for FrameSplit {
             .unwrap_or_else(|| panic!("FrameSplit: not a FrameSplit: {:?}", self.obj()));
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_split_vc_proof(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn subgoals(&self) -> &crate::List<crate::lean::expr::MVarId> {
         let c = self
             .obj()
@@ -1023,14 +841,6 @@ impl FrameSplitApi for FrameSplit {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("FrameSplit: not a FrameSplit: {:?}", self.obj()));
         <crate::List<crate::lean::expr::MVarId> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_subgoals(self, v: crate::List<crate::lean::expr::MVarId>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

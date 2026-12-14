@@ -40,8 +40,6 @@ pub trait SatOptionsApi: Sized {
     ) -> Self;
     /// `configuration`
     fn configuration(&self) -> &lean_obj::LString;
-    /// `{ self with configuration := v }`
-    fn with_configuration(self, v: lean_obj::LString) -> Self;
     /// `longOptions`
     fn long_options(&self) -> &lean_obj::LArray<lean_obj::LString>;
     /// `{ self with longOptions := v }`
@@ -81,14 +79,6 @@ impl SatOptionsApi for SatOptions {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("SatOptions: not a SatOptions: {:?}", self.obj()));
         <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_configuration(self, v: lean_obj::LString) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn long_options(&self) -> &lean_obj::LArray<lean_obj::LString> {
         let c = self

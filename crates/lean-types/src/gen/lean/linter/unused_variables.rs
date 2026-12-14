@@ -224,11 +224,6 @@ pub trait ReferencesApi: Sized {
     fn const_decls(
         &self,
     ) -> &crate::lean_std::data::hash_set::basic::HashSet<crate::lean::syntax::Range>;
-    /// `{ self with constDecls := v }`
-    fn with_const_decls(
-        self,
-        v: crate::lean_std::data::hash_set::basic::HashSet<crate::lean::syntax::Range>,
-    ) -> Self;
     /// `fvarDefs`
     fn fvar_defs(
         &self,
@@ -236,23 +231,10 @@ pub trait ReferencesApi: Sized {
         crate::lean::syntax::Range,
         crate::lean::linter::unused_variables::FVarDefinition,
     >;
-    /// `{ self with fvarDefs := v }`
-    fn with_fvar_defs(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::lean::syntax::Range,
-            crate::lean::linter::unused_variables::FVarDefinition,
-        >,
-    ) -> Self;
     /// `fvarUses`
     fn fvar_uses(
         &self,
     ) -> &crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::FVarId>;
-    /// `{ self with fvarUses := v }`
-    fn with_fvar_uses(
-        self,
-        v: crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::FVarId>,
-    ) -> Self;
     /// `fvarAliases`
     fn fvar_aliases(
         &self,
@@ -260,14 +242,6 @@ pub trait ReferencesApi: Sized {
         crate::lean::expr::FVarId,
         crate::lean::expr::FVarId,
     >;
-    /// `{ self with fvarAliases := v }`
-    fn with_fvar_aliases(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::lean::expr::FVarId,
-            crate::lean::expr::FVarId,
-        >,
-    ) -> Self;
     /// `assignments`
     fn assignments(
         &self,
@@ -277,16 +251,6 @@ pub trait ReferencesApi: Sized {
             crate::lean::expr::Expr,
         >,
     >;
-    /// `{ self with assignments := v }`
-    fn with_assignments(
-        self,
-        v: lean_obj::LArray<
-            crate::lean::data::persistent_hash_map::PersistentHashMap<
-                crate::lean::expr::MVarId,
-                crate::lean::expr::Expr,
-            >,
-        >,
-    ) -> Self;
 }
 
 impl ReferencesApi for References {
@@ -333,17 +297,6 @@ impl ReferencesApi for References {
             .unwrap_or_else(|| panic!("References: not a References: {:?}", self.obj()));
         <crate::lean_std::data::hash_set::basic::HashSet<crate::lean::syntax::Range> as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_const_decls(
-        self,
-        v: crate::lean_std::data::hash_set::basic::HashSet<crate::lean::syntax::Range>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn fvar_defs(
         &self,
     ) -> &crate::lean_std::data::hash_map::basic::HashMap<
@@ -360,20 +313,6 @@ impl ReferencesApi for References {
             crate::lean::linter::unused_variables::FVarDefinition,
         > as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_fvar_defs(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::lean::syntax::Range,
-            crate::lean::linter::unused_variables::FVarDefinition,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn fvar_uses(
         &self,
     ) -> &crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::FVarId> {
@@ -383,17 +322,6 @@ impl ReferencesApi for References {
             .filter(|c| c.tag() == 0 && c.has_shape(5, 0))
             .unwrap_or_else(|| panic!("References: not a References: {:?}", self.obj()));
         <crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::FVarId> as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_fvar_uses(
-        self,
-        v: crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::FVarId>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn fvar_aliases(
         &self,
@@ -410,20 +338,6 @@ impl ReferencesApi for References {
             crate::lean::expr::FVarId,
             crate::lean::expr::FVarId,
         > as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_fvar_aliases(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::lean::expr::FVarId,
-            crate::lean::expr::FVarId,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn assignments(
         &self,
@@ -444,22 +358,6 @@ impl ReferencesApi for References {
                 crate::lean::expr::Expr,
             >,
         > as lean_obj::Value>::cast_ref(c.field(4))
-    }
-    fn with_assignments(
-        self,
-        v: lean_obj::LArray<
-            crate::lean::data::persistent_hash_map::PersistentHashMap<
-                crate::lean::expr::MVarId,
-                crate::lean::expr::Expr,
-            >,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

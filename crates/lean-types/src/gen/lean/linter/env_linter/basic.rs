@@ -53,16 +53,10 @@ pub trait EnvLinterApi: Sized {
     ) -> Self;
     /// `test`
     fn test(&self) -> &lean_obj::Obj;
-    /// `{ self with test := v }`
-    fn with_test(self, v: lean_obj::Obj) -> Self;
     /// `noErrorsFound`
     fn no_errors_found(&self) -> &crate::lean::message::MessageData;
-    /// `{ self with noErrorsFound := v }`
-    fn with_no_errors_found(self, v: crate::lean::message::MessageData) -> Self;
     /// `errorsFound`
     fn errors_found(&self) -> &crate::lean::message::MessageData;
-    /// `{ self with errorsFound := v }`
-    fn with_errors_found(self, v: crate::lean::message::MessageData) -> Self;
     /// `isDefault`
     fn is_default(&self) -> bool;
     /// `{ self with isDefault := v }`
@@ -98,14 +92,6 @@ impl EnvLinterApi for EnvLinter {
             .unwrap_or_else(|| panic!("EnvLinter: not a EnvLinter: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_test(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn no_errors_found(&self) -> &crate::lean::message::MessageData {
         let c = self
             .obj()
@@ -114,14 +100,6 @@ impl EnvLinterApi for EnvLinter {
             .unwrap_or_else(|| panic!("EnvLinter: not a EnvLinter: {:?}", self.obj()));
         <crate::lean::message::MessageData as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_no_errors_found(self, v: crate::lean::message::MessageData) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn errors_found(&self) -> &crate::lean::message::MessageData {
         let c = self
             .obj()
@@ -129,14 +107,6 @@ impl EnvLinterApi for EnvLinter {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 1))
             .unwrap_or_else(|| panic!("EnvLinter: not a EnvLinter: {:?}", self.obj()));
         <crate::lean::message::MessageData as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_errors_found(self, v: crate::lean::message::MessageData) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn is_default(&self) -> bool {
         let c = self
@@ -203,12 +173,8 @@ pub trait NamedEnvLinterApi: Sized {
     ) -> Self;
     /// `toEnvLinter`
     fn to_env_linter(&self) -> &crate::lean::linter::env_linter::basic::EnvLinter;
-    /// `{ self with toEnvLinter := v }`
-    fn with_to_env_linter(self, v: crate::lean::linter::env_linter::basic::EnvLinter) -> Self;
     /// `optName`
     fn opt_name(&self) -> &crate::init::prelude::Name;
-    /// `{ self with optName := v }`
-    fn with_opt_name(self, v: crate::init::prelude::Name) -> Self;
     /// `declName`
     fn decl_name(&self) -> &crate::init::prelude::Name;
     /// `{ self with declName := v }`
@@ -242,14 +208,6 @@ impl NamedEnvLinterApi for NamedEnvLinter {
             .unwrap_or_else(|| panic!("NamedEnvLinter: not a NamedEnvLinter: {:?}", self.obj()));
         <crate::lean::linter::env_linter::basic::EnvLinter as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_to_env_linter(self, v: crate::lean::linter::env_linter::basic::EnvLinter) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn opt_name(&self) -> &crate::init::prelude::Name {
         let c = self
             .obj()
@@ -257,14 +215,6 @@ impl NamedEnvLinterApi for NamedEnvLinter {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("NamedEnvLinter: not a NamedEnvLinter: {:?}", self.obj()));
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_opt_name(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn decl_name(&self) -> &crate::init::prelude::Name {
         let c = self

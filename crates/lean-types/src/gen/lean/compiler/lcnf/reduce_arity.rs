@@ -193,16 +193,10 @@ pub trait ReduceArityContextApi: Sized {
     fn with_decl_name(self, v: crate::init::prelude::Name) -> Self;
     /// `auxDeclName`
     fn aux_decl_name(&self) -> &crate::init::prelude::Name;
-    /// `{ self with auxDeclName := v }`
-    fn with_aux_decl_name(self, v: crate::init::prelude::Name) -> Self;
     /// `paramMask`
     fn param_mask(&self) -> &lean_obj::LArray<crate::Boxed<bool>>;
-    /// `{ self with paramMask := v }`
-    fn with_param_mask(self, v: lean_obj::LArray<crate::Boxed<bool>>) -> Self;
     /// `allUnused`
     fn all_unused(&self) -> bool;
-    /// `{ self with allUnused := v }`
-    fn with_all_unused(self, v: bool) -> Self;
 }
 
 impl ReduceArityContextApi for ReduceArityContext {
@@ -260,14 +254,6 @@ impl ReduceArityContextApi for ReduceArityContext {
             });
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_aux_decl_name(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn param_mask(&self) -> &lean_obj::LArray<crate::Boxed<bool>> {
         let c = self
             .obj()
@@ -281,14 +267,6 @@ impl ReduceArityContextApi for ReduceArityContext {
             });
         <lean_obj::LArray<crate::Boxed<bool>> as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_param_mask(self, v: lean_obj::LArray<crate::Boxed<bool>>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn all_unused(&self) -> bool {
         let c = self
             .obj()
@@ -301,14 +279,6 @@ impl ReduceArityContextApi for ReduceArityContext {
                 )
             });
         c.u8(0) != 0
-    }
-    fn with_all_unused(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

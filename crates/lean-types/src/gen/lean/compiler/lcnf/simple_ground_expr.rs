@@ -407,66 +407,6 @@ impl SimpleGroundExtStateApi for SimpleGroundExtState {
     }
 }
 
-/// `_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.DetectState`, represented by its field `groundMap`.
-impl lean_obj::Kind for kinds::DetectState {
-    type View<'a> = &'a crate::lean_std::data::hash_map::basic::HashMap<
-        crate::lean::expr::FVarId,
-        crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundValue,
-    >;
-    fn view(
-        o: &lean_obj::Obj,
-    ) -> &crate::lean_std::data::hash_map::basic::HashMap<
-        crate::lean::expr::FVarId,
-        crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundValue,
-    > {
-        <crate::lean_std::data::hash_map::basic::HashMap<
-            crate::lean::expr::FVarId,
-            crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundValue,
-        > as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type DetectState = lean_obj::Lean<kinds::DetectState>;
-
-/// Constructor and field of [`DetectState`].
-pub trait DetectStateApi: Sized {
-    /// `_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.DetectState.mk`
-    fn mk(
-        ground_map: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::lean::expr::FVarId,
-            crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundValue,
-        >,
-    ) -> Self;
-    fn ground_map(
-        &self,
-    ) -> &crate::lean_std::data::hash_map::basic::HashMap<
-        crate::lean::expr::FVarId,
-        crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundValue,
-    >;
-}
-
-impl DetectStateApi for DetectState {
-    fn mk(
-        ground_map: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::lean::expr::FVarId,
-            crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundValue,
-        >,
-    ) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(ground_map))
-    }
-    fn ground_map(
-        &self,
-    ) -> &crate::lean_std::data::hash_map::basic::HashMap<
-        crate::lean::expr::FVarId,
-        crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundValue,
-    > {
-        self.view()
-    }
-}
-
 /// The constructors of [`SimpleGroundValue`] (`_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.SimpleGroundValue`), fields borrowed.
 pub enum SimpleGroundValueView<'a> {
     /// `_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.SimpleGroundValue.arg`
@@ -621,7 +561,6 @@ pub mod kinds {
     #[lean(field = "constNames", get = const_names, ty = lean_obj::Obj)]
     #[lean(field = "revNames", get = rev_names, ty = crate::List<crate::init::prelude::Name>)]
     pub struct SimpleGroundExtState;
-    pub struct DetectState;
     #[derive(lean_derive::Inhabited)]
     #[lean(default = <crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundValue as crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundValueApi>::arg(<crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundArg as crate::derive::Inhabited>::default_value()))]
     #[lean(name = "_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.SimpleGroundValue", rust = crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundValue, inductive)]

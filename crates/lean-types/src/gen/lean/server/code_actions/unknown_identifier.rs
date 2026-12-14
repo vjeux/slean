@@ -43,12 +43,8 @@ pub trait InsertionApi: Sized {
     ) -> Self;
     /// `fullName`
     fn full_name(&self) -> &crate::init::prelude::Name;
-    /// `{ self with fullName := v }`
-    fn with_full_name(self, v: crate::init::prelude::Name) -> Self;
     /// `edit`
     fn edit(&self) -> &crate::lean::data::lsp::basic::TextEdit;
-    /// `{ self with edit := v }`
-    fn with_edit(self, v: crate::lean::data::lsp::basic::TextEdit) -> Self;
 }
 
 impl InsertionApi for Insertion {
@@ -76,14 +72,6 @@ impl InsertionApi for Insertion {
             .unwrap_or_else(|| panic!("Insertion: not a Insertion: {:?}", self.obj()));
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_full_name(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn edit(&self) -> &crate::lean::data::lsp::basic::TextEdit {
         let c = self
             .obj()
@@ -91,14 +79,6 @@ impl InsertionApi for Insertion {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("Insertion: not a Insertion: {:?}", self.obj()));
         <crate::lean::data::lsp::basic::TextEdit as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_edit(self, v: crate::lean::data::lsp::basic::TextEdit) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -151,19 +131,12 @@ pub trait QueryApi: Sized {
     ) -> Self;
     /// `toLeanModuleQuery`
     fn to_lean_module_query(&self) -> &crate::lean::data::lsp::internal::LeanModuleQuery;
-    /// `{ self with toLeanModuleQuery := v }`
-    fn with_to_lean_module_query(
-        self,
-        v: crate::lean::data::lsp::internal::LeanModuleQuery,
-    ) -> Self;
     /// `ctx`
     fn ctx(&self) -> &crate::lean::elab::info_tree::types::ContextInfo;
     /// `{ self with ctx := v }`
     fn with_ctx(self, v: crate::lean::elab::info_tree::types::ContextInfo) -> Self;
     /// `determineInsertion`
     fn determine_insertion(&self) -> &lean_obj::Obj;
-    /// `{ self with determineInsertion := v }`
-    fn with_determine_insertion(self, v: lean_obj::Obj) -> Self;
 }
 
 impl QueryApi for Query {
@@ -193,17 +166,6 @@ impl QueryApi for Query {
             .unwrap_or_else(|| panic!("Query: not a Query: {:?}", self.obj()));
         <crate::lean::data::lsp::internal::LeanModuleQuery as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_to_lean_module_query(
-        self,
-        v: crate::lean::data::lsp::internal::LeanModuleQuery,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn ctx(&self) -> &crate::lean::elab::info_tree::types::ContextInfo {
         let c = self
             .obj()
@@ -227,14 +189,6 @@ impl QueryApi for Query {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("Query: not a Query: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_determine_insertion(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

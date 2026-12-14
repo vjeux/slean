@@ -232,17 +232,10 @@ pub trait StateApi: Sized {
     fn with_used(self, v: crate::lean_std::data::hash_set::basic::HashSet<lean_obj::Nat>) -> Self;
     /// `overlaps`
     fn overlaps(&self) -> &crate::lean::meta::r#match::matcher_info::Overlaps;
-    /// `{ self with overlaps := v }`
-    fn with_overlaps(self, v: crate::lean::meta::r#match::matcher_info::Overlaps) -> Self;
     /// `counterExamples`
     fn counter_examples(
         &self,
     ) -> &lean_obj::LArray<crate::List<crate::lean::meta::r#match::basic::Example>>;
-    /// `{ self with counterExamples := v }`
-    fn with_counter_examples(
-        self,
-        v: lean_obj::LArray<crate::List<crate::lean::meta::r#match::basic::Example>>,
-    ) -> Self;
 }
 
 impl StateApi for State {
@@ -290,14 +283,6 @@ impl StateApi for State {
             c.field(1),
         )
     }
-    fn with_overlaps(self, v: crate::lean::meta::r#match::matcher_info::Overlaps) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn counter_examples(
         &self,
     ) -> &lean_obj::LArray<crate::List<crate::lean::meta::r#match::basic::Example>> {
@@ -307,17 +292,6 @@ impl StateApi for State {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
         <lean_obj::LArray<crate::List<crate::lean::meta::r#match::basic::Example>> as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_counter_examples(
-        self,
-        v: lean_obj::LArray<crate::List<crate::lean::meta::r#match::basic::Example>>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

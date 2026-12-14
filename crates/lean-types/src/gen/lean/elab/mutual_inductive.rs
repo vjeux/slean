@@ -61,16 +61,12 @@ pub trait ComputedFieldViewApi: Sized {
     fn with_modifiers(self, v: crate::init::prelude::Syntax) -> Self;
     /// `fieldId`
     fn field_id(&self) -> &crate::init::prelude::Name;
-    /// `{ self with fieldId := v }`
-    fn with_field_id(self, v: crate::init::prelude::Name) -> Self;
     /// `type`
     fn r#type(&self) -> &crate::init::prelude::TSyntax;
     /// `{ self with type := v }`
     fn with_type(self, v: crate::init::prelude::TSyntax) -> Self;
     /// `matchAlts`
     fn match_alts(&self) -> &crate::init::prelude::TSyntax;
-    /// `{ self with matchAlts := v }`
-    fn with_match_alts(self, v: crate::init::prelude::TSyntax) -> Self;
 }
 
 impl ComputedFieldViewApi for ComputedFieldView {
@@ -151,14 +147,6 @@ impl ComputedFieldViewApi for ComputedFieldView {
             });
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_field_id(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn r#type(&self) -> &crate::init::prelude::TSyntax {
         let c = self
             .obj()
@@ -192,14 +180,6 @@ impl ComputedFieldViewApi for ComputedFieldView {
                 )
             });
         <crate::init::prelude::TSyntax as lean_obj::Value>::cast_ref(c.field(4))
-    }
-    fn with_match_alts(self, v: crate::init::prelude::TSyntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -1733,24 +1713,12 @@ pub trait AddAndFinalizeContextApi: Sized {
     ) -> Self;
     /// `views`
     fn views(&self) -> &lean_obj::LArray<crate::lean::elab::mutual_inductive::InductiveView>;
-    /// `{ self with views := v }`
-    fn with_views(
-        self,
-        v: lean_obj::LArray<crate::lean::elab::mutual_inductive::InductiveView>,
-    ) -> Self;
     /// `elabs'`
     fn elabs_prime(
         &self,
     ) -> &lean_obj::LArray<crate::lean::elab::mutual_inductive::InductiveElabStep2>;
-    /// `{ self with elabs' := v }`
-    fn with_elabs_prime(
-        self,
-        v: lean_obj::LArray<crate::lean::elab::mutual_inductive::InductiveElabStep2>,
-    ) -> Self;
     /// `indFVars`
     fn ind_f_vars(&self) -> &lean_obj::LArray<crate::lean::expr::Expr>;
-    /// `{ self with indFVars := v }`
-    fn with_ind_f_vars(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self;
     /// `vars`
     fn vars(&self) -> &lean_obj::LArray<crate::lean::expr::Expr>;
     /// `{ self with vars := v }`
@@ -1765,31 +1733,18 @@ pub trait AddAndFinalizeContextApi: Sized {
     fn with_num_vars(self, v: lean_obj::Nat) -> Self;
     /// `numParams`
     fn num_params(&self) -> &lean_obj::Nat;
-    /// `{ self with numParams := v }`
-    fn with_num_params(self, v: lean_obj::Nat) -> Self;
     /// `indTypes`
     fn ind_types(&self) -> &crate::List<crate::lean::declaration::InductiveType>;
-    /// `{ self with indTypes := v }`
-    fn with_ind_types(self, v: crate::List<crate::lean::declaration::InductiveType>) -> Self;
     /// `isUnsafe`
     fn is_unsafe(&self) -> bool;
-    /// `{ self with isUnsafe := v }`
-    fn with_is_unsafe(self, v: bool) -> Self;
     /// `rs`
     fn rs(&self) -> &lean_obj::LArray<crate::lean::elab::mutual_inductive::ElabHeaderResult>;
-    /// `{ self with rs := v }`
-    fn with_rs(
-        self,
-        v: lean_obj::LArray<crate::lean::elab::mutual_inductive::ElabHeaderResult>,
-    ) -> Self;
     /// `params`
     fn params(&self) -> &lean_obj::LArray<crate::lean::expr::Expr>;
     /// `{ self with params := v }`
     fn with_params(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self;
     /// `isCoinductive`
     fn is_coinductive(&self) -> bool;
-    /// `{ self with isCoinductive := v }`
-    fn with_is_coinductive(self, v: bool) -> Self;
 }
 
 impl AddAndFinalizeContextApi for AddAndFinalizeContext {
@@ -1842,17 +1797,6 @@ impl AddAndFinalizeContextApi for AddAndFinalizeContext {
             });
         <lean_obj::LArray<crate::lean::elab::mutual_inductive::InductiveView> as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_views(
-        self,
-        v: lean_obj::LArray<crate::lean::elab::mutual_inductive::InductiveView>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn elabs_prime(
         &self,
     ) -> &lean_obj::LArray<crate::lean::elab::mutual_inductive::InductiveElabStep2> {
@@ -1868,17 +1812,6 @@ impl AddAndFinalizeContextApi for AddAndFinalizeContext {
             });
         <lean_obj::LArray<crate::lean::elab::mutual_inductive::InductiveElabStep2> as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_elabs_prime(
-        self,
-        v: lean_obj::LArray<crate::lean::elab::mutual_inductive::InductiveElabStep2>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn ind_f_vars(&self) -> &lean_obj::LArray<crate::lean::expr::Expr> {
         let c = self
             .obj()
@@ -1891,14 +1824,6 @@ impl AddAndFinalizeContextApi for AddAndFinalizeContext {
                 )
             });
         <lean_obj::LArray<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_ind_f_vars(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn vars(&self) -> &lean_obj::LArray<crate::lean::expr::Expr> {
         let c = self
@@ -1976,14 +1901,6 @@ impl AddAndFinalizeContextApi for AddAndFinalizeContext {
             });
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(6))
     }
-    fn with_num_params(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(6, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn ind_types(&self) -> &crate::List<crate::lean::declaration::InductiveType> {
         let c = self
             .obj()
@@ -1999,14 +1916,6 @@ impl AddAndFinalizeContextApi for AddAndFinalizeContext {
             c.field(7),
         )
     }
-    fn with_ind_types(self, v: crate::List<crate::lean::declaration::InductiveType>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(7, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn is_unsafe(&self) -> bool {
         let c = self
             .obj()
@@ -2020,14 +1929,6 @@ impl AddAndFinalizeContextApi for AddAndFinalizeContext {
             });
         c.u8(0) != 0
     }
-    fn with_is_unsafe(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn rs(&self) -> &lean_obj::LArray<crate::lean::elab::mutual_inductive::ElabHeaderResult> {
         let c = self
             .obj()
@@ -2040,17 +1941,6 @@ impl AddAndFinalizeContextApi for AddAndFinalizeContext {
                 )
             });
         <lean_obj::LArray<crate::lean::elab::mutual_inductive::ElabHeaderResult> as lean_obj::Value>::cast_ref(c.field(8))
-    }
-    fn with_rs(
-        self,
-        v: lean_obj::LArray<crate::lean::elab::mutual_inductive::ElabHeaderResult>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(8, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn params(&self) -> &lean_obj::LArray<crate::lean::expr::Expr> {
         let c = self
@@ -2085,14 +1975,6 @@ impl AddAndFinalizeContextApi for AddAndFinalizeContext {
                 )
             });
         c.u8(1) != 0
-    }
-    fn with_is_coinductive(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(1, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -2147,11 +2029,6 @@ pub trait FinalizeContextApi: Sized {
     ) -> Self;
     /// `elabs`
     fn elabs(&self) -> &lean_obj::LArray<crate::lean::elab::mutual_inductive::InductiveElabStep2>;
-    /// `{ self with elabs := v }`
-    fn with_elabs(
-        self,
-        v: lean_obj::LArray<crate::lean::elab::mutual_inductive::InductiveElabStep2>,
-    ) -> Self;
     /// `mctx`
     fn mctx(&self) -> &crate::lean::metavar_context::MetavarContext;
     /// `{ self with mctx := v }`
@@ -2177,8 +2054,6 @@ pub trait FinalizeContextApi: Sized {
     ) -> Self;
     /// `replaceIndFVars`
     fn replace_ind_f_vars(&self) -> &lean_obj::Obj;
-    /// `{ self with replaceIndFVars := v }`
-    fn with_replace_ind_f_vars(self, v: lean_obj::Obj) -> Self;
 }
 
 impl FinalizeContextApi for FinalizeContext {
@@ -2215,17 +2090,6 @@ impl FinalizeContextApi for FinalizeContext {
             .filter(|c| c.tag() == 0 && c.has_shape(7, 0))
             .unwrap_or_else(|| panic!("FinalizeContext: not a FinalizeContext: {:?}", self.obj()));
         <lean_obj::LArray<crate::lean::elab::mutual_inductive::InductiveElabStep2> as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_elabs(
-        self,
-        v: lean_obj::LArray<crate::lean::elab::mutual_inductive::InductiveElabStep2>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn mctx(&self) -> &crate::lean::metavar_context::MetavarContext {
         let c = self
@@ -2320,185 +2184,6 @@ impl FinalizeContextApi for FinalizeContext {
             .unwrap_or_else(|| panic!("FinalizeContext: not a FinalizeContext: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(6))
     }
-    fn with_replace_ind_f_vars(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(6, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-}
-
-/// The fields of [`FinalizeInductiveDecl`] (`_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.FinalizeInductiveDecl`), borrowed.
-pub struct FinalizeInductiveDeclView<'a> {
-    /// `decl`
-    pub decl: &'a crate::lean::declaration::Declaration,
-    /// `indFvars`
-    pub ind_fvars: &'a lean_obj::LArray<crate::lean::expr::Expr>,
-    /// `numParams`
-    pub num_params: &'a lean_obj::Int,
-    /// `rs`
-    pub rs: &'a lean_obj::LArray<crate::lean::elab::mutual_inductive::PreElabHeaderResult>,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::FinalizeInductiveDecl {
-    type View<'a> = FinalizeInductiveDeclView<'a>;
-    fn view(o: &lean_obj::Obj) -> FinalizeInductiveDeclView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
-            .unwrap_or_else(|| panic!("FinalizeInductiveDecl: not a FinalizeInductiveDecl: {o:?}"));
-        FinalizeInductiveDeclView { decl: <crate::lean::declaration::Declaration as lean_obj::Value>::cast_ref(c.field(0)), ind_fvars: <lean_obj::LArray<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(1)), num_params: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(2)), rs: <lean_obj::LArray<crate::lean::elab::mutual_inductive::PreElabHeaderResult> as lean_obj::Value>::cast_ref(c.field(3)), _p: core::marker::PhantomData }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(4, 0))
-    }
-}
-
-/// `_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.FinalizeInductiveDecl`
-pub type FinalizeInductiveDecl = lean_obj::Lean<kinds::FinalizeInductiveDecl>;
-
-/// Constructor, fields and updates of [`FinalizeInductiveDecl`].
-pub trait FinalizeInductiveDeclApi: Sized {
-    /// `_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.FinalizeInductiveDecl.mk`
-    fn mk(
-        decl: crate::lean::declaration::Declaration,
-        ind_fvars: lean_obj::LArray<crate::lean::expr::Expr>,
-        num_params: lean_obj::Int,
-        rs: lean_obj::LArray<crate::lean::elab::mutual_inductive::PreElabHeaderResult>,
-    ) -> Self;
-    /// `decl`
-    fn decl(&self) -> &crate::lean::declaration::Declaration;
-    /// `{ self with decl := v }`
-    fn with_decl(self, v: crate::lean::declaration::Declaration) -> Self;
-    /// `indFvars`
-    fn ind_fvars(&self) -> &lean_obj::LArray<crate::lean::expr::Expr>;
-    /// `{ self with indFvars := v }`
-    fn with_ind_fvars(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self;
-    /// `numParams`
-    fn num_params(&self) -> &lean_obj::Int;
-    /// `{ self with numParams := v }`
-    fn with_num_params(self, v: lean_obj::Int) -> Self;
-    /// `rs`
-    fn rs(&self) -> &lean_obj::LArray<crate::lean::elab::mutual_inductive::PreElabHeaderResult>;
-    /// `{ self with rs := v }`
-    fn with_rs(
-        self,
-        v: lean_obj::LArray<crate::lean::elab::mutual_inductive::PreElabHeaderResult>,
-    ) -> Self;
-}
-
-impl FinalizeInductiveDeclApi for FinalizeInductiveDecl {
-    fn mk(
-        decl: crate::lean::declaration::Declaration,
-        ind_fvars: lean_obj::LArray<crate::lean::expr::Expr>,
-        num_params: lean_obj::Int,
-        rs: lean_obj::LArray<crate::lean::elab::mutual_inductive::PreElabHeaderResult>,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(decl),
-                    lean_obj::Value::into_obj(ind_fvars),
-                    lean_obj::Value::into_obj(num_params),
-                    lean_obj::Value::into_obj(rs),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn decl(&self) -> &crate::lean::declaration::Declaration {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
-            .unwrap_or_else(|| {
-                panic!(
-                    "FinalizeInductiveDecl: not a FinalizeInductiveDecl: {:?}",
-                    self.obj()
-                )
-            });
-        <crate::lean::declaration::Declaration as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_decl(self, v: crate::lean::declaration::Declaration) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn ind_fvars(&self) -> &lean_obj::LArray<crate::lean::expr::Expr> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
-            .unwrap_or_else(|| {
-                panic!(
-                    "FinalizeInductiveDecl: not a FinalizeInductiveDecl: {:?}",
-                    self.obj()
-                )
-            });
-        <lean_obj::LArray<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_ind_fvars(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn num_params(&self) -> &lean_obj::Int {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
-            .unwrap_or_else(|| {
-                panic!(
-                    "FinalizeInductiveDecl: not a FinalizeInductiveDecl: {:?}",
-                    self.obj()
-                )
-            });
-        <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_num_params(self, v: lean_obj::Int) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn rs(&self) -> &lean_obj::LArray<crate::lean::elab::mutual_inductive::PreElabHeaderResult> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
-            .unwrap_or_else(|| {
-                panic!(
-                    "FinalizeInductiveDecl: not a FinalizeInductiveDecl: {:?}",
-                    self.obj()
-                )
-            });
-        <lean_obj::LArray<crate::lean::elab::mutual_inductive::PreElabHeaderResult> as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_rs(
-        self,
-        v: lean_obj::LArray<crate::lean::elab::mutual_inductive::PreElabHeaderResult>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
 }
 
 /// The fields of [`ResultingUniverseResult`] (`_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.ResultingUniverseResult`), borrowed.
@@ -2554,11 +2239,6 @@ pub trait ResultingUniverseResultApi: Sized {
     fn assign_q(
         &self,
     ) -> &crate::Option<crate::Prod<crate::lean::level::LevelMVarId, crate::lean::level::Level>>;
-    /// `{ self with assign? := v }`
-    fn with_assign_q(
-        self,
-        v: crate::Option<crate::Prod<crate::lean::level::LevelMVarId, crate::lean::level::Level>>,
-    ) -> Self;
 }
 
 impl ResultingUniverseResultApi for ResultingUniverseResult {
@@ -2616,17 +2296,6 @@ impl ResultingUniverseResultApi for ResultingUniverseResult {
                 )
             });
         <crate::Option<crate::Prod<crate::lean::level::LevelMVarId, crate::lean::level::Level>> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_assign_q(
-        self,
-        v: crate::Option<crate::Prod<crate::lean::level::LevelMVarId, crate::lean::level::Level>>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -2690,6 +2359,5 @@ pub mod kinds {
     pub struct AccLevelState;
     pub struct AddAndFinalizeContext;
     pub struct FinalizeContext;
-    pub struct FinalizeInductiveDecl;
     pub struct ResultingUniverseResult;
 }

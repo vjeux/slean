@@ -50,11 +50,6 @@ pub trait StateApi: Sized {
     fn visited_consts(
         &self,
     ) -> &crate::lean_std::data::hash_set::basic::HashSet<crate::init::prelude::Name>;
-    /// `{ self with visitedConsts := v }`
-    fn with_visited_consts(
-        self,
-        v: crate::lean_std::data::hash_set::basic::HashSet<crate::init::prelude::Name>,
-    ) -> Self;
 }
 
 impl StateApi for State {
@@ -99,17 +94,6 @@ impl StateApi for State {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
         <crate::lean_std::data::hash_set::basic::HashSet<crate::init::prelude::Name> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_visited_consts(
-        self,
-        v: crate::lean_std::data::hash_set::basic::HashSet<crate::init::prelude::Name>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

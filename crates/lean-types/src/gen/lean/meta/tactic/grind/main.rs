@@ -98,11 +98,6 @@ pub trait ParamsApi: Sized {
     fn with_norm(self, v: crate::lean::meta::tactic::simp::types::Context) -> Self;
     /// `normProcs`
     fn norm_procs(&self) -> &lean_obj::LArray<crate::lean::meta::tactic::simp::types::Simprocs>;
-    /// `{ self with normProcs := v }`
-    fn with_norm_procs(
-        self,
-        v: lean_obj::LArray<crate::lean::meta::tactic::simp::types::Simprocs>,
-    ) -> Self;
     /// `anchorRefs?`
     fn anchor_refs_q(
         &self,
@@ -277,17 +272,6 @@ impl ParamsApi for Params {
             .unwrap_or_else(|| panic!("Params: not a Params: {:?}", self.obj()));
         <lean_obj::LArray<crate::lean::meta::tactic::simp::types::Simprocs> as lean_obj::Value>::cast_ref(c.field(7))
     }
-    fn with_norm_procs(
-        self,
-        v: lean_obj::LArray<crate::lean::meta::tactic::simp::types::Simprocs>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(7, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn anchor_refs_q(
         &self,
     ) -> &crate::Option<lean_obj::LArray<crate::lean::meta::tactic::grind::types::AnchorRef>> {
@@ -365,11 +349,6 @@ pub trait ResultApi: Sized {
     ) -> Self;
     /// `failure?`
     fn failure_q(&self) -> &crate::Option<crate::lean::meta::tactic::grind::types::Goal>;
-    /// `{ self with failure? := v }`
-    fn with_failure_q(
-        self,
-        v: crate::Option<crate::lean::meta::tactic::grind::types::Goal>,
-    ) -> Self;
     /// `issues`
     fn issues(&self) -> &crate::List<crate::lean::message::MessageData>;
     /// `{ self with issues := v }`
@@ -441,17 +420,6 @@ impl ResultApi for Result {
         <crate::Option<crate::lean::meta::tactic::grind::types::Goal> as lean_obj::Value>::cast_ref(
             c.field(0),
         )
-    }
-    fn with_failure_q(
-        self,
-        v: crate::Option<crate::lean::meta::tactic::grind::types::Goal>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn issues(&self) -> &crate::List<crate::lean::message::MessageData> {
         let c = self

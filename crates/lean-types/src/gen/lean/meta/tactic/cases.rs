@@ -94,215 +94,6 @@ impl ByCasesSubgoalApi for ByCasesSubgoal {
     }
 }
 
-/// The fields of [`Context`] (`Lean.Meta.Cases.Context`), borrowed.
-pub struct ContextView<'a> {
-    /// `inductiveVal`
-    pub inductive_val: &'a crate::lean::declaration::InductiveVal,
-    /// `nminors`
-    pub nminors: &'a lean_obj::Nat,
-    /// `majorDecl`
-    pub major_decl: &'a crate::lean::local_context::LocalDecl,
-    /// `majorTypeFn`
-    pub major_type_fn: &'a crate::lean::expr::Expr,
-    /// `majorTypeArgs`
-    pub major_type_args: &'a lean_obj::LArray<crate::lean::expr::Expr>,
-    /// `majorTypeIndices`
-    pub major_type_indices: &'a lean_obj::LArray<crate::lean::expr::Expr>,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::Context {
-    type View<'a> = ContextView<'a>;
-    fn view(o: &lean_obj::Obj) -> ContextView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(6, 0))
-            .unwrap_or_else(|| panic!("Context: not a Context: {o:?}"));
-        ContextView {
-            inductive_val: <crate::lean::declaration::InductiveVal as lean_obj::Value>::cast_ref(
-                c.field(0),
-            ),
-            nminors: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1)),
-            major_decl: <crate::lean::local_context::LocalDecl as lean_obj::Value>::cast_ref(
-                c.field(2),
-            ),
-            major_type_fn: <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(3)),
-            major_type_args:
-                <lean_obj::LArray<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(4)),
-            major_type_indices:
-                <lean_obj::LArray<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(5)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(6, 0))
-    }
-}
-
-/// `Lean.Meta.Cases.Context`
-pub type Context = lean_obj::Lean<kinds::Context>;
-
-/// Constructor, fields and updates of [`Context`].
-pub trait ContextApi: Sized {
-    /// `Lean.Meta.Cases.Context.mk`
-    fn mk(
-        inductive_val: crate::lean::declaration::InductiveVal,
-        nminors: lean_obj::Nat,
-        major_decl: crate::lean::local_context::LocalDecl,
-        major_type_fn: crate::lean::expr::Expr,
-        major_type_args: lean_obj::LArray<crate::lean::expr::Expr>,
-        major_type_indices: lean_obj::LArray<crate::lean::expr::Expr>,
-    ) -> Self;
-    /// `inductiveVal`
-    fn inductive_val(&self) -> &crate::lean::declaration::InductiveVal;
-    /// `{ self with inductiveVal := v }`
-    fn with_inductive_val(self, v: crate::lean::declaration::InductiveVal) -> Self;
-    /// `nminors`
-    fn nminors(&self) -> &lean_obj::Nat;
-    /// `{ self with nminors := v }`
-    fn with_nminors(self, v: lean_obj::Nat) -> Self;
-    /// `majorDecl`
-    fn major_decl(&self) -> &crate::lean::local_context::LocalDecl;
-    /// `{ self with majorDecl := v }`
-    fn with_major_decl(self, v: crate::lean::local_context::LocalDecl) -> Self;
-    /// `majorTypeFn`
-    fn major_type_fn(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with majorTypeFn := v }`
-    fn with_major_type_fn(self, v: crate::lean::expr::Expr) -> Self;
-    /// `majorTypeArgs`
-    fn major_type_args(&self) -> &lean_obj::LArray<crate::lean::expr::Expr>;
-    /// `{ self with majorTypeArgs := v }`
-    fn with_major_type_args(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self;
-    /// `majorTypeIndices`
-    fn major_type_indices(&self) -> &lean_obj::LArray<crate::lean::expr::Expr>;
-    /// `{ self with majorTypeIndices := v }`
-    fn with_major_type_indices(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self;
-}
-
-impl ContextApi for Context {
-    fn mk(
-        inductive_val: crate::lean::declaration::InductiveVal,
-        nminors: lean_obj::Nat,
-        major_decl: crate::lean::local_context::LocalDecl,
-        major_type_fn: crate::lean::expr::Expr,
-        major_type_args: lean_obj::LArray<crate::lean::expr::Expr>,
-        major_type_indices: lean_obj::LArray<crate::lean::expr::Expr>,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(inductive_val),
-                    lean_obj::Value::into_obj(nminors),
-                    lean_obj::Value::into_obj(major_decl),
-                    lean_obj::Value::into_obj(major_type_fn),
-                    lean_obj::Value::into_obj(major_type_args),
-                    lean_obj::Value::into_obj(major_type_indices),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn inductive_val(&self) -> &crate::lean::declaration::InductiveVal {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(6, 0))
-            .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
-        <crate::lean::declaration::InductiveVal as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_inductive_val(self, v: crate::lean::declaration::InductiveVal) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn nminors(&self) -> &lean_obj::Nat {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(6, 0))
-            .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_nminors(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn major_decl(&self) -> &crate::lean::local_context::LocalDecl {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(6, 0))
-            .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
-        <crate::lean::local_context::LocalDecl as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_major_decl(self, v: crate::lean::local_context::LocalDecl) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn major_type_fn(&self) -> &crate::lean::expr::Expr {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(6, 0))
-            .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
-        <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_major_type_fn(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn major_type_args(&self) -> &lean_obj::LArray<crate::lean::expr::Expr> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(6, 0))
-            .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
-        <lean_obj::LArray<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(4))
-    }
-    fn with_major_type_args(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn major_type_indices(&self) -> &lean_obj::LArray<crate::lean::expr::Expr> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(6, 0))
-            .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
-        <lean_obj::LArray<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(5))
-    }
-    fn with_major_type_indices(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(5, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-}
-
 /// The fields of [`CasesSubgoal`] (`Lean.Meta.CasesSubgoal`), borrowed.
 pub struct CasesSubgoalView<'a> {
     /// `toInductionSubgoal`
@@ -339,15 +130,8 @@ pub trait CasesSubgoalApi: Sized {
     ) -> Self;
     /// `toInductionSubgoal`
     fn to_induction_subgoal(&self) -> &crate::lean::meta::tactic::induction::InductionSubgoal;
-    /// `{ self with toInductionSubgoal := v }`
-    fn with_to_induction_subgoal(
-        self,
-        v: crate::lean::meta::tactic::induction::InductionSubgoal,
-    ) -> Self;
     /// `ctorName`
     fn ctor_name(&self) -> &crate::Option<crate::init::prelude::Name>;
-    /// `{ self with ctorName := v }`
-    fn with_ctor_name(self, v: crate::Option<crate::init::prelude::Name>) -> Self;
 }
 
 impl CasesSubgoalApi for CasesSubgoal {
@@ -377,17 +161,6 @@ impl CasesSubgoalApi for CasesSubgoal {
             c.field(0),
         )
     }
-    fn with_to_induction_subgoal(
-        self,
-        v: crate::lean::meta::tactic::induction::InductionSubgoal,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn ctor_name(&self) -> &crate::Option<crate::init::prelude::Name> {
         let c = self
             .obj()
@@ -395,14 +168,6 @@ impl CasesSubgoalApi for CasesSubgoal {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("CasesSubgoal: not a CasesSubgoal: {:?}", self.obj()));
         <crate::Option<crate::init::prelude::Name> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_ctor_name(self, v: crate::Option<crate::init::prelude::Name>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -463,16 +228,12 @@ pub trait GeneralizeIndicesSubgoalApi: Sized {
     fn with_mvar_id(self, v: crate::lean::expr::MVarId) -> Self;
     /// `indicesFVarIds`
     fn indices_f_var_ids(&self) -> &lean_obj::LArray<crate::lean::expr::FVarId>;
-    /// `{ self with indicesFVarIds := v }`
-    fn with_indices_f_var_ids(self, v: lean_obj::LArray<crate::lean::expr::FVarId>) -> Self;
     /// `fvarId`
     fn fvar_id(&self) -> &crate::lean::expr::FVarId;
     /// `{ self with fvarId := v }`
     fn with_fvar_id(self, v: crate::lean::expr::FVarId) -> Self;
     /// `numEqs`
     fn num_eqs(&self) -> &lean_obj::Nat;
-    /// `{ self with numEqs := v }`
-    fn with_num_eqs(self, v: lean_obj::Nat) -> Self;
 }
 
 impl GeneralizeIndicesSubgoalApi for GeneralizeIndicesSubgoal {
@@ -530,14 +291,6 @@ impl GeneralizeIndicesSubgoalApi for GeneralizeIndicesSubgoal {
             });
         <lean_obj::LArray<crate::lean::expr::FVarId> as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_indices_f_var_ids(self, v: lean_obj::LArray<crate::lean::expr::FVarId>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn fvar_id(&self) -> &crate::lean::expr::FVarId {
         let c = self
             .obj()
@@ -572,20 +325,11 @@ impl GeneralizeIndicesSubgoalApi for GeneralizeIndicesSubgoal {
             });
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(3))
     }
-    fn with_num_eqs(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
 }
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct ByCasesSubgoal;
-    pub struct Context;
     pub struct CasesSubgoal;
     pub struct GeneralizeIndicesSubgoal;
 }

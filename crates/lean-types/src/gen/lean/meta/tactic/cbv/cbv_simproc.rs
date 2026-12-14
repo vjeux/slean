@@ -460,11 +460,6 @@ pub trait CbvSimprocEntryApi: Sized {
     fn to_cbv_simproc_o_lean_entry(
         &self,
     ) -> &crate::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocOLeanEntry;
-    /// `{ self with toCbvSimprocOLeanEntry := v }`
-    fn with_to_cbv_simproc_o_lean_entry(
-        self,
-        v: crate::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocOLeanEntry,
-    ) -> Self;
     /// `proc`
     fn proc(&self) -> &lean_obj::Obj;
     /// `{ self with proc := v }`
@@ -497,17 +492,6 @@ impl CbvSimprocEntryApi for CbvSimprocEntry {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("CbvSimprocEntry: not a CbvSimprocEntry: {:?}", self.obj()));
         <crate::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocOLeanEntry as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_to_cbv_simproc_o_lean_entry(
-        self,
-        v: crate::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocOLeanEntry,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn proc(&self) -> &lean_obj::Obj {
         let c = self

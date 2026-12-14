@@ -44,20 +44,12 @@ pub trait ConfigApi: Sized {
     fn mk(use_decide: bool, empty_type: bool, search_fuel: lean_obj::Nat, gen_diseq: bool) -> Self;
     /// `useDecide`
     fn use_decide(&self) -> bool;
-    /// `{ self with useDecide := v }`
-    fn with_use_decide(self, v: bool) -> Self;
     /// `emptyType`
     fn empty_type(&self) -> bool;
-    /// `{ self with emptyType := v }`
-    fn with_empty_type(self, v: bool) -> Self;
     /// `searchFuel`
     fn search_fuel(&self) -> &lean_obj::Nat;
-    /// `{ self with searchFuel := v }`
-    fn with_search_fuel(self, v: lean_obj::Nat) -> Self;
     /// `genDiseq`
     fn gen_diseq(&self) -> bool;
-    /// `{ self with genDiseq := v }`
-    fn with_gen_diseq(self, v: bool) -> Self;
 }
 
 impl ConfigApi for Config {
@@ -78,14 +70,6 @@ impl ConfigApi for Config {
             .unwrap_or_else(|| panic!("Config: not a Config: {:?}", self.obj()));
         c.u8(0) != 0
     }
-    fn with_use_decide(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn empty_type(&self) -> bool {
         let c = self
             .obj()
@@ -93,14 +77,6 @@ impl ConfigApi for Config {
             .filter(|c| c.tag() == 0 && c.has_shape(1, 3))
             .unwrap_or_else(|| panic!("Config: not a Config: {:?}", self.obj()));
         c.u8(1) != 0
-    }
-    fn with_empty_type(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(1, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn search_fuel(&self) -> &lean_obj::Nat {
         let c = self
@@ -110,14 +86,6 @@ impl ConfigApi for Config {
             .unwrap_or_else(|| panic!("Config: not a Config: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_search_fuel(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn gen_diseq(&self) -> bool {
         let c = self
             .obj()
@@ -125,14 +93,6 @@ impl ConfigApi for Config {
             .filter(|c| c.tag() == 0 && c.has_shape(1, 3))
             .unwrap_or_else(|| panic!("Config: not a Config: {:?}", self.obj()));
         c.u8(2) != 0
-    }
-    fn with_gen_diseq(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(2, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

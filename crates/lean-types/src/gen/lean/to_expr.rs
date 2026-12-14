@@ -38,12 +38,8 @@ pub trait ToExprApi<T0>: Sized {
     fn mk(to_expr: lean_obj::Obj, to_type_expr: crate::lean::expr::Expr) -> Self;
     /// `toExpr`
     fn to_expr(&self) -> &lean_obj::Obj;
-    /// `{ self with toExpr := v }`
-    fn with_to_expr(self, v: lean_obj::Obj) -> Self;
     /// `toTypeExpr`
     fn to_type_expr(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with toTypeExpr := v }`
-    fn with_to_type_expr(self, v: crate::lean::expr::Expr) -> Self;
 }
 
 impl<T0: lean_obj::Value> ToExprApi<T0> for ToExpr<T0> {
@@ -68,14 +64,6 @@ impl<T0: lean_obj::Value> ToExprApi<T0> for ToExpr<T0> {
             .unwrap_or_else(|| panic!("ToExpr: not a ToExpr: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_to_expr(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn to_type_expr(&self) -> &crate::lean::expr::Expr {
         let c = self
             .obj()
@@ -83,14 +71,6 @@ impl<T0: lean_obj::Value> ToExprApi<T0> for ToExpr<T0> {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("ToExpr: not a ToExpr: {:?}", self.obj()));
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_to_type_expr(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

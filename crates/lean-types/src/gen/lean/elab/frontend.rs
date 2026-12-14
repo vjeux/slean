@@ -231,15 +231,8 @@ pub trait IncrementalStateApi: Sized {
     fn with_to_state(self, v: crate::lean::elab::frontend::State) -> Self;
     /// `inputCtx`
     fn input_ctx(&self) -> &crate::lean::parser::types::InputContext;
-    /// `{ self with inputCtx := v }`
-    fn with_input_ctx(self, v: crate::lean::parser::types::InputContext) -> Self;
     /// `initialSnap`
     fn initial_snap(&self) -> &crate::lean::language::lean::types::CommandParsedSnapshot;
-    /// `{ self with initialSnap := v }`
-    fn with_initial_snap(
-        self,
-        v: crate::lean::language::lean::types::CommandParsedSnapshot,
-    ) -> Self;
 }
 
 impl IncrementalStateApi for IncrementalState {
@@ -289,14 +282,6 @@ impl IncrementalStateApi for IncrementalState {
             });
         <crate::lean::parser::types::InputContext as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_input_ctx(self, v: crate::lean::parser::types::InputContext) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn initial_snap(&self) -> &crate::lean::language::lean::types::CommandParsedSnapshot {
         let c = self
             .obj()
@@ -308,17 +293,6 @@ impl IncrementalStateApi for IncrementalState {
         <crate::lean::language::lean::types::CommandParsedSnapshot as lean_obj::Value>::cast_ref(
             c.field(2),
         )
-    }
-    fn with_initial_snap(
-        self,
-        v: crate::lean::language::lean::types::CommandParsedSnapshot,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -358,12 +332,8 @@ pub trait IncrSnapshotApi: Sized {
     ) -> Self;
     /// `snap`
     fn snap(&self) -> &crate::lean::language::lean::types::HeaderParsedSnapshot;
-    /// `{ self with snap := v }`
-    fn with_snap(self, v: crate::lean::language::lean::types::HeaderParsedSnapshot) -> Self;
     /// `initModIdxs`
     fn init_mod_idxs(&self) -> &lean_obj::LArray<lean_obj::Nat>;
-    /// `{ self with initModIdxs := v }`
-    fn with_init_mod_idxs(self, v: lean_obj::LArray<lean_obj::Nat>) -> Self;
 }
 
 impl IncrSnapshotApi for IncrSnapshot {
@@ -393,14 +363,6 @@ impl IncrSnapshotApi for IncrSnapshot {
             c.field(0),
         )
     }
-    fn with_snap(self, v: crate::lean::language::lean::types::HeaderParsedSnapshot) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn init_mod_idxs(&self) -> &lean_obj::LArray<lean_obj::Nat> {
         let c = self
             .obj()
@@ -408,14 +370,6 @@ impl IncrSnapshotApi for IncrSnapshot {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("IncrSnapshot: not a IncrSnapshot: {:?}", self.obj()));
         <lean_obj::LArray<lean_obj::Nat> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_init_mod_idxs(self, v: lean_obj::LArray<lean_obj::Nat>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

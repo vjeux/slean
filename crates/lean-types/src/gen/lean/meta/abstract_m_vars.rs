@@ -114,20 +114,14 @@ pub trait StateApi: Sized {
     fn with_mctx(self, v: crate::lean::metavar_context::MetavarContext) -> Self;
     /// `nextParamIdx`
     fn next_param_idx(&self) -> &lean_obj::Nat;
-    /// `{ self with nextParamIdx := v }`
-    fn with_next_param_idx(self, v: lean_obj::Nat) -> Self;
     /// `paramNames`
     fn param_names(&self) -> &lean_obj::LArray<crate::init::prelude::Name>;
-    /// `{ self with paramNames := v }`
-    fn with_param_names(self, v: lean_obj::LArray<crate::init::prelude::Name>) -> Self;
     /// `fvars`
     fn fvars(&self) -> &lean_obj::LArray<crate::lean::expr::Expr>;
     /// `{ self with fvars := v }`
     fn with_fvars(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self;
     /// `mvars`
     fn mvars(&self) -> &lean_obj::LArray<crate::lean::expr::Expr>;
-    /// `{ self with mvars := v }`
-    fn with_mvars(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self;
     /// `lmap`
     fn lmap(
         &self,
@@ -135,14 +129,6 @@ pub trait StateApi: Sized {
         crate::lean::level::LevelMVarId,
         crate::lean::level::Level,
     >;
-    /// `{ self with lmap := v }`
-    fn with_lmap(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::lean::level::LevelMVarId,
-            crate::lean::level::Level,
-        >,
-    ) -> Self;
     /// `emap`
     fn emap(
         &self,
@@ -150,18 +136,8 @@ pub trait StateApi: Sized {
         crate::lean::expr::MVarId,
         crate::lean::expr::Expr,
     >;
-    /// `{ self with emap := v }`
-    fn with_emap(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::lean::expr::MVarId,
-            crate::lean::expr::Expr,
-        >,
-    ) -> Self;
     /// `abstractLevels`
     fn abstract_levels(&self) -> bool;
-    /// `{ self with abstractLevels := v }`
-    fn with_abstract_levels(self, v: bool) -> Self;
 }
 
 impl StateApi for State {
@@ -259,14 +235,6 @@ impl StateApi for State {
             .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(3))
     }
-    fn with_next_param_idx(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn param_names(&self) -> &lean_obj::LArray<crate::init::prelude::Name> {
         let c = self
             .obj()
@@ -274,14 +242,6 @@ impl StateApi for State {
             .filter(|c| c.tag() == 0 && c.has_shape(9, 1))
             .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
         <lean_obj::LArray<crate::init::prelude::Name> as lean_obj::Value>::cast_ref(c.field(4))
-    }
-    fn with_param_names(self, v: lean_obj::LArray<crate::init::prelude::Name>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn fvars(&self) -> &lean_obj::LArray<crate::lean::expr::Expr> {
         let c = self
@@ -307,14 +267,6 @@ impl StateApi for State {
             .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
         <lean_obj::LArray<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(6))
     }
-    fn with_mvars(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(6, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn lmap(
         &self,
     ) -> &crate::lean_std::data::hash_map::basic::HashMap<
@@ -330,20 +282,6 @@ impl StateApi for State {
             crate::lean::level::LevelMVarId,
             crate::lean::level::Level,
         > as lean_obj::Value>::cast_ref(c.field(7))
-    }
-    fn with_lmap(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::lean::level::LevelMVarId,
-            crate::lean::level::Level,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(7, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn emap(
         &self,
@@ -361,20 +299,6 @@ impl StateApi for State {
             crate::lean::expr::Expr,
         > as lean_obj::Value>::cast_ref(c.field(8))
     }
-    fn with_emap(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::lean::expr::MVarId,
-            crate::lean::expr::Expr,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(8, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn abstract_levels(&self) -> bool {
         let c = self
             .obj()
@@ -382,14 +306,6 @@ impl StateApi for State {
             .filter(|c| c.tag() == 0 && c.has_shape(9, 1))
             .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
         c.u8(0) != 0
-    }
-    fn with_abstract_levels(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

@@ -42,11 +42,6 @@ pub trait ContextualizedCompletionInfoApi: Sized {
     ) -> Self;
     /// `hoverInfo`
     fn hover_info(&self) -> &crate::lean::server::completion::completion_utils::HoverInfo;
-    /// `{ self with hoverInfo := v }`
-    fn with_hover_info(
-        self,
-        v: crate::lean::server::completion::completion_utils::HoverInfo,
-    ) -> Self;
     /// `ctx`
     fn ctx(&self) -> &crate::lean::elab::info_tree::types::ContextInfo;
     /// `{ self with ctx := v }`
@@ -90,17 +85,6 @@ impl ContextualizedCompletionInfoApi for ContextualizedCompletionInfo {
         <crate::lean::server::completion::completion_utils::HoverInfo as lean_obj::Value>::cast_ref(
             c.field(0),
         )
-    }
-    fn with_hover_info(
-        self,
-        v: crate::lean::server::completion::completion_utils::HoverInfo,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn ctx(&self) -> &crate::lean::elab::info_tree::types::ContextInfo {
         let c = self

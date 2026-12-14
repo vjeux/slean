@@ -38,12 +38,8 @@ pub trait MacroStackElemApi: Sized {
     fn mk(before: crate::init::prelude::Syntax, after: crate::init::prelude::Syntax) -> Self;
     /// `before`
     fn before(&self) -> &crate::init::prelude::Syntax;
-    /// `{ self with before := v }`
-    fn with_before(self, v: crate::init::prelude::Syntax) -> Self;
     /// `after`
     fn after(&self) -> &crate::init::prelude::Syntax;
-    /// `{ self with after := v }`
-    fn with_after(self, v: crate::init::prelude::Syntax) -> Self;
 }
 
 impl MacroStackElemApi for MacroStackElem {
@@ -68,14 +64,6 @@ impl MacroStackElemApi for MacroStackElem {
             .unwrap_or_else(|| panic!("MacroStackElem: not a MacroStackElem: {:?}", self.obj()));
         <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_before(self, v: crate::init::prelude::Syntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn after(&self) -> &crate::init::prelude::Syntax {
         let c = self
             .obj()
@@ -83,14 +71,6 @@ impl MacroStackElemApi for MacroStackElem {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("MacroStackElem: not a MacroStackElem: {:?}", self.obj()));
         <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_after(self, v: crate::init::prelude::Syntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -139,16 +119,10 @@ pub trait MonadMacroAdapterApi<T0>: Sized {
     ) -> Self;
     /// `toMonadQuotation`
     fn to_monad_quotation(&self) -> &crate::init::prelude::MonadQuotation<T0>;
-    /// `{ self with toMonadQuotation := v }`
-    fn with_to_monad_quotation(self, v: crate::init::prelude::MonadQuotation<T0>) -> Self;
     /// `getNextMacroScope`
     fn get_next_macro_scope(&self) -> &T0;
-    /// `{ self with getNextMacroScope := v }`
-    fn with_get_next_macro_scope(self, v: T0) -> Self;
     /// `setNextMacroScope`
     fn set_next_macro_scope(&self) -> &lean_obj::Obj;
-    /// `{ self with setNextMacroScope := v }`
-    fn with_set_next_macro_scope(self, v: lean_obj::Obj) -> Self;
 }
 
 impl<T0: lean_obj::Value> MonadMacroAdapterApi<T0> for MonadMacroAdapter<T0> {
@@ -183,14 +157,6 @@ impl<T0: lean_obj::Value> MonadMacroAdapterApi<T0> for MonadMacroAdapter<T0> {
             });
         <crate::init::prelude::MonadQuotation<T0> as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_to_monad_quotation(self, v: crate::init::prelude::MonadQuotation<T0>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn get_next_macro_scope(&self) -> &T0 {
         let c = self
             .obj()
@@ -204,14 +170,6 @@ impl<T0: lean_obj::Value> MonadMacroAdapterApi<T0> for MonadMacroAdapter<T0> {
             });
         <T0 as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_get_next_macro_scope(self, v: T0) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn set_next_macro_scope(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -224,14 +182,6 @@ impl<T0: lean_obj::Value> MonadMacroAdapterApi<T0> for MonadMacroAdapter<T0> {
                 )
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_set_next_macro_scope(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

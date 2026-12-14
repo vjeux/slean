@@ -68,20 +68,14 @@ pub trait ConfigItemApi: Sized {
     fn with_ref(self, v: crate::init::prelude::Syntax) -> Self;
     /// `option`
     fn option(&self) -> &crate::init::prelude::TSyntax;
-    /// `{ self with option := v }`
-    fn with_option(self, v: crate::init::prelude::TSyntax) -> Self;
     /// `value`
     fn value(&self) -> &crate::init::prelude::Syntax;
     /// `{ self with value := v }`
     fn with_value(self, v: crate::init::prelude::Syntax) -> Self;
     /// `bool?`
     fn bool_q(&self) -> &crate::Option<crate::Boxed<bool>>;
-    /// `{ self with bool? := v }`
-    fn with_bool_q(self, v: crate::Option<crate::Boxed<bool>>) -> Self;
     /// `origOptionName`
     fn orig_option_name(&self) -> &crate::init::prelude::Name;
-    /// `{ self with origOptionName := v }`
-    fn with_orig_option_name(self, v: crate::init::prelude::Name) -> Self;
     /// `optionComps`
     fn option_comps(&self) -> &crate::List<crate::init::prelude::Syntax>;
     /// `{ self with optionComps := v }`
@@ -143,14 +137,6 @@ impl ConfigItemApi for ConfigItem {
             .unwrap_or_else(|| panic!("ConfigItem: not a ConfigItem: {:?}", self.obj()));
         <crate::init::prelude::TSyntax as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_option(self, v: crate::init::prelude::TSyntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn value(&self) -> &crate::init::prelude::Syntax {
         let c = self
             .obj()
@@ -175,14 +161,6 @@ impl ConfigItemApi for ConfigItem {
             .unwrap_or_else(|| panic!("ConfigItem: not a ConfigItem: {:?}", self.obj()));
         <crate::Option<crate::Boxed<bool>> as lean_obj::Value>::cast_ref(c.field(3))
     }
-    fn with_bool_q(self, v: crate::Option<crate::Boxed<bool>>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn orig_option_name(&self) -> &crate::init::prelude::Name {
         let c = self
             .obj()
@@ -190,14 +168,6 @@ impl ConfigItemApi for ConfigItem {
             .filter(|c| c.tag() == 0 && c.has_shape(7, 0))
             .unwrap_or_else(|| panic!("ConfigItem: not a ConfigItem: {:?}", self.obj()));
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(4))
-    }
-    fn with_orig_option_name(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn option_comps(&self) -> &crate::List<crate::init::prelude::Syntax> {
         let c = self
@@ -304,8 +274,6 @@ pub trait EvalExprApi<T0>: Sized {
     ) -> Self;
     /// `evalExpr`
     fn eval_expr(&self) -> &lean_obj::Obj;
-    /// `{ self with evalExpr := v }`
-    fn with_eval_expr(self, v: lean_obj::Obj) -> Self;
     /// `expectedType?`
     fn expected_type_q(&self) -> &crate::Option<crate::lean::expr::Expr>;
     /// `{ self with expectedType? := v }`
@@ -336,14 +304,6 @@ impl<T0: lean_obj::Value> EvalExprApi<T0> for EvalExpr<T0> {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("EvalExpr: not a EvalExpr: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_eval_expr(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn expected_type_q(&self) -> &crate::Option<crate::lean::expr::Expr> {
         let c = self
@@ -400,12 +360,8 @@ pub trait EvalTermApi<T0>: Sized {
     fn mk(eval_term: lean_obj::Obj, type_expr: crate::lean::expr::Expr) -> Self;
     /// `evalTerm`
     fn eval_term(&self) -> &lean_obj::Obj;
-    /// `{ self with evalTerm := v }`
-    fn with_eval_term(self, v: lean_obj::Obj) -> Self;
     /// `typeExpr`
     fn type_expr(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with typeExpr := v }`
-    fn with_type_expr(self, v: crate::lean::expr::Expr) -> Self;
 }
 
 impl<T0: lean_obj::Value> EvalTermApi<T0> for EvalTerm<T0> {
@@ -430,14 +386,6 @@ impl<T0: lean_obj::Value> EvalTermApi<T0> for EvalTerm<T0> {
             .unwrap_or_else(|| panic!("EvalTerm: not a EvalTerm: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_eval_term(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn type_expr(&self) -> &crate::lean::expr::Expr {
         let c = self
             .obj()
@@ -445,43 +393,6 @@ impl<T0: lean_obj::Value> EvalTermApi<T0> for EvalTerm<T0> {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("EvalTerm: not a EvalTerm: {:?}", self.obj()));
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_type_expr(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-}
-
-/// `_private.Lean.Elab.ConfigEval.Types.0.Lean.Elab.ConfigEval.ReflectConfigItems`, represented by its field `reflect`.
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::ReflectConfigItems<T0> {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type ReflectConfigItems<T0> = lean_obj::Lean<kinds::ReflectConfigItems<T0>>;
-
-/// Constructor and field of [`ReflectConfigItems`].
-pub trait ReflectConfigItemsApi<T0>: Sized {
-    /// `_private.Lean.Elab.ConfigEval.Types.0.Lean.Elab.ConfigEval.ReflectConfigItems.mk`
-    fn mk(reflect: lean_obj::Obj) -> Self;
-    fn reflect(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value> ReflectConfigItemsApi<T0> for ReflectConfigItems<T0> {
-    fn mk(reflect: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(reflect))
-    }
-    fn reflect(&self) -> &lean_obj::Obj {
-        self.view()
     }
 }
 
@@ -491,5 +402,4 @@ pub mod kinds {
     pub struct EvalConfigItem<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct EvalExpr<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct EvalTerm<T0>(core::marker::PhantomData<fn() -> (T0,)>);
-    pub struct ReflectConfigItems<T0>(core::marker::PhantomData<fn() -> (T0,)>);
 }

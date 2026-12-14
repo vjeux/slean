@@ -140,20 +140,12 @@ pub trait LakeSetupFileOutputApi: Sized {
     ) -> Self;
     /// `spawnArgs`
     fn spawn_args(&self) -> &crate::init::system::io::SpawnArgs;
-    /// `{ self with spawnArgs := v }`
-    fn with_spawn_args(self, v: crate::init::system::io::SpawnArgs) -> Self;
     /// `exitCode`
     fn exit_code(&self) -> u32;
-    /// `{ self with exitCode := v }`
-    fn with_exit_code(self, v: u32) -> Self;
     /// `stdout`
     fn stdout(&self) -> &lean_obj::LString;
-    /// `{ self with stdout := v }`
-    fn with_stdout(self, v: lean_obj::LString) -> Self;
     /// `stderr`
     fn stderr(&self) -> &lean_obj::LString;
-    /// `{ self with stderr := v }`
-    fn with_stderr(self, v: lean_obj::LString) -> Self;
 }
 
 impl LakeSetupFileOutputApi for LakeSetupFileOutput {
@@ -190,14 +182,6 @@ impl LakeSetupFileOutputApi for LakeSetupFileOutput {
             });
         <crate::init::system::io::SpawnArgs as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_spawn_args(self, v: crate::init::system::io::SpawnArgs) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn exit_code(&self) -> u32 {
         let c = self
             .obj()
@@ -210,14 +194,6 @@ impl LakeSetupFileOutputApi for LakeSetupFileOutput {
                 )
             });
         c.u32(0)
-    }
-    fn with_exit_code(self, v: u32) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u32(0, v);
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn stdout(&self) -> &lean_obj::LString {
         let c = self
@@ -232,14 +208,6 @@ impl LakeSetupFileOutputApi for LakeSetupFileOutput {
             });
         <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_stdout(self, v: lean_obj::LString) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn stderr(&self) -> &lean_obj::LString {
         let c = self
             .obj()
@@ -252,14 +220,6 @@ impl LakeSetupFileOutputApi for LakeSetupFileOutput {
                 )
             });
         <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_stderr(self, v: lean_obj::LString) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

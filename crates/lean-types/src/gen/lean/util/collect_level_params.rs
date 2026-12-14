@@ -43,20 +43,10 @@ pub trait StateApi: Sized {
     fn visited_level(
         &self,
     ) -> &crate::lean_std::data::hash_set::basic::HashSet<crate::lean::level::Level>;
-    /// `{ self with visitedLevel := v }`
-    fn with_visited_level(
-        self,
-        v: crate::lean_std::data::hash_set::basic::HashSet<crate::lean::level::Level>,
-    ) -> Self;
     /// `visitedExpr`
     fn visited_expr(
         &self,
     ) -> &crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::Expr>;
-    /// `{ self with visitedExpr := v }`
-    fn with_visited_expr(
-        self,
-        v: crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::Expr>,
-    ) -> Self;
     /// `params`
     fn params(&self) -> &lean_obj::LArray<crate::init::prelude::Name>;
     /// `{ self with params := v }`
@@ -92,17 +82,6 @@ impl StateApi for State {
             .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
         <crate::lean_std::data::hash_set::basic::HashSet<crate::lean::level::Level> as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_visited_level(
-        self,
-        v: crate::lean_std::data::hash_set::basic::HashSet<crate::lean::level::Level>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn visited_expr(
         &self,
     ) -> &crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::Expr> {
@@ -112,17 +91,6 @@ impl StateApi for State {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
         <crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_visited_expr(
-        self,
-        v: crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::Expr>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn params(&self) -> &lean_obj::LArray<crate::init::prelude::Name> {
         let c = self

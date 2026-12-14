@@ -76,12 +76,6 @@ lean_obj::import! {
     /// `Lean.Meta.Grind.instBEqEMatchDiagNode.beq`
     #[slot]
     pub fn l_Lean_Meta_Grind_instBEqEMatchDiagNode_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_Meta_Grind_instBEqEMatchDiagNode_beq";
-    /// `Lean.Meta.Grind.instHashableEMatchTheoremPtr._lam_0`
-    #[slot]
-    pub fn l_Lean_Meta_Grind_instHashableEMatchTheoremPtr___lam__0(x: &lean_obj::Obj) -> u64 = "l_Lean_Meta_Grind_instHashableEMatchTheoremPtr___lam__0";
-    /// `Lean.Meta.Grind.instBEqEMatchTheoremPtr._lam_0`
-    #[slot]
-    pub fn l_Lean_Meta_Grind_instBEqEMatchTheoremPtr___lam__0(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_Meta_Grind_instBEqEMatchTheoremPtr___lam__0";
     /// `Lean.Meta.Grind.instHashableOrigin._lam_0`
     #[slot]
     pub fn l_Lean_Meta_Grind_instHashableOrigin___lam__0(x: &lean_obj::Obj) -> u64 = "l_Lean_Meta_Grind_instHashableOrigin___lam__0";

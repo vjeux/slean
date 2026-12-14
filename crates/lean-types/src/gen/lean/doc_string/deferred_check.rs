@@ -59,12 +59,8 @@ pub trait DeferredCheckApi: Sized {
     fn with_site(self, v: crate::lean::doc_string::deferred_check::DeferredCheckSite) -> Self;
     /// `index`
     fn index(&self) -> &lean_obj::Nat;
-    /// `{ self with index := v }`
-    fn with_index(self, v: lean_obj::Nat) -> Self;
     /// `sourceString`
     fn source_string(&self) -> &lean_obj::LString;
-    /// `{ self with sourceString := v }`
-    fn with_source_string(self, v: lean_obj::LString) -> Self;
     /// `imports`
     fn imports(&self) -> &lean_obj::LArray<crate::init::prelude::Name>;
     /// `{ self with imports := v }`
@@ -142,14 +138,6 @@ impl DeferredCheckApi for DeferredCheck {
             .unwrap_or_else(|| panic!("DeferredCheck: not a DeferredCheck: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_index(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn source_string(&self) -> &lean_obj::LString {
         let c = self
             .obj()
@@ -157,14 +145,6 @@ impl DeferredCheckApi for DeferredCheck {
             .filter(|c| c.tag() == 0 && c.has_shape(8, 0))
             .unwrap_or_else(|| panic!("DeferredCheck: not a DeferredCheck: {:?}", self.obj()));
         <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_source_string(self, v: lean_obj::LString) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn imports(&self) -> &lean_obj::LArray<crate::init::prelude::Name> {
         let c = self

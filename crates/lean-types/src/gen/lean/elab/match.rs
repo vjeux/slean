@@ -328,15 +328,8 @@ pub trait GeneralizeResultApi: Sized {
     fn with_match_type(self, v: crate::lean::expr::Expr) -> Self;
     /// `altViews`
     fn alt_views(&self) -> &lean_obj::LArray<crate::lean::elab::match_alt_view::MatchAltView>;
-    /// `{ self with altViews := v }`
-    fn with_alt_views(
-        self,
-        v: lean_obj::LArray<crate::lean::elab::match_alt_view::MatchAltView>,
-    ) -> Self;
     /// `refined`
     fn refined(&self) -> bool;
-    /// `{ self with refined := v }`
-    fn with_refined(self, v: bool) -> Self;
 }
 
 impl GeneralizeResultApi for GeneralizeResult {
@@ -428,17 +421,6 @@ impl GeneralizeResultApi for GeneralizeResult {
             });
         <lean_obj::LArray<crate::lean::elab::match_alt_view::MatchAltView> as lean_obj::Value>::cast_ref(c.field(3))
     }
-    fn with_alt_views(
-        self,
-        v: lean_obj::LArray<crate::lean::elab::match_alt_view::MatchAltView>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn refined(&self) -> bool {
         let c = self
             .obj()
@@ -448,14 +430,6 @@ impl GeneralizeResultApi for GeneralizeResult {
                 panic!("GeneralizeResult: not a GeneralizeResult: {:?}", self.obj())
             });
         c.u8(0) != 0
-    }
-    fn with_refined(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -503,16 +477,10 @@ pub trait PatternElabExceptionApi: Sized {
     ) -> Self;
     /// `ex`
     fn ex(&self) -> &crate::lean::exception::Exception;
-    /// `{ self with ex := v }`
-    fn with_ex(self, v: crate::lean::exception::Exception) -> Self;
     /// `patternIdx`
     fn pattern_idx(&self) -> &lean_obj::Nat;
-    /// `{ self with patternIdx := v }`
-    fn with_pattern_idx(self, v: lean_obj::Nat) -> Self;
     /// `pathToIndex`
     fn path_to_index(&self) -> &crate::List<lean_obj::Nat>;
-    /// `{ self with pathToIndex := v }`
-    fn with_path_to_index(self, v: crate::List<lean_obj::Nat>) -> Self;
 }
 
 impl PatternElabExceptionApi for PatternElabException {
@@ -547,14 +515,6 @@ impl PatternElabExceptionApi for PatternElabException {
             });
         <crate::lean::exception::Exception as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_ex(self, v: crate::lean::exception::Exception) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn pattern_idx(&self) -> &lean_obj::Nat {
         let c = self
             .obj()
@@ -568,14 +528,6 @@ impl PatternElabExceptionApi for PatternElabException {
             });
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_pattern_idx(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn path_to_index(&self) -> &crate::List<lean_obj::Nat> {
         let c = self
             .obj()
@@ -588,14 +540,6 @@ impl PatternElabExceptionApi for PatternElabException {
                 )
             });
         <crate::List<lean_obj::Nat> as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_path_to_index(self, v: crate::List<lean_obj::Nat>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -675,8 +619,6 @@ pub trait ContextApi: Sized {
     fn with_user_name(self, v: crate::init::prelude::Name) -> Self;
     /// `explicitPatternVars`
     fn explicit_pattern_vars(&self) -> &lean_obj::LArray<crate::lean::expr::FVarId>;
-    /// `{ self with explicitPatternVars := v }`
-    fn with_explicit_pattern_vars(self, v: lean_obj::LArray<crate::lean::expr::FVarId>) -> Self;
 }
 
 impl ContextApi for Context {
@@ -719,14 +661,6 @@ impl ContextApi for Context {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <lean_obj::LArray<crate::lean::expr::FVarId> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_explicit_pattern_vars(self, v: lean_obj::LArray<crate::lean::expr::FVarId>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

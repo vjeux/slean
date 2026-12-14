@@ -59,14 +59,6 @@ pub trait BuilderStateApi: Sized {
         crate::lean::expr::FVarId,
         lean_obj::LArray<crate::Boxed<bool>>,
     >;
-    /// `{ self with jpParamMask := v }`
-    fn with_jp_param_mask(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::lean::expr::FVarId,
-            lean_obj::LArray<crate::Boxed<bool>>,
-        >,
-    ) -> Self;
 }
 
 impl BuilderStateApi for BuilderState {
@@ -120,20 +112,6 @@ impl BuilderStateApi for BuilderState {
             crate::lean::expr::FVarId,
             lean_obj::LArray<crate::Boxed<bool>>,
         > as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_jp_param_mask(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::lean::expr::FVarId,
-            lean_obj::LArray<crate::Boxed<bool>>,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

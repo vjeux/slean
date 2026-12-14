@@ -38,12 +38,8 @@ pub trait EvalStepConfigApi: Sized {
     fn mk(max_exponent: lean_obj::Nat, bit_vec_of_nat: bool) -> Self;
     /// `maxExponent`
     fn max_exponent(&self) -> &lean_obj::Nat;
-    /// `{ self with maxExponent := v }`
-    fn with_max_exponent(self, v: lean_obj::Nat) -> Self;
     /// `bitVecOfNat`
     fn bit_vec_of_nat(&self) -> bool;
-    /// `{ self with bitVecOfNat := v }`
-    fn with_bit_vec_of_nat(self, v: bool) -> Self;
 }
 
 impl EvalStepConfigApi for EvalStepConfig {
@@ -62,14 +58,6 @@ impl EvalStepConfigApi for EvalStepConfig {
             .unwrap_or_else(|| panic!("EvalStepConfig: not a EvalStepConfig: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_max_exponent(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn bit_vec_of_nat(&self) -> bool {
         let c = self
             .obj()
@@ -77,14 +65,6 @@ impl EvalStepConfigApi for EvalStepConfig {
             .filter(|c| c.tag() == 0 && c.has_shape(1, 1))
             .unwrap_or_else(|| panic!("EvalStepConfig: not a EvalStepConfig: {:?}", self.obj()));
         c.u8(0) != 0
-    }
-    fn with_bit_vec_of_nat(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

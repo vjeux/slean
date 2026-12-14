@@ -81,8 +81,6 @@ pub trait MarkerChoiceApi: Sized {
     fn with_kind(self, v: crate::lean::doc_string::formatter::ListKind) -> Self;
     /// `alternate`
     fn alternate(&self) -> bool;
-    /// `{ self with alternate := v }`
-    fn with_alternate(self, v: bool) -> Self;
 }
 
 impl MarkerChoiceApi for MarkerChoice {
@@ -117,14 +115,6 @@ impl MarkerChoiceApi for MarkerChoice {
             .filter(|c| c.tag() == 0 && c.has_shape(0, 2))
             .unwrap_or_else(|| panic!("MarkerChoice: not a MarkerChoice: {:?}", self.obj()));
         c.u8(1) != 0
-    }
-    fn with_alternate(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(1, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

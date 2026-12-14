@@ -44,20 +44,12 @@ pub trait HasOxfordStringsApi<T0>: Sized {
     fn mk(emp: T0, and: T0, comma: T0, comma_and: T0) -> Self;
     /// `emp`
     fn emp(&self) -> &T0;
-    /// `{ self with emp := v }`
-    fn with_emp(self, v: T0) -> Self;
     /// `and`
     fn and(&self) -> &T0;
-    /// `{ self with and := v }`
-    fn with_and(self, v: T0) -> Self;
     /// `comma`
     fn comma(&self) -> &T0;
-    /// `{ self with comma := v }`
-    fn with_comma(self, v: T0) -> Self;
     /// `commaAnd`
     fn comma_and(&self) -> &T0;
-    /// `{ self with commaAnd := v }`
-    fn with_comma_and(self, v: T0) -> Self;
 }
 
 impl<T0: lean_obj::Value> HasOxfordStringsApi<T0> for HasOxfordStrings<T0> {
@@ -86,14 +78,6 @@ impl<T0: lean_obj::Value> HasOxfordStringsApi<T0> for HasOxfordStrings<T0> {
             });
         <T0 as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_emp(self, v: T0) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn and(&self) -> &T0 {
         let c = self
             .obj()
@@ -103,14 +87,6 @@ impl<T0: lean_obj::Value> HasOxfordStringsApi<T0> for HasOxfordStrings<T0> {
                 panic!("HasOxfordStrings: not a HasOxfordStrings: {:?}", self.obj())
             });
         <T0 as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_and(self, v: T0) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn comma(&self) -> &T0 {
         let c = self
@@ -122,14 +98,6 @@ impl<T0: lean_obj::Value> HasOxfordStringsApi<T0> for HasOxfordStrings<T0> {
             });
         <T0 as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_comma(self, v: T0) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn comma_and(&self) -> &T0 {
         let c = self
             .obj()
@@ -139,14 +107,6 @@ impl<T0: lean_obj::Value> HasOxfordStringsApi<T0> for HasOxfordStrings<T0> {
                 panic!("HasOxfordStrings: not a HasOxfordStrings: {:?}", self.obj())
             });
         <T0 as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_comma_and(self, v: T0) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -187,12 +147,8 @@ pub trait HasPluralDefaultsApi<T0>: Sized {
     fn mk(singular: T0, plural: lean_obj::Obj) -> Self;
     /// `singular`
     fn singular(&self) -> &T0;
-    /// `{ self with singular := v }`
-    fn with_singular(self, v: T0) -> Self;
     /// `plural`
     fn plural(&self) -> &lean_obj::Obj;
-    /// `{ self with plural := v }`
-    fn with_plural(self, v: lean_obj::Obj) -> Self;
 }
 
 impl<T0: lean_obj::Value> HasPluralDefaultsApi<T0> for HasPluralDefaults<T0> {
@@ -222,14 +178,6 @@ impl<T0: lean_obj::Value> HasPluralDefaultsApi<T0> for HasPluralDefaults<T0> {
             });
         <T0 as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_singular(self, v: T0) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn plural(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -242,14 +190,6 @@ impl<T0: lean_obj::Value> HasPluralDefaultsApi<T0> for HasPluralDefaults<T0> {
                 )
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_plural(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

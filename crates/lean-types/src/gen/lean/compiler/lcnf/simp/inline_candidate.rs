@@ -52,8 +52,6 @@ pub trait InlineCandidateInfoApi: Sized {
     ) -> Self;
     /// `isLocal`
     fn is_local(&self) -> bool;
-    /// `{ self with isLocal := v }`
-    fn with_is_local(self, v: bool) -> Self;
     /// `params`
     fn params(&self) -> &lean_obj::LArray<crate::lean::compiler::lcnf::basic::Param>;
     /// `{ self with params := v }`
@@ -72,8 +70,6 @@ pub trait InlineCandidateInfoApi: Sized {
     fn with_args(self, v: lean_obj::LArray<crate::lean::compiler::lcnf::basic::Arg>) -> Self;
     /// `ifReduce`
     fn if_reduce(&self) -> bool;
-    /// `{ self with ifReduce := v }`
-    fn with_if_reduce(self, v: bool) -> Self;
     /// `recursive`
     fn recursive(&self) -> bool;
     /// `{ self with recursive := v }`
@@ -119,14 +115,6 @@ impl InlineCandidateInfoApi for InlineCandidateInfo {
                 )
             });
         c.u8(0) != 0
-    }
-    fn with_is_local(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn params(&self) -> &lean_obj::LArray<crate::lean::compiler::lcnf::basic::Param> {
         let c = self
@@ -228,14 +216,6 @@ impl InlineCandidateInfoApi for InlineCandidateInfo {
                 )
             });
         c.u8(1) != 0
-    }
-    fn with_if_reduce(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(1, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn recursive(&self) -> bool {
         let c = self

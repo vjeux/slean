@@ -38,12 +38,8 @@ pub trait MonadScopeApi<T0>: Sized {
     fn mk(get_scope: T0, with_scope: lean_obj::Obj) -> Self;
     /// `getScope`
     fn get_scope(&self) -> &T0;
-    /// `{ self with getScope := v }`
-    fn with_get_scope(self, v: T0) -> Self;
     /// `withScope`
     fn with_scope(&self) -> &lean_obj::Obj;
-    /// `{ self with withScope := v }`
-    fn with_with_scope(self, v: lean_obj::Obj) -> Self;
 }
 
 impl<T0: lean_obj::Value> MonadScopeApi<T0> for MonadScope<T0> {
@@ -68,14 +64,6 @@ impl<T0: lean_obj::Value> MonadScopeApi<T0> for MonadScope<T0> {
             .unwrap_or_else(|| panic!("MonadScope: not a MonadScope: {:?}", self.obj()));
         <T0 as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_get_scope(self, v: T0) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn with_scope(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -83,14 +71,6 @@ impl<T0: lean_obj::Value> MonadScopeApi<T0> for MonadScope<T0> {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("MonadScope: not a MonadScope: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_with_scope(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

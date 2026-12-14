@@ -47,13 +47,8 @@ pub trait LeanProcessingContextApi: Sized {
     ) -> Self;
     /// `toProcessingContext`
     fn to_processing_context(&self) -> &crate::lean::language::basic::ProcessingContext;
-    /// `{ self with toProcessingContext := v }`
-    fn with_to_processing_context(self, v: crate::lean::language::basic::ProcessingContext)
-    -> Self;
     /// `firstDiffPos?`
     fn first_diff_pos_q(&self) -> &crate::Option<crate::init::prelude::PosRaw>;
-    /// `{ self with firstDiffPos? := v }`
-    fn with_first_diff_pos_q(self, v: crate::Option<crate::init::prelude::PosRaw>) -> Self;
 }
 
 impl LeanProcessingContextApi for LeanProcessingContext {
@@ -86,17 +81,6 @@ impl LeanProcessingContextApi for LeanProcessingContext {
             });
         <crate::lean::language::basic::ProcessingContext as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_to_processing_context(
-        self,
-        v: crate::lean::language::basic::ProcessingContext,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn first_diff_pos_q(&self) -> &crate::Option<crate::init::prelude::PosRaw> {
         let c = self
             .obj()
@@ -109,14 +93,6 @@ impl LeanProcessingContextApi for LeanProcessingContext {
                 )
             });
         <crate::Option<crate::init::prelude::PosRaw> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_first_diff_pos_q(self, v: crate::Option<crate::init::prelude::PosRaw>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -188,12 +164,8 @@ pub trait SetupImportsResultApi: Sized {
     ) -> Self;
     /// `mainModuleName`
     fn main_module_name(&self) -> &crate::init::prelude::Name;
-    /// `{ self with mainModuleName := v }`
-    fn with_main_module_name(self, v: crate::init::prelude::Name) -> Self;
     /// `package?`
     fn package_q(&self) -> &crate::Option<lean_obj::LString>;
-    /// `{ self with package? := v }`
-    fn with_package_q(self, v: crate::Option<lean_obj::LString>) -> Self;
     /// `isModule`
     fn is_module(&self) -> bool;
     /// `{ self with isModule := v }`
@@ -212,12 +184,8 @@ pub trait SetupImportsResultApi: Sized {
     fn with_trust_level(self, v: u32) -> Self;
     /// `importArts`
     fn import_arts(&self) -> &lean_obj::Obj;
-    /// `{ self with importArts := v }`
-    fn with_import_arts(self, v: lean_obj::Obj) -> Self;
     /// `plugins`
     fn plugins(&self) -> &lean_obj::LArray<crate::lean::setup::Plugin>;
-    /// `{ self with plugins := v }`
-    fn with_plugins(self, v: lean_obj::LArray<crate::lean::setup::Plugin>) -> Self;
 }
 
 impl SetupImportsResultApi for SetupImportsResult {
@@ -262,14 +230,6 @@ impl SetupImportsResultApi for SetupImportsResult {
             });
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_main_module_name(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn package_q(&self) -> &crate::Option<lean_obj::LString> {
         let c = self
             .obj()
@@ -282,14 +242,6 @@ impl SetupImportsResultApi for SetupImportsResult {
                 )
             });
         <crate::Option<lean_obj::LString> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_package_q(self, v: crate::Option<lean_obj::LString>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn is_module(&self) -> bool {
         let c = self
@@ -388,14 +340,6 @@ impl SetupImportsResultApi for SetupImportsResult {
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(4))
     }
-    fn with_import_arts(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn plugins(&self) -> &lean_obj::LArray<crate::lean::setup::Plugin> {
         let c = self
             .obj()
@@ -408,14 +352,6 @@ impl SetupImportsResultApi for SetupImportsResult {
                 )
             });
         <lean_obj::LArray<crate::lean::setup::Plugin> as lean_obj::Value>::cast_ref(c.field(5))
-    }
-    fn with_plugins(self, v: lean_obj::LArray<crate::lean::setup::Plugin>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(5, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

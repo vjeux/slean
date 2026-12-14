@@ -559,36 +559,20 @@ pub trait EntryApi: Sized {
     ) -> Self;
     /// `address`
     fn address(&self) -> &lean_obj::Int;
-    /// `{ self with address := v }`
-    fn with_address(self, v: lean_obj::Int) -> Self;
     /// `inlineDepth`
     fn inline_depth(&self) -> &lean_obj::Nat;
-    /// `{ self with inlineDepth := v }`
-    fn with_inline_depth(self, v: lean_obj::Nat) -> Self;
     /// `category`
     fn category(&self) -> &crate::Option<lean_obj::Nat>;
-    /// `{ self with category := v }`
-    fn with_category(self, v: crate::Option<lean_obj::Nat>) -> Self;
     /// `subcategory`
     fn subcategory(&self) -> &crate::Option<lean_obj::Nat>;
-    /// `{ self with subcategory := v }`
-    fn with_subcategory(self, v: crate::Option<lean_obj::Nat>) -> Self;
     /// `func`
     fn func(&self) -> &lean_obj::Nat;
-    /// `{ self with func := v }`
-    fn with_func(self, v: lean_obj::Nat) -> Self;
     /// `nativeSymbol`
     fn native_symbol(&self) -> &crate::Option<crate::lean::data::json::basic::Json>;
-    /// `{ self with nativeSymbol := v }`
-    fn with_native_symbol(self, v: crate::Option<crate::lean::data::json::basic::Json>) -> Self;
     /// `innerWindowID`
     fn inner_window_id(&self) -> &crate::Option<crate::lean::data::json::basic::Json>;
-    /// `{ self with innerWindowID := v }`
-    fn with_inner_window_id(self, v: crate::Option<crate::lean::data::json::basic::Json>) -> Self;
     /// `implementation`
     fn implementation(&self) -> &crate::Option<crate::lean::data::json::basic::Json>;
-    /// `{ self with implementation := v }`
-    fn with_implementation(self, v: crate::Option<crate::lean::data::json::basic::Json>) -> Self;
     /// `line`
     fn line(&self) -> &crate::Option<lean_obj::Nat>;
     /// `{ self with line := v }`
@@ -640,14 +624,6 @@ impl EntryApi for Entry {
             .unwrap_or_else(|| panic!("Entry: not a Entry: {:?}", self.obj()));
         <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_address(self, v: lean_obj::Int) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn inline_depth(&self) -> &lean_obj::Nat {
         let c = self
             .obj()
@@ -655,14 +631,6 @@ impl EntryApi for Entry {
             .filter(|c| c.tag() == 0 && c.has_shape(10, 0))
             .unwrap_or_else(|| panic!("Entry: not a Entry: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_inline_depth(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn category(&self) -> &crate::Option<lean_obj::Nat> {
         let c = self
@@ -672,14 +640,6 @@ impl EntryApi for Entry {
             .unwrap_or_else(|| panic!("Entry: not a Entry: {:?}", self.obj()));
         <crate::Option<lean_obj::Nat> as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_category(self, v: crate::Option<lean_obj::Nat>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn subcategory(&self) -> &crate::Option<lean_obj::Nat> {
         let c = self
             .obj()
@@ -688,14 +648,6 @@ impl EntryApi for Entry {
             .unwrap_or_else(|| panic!("Entry: not a Entry: {:?}", self.obj()));
         <crate::Option<lean_obj::Nat> as lean_obj::Value>::cast_ref(c.field(3))
     }
-    fn with_subcategory(self, v: crate::Option<lean_obj::Nat>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn func(&self) -> &lean_obj::Nat {
         let c = self
             .obj()
@@ -703,14 +655,6 @@ impl EntryApi for Entry {
             .filter(|c| c.tag() == 0 && c.has_shape(10, 0))
             .unwrap_or_else(|| panic!("Entry: not a Entry: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(4))
-    }
-    fn with_func(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn native_symbol(&self) -> &crate::Option<crate::lean::data::json::basic::Json> {
         let c = self
@@ -722,14 +666,6 @@ impl EntryApi for Entry {
             c.field(5),
         )
     }
-    fn with_native_symbol(self, v: crate::Option<crate::lean::data::json::basic::Json>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(5, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn inner_window_id(&self) -> &crate::Option<crate::lean::data::json::basic::Json> {
         let c = self
             .obj()
@@ -740,14 +676,6 @@ impl EntryApi for Entry {
             c.field(6),
         )
     }
-    fn with_inner_window_id(self, v: crate::Option<crate::lean::data::json::basic::Json>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(6, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn implementation(&self) -> &crate::Option<crate::lean::data::json::basic::Json> {
         let c = self
             .obj()
@@ -757,14 +685,6 @@ impl EntryApi for Entry {
         <crate::Option<crate::lean::data::json::basic::Json> as lean_obj::Value>::cast_ref(
             c.field(7),
         )
-    }
-    fn with_implementation(self, v: crate::Option<crate::lean::data::json::basic::Json>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(7, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn line(&self) -> &crate::Option<lean_obj::Nat> {
         let c = self
@@ -1054,9 +974,6 @@ impl FuncTableApi for FuncTable {
         lean_obj::Lean::from_obj(o)
     }
 }
-
-/// `Lean.Firefox.Microseconds`, represented by its field `μs`.
-pub type Microseconds = f64;
 
 /// `Lean.Firefox.Milliseconds`, represented by its field `ms`.
 pub type Milliseconds = f64;
@@ -2515,363 +2432,6 @@ impl ThreadApi for Thread {
     }
 }
 
-/// The fields of [`ThreadWithCollideMaps`] (`Lean.Firefox.ThreadWithCollideMaps`), borrowed.
-pub struct ThreadWithCollideMapsView<'a> {
-    /// `toThreadWithMaps`
-    pub to_thread_with_maps: &'a crate::lean::util::profiler::ThreadWithMaps,
-    /// `sampleMap`
-    pub sample_map:
-        &'a crate::lean_std::data::hash_map::basic::HashMap<lean_obj::Nat, lean_obj::Nat>,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::ThreadWithCollideMaps {
-    type View<'a> = ThreadWithCollideMapsView<'a>;
-    fn view(o: &lean_obj::Obj) -> ThreadWithCollideMapsView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("ThreadWithCollideMaps: not a ThreadWithCollideMaps: {o:?}"));
-        ThreadWithCollideMapsView {
-            to_thread_with_maps:
-                <crate::lean::util::profiler::ThreadWithMaps as lean_obj::Value>::cast_ref(
-                    c.field(0),
-                ),
-            sample_map: <crate::lean_std::data::hash_map::basic::HashMap<
-                lean_obj::Nat,
-                lean_obj::Nat,
-            > as lean_obj::Value>::cast_ref(c.field(1)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 0))
-    }
-}
-
-/// `Lean.Firefox.ThreadWithCollideMaps`
-pub type ThreadWithCollideMaps = lean_obj::Lean<kinds::ThreadWithCollideMaps>;
-
-/// Constructor, fields and updates of [`ThreadWithCollideMaps`].
-pub trait ThreadWithCollideMapsApi: Sized {
-    /// `Lean.Firefox.ThreadWithCollideMaps.mk`
-    fn mk(
-        to_thread_with_maps: crate::lean::util::profiler::ThreadWithMaps,
-        sample_map: crate::lean_std::data::hash_map::basic::HashMap<lean_obj::Nat, lean_obj::Nat>,
-    ) -> Self;
-    /// `toThreadWithMaps`
-    fn to_thread_with_maps(&self) -> &crate::lean::util::profiler::ThreadWithMaps;
-    /// `{ self with toThreadWithMaps := v }`
-    fn with_to_thread_with_maps(self, v: crate::lean::util::profiler::ThreadWithMaps) -> Self;
-    /// `sampleMap`
-    fn sample_map(
-        &self,
-    ) -> &crate::lean_std::data::hash_map::basic::HashMap<lean_obj::Nat, lean_obj::Nat>;
-    /// `{ self with sampleMap := v }`
-    fn with_sample_map(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<lean_obj::Nat, lean_obj::Nat>,
-    ) -> Self;
-}
-
-impl ThreadWithCollideMapsApi for ThreadWithCollideMaps {
-    fn mk(
-        to_thread_with_maps: crate::lean::util::profiler::ThreadWithMaps,
-        sample_map: crate::lean_std::data::hash_map::basic::HashMap<lean_obj::Nat, lean_obj::Nat>,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(to_thread_with_maps),
-                    lean_obj::Value::into_obj(sample_map),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn to_thread_with_maps(&self) -> &crate::lean::util::profiler::ThreadWithMaps {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| {
-                panic!(
-                    "ThreadWithCollideMaps: not a ThreadWithCollideMaps: {:?}",
-                    self.obj()
-                )
-            });
-        <crate::lean::util::profiler::ThreadWithMaps as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_to_thread_with_maps(self, v: crate::lean::util::profiler::ThreadWithMaps) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn sample_map(
-        &self,
-    ) -> &crate::lean_std::data::hash_map::basic::HashMap<lean_obj::Nat, lean_obj::Nat> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| {
-                panic!(
-                    "ThreadWithCollideMaps: not a ThreadWithCollideMaps: {:?}",
-                    self.obj()
-                )
-            });
-        <crate::lean_std::data::hash_map::basic::HashMap<lean_obj::Nat, lean_obj::Nat> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_sample_map(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<lean_obj::Nat, lean_obj::Nat>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-}
-
-/// The fields of [`ThreadWithMaps`] (`Lean.Firefox.ThreadWithMaps`), borrowed.
-pub struct ThreadWithMapsView<'a> {
-    /// `toThread`
-    pub to_thread: &'a crate::lean::util::profiler::Thread,
-    /// `stringMap`
-    pub string_map:
-        &'a crate::lean_std::data::hash_map::basic::HashMap<lean_obj::LString, lean_obj::Nat>,
-    /// `funcMap`
-    pub func_map: &'a crate::lean_std::data::hash_map::basic::HashMap<lean_obj::Nat, lean_obj::Nat>,
-    /// `stackMap`
-    pub stack_map: &'a crate::lean_std::data::hash_map::basic::HashMap<
-        crate::Prod<lean_obj::Nat, crate::Option<lean_obj::Nat>>,
-        lean_obj::Nat,
-    >,
-    /// `lastTime`
-    pub last_time: f64,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::ThreadWithMaps {
-    type View<'a> = ThreadWithMapsView<'a>;
-    fn view(o: &lean_obj::Obj) -> ThreadWithMapsView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(4, 8))
-            .unwrap_or_else(|| panic!("ThreadWithMaps: not a ThreadWithMaps: {o:?}"));
-        ThreadWithMapsView { to_thread: <crate::lean::util::profiler::Thread as lean_obj::Value>::cast_ref(c.field(0)), string_map: <crate::lean_std::data::hash_map::basic::HashMap<lean_obj::LString, lean_obj::Nat> as lean_obj::Value>::cast_ref(c.field(1)), func_map: <crate::lean_std::data::hash_map::basic::HashMap<lean_obj::Nat, lean_obj::Nat> as lean_obj::Value>::cast_ref(c.field(2)), stack_map: <crate::lean_std::data::hash_map::basic::HashMap<crate::Prod<lean_obj::Nat, crate::Option<lean_obj::Nat>>, lean_obj::Nat> as lean_obj::Value>::cast_ref(c.field(3)), last_time: c.f64(0), _p: core::marker::PhantomData }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(4, 8))
-    }
-}
-
-/// `Lean.Firefox.ThreadWithMaps`
-pub type ThreadWithMaps = lean_obj::Lean<kinds::ThreadWithMaps>;
-
-/// Constructor, fields and updates of [`ThreadWithMaps`].
-pub trait ThreadWithMapsApi: Sized {
-    /// `Lean.Firefox.ThreadWithMaps.mk`
-    fn mk(
-        to_thread: crate::lean::util::profiler::Thread,
-        string_map: crate::lean_std::data::hash_map::basic::HashMap<
-            lean_obj::LString,
-            lean_obj::Nat,
-        >,
-        func_map: crate::lean_std::data::hash_map::basic::HashMap<lean_obj::Nat, lean_obj::Nat>,
-        stack_map: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::Prod<lean_obj::Nat, crate::Option<lean_obj::Nat>>,
-            lean_obj::Nat,
-        >,
-        last_time: f64,
-    ) -> Self;
-    /// `toThread`
-    fn to_thread(&self) -> &crate::lean::util::profiler::Thread;
-    /// `{ self with toThread := v }`
-    fn with_to_thread(self, v: crate::lean::util::profiler::Thread) -> Self;
-    /// `stringMap`
-    fn string_map(
-        &self,
-    ) -> &crate::lean_std::data::hash_map::basic::HashMap<lean_obj::LString, lean_obj::Nat>;
-    /// `{ self with stringMap := v }`
-    fn with_string_map(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<lean_obj::LString, lean_obj::Nat>,
-    ) -> Self;
-    /// `funcMap`
-    fn func_map(
-        &self,
-    ) -> &crate::lean_std::data::hash_map::basic::HashMap<lean_obj::Nat, lean_obj::Nat>;
-    /// `{ self with funcMap := v }`
-    fn with_func_map(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<lean_obj::Nat, lean_obj::Nat>,
-    ) -> Self;
-    /// `stackMap`
-    fn stack_map(
-        &self,
-    ) -> &crate::lean_std::data::hash_map::basic::HashMap<
-        crate::Prod<lean_obj::Nat, crate::Option<lean_obj::Nat>>,
-        lean_obj::Nat,
-    >;
-    /// `{ self with stackMap := v }`
-    fn with_stack_map(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::Prod<lean_obj::Nat, crate::Option<lean_obj::Nat>>,
-            lean_obj::Nat,
-        >,
-    ) -> Self;
-    /// `lastTime`
-    fn last_time(&self) -> f64;
-    /// `{ self with lastTime := v }`
-    fn with_last_time(self, v: f64) -> Self;
-}
-
-impl ThreadWithMapsApi for ThreadWithMaps {
-    fn mk(
-        to_thread: crate::lean::util::profiler::Thread,
-        string_map: crate::lean_std::data::hash_map::basic::HashMap<
-            lean_obj::LString,
-            lean_obj::Nat,
-        >,
-        func_map: crate::lean_std::data::hash_map::basic::HashMap<lean_obj::Nat, lean_obj::Nat>,
-        stack_map: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::Prod<lean_obj::Nat, crate::Option<lean_obj::Nat>>,
-            lean_obj::Nat,
-        >,
-        last_time: f64,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(to_thread),
-                    lean_obj::Value::into_obj(string_map),
-                    lean_obj::Value::into_obj(func_map),
-                    lean_obj::Value::into_obj(stack_map),
-                ],
-                8,
-            )
-            .f64(0, last_time)
-            .finish(),
-        )
-    }
-    fn to_thread(&self) -> &crate::lean::util::profiler::Thread {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(4, 8))
-            .unwrap_or_else(|| panic!("ThreadWithMaps: not a ThreadWithMaps: {:?}", self.obj()));
-        <crate::lean::util::profiler::Thread as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_to_thread(self, v: crate::lean::util::profiler::Thread) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn string_map(
-        &self,
-    ) -> &crate::lean_std::data::hash_map::basic::HashMap<lean_obj::LString, lean_obj::Nat> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(4, 8))
-            .unwrap_or_else(|| panic!("ThreadWithMaps: not a ThreadWithMaps: {:?}", self.obj()));
-        <crate::lean_std::data::hash_map::basic::HashMap<lean_obj::LString, lean_obj::Nat> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_string_map(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<lean_obj::LString, lean_obj::Nat>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn func_map(
-        &self,
-    ) -> &crate::lean_std::data::hash_map::basic::HashMap<lean_obj::Nat, lean_obj::Nat> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(4, 8))
-            .unwrap_or_else(|| panic!("ThreadWithMaps: not a ThreadWithMaps: {:?}", self.obj()));
-        <crate::lean_std::data::hash_map::basic::HashMap<lean_obj::Nat, lean_obj::Nat> as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_func_map(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<lean_obj::Nat, lean_obj::Nat>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn stack_map(
-        &self,
-    ) -> &crate::lean_std::data::hash_map::basic::HashMap<
-        crate::Prod<lean_obj::Nat, crate::Option<lean_obj::Nat>>,
-        lean_obj::Nat,
-    > {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(4, 8))
-            .unwrap_or_else(|| panic!("ThreadWithMaps: not a ThreadWithMaps: {:?}", self.obj()));
-        <crate::lean_std::data::hash_map::basic::HashMap<
-            crate::Prod<lean_obj::Nat, crate::Option<lean_obj::Nat>>,
-            lean_obj::Nat,
-        > as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_stack_map(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::Prod<lean_obj::Nat, crate::Option<lean_obj::Nat>>,
-            lean_obj::Nat,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn last_time(&self) -> f64 {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(4, 8))
-            .unwrap_or_else(|| panic!("ThreadWithMaps: not a ThreadWithMaps: {:?}", self.obj()));
-        c.f64(0)
-    }
-    fn with_last_time(self, v: f64) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_f64(0, v);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-}
-
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     #[derive(lean_derive::ToJson, lean_derive::FromJson)]
@@ -2943,6 +2503,4 @@ pub mod kinds {
     #[lean(mk = <crate::lean::util::profiler::StackTable as crate::lean::util::profiler::StackTableApi>::mk(frame, category, subcategory, prefix, length))]
     pub struct StackTable;
     pub struct Thread;
-    pub struct ThreadWithCollideMaps;
-    pub struct ThreadWithMaps;
 }

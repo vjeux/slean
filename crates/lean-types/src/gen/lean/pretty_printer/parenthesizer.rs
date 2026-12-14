@@ -42,8 +42,6 @@ pub trait ContextApi: Sized {
     fn with_cat(self, v: crate::init::prelude::Name) -> Self;
     /// `forceParens`
     fn force_parens(&self) -> bool;
-    /// `{ self with forceParens := v }`
-    fn with_force_parens(self, v: bool) -> Self;
 }
 
 impl ContextApi for Context {
@@ -77,14 +75,6 @@ impl ContextApi for Context {
             .filter(|c| c.tag() == 0 && c.has_shape(1, 1))
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         c.u8(0) != 0
-    }
-    fn with_force_parens(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

@@ -73,28 +73,20 @@ pub trait ContextApi: Sized {
     ) -> Self;
     /// `toInductiveVal`
     fn to_inductive_val(&self) -> &crate::lean::declaration::InductiveVal;
-    /// `{ self with toInductiveVal := v }`
-    fn with_to_inductive_val(self, v: crate::lean::declaration::InductiveVal) -> Self;
     /// `lparams`
     fn lparams(&self) -> &crate::List<crate::lean::level::Level>;
-    /// `{ self with lparams := v }`
-    fn with_lparams(self, v: crate::List<crate::lean::level::Level>) -> Self;
     /// `params`
     fn params(&self) -> &lean_obj::LArray<crate::lean::expr::Expr>;
     /// `{ self with params := v }`
     fn with_params(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self;
     /// `compFields`
     fn comp_fields(&self) -> &lean_obj::LArray<crate::init::prelude::Name>;
-    /// `{ self with compFields := v }`
-    fn with_comp_fields(self, v: lean_obj::LArray<crate::init::prelude::Name>) -> Self;
     /// `compFieldVars`
     fn comp_field_vars(&self) -> &lean_obj::LArray<crate::lean::expr::Expr>;
     /// `{ self with compFieldVars := v }`
     fn with_comp_field_vars(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self;
     /// `indices`
     fn indices(&self) -> &lean_obj::LArray<crate::lean::expr::Expr>;
-    /// `{ self with indices := v }`
-    fn with_indices(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self;
     /// `val`
     fn val(&self) -> &crate::lean::expr::Expr;
     /// `{ self with val := v }`
@@ -136,14 +128,6 @@ impl ContextApi for Context {
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <crate::lean::declaration::InductiveVal as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_to_inductive_val(self, v: crate::lean::declaration::InductiveVal) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn lparams(&self) -> &crate::List<crate::lean::level::Level> {
         let c = self
             .obj()
@@ -151,14 +135,6 @@ impl ContextApi for Context {
             .filter(|c| c.tag() == 0 && c.has_shape(7, 0))
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <crate::List<crate::lean::level::Level> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_lparams(self, v: crate::List<crate::lean::level::Level>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn params(&self) -> &lean_obj::LArray<crate::lean::expr::Expr> {
         let c = self
@@ -184,14 +160,6 @@ impl ContextApi for Context {
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <lean_obj::LArray<crate::init::prelude::Name> as lean_obj::Value>::cast_ref(c.field(3))
     }
-    fn with_comp_fields(self, v: lean_obj::LArray<crate::init::prelude::Name>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn comp_field_vars(&self) -> &lean_obj::LArray<crate::lean::expr::Expr> {
         let c = self
             .obj()
@@ -215,14 +183,6 @@ impl ContextApi for Context {
             .filter(|c| c.tag() == 0 && c.has_shape(7, 0))
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <lean_obj::LArray<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(5))
-    }
-    fn with_indices(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(5, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn val(&self) -> &crate::lean::expr::Expr {
         let c = self

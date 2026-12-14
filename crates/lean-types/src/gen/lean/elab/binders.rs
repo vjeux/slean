@@ -61,8 +61,6 @@ pub trait BinderViewApi: Sized {
     fn with_type(self, v: crate::init::prelude::Syntax) -> Self;
     /// `bi`
     fn bi(&self) -> crate::lean::expr::BinderInfo;
-    /// `{ self with bi := v }`
-    fn with_bi(self, v: crate::lean::expr::BinderInfo) -> Self;
 }
 
 impl BinderViewApi for BinderView {
@@ -141,14 +139,6 @@ impl BinderViewApi for BinderView {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 1))
             .unwrap_or_else(|| panic!("BinderView: not a BinderView: {:?}", self.obj()));
         crate::lean::expr::BinderInfo::from_repr(c.u8(0))
-    }
-    fn with_bi(self, v: crate::lean::expr::BinderInfo) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

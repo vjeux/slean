@@ -41,16 +41,10 @@ pub trait SplitAnchorRefInfoApi: Sized {
     fn mk(num_digits: lean_obj::Nat, anchor: u64, ordinal: lean_obj::Nat) -> Self;
     /// `numDigits`
     fn num_digits(&self) -> &lean_obj::Nat;
-    /// `{ self with numDigits := v }`
-    fn with_num_digits(self, v: lean_obj::Nat) -> Self;
     /// `anchor`
     fn anchor(&self) -> u64;
-    /// `{ self with anchor := v }`
-    fn with_anchor(self, v: u64) -> Self;
     /// `ordinal`
     fn ordinal(&self) -> &lean_obj::Nat;
-    /// `{ self with ordinal := v }`
-    fn with_ordinal(self, v: lean_obj::Nat) -> Self;
 }
 
 impl SplitAnchorRefInfoApi for SplitAnchorRefInfo {
@@ -81,14 +75,6 @@ impl SplitAnchorRefInfoApi for SplitAnchorRefInfo {
             });
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_num_digits(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn anchor(&self) -> u64 {
         let c = self
             .obj()
@@ -102,14 +88,6 @@ impl SplitAnchorRefInfoApi for SplitAnchorRefInfo {
             });
         c.u64(0)
     }
-    fn with_anchor(self, v: u64) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u64(0, v);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn ordinal(&self) -> &lean_obj::Nat {
         let c = self
             .obj()
@@ -122,14 +100,6 @@ impl SplitAnchorRefInfoApi for SplitAnchorRefInfo {
                 )
             });
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_ordinal(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -187,8 +157,6 @@ pub trait SplitCandidateAnchorsApi: Sized {
     ) -> Self;
     /// `numDigits`
     fn num_digits(&self) -> &lean_obj::Nat;
-    /// `{ self with numDigits := v }`
-    fn with_num_digits(self, v: lean_obj::Nat) -> Self;
 }
 
 impl SplitCandidateAnchorsApi for SplitCandidateAnchors {
@@ -249,14 +217,6 @@ impl SplitCandidateAnchorsApi for SplitCandidateAnchors {
             });
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_num_digits(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
 }
 
 /// The fields of [`SplitCandidateWithAnchor`] (`Lean.Meta.Grind.SplitCandidateWithAnchor`), borrowed.
@@ -315,24 +275,14 @@ pub trait SplitCandidateWithAnchorApi: Sized {
     ) -> Self;
     /// `c`
     fn c(&self) -> &crate::lean::meta::tactic::grind::types::SplitInfo;
-    /// `{ self with c := v }`
-    fn with_c(self, v: crate::lean::meta::tactic::grind::types::SplitInfo) -> Self;
     /// `numCases`
     fn num_cases(&self) -> &lean_obj::Nat;
-    /// `{ self with numCases := v }`
-    fn with_num_cases(self, v: lean_obj::Nat) -> Self;
     /// `isRec`
     fn is_rec(&self) -> bool;
-    /// `{ self with isRec := v }`
-    fn with_is_rec(self, v: bool) -> Self;
     /// `e`
     fn e(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with e := v }`
-    fn with_e(self, v: crate::lean::expr::Expr) -> Self;
     /// `anchor`
     fn anchor(&self) -> u64;
-    /// `{ self with anchor := v }`
-    fn with_anchor(self, v: u64) -> Self;
 }
 
 impl SplitCandidateWithAnchorApi for SplitCandidateWithAnchor {
@@ -373,14 +323,6 @@ impl SplitCandidateWithAnchorApi for SplitCandidateWithAnchor {
             c.field(0),
         )
     }
-    fn with_c(self, v: crate::lean::meta::tactic::grind::types::SplitInfo) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn num_cases(&self) -> &lean_obj::Nat {
         let c = self
             .obj()
@@ -393,14 +335,6 @@ impl SplitCandidateWithAnchorApi for SplitCandidateWithAnchor {
                 )
             });
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_num_cases(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn is_rec(&self) -> bool {
         let c = self
@@ -415,14 +349,6 @@ impl SplitCandidateWithAnchorApi for SplitCandidateWithAnchor {
             });
         c.u8(8) != 0
     }
-    fn with_is_rec(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(8, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn e(&self) -> &crate::lean::expr::Expr {
         let c = self
             .obj()
@@ -436,14 +362,6 @@ impl SplitCandidateWithAnchorApi for SplitCandidateWithAnchor {
             });
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_e(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn anchor(&self) -> u64 {
         let c = self
             .obj()
@@ -456,14 +374,6 @@ impl SplitCandidateWithAnchorApi for SplitCandidateWithAnchor {
                 )
             });
         c.u64(0)
-    }
-    fn with_anchor(self, v: u64) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u64(0, v);
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

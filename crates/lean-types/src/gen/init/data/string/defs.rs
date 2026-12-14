@@ -80,16 +80,10 @@ pub trait SliceApi: Sized {
     ) -> Self;
     /// `str`
     fn str(&self) -> &lean_obj::LString;
-    /// `{ self with str := v }`
-    fn with_str(self, v: lean_obj::LString) -> Self;
     /// `startInclusive`
     fn start_inclusive(&self) -> &crate::init::data::string::defs::StringPos;
-    /// `{ self with startInclusive := v }`
-    fn with_start_inclusive(self, v: crate::init::data::string::defs::StringPos) -> Self;
     /// `endExclusive`
     fn end_exclusive(&self) -> &crate::init::data::string::defs::StringPos;
-    /// `{ self with endExclusive := v }`
-    fn with_end_exclusive(self, v: crate::init::data::string::defs::StringPos) -> Self;
 }
 
 impl SliceApi for Slice {
@@ -119,14 +113,6 @@ impl SliceApi for Slice {
             .unwrap_or_else(|| panic!("Slice: not a Slice: {:?}", self.obj()));
         <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_str(self, v: lean_obj::LString) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn start_inclusive(&self) -> &crate::init::data::string::defs::StringPos {
         let c = self
             .obj()
@@ -135,14 +121,6 @@ impl SliceApi for Slice {
             .unwrap_or_else(|| panic!("Slice: not a Slice: {:?}", self.obj()));
         <crate::init::data::string::defs::StringPos as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_start_inclusive(self, v: crate::init::data::string::defs::StringPos) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn end_exclusive(&self) -> &crate::init::data::string::defs::StringPos {
         let c = self
             .obj()
@@ -150,14 +128,6 @@ impl SliceApi for Slice {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("Slice: not a Slice: {:?}", self.obj()));
         <crate::init::data::string::defs::StringPos as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_end_exclusive(self, v: crate::init::data::string::defs::StringPos) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

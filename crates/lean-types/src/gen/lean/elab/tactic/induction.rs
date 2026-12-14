@@ -176,12 +176,8 @@ pub trait ResultApi: Sized {
     ) -> Self;
     /// `elimApp`
     fn elim_app(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with elimApp := v }`
-    fn with_elim_app(self, v: crate::lean::expr::Expr) -> Self;
     /// `elimArgs`
     fn elim_args(&self) -> &lean_obj::LArray<crate::lean::expr::Expr>;
-    /// `{ self with elimArgs := v }`
-    fn with_elim_args(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self;
     /// `motive`
     fn motive(&self) -> &crate::lean::expr::MVarId;
     /// `{ self with motive := v }`
@@ -192,12 +188,8 @@ pub trait ResultApi: Sized {
     fn with_alts(self, v: lean_obj::LArray<crate::lean::elab::tactic::induction::Alt>) -> Self;
     /// `others`
     fn others(&self) -> &lean_obj::LArray<crate::lean::expr::MVarId>;
-    /// `{ self with others := v }`
-    fn with_others(self, v: lean_obj::LArray<crate::lean::expr::MVarId>) -> Self;
     /// `complexArgs`
     fn complex_args(&self) -> &lean_obj::LArray<crate::lean::expr::Expr>;
-    /// `{ self with complexArgs := v }`
-    fn with_complex_args(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self;
 }
 
 impl ResultApi for Result {
@@ -233,14 +225,6 @@ impl ResultApi for Result {
             .unwrap_or_else(|| panic!("Result: not a Result: {:?}", self.obj()));
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_elim_app(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn elim_args(&self) -> &lean_obj::LArray<crate::lean::expr::Expr> {
         let c = self
             .obj()
@@ -248,14 +232,6 @@ impl ResultApi for Result {
             .filter(|c| c.tag() == 0 && c.has_shape(6, 0))
             .unwrap_or_else(|| panic!("Result: not a Result: {:?}", self.obj()));
         <lean_obj::LArray<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_elim_args(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn motive(&self) -> &crate::lean::expr::MVarId {
         let c = self
@@ -299,14 +275,6 @@ impl ResultApi for Result {
             .unwrap_or_else(|| panic!("Result: not a Result: {:?}", self.obj()));
         <lean_obj::LArray<crate::lean::expr::MVarId> as lean_obj::Value>::cast_ref(c.field(4))
     }
-    fn with_others(self, v: lean_obj::LArray<crate::lean::expr::MVarId>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn complex_args(&self) -> &lean_obj::LArray<crate::lean::expr::Expr> {
         let c = self
             .obj()
@@ -314,14 +282,6 @@ impl ResultApi for Result {
             .filter(|c| c.tag() == 0 && c.has_shape(6, 0))
             .unwrap_or_else(|| panic!("Result: not a Result: {:?}", self.obj()));
         <lean_obj::LArray<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(5))
-    }
-    fn with_complex_args(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(5, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -367,8 +327,6 @@ pub trait ElimTargetViewApi: Sized {
     ) -> Self;
     /// `hIdent?`
     fn h_ident_q(&self) -> &crate::Option<crate::init::prelude::TSyntax>;
-    /// `{ self with hIdent? := v }`
-    fn with_h_ident_q(self, v: crate::Option<crate::init::prelude::TSyntax>) -> Self;
     /// `term`
     fn term(&self) -> &crate::init::prelude::Syntax;
     /// `{ self with term := v }`
@@ -400,14 +358,6 @@ impl ElimTargetViewApi for ElimTargetView {
             .unwrap_or_else(|| panic!("ElimTargetView: not a ElimTargetView: {:?}", self.obj()));
         <crate::Option<crate::init::prelude::TSyntax> as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_h_ident_q(self, v: crate::Option<crate::init::prelude::TSyntax>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn term(&self) -> &crate::init::prelude::Syntax {
         let c = self
             .obj()
@@ -426,460 +376,6 @@ impl ElimTargetViewApi for ElimTargetView {
     }
 }
 
-/// The fields of [`Context`] (`_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.ElimApp.Context`), borrowed.
-pub struct ContextView<'a> {
-    /// `elimInfo`
-    pub elim_info: &'a crate::lean::meta::tactic::elim_info::ElimInfo,
-    /// `targets`
-    pub targets: &'a lean_obj::LArray<crate::lean::expr::Expr>,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::Context {
-    type View<'a> = ContextView<'a>;
-    fn view(o: &lean_obj::Obj) -> ContextView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("Context: not a Context: {o:?}"));
-        ContextView {
-            elim_info:
-                <crate::lean::meta::tactic::elim_info::ElimInfo as lean_obj::Value>::cast_ref(
-                    c.field(0),
-                ),
-            targets: <lean_obj::LArray<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(
-                c.field(1),
-            ),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 0))
-    }
-}
-
-/// `_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.ElimApp.Context`
-pub type Context = lean_obj::Lean<kinds::Context>;
-
-/// Constructor, fields and updates of [`Context`].
-pub trait ContextApi: Sized {
-    /// `_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.ElimApp.Context.mk`
-    fn mk(
-        elim_info: crate::lean::meta::tactic::elim_info::ElimInfo,
-        targets: lean_obj::LArray<crate::lean::expr::Expr>,
-    ) -> Self;
-    /// `elimInfo`
-    fn elim_info(&self) -> &crate::lean::meta::tactic::elim_info::ElimInfo;
-    /// `{ self with elimInfo := v }`
-    fn with_elim_info(self, v: crate::lean::meta::tactic::elim_info::ElimInfo) -> Self;
-    /// `targets`
-    fn targets(&self) -> &lean_obj::LArray<crate::lean::expr::Expr>;
-    /// `{ self with targets := v }`
-    fn with_targets(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self;
-}
-
-impl ContextApi for Context {
-    fn mk(
-        elim_info: crate::lean::meta::tactic::elim_info::ElimInfo,
-        targets: lean_obj::LArray<crate::lean::expr::Expr>,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(elim_info),
-                    lean_obj::Value::into_obj(targets),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn elim_info(&self) -> &crate::lean::meta::tactic::elim_info::ElimInfo {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
-        <crate::lean::meta::tactic::elim_info::ElimInfo as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_elim_info(self, v: crate::lean::meta::tactic::elim_info::ElimInfo) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn targets(&self) -> &lean_obj::LArray<crate::lean::expr::Expr> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
-        <lean_obj::LArray<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_targets(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-}
-
-/// The fields of [`State`] (`_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.ElimApp.State`), borrowed.
-pub struct StateView<'a> {
-    /// `argPos`
-    pub arg_pos: &'a lean_obj::Nat,
-    /// `targetPos`
-    pub target_pos: &'a lean_obj::Nat,
-    /// `motive`
-    pub motive: &'a crate::Option<crate::lean::expr::MVarId>,
-    /// `f`
-    pub f: &'a crate::lean::expr::Expr,
-    /// `fType`
-    pub f_type: &'a crate::lean::expr::Expr,
-    /// `alts`
-    pub alts: &'a lean_obj::LArray<crate::lean::elab::tactic::induction::Alt>,
-    /// `insts`
-    pub insts: &'a lean_obj::LArray<crate::lean::expr::MVarId>,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::State {
-    type View<'a> = StateView<'a>;
-    fn view(o: &lean_obj::Obj) -> StateView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(7, 0))
-            .unwrap_or_else(|| panic!("State: not a State: {o:?}"));
-        StateView { arg_pos: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(0)), target_pos: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1)), motive: <crate::Option<crate::lean::expr::MVarId> as lean_obj::Value>::cast_ref(c.field(2)), f: <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(3)), f_type: <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(4)), alts: <lean_obj::LArray<crate::lean::elab::tactic::induction::Alt> as lean_obj::Value>::cast_ref(c.field(5)), insts: <lean_obj::LArray<crate::lean::expr::MVarId> as lean_obj::Value>::cast_ref(c.field(6)), _p: core::marker::PhantomData }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(7, 0))
-    }
-}
-
-/// `_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.ElimApp.State`
-pub type State = lean_obj::Lean<kinds::State>;
-
-/// Constructor, fields and updates of [`State`].
-pub trait StateApi: Sized {
-    /// `_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.ElimApp.State.mk`
-    fn mk(
-        arg_pos: lean_obj::Nat,
-        target_pos: lean_obj::Nat,
-        motive: crate::Option<crate::lean::expr::MVarId>,
-        f: crate::lean::expr::Expr,
-        f_type: crate::lean::expr::Expr,
-        alts: lean_obj::LArray<crate::lean::elab::tactic::induction::Alt>,
-        insts: lean_obj::LArray<crate::lean::expr::MVarId>,
-    ) -> Self;
-    /// `argPos`
-    fn arg_pos(&self) -> &lean_obj::Nat;
-    /// `{ self with argPos := v }`
-    fn with_arg_pos(self, v: lean_obj::Nat) -> Self;
-    /// `targetPos`
-    fn target_pos(&self) -> &lean_obj::Nat;
-    /// `{ self with targetPos := v }`
-    fn with_target_pos(self, v: lean_obj::Nat) -> Self;
-    /// `motive`
-    fn motive(&self) -> &crate::Option<crate::lean::expr::MVarId>;
-    /// `{ self with motive := v }`
-    fn with_motive(self, v: crate::Option<crate::lean::expr::MVarId>) -> Self;
-    /// `f`
-    fn f(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with f := v }`
-    fn with_f(self, v: crate::lean::expr::Expr) -> Self;
-    /// `fType`
-    fn f_type(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with fType := v }`
-    fn with_f_type(self, v: crate::lean::expr::Expr) -> Self;
-    /// `alts`
-    fn alts(&self) -> &lean_obj::LArray<crate::lean::elab::tactic::induction::Alt>;
-    /// `{ self with alts := v }`
-    fn with_alts(self, v: lean_obj::LArray<crate::lean::elab::tactic::induction::Alt>) -> Self;
-    /// `insts`
-    fn insts(&self) -> &lean_obj::LArray<crate::lean::expr::MVarId>;
-    /// `{ self with insts := v }`
-    fn with_insts(self, v: lean_obj::LArray<crate::lean::expr::MVarId>) -> Self;
-}
-
-impl StateApi for State {
-    fn mk(
-        arg_pos: lean_obj::Nat,
-        target_pos: lean_obj::Nat,
-        motive: crate::Option<crate::lean::expr::MVarId>,
-        f: crate::lean::expr::Expr,
-        f_type: crate::lean::expr::Expr,
-        alts: lean_obj::LArray<crate::lean::elab::tactic::induction::Alt>,
-        insts: lean_obj::LArray<crate::lean::expr::MVarId>,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(arg_pos),
-                    lean_obj::Value::into_obj(target_pos),
-                    lean_obj::Value::into_obj(motive),
-                    lean_obj::Value::into_obj(f),
-                    lean_obj::Value::into_obj(f_type),
-                    lean_obj::Value::into_obj(alts),
-                    lean_obj::Value::into_obj(insts),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn arg_pos(&self) -> &lean_obj::Nat {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(7, 0))
-            .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_arg_pos(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn target_pos(&self) -> &lean_obj::Nat {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(7, 0))
-            .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_target_pos(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn motive(&self) -> &crate::Option<crate::lean::expr::MVarId> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(7, 0))
-            .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
-        <crate::Option<crate::lean::expr::MVarId> as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_motive(self, v: crate::Option<crate::lean::expr::MVarId>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn f(&self) -> &crate::lean::expr::Expr {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(7, 0))
-            .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
-        <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_f(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn f_type(&self) -> &crate::lean::expr::Expr {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(7, 0))
-            .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
-        <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(4))
-    }
-    fn with_f_type(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn alts(&self) -> &lean_obj::LArray<crate::lean::elab::tactic::induction::Alt> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(7, 0))
-            .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
-        <lean_obj::LArray<crate::lean::elab::tactic::induction::Alt> as lean_obj::Value>::cast_ref(
-            c.field(5),
-        )
-    }
-    fn with_alts(self, v: lean_obj::LArray<crate::lean::elab::tactic::induction::Alt>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(5, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn insts(&self) -> &lean_obj::LArray<crate::lean::expr::MVarId> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(7, 0))
-            .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
-        <lean_obj::LArray<crate::lean::expr::MVarId> as lean_obj::Value>::cast_ref(c.field(6))
-    }
-    fn with_insts(self, v: lean_obj::LArray<crate::lean::expr::MVarId>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(6, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-}
-
-/// The fields of [`ElimTargetInfo`] (`_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.ElimTargetInfo`), borrowed.
-pub struct ElimTargetInfoView<'a> {
-    /// `view`
-    pub view_: &'a crate::lean::elab::tactic::induction::ElimTargetView,
-    /// `expr`
-    pub expr: &'a crate::lean::expr::Expr,
-    /// `arg?`
-    pub arg_q: &'a crate::Option<crate::lean::meta::tactic::generalize::GeneralizeArg>,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::ElimTargetInfo {
-    type View<'a> = ElimTargetInfoView<'a>;
-    fn view(o: &lean_obj::Obj) -> ElimTargetInfoView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("ElimTargetInfo: not a ElimTargetInfo: {o:?}"));
-        ElimTargetInfoView { view_: <crate::lean::elab::tactic::induction::ElimTargetView as lean_obj::Value>::cast_ref(c.field(0)), expr: <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(1)), arg_q: <crate::Option<crate::lean::meta::tactic::generalize::GeneralizeArg> as lean_obj::Value>::cast_ref(c.field(2)), _p: core::marker::PhantomData }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(3, 0))
-    }
-}
-
-/// `_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.ElimTargetInfo`
-pub type ElimTargetInfo = lean_obj::Lean<kinds::ElimTargetInfo>;
-
-/// Constructor, fields and updates of [`ElimTargetInfo`].
-pub trait ElimTargetInfoApi: Sized {
-    /// `_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.ElimTargetInfo.mk`
-    fn mk(
-        view_: crate::lean::elab::tactic::induction::ElimTargetView,
-        expr: crate::lean::expr::Expr,
-        arg_q: crate::Option<crate::lean::meta::tactic::generalize::GeneralizeArg>,
-    ) -> Self;
-    /// `view`
-    fn view_(&self) -> &crate::lean::elab::tactic::induction::ElimTargetView;
-    /// `{ self with view := v }`
-    fn with_view_(self, v: crate::lean::elab::tactic::induction::ElimTargetView) -> Self;
-    /// `expr`
-    fn expr(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with expr := v }`
-    fn with_expr(self, v: crate::lean::expr::Expr) -> Self;
-    /// `arg?`
-    fn arg_q(&self) -> &crate::Option<crate::lean::meta::tactic::generalize::GeneralizeArg>;
-    /// `{ self with arg? := v }`
-    fn with_arg_q(
-        self,
-        v: crate::Option<crate::lean::meta::tactic::generalize::GeneralizeArg>,
-    ) -> Self;
-}
-
-impl ElimTargetInfoApi for ElimTargetInfo {
-    fn mk(
-        view_: crate::lean::elab::tactic::induction::ElimTargetView,
-        expr: crate::lean::expr::Expr,
-        arg_q: crate::Option<crate::lean::meta::tactic::generalize::GeneralizeArg>,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(view_),
-                    lean_obj::Value::into_obj(expr),
-                    lean_obj::Value::into_obj(arg_q),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn view_(&self) -> &crate::lean::elab::tactic::induction::ElimTargetView {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("ElimTargetInfo: not a ElimTargetInfo: {:?}", self.obj()));
-        <crate::lean::elab::tactic::induction::ElimTargetView as lean_obj::Value>::cast_ref(
-            c.field(0),
-        )
-    }
-    fn with_view_(self, v: crate::lean::elab::tactic::induction::ElimTargetView) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn expr(&self) -> &crate::lean::expr::Expr {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("ElimTargetInfo: not a ElimTargetInfo: {:?}", self.obj()));
-        <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_expr(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn arg_q(&self) -> &crate::Option<crate::lean::meta::tactic::generalize::GeneralizeArg> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
-            .unwrap_or_else(|| panic!("ElimTargetInfo: not a ElimTargetInfo: {:?}", self.obj()));
-        <crate::Option<crate::lean::meta::tactic::generalize::GeneralizeArg> as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_arg_q(
-        self,
-        v: crate::Option<crate::lean::meta::tactic::generalize::GeneralizeArg>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-}
-
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     #[derive(lean_derive::Inhabited)]
@@ -891,7 +387,4 @@ pub mod kinds {
     pub struct Alt;
     pub struct Result;
     pub struct ElimTargetView;
-    pub struct Context;
-    pub struct State;
-    pub struct ElimTargetInfo;
 }

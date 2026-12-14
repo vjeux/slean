@@ -79,14 +79,6 @@ pub trait CanonStateApi: Sized {
         crate::lean::expr::Expr,
         crate::lean::expr::Expr,
     >;
-    /// `{ self with cacheInType := v }`
-    fn with_cache_in_type(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::lean::expr::Expr,
-            crate::lean::expr::Expr,
-        >,
-    ) -> Self;
 }
 
 impl CanonStateApi for CanonState {
@@ -157,20 +149,6 @@ impl CanonStateApi for CanonState {
             crate::lean::expr::Expr,
             crate::lean::expr::Expr,
         > as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_cache_in_type(
-        self,
-        v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::lean::expr::Expr,
-            crate::lean::expr::Expr,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -439,8 +417,6 @@ pub trait ContextApi: Sized {
     ) -> Self;
     /// `sharedExprs`
     fn shared_exprs(&self) -> &crate::lean::meta::sym::sym_m::SharedExprs;
-    /// `{ self with sharedExprs := v }`
-    fn with_shared_exprs(self, v: crate::lean::meta::sym::sym_m::SharedExprs) -> Self;
     /// `config`
     fn config(&self) -> &crate::lean::meta::sym::sym_m::Config;
     /// `{ self with config := v }`
@@ -471,14 +447,6 @@ impl ContextApi for Context {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <crate::lean::meta::sym::sym_m::SharedExprs as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_shared_exprs(self, v: crate::lean::meta::sym::sym_m::SharedExprs) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn config(&self) -> &crate::lean::meta::sym::sym_m::Config {
         let c = self
@@ -681,32 +649,18 @@ pub trait SharedExprsApi: Sized {
     ) -> Self;
     /// `trueExpr`
     fn true_expr(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with trueExpr := v }`
-    fn with_true_expr(self, v: crate::lean::expr::Expr) -> Self;
     /// `falseExpr`
     fn false_expr(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with falseExpr := v }`
-    fn with_false_expr(self, v: crate::lean::expr::Expr) -> Self;
     /// `natZExpr`
     fn nat_z_expr(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with natZExpr := v }`
-    fn with_nat_z_expr(self, v: crate::lean::expr::Expr) -> Self;
     /// `btrueExpr`
     fn btrue_expr(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with btrueExpr := v }`
-    fn with_btrue_expr(self, v: crate::lean::expr::Expr) -> Self;
     /// `bfalseExpr`
     fn bfalse_expr(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with bfalseExpr := v }`
-    fn with_bfalse_expr(self, v: crate::lean::expr::Expr) -> Self;
     /// `ordEqExpr`
     fn ord_eq_expr(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with ordEqExpr := v }`
-    fn with_ord_eq_expr(self, v: crate::lean::expr::Expr) -> Self;
     /// `intExpr`
     fn int_expr(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with intExpr := v }`
-    fn with_int_expr(self, v: crate::lean::expr::Expr) -> Self;
 }
 
 impl SharedExprsApi for SharedExprs {
@@ -744,14 +698,6 @@ impl SharedExprsApi for SharedExprs {
             .unwrap_or_else(|| panic!("SharedExprs: not a SharedExprs: {:?}", self.obj()));
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_true_expr(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn false_expr(&self) -> &crate::lean::expr::Expr {
         let c = self
             .obj()
@@ -759,14 +705,6 @@ impl SharedExprsApi for SharedExprs {
             .filter(|c| c.tag() == 0 && c.has_shape(7, 0))
             .unwrap_or_else(|| panic!("SharedExprs: not a SharedExprs: {:?}", self.obj()));
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_false_expr(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn nat_z_expr(&self) -> &crate::lean::expr::Expr {
         let c = self
@@ -776,14 +714,6 @@ impl SharedExprsApi for SharedExprs {
             .unwrap_or_else(|| panic!("SharedExprs: not a SharedExprs: {:?}", self.obj()));
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_nat_z_expr(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn btrue_expr(&self) -> &crate::lean::expr::Expr {
         let c = self
             .obj()
@@ -791,14 +721,6 @@ impl SharedExprsApi for SharedExprs {
             .filter(|c| c.tag() == 0 && c.has_shape(7, 0))
             .unwrap_or_else(|| panic!("SharedExprs: not a SharedExprs: {:?}", self.obj()));
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_btrue_expr(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn bfalse_expr(&self) -> &crate::lean::expr::Expr {
         let c = self
@@ -808,14 +730,6 @@ impl SharedExprsApi for SharedExprs {
             .unwrap_or_else(|| panic!("SharedExprs: not a SharedExprs: {:?}", self.obj()));
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(4))
     }
-    fn with_bfalse_expr(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn ord_eq_expr(&self) -> &crate::lean::expr::Expr {
         let c = self
             .obj()
@@ -824,14 +738,6 @@ impl SharedExprsApi for SharedExprs {
             .unwrap_or_else(|| panic!("SharedExprs: not a SharedExprs: {:?}", self.obj()));
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(5))
     }
-    fn with_ord_eq_expr(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(5, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn int_expr(&self) -> &crate::lean::expr::Expr {
         let c = self
             .obj()
@@ -839,14 +745,6 @@ impl SharedExprsApi for SharedExprs {
             .filter(|c| c.tag() == 0 && c.has_shape(7, 0))
             .unwrap_or_else(|| panic!("SharedExprs: not a SharedExprs: {:?}", self.obj()));
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(6))
-    }
-    fn with_int_expr(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(6, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -962,8 +860,6 @@ pub trait SymStateApi: Sized {
     fn with_issues(self, v: crate::List<crate::lean::message::MessageData>) -> Self;
     /// `canon`
     fn canon(&self) -> &crate::lean::meta::sym::sym_m::CanonState;
-    /// `{ self with canon := v }`
-    fn with_canon(self, v: crate::lean::meta::sym::sym_m::CanonState) -> Self;
     /// `instanceOverrides`
     fn instance_overrides(&self) -> &lean_obj::Obj;
     /// `{ self with instanceOverrides := v }`
@@ -1183,14 +1079,6 @@ impl SymStateApi for SymState {
             .filter(|c| c.tag() == 0 && c.has_shape(12, 1))
             .unwrap_or_else(|| panic!("SymState: not a SymState: {:?}", self.obj()));
         <crate::lean::meta::sym::sym_m::CanonState as lean_obj::Value>::cast_ref(c.field(10))
-    }
-    fn with_canon(self, v: crate::lean::meta::sym::sym_m::CanonState) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(10, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn instance_overrides(&self) -> &lean_obj::Obj {
         let c = self

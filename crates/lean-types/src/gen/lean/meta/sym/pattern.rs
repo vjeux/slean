@@ -50,16 +50,12 @@ pub trait MatchUnifyResultApi: Sized {
     ) -> Self;
     /// `us`
     fn us(&self) -> &crate::List<crate::lean::level::Level>;
-    /// `{ self with us := v }`
-    fn with_us(self, v: crate::List<crate::lean::level::Level>) -> Self;
     /// `args`
     fn args(&self) -> &lean_obj::LArray<crate::lean::expr::Expr>;
     /// `{ self with args := v }`
     fn with_args(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self;
     /// `unresolvedInsts`
     fn unresolved_insts(&self) -> &lean_obj::LArray<crate::lean::expr::MVarId>;
-    /// `{ self with unresolvedInsts := v }`
-    fn with_unresolved_insts(self, v: lean_obj::LArray<crate::lean::expr::MVarId>) -> Self;
 }
 
 impl MatchUnifyResultApi for MatchUnifyResult {
@@ -91,14 +87,6 @@ impl MatchUnifyResultApi for MatchUnifyResult {
             });
         <crate::List<crate::lean::level::Level> as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_us(self, v: crate::List<crate::lean::level::Level>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn args(&self) -> &lean_obj::LArray<crate::lean::expr::Expr> {
         let c = self
             .obj()
@@ -126,14 +114,6 @@ impl MatchUnifyResultApi for MatchUnifyResult {
                 panic!("MatchUnifyResult: not a MatchUnifyResult: {:?}", self.obj())
             });
         <lean_obj::LArray<crate::lean::expr::MVarId> as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_unresolved_insts(self, v: lean_obj::LArray<crate::lean::expr::MVarId>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -437,24 +417,16 @@ pub trait DefEqMContextApi: Sized {
     ) -> Self;
     /// `unify`
     fn unify(&self) -> bool;
-    /// `{ self with unify := v }`
-    fn with_unify(self, v: bool) -> Self;
     /// `zetaDelta`
     fn zeta_delta(&self) -> bool;
     /// `{ self with zetaDelta := v }`
     fn with_zeta_delta(self, v: bool) -> Self;
     /// `lctxInitialNextIndex`
     fn lctx_initial_next_index(&self) -> &lean_obj::Nat;
-    /// `{ self with lctxInitialNextIndex := v }`
-    fn with_lctx_initial_next_index(self, v: lean_obj::Nat) -> Self;
     /// `mvarsNew`
     fn mvars_new(&self) -> &lean_obj::LArray<crate::lean::expr::MVarId>;
-    /// `{ self with mvarsNew := v }`
-    fn with_mvars_new(self, v: lean_obj::LArray<crate::lean::expr::MVarId>) -> Self;
     /// `mvarsToCheckType`
     fn mvars_to_check_type(&self) -> &lean_obj::LArray<crate::lean::expr::MVarId>;
-    /// `{ self with mvarsToCheckType := v }`
-    fn with_mvars_to_check_type(self, v: lean_obj::LArray<crate::lean::expr::MVarId>) -> Self;
 }
 
 impl DefEqMContextApi for DefEqMContext {
@@ -488,14 +460,6 @@ impl DefEqMContextApi for DefEqMContext {
             .unwrap_or_else(|| panic!("DefEqMContext: not a DefEqMContext: {:?}", self.obj()));
         c.u8(0) != 0
     }
-    fn with_unify(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn zeta_delta(&self) -> bool {
         let c = self
             .obj()
@@ -520,14 +484,6 @@ impl DefEqMContextApi for DefEqMContext {
             .unwrap_or_else(|| panic!("DefEqMContext: not a DefEqMContext: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_lctx_initial_next_index(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn mvars_new(&self) -> &lean_obj::LArray<crate::lean::expr::MVarId> {
         let c = self
             .obj()
@@ -536,14 +492,6 @@ impl DefEqMContextApi for DefEqMContext {
             .unwrap_or_else(|| panic!("DefEqMContext: not a DefEqMContext: {:?}", self.obj()));
         <lean_obj::LArray<crate::lean::expr::MVarId> as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_mvars_new(self, v: lean_obj::LArray<crate::lean::expr::MVarId>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn mvars_to_check_type(&self) -> &lean_obj::LArray<crate::lean::expr::MVarId> {
         let c = self
             .obj()
@@ -551,14 +499,6 @@ impl DefEqMContextApi for DefEqMContext {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 2))
             .unwrap_or_else(|| panic!("DefEqMContext: not a DefEqMContext: {:?}", self.obj()));
         <lean_obj::LArray<crate::lean::expr::MVarId> as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_mvars_to_check_type(self, v: lean_obj::LArray<crate::lean::expr::MVarId>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -652,455 +592,6 @@ impl MkPreResultResultApi for MkPreResultResult {
     }
 }
 
-/// The fields of [`UnifyMContext`] (`_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.UnifyM.Context`), borrowed.
-pub struct UnifyMContextView<'a> {
-    /// `pattern`
-    pub pattern: &'a crate::lean::meta::sym::pattern::Pattern,
-    /// `unify`
-    pub unify: bool,
-    /// `zetaDelta`
-    pub zeta_delta: bool,
-    /// `mvarCounterSaved`
-    pub mvar_counter_saved: &'a lean_obj::Nat,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::UnifyMContext {
-    type View<'a> = UnifyMContextView<'a>;
-    fn view(o: &lean_obj::Obj) -> UnifyMContextView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 2))
-            .unwrap_or_else(|| panic!("UnifyMContext: not a UnifyMContext: {o:?}"));
-        UnifyMContextView {
-            pattern: <crate::lean::meta::sym::pattern::Pattern as lean_obj::Value>::cast_ref(
-                c.field(0),
-            ),
-            unify: c.u8(0) != 0,
-            zeta_delta: c.u8(1) != 0,
-            mvar_counter_saved: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 2))
-    }
-}
-
-/// `_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.UnifyM.Context`
-pub type UnifyMContext = lean_obj::Lean<kinds::UnifyMContext>;
-
-/// Constructor, fields and updates of [`UnifyMContext`].
-pub trait UnifyMContextApi: Sized {
-    /// `_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.UnifyM.Context.mk`
-    fn mk(
-        pattern: crate::lean::meta::sym::pattern::Pattern,
-        unify: bool,
-        zeta_delta: bool,
-        mvar_counter_saved: lean_obj::Nat,
-    ) -> Self;
-    /// `pattern`
-    fn pattern(&self) -> &crate::lean::meta::sym::pattern::Pattern;
-    /// `{ self with pattern := v }`
-    fn with_pattern(self, v: crate::lean::meta::sym::pattern::Pattern) -> Self;
-    /// `unify`
-    fn unify(&self) -> bool;
-    /// `{ self with unify := v }`
-    fn with_unify(self, v: bool) -> Self;
-    /// `zetaDelta`
-    fn zeta_delta(&self) -> bool;
-    /// `{ self with zetaDelta := v }`
-    fn with_zeta_delta(self, v: bool) -> Self;
-    /// `mvarCounterSaved`
-    fn mvar_counter_saved(&self) -> &lean_obj::Nat;
-    /// `{ self with mvarCounterSaved := v }`
-    fn with_mvar_counter_saved(self, v: lean_obj::Nat) -> Self;
-}
-
-impl UnifyMContextApi for UnifyMContext {
-    fn mk(
-        pattern: crate::lean::meta::sym::pattern::Pattern,
-        unify: bool,
-        zeta_delta: bool,
-        mvar_counter_saved: lean_obj::Nat,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(pattern),
-                    lean_obj::Value::into_obj(mvar_counter_saved),
-                ],
-                2,
-            )
-            .u8(0, unify as u8)
-            .u8(1, zeta_delta as u8)
-            .finish(),
-        )
-    }
-    fn pattern(&self) -> &crate::lean::meta::sym::pattern::Pattern {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 2))
-            .unwrap_or_else(|| panic!("UnifyMContext: not a UnifyMContext: {:?}", self.obj()));
-        <crate::lean::meta::sym::pattern::Pattern as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_pattern(self, v: crate::lean::meta::sym::pattern::Pattern) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn unify(&self) -> bool {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 2))
-            .unwrap_or_else(|| panic!("UnifyMContext: not a UnifyMContext: {:?}", self.obj()));
-        c.u8(0) != 0
-    }
-    fn with_unify(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn zeta_delta(&self) -> bool {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 2))
-            .unwrap_or_else(|| panic!("UnifyMContext: not a UnifyMContext: {:?}", self.obj()));
-        c.u8(1) != 0
-    }
-    fn with_zeta_delta(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(1, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn mvar_counter_saved(&self) -> &lean_obj::Nat {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 2))
-            .unwrap_or_else(|| panic!("UnifyMContext: not a UnifyMContext: {:?}", self.obj()));
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_mvar_counter_saved(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-}
-
-/// The fields of [`State`] (`_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.UnifyM.State`), borrowed.
-pub struct StateView<'a> {
-    /// `eAssignment`
-    pub e_assignment: &'a lean_obj::LArray<crate::Option<crate::lean::expr::Expr>>,
-    /// `uAssignment`
-    pub u_assignment: &'a lean_obj::LArray<crate::Option<crate::lean::level::Level>>,
-    /// `ePending`
-    pub e_pending:
-        &'a lean_obj::LArray<crate::Prod<crate::lean::expr::Expr, crate::lean::expr::Expr>>,
-    /// `uPending`
-    pub u_pending:
-        &'a lean_obj::LArray<crate::Prod<crate::lean::level::Level, crate::lean::level::Level>>,
-    /// `iPending`
-    pub i_pending:
-        &'a lean_obj::LArray<crate::Prod<crate::lean::expr::Expr, crate::lean::expr::Expr>>,
-    /// `tPending`
-    pub t_pending: &'a lean_obj::LArray<lean_obj::Nat>,
-    /// `us`
-    pub us: &'a crate::List<crate::lean::level::Level>,
-    /// `args`
-    pub args: &'a lean_obj::LArray<crate::lean::expr::Expr>,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::State {
-    type View<'a> = StateView<'a>;
-    fn view(o: &lean_obj::Obj) -> StateView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(8, 0))
-            .unwrap_or_else(|| panic!("State: not a State: {o:?}"));
-        StateView { e_assignment: <lean_obj::LArray<crate::Option<crate::lean::expr::Expr>> as lean_obj::Value>::cast_ref(c.field(0)), u_assignment: <lean_obj::LArray<crate::Option<crate::lean::level::Level>> as lean_obj::Value>::cast_ref(c.field(1)), e_pending: <lean_obj::LArray<crate::Prod<crate::lean::expr::Expr, crate::lean::expr::Expr>> as lean_obj::Value>::cast_ref(c.field(2)), u_pending: <lean_obj::LArray<crate::Prod<crate::lean::level::Level, crate::lean::level::Level>> as lean_obj::Value>::cast_ref(c.field(3)), i_pending: <lean_obj::LArray<crate::Prod<crate::lean::expr::Expr, crate::lean::expr::Expr>> as lean_obj::Value>::cast_ref(c.field(4)), t_pending: <lean_obj::LArray<lean_obj::Nat> as lean_obj::Value>::cast_ref(c.field(5)), us: <crate::List<crate::lean::level::Level> as lean_obj::Value>::cast_ref(c.field(6)), args: <lean_obj::LArray<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(7)), _p: core::marker::PhantomData }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(8, 0))
-    }
-}
-
-/// `_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.UnifyM.State`
-pub type State = lean_obj::Lean<kinds::State>;
-
-/// Constructor, fields and updates of [`State`].
-pub trait StateApi: Sized {
-    /// `_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.UnifyM.State.mk`
-    fn mk(
-        e_assignment: lean_obj::LArray<crate::Option<crate::lean::expr::Expr>>,
-        u_assignment: lean_obj::LArray<crate::Option<crate::lean::level::Level>>,
-        e_pending: lean_obj::LArray<crate::Prod<crate::lean::expr::Expr, crate::lean::expr::Expr>>,
-        u_pending: lean_obj::LArray<
-            crate::Prod<crate::lean::level::Level, crate::lean::level::Level>,
-        >,
-        i_pending: lean_obj::LArray<crate::Prod<crate::lean::expr::Expr, crate::lean::expr::Expr>>,
-        t_pending: lean_obj::LArray<lean_obj::Nat>,
-        us: crate::List<crate::lean::level::Level>,
-        args: lean_obj::LArray<crate::lean::expr::Expr>,
-    ) -> Self;
-    /// `eAssignment`
-    fn e_assignment(&self) -> &lean_obj::LArray<crate::Option<crate::lean::expr::Expr>>;
-    /// `{ self with eAssignment := v }`
-    fn with_e_assignment(self, v: lean_obj::LArray<crate::Option<crate::lean::expr::Expr>>)
-    -> Self;
-    /// `uAssignment`
-    fn u_assignment(&self) -> &lean_obj::LArray<crate::Option<crate::lean::level::Level>>;
-    /// `{ self with uAssignment := v }`
-    fn with_u_assignment(
-        self,
-        v: lean_obj::LArray<crate::Option<crate::lean::level::Level>>,
-    ) -> Self;
-    /// `ePending`
-    fn e_pending(
-        &self,
-    ) -> &lean_obj::LArray<crate::Prod<crate::lean::expr::Expr, crate::lean::expr::Expr>>;
-    /// `{ self with ePending := v }`
-    fn with_e_pending(
-        self,
-        v: lean_obj::LArray<crate::Prod<crate::lean::expr::Expr, crate::lean::expr::Expr>>,
-    ) -> Self;
-    /// `uPending`
-    fn u_pending(
-        &self,
-    ) -> &lean_obj::LArray<crate::Prod<crate::lean::level::Level, crate::lean::level::Level>>;
-    /// `{ self with uPending := v }`
-    fn with_u_pending(
-        self,
-        v: lean_obj::LArray<crate::Prod<crate::lean::level::Level, crate::lean::level::Level>>,
-    ) -> Self;
-    /// `iPending`
-    fn i_pending(
-        &self,
-    ) -> &lean_obj::LArray<crate::Prod<crate::lean::expr::Expr, crate::lean::expr::Expr>>;
-    /// `{ self with iPending := v }`
-    fn with_i_pending(
-        self,
-        v: lean_obj::LArray<crate::Prod<crate::lean::expr::Expr, crate::lean::expr::Expr>>,
-    ) -> Self;
-    /// `tPending`
-    fn t_pending(&self) -> &lean_obj::LArray<lean_obj::Nat>;
-    /// `{ self with tPending := v }`
-    fn with_t_pending(self, v: lean_obj::LArray<lean_obj::Nat>) -> Self;
-    /// `us`
-    fn us(&self) -> &crate::List<crate::lean::level::Level>;
-    /// `{ self with us := v }`
-    fn with_us(self, v: crate::List<crate::lean::level::Level>) -> Self;
-    /// `args`
-    fn args(&self) -> &lean_obj::LArray<crate::lean::expr::Expr>;
-    /// `{ self with args := v }`
-    fn with_args(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self;
-}
-
-impl StateApi for State {
-    fn mk(
-        e_assignment: lean_obj::LArray<crate::Option<crate::lean::expr::Expr>>,
-        u_assignment: lean_obj::LArray<crate::Option<crate::lean::level::Level>>,
-        e_pending: lean_obj::LArray<crate::Prod<crate::lean::expr::Expr, crate::lean::expr::Expr>>,
-        u_pending: lean_obj::LArray<
-            crate::Prod<crate::lean::level::Level, crate::lean::level::Level>,
-        >,
-        i_pending: lean_obj::LArray<crate::Prod<crate::lean::expr::Expr, crate::lean::expr::Expr>>,
-        t_pending: lean_obj::LArray<lean_obj::Nat>,
-        us: crate::List<crate::lean::level::Level>,
-        args: lean_obj::LArray<crate::lean::expr::Expr>,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(e_assignment),
-                    lean_obj::Value::into_obj(u_assignment),
-                    lean_obj::Value::into_obj(e_pending),
-                    lean_obj::Value::into_obj(u_pending),
-                    lean_obj::Value::into_obj(i_pending),
-                    lean_obj::Value::into_obj(t_pending),
-                    lean_obj::Value::into_obj(us),
-                    lean_obj::Value::into_obj(args),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn e_assignment(&self) -> &lean_obj::LArray<crate::Option<crate::lean::expr::Expr>> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(8, 0))
-            .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
-        <lean_obj::LArray<crate::Option<crate::lean::expr::Expr>> as lean_obj::Value>::cast_ref(
-            c.field(0),
-        )
-    }
-    fn with_e_assignment(
-        self,
-        v: lean_obj::LArray<crate::Option<crate::lean::expr::Expr>>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn u_assignment(&self) -> &lean_obj::LArray<crate::Option<crate::lean::level::Level>> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(8, 0))
-            .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
-        <lean_obj::LArray<crate::Option<crate::lean::level::Level>> as lean_obj::Value>::cast_ref(
-            c.field(1),
-        )
-    }
-    fn with_u_assignment(
-        self,
-        v: lean_obj::LArray<crate::Option<crate::lean::level::Level>>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn e_pending(
-        &self,
-    ) -> &lean_obj::LArray<crate::Prod<crate::lean::expr::Expr, crate::lean::expr::Expr>> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(8, 0))
-            .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
-        <lean_obj::LArray<crate::Prod<crate::lean::expr::Expr, crate::lean::expr::Expr>> as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_e_pending(
-        self,
-        v: lean_obj::LArray<crate::Prod<crate::lean::expr::Expr, crate::lean::expr::Expr>>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn u_pending(
-        &self,
-    ) -> &lean_obj::LArray<crate::Prod<crate::lean::level::Level, crate::lean::level::Level>> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(8, 0))
-            .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
-        <lean_obj::LArray<crate::Prod<crate::lean::level::Level, crate::lean::level::Level>> as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_u_pending(
-        self,
-        v: lean_obj::LArray<crate::Prod<crate::lean::level::Level, crate::lean::level::Level>>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn i_pending(
-        &self,
-    ) -> &lean_obj::LArray<crate::Prod<crate::lean::expr::Expr, crate::lean::expr::Expr>> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(8, 0))
-            .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
-        <lean_obj::LArray<crate::Prod<crate::lean::expr::Expr, crate::lean::expr::Expr>> as lean_obj::Value>::cast_ref(c.field(4))
-    }
-    fn with_i_pending(
-        self,
-        v: lean_obj::LArray<crate::Prod<crate::lean::expr::Expr, crate::lean::expr::Expr>>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn t_pending(&self) -> &lean_obj::LArray<lean_obj::Nat> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(8, 0))
-            .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
-        <lean_obj::LArray<lean_obj::Nat> as lean_obj::Value>::cast_ref(c.field(5))
-    }
-    fn with_t_pending(self, v: lean_obj::LArray<lean_obj::Nat>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(5, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn us(&self) -> &crate::List<crate::lean::level::Level> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(8, 0))
-            .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
-        <crate::List<crate::lean::level::Level> as lean_obj::Value>::cast_ref(c.field(6))
-    }
-    fn with_us(self, v: crate::List<crate::lean::level::Level>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(6, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn args(&self) -> &lean_obj::LArray<crate::lean::expr::Expr> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(8, 0))
-            .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
-        <lean_obj::LArray<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(7))
-    }
-    fn with_args(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(7, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-}
-
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct MatchUnifyResult;
@@ -1116,6 +607,4 @@ pub mod kinds {
     pub struct Pattern;
     pub struct DefEqMContext;
     pub struct MkPreResultResult;
-    pub struct UnifyMContext;
-    pub struct State;
 }

@@ -41,12 +41,8 @@ pub trait EnumInfoApi: Sized {
     ) -> Self;
     /// `toBitVec`
     fn to_bit_vec(&self) -> &crate::init::prelude::Name;
-    /// `{ self with toBitVec := v }`
-    fn with_to_bit_vec(self, v: crate::init::prelude::Name) -> Self;
     /// `toBitVecLemma`
     fn to_bit_vec_lemma(&self) -> &crate::init::prelude::Name;
-    /// `{ self with toBitVecLemma := v }`
-    fn with_to_bit_vec_lemma(self, v: crate::init::prelude::Name) -> Self;
 }
 
 impl EnumInfoApi for EnumInfo {
@@ -74,14 +70,6 @@ impl EnumInfoApi for EnumInfo {
             .unwrap_or_else(|| panic!("EnumInfo: not a EnumInfo: {:?}", self.obj()));
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_to_bit_vec(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn to_bit_vec_lemma(&self) -> &crate::init::prelude::Name {
         let c = self
             .obj()
@@ -90,65 +78,9 @@ impl EnumInfoApi for EnumInfo {
             .unwrap_or_else(|| panic!("EnumInfo: not a EnumInfo: {:?}", self.obj()));
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_to_bit_vec_lemma(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-}
-
-/// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.PostProcessState`, represented by its field `seen`.
-impl lean_obj::Kind for kinds::PostProcessState {
-    type View<'a> = &'a crate::lean_std::data::hash_set::basic::HashSet<
-        crate::lean::meta::sym::expr_ptr::ExprPtr,
-    >;
-    fn view(
-        o: &lean_obj::Obj,
-    ) -> &crate::lean_std::data::hash_set::basic::HashSet<crate::lean::meta::sym::expr_ptr::ExprPtr>
-    {
-        <crate::lean_std::data::hash_set::basic::HashSet<crate::lean::meta::sym::expr_ptr::ExprPtr> as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type PostProcessState = lean_obj::Lean<kinds::PostProcessState>;
-
-/// Constructor and field of [`PostProcessState`].
-pub trait PostProcessStateApi: Sized {
-    /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.PostProcessState.mk`
-    fn mk(
-        seen: crate::lean_std::data::hash_set::basic::HashSet<
-            crate::lean::meta::sym::expr_ptr::ExprPtr,
-        >,
-    ) -> Self;
-    fn seen(
-        &self,
-    ) -> &crate::lean_std::data::hash_set::basic::HashSet<crate::lean::meta::sym::expr_ptr::ExprPtr>;
-}
-
-impl PostProcessStateApi for PostProcessState {
-    fn mk(
-        seen: crate::lean_std::data::hash_set::basic::HashSet<
-            crate::lean::meta::sym::expr_ptr::ExprPtr,
-        >,
-    ) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(seen))
-    }
-    fn seen(
-        &self,
-    ) -> &crate::lean_std::data::hash_set::basic::HashSet<crate::lean::meta::sym::expr_ptr::ExprPtr>
-    {
-        self.view()
-    }
 }
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct EnumInfo;
-    pub struct PostProcessState;
 }

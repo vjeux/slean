@@ -42,8 +42,6 @@ pub trait ContextApi: Sized {
     fn with_ctx(self, v: crate::lean::expr::Expr) -> Self;
     /// `ringCtx`
     fn ring_ctx(&self) -> &crate::lean::expr::Expr;
-    /// `{ self with ringCtx := v }`
-    fn with_ring_ctx(self, v: crate::lean::expr::Expr) -> Self;
 }
 
 impl ContextApi for Context {
@@ -83,14 +81,6 @@ impl ContextApi for Context {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_ring_ctx(self, v: crate::lean::expr::Expr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

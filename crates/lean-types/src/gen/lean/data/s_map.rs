@@ -40,12 +40,8 @@ pub trait SMapApi<T0, T1>: Sized {
     ) -> Self;
     /// `stage₁`
     fn stage1(&self) -> bool;
-    /// `{ self with stage₁ := v }`
-    fn with_stage1(self, v: bool) -> Self;
     /// `map₁`
     fn map1(&self) -> &crate::lean_std::data::hash_map::basic::HashMap<T0, T1>;
-    /// `{ self with map₁ := v }`
-    fn with_map1(self, v: crate::lean_std::data::hash_map::basic::HashMap<T0, T1>) -> Self;
     /// `map₂`
     fn map2(&self) -> &lean_obj::Obj;
     /// `{ self with map₂ := v }`
@@ -79,14 +75,6 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value> SMapApi<T0, T1> for SMap<T0, T1> 
             .unwrap_or_else(|| panic!("SMap: not a SMap: {:?}", self.obj()));
         c.u8(0) != 0
     }
-    fn with_stage1(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn map1(&self) -> &crate::lean_std::data::hash_map::basic::HashMap<T0, T1> {
         let c = self
             .obj()
@@ -96,14 +84,6 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value> SMapApi<T0, T1> for SMap<T0, T1> 
         <crate::lean_std::data::hash_map::basic::HashMap<T0, T1> as lean_obj::Value>::cast_ref(
             c.field(0),
         )
-    }
-    fn with_map1(self, v: crate::lean_std::data::hash_map::basic::HashMap<T0, T1>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn map2(&self) -> &lean_obj::Obj {
         let c = self

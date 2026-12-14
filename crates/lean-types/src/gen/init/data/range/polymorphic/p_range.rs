@@ -94,35 +94,6 @@ impl<T0: lean_obj::Value> RccApi<T0> for Rcc<T0> {
     }
 }
 
-/// `Std.Rcc.HasRcoIntersection`, represented by its field `intersection`.
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::RccHasRcoIntersection<T0> {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type RccHasRcoIntersection<T0> = lean_obj::Lean<kinds::RccHasRcoIntersection<T0>>;
-
-/// Constructor and field of [`RccHasRcoIntersection`].
-pub trait RccHasRcoIntersectionApi<T0>: Sized {
-    /// `Std.Rcc.HasRcoIntersection.mk`
-    fn mk(intersection: lean_obj::Obj) -> Self;
-    fn intersection(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value> RccHasRcoIntersectionApi<T0> for RccHasRcoIntersection<T0> {
-    fn mk(intersection: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(intersection))
-    }
-    fn intersection(&self) -> &lean_obj::Obj {
-        self.view()
-    }
-}
-
 /// `Std.Rci`, represented by its field `lower`.
 impl<T0: lean_obj::Value> lean_obj::Kind for kinds::Rci<T0> {
     type View<'a> = &'a T0;
@@ -148,35 +119,6 @@ impl<T0: lean_obj::Value> RciApi<T0> for Rci<T0> {
         lean_obj::Lean::from_obj(lean_obj::Value::into_obj(lower))
     }
     fn lower(&self) -> &T0 {
-        self.view()
-    }
-}
-
-/// `Std.Rci.HasRcoIntersection`, represented by its field `intersection`.
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::RciHasRcoIntersection<T0> {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type RciHasRcoIntersection<T0> = lean_obj::Lean<kinds::RciHasRcoIntersection<T0>>;
-
-/// Constructor and field of [`RciHasRcoIntersection`].
-pub trait RciHasRcoIntersectionApi<T0>: Sized {
-    /// `Std.Rci.HasRcoIntersection.mk`
-    fn mk(intersection: lean_obj::Obj) -> Self;
-    fn intersection(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value> RciHasRcoIntersectionApi<T0> for RciHasRcoIntersection<T0> {
-    fn mk(intersection: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(intersection))
-    }
-    fn intersection(&self) -> &lean_obj::Obj {
         self.view()
     }
 }
@@ -274,35 +216,6 @@ impl<T0: lean_obj::Value> RcoApi<T0> for Rco<T0> {
     }
 }
 
-/// `Std.Rco.HasRcoIntersection`, represented by its field `intersection`.
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::RcoHasRcoIntersection<T0> {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type RcoHasRcoIntersection<T0> = lean_obj::Lean<kinds::RcoHasRcoIntersection<T0>>;
-
-/// Constructor and field of [`RcoHasRcoIntersection`].
-pub trait RcoHasRcoIntersectionApi<T0>: Sized {
-    /// `Std.Rco.HasRcoIntersection.mk`
-    fn mk(intersection: lean_obj::Obj) -> Self;
-    fn intersection(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value> RcoHasRcoIntersectionApi<T0> for RcoHasRcoIntersection<T0> {
-    fn mk(intersection: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(intersection))
-    }
-    fn intersection(&self) -> &lean_obj::Obj {
-        self.view()
-    }
-}
-
 /// `Std.Ric`, represented by its field `upper`.
 impl<T0: lean_obj::Value> lean_obj::Kind for kinds::Ric<T0> {
     type View<'a> = &'a T0;
@@ -328,35 +241,6 @@ impl<T0: lean_obj::Value> RicApi<T0> for Ric<T0> {
         lean_obj::Lean::from_obj(lean_obj::Value::into_obj(upper))
     }
     fn upper(&self) -> &T0 {
-        self.view()
-    }
-}
-
-/// `Std.Ric.HasRcoIntersection`, represented by its field `intersection`.
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::RicHasRcoIntersection<T0> {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type RicHasRcoIntersection<T0> = lean_obj::Lean<kinds::RicHasRcoIntersection<T0>>;
-
-/// Constructor and field of [`RicHasRcoIntersection`].
-pub trait RicHasRcoIntersectionApi<T0>: Sized {
-    /// `Std.Ric.HasRcoIntersection.mk`
-    fn mk(intersection: lean_obj::Obj) -> Self;
-    fn intersection(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value> RicHasRcoIntersectionApi<T0> for RicHasRcoIntersection<T0> {
-    fn mk(intersection: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(intersection))
-    }
-    fn intersection(&self) -> &lean_obj::Obj {
         self.view()
     }
 }
@@ -439,35 +323,6 @@ impl<T0: lean_obj::Value> RioApi<T0> for Rio<T0> {
         lean_obj::Lean::from_obj(lean_obj::Value::into_obj(upper))
     }
     fn upper(&self) -> &T0 {
-        self.view()
-    }
-}
-
-/// `Std.Rio.HasRcoIntersection`, represented by its field `intersection`.
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::RioHasRcoIntersection<T0> {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type RioHasRcoIntersection<T0> = lean_obj::Lean<kinds::RioHasRcoIntersection<T0>>;
-
-/// Constructor and field of [`RioHasRcoIntersection`].
-pub trait RioHasRcoIntersectionApi<T0>: Sized {
-    /// `Std.Rio.HasRcoIntersection.mk`
-    fn mk(intersection: lean_obj::Obj) -> Self;
-    fn intersection(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value> RioHasRcoIntersectionApi<T0> for RioHasRcoIntersection<T0> {
-    fn mk(intersection: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(intersection))
-    }
-    fn intersection(&self) -> &lean_obj::Obj {
         self.view()
     }
 }
@@ -565,35 +420,6 @@ impl<T0: lean_obj::Value> RocApi<T0> for Roc<T0> {
     }
 }
 
-/// `Std.Roc.HasRcoIntersection`, represented by its field `intersection`.
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::RocHasRcoIntersection<T0> {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type RocHasRcoIntersection<T0> = lean_obj::Lean<kinds::RocHasRcoIntersection<T0>>;
-
-/// Constructor and field of [`RocHasRcoIntersection`].
-pub trait RocHasRcoIntersectionApi<T0>: Sized {
-    /// `Std.Roc.HasRcoIntersection.mk`
-    fn mk(intersection: lean_obj::Obj) -> Self;
-    fn intersection(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value> RocHasRcoIntersectionApi<T0> for RocHasRcoIntersection<T0> {
-    fn mk(intersection: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(intersection))
-    }
-    fn intersection(&self) -> &lean_obj::Obj {
-        self.view()
-    }
-}
-
 /// `Std.Roi`, represented by its field `lower`.
 impl<T0: lean_obj::Value> lean_obj::Kind for kinds::Roi<T0> {
     type View<'a> = &'a T0;
@@ -619,35 +445,6 @@ impl<T0: lean_obj::Value> RoiApi<T0> for Roi<T0> {
         lean_obj::Lean::from_obj(lean_obj::Value::into_obj(lower))
     }
     fn lower(&self) -> &T0 {
-        self.view()
-    }
-}
-
-/// `Std.Roi.HasRcoIntersection`, represented by its field `intersection`.
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::RoiHasRcoIntersection<T0> {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type RoiHasRcoIntersection<T0> = lean_obj::Lean<kinds::RoiHasRcoIntersection<T0>>;
-
-/// Constructor and field of [`RoiHasRcoIntersection`].
-pub trait RoiHasRcoIntersectionApi<T0>: Sized {
-    /// `Std.Roi.HasRcoIntersection.mk`
-    fn mk(intersection: lean_obj::Obj) -> Self;
-    fn intersection(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value> RoiHasRcoIntersectionApi<T0> for RoiHasRcoIntersection<T0> {
-    fn mk(intersection: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(intersection))
-    }
-    fn intersection(&self) -> &lean_obj::Obj {
         self.view()
     }
 }
@@ -745,35 +542,6 @@ impl<T0: lean_obj::Value> RooApi<T0> for Roo<T0> {
     }
 }
 
-/// `Std.Roo.HasRcoIntersection`, represented by its field `intersection`.
-impl<T0: lean_obj::Value> lean_obj::Kind for kinds::RooHasRcoIntersection<T0> {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
-    }
-    fn matches(_: &lean_obj::Obj) -> bool {
-        true
-    }
-}
-
-pub type RooHasRcoIntersection<T0> = lean_obj::Lean<kinds::RooHasRcoIntersection<T0>>;
-
-/// Constructor and field of [`RooHasRcoIntersection`].
-pub trait RooHasRcoIntersectionApi<T0>: Sized {
-    /// `Std.Roo.HasRcoIntersection.mk`
-    fn mk(intersection: lean_obj::Obj) -> Self;
-    fn intersection(&self) -> &lean_obj::Obj;
-}
-
-impl<T0: lean_obj::Value> RooHasRcoIntersectionApi<T0> for RooHasRcoIntersection<T0> {
-    fn mk(intersection: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(intersection))
-    }
-    fn intersection(&self) -> &lean_obj::Obj {
-        self.view()
-    }
-}
-
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     #[derive(lean_derive::DecidableEq)]
@@ -781,34 +549,26 @@ pub mod kinds {
     #[lean(raw = lower)]
     #[lean(raw = upper)]
     pub struct Rcc<T0>(core::marker::PhantomData<fn() -> (T0,)>);
-    pub struct RccHasRcoIntersection<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct Rci<T0>(core::marker::PhantomData<fn() -> (T0,)>);
-    pub struct RciHasRcoIntersection<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     #[derive(lean_derive::DecidableEq)]
     #[lean(name = "Std.Rco", rust = crate::init::data::range::polymorphic::p_range::Rco<T0>, structure)]
     #[lean(raw = lower)]
     #[lean(raw = upper)]
     pub struct Rco<T0>(core::marker::PhantomData<fn() -> (T0,)>);
-    pub struct RcoHasRcoIntersection<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct Ric<T0>(core::marker::PhantomData<fn() -> (T0,)>);
-    pub struct RicHasRcoIntersection<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     #[derive(lean_derive::DecidableEq)]
     #[lean(name = "Std.Rii", rust = crate::init::data::range::polymorphic::p_range::Rii<T0>, structure)]
     pub struct Rii<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct Rio<T0>(core::marker::PhantomData<fn() -> (T0,)>);
-    pub struct RioHasRcoIntersection<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     #[derive(lean_derive::DecidableEq)]
     #[lean(name = "Std.Roc", rust = crate::init::data::range::polymorphic::p_range::Roc<T0>, structure)]
     #[lean(raw = lower)]
     #[lean(raw = upper)]
     pub struct Roc<T0>(core::marker::PhantomData<fn() -> (T0,)>);
-    pub struct RocHasRcoIntersection<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct Roi<T0>(core::marker::PhantomData<fn() -> (T0,)>);
-    pub struct RoiHasRcoIntersection<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     #[derive(lean_derive::DecidableEq)]
     #[lean(name = "Std.Roo", rust = crate::init::data::range::polymorphic::p_range::Roo<T0>, structure)]
     #[lean(raw = lower)]
     #[lean(raw = upper)]
     pub struct Roo<T0>(core::marker::PhantomData<fn() -> (T0,)>);
-    pub struct RooHasRcoIntersection<T0>(core::marker::PhantomData<fn() -> (T0,)>);
 }

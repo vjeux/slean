@@ -42,8 +42,6 @@ pub trait MutexApi<T0>: Sized {
     fn with_ref(self, v: lean_obj::Obj) -> Self;
     /// `mutex`
     fn mutex(&self) -> &lean_obj::Obj;
-    /// `{ self with mutex := v }`
-    fn with_mutex(self, v: lean_obj::Obj) -> Self;
 }
 
 impl<T0: lean_obj::Value> MutexApi<T0> for Mutex<T0> {
@@ -83,14 +81,6 @@ impl<T0: lean_obj::Value> MutexApi<T0> for Mutex<T0> {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("Mutex: not a Mutex: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_mutex(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

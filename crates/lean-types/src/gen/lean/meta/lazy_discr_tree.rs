@@ -43,8 +43,6 @@ pub trait LazyDiscrTreeApi<T0>: Sized {
     ) -> Self;
     /// `tries`
     fn tries(&self) -> &lean_obj::LArray<crate::lean::meta::lazy_discr_tree::Trie<T0>>;
-    /// `{ self with tries := v }`
-    fn with_tries(self, v: lean_obj::LArray<crate::lean::meta::lazy_discr_tree::Trie<T0>>) -> Self;
     /// `roots`
     fn roots(
         &self,
@@ -89,14 +87,6 @@ impl<T0: lean_obj::Value> LazyDiscrTreeApi<T0> for LazyDiscrTree<T0> {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("LazyDiscrTree: not a LazyDiscrTree: {:?}", self.obj()));
         <lean_obj::LArray<crate::lean::meta::lazy_discr_tree::Trie<T0>> as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_tries(self, v: lean_obj::LArray<crate::lean::meta::lazy_discr_tree::Trie<T0>>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn roots(
         &self,
@@ -328,16 +318,10 @@ pub trait ImportFailureApi: Sized {
     ) -> Self;
     /// `module`
     fn module(&self) -> &crate::init::prelude::Name;
-    /// `{ self with module := v }`
-    fn with_module(self, v: crate::init::prelude::Name) -> Self;
     /// `const`
     fn r#const(&self) -> &crate::init::prelude::Name;
-    /// `{ self with const := v }`
-    fn with_const(self, v: crate::init::prelude::Name) -> Self;
     /// `exception`
     fn exception(&self) -> &crate::lean::exception::Exception;
-    /// `{ self with exception := v }`
-    fn with_exception(self, v: crate::lean::exception::Exception) -> Self;
 }
 
 impl ImportFailureApi for ImportFailure {
@@ -367,14 +351,6 @@ impl ImportFailureApi for ImportFailure {
             .unwrap_or_else(|| panic!("ImportFailure: not a ImportFailure: {:?}", self.obj()));
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_module(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn r#const(&self) -> &crate::init::prelude::Name {
         let c = self
             .obj()
@@ -383,14 +359,6 @@ impl ImportFailureApi for ImportFailure {
             .unwrap_or_else(|| panic!("ImportFailure: not a ImportFailure: {:?}", self.obj()));
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_const(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn exception(&self) -> &crate::lean::exception::Exception {
         let c = self
             .obj()
@@ -398,14 +366,6 @@ impl ImportFailureApi for ImportFailure {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("ImportFailure: not a ImportFailure: {:?}", self.obj()));
         <crate::lean::exception::Exception as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_exception(self, v: crate::lean::exception::Exception) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -450,8 +410,6 @@ pub trait InitEntryApi<T0>: Sized {
     fn with_key(self, v: crate::lean::meta::lazy_discr_tree::Key) -> Self;
     /// `entry`
     fn entry(&self) -> &lean_obj::Obj;
-    /// `{ self with entry := v }`
-    fn with_entry(self, v: lean_obj::Obj) -> Self;
 }
 
 impl<T0: lean_obj::Value> InitEntryApi<T0> for InitEntry<T0> {
@@ -492,14 +450,6 @@ impl<T0: lean_obj::Value> InitEntryApi<T0> for InitEntry<T0> {
             .unwrap_or_else(|| panic!("InitEntry: not a InitEntry: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_entry(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
 }
 
 /// The fields of [`InitResults`] (`Lean.Meta.LazyDiscrTree.InitResults`), borrowed.
@@ -538,15 +488,8 @@ pub trait InitResultsApi<T0>: Sized {
     ) -> Self;
     /// `tree`
     fn tree(&self) -> &crate::lean::meta::lazy_discr_tree::PreDiscrTree<T0>;
-    /// `{ self with tree := v }`
-    fn with_tree(self, v: crate::lean::meta::lazy_discr_tree::PreDiscrTree<T0>) -> Self;
     /// `errors`
     fn errors(&self) -> &lean_obj::LArray<crate::lean::meta::lazy_discr_tree::ImportFailure>;
-    /// `{ self with errors := v }`
-    fn with_errors(
-        self,
-        v: lean_obj::LArray<crate::lean::meta::lazy_discr_tree::ImportFailure>,
-    ) -> Self;
 }
 
 impl<T0: lean_obj::Value> InitResultsApi<T0> for InitResults<T0> {
@@ -576,14 +519,6 @@ impl<T0: lean_obj::Value> InitResultsApi<T0> for InitResults<T0> {
             c.field(0),
         )
     }
-    fn with_tree(self, v: crate::lean::meta::lazy_discr_tree::PreDiscrTree<T0>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn errors(&self) -> &lean_obj::LArray<crate::lean::meta::lazy_discr_tree::ImportFailure> {
         let c = self
             .obj()
@@ -591,17 +526,6 @@ impl<T0: lean_obj::Value> InitResultsApi<T0> for InitResults<T0> {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("InitResults: not a InitResults: {:?}", self.obj()));
         <lean_obj::LArray<crate::lean::meta::lazy_discr_tree::ImportFailure> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_errors(
-        self,
-        v: lean_obj::LArray<crate::lean::meta::lazy_discr_tree::ImportFailure>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

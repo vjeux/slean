@@ -44,8 +44,6 @@ pub trait CheckResultApi: Sized {
     ) -> Self;
     /// `errors`
     fn errors(&self) -> &lean_obj::LArray<crate::lean::message::MessageData>;
-    /// `{ self with errors := v }`
-    fn with_errors(self, v: lean_obj::LArray<crate::lean::message::MessageData>) -> Self;
 }
 
 impl CheckResultApi for CheckResult {
@@ -94,14 +92,6 @@ impl CheckResultApi for CheckResult {
             c.field(1),
         )
     }
-    fn with_errors(self, v: lean_obj::LArray<crate::lean::message::MessageData>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
 }
 
 /// The fields of [`NamedPackageCheck`] (`Lean.Linter.CodeQuality.NamedPackageCheck`), borrowed.
@@ -140,11 +130,6 @@ pub trait NamedPackageCheckApi: Sized {
     ) -> Self;
     /// `toPackageCheck`
     fn to_package_check(&self) -> &crate::lean::linter::code_quality::frontend::PackageCheck;
-    /// `{ self with toPackageCheck := v }`
-    fn with_to_package_check(
-        self,
-        v: crate::lean::linter::code_quality::frontend::PackageCheck,
-    ) -> Self;
     /// `declName`
     fn decl_name(&self) -> &crate::init::prelude::Name;
     /// `{ self with declName := v }`
@@ -182,17 +167,6 @@ impl NamedPackageCheckApi for NamedPackageCheck {
         <crate::lean::linter::code_quality::frontend::PackageCheck as lean_obj::Value>::cast_ref(
             c.field(0),
         )
-    }
-    fn with_to_package_check(
-        self,
-        v: crate::lean::linter::code_quality::frontend::PackageCheck,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn decl_name(&self) -> &crate::init::prelude::Name {
         let c = self
@@ -289,13 +263,8 @@ pub trait PackageCheckContextApi: Sized {
     ) -> Self;
     /// `srcSearchPath`
     fn src_search_path(&self) -> &crate::List<crate::init::system::file_path::FilePath>;
-    /// `{ self with srcSearchPath := v }`
-    fn with_src_search_path(self, v: crate::List<crate::init::system::file_path::FilePath>)
-    -> Self;
     /// `topLevelModule`
     fn top_level_module(&self) -> &crate::init::prelude::Name;
-    /// `{ self with topLevelModule := v }`
-    fn with_top_level_module(self, v: crate::init::prelude::Name) -> Self;
 }
 
 impl PackageCheckContextApi for PackageCheckContext {
@@ -330,17 +299,6 @@ impl PackageCheckContextApi for PackageCheckContext {
             c.field(0),
         )
     }
-    fn with_src_search_path(
-        self,
-        v: crate::List<crate::init::system::file_path::FilePath>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn top_level_module(&self) -> &crate::init::prelude::Name {
         let c = self
             .obj()
@@ -353,14 +311,6 @@ impl PackageCheckContextApi for PackageCheckContext {
                 )
             });
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_top_level_module(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

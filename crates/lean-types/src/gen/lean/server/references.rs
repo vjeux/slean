@@ -43,11 +43,6 @@ pub trait DirectImportsApi: Sized {
     ) -> Self;
     /// `ordered`
     fn ordered(&self) -> &lean_obj::LArray<crate::lean::server::references::ModuleImport>;
-    /// `{ self with ordered := v }`
-    fn with_ordered(
-        self,
-        v: lean_obj::LArray<crate::lean::server::references::ModuleImport>,
-    ) -> Self;
     /// `index`
     fn index(
         &self,
@@ -55,14 +50,6 @@ pub trait DirectImportsApi: Sized {
         crate::init::prelude::Name,
         lean_obj::LArray<crate::lean::server::references::ModuleImport>,
     >;
-    /// `{ self with index := v }`
-    fn with_index(
-        self,
-        v: crate::lean_std::data::tree_map::basic::TreeMap<
-            crate::init::prelude::Name,
-            lean_obj::LArray<crate::lean::server::references::ModuleImport>,
-        >,
-    ) -> Self;
 }
 
 impl DirectImportsApi for DirectImports {
@@ -93,17 +80,6 @@ impl DirectImportsApi for DirectImports {
             .unwrap_or_else(|| panic!("DirectImports: not a DirectImports: {:?}", self.obj()));
         <lean_obj::LArray<crate::lean::server::references::ModuleImport> as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_ordered(
-        self,
-        v: lean_obj::LArray<crate::lean::server::references::ModuleImport>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn index(
         &self,
     ) -> &crate::lean_std::data::tree_map::basic::TreeMap<
@@ -119,20 +95,6 @@ impl DirectImportsApi for DirectImports {
             crate::init::prelude::Name,
             lean_obj::LArray<crate::lean::server::references::ModuleImport>,
         > as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_index(
-        self,
-        v: crate::lean_std::data::tree_map::basic::TreeMap<
-            crate::init::prelude::Name,
-            lean_obj::LArray<crate::lean::server::references::ModuleImport>,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -455,16 +417,10 @@ pub trait LoadedILeanApi: Sized {
     ) -> Self;
     /// `moduleUri`
     fn module_uri(&self) -> &lean_obj::LString;
-    /// `{ self with moduleUri := v }`
-    fn with_module_uri(self, v: lean_obj::LString) -> Self;
     /// `ileanPath`
     fn ilean_path(&self) -> &crate::init::system::file_path::FilePath;
-    /// `{ self with ileanPath := v }`
-    fn with_ilean_path(self, v: crate::init::system::file_path::FilePath) -> Self;
     /// `directImports`
     fn direct_imports(&self) -> &crate::lean::server::references::DirectImports;
-    /// `{ self with directImports := v }`
-    fn with_direct_imports(self, v: crate::lean::server::references::DirectImports) -> Self;
     /// `refs`
     fn refs(
         &self,
@@ -472,14 +428,6 @@ pub trait LoadedILeanApi: Sized {
         crate::lean::data::lsp::internal::RefIdent,
         crate::lean::data::lsp::internal::RefInfo,
     >;
-    /// `{ self with refs := v }`
-    fn with_refs(
-        self,
-        v: crate::lean_std::data::tree_map::basic::TreeMap<
-            crate::lean::data::lsp::internal::RefIdent,
-            crate::lean::data::lsp::internal::RefInfo,
-        >,
-    ) -> Self;
     /// `decls`
     fn decls(
         &self,
@@ -534,14 +482,6 @@ impl LoadedILeanApi for LoadedILean {
             .unwrap_or_else(|| panic!("LoadedILean: not a LoadedILean: {:?}", self.obj()));
         <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_module_uri(self, v: lean_obj::LString) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn ilean_path(&self) -> &crate::init::system::file_path::FilePath {
         let c = self
             .obj()
@@ -550,14 +490,6 @@ impl LoadedILeanApi for LoadedILean {
             .unwrap_or_else(|| panic!("LoadedILean: not a LoadedILean: {:?}", self.obj()));
         <crate::init::system::file_path::FilePath as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_ilean_path(self, v: crate::init::system::file_path::FilePath) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn direct_imports(&self) -> &crate::lean::server::references::DirectImports {
         let c = self
             .obj()
@@ -565,14 +497,6 @@ impl LoadedILeanApi for LoadedILean {
             .filter(|c| c.tag() == 0 && c.has_shape(5, 0))
             .unwrap_or_else(|| panic!("LoadedILean: not a LoadedILean: {:?}", self.obj()));
         <crate::lean::server::references::DirectImports as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_direct_imports(self, v: crate::lean::server::references::DirectImports) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn refs(
         &self,
@@ -589,20 +513,6 @@ impl LoadedILeanApi for LoadedILean {
             crate::lean::data::lsp::internal::RefIdent,
             crate::lean::data::lsp::internal::RefInfo,
         > as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_refs(
-        self,
-        v: crate::lean_std::data::tree_map::basic::TreeMap<
-            crate::lean::data::lsp::internal::RefIdent,
-            crate::lean::data::lsp::internal::RefInfo,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn decls(
         &self,
@@ -979,16 +889,12 @@ pub trait ReferenceApi: Sized {
     fn with_stx(self, v: crate::init::prelude::Syntax) -> Self;
     /// `ci`
     fn ci(&self) -> &crate::lean::elab::info_tree::types::ContextInfo;
-    /// `{ self with ci := v }`
-    fn with_ci(self, v: crate::lean::elab::info_tree::types::ContextInfo) -> Self;
     /// `info`
     fn info(&self) -> &crate::lean::elab::info_tree::types::Info;
     /// `{ self with info := v }`
     fn with_info(self, v: crate::lean::elab::info_tree::types::Info) -> Self;
     /// `isBinder`
     fn is_binder(&self) -> bool;
-    /// `{ self with isBinder := v }`
-    fn with_is_binder(self, v: bool) -> Self;
 }
 
 impl ReferenceApi for Reference {
@@ -1092,14 +998,6 @@ impl ReferenceApi for Reference {
             .unwrap_or_else(|| panic!("Reference: not a Reference: {:?}", self.obj()));
         <crate::lean::elab::info_tree::types::ContextInfo as lean_obj::Value>::cast_ref(c.field(4))
     }
-    fn with_ci(self, v: crate::lean::elab::info_tree::types::ContextInfo) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn info(&self) -> &crate::lean::elab::info_tree::types::Info {
         let c = self
             .obj()
@@ -1123,14 +1021,6 @@ impl ReferenceApi for Reference {
             .filter(|c| c.tag() == 0 && c.has_shape(6, 1))
             .unwrap_or_else(|| panic!("Reference: not a Reference: {:?}", self.obj()));
         c.u8(0) != 0
-    }
-    fn with_is_binder(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -1350,15 +1240,8 @@ pub trait DocumentRefInfoApi: Sized {
     fn with_location(self, v: crate::lean::data::lsp::basic::Location) -> Self;
     /// `module`
     fn module(&self) -> &crate::init::prelude::Name;
-    /// `{ self with module := v }`
-    fn with_module(self, v: crate::init::prelude::Name) -> Self;
     /// `parentInfo?`
     fn parent_info_q(&self) -> &crate::Option<crate::lean::server::references::ParentDecl>;
-    /// `{ self with parentInfo? := v }`
-    fn with_parent_info_q(
-        self,
-        v: crate::Option<crate::lean::server::references::ParentDecl>,
-    ) -> Self;
 }
 
 impl DocumentRefInfoApi for DocumentRefInfo {
@@ -1404,14 +1287,6 @@ impl DocumentRefInfoApi for DocumentRefInfo {
             .unwrap_or_else(|| panic!("DocumentRefInfo: not a DocumentRefInfo: {:?}", self.obj()));
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_module(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn parent_info_q(&self) -> &crate::Option<crate::lean::server::references::ParentDecl> {
         let c = self
             .obj()
@@ -1421,17 +1296,6 @@ impl DocumentRefInfoApi for DocumentRefInfo {
         <crate::Option<crate::lean::server::references::ParentDecl> as lean_obj::Value>::cast_ref(
             c.field(2),
         )
-    }
-    fn with_parent_info_q(
-        self,
-        v: crate::Option<crate::lean::server::references::ParentDecl>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -1485,12 +1349,8 @@ pub trait MatchedDefinitionApi<T0>: Sized {
     ) -> Self;
     /// `mod`
     fn r#mod(&self) -> &crate::init::prelude::Name;
-    /// `{ self with mod := v }`
-    fn with_mod(self, v: crate::init::prelude::Name) -> Self;
     /// `modUri`
     fn mod_uri(&self) -> &lean_obj::LString;
-    /// `{ self with modUri := v }`
-    fn with_mod_uri(self, v: lean_obj::LString) -> Self;
     /// `ident`
     fn ident(&self) -> &T0;
     /// `{ self with ident := v }`
@@ -1535,14 +1395,6 @@ impl<T0: lean_obj::Value> MatchedDefinitionApi<T0> for MatchedDefinition<T0> {
             });
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_mod(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn mod_uri(&self) -> &lean_obj::LString {
         let c = self
             .obj()
@@ -1555,14 +1407,6 @@ impl<T0: lean_obj::Value> MatchedDefinitionApi<T0> for MatchedDefinition<T0> {
                 )
             });
         <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_mod_uri(self, v: lean_obj::LString) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn ident(&self) -> &T0 {
         let c = self
@@ -1663,8 +1507,6 @@ pub trait ParentDeclApi: Sized {
     fn with_range(self, v: crate::lean::data::lsp::basic_aux::Range) -> Self;
     /// `selectionRange`
     fn selection_range(&self) -> &crate::lean::data::lsp::basic_aux::Range;
-    /// `{ self with selectionRange := v }`
-    fn with_selection_range(self, v: crate::lean::data::lsp::basic_aux::Range) -> Self;
 }
 
 impl ParentDeclApi for ParentDecl {
@@ -1725,14 +1567,6 @@ impl ParentDeclApi for ParentDecl {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("ParentDecl: not a ParentDecl: {:?}", self.obj()));
         <crate::lean::data::lsp::basic_aux::Range as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_selection_range(self, v: crate::lean::data::lsp::basic_aux::Range) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -1815,20 +1649,14 @@ pub trait TransientWorkerILeanApi: Sized {
     ) -> Self;
     /// `moduleUri`
     fn module_uri(&self) -> &lean_obj::LString;
-    /// `{ self with moduleUri := v }`
-    fn with_module_uri(self, v: lean_obj::LString) -> Self;
     /// `version`
     fn version(&self) -> &lean_obj::Nat;
     /// `{ self with version := v }`
     fn with_version(self, v: lean_obj::Nat) -> Self;
     /// `directImports`
     fn direct_imports(&self) -> &crate::lean::server::references::DirectImports;
-    /// `{ self with directImports := v }`
-    fn with_direct_imports(self, v: crate::lean::server::references::DirectImports) -> Self;
     /// `isSetupFailure?`
     fn is_setup_failure_q(&self) -> &crate::Option<crate::Boxed<bool>>;
-    /// `{ self with isSetupFailure? := v }`
-    fn with_is_setup_failure_q(self, v: crate::Option<crate::Boxed<bool>>) -> Self;
     /// `refs`
     fn refs(
         &self,
@@ -1836,14 +1664,6 @@ pub trait TransientWorkerILeanApi: Sized {
         crate::lean::data::lsp::internal::RefIdent,
         crate::lean::data::lsp::internal::RefInfo,
     >;
-    /// `{ self with refs := v }`
-    fn with_refs(
-        self,
-        v: crate::lean_std::data::tree_map::basic::TreeMap<
-            crate::lean::data::lsp::internal::RefIdent,
-            crate::lean::data::lsp::internal::RefInfo,
-        >,
-    ) -> Self;
     /// `decls`
     fn decls(
         &self,
@@ -1905,14 +1725,6 @@ impl TransientWorkerILeanApi for TransientWorkerILean {
             });
         <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_module_uri(self, v: lean_obj::LString) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn version(&self) -> &lean_obj::Nat {
         let c = self
             .obj()
@@ -1947,14 +1759,6 @@ impl TransientWorkerILeanApi for TransientWorkerILean {
             });
         <crate::lean::server::references::DirectImports as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_direct_imports(self, v: crate::lean::server::references::DirectImports) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn is_setup_failure_q(&self) -> &crate::Option<crate::Boxed<bool>> {
         let c = self
             .obj()
@@ -1967,14 +1771,6 @@ impl TransientWorkerILeanApi for TransientWorkerILean {
                 )
             });
         <crate::Option<crate::Boxed<bool>> as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_is_setup_failure_q(self, v: crate::Option<crate::Boxed<bool>>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn refs(
         &self,
@@ -1996,20 +1792,6 @@ impl TransientWorkerILeanApi for TransientWorkerILean {
             crate::lean::data::lsp::internal::RefIdent,
             crate::lean::data::lsp::internal::RefInfo,
         > as lean_obj::Value>::cast_ref(c.field(4))
-    }
-    fn with_refs(
-        self,
-        v: crate::lean_std::data::tree_map::basic::TreeMap<
-            crate::lean::data::lsp::internal::RefIdent,
-            crate::lean::data::lsp::internal::RefInfo,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn decls(
         &self,

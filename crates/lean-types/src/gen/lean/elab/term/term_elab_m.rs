@@ -51,8 +51,6 @@ pub trait TacticSavedStateApi: Sized {
     fn with_term(self, v: crate::lean::elab::term::term_elab_m::TermSavedState) -> Self;
     /// `tactic`
     fn tactic(&self) -> &crate::lean::elab::term::term_elab_m::TacticState;
-    /// `{ self with tactic := v }`
-    fn with_tactic(self, v: crate::lean::elab::term::term_elab_m::TacticState) -> Self;
 }
 
 impl TacticSavedStateApi for TacticSavedState {
@@ -101,14 +99,6 @@ impl TacticSavedStateApi for TacticSavedState {
                 panic!("TacticSavedState: not a TacticSavedState: {:?}", self.obj())
             });
         <crate::lean::elab::term::term_elab_m::TacticState as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_tactic(self, v: crate::lean::elab::term::term_elab_m::TacticState) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -186,15 +176,8 @@ pub trait TacticFinishedSnapshotApi: Sized {
     ) -> Self;
     /// `toSnapshot`
     fn to_snapshot(&self) -> &crate::lean::language::basic::Snapshot;
-    /// `{ self with toSnapshot := v }`
-    fn with_to_snapshot(self, v: crate::lean::language::basic::Snapshot) -> Self;
     /// `state?`
     fn state_q(&self) -> &crate::Option<crate::lean::elab::term::term_elab_m::TacticSavedState>;
-    /// `{ self with state? := v }`
-    fn with_state_q(
-        self,
-        v: crate::Option<crate::lean::elab::term::term_elab_m::TacticSavedState>,
-    ) -> Self;
     /// `moreSnaps`
     fn more_snaps(
         &self,
@@ -244,14 +227,6 @@ impl TacticFinishedSnapshotApi for TacticFinishedSnapshot {
             });
         <crate::lean::language::basic::Snapshot as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_to_snapshot(self, v: crate::lean::language::basic::Snapshot) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn state_q(&self) -> &crate::Option<crate::lean::elab::term::term_elab_m::TacticSavedState> {
         let c = self
             .obj()
@@ -264,17 +239,6 @@ impl TacticFinishedSnapshotApi for TacticFinishedSnapshot {
                 )
             });
         <crate::Option<crate::lean::elab::term::term_elab_m::TacticSavedState> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_state_q(
-        self,
-        v: crate::Option<crate::lean::elab::term::term_elab_m::TacticSavedState>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn more_snaps(
         &self,
@@ -559,30 +523,18 @@ pub trait TacticParsedSnapshotInnerApi<T0>: Sized {
     ) -> Self;
     /// `toSnapshot`
     fn to_snapshot(&self) -> &crate::lean::language::basic::Snapshot;
-    /// `{ self with toSnapshot := v }`
-    fn with_to_snapshot(self, v: crate::lean::language::basic::Snapshot) -> Self;
     /// `stx`
     fn stx(&self) -> &crate::init::prelude::Syntax;
     /// `{ self with stx := v }`
     fn with_stx(self, v: crate::init::prelude::Syntax) -> Self;
     /// `inner?`
     fn inner_q(&self) -> &crate::Option<crate::lean::language::basic::SnapshotTask<T0>>;
-    /// `{ self with inner? := v }`
-    fn with_inner_q(self, v: crate::Option<crate::lean::language::basic::SnapshotTask<T0>>)
-    -> Self;
     /// `finished`
     fn finished(
         &self,
     ) -> &crate::lean::language::basic::SnapshotTask<
         crate::lean::elab::term::term_elab_m::TacticFinishedSnapshot,
     >;
-    /// `{ self with finished := v }`
-    fn with_finished(
-        self,
-        v: crate::lean::language::basic::SnapshotTask<
-            crate::lean::elab::term::term_elab_m::TacticFinishedSnapshot,
-        >,
-    ) -> Self;
 }
 
 impl<T0: lean_obj::Value> TacticParsedSnapshotInnerApi<T0> for TacticParsedSnapshotInner<T0> {
@@ -621,14 +573,6 @@ impl<T0: lean_obj::Value> TacticParsedSnapshotInnerApi<T0> for TacticParsedSnaps
             });
         <crate::lean::language::basic::Snapshot as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_to_snapshot(self, v: crate::lean::language::basic::Snapshot) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn stx(&self) -> &crate::init::prelude::Syntax {
         let c = self
             .obj()
@@ -665,17 +609,6 @@ impl<T0: lean_obj::Value> TacticParsedSnapshotInnerApi<T0> for TacticParsedSnaps
             c.field(2),
         )
     }
-    fn with_inner_q(
-        self,
-        v: crate::Option<crate::lean::language::basic::SnapshotTask<T0>>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn finished(
         &self,
     ) -> &crate::lean::language::basic::SnapshotTask<
@@ -694,19 +627,6 @@ impl<T0: lean_obj::Value> TacticParsedSnapshotInnerApi<T0> for TacticParsedSnaps
         <crate::lean::language::basic::SnapshotTask<
             crate::lean::elab::term::term_elab_m::TacticFinishedSnapshot,
         > as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_finished(
-        self,
-        v: crate::lean::language::basic::SnapshotTask<
-            crate::lean::elab::term::term_elab_m::TacticFinishedSnapshot,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -2625,8 +2545,6 @@ pub trait TermSavedStateApi: Sized {
     fn with_meta(self, v: crate::lean::meta::basic::SavedState) -> Self;
     /// `elab`
     fn elab(&self) -> &crate::lean::elab::term::term_elab_m::TermState;
-    /// `{ self with elab := v }`
-    fn with_elab(self, v: crate::lean::elab::term::term_elab_m::TermState) -> Self;
 }
 
 impl TermSavedStateApi for TermSavedState {
@@ -2669,14 +2587,6 @@ impl TermSavedStateApi for TermSavedState {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("TermSavedState: not a TermSavedState: {:?}", self.obj()));
         <crate::lean::elab::term::term_elab_m::TermState as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_elab(self, v: crate::lean::elab::term::term_elab_m::TermState) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

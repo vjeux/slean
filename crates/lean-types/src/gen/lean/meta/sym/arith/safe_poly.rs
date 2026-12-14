@@ -53,24 +53,14 @@ pub trait PolyConfigApi: Sized {
     ) -> Self;
     /// `char?`
     fn char_q(&self) -> &crate::Option<lean_obj::Nat>;
-    /// `{ self with char? := v }`
-    fn with_char_q(self, v: crate::Option<lean_obj::Nat>) -> Self;
     /// `semiring`
     fn semiring(&self) -> bool;
-    /// `{ self with semiring := v }`
-    fn with_semiring(self, v: bool) -> Self;
     /// `commutative`
     fn commutative(&self) -> bool;
-    /// `{ self with commutative := v }`
-    fn with_commutative(self, v: bool) -> Self;
     /// `maxTerms?`
     fn max_terms_q(&self) -> &crate::Option<lean_obj::Nat>;
-    /// `{ self with maxTerms? := v }`
-    fn with_max_terms_q(self, v: crate::Option<lean_obj::Nat>) -> Self;
     /// `maxDegree?`
     fn max_degree_q(&self) -> &crate::Option<lean_obj::Nat>;
-    /// `{ self with maxDegree? := v }`
-    fn with_max_degree_q(self, v: crate::Option<lean_obj::Nat>) -> Self;
 }
 
 impl PolyConfigApi for PolyConfig {
@@ -104,14 +94,6 @@ impl PolyConfigApi for PolyConfig {
             .unwrap_or_else(|| panic!("PolyConfig: not a PolyConfig: {:?}", self.obj()));
         <crate::Option<lean_obj::Nat> as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_char_q(self, v: crate::Option<lean_obj::Nat>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn semiring(&self) -> bool {
         let c = self
             .obj()
@@ -119,14 +101,6 @@ impl PolyConfigApi for PolyConfig {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 2))
             .unwrap_or_else(|| panic!("PolyConfig: not a PolyConfig: {:?}", self.obj()));
         c.u8(0) != 0
-    }
-    fn with_semiring(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn commutative(&self) -> bool {
         let c = self
@@ -136,14 +110,6 @@ impl PolyConfigApi for PolyConfig {
             .unwrap_or_else(|| panic!("PolyConfig: not a PolyConfig: {:?}", self.obj()));
         c.u8(1) != 0
     }
-    fn with_commutative(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(1, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn max_terms_q(&self) -> &crate::Option<lean_obj::Nat> {
         let c = self
             .obj()
@@ -152,14 +118,6 @@ impl PolyConfigApi for PolyConfig {
             .unwrap_or_else(|| panic!("PolyConfig: not a PolyConfig: {:?}", self.obj()));
         <crate::Option<lean_obj::Nat> as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_max_terms_q(self, v: crate::Option<lean_obj::Nat>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn max_degree_q(&self) -> &crate::Option<lean_obj::Nat> {
         let c = self
             .obj()
@@ -167,14 +125,6 @@ impl PolyConfigApi for PolyConfig {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 2))
             .unwrap_or_else(|| panic!("PolyConfig: not a PolyConfig: {:?}", self.obj()));
         <crate::Option<lean_obj::Nat> as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_max_degree_q(self, v: crate::Option<lean_obj::Nat>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

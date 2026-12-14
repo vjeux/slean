@@ -49,8 +49,6 @@ pub trait StateApi: Sized {
     fn with_keys(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self;
     /// `results`
     fn results(&self) -> &lean_obj::LArray<crate::lean::expr::Expr>;
-    /// `{ self with results := v }`
-    fn with_results(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self;
 }
 
 impl StateApi for State {
@@ -93,14 +91,6 @@ impl StateApi for State {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
         <lean_obj::LArray<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_results(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

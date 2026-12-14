@@ -71,8 +71,6 @@ pub trait ClauseApi<T0>: Sized {
     fn with_atoms(self, v: lean_obj::LArray<T0>) -> Self;
     /// `polarities`
     fn polarities(&self) -> &crate::ByteArray;
-    /// `{ self with polarities := v }`
-    fn with_polarities(self, v: crate::ByteArray) -> Self;
 }
 
 impl<T0: lean_obj::Value> ClauseApi<T0> for Clause<T0> {
@@ -112,14 +110,6 @@ impl<T0: lean_obj::Value> ClauseApi<T0> for Clause<T0> {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("Clause: not a Clause: {:?}", self.obj()));
         <crate::ByteArray as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_polarities(self, v: crate::ByteArray) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

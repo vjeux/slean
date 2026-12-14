@@ -40,11 +40,6 @@ pub trait CooperSplitApi: Sized {
     ) -> Self;
     /// `pred`
     fn pred(&self) -> &crate::lean::meta::tactic::grind::arith::cutsat::types::CooperSplitPred;
-    /// `{ self with pred := v }`
-    fn with_pred(
-        self,
-        v: crate::lean::meta::tactic::grind::arith::cutsat::types::CooperSplitPred,
-    ) -> Self;
     /// `k`
     fn k(&self) -> &lean_obj::Nat;
     /// `{ self with k := v }`
@@ -84,17 +79,6 @@ impl CooperSplitApi for CooperSplit {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("CooperSplit: not a CooperSplit: {:?}", self.obj()));
         <crate::lean::meta::tactic::grind::arith::cutsat::types::CooperSplitPred as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_pred(
-        self,
-        v: crate::lean::meta::tactic::grind::arith::cutsat::types::CooperSplitPred,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn k(&self) -> &lean_obj::Nat {
         let c = self
@@ -175,25 +159,14 @@ pub trait CooperSplitPredApi: Sized {
     ) -> Self;
     /// `left`
     fn left(&self) -> bool;
-    /// `{ self with left := v }`
-    fn with_left(self, v: bool) -> Self;
     /// `c₁`
     fn c1(&self) -> &crate::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr;
-    /// `{ self with c₁ := v }`
-    fn with_c1(self, v: crate::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr) -> Self;
     /// `c₂`
     fn c2(&self) -> &crate::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr;
-    /// `{ self with c₂ := v }`
-    fn with_c2(self, v: crate::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr) -> Self;
     /// `c₃?`
     fn c3_q(
         &self,
     ) -> &crate::Option<crate::lean::meta::tactic::grind::arith::cutsat::types::DvdCnstr>;
-    /// `{ self with c₃? := v }`
-    fn with_c3_q(
-        self,
-        v: crate::Option<crate::lean::meta::tactic::grind::arith::cutsat::types::DvdCnstr>,
-    ) -> Self;
 }
 
 impl CooperSplitPredApi for CooperSplitPred {
@@ -225,14 +198,6 @@ impl CooperSplitPredApi for CooperSplitPred {
             .unwrap_or_else(|| panic!("CooperSplitPred: not a CooperSplitPred: {:?}", self.obj()));
         c.u8(0) != 0
     }
-    fn with_left(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn c1(&self) -> &crate::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr {
         let c = self
             .obj()
@@ -241,14 +206,6 @@ impl CooperSplitPredApi for CooperSplitPred {
             .unwrap_or_else(|| panic!("CooperSplitPred: not a CooperSplitPred: {:?}", self.obj()));
         <crate::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_c1(self, v: crate::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn c2(&self) -> &crate::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr {
         let c = self
             .obj()
@@ -256,14 +213,6 @@ impl CooperSplitPredApi for CooperSplitPred {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 1))
             .unwrap_or_else(|| panic!("CooperSplitPred: not a CooperSplitPred: {:?}", self.obj()));
         <crate::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_c2(self, v: crate::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn c3_q(
         &self,
@@ -274,17 +223,6 @@ impl CooperSplitPredApi for CooperSplitPred {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 1))
             .unwrap_or_else(|| panic!("CooperSplitPred: not a CooperSplitPred: {:?}", self.obj()));
         <crate::Option<crate::lean::meta::tactic::grind::arith::cutsat::types::DvdCnstr> as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_c3_q(
-        self,
-        v: crate::Option<crate::lean::meta::tactic::grind::arith::cutsat::types::DvdCnstr>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

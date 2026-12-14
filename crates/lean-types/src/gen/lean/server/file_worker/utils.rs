@@ -67,8 +67,6 @@ pub trait DiagnosticsStateApi: Sized {
     ) -> Self;
     /// `stickyDiagsRef`
     fn sticky_diags_ref(&self) -> &lean_obj::Obj;
-    /// `{ self with stickyDiagsRef := v }`
-    fn with_sticky_diags_ref(self, v: lean_obj::Obj) -> Self;
     /// `diags`
     fn diags(
         &self,
@@ -136,14 +134,6 @@ impl DiagnosticsStateApi for DiagnosticsState {
                 panic!("DiagnosticsState: not a DiagnosticsState: {:?}", self.obj())
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_sticky_diags_ref(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn diags(
         &self,
@@ -263,15 +253,8 @@ pub trait EditableDocumentApi: Sized {
     fn to_editable_document_core(
         &self,
     ) -> &crate::lean::server::file_worker::utils::EditableDocumentCore;
-    /// `{ self with toEditableDocumentCore := v }`
-    fn with_to_editable_document_core(
-        self,
-        v: crate::lean::server::file_worker::utils::EditableDocumentCore,
-    ) -> Self;
     /// `reporter`
     fn reporter(&self) -> &crate::lean::server::server_task::ServerTask<lean_obj::Obj>;
-    /// `{ self with reporter := v }`
-    fn with_reporter(self, v: crate::lean::server::server_task::ServerTask<lean_obj::Obj>) -> Self;
 }
 
 impl EditableDocumentApi for EditableDocument {
@@ -305,17 +288,6 @@ impl EditableDocumentApi for EditableDocument {
             c.field(0),
         )
     }
-    fn with_to_editable_document_core(
-        self,
-        v: crate::lean::server::file_worker::utils::EditableDocumentCore,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn reporter(&self) -> &crate::lean::server::server_task::ServerTask<lean_obj::Obj> {
         let c = self
             .obj()
@@ -327,14 +299,6 @@ impl EditableDocumentApi for EditableDocument {
         <crate::lean::server::server_task::ServerTask<lean_obj::Obj> as lean_obj::Value>::cast_ref(
             c.field(1),
         )
-    }
-    fn with_reporter(self, v: crate::lean::server::server_task::ServerTask<lean_obj::Obj>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -394,8 +358,6 @@ pub trait EditableDocumentCoreApi: Sized {
     fn with_meta(self, v: crate::lean::server::utils::DocumentMeta) -> Self;
     /// `initSnap`
     fn init_snap(&self) -> &crate::lean::language::lean::types::HeaderParsedSnapshot;
-    /// `{ self with initSnap := v }`
-    fn with_init_snap(self, v: crate::lean::language::lean::types::HeaderParsedSnapshot) -> Self;
     /// `cmdSnaps`
     fn cmd_snaps(
         &self,
@@ -403,27 +365,12 @@ pub trait EditableDocumentCoreApi: Sized {
         crate::init::system::io_error::Error,
         crate::lean::server::snapshots::Snapshot,
     >;
-    /// `{ self with cmdSnaps := v }`
-    fn with_cmd_snaps(
-        self,
-        v: crate::lean::server::async_list::AsyncList<
-            crate::init::system::io_error::Error,
-            crate::lean::server::snapshots::Snapshot,
-        >,
-    ) -> Self;
     /// `diagnosticsMutex`
     fn diagnostics_mutex(
         &self,
     ) -> &crate::lean_std::sync::mutex::Mutex<
         crate::lean::server::file_worker::utils::DiagnosticsState,
     >;
-    /// `{ self with diagnosticsMutex := v }`
-    fn with_diagnostics_mutex(
-        self,
-        v: crate::lean_std::sync::mutex::Mutex<
-            crate::lean::server::file_worker::utils::DiagnosticsState,
-        >,
-    ) -> Self;
 }
 
 impl EditableDocumentCoreApi for EditableDocumentCore {
@@ -488,14 +435,6 @@ impl EditableDocumentCoreApi for EditableDocumentCore {
             c.field(1),
         )
     }
-    fn with_init_snap(self, v: crate::lean::language::lean::types::HeaderParsedSnapshot) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn cmd_snaps(
         &self,
     ) -> &crate::lean::server::async_list::AsyncList<
@@ -517,20 +456,6 @@ impl EditableDocumentCoreApi for EditableDocumentCore {
             crate::lean::server::snapshots::Snapshot,
         > as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_cmd_snaps(
-        self,
-        v: crate::lean::server::async_list::AsyncList<
-            crate::init::system::io_error::Error,
-            crate::lean::server::snapshots::Snapshot,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn diagnostics_mutex(
         &self,
     ) -> &crate::lean_std::sync::mutex::Mutex<
@@ -549,19 +474,6 @@ impl EditableDocumentCoreApi for EditableDocumentCore {
         <crate::lean_std::sync::mutex::Mutex<
             crate::lean::server::file_worker::utils::DiagnosticsState,
         > as lean_obj::Value>::cast_ref(c.field(3))
-    }
-    fn with_diagnostics_mutex(
-        self,
-        v: crate::lean_std::sync::mutex::Mutex<
-            crate::lean::server::file_worker::utils::DiagnosticsState,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

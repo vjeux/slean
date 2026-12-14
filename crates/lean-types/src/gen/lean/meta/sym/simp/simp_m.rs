@@ -144,8 +144,6 @@ pub trait ContextApi: Sized {
     fn with_config(self, v: crate::lean::meta::sym::simp::simp_m::Config) -> Self;
     /// `initialLCtxSize`
     fn initial_l_ctx_size(&self) -> &lean_obj::Nat;
-    /// `{ self with initialLCtxSize := v }`
-    fn with_initial_l_ctx_size(self, v: lean_obj::Nat) -> Self;
     /// `dischargeDepth`
     fn discharge_depth(&self) -> &lean_obj::Nat;
     /// `{ self with dischargeDepth := v }`
@@ -194,14 +192,6 @@ impl ContextApi for Context {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_initial_l_ctx_size(self, v: lean_obj::Nat) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn discharge_depth(&self) -> &lean_obj::Nat {
         let c = self

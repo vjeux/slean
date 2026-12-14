@@ -106,8 +106,6 @@ pub trait SuggestionApi: Sized {
     fn with_preview_span_q(self, v: crate::Option<crate::init::prelude::Syntax>) -> Self;
     /// `diffGranularity`
     fn diff_granularity(&self) -> crate::lean::meta::hint::DiffGranularity;
-    /// `{ self with diffGranularity := v }`
-    fn with_diff_granularity(self, v: crate::lean::meta::hint::DiffGranularity) -> Self;
 }
 
 impl SuggestionApi for Suggestion {
@@ -186,14 +184,6 @@ impl SuggestionApi for Suggestion {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 1))
             .unwrap_or_else(|| panic!("Suggestion: not a Suggestion: {:?}", self.obj()));
         crate::lean::meta::hint::DiffGranularity::from_repr(c.u8(0))
-    }
-    fn with_diff_granularity(self, v: crate::lean::meta::hint::DiffGranularity) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

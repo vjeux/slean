@@ -42,8 +42,6 @@ pub trait AtomApi: Sized {
     fn with_name(self, v: crate::init::prelude::Name) -> Self;
     /// `category`
     fn category(&self) -> &crate::init::prelude::Name;
-    /// `{ self with category := v }`
-    fn with_category(self, v: crate::init::prelude::Name) -> Self;
 }
 
 impl AtomApi for Atom {
@@ -83,14 +81,6 @@ impl AtomApi for Atom {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("Atom: not a Atom: {:?}", self.obj()));
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_category(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

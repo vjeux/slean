@@ -37,8 +37,6 @@ pub trait MStartResultApi: Sized {
     ) -> Self;
     /// `goal`
     fn goal(&self) -> &crate::lean::elab::tactic::r#do::proof_mode::m_goal::MGoal;
-    /// `{ self with goal := v }`
-    fn with_goal(self, v: crate::lean::elab::tactic::r#do::proof_mode::m_goal::MGoal) -> Self;
     /// `proof?`
     fn proof_q(&self) -> &crate::Option<crate::lean::expr::Expr>;
     /// `{ self with proof? := v }`
@@ -71,14 +69,6 @@ impl MStartResultApi for MStartResult {
         <crate::lean::elab::tactic::r#do::proof_mode::m_goal::MGoal as lean_obj::Value>::cast_ref(
             c.field(0),
         )
-    }
-    fn with_goal(self, v: crate::lean::elab::tactic::r#do::proof_mode::m_goal::MGoal) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn proof_q(&self) -> &crate::Option<crate::lean::expr::Expr> {
         let c = self

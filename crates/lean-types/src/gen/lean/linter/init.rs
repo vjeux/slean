@@ -40,12 +40,8 @@ pub trait LinterOptionsApi: Sized {
     fn mk(to_options: crate::lean::data::options::Options, linter_sets: lean_obj::Obj) -> Self;
     /// `toOptions`
     fn to_options(&self) -> &crate::lean::data::options::Options;
-    /// `{ self with toOptions := v }`
-    fn with_to_options(self, v: crate::lean::data::options::Options) -> Self;
     /// `linterSets`
     fn linter_sets(&self) -> &lean_obj::Obj;
-    /// `{ self with linterSets := v }`
-    fn with_linter_sets(self, v: lean_obj::Obj) -> Self;
 }
 
 impl LinterOptionsApi for LinterOptions {
@@ -70,14 +66,6 @@ impl LinterOptionsApi for LinterOptions {
             .unwrap_or_else(|| panic!("LinterOptions: not a LinterOptions: {:?}", self.obj()));
         <crate::lean::data::options::Options as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_to_options(self, v: crate::lean::data::options::Options) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn linter_sets(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -85,14 +73,6 @@ impl LinterOptionsApi for LinterOptions {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("LinterOptions: not a LinterOptions: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_linter_sets(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

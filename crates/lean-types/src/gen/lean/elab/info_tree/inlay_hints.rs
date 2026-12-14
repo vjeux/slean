@@ -51,8 +51,6 @@ pub trait InlayHintApi: Sized {
     fn with_lctx(self, v: crate::lean::local_context::LocalContext) -> Self;
     /// `deferredResolution`
     fn deferred_resolution(&self) -> &lean_obj::Obj;
-    /// `{ self with deferredResolution := v }`
-    fn with_deferred_resolution(self, v: lean_obj::Obj) -> Self;
 }
 
 impl InlayHintApi for InlayHint {
@@ -118,14 +116,6 @@ impl InlayHintApi for InlayHint {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("InlayHint: not a InlayHint: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(2))
-    }
-    fn with_deferred_resolution(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -194,11 +184,6 @@ pub trait InlayHintInfoApi: Sized {
     fn kind_q(
         &self,
     ) -> &crate::Option<crate::Boxed<crate::lean::elab::info_tree::inlay_hints::InlayHintKind>>;
-    /// `{ self with kind? := v }`
-    fn with_kind_q(
-        self,
-        v: crate::Option<crate::Boxed<crate::lean::elab::info_tree::inlay_hints::InlayHintKind>>,
-    ) -> Self;
     /// `textEdits`
     fn text_edits(
         &self,
@@ -214,12 +199,8 @@ pub trait InlayHintInfoApi: Sized {
     fn with_tooltip_q(self, v: crate::Option<lean_obj::LString>) -> Self;
     /// `paddingLeft`
     fn padding_left(&self) -> bool;
-    /// `{ self with paddingLeft := v }`
-    fn with_padding_left(self, v: bool) -> Self;
     /// `paddingRight`
     fn padding_right(&self) -> bool;
-    /// `{ self with paddingRight := v }`
-    fn with_padding_right(self, v: bool) -> Self;
 }
 
 impl InlayHintInfoApi for InlayHintInfo {
@@ -296,17 +277,6 @@ impl InlayHintInfoApi for InlayHintInfo {
             .unwrap_or_else(|| panic!("InlayHintInfo: not a InlayHintInfo: {:?}", self.obj()));
         <crate::Option<crate::Boxed<crate::lean::elab::info_tree::inlay_hints::InlayHintKind>> as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_kind_q(
-        self,
-        v: crate::Option<crate::Boxed<crate::lean::elab::info_tree::inlay_hints::InlayHintKind>>,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn text_edits(
         &self,
     ) -> &lean_obj::LArray<crate::lean::elab::info_tree::inlay_hints::InlayHintTextEdit> {
@@ -352,14 +322,6 @@ impl InlayHintInfoApi for InlayHintInfo {
             .unwrap_or_else(|| panic!("InlayHintInfo: not a InlayHintInfo: {:?}", self.obj()));
         c.u8(0) != 0
     }
-    fn with_padding_left(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn padding_right(&self) -> bool {
         let c = self
             .obj()
@@ -367,14 +329,6 @@ impl InlayHintInfoApi for InlayHintInfo {
             .filter(|c| c.tag() == 0 && c.has_shape(5, 2))
             .unwrap_or_else(|| panic!("InlayHintInfo: not a InlayHintInfo: {:?}", self.obj()));
         c.u8(1) != 0
-    }
-    fn with_padding_right(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(1, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -679,8 +633,6 @@ pub trait InlayHintLinkLocationApi: Sized {
     fn mk(module: crate::init::prelude::Name, range: crate::lean::syntax::Range) -> Self;
     /// `module`
     fn module(&self) -> &crate::init::prelude::Name;
-    /// `{ self with module := v }`
-    fn with_module(self, v: crate::init::prelude::Name) -> Self;
     /// `range`
     fn range(&self) -> &crate::lean::syntax::Range;
     /// `{ self with range := v }`
@@ -713,14 +665,6 @@ impl InlayHintLinkLocationApi for InlayHintLinkLocation {
                 )
             });
         <crate::init::prelude::Name as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_module(self, v: crate::init::prelude::Name) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn range(&self) -> &crate::lean::syntax::Range {
         let c = self

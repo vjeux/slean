@@ -42,8 +42,6 @@ pub trait DynamicSnapshotApi: Sized {
     fn with_val(self, v: lean_obj::Obj) -> Self;
     /// `toSnapshotTreeM`
     fn to_snapshot_tree_m(&self) -> &lean_obj::Obj;
-    /// `{ self with toSnapshotTreeM := v }`
-    fn with_to_snapshot_tree_m(self, v: lean_obj::Obj) -> Self;
 }
 
 impl DynamicSnapshotApi for DynamicSnapshot {
@@ -83,14 +81,6 @@ impl DynamicSnapshotApi for DynamicSnapshot {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("DynamicSnapshot: not a DynamicSnapshot: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_to_snapshot_tree_m(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -168,8 +158,6 @@ pub trait SnapshotApi: Sized {
     ) -> Self;
     /// `desc`
     fn desc(&self) -> &lean_obj::LString;
-    /// `{ self with desc := v }`
-    fn with_desc(self, v: lean_obj::LString) -> Self;
     /// `diagnostics`
     fn diagnostics(&self) -> &crate::lean::language::basic::Diagnostics;
     /// `{ self with diagnostics := v }`
@@ -187,8 +175,6 @@ pub trait SnapshotApi: Sized {
     fn with_traces(self, v: crate::lean::util::trace::TraceState) -> Self;
     /// `isFatal`
     fn is_fatal(&self) -> bool;
-    /// `{ self with isFatal := v }`
-    fn with_is_fatal(self, v: bool) -> Self;
 }
 
 impl SnapshotApi for Snapshot {
@@ -221,14 +207,6 @@ impl SnapshotApi for Snapshot {
             .filter(|c| c.tag() == 0 && c.has_shape(4, 1))
             .unwrap_or_else(|| panic!("Snapshot: not a Snapshot: {:?}", self.obj()));
         <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_desc(self, v: lean_obj::LString) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn diagnostics(&self) -> &crate::lean::language::basic::Diagnostics {
         let c = self
@@ -290,14 +268,6 @@ impl SnapshotApi for Snapshot {
             .filter(|c| c.tag() == 0 && c.has_shape(4, 1))
             .unwrap_or_else(|| panic!("Snapshot: not a Snapshot: {:?}", self.obj()));
         c.u8(0) != 0
-    }
-    fn with_is_fatal(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -469,8 +439,6 @@ pub trait SnapshotBundleApi<T0>: Sized {
     ) -> Self;
     /// `new`
     fn new(&self) -> &crate::init::system::promise::Promise<T0>;
-    /// `{ self with new := v }`
-    fn with_new(self, v: crate::init::system::promise::Promise<T0>) -> Self;
 }
 
 impl<T0: lean_obj::Value> SnapshotBundleApi<T0> for SnapshotBundle<T0> {
@@ -532,14 +500,6 @@ impl<T0: lean_obj::Value> SnapshotBundleApi<T0> for SnapshotBundle<T0> {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("SnapshotBundle: not a SnapshotBundle: {:?}", self.obj()));
         <crate::init::system::promise::Promise<T0> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_new(self, v: crate::init::system::promise::Promise<T0>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

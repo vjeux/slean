@@ -491,8 +491,6 @@ pub trait PassApi: Sized {
     fn with_name(self, v: crate::init::prelude::Name) -> Self;
     /// `run'`
     fn run_prime(&self) -> &lean_obj::Obj;
-    /// `{ self with run' := v }`
-    fn with_run_prime(self, v: lean_obj::Obj) -> Self;
 }
 
 impl PassApi for Pass {
@@ -532,14 +530,6 @@ impl PassApi for Pass {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("Pass: not a Pass: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_run_prime(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -586,12 +576,8 @@ pub trait PreProcessContextApi: Sized {
     fn with_config(self, v: crate::lean_std::tactic::bv_decide::syntax::BVDecideConfig) -> Self;
     /// `mode`
     fn mode(&self) -> &crate::lean::meta::tactic::bv_decide::normalize::basic::Mode;
-    /// `{ self with mode := v }`
-    fn with_mode(self, v: crate::lean::meta::tactic::bv_decide::normalize::basic::Mode) -> Self;
     /// `keepCaches`
     fn keep_caches(&self) -> bool;
-    /// `{ self with keepCaches := v }`
-    fn with_keep_caches(self, v: bool) -> Self;
 }
 
 impl PreProcessContextApi for PreProcessContext {
@@ -651,14 +637,6 @@ impl PreProcessContextApi for PreProcessContext {
             c.field(1),
         )
     }
-    fn with_mode(self, v: crate::lean::meta::tactic::bv_decide::normalize::basic::Mode) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn keep_caches(&self) -> bool {
         let c = self
             .obj()
@@ -671,14 +649,6 @@ impl PreProcessContextApi for PreProcessContext {
                 )
             });
         c.u8(0) != 0
-    }
-    fn with_keep_caches(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 

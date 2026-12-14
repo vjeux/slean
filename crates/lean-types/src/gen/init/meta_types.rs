@@ -2224,107 +2224,6 @@ impl crate::BoxedScalar for TransparencyMode {
     }
 }
 
-/// The fields of [`Module`] (`Lean.Module`), borrowed.
-pub struct ModuleView<'a> {
-    /// `header`
-    pub header: &'a crate::init::prelude::Syntax,
-    /// `commands`
-    pub commands: &'a lean_obj::LArray<crate::init::prelude::Syntax>,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::Module {
-    type View<'a> = ModuleView<'a>;
-    fn view(o: &lean_obj::Obj) -> ModuleView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("Module: not a Module: {o:?}"));
-        ModuleView {
-            header: <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(0)),
-            commands: <lean_obj::LArray<crate::init::prelude::Syntax> as lean_obj::Value>::cast_ref(
-                c.field(1),
-            ),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 0))
-    }
-}
-
-/// `Lean.Module`
-pub type Module = lean_obj::Lean<kinds::Module>;
-
-/// Constructor, fields and updates of [`Module`].
-pub trait ModuleApi: Sized {
-    /// `Lean.Module.mk`
-    fn mk(
-        header: crate::init::prelude::Syntax,
-        commands: lean_obj::LArray<crate::init::prelude::Syntax>,
-    ) -> Self;
-    /// `header`
-    fn header(&self) -> &crate::init::prelude::Syntax;
-    /// `{ self with header := v }`
-    fn with_header(self, v: crate::init::prelude::Syntax) -> Self;
-    /// `commands`
-    fn commands(&self) -> &lean_obj::LArray<crate::init::prelude::Syntax>;
-    /// `{ self with commands := v }`
-    fn with_commands(self, v: lean_obj::LArray<crate::init::prelude::Syntax>) -> Self;
-}
-
-impl ModuleApi for Module {
-    fn mk(
-        header: crate::init::prelude::Syntax,
-        commands: lean_obj::LArray<crate::init::prelude::Syntax>,
-    ) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(header),
-                    lean_obj::Value::into_obj(commands),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn header(&self) -> &crate::init::prelude::Syntax {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("Module: not a Module: {:?}", self.obj()));
-        <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_header(self, v: crate::init::prelude::Syntax) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-    fn commands(&self) -> &lean_obj::LArray<crate::init::prelude::Syntax> {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-            .unwrap_or_else(|| panic!("Module: not a Module: {:?}", self.obj()));
-        <lean_obj::LArray<crate::init::prelude::Syntax> as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_commands(self, v: lean_obj::LArray<crate::init::prelude::Syntax>) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
-}
-
 /// The fields of [`NameGenerator`] (`Lean.NameGenerator`), borrowed.
 pub struct NameGeneratorView<'a> {
     /// `namePrefix`
@@ -2865,7 +2764,6 @@ pub mod kinds {
     #[lean(dflt_set = "iota", value = false)]
     #[lean(dflt_set = "proj", value = false)]
     pub struct NormCastConfig;
-    pub struct Module;
     #[derive(lean_derive::Inhabited)]
     #[lean(default = <crate::init::meta_types::NameGenerator as crate::init::meta_types::NameGeneratorApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_uniq")), lean_obj::Nat::from_u64(1)))]
     #[lean(name = "Lean.NameGenerator", rust = crate::init::meta_types::NameGenerator, structure)]

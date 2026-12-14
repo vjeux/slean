@@ -38,12 +38,8 @@ pub trait LspResponseApi<T0>: Sized {
     fn mk(response: T0, is_complete: bool) -> Self;
     /// `response`
     fn response(&self) -> &T0;
-    /// `{ self with response := v }`
-    fn with_response(self, v: T0) -> Self;
     /// `isComplete`
     fn is_complete(&self) -> bool;
-    /// `{ self with isComplete := v }`
-    fn with_is_complete(self, v: bool) -> Self;
 }
 
 impl<T0: lean_obj::Value> LspResponseApi<T0> for LspResponse<T0> {
@@ -62,14 +58,6 @@ impl<T0: lean_obj::Value> LspResponseApi<T0> for LspResponse<T0> {
             .unwrap_or_else(|| panic!("LspResponse: not a LspResponse: {:?}", self.obj()));
         <T0 as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_response(self, v: T0) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn is_complete(&self) -> bool {
         let c = self
             .obj()
@@ -77,14 +65,6 @@ impl<T0: lean_obj::Value> LspResponseApi<T0> for LspResponse<T0> {
             .filter(|c| c.tag() == 0 && c.has_shape(1, 1))
             .unwrap_or_else(|| panic!("LspResponse: not a LspResponse: {:?}", self.obj()));
         c.u8(0) != 0
-    }
-    fn with_is_complete(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -153,23 +133,12 @@ pub trait RequestContextApi: Sized {
     fn with_doc(self, v: crate::lean::server::file_worker::utils::EditableDocument) -> Self;
     /// `hLog`
     fn h_log(&self) -> &crate::init::system::io::Stream;
-    /// `{ self with hLog := v }`
-    fn with_h_log(self, v: crate::init::system::io::Stream) -> Self;
     /// `initParams`
     fn init_params(&self) -> &crate::lean::data::lsp::init_shutdown::InitializeParams;
-    /// `{ self with initParams := v }`
-    fn with_init_params(self, v: crate::lean::data::lsp::init_shutdown::InitializeParams) -> Self;
     /// `cancelTk`
     fn cancel_tk(&self) -> &crate::lean::server::request_cancellation::RequestCancellationToken;
-    /// `{ self with cancelTk := v }`
-    fn with_cancel_tk(
-        self,
-        v: crate::lean::server::request_cancellation::RequestCancellationToken,
-    ) -> Self;
     /// `serverRequestEmitter`
     fn server_request_emitter(&self) -> &lean_obj::Obj;
-    /// `{ self with serverRequestEmitter := v }`
-    fn with_server_request_emitter(self, v: lean_obj::Obj) -> Self;
 }
 
 impl RequestContextApi for RequestContext {
@@ -247,14 +216,6 @@ impl RequestContextApi for RequestContext {
             .unwrap_or_else(|| panic!("RequestContext: not a RequestContext: {:?}", self.obj()));
         <crate::init::system::io::Stream as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_h_log(self, v: crate::init::system::io::Stream) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(2, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn init_params(&self) -> &crate::lean::data::lsp::init_shutdown::InitializeParams {
         let c = self
             .obj()
@@ -265,14 +226,6 @@ impl RequestContextApi for RequestContext {
             c.field(3),
         )
     }
-    fn with_init_params(self, v: crate::lean::data::lsp::init_shutdown::InitializeParams) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn cancel_tk(&self) -> &crate::lean::server::request_cancellation::RequestCancellationToken {
         let c = self
             .obj()
@@ -281,17 +234,6 @@ impl RequestContextApi for RequestContext {
             .unwrap_or_else(|| panic!("RequestContext: not a RequestContext: {:?}", self.obj()));
         <crate::lean::server::request_cancellation::RequestCancellationToken as lean_obj::Value>::cast_ref(c.field(4))
     }
-    fn with_cancel_tk(
-        self,
-        v: crate::lean::server::request_cancellation::RequestCancellationToken,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn server_request_emitter(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -299,14 +241,6 @@ impl RequestContextApi for RequestContext {
             .filter(|c| c.tag() == 0 && c.has_shape(6, 0))
             .unwrap_or_else(|| panic!("RequestContext: not a RequestContext: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(5))
-    }
-    fn with_server_request_emitter(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(5, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -434,8 +368,6 @@ pub trait RequestHandlerApi: Sized {
     fn mk(file_source: lean_obj::Obj, handle: lean_obj::Obj) -> Self;
     /// `fileSource`
     fn file_source(&self) -> &lean_obj::Obj;
-    /// `{ self with fileSource := v }`
-    fn with_file_source(self, v: lean_obj::Obj) -> Self;
     /// `handle`
     fn handle(&self) -> &lean_obj::Obj;
     /// `{ self with handle := v }`
@@ -463,14 +395,6 @@ impl RequestHandlerApi for RequestHandler {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("RequestHandler: not a RequestHandler: {:?}", self.obj()));
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn with_file_source(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn handle(&self) -> &lean_obj::Obj {
         let c = self
@@ -623,8 +547,6 @@ pub trait SerializedLspResponseApi: Sized {
     fn with_serialized(self, v: lean_obj::LString) -> Self;
     /// `isComplete`
     fn is_complete(&self) -> bool;
-    /// `{ self with isComplete := v }`
-    fn with_is_complete(self, v: bool) -> Self;
 }
 
 impl SerializedLspResponseApi for SerializedLspResponse {
@@ -702,14 +624,6 @@ impl SerializedLspResponseApi for SerializedLspResponse {
                 )
             });
         c.u8(0) != 0
-    }
-    fn with_is_complete(self, v: bool) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
@@ -856,52 +770,30 @@ pub trait StatefulRequestHandlerApi: Sized {
     ) -> Self;
     /// `fileSource`
     fn file_source(&self) -> &lean_obj::Obj;
-    /// `{ self with fileSource := v }`
-    fn with_file_source(self, v: lean_obj::Obj) -> Self;
     /// `pureHandle`
     fn pure_handle(&self) -> &lean_obj::Obj;
-    /// `{ self with pureHandle := v }`
-    fn with_pure_handle(self, v: lean_obj::Obj) -> Self;
     /// `handle`
     fn handle(&self) -> &lean_obj::Obj;
     /// `{ self with handle := v }`
     fn with_handle(self, v: lean_obj::Obj) -> Self;
     /// `pureOnDidChange`
     fn pure_on_did_change(&self) -> &lean_obj::Obj;
-    /// `{ self with pureOnDidChange := v }`
-    fn with_pure_on_did_change(self, v: lean_obj::Obj) -> Self;
     /// `onDidChange`
     fn on_did_change(&self) -> &lean_obj::Obj;
-    /// `{ self with onDidChange := v }`
-    fn with_on_did_change(self, v: lean_obj::Obj) -> Self;
     /// `lastTaskMutex`
     fn last_task_mutex(
         &self,
     ) -> &crate::lean_std::sync::mutex::Mutex<
         crate::lean::server::server_task::ServerTask<lean_obj::Obj>,
     >;
-    /// `{ self with lastTaskMutex := v }`
-    fn with_last_task_mutex(
-        self,
-        v: crate::lean_std::sync::mutex::Mutex<
-            crate::lean::server::server_task::ServerTask<lean_obj::Obj>,
-        >,
-    ) -> Self;
     /// `initState`
     fn init_state(&self) -> &lean_obj::Obj;
-    /// `{ self with initState := v }`
-    fn with_init_state(self, v: lean_obj::Obj) -> Self;
     /// `stateRef`
     fn state_ref(&self) -> &lean_obj::Obj;
     /// `{ self with stateRef := v }`
     fn with_state_ref(self, v: lean_obj::Obj) -> Self;
     /// `completeness`
     fn completeness(&self) -> &crate::lean::server::requests::RequestHandlerCompleteness;
-    /// `{ self with completeness := v }`
-    fn with_completeness(
-        self,
-        v: crate::lean::server::requests::RequestHandlerCompleteness,
-    ) -> Self;
 }
 
 impl StatefulRequestHandlerApi for StatefulRequestHandler {
@@ -950,14 +842,6 @@ impl StatefulRequestHandlerApi for StatefulRequestHandler {
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_file_source(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(0, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn pure_handle(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -970,14 +854,6 @@ impl StatefulRequestHandlerApi for StatefulRequestHandler {
                 )
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn with_pure_handle(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(1, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn handle(&self) -> &lean_obj::Obj {
         let c = self
@@ -1013,14 +889,6 @@ impl StatefulRequestHandlerApi for StatefulRequestHandler {
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(3))
     }
-    fn with_pure_on_did_change(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(3, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn on_did_change(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -1033,14 +901,6 @@ impl StatefulRequestHandlerApi for StatefulRequestHandler {
                 )
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(4))
-    }
-    fn with_on_did_change(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(4, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn last_task_mutex(
         &self,
@@ -1061,19 +921,6 @@ impl StatefulRequestHandlerApi for StatefulRequestHandler {
             crate::lean::server::server_task::ServerTask<lean_obj::Obj>,
         > as lean_obj::Value>::cast_ref(c.field(5))
     }
-    fn with_last_task_mutex(
-        self,
-        v: crate::lean_std::sync::mutex::Mutex<
-            crate::lean::server::server_task::ServerTask<lean_obj::Obj>,
-        >,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(5, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
-    }
     fn init_state(&self) -> &lean_obj::Obj {
         let c = self
             .obj()
@@ -1086,14 +933,6 @@ impl StatefulRequestHandlerApi for StatefulRequestHandler {
                 )
             });
         <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(6))
-    }
-    fn with_init_state(self, v: lean_obj::Obj) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(6, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
     fn state_ref(&self) -> &lean_obj::Obj {
         let c = self
@@ -1130,17 +969,6 @@ impl StatefulRequestHandlerApi for StatefulRequestHandler {
         <crate::lean::server::requests::RequestHandlerCompleteness as lean_obj::Value>::cast_ref(
             c.field(8),
         )
-    }
-    fn with_completeness(
-        self,
-        v: crate::lean::server::requests::RequestHandlerCompleteness,
-    ) -> Self {
-        let mut o = self.into_obj();
-        {
-            let mut m = o.make_mut().expect("a constructor");
-            m.set(8, lean_obj::Value::into_obj(v));
-        }
-        lean_obj::Lean::from_obj(o)
     }
 }
 
