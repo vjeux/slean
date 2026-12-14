@@ -189,6 +189,10 @@ pub unsafe extern "C-unwind" fn lean_uv_udp_send(
             resolve_with_code(0, promise);
             return lean_io_result_mk_ok(promise);
         }
+        if let Some(e) = super::tcp::send_bufs_error(data) {
+            lean_dec(data);
+            return e;
+        }
         let bufs: Vec<(*const u8, usize)> = (0..n)
             .map(|i| {
                 let b = lean_array_get_core(data, i);

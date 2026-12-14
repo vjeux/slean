@@ -15,6 +15,12 @@ pub unsafe extern "C-unwind" fn lean_initialize_runtime_module() {
     if INITIALIZED.swap(true, Ordering::SeqCst) {
         return;
     }
+    // v4.37 (thread.cpp `initialize_thread`, #16365): `LEAN_STACK_SIZE_KB` applies to the threads
+    // the runtime starts while it initializes too (the event loop thread), not only from `main` on
+    // (spec 036 FR3).
+    if slean_version::LEAN_MINOR >= 37 {
+        set_thread_stack_size_from_env();
+    }
     // spec 004 FR27: slean has no check mode (PLAN Phase 1 #4); a check asked for says so rather
     // than pass unchecked silently. (`SLEAN_RUST`, which tests still set to `all`, is ignored
     // quietly: every port is on.)
@@ -267,13 +273,26 @@ pub unsafe extern "C-unwind" fn lean_internal_get_build_type(_: lean_obj_arg) ->
     // SAFETY: a fresh string from a `&str`.
     unsafe { crate::string::mk_string("Release") }
 }
-#[abi]
-pub extern "C-unwind" fn lean_internal_get_default_max_heartbeat() -> lean_obj_res {
-    lean_box(0)
+slean_version::if_lt_4_37! {
+    #[abi]
+    pub extern "C-unwind" fn lean_internal_get_default_max_heartbeat() -> lean_obj_res {
+        lean_box(0)
+    }
+    #[abi]
+    pub extern "C-unwind" fn lean_internal_get_default_max_memory() -> lean_obj_res {
+        lean_box(0)
+    }
 }
-#[abi]
-pub extern "C-unwind" fn lean_internal_get_default_max_memory() -> lean_obj_res {
-    lean_box(0)
+// v4.37 (spec 036 FR3): both take `Unit` (a boxed 0, nothing to release).
+slean_version::if_ge_4_37! {
+    #[abi]
+    pub extern "C-unwind" fn lean_internal_get_default_max_heartbeat(_unit: lean_obj_arg) -> lean_obj_res {
+        lean_box(0)
+    }
+    #[abi]
+    pub extern "C-unwind" fn lean_internal_get_default_max_memory(_unit: lean_obj_arg) -> lean_obj_res {
+        lean_box(0)
+    }
 }
 
 static MAX_HEARTBEAT: AtomicUsize = AtomicUsize::new(0);
@@ -300,17 +319,42 @@ pub extern "C-unwind" fn lean_internal_get_hardware_concurrency(_: lean_obj_arg)
 pub extern "C-unwind" fn lean_internal_enable_debug(_tag: b_lean_obj_arg) -> lean_obj_res {
     lean_box(0)
 }
-/// libuv 1.48.0, the version Lean v4.36.0 bundles.
+/// The libuv version Lean bundles: 1.48.0 in v4.36.0, 1.53.0 in v4.37.0-rc2 (spec 036 FR3).
+const LIBUV_VERSION: u32 = if slean_version::LEAN_MINOR >= 37 {
+    0x013500
+} else {
+    0x013000
+};
+/// The OpenSSL version Lean bundles: 3.6.0 in v4.36.0, 4.1.0 in v4.37.0-rc2 (spec 036 FR3).
+const OPENSSL_VERSION: u32 = if slean_version::LEAN_MINOR >= 37 {
+    0x40100000
+} else {
+    0x30600000
+};
+
+/// `Lean.libUVVersionFn`: the version of the libuv Lean bundles.
 #[abi]
 pub unsafe extern "C-unwind" fn lean_libuv_version(_: lean_obj_arg) -> lean_obj_res {
     // SAFETY: a small `Nat` (a boxed scalar), no allocation.
-    unsafe { lean_unsigned_to_nat(0x013000) }
+    unsafe { lean_unsigned_to_nat(LIBUV_VERSION) }
 }
-/// OpenSSL 3.6.0, the version Lean v4.36.0 bundles.
+/// `Lean.openSSLVersionFn`: the version of the OpenSSL Lean bundles.
 #[abi]
 pub unsafe extern "C-unwind" fn lean_openssl_version(_: lean_obj_arg) -> lean_obj_res {
     // SAFETY: a small `Nat` (a boxed scalar), no allocation.
-    unsafe { lean_unsigned_to_nat(0x30600000) }
+    unsafe { lean_unsigned_to_nat(OPENSSL_VERSION) }
+}
+slean_version::if_ge_4_37! {
+    /// `Lean.openSSLLinkedVersionFn` (v4.37): the version of the OpenSSL linked at run time, the
+    /// bundled one's in Lean's releases (slean links none).
+    ///
+    /// # Safety
+    /// None beyond Lean's `IO` ABI.
+    #[abi]
+    pub unsafe extern "C-unwind" fn lean_openssl_linked_version(_: lean_obj_arg) -> lean_obj_res {
+        // SAFETY: a small `Nat` (a boxed scalar), no allocation.
+        unsafe { lean_unsigned_to_nat(OPENSSL_VERSION) }
+    }
 }
 
 // ---------------------------------------------------------------------------------------------

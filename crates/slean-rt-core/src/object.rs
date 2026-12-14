@@ -747,8 +747,24 @@ pub unsafe extern "C-unwind" fn lean_thunk_get_core(t: b_lean_obj_arg) -> b_lean
             .m_closure
             .swap(core::ptr::null_mut(), Ordering::SeqCst);
         if !c.is_null() {
+            // v4.37 (object.cpp, its PR #15890; spec 036 FR3): which thread first forces a shared thunk
+            // depends on scheduling, so its evaluation counts toward no thread's heartbeats; and its
+            // value is marked multi-threaded only when the thunk is shared by the time it is stored
+            // (marking the thunk later marks its value too)
+            let v4_37 = slean_version::LEAN_MINOR >= 37;
+            let shared = v4_37 && !is_unshared(t);
+            let heartbeats = if shared {
+                crate::alloc::get_num_heartbeats()
+            } else {
+                0
+            };
             let r = lean_apply_1(c, lean_box(0));
-            lean_mark_mt(r);
+            if !v4_37 || !is_unshared(t) {
+                lean_mark_mt(r);
+            }
+            if shared {
+                crate::alloc::set_heartbeats(heartbeats);
+            }
             (*th).m_value.store(r, Ordering::SeqCst);
             r
         } else {

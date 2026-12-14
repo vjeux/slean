@@ -114,9 +114,21 @@ impl Drop for Guard {
     }
 }
 
+thread_local! {
+    /// Whether this thread is the event loop's.
+    static ON_LOOP_THREAD: core::cell::Cell<bool> = const { core::cell::Cell::new(false) };
+}
+
+/// Whether the calling thread is the event loop thread (`event_loop::on_loop_thread` of uv/event_loop.h),
+/// which runs the callbacks: what waits on it there never ends.
+pub(crate) fn on_loop_thread() -> bool {
+    ON_LOOP_THREAD.with(|f| f.get())
+}
+
 /// The loop thread's body.
 fn run(ev: &EventLoop) {
     let _guard = crate::stack_overflow::StackGuard::new();
+    ON_LOOP_THREAD.with(|f| f.set(true));
     loop {
         // SAFETY: the mutex, the condition variable and the loop live for the process; the loop is
         // used only with the mutex held.

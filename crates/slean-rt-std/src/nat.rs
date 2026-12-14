@@ -541,3 +541,81 @@ pub fn isize_of_big_int_bits(a: &Int) -> usize {
 pub fn big_int64_bits_to_int(n: u64) -> Int {
     big_int64_to_int(n as i64)
 }
+
+// ---------------------------------------------------------------------------------------------
+// The entries Lean v4.37 adds (spec 036 FR3; exported only for a `lean_4_37` build). Ported from
+// `src/runtime/object.cpp` and `src/runtime/mpz.cpp` of Lean v4.37.0-rc2 (Apache 2.0).
+
+/// `lean_uint64_mix_hash` (lean.h): `mixHash`.
+fn mix_hash64(mut h: u64, mut k: u64) -> u64 {
+    let m: u64 = 0xc6a4a7935bd1e995;
+    k = k.wrapping_mul(m);
+    k ^= k >> 47;
+    k ^= m;
+    h ^= k;
+    h.wrapping_mul(m)
+}
+
+/// The hash of a number that depends on all of its bits (`lean_nat_big_hash`, mpz.cpp's
+/// `hash_digits`): its lowest 64-bit word, each higher word mixed in by `mixHash`, the high zero
+/// words left out; so a number below 2^64 hashes to itself (`Literal.natHash`).
+pub fn big_hash(a: &Nat) -> u64 {
+    let m = mag(a);
+    let used = m.iter().rposition(|&w| w != 0).map_or(0, |i| i + 1);
+    let mut h = 0;
+    for (i, &w) in m[..used].iter().enumerate() {
+        h = if i == 0 { w } else { mix_hash64(h, w) };
+    }
+    h
+}
+
+/// The trailing zero bits of a magnitude, 0 for zero (`mpz::trailing_zeros`).
+fn mag_trailing_zeros(m: &[u64]) -> usize {
+    m.iter()
+        .position(|&w| w != 0)
+        .map_or(0, |i| i * 64 + m[i].trailing_zeros() as usize)
+}
+
+/// `Nat.trailingZeros a` (`lean_nat_trailing_zeros`): 0 for 0.
+pub fn trailing_zeros(a: &Nat) -> Nat {
+    Nat::small(mag_trailing_zeros(&mag(a)))
+}
+
+/// `Int.trailingZeros a` (`lean_int_trailing_zeros`): of its magnitude (a negative number's two's
+/// complement has the same), 0 for 0.
+pub fn int_trailing_zeros(a: &Int) -> Nat {
+    Nat::small(mag_trailing_zeros(&int_big(a).mag))
+}
+
+/// `Nat.extendedGcd a b` (`lean_nat_extended_gcd`): `extendedGcd.go a 1 0 b 0 1`
+/// (Init/Data/Nat/ExtendedGcd.lean), the extended Euclidean algorithm on two rows (a remainder
+/// and its coefficients of `a` and `b`), as the `Nat.ExtendedGcdResult` `⟨gcd, coeffA, coeffB⟩`.
+/// Where Lean's runtime calls GMP's `mpz_gcdext` instead (both inputs nonzero and different, not
+/// both below 2^16), GMP returns the same coefficients: outside those cases the last Euclidean
+/// quotient is at least two, so these satisfy the bounds that make GMP's unique (object.cpp).
+pub fn extended_gcd(a: &Nat, b: &Nat) -> lean_obj::Obj {
+    let row = |m: &[u64]| Big {
+        neg: false,
+        mag: m.to_vec(),
+    };
+    // (r, s, t) and (r', s', t'), as `go r s t r' s' t'`
+    let (mut r, mut s, mut t) = (row(&mag(a)), Big::from_u64(1), Big::from_u64(0));
+    let (mut r2, mut s2, mut t2) = (row(&mag(b)), Big::from_u64(0), Big::from_u64(1));
+    while !r.is_zero() {
+        let (q, rem) = r2.tdiv_qr(&r);
+        let s_next = s2.sub(&q.mul(&s));
+        let t_next = t2.sub(&q.mul(&t));
+        (r2, s2, t2) = (std::mem::replace(&mut r, rem), s, t);
+        (s, t) = (s_next, t_next);
+    }
+    lean_obj::Obj::new_ctor(
+        0,
+        [
+            of(&r2.mag).into_obj(),
+            of_int(&s2).into_obj(),
+            of_int(&t2).into_obj(),
+        ],
+        0,
+    )
+    .finish()
+}

@@ -145,7 +145,7 @@ fn main() {
                         *lean_array_cptr(deps).add(i) = r;
                     }
                     let name = mk_string(f.to_str().unwrap());
-                    let pair = value(lean_compacted_region_read(name, deps, lean_box(0)))
+                    let pair = value(lean_compacted_region_read(name, deps))
                         .unwrap_or_else(|e| panic!("{e}"));
                     lean_dec(name);
                     lean_dec(deps);
@@ -166,16 +166,8 @@ fn main() {
                 for (f, &root) in chain.iter().zip(&roots) {
                     let out = tmp.join("part.olean");
                     let name = mk_string(out.to_str().unwrap());
-                    let h = value(lean_compacted_region_save(
-                        name,
-                        key,
-                        root,
-                        deps,
-                        prev,
-                        0,
-                        lean_box(0),
-                    ))
-                    .unwrap_or_else(|e| panic!("{e}"));
+                    let h = value(lean_compacted_region_save(name, key, root, deps, prev, 0))
+                        .unwrap_or_else(|e| panic!("{e}"));
                     lean_dec(name);
                     let a = std::fs::read(f).unwrap();
                     let b = std::fs::read(&out).unwrap();
@@ -193,7 +185,7 @@ fn main() {
                 lean_dec(deps);
                 lean_dec(key);
                 for r in regions.into_iter().rev() {
-                    value(lean_compacted_region_free(r, lean_box(0))).unwrap();
+                    value(lean_compacted_region_free(r)).unwrap();
                 }
                 if relocate {
                     libc::munmap(block, 4096);

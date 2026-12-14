@@ -113,6 +113,24 @@ impl LeanMinor {
         }
     }
 
+    /// `Lean.version.specialDesc` of the release slean targets for this minor (`LEAN_SPECIAL_VERSION_DESC`):
+    /// `"rc2"` for v4.37 until v4.37.0 is out, else empty.
+    pub const fn special_desc(self) -> &'static str {
+        match self {
+            LeanMinor::V4_37 => "rc2",
+            _ => "",
+        }
+    }
+
+    /// The release string of this minor's target (`LEAN_VERSION_STRING`): the version, then `-` and the
+    /// special description when there is one (`4.37.0-rc2`).
+    pub const fn release_str(self) -> &'static str {
+        match self {
+            LeanMinor::V4_37 => "4.37.0-rc2",
+            m => m.default_version_str(),
+        }
+    }
+
     pub const fn feature_name(self) -> &'static str {
         match self {
             LeanMinor::V4_33 => "lean_4_33",
@@ -175,8 +193,18 @@ pub const LEAN_GITHASH: &str = match TARGET {
     LeanMinor::V4_34 => "5045d0056413266e57c625dcd7c365b10e377c52",
     LeanMinor::V4_35 => "eb6cafb7290e8bd5f2937522d8d804f58f02bafc",
     LeanMinor::V4_36 => "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
-    LeanMinor::V4_37 => "0000000000000000000000000000000000000000",
+    // v4.37.0-rc2, the v4.37 release slean targets until v4.37.0
+    LeanMinor::V4_37 => "97c12b4b3a30da846df0acb6ea9bedffa21428ea",
 };
+
+/// The exact release string of the Lean slean targets, as its binaries report it and write it in
+/// `.olean` headers (`get_short_version_string`): v4.37.0-rc2 for v4.37 until v4.37.0 is out.
+pub const LEAN_RELEASE_STR: &str = TARGET.release_str();
+
+/// `Lean.version.specialDesc` of the Lean slean targets (`LEAN_SPECIAL_VERSION_DESC`): `"rc2"` for
+/// v4.37 until v4.37.0 is out, else empty. `Lean.versionString` appends it after a `-`, so `lean
+/// --version`, `lake --version` and everything printing the version read `4.37.0-rc2` as stock does.
+pub const LEAN_SPECIAL_DESC: &str = TARGET.special_desc();
 
 /// `Lean.toolchain` gained the `"v"` prefix (`"leanprover/lean4:v4.36.0"`) in v4.36.0.
 pub const HAS_TOOLCHAIN_V_PREFIX: bool = LEAN_MINOR >= 36;
@@ -694,6 +722,18 @@ macro_rules! abi_leaf_mod {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 036 FR3: the release string is the version with its special description after a `-`, as
+    /// `Lean.versionString` builds it (`4.37.0-rc2` for v4.37).
+    #[test]
+    fn release_string_is_the_version_and_its_special_desc() {
+        let expected = if LEAN_SPECIAL_DESC.is_empty() {
+            LEAN_VERSION_STR.to_string()
+        } else {
+            format!("{LEAN_VERSION_STR}-{LEAN_SPECIAL_DESC}")
+        };
+        assert_eq!(LEAN_RELEASE_STR, expected);
+    }
 
     /// spec 036 FR1: version parser accepts minor, patch, `v`-prefixed, feature, and elan forms.
     #[test]

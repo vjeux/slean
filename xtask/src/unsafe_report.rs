@@ -327,7 +327,10 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // +3 multi-version (Dec 13, spec 036 FR4): v4.33/v4.34's C runtime functions their compiled
     // code calls (`lean_copy_byte_array`, `lean_copy_float_array`, `lean_st_ref_set`), built only
     // there (`if_lt_4_35!`).
-    ("slean-rt-core", 884),
+    // +25 runtime (Dec 13, coordinator-approved, spec 036 FR3): v4.37 C ABI (deep copy,
+    // renameIfNew, alloc_memory/dealloc, lean_nat_hash, child process reaping, spawn/TCP/task
+    // priority/range checks, lean_openssl_linked_version).
+    ("slean-rt-core", 909),
     // spec 003 DEC-4 (Dec 12, olean/db's OK, frontend): the .olean reader, writer and import maps
     // (SAFETY.md tier 1: region mapping, object layouts), every block under a SAFETY comment or
     // its function's `# Safety` contract. +1 (Dec 12, coordinator's OK: AlreadyImported for Rust
@@ -336,8 +339,9 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // the compactor writes an external object as its value's replacement (an external child's tag
     // read, `compact_as_raw`; spec 003 FR15). +2 (Dec 13, coordinator's OK, olean/db's): a region read
     // from bytes in memory (spec 038 FR1: `reader::read_bytes_with` and its extern
-    // `slean_compacted_region_read_bytes`).
-    ("slean-olean-abi", 64),
+    // `slean_compacted_region_read_bytes`). +1 (Dec 13, runtime, spec 036 FR3): `save_part` over
+    // `save_part_as`, which lays out format 4 or 3.
+    ("slean-olean-abi", 65),
 ];
 
 /// Crates with `unsafe` not yet audited to the tier-1 standard (no SAFETY comment required yet),

@@ -1414,9 +1414,14 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
             )
             .replace(
                 "#define LEAN_VERSION_STRING \"4.36.0\"",
+                &format!("#define LEAN_VERSION_STRING \"{}\"", minor.release_str()),
+            )
+            // v4.37.0-rc2: `Lean.version.specialDesc` is `"rc2"` (spec 036 FR3)
+            .replace(
+                "#define LEAN_SPECIAL_VERSION_DESC \"\"",
                 &format!(
-                    "#define LEAN_VERSION_STRING \"{}\"",
-                    minor.default_version_str()
+                    "#define LEAN_SPECIAL_VERSION_DESC \"{}\"",
+                    minor.special_desc()
                 ),
             );
         let ver_path = ver_dir.join("version.h");
