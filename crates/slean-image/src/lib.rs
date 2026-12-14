@@ -49,15 +49,13 @@ use std::path::{Path, PathBuf};
 pub mod key_files;
 pub mod verify;
 
-/// A 128-bit digest: two independent SipHash-1-3 streams (std's `DefaultHasher` with fixed
-/// keys, so stable within one build of the binary, which the key includes), over the
-/// concatenation of what was written. Writes go to a buffer that feeds both streams in large
-/// chunks: the hash is the same as writing each piece to the streams (SipHash is a function of
-/// the concatenated input), without a hasher call per field (an import key writes ten fields for
-/// each of Mathlib's 55,625 region files).
+/// A 128-bit digest: the first 16 bytes of BLAKE3 over the concatenation of what was written.
+/// Writes go to a buffer that feeds the hasher in large chunks: the hash is the same as writing
+/// each piece (BLAKE3 is a function of the concatenated input), without a hasher call per field
+/// (an import key writes ten fields for each of Mathlib's 55,625 region files), and the large
+/// chunks take BLAKE3's SIMD path.
 pub struct Digest {
-    a: std::hash::DefaultHasher,
-    b: std::hash::DefaultHasher,
+    h: blake3::Hasher,
     buf: Vec<u8>,
 }
 
@@ -72,25 +70,20 @@ const DIGEST_CHUNK: usize = 1 << 16;
 
 impl Digest {
     pub fn new() -> Digest {
-        let mut b = std::hash::DefaultHasher::new();
-        b.write(b"slean-image second stream");
         Digest {
-            a: std::hash::DefaultHasher::new(),
-            b,
+            h: blake3::Hasher::new(),
             buf: Vec::with_capacity(DIGEST_CHUNK + 4096),
         }
     }
     fn flush(&mut self) {
-        self.a.write(&self.buf);
-        self.b.write(&self.buf);
+        self.h.update(&self.buf);
         self.buf.clear();
     }
     pub fn bytes(&mut self, s: &[u8]) {
         self.u64(s.len() as u64);
         if s.len() > 4096 {
             self.flush();
-            self.a.write(s);
-            self.b.write(s);
+            self.h.update(s);
         } else {
             self.buf.extend_from_slice(s);
             if self.buf.len() >= DIGEST_CHUNK {
@@ -99,18 +92,19 @@ impl Digest {
         }
     }
     pub fn u64(&mut self, x: u64) {
-        // `Hasher::write_u64` writes the native-endian bytes.
-        self.buf.extend_from_slice(&x.to_ne_bytes());
+        self.buf.extend_from_slice(&x.to_le_bytes());
         if self.buf.len() >= DIGEST_CHUNK {
             self.flush();
         }
     }
     /// 32 hex digits.
     pub fn finish(&self) -> String {
-        let (mut a, mut b) = (self.a.clone(), self.b.clone());
-        a.write(&self.buf);
-        b.write(&self.buf);
-        format!("{:016x}{:016x}", a.finish(), b.finish())
+        let mut h = self.h.clone();
+        h.update(&self.buf);
+        h.finalize().as_bytes()[..16]
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect()
     }
 
     /// The structure of a Lean value: constructor tags, fields, scalar bytes, strings, arrays
@@ -302,7 +296,7 @@ pub unsafe fn import_fingerprint(
     // field 0 is its file name, a `String` whose `lean_string_size` counts the trailing NUL.
     unsafe {
         let mut d = Digest::new();
-        d.bytes(b"slean import image v3");
+        d.bytes(b"slean import image v4");
         d.u64(trust_level as u64);
         d.u64(flags as u64);
         d.object(imports)?;

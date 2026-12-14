@@ -6,7 +6,7 @@
 //! copies hard-linked to one another (slean's own build machines, `cargo xtask slean`'s mirror),
 //! every key covering them changed whenever another copy came or went, so that the image saved
 //! under one was not found again (the oracle's `import Mathlib`). spec 011 FR1 still holds:
-//! beside the image, its save records each file's change time and the SHA-256 of its bytes
+//! beside the image, its save records each file's change time and the BLAKE3 hash of its bytes
 //! (`<key>.files`, sealed with the image key), and a load whose file's change time moved hashes it
 //! again: the same bytes are a hit (the record taking the new change time), other bytes (a file
 //! rewritten in place with its size and modification time restored) a miss. A region mapped at its
@@ -36,14 +36,13 @@ impl KeyFile {
         self.id.map_or(ABSENT, |id| (id.ctime, id.ctime_ns))
     }
 
-    /// The SHA-256 of the file's bytes: those this process mapped for a region mapped at its base
-    /// address, else the file's, read while it still has the identity the key saw (a file rewritten
-    /// since then is not vouched for), `None` otherwise or for a file that cannot be read. A region
-    /// mapped away from its base address was relocated in memory: its file is read.
+    /// The BLAKE3 hash of the file's bytes: those this process mapped for a region mapped at its
+    /// base address, else the file's, read while it still has the identity the key saw (a file
+    /// rewritten since then is not vouched for), `None` otherwise or for a file that cannot be
+    /// read. A region mapped away from its base address was relocated in memory: its file is read.
     fn digest(&self) -> Option<[u8; 32]> {
-        use sha2::{Digest, Sha256};
         if let Some(b) = self.mapped {
-            return Some(Sha256::digest(b).into());
+            return Some(*blake3::hash(b).as_bytes());
         }
         let id = self.id?;
         let mut f = std::fs::File::open(std::ffi::OsStr::from_bytes(&self.path)).ok()?;
@@ -52,7 +51,7 @@ impl KeyFile {
         if !same(&f) {
             return None;
         }
-        let mut h = Sha256::new();
+        let mut h = blake3::Hasher::new();
         let mut buf = vec![0u8; 1 << 20];
         loop {
             let n = std::io::Read::read(&mut f, &mut buf).ok()?;
@@ -62,7 +61,7 @@ impl KeyFile {
             h.update(&buf[..n]);
         }
         // not written while it was read
-        same(&f).then(|| h.finalize().into())
+        same(&f).then(|| *h.finalize().as_bytes())
     }
 }
 
@@ -73,7 +72,8 @@ struct Entry {
     digest: [u8; 32],
 }
 
-const MAGIC: &[u8; 8] = b"SLKFILE1";
+/// `SLKFILE1`: the records of SHA-256 digests before BLAKE3, refused (the image is then saved again).
+const MAGIC: &[u8; 8] = b"SLKFILE2";
 const ENTRY: usize = 8 + 8 + 32;
 const ABSENT: (i64, u64) = (-1, 0);
 /// The digest of a file the save could not hash (its identity moved before it was read).

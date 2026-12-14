@@ -16,8 +16,9 @@ slean-rt = { path = "../slean-rt" }
 libc = { workspace = true }
 # Closures name their code by symbol, resolved through the executable's own table (spec 003 FR14).
 lean-obj = { path = "../lean-obj" }
-# The HMAC-SHA256 that authenticates an image (spec 003 FR14): SHA-256 on the SHA extensions.
-sha2 = { workspace = true }
+# The keyed BLAKE3 MAC that authenticates an image and the BLAKE3 digests of the files its key
+# covers (spec 003 FR14, spec 011 FR11 and FR18).
+blake3 = { workspace = true }
 
 [dev-dependencies]
 # Tests link slean-rt's own runtime.

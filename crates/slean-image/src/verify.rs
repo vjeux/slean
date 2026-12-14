@@ -3,7 +3,7 @@
 //! whose seal verifies (every byte of it is one the saver validated) and whose closures point at the
 //! code their names resolve to here:
 //!
-//! - **Integrity** ([`seal`], [`unseal`], [`open_sealed`]): the file ends with an HMAC-SHA256 MAC
+//! - **Integrity** ([`seal`], [`unseal`], [`open_sealed`]): the file ends with a keyed BLAKE3 MAC
 //!   of everything before it (in 4 MiB parts), under a per-user key ([`key_path`], created with mode 0600 on the first save). A
 //!   corrupted or truncated file, one written by someone without the key (a shared
 //!   `SLEAN_IMAGE_DIR`), or any byte changed after the save is refused.
@@ -28,8 +28,9 @@ use std::path::{Path, PathBuf};
 /// The trailer of the closures' function names: `name* [len:u32]* count:u32 "SLFUNC01"` (the names, then
 /// their lengths, so that it parses from the end).
 pub const CODE_MAGIC: &[u8; 8] = b"SLFUNC01";
-/// The trailer of the MAC: `mac:[u8; 32] "SLMAC001"`, over every byte before it.
-pub const MAC_MAGIC: &[u8; 8] = b"SLMAC001";
+/// The trailer of the MAC: `mac:[u8; 32] "SLMAC002"`, over every byte before it (`SLMAC001`: the
+/// HMAC-SHA256 MAC before BLAKE3, refused).
+pub const MAC_MAGIC: &[u8; 8] = b"SLMAC002";
 const MAC_LEN: usize = 32;
 
 /// The per-user key that authenticates images: `$SLEAN_IMAGE_KEY_FILE`, else
@@ -120,8 +121,8 @@ fn threads() -> usize {
 /// The MAC parts' size: an import image is hashed on several threads, part by part.
 const MAC_PART: usize = 4 << 20;
 
-/// The MAC of `bytes` under `key`: the HMAC-SHA256 of each [`MAC_PART`]-sized part (its index
-/// first), on up to 8 threads, then of the parts' count, the length and the parts' MACs.
+/// The MAC of `bytes` under `key`: the keyed BLAKE3 hash of each [`MAC_PART`]-sized part (its
+/// index first), on up to 8 threads, then of the parts' count, the length and the parts' MACs.
 fn mac(key: &[u8; 32], bytes: &[u8]) -> [u8; MAC_LEN] {
     let parts: Vec<&[u8]> = bytes.chunks(MAC_PART).collect();
     let threads = threads().min(parts.len().max(1));
@@ -141,41 +142,32 @@ fn mac(key: &[u8; 32], bytes: &[u8]) -> [u8; MAC_LEN] {
     final_mac(key, bytes.len(), &digests)
 }
 
-/// HMAC-SHA256 (RFC 2104) of the concatenation of `parts` under `key`: SHA-256 runs on the SHA
-/// extensions where the processor has them (a fraction of an instruction per byte).
-fn hmac(key: &[u8; 32], parts: &[&[u8]]) -> [u8; 32] {
-    use sha2::{Digest, Sha256};
-    let (mut ipad, mut opad) = ([0x36u8; 64], [0x5cu8; 64]);
-    for i in 0..32 {
-        ipad[i] ^= key[i];
-        opad[i] ^= key[i];
-    }
-    let mut inner = Sha256::new();
-    inner.update(ipad);
+/// The MAC of the concatenation of `parts` under `key`: BLAKE3 in its keyed mode, a MAC (and PRF)
+/// by design, with the SIMD backends of the processor (several bytes per instruction on a large
+/// part).
+fn keyed_mac(key: &[u8; 32], parts: &[&[u8]]) -> [u8; 32] {
+    let mut h = blake3::Hasher::new_keyed(key);
     for p in parts {
-        inner.update(p);
+        h.update(p);
     }
-    let mut outer = Sha256::new();
-    outer.update(opad);
-    outer.update(inner.finalize());
-    outer.finalize().into()
+    *h.finalize().as_bytes()
 }
 
 /// The MAC of part `i`.
 fn part_mac(key: &[u8; 32], i: usize, part: &[u8]) -> [u8; 32] {
-    hmac(key, &[b"slean-image-part", &(i as u64).to_le_bytes(), part])
+    keyed_mac(key, &[b"slean-image-part", &(i as u64).to_le_bytes(), part])
 }
 
 /// The MAC of a file of `len` bytes from its parts' MACs.
 fn final_mac(key: &[u8; 32], len: usize, digests: &[[u8; 32]]) -> [u8; 32] {
     let mut msg = Vec::with_capacity(32 + 32 * digests.len());
-    msg.extend_from_slice(b"slean-image-mac-v2");
+    msg.extend_from_slice(b"slean-image-mac-v3");
     msg.extend_from_slice(&(digests.len() as u64).to_le_bytes());
     msg.extend_from_slice(&(len as u64).to_le_bytes());
     for d in digests {
         msg.extend_from_slice(d);
     }
-    hmac(key, &[&msg])
+    keyed_mac(key, &[&msg])
 }
 
 /// Equality of two MACs in time independent of where they differ.
@@ -350,13 +342,13 @@ pub fn identity_bytes(meta: &std::fs::Metadata) -> [u8; 56] {
     b
 }
 
-/// The verification marker of the image file `meta` describes: the HMAC of its identity under the
+/// The verification marker of the image file `meta` describes: the MAC of its identity under the
 /// key. An image whose marker file holds its marker was authenticated in full (its MAC) or written
 /// by this user's saver while it had its current identity, and nothing but its owner can have
 /// written it since ([`writable_only_by_owner`]) without changing its identity: a load need not
 /// hash its contents again.
 pub fn marker(key: &[u8; 32], meta: &std::fs::Metadata) -> [u8; 32] {
-    hmac(key, &[b"slean-image-ok-v1", &identity_bytes(meta)])
+    keyed_mac(key, &[b"slean-image-ok-v2", &identity_bytes(meta)])
 }
 
 /// Whether `stored` (a marker file's bytes) is the marker of `meta` under `key`.
