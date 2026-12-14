@@ -24,19 +24,8 @@ pub unsafe extern "C-unwind" fn lean_initialize_runtime_module() {
     // SAFETY: once, at runtime initialization, before any Lean code runs.
     unsafe { crate::io::initialize_io() };
     crate::stack_overflow::initialize_stack_overflow();
-    // A binary built with `lean-lib` on Lean >= v4.36 links Lean's CaDiCaL bindings
-    // (`src/runtime/cadical.cpp`), whose external class Lean's runtime registers at initialization.
-    // Lean <= v4.35 has no in-process `libcadical` (spec 036 FR3).
-    slean_version::if_ge_4_36! {
-        #[cfg(feature = "lean-lib")]
-        {
-            unsafe extern "C-unwind" {
-                fn initialize_cadical();
-            }
-            // SAFETY: Lean's CaDiCaL bindings' initializer, once, as Lean's runtime calls it.
-            unsafe { initialize_cadical() };
-        }
-    }
+    // Lean's CaDiCaL bindings (slean-cadical's port) register their external class with their
+    // first solver: no initializer runs here (spec 028 DEC-3).
 }
 
 /// Prepares a thread the task manager did not create to run Lean code (Lean caches the thread's
