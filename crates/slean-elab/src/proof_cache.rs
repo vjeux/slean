@@ -1481,7 +1481,7 @@ fn changed_extensions(
     let name_of = |i: usize| {
         exts.iter()
             .find(|e| e.idx().to_u64() == Some(i as u64))
-            .map(|e| name_string(e.name()))
+            .map(|e| name_string(&lean_types::compat::env_ext_name(e)))
             .unwrap_or_else(|| format!("#{i}"))
     };
     let mut out = Vec::new();
@@ -2764,9 +2764,10 @@ const SIDE_AUX_LEMMA: u32 = 4;
 const SIDE_AUX_LEMMA_PRIVATE: u32 = 8;
 const SIDE_AUX_LEMMA_DEFEQ: u32 = 16;
 
-/// The extension `Lean.Meta.auxLemmasExt` (slean-tactic-meta's, found by name in the registry).
+/// The extension `Lean.Meta.auxLemmasExt` (slean-tactic-meta's, found by name in the registry;
+/// none before Lean v4.36, whose extensions have no name, where the cache stores nothing).
 fn aux_lemmas_ext() -> Option<lean_types::lean::environment::EnvExtension<Obj>> {
-    use lean_types::lean::environment::{EnvExtension, EnvExtensionApi as _};
+    use lean_types::lean::environment::EnvExtension;
     let exts = || -> Option<LArray<EnvExtension<Obj>>> {
         lean_obj::monad::LeanRef::<LArray<EnvExtension<Obj>>>::new(
             slean_env::lean_globals::lean::environment::ENV_EXTENSIONS_REF
@@ -2777,9 +2778,9 @@ fn aux_lemmas_ext() -> Option<lean_types::lean::environment::EnvExtension<Obj>> 
     };
     static AT: OnceLock<Option<usize>> = OnceLock::new();
     let at = (*AT.get_or_init(|| {
-        exts()?
-            .iter()
-            .position(|e| name_string(e.name()) == "Lean.Meta.auxLemmasExt")
+        exts()?.iter().position(|e| {
+            name_string(&lean_types::compat::env_ext_name(e)) == "Lean.Meta.auxLemmasExt"
+        })
     }))?;
     exts()?.get(at).cloned()
 }
