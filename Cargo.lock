@@ -1460,6 +1460,7 @@ dependencies = [
  "lean-obj",
  "lean-types",
  "object 0.40.0",
+ "slean-db",
  "slean-olean",
  "slean-panic",
  "slean-version",

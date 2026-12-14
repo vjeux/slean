@@ -663,13 +663,46 @@ pub fn lookup_loaded_symbol(name: &std::ffi::CStr) -> *mut c_void {
     }
 }
 
-/// The directory of the reference Lean toolchain: `$LEAN_SYSROOT`, else `lean --print-prefix`.
+/// Set in the environment of the `lean --print-prefix` that [`toolchain_dir`] runs: that process
+/// does not run one in turn.
+const PRINT_PREFIX_PROBE: &str = "SLEAN_PRINT_PREFIX_PROBE";
+
+/// The directory of the reference Lean toolchain: `$LEAN_SYSROOT`, else the toolchain this
+/// executable is in ([`toolchain_of_exe`]), else `lean --print-prefix`. That last one is never run
+/// from a process it started ([`PRINT_PREFIX_PROBE`]): slean's initializers can need the
+/// toolchain (an `init!` constant computed from IR, spec 016 FR22), and when the `lean` on `PATH`
+/// is this binary, or elan's proxy for it, each `lean --print-prefix` started another one while
+/// initializing, without end (a release's `lean --version` started 13,900 processes).
 pub fn toolchain_dir() -> Result<PathBuf, String> {
-    if let Some(p) = std::env::var_os("LEAN_SYSROOT") {
+    toolchain_dir_from(
+        std::env::var_os("LEAN_SYSROOT"),
+        std::env::current_exe().ok(),
+        std::env::var_os(PRINT_PREFIX_PROBE).is_some(),
+    )
+}
+
+/// [`toolchain_dir`] given `$LEAN_SYSROOT`, the executable's path and whether this process is a
+/// `lean --print-prefix` that [`toolchain_dir`] started.
+fn toolchain_dir_from(
+    sysroot: Option<std::ffi::OsString>,
+    exe: Option<PathBuf>,
+    in_probe: bool,
+) -> Result<PathBuf, String> {
+    if let Some(p) = sysroot {
         return Ok(PathBuf::from(p));
+    }
+    if let Some(p) = exe.as_deref().and_then(toolchain_of_exe) {
+        return Ok(p);
+    }
+    if in_probe {
+        return Err(
+            "Lean toolchain not found: set LEAN_SYSROOT (a `lean --print-prefix` does not run another)"
+                .to_string(),
+        );
     }
     let out = std::process::Command::new("lean")
         .arg("--print-prefix")
+        .env(PRINT_PREFIX_PROBE, "1")
         .output()
         .map_err(|e| {
             format!("Lean toolchain not found: set LEAN_SYSROOT or put `lean` on PATH ({e})")
@@ -678,6 +711,18 @@ pub fn toolchain_dir() -> Result<PathBuf, String> {
         return Err("`lean --print-prefix` failed".to_string());
     }
     Ok(PathBuf::from(String::from_utf8_lossy(&out.stdout).trim()))
+}
+
+/// The toolchain an executable at `exe` belongs to: `<prefix>` of `<prefix>/bin/<exe>` when
+/// `<prefix>/lib/lean` is a directory (Lean's own `--print-prefix` is the executable's directory's
+/// parent).
+pub fn toolchain_of_exe(exe: &Path) -> Option<PathBuf> {
+    let prefix = exe.parent()?.parent()?;
+    prefix
+        .join("lib")
+        .join("lean")
+        .is_dir()
+        .then(|| prefix.to_path_buf())
 }
 
 /// Loads the Lean runtime (and all of Lean's compiled code) from `libleanshared` of the toolchain
@@ -1374,5 +1419,38 @@ mod hidden_tests {
         assert!(!hidden("initialize_Lakefile"));
         assert!(!hidden("initialize_Lean"));
         assert!(!hidden("l_Lean_Elab_Command_elabCommand"));
+    }
+}
+
+#[cfg(test)]
+mod toolchain_dir_tests {
+    use super::{toolchain_dir_from, toolchain_of_exe};
+    use std::path::PathBuf;
+
+    /// spec 015 FR22: the toolchain is found without starting a process: from `$LEAN_SYSROOT`,
+    /// else from the executable's own toolchain (`<prefix>/bin/lean` beside `<prefix>/lib/lean`),
+    /// and a `lean --print-prefix` that slean started never starts another (a release's `lean`
+    /// on `PATH` started itself from its initializers without end).
+    #[test]
+    fn the_toolchain_is_found_without_running_lean_again() {
+        let root = std::env::temp_dir().join(format!("slean-tc-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("bin")).unwrap();
+        std::fs::create_dir_all(root.join("lib").join("lean")).unwrap();
+        let exe = root.join("bin").join("lean");
+        assert_eq!(toolchain_of_exe(&exe), Some(root.clone()));
+        assert_eq!(
+            toolchain_dir_from(None, Some(exe.clone()), true),
+            Ok(root.clone())
+        );
+        assert_eq!(
+            toolchain_dir_from(Some("/sysroot".into()), Some(exe), true),
+            Ok(PathBuf::from("/sysroot"))
+        );
+        // Outside a toolchain, inside a probe: an error, and no process started.
+        let stray = root.join("lib").join("lean").join("lean");
+        assert_eq!(toolchain_of_exe(&stray), None);
+        assert!(toolchain_dir_from(None, Some(stray), true).is_err());
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

@@ -18,6 +18,25 @@ use crate::load::{FileObj, find_module_file};
 use crate::name::{Name, package_symbol_prefix};
 use crate::types::Decl;
 
+/// spec 038 FR3: the cached `.olean` of the module `m` when a search-path directory holds it
+/// natively (a store, such as a release's Lean core with no `.olean` files, or the module's own
+/// `.slean`), its other parts (the `.ir` among them) beside it; `None` when no directory does or
+/// the region cache cannot be written.
+fn held_natively(search_path: &[PathBuf], m: &Name) -> Option<PathBuf> {
+    let comps: Vec<String> = m
+        .comps()
+        .iter()
+        .map(|c| match c {
+            crate::name::Comp::Str(s) => s.to_string(),
+            crate::name::Comp::Num(n) => n.to_string(),
+        })
+        .collect();
+    search_path
+        .iter()
+        .find_map(|dir| slean_db::native::resolve(search_path, dir, &comps))
+        .and_then(Result::ok)
+}
+
 struct Module {
     name: Name,
     img: Image,
@@ -218,12 +237,19 @@ impl FileEnv {
         if !seen.insert(m.clone()) {
             return Ok(());
         }
-        let olean = find_module_file(search_path, m, "olean");
+        let olean =
+            find_module_file(search_path, m, "olean").or_else(|| held_natively(search_path, m));
         let olean_img = match &olean {
             Some(p) => Some(Image::open_chain(&[p]).map_err(err(p))?),
             None => None,
         };
-        let img = if let Some(ir) = find_module_file(search_path, m, "ir") {
+        let ir = find_module_file(search_path, m, "ir").or_else(|| {
+            olean
+                .as_ref()
+                .map(|o| o.with_extension("ir"))
+                .filter(|p| p.is_file())
+        });
+        let img = if let Some(ir) = ir {
             open_ir(&ir)?
         } else if let Some(p) = &olean {
             Image::open_chain(&[p]).map_err(err(p))?

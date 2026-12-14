@@ -9,6 +9,8 @@ repository.workspace = true
 [dependencies]
 slean-panic = { path = "../slean-panic" }
 slean-olean = { path = "../slean-olean" }
+# spec 038 FR3: a module held in a store (a release's Lean core) for `init!`'s constants.
+slean-db = { path = "../slean-db" }
 # Only with `capi`: the safe API its entry points are written on.
 lean-obj = { path = "../lean-obj", optional = true }
 lean-types = { path = "../lean-types", optional = true }
