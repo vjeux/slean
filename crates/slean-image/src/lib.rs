@@ -308,7 +308,8 @@ pub unsafe fn import_fingerprint(
         d.object(imports)?;
         d.object(opts)?;
         d.object(module_names)?;
-        for r in dep_regions(regions) {
+        let views = dep_regions(regions);
+        for r in &views {
             d.u64(r.size as u64);
             d.u64(r.base_addr as u64);
         }
@@ -322,13 +323,17 @@ pub unsafe fn import_fingerprint(
         // else the file's current one; a region of a content-addressed archive by its path alone
         let ids = slean_olean_abi::reader::read_identities(paths.iter().copied());
         let mut files = Vec::new();
-        for (path, id) in paths.iter().zip(ids) {
+        for ((path, id), r) in paths.iter().zip(ids).zip(&views) {
             let content = content_addressed(path);
             region_identity(&mut d, path, id, content);
             if !content {
                 files.push(key_files::KeyFile {
                     path: path.to_vec(),
                     id: id.or_else(|| slean_olean_abi::archive::FileId::of_path(path)),
+                    // mapped at its base address, unrelocated: the file's bytes as read, mapped for
+                    // the process's life (the imported parts)
+                    mapped: (r.begin == r.base_addr && r.size > 0)
+                        .then(|| std::slice::from_raw_parts(r.begin as *const u8, r.size)),
                 });
             }
         }
@@ -344,6 +349,7 @@ pub unsafe fn import_fingerprint(
             files.push(key_files::KeyFile {
                 path: p.to_vec(),
                 id: slean_olean_abi::archive::FileId::of_path(p),
+                mapped: None,
             });
         }
         if let Some(log) = std::env::var_os("SLEAN_IMAGE_KEY_LOG") {
@@ -1289,6 +1295,17 @@ fn log_event_pid(event: &str, fp: &str, pid: u32) {
     }
 }
 
+/// [`log_event_pid`] with a reason after the pid (`save-failed <fingerprint> <pid> <why>`).
+fn log_event_pid_why(event: &str, fp: &str, pid: u32, why: &str) {
+    let Some(log) = std::env::var_os("SLEAN_IMAGE_LOG") else {
+        return;
+    };
+    let why = why.replace('\n', " ");
+    if let Ok(mut f) = std::fs::File::options().append(true).create(true).open(log) {
+        let _ = f.write_all(format!("{event} {fp} {pid} {why}\n").as_bytes());
+    }
+}
+
 /// [`log_event`] with a reason after the pid (`reject <fingerprint> <pid> <why>`).
 fn log_event_why(event: &str, fp: &str, why: &str) {
     let Some(log) = std::env::var_os("SLEAN_IMAGE_LOG") else {
@@ -1418,6 +1435,14 @@ pub unsafe extern "C" fn slean_import_image_load(
                 .and_then(|key| key_files::check(&path, &files, &key));
             if let Err(why) = checked {
                 log_event_why("reject", &fp, &why);
+                // stale for good under this key: removed, so that the next save writes it again
+                for p in [
+                    key_files::files_path(&path),
+                    marker_path(&path),
+                    path.clone(),
+                ] {
+                    let _ = std::fs::remove_file(p);
+                }
                 return None;
             }
             let env = match load_image_why(&path, &fp, dep_regions(regions)) {
@@ -1617,22 +1642,24 @@ pub unsafe extern "C" fn slean_import_image_save(
                 // spec 011 FR18: the covered files' change times and digests, before the image (a record
                 // without its image is never read)
                 let t = std::time::Instant::now();
-                let recorded =
-                    verify::create_key().and_then(|key| key_files::record(&path, &files, &key));
+                let recorded = verify::create_key()
+                    .ok_or_else(|| "no image key".to_string())
+                    .and_then(|key| key_files::record(&path, &files, &key));
                 if std::env::var_os("SLEAN_IMAGE_STATS").is_some() {
                     eprintln!(
-                        "slean-image: recorded {} files in {:?}",
+                        "slean-image: recorded {} files in {:?} ({:?} unknown)",
                         files.len(),
-                        t.elapsed()
+                        t.elapsed(),
+                        recorded
                     );
                 }
-                if recorded.is_none() {
-                    log_event_pid("save-failed", &fp, importer);
+                if let Err(why) = recorded {
+                    log_event_pid_why("save-failed", &fp, importer, &why);
                     return None;
                 }
                 let t = std::time::Instant::now();
                 if let Err(e) = save_image(&path, &fp, env, dep_regions(regions)) {
-                    log_event_pid("save-failed", &fp, importer);
+                    log_event_pid_why("save-failed", &fp, importer, &e);
                     // not a failure to write the file (`<path>: <error>`): the environment itself
                     // cannot be an image, and will not be at the next import of this key either
                     if !e.starts_with(&path.display().to_string()) {

@@ -387,6 +387,12 @@ fn import_cache_hits_only_identical_keys() {
         let events = std::fs::read_to_string(&log).unwrap();
         let kinds: Vec<&str> = events.lines().filter_map(|l| l.split(' ').next()).collect();
         assert_eq!(kinds, ["save-failed", "unsaveable"], "{events}");
+        // the failed save says why (spec 011 FR18: `save-failed <key> <pid> <why>`)
+        let failed = events.lines().next().unwrap();
+        assert!(
+            failed.split(' ').count() > 3 && failed.contains("external"),
+            "{failed}"
+        );
         assert!(std::fs::read_dir(&dir).unwrap().any(|e| {
             e.unwrap()
                 .path()
@@ -498,6 +504,20 @@ fn import_cache_hits_only_identical_keys() {
             lean_is_scalar(miss),
             "a region file rewritten in place must miss"
         );
+        // spec 011 FR18: the stale image went with its record, so the next save of the key writes
+        // it again (an image left in place would have kept the key from ever being saved), and it
+        // hits
+        assert!(!record.exists(), "a rejected image is removed");
+        let fresh = read_again();
+        let fresh_env = sample_graph(lean_array_get_core(fresh, 0));
+        slean_image::forget_imports();
+        let saved = io_value(slean_import_image_save(
+            imports, opts, 7, 3, names, fresh, fresh_env,
+        ));
+        assert_eq!(saved, lean_box(1), "saved again after the rejection");
+        let hit = io_value(slean_import_image_load(imports, opts, 7, 3, names, fresh));
+        assert_eq!(lean_obj_tag(hit), 1);
+        check_graph(lean_ctor_get(hit, 0), fresh_env);
 
         // a damaged image is rejected, and the log line says why
         let log = dir.join("events.log");

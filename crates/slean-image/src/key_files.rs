@@ -9,7 +9,11 @@
 //! beside the image, its save records each file's change time and the SHA-256 of its bytes
 //! (`<key>.files`, sealed with the image key), and a load whose file's change time moved hashes it
 //! again: the same bytes are a hit (the record taking the new change time), other bytes (a file
-//! rewritten in place with its size and modification time restored) a miss.
+//! rewritten in place with its size and modification time restored) a miss. A region mapped at its
+//! base address is hashed from the bytes this process mapped, which no link made meanwhile changes;
+//! a file whose identity moved before the save could hash it (a link made by another process during
+//! the save) is recorded with an unknown digest, so that only a load seeing its change time moved
+//! misses, and that load removes the image for the next save to write again.
 
 use slean_olean_abi::archive::FileId;
 use std::io::Write;
@@ -22,6 +26,9 @@ pub struct KeyFile {
     /// Its identity when the key was computed (a region's: that of the bytes this process mapped);
     /// `None`: no such file.
     pub id: Option<FileId>,
+    /// The bytes this process mapped, for a region mapped at its base address (the file's bytes as
+    /// they were read, mapped for the process's life); `None` for any other file.
+    pub mapped: Option<&'static [u8]>,
 }
 
 impl KeyFile {
@@ -29,12 +36,15 @@ impl KeyFile {
         self.id.map_or(ABSENT, |id| (id.ctime, id.ctime_ns))
     }
 
-    /// The SHA-256 of the file's bytes, read while it still has the identity the key saw (a region
-    /// file's, the bytes this process mapped: a file rewritten since then is not vouched for);
-    /// `None` otherwise, or for a file that cannot be read. The file, not the mapping, is read: a
-    /// region mapped away from its base address was relocated in memory.
+    /// The SHA-256 of the file's bytes: those this process mapped for a region mapped at its base
+    /// address, else the file's, read while it still has the identity the key saw (a file rewritten
+    /// since then is not vouched for), `None` otherwise or for a file that cannot be read. A region
+    /// mapped away from its base address was relocated in memory: its file is read.
     fn digest(&self) -> Option<[u8; 32]> {
         use sha2::{Digest, Sha256};
+        if let Some(b) = self.mapped {
+            return Some(Sha256::digest(b).into());
+        }
         let id = self.id?;
         let mut f = std::fs::File::open(std::ffi::OsStr::from_bytes(&self.path)).ok()?;
         let same =
@@ -66,6 +76,8 @@ struct Entry {
 const MAGIC: &[u8; 8] = b"SLKFILE1";
 const ENTRY: usize = 8 + 8 + 32;
 const ABSENT: (i64, u64) = (-1, 0);
+/// The digest of a file the save could not hash (its identity moved before it was read).
+const UNKNOWN: [u8; 32] = [0; 32];
 
 /// The record of the image `image`: `<key>.files`.
 pub fn files_path(image: &Path) -> PathBuf {
@@ -161,24 +173,30 @@ fn digests(files: &[&KeyFile]) -> Vec<Option<[u8; 32]>> {
 }
 
 /// Records `files` beside the image `image` (before the image itself is written: a record without
-/// its image is never read): their change times and digests.
-pub fn record(image: &Path, files: &[KeyFile], key: &[u8; 32]) -> Option<()> {
+/// its image is never read): their change times and digests, a file whose identity moved before it
+/// could be hashed with an unknown one. Returns how many digests are unknown, or why the record
+/// could not be written.
+pub fn record(image: &Path, files: &[KeyFile], key: &[u8; 32]) -> Result<usize, String> {
     let present: Vec<&KeyFile> = files.iter().filter(|f| f.id.is_some()).collect();
     let mut sums = digests(&present).into_iter();
-    let entries = files
+    let mut unknown = 0;
+    let entries: Vec<Entry> = files
         .iter()
-        .map(|f| {
-            Some(Entry {
-                ctime: f.ctime(),
-                digest: if f.id.is_some() {
-                    sums.next()??
-                } else {
-                    [0; 32]
-                },
-            })
+        .map(|f| Entry {
+            ctime: f.ctime(),
+            digest: if f.id.is_some() {
+                sums.next().flatten().unwrap_or_else(|| {
+                    unknown += 1;
+                    UNKNOWN
+                })
+            } else {
+                UNKNOWN
+            },
         })
-        .collect::<Option<Vec<_>>>()?;
-    write(&files_path(image), &entries, key)
+        .collect();
+    let path = files_path(image);
+    write(&path, &entries, key).ok_or_else(|| format!("{}: cannot be written", path.display()))?;
+    Ok(unknown)
 }
 
 /// Checks `files` against the record of the image `image`: each file whose change time is the
@@ -225,6 +243,12 @@ pub fn check(image: &Path, files: &[KeyFile], key: &[u8; 32]) -> Result<(), Stri
         );
     }
     for (&i, sum) in moved.iter().zip(sums) {
+        if entries[i].digest == UNKNOWN {
+            return Err(format!(
+                "{}: its change time moved, and its save could not hash it",
+                String::from_utf8_lossy(&files[i].path)
+            ));
+        }
         if sum != Some(entries[i].digest) {
             return Err(changed(&files[i]));
         }
@@ -248,6 +272,7 @@ mod tests {
         KeyFile {
             path: path.as_os_str().as_bytes().to_vec(),
             id: FileId::of_path(path.as_os_str().as_bytes()),
+            mapped: None,
         }
     }
 
@@ -287,6 +312,7 @@ mod tests {
         let mut moved = KeyFile {
             path: stale.path.clone(),
             id: stale.id,
+            mapped: None,
         };
         moved.id = Some(FileId {
             ctime: moved.id.unwrap().ctime + 1,
@@ -305,6 +331,52 @@ mod tests {
         // another key cannot vouch for the record, nor does it hold the files of another key
         assert!(check(&image, &[file(&region)], &[4u8; 32]).is_err());
         assert!(check(&image, &[], &key()).is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// spec 011 FR18: a region mapped at its base address is hashed from the bytes mapped, so a
+    /// link made to its file while the save hashes changes nothing; a file whose identity moved
+    /// before the save read it gets an unknown digest instead of failing the save, which checks
+    /// while its change time is the recorded one and misses once it moved.
+    #[test]
+    fn files_moved_during_the_save_have_unknown_digests() {
+        let dir = std::env::temp_dir().join(format!("slean-keyfiles-moved-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let image = dir.join("k.img");
+        let region = dir.join("region.olean");
+        std::fs::write(&region, b"region bytes").unwrap();
+        let mapped = |f: &KeyFile| KeyFile {
+            path: f.path.clone(),
+            id: f.id,
+            mapped: Some(&b"region bytes"[..]),
+        };
+        let unmapped = |f: &KeyFile| KeyFile {
+            path: f.path.clone(),
+            id: f.id,
+            mapped: None,
+        };
+        // the key saw the file, then another process linked it before the save hashed it
+        let saw = file(&region);
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        std::fs::hard_link(&region, dir.join("link.olean")).unwrap();
+        let now = file(&region);
+        assert_ne!(now.ctime(), saw.ctime());
+        assert_eq!(
+            record(&image, &[mapped(&saw), unmapped(&saw)], &key()),
+            Ok(1)
+        );
+        // a load seeing the recorded change times hits
+        assert_eq!(
+            check(&image, &[mapped(&saw), unmapped(&saw)], &key()),
+            Ok(())
+        );
+        // once they moved, the mapped region checks by its bytes; the unknown digest misses
+        assert_eq!(
+            check(&image, &[mapped(&now), unmapped(&saw)], &key()),
+            Ok(())
+        );
+        let e = check(&image, &[mapped(&now), unmapped(&now)], &key()).unwrap_err();
+        assert!(e.contains("could not hash it"), "{e}");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }
