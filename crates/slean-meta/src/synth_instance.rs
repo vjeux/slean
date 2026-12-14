@@ -307,6 +307,15 @@ pub fn mk_table_key(m: &mut MetaM<'_>, e: &Expr) -> Expr {
 /// `getInstances type`: the global and local instances that may unify with `type`, in the
 /// order they are tried last first.
 pub fn get_instances(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<Vec<Instance>> {
+    // spec 036 FR4: held on v4.37 (`Instances` layout changed): Rust callers reach the compiled original.
+    slean_version::if_ge_4_37! {
+        return Ok(
+            lean_calls::lean::meta::synth_instance::get_instances(m, ty)? // lean-calls: spec 036 FR4 (v4.37 held)
+                .iter()
+                .cloned()
+                .collect(),
+        );
+    }
     let local_instances = m.local_instances().clone();
     m.forall_telescope_reducing(ty, false, false, |m, _, ty| {
         let Some(class_name) = m.is_class(ty.clone())? else {

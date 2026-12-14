@@ -1140,12 +1140,34 @@ static COE_EXPANSION_TRACE: lean_obj::LeanLazy<lean_types::init::prelude::Name> 
 /// `synthesizeSyntheticMVar mvarId postponeOnError runTactics`: one attempt at a pending
 /// synthetic metavariable (instance, coercion, postponed term or tactic block); `true` when it is
 /// now solved.
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        fn synthesize_synthetic_mvar_v437(
+            m: &mut TermM<'_>,
+            mvar_id: MVarId,
+            postpone_on_error: bool,
+            run_tactics: bool,
+        ) -> TermResult<bool> =
+            "l___private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_synthesizeSyntheticMVar"(
+                mvar_id,
+                postpone_on_error,
+                run_tactics,
+                m..6
+            );
+    }
+}
+
 pub fn synthesize_synthetic_mvar(
     m: &mut TermM<'_>,
     mvar_id: MVarId,
     postpone_on_error: bool,
     run_tactics: bool,
 ) -> TermResult<bool> {
+    // spec 036 FR4: v4.37 caches stuck typeclass MVars (`isStuckTCUnchanged` / `recordStuckTC`)
+    // in `synthesizeSyntheticMVar` (held there): Rust callers reach its compiled original.
+    slean_version::if_ge_4_37! {
+        return synthesize_synthetic_mvar_v437(m, mvar_id, postpone_on_error, run_tactics);
+    }
     use lean_types::lean::elab::term::term_elab_m::SyntheticMVarDeclApi;
     let Some(decl) = crate::term::term_elab_m::get_synthetic_mvar_decl_q(m, &mvar_id)?
         .get()
