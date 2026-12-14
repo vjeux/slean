@@ -223,6 +223,8 @@ impl<const OVERLAY: bool> Vk<'_, OVERLAY> {
                         i += 1;
                         body = b.binder_body();
                     }
+                    // Beta reduction is where a runaway evaluation spends itself.
+                    self.count_step()?;
                     f = self.eval(body, env, sub)?;
                 }
                 Tag::Const | Tag::FVar | Tag::Proj | Tag::App => {

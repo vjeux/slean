@@ -186,6 +186,12 @@ pub fn rec_depth_budget() -> Option<usize> {
     (max > 0).then(|| max.saturating_mul(KERNEL_REC_DEPTH_FACTOR))
 }
 
+/// The current scope's heartbeat limit (`maxHeartbeats` as the kernel gets it), if it sets one.
+pub fn heartbeat_budget() -> Option<usize> {
+    let max = MAX_HEARTBEAT.with(|m| m.get());
+    (max > 0).then_some(max)
+}
+
 /// Whether the cancellation token of the current entry point's scope is set.
 pub fn cancel_requested() -> bool {
     CANCEL_TK.with(|c| c.borrow().as_ref().is_some_and(cancel_tk_is_set))

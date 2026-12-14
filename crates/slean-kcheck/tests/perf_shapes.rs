@@ -6,8 +6,8 @@
 //! `let d := bits #n 0; (rfl : d + 0 = Nat.add d 0)`, where `bits #n 0` makes 2^n recursive
 //! calls to evaluate (never ending, at 60) and the comparison needs only `HAdd.hAdd` unfolded.
 
-use slean_kernel::CheckOptions;
 use slean_kernel::nbe::check_export_nbe;
+use slean_kernel::{CheckOptions, Failure};
 use std::sync::mpsc;
 use std::time::Duration;
 
@@ -117,4 +117,43 @@ fn a_let_value_is_not_evaluated_for_a_comparison() {
     .expect("decompress the export");
     let r = verdict(text, Duration::from_secs(60));
     assert!(r.is_ok(), "{r:?}");
+}
+
+/// spec 014 FR15: a check takes at most its step budget and stops when cancelled (both polled
+/// every few thousand counted steps), declining either way: the kernel on `addDecl` then leaves
+/// the declaration to the reference, which times out or stops as Lean does. A small budget is
+/// polled as soon as it runs out.
+#[test]
+fn a_check_declines_past_its_step_budget_or_when_cancelled() {
+    let text = beta_ladder(100);
+    let run = move |steps: Option<u64>, cancel: Option<fn() -> bool>| {
+        let text = text.clone();
+        std::thread::Builder::new()
+            .stack_size(512 << 20)
+            .spawn(move || {
+                let ex = slean_export::read_bytes(&text, 1).expect("read the export");
+                let env = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
+                let mut w = slean_kernel::nbe::Worker::<false>::new(&ex.store, &env);
+                w.set_stack_room(512 << 20);
+                w.set_limits(steps, cancel);
+                (0..ex.decls.len())
+                    .map(|k| w.check(&ex.decls, k).map_err(|e| (e.failure, e.msg)))
+                    .find(|r| r.is_err())
+                    .unwrap_or(Ok(()))
+            })
+            .expect("spawn")
+            .join()
+            .expect("the check thread")
+    };
+    // Positive controls: no bound, and bounds the check stays within.
+    assert_eq!(run(None, None), Ok(()));
+    assert_eq!(run(Some(u64::MAX / 2), Some(|| false)), Ok(()));
+    assert_eq!(
+        run(Some(1), None),
+        Err((Failure::Decline, "step budget exhausted".to_string()))
+    );
+    assert_eq!(
+        run(Some(1), Some(|| true)),
+        Err((Failure::Decline, "cancelled".to_string()))
+    );
 }

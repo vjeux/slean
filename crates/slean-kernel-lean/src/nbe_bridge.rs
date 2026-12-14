@@ -915,6 +915,13 @@ fn check_with(
                     let mut w =
                         slean_kernel::nbe::Worker::<false>::with_buffers(frozen, env_ref, buffers);
                     w.set_stack_room(room);
+                    // A runaway check stops (past the scope's heartbeat limit, counted in
+                    // slean-kernel's steps) and a cancelled one too, both without a verdict: the
+                    // reference then times out or stops as Lean does.
+                    w.set_limits(
+                        crate::interrupt::heartbeat_budget().map(|h| h as u64),
+                        Some(crate::interrupt::cancel_requested),
+                    );
                     setup.set(t1.elapsed());
                     // Index k of `decls` is the constant of order k: 0 is never checked.
                     let mut decls = vec![own[0].clone()];

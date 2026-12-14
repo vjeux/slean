@@ -83,6 +83,9 @@ pub(crate) use dbg_scope;
 /// Room kept free below the recursion limit.
 const STACK_MARGIN: usize = 32 << 20;
 
+/// Counted steps between polls of a check's step budget and cancel callback ([`Vk::poll`]).
+const POLL_EVERY: u32 = 4096;
+
 /// Operation counts of a worker (printed with `SLEAN_NBE_STATS=1`).
 #[derive(Default, Clone, Copy, Debug)]
 pub(crate) struct Stats {
@@ -522,6 +525,17 @@ pub(crate) struct Vk<'a, const OVERLAY: bool = false> {
     // Recursion limit.
     stack_base: usize,
     stack_limit: usize,
+    /// Counted steps (whnf, unfolding, definitional-equality and inference misses) left before
+    /// the next poll, the steps counted at the polls so far, the most a check may take
+    /// (`u64::MAX`: no bound), and what tells it that it is cancelled ([`Vk::set_limits`]).
+    poll_left: u32,
+    poll_interval: u32,
+    steps: u64,
+    step_budget: u64,
+    cancel: Option<fn() -> bool>,
+    /// A poll declined (out of steps or cancelled): that decline is not a recursion limit for
+    /// the reference port to take over ([`Worker::check`]).
+    pub(crate) limit_hit: bool,
 }
 
 /// Values the checker refers to.
@@ -750,6 +764,12 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
             },
             stack_base: 0,
             stack_limit: 0,
+            poll_left: POLL_EVERY,
+            poll_interval: POLL_EVERY,
+            steps: 0,
+            step_budget: u64::MAX,
+            cancel: None,
+            limit_hit: false,
         };
         vk.start_session();
         vk.set_stack_room(4 << 20);
@@ -868,6 +888,55 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
     pub fn session_full(&self) -> bool {
         let limit = session_values();
         self.vals.len() > limit || self.st.num_local_exprs() > limit
+    }
+
+    /// Bounds the checks that follow: at most `steps` counted steps (whnf, unfolding,
+    /// definitional-equality and inference misses; `None`: no bound), and `cancel` asked every
+    /// [`POLL_EVERY`] steps whether the check is cancelled. A check that runs out or is
+    /// cancelled declines: the kernel on `addDecl` then leaves the declaration to the reference,
+    /// which times out or stops as Lean does (spec 014 FR15).
+    pub fn set_limits(&mut self, steps: Option<u64>, cancel: Option<fn() -> bool>) {
+        self.step_budget = steps.unwrap_or(u64::MAX);
+        self.steps = 0;
+        self.cancel = cancel;
+        self.next_poll();
+    }
+
+    /// Sets the steps to the next poll: [`POLL_EVERY`], or fewer to stop right past the budget.
+    fn next_poll(&mut self) {
+        let room = self
+            .step_budget
+            .saturating_sub(self.steps)
+            .saturating_add(1);
+        self.poll_interval = room.min(u64::from(POLL_EVERY)) as u32;
+        self.poll_left = self.poll_interval;
+    }
+
+    /// One counted step: every [`POLL_EVERY`] of them, a poll of the budget and the cancel
+    /// callback.
+    #[inline(always)]
+    fn count_step(&mut self) -> R<()> {
+        self.poll_left -= 1;
+        if self.poll_left == 0 {
+            return self.poll();
+        }
+        Ok(())
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn poll(&mut self) -> R<()> {
+        self.steps = self.steps.saturating_add(u64::from(self.poll_interval));
+        self.next_poll();
+        if self.cancel.is_some_and(|c| c()) {
+            self.limit_hit = true;
+            return decline("cancelled");
+        }
+        if self.steps > self.step_budget {
+            self.limit_hit = true;
+            return decline("step budget exhausted");
+        }
+        Ok(())
     }
 
     /// Declares that the current thread's stack has `bytes` of room left.
@@ -1675,9 +1744,11 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
         self.in_scope[n.a as usize] = false;
     }
 
-    /// One step of a bounded computation ([`Vk::probe`]); free outside one.
+    /// One step of a bounded computation ([`Vk::probe`]), and a counted step
+    /// ([`Vk::count_step`]).
     #[inline(always)]
     fn tick(&mut self) -> R<()> {
+        self.count_step()?;
         if self.budget != u64::MAX {
             if self.budget == 0 {
                 self.budget_hit = true;

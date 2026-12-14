@@ -272,6 +272,12 @@ impl<'a, const OVERLAY: bool> Worker<'a, OVERLAY> {
         self.tc.set_theorem_values(values);
     }
 
+    /// Bounds the checks that follow ([`Vk::set_limits`]): at most `steps` counted steps, and
+    /// `cancel` polled; past either, a check declines.
+    pub fn set_limits(&mut self, steps: Option<u64>, cancel: Option<fn() -> bool>) {
+        self.vk.set_limits(steps, cancel);
+    }
+
     /// Declares the room left on the current thread's stack.
     pub fn set_stack_room(&mut self, bytes: usize) {
         self.vk.set_stack_room(bytes);
@@ -321,10 +327,16 @@ impl<'a, const OVERLAY: bool> Worker<'a, OVERLAY> {
             match self.vk.check_constant(c) {
                 // The evaluation-based checker gave up (a recursion limit): the reference
                 // port checks the declaration instead. The worker's state may be mid-way
-                // through an operation, so it starts a new session.
+                // through an operation, so it starts a new session. Out of steps or cancelled
+                // ([`Worker::set_limits`]), there is no verdict: the reference port has neither
+                // bound.
                 Err(e) if e.failure == Failure::Decline => {
                     self.vk.reset_session();
-                    crate::check_decl(&mut self.tc, decls, k)
+                    if std::mem::take(&mut self.vk.limit_hit) {
+                        Err(e)
+                    } else {
+                        crate::check_decl(&mut self.tc, decls, k)
+                    }
                 }
                 r => r,
             }

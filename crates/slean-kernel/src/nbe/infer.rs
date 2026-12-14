@@ -149,6 +149,7 @@ impl<const OVERLAY: bool> Vk<'_, OVERLAY> {
             }
         }
         stat!(self.infer_misses);
+        self.count_step()?;
         self.guard()?;
         let mark = self.scoped;
         let t = self.infer_miss(e, &n, env, sub, infer_only)?;
