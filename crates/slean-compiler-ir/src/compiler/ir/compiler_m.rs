@@ -261,16 +261,30 @@ pub fn find_env_decl_ref(env: &LeanEnvironment, decl_name: &Name) -> Option<Decl
         }
     }
     let dext = decl_map_ext();
-    let s = slean_env::environment::persistent_get_state(
-        crate::unused_inhabited(),
-        dext,
-        env.clone(),
-        &async_mode(dext),
-        Name::anonymous(),
-        false,
-    );
+    // spec 030 FR18: a read of the declaration's key only (the local state is a map by name).
+    read_decl_key(decl_name);
+    let s = slean_record::unrecorded(|| {
+        slean_env::environment::persistent_get_state(
+            crate::unused_inhabited(),
+            dext,
+            env.clone(),
+            &async_mode(dext),
+            Name::anonymous(),
+            false,
+        )
+    });
     let s = Prod::<List<Decl>, PersistentHashMap<Name, Decl>>::cast_ref(&s);
     s.snd().find(decl_name).cloned()
+}
+
+/// spec 030 FR18: records a read of `declMapExt` at the declaration `decl_name` only.
+fn read_decl_key(decl_name: &Name) {
+    if slean_record::active() {
+        slean_record::keyed::read(
+            slean_record::keyed::ext_fp(decl_map_ext().name()),
+            decl_name,
+        );
+    }
 }
 
 /// `Lean.IR.findEnvDecl`.
@@ -292,7 +306,12 @@ pub fn find_interp_decl(env: LeanEnvironment, decl_name: Name) -> LOption<Decl> 
                     }
                 }
             }
-            None => decl_map(env).find(&decl_name).cloned(),
+            None => {
+                read_decl_key(&decl_name);
+                slean_record::unrecorded(|| decl_map(env))
+                    .find(&decl_name)
+                    .cloned()
+            }
         },
     )
 }

@@ -30,14 +30,22 @@ fn cache_find_q(
     key: &Obj,
 ) -> Result<lean_types::Option<Name>, Exception> {
     use lean_types::lean::compiler::lcnf::compiler_m::CacheExtension;
-    ::lean_obj::retype_result(crate::lcnf::compiler_m_ports::m_entries::cache_extension_find_q(
-        m,
-        ::lean_obj::retype(crate::lean_globals::lean::compiler::lcnf::aux_decl_cache::INST_B_EQ_AUX_DECL_CACHE_KEY.get().clone()),
-        ::lean_obj::retype(crate::lean_globals::lean::compiler::lcnf::aux_decl_cache::INST_HASHABLE_AUX_DECL_CACHE_KEY.get().clone()),
-        ::lean_obj::retype_ref(lean_calls::init::prelude::INST_INHABITED_NAME.get()),
-        <CacheExtension<_, _> as lean_obj::Value>::cast_ref(ext),
-        lean_obj::Value::from_obj(key.clone()),
-    ))
+    let find = |m: &mut CoreM<'_>| {
+        ::lean_obj::retype_result(crate::lcnf::compiler_m_ports::m_entries::cache_extension_find_q(
+            m,
+            ::lean_obj::retype(crate::lean_globals::lean::compiler::lcnf::aux_decl_cache::INST_B_EQ_AUX_DECL_CACHE_KEY.get().clone()),
+            ::lean_obj::retype(crate::lean_globals::lean::compiler::lcnf::aux_decl_cache::INST_HASHABLE_AUX_DECL_CACHE_KEY.get().clone()),
+            ::lean_obj::retype_ref(lean_calls::init::prelude::INST_INHABITED_NAME.get()),
+            <CacheExtension<_, _> as lean_obj::Value>::cast_ref(ext),
+            lean_obj::Value::from_obj(key.clone()),
+        ))
+    };
+    // spec 030 FR18: a read of the key looked up only, when it can be fingerprinted.
+    if crate::lcnf::base_types::read_cache_key(ext, key) {
+        slean_record::unrecorded(|| find(m))
+    } else {
+        find(m)
+    }
 }
 
 /// `auxDeclCacheExt.insert key v` (`CacheExtension.insert`), as [`cache_find_q`].

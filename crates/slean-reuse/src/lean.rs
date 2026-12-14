@@ -465,18 +465,28 @@ pub fn format_neutral(name: &str) -> bool {
             | "Lean.defeqAttr"
             | "Lean.backwardDefeqAttr"
             | "reducibilityCore"
-            | "Lean.Compiler.inlineAttrs"
-    ) || [
-        "simp",
-        "Simp",
-        "instance",
-        "Instance",
-        "docString",
-        "DocString",
-        "moduleDoc",
-    ]
-    .iter()
-    .any(|p| name.contains(p))
+            | "Lean.closedTermCacheExt"
+    ) || compiler_extension(name)
+        || [
+            "simp",
+            "Simp",
+            "instance",
+            "Instance",
+            "docString",
+            "DocString",
+            "moduleDoc",
+        ]
+        .iter()
+        .any(|p| name.contains(p))
+}
+
+/// Whether `name` is one of the compiler's extensions (Lean.Compiler.*, Lean.IR.*: its LCNF and IR
+/// declarations, signatures, caches and attributes), which messages never print: code that runs
+/// records its own reads.
+fn compiler_extension(name: &str) -> bool {
+    ["Lean.Compiler.", "Lean.IR.", "_private.Lean.Compiler."]
+        .iter()
+        .any(|p| name.starts_with(p))
 }
 
 /// Extensions the parser reads (tokens, syntax kinds, categories, parsers): a command's parse is
@@ -606,6 +616,17 @@ const DECL_KEYED: &[(&str, DeclKeyed)] = &[
     ("Lean.Compiler.inlineAttrs", DeclKeyed::Map),
     // Auxiliary lemmas by type (slean-tactic-meta's `mkAuxLemma` records the keys it looks up).
     ("Lean.Meta.auxLemmasExt", DeclKeyed::ObjMap),
+    // The compiler's caches: closed terms (by term, and their constants by name) and LCNF's
+    // `CacheExtension`s (auxiliary declarations by body, base types by name), whose lookups
+    // (slean-compiler's) record the keys they look up.
+    ("Lean.closedTermCacheExt", DeclKeyed::ClosedTerms),
+    (
+        "Lean.Compiler.LCNF.CacheExtension.register",
+        DeclKeyed::CachePair,
+    ),
+    // IR declarations by name (slean-compiler-ir's `findEnvDecl` and the interpreter's lookup
+    // record the declaration's key).
+    ("Lean.IR.declMapExt", DeclKeyed::SimplePHashByName),
 ];
 
 /// The state of a [`DECL_KEYED`] extension.
@@ -624,6 +645,15 @@ enum DeclKeyed {
     /// `auxLemmasExt`, a plain `EnvExtension` whose state is a `PersistentHashMap` keyed by
     /// `AuxLemmaKey`s (its wrapper structure erased), by slean-record's `keyed::obj_key_fp`.
     ObjMap,
+    /// `closedTermCacheExt`: `{ map : PHashMap Expr Name, constNames : NameSet, revExprs }`, its
+    /// terms and its constants' names keyed by `obj_key_fp`.
+    ClosedTerms,
+    /// An LCNF `CacheExtension`: `(entries, map)`, the map a `PersistentHashMap` keyed by
+    /// `obj_key_fp`.
+    CachePair,
+    /// A `SimplePersistentEnvExtension` whose state is a `PersistentHashMap` keyed by names:
+    /// `(entries, map)`.
+    SimplePHashByName,
 }
 
 /// The keys whose values differ between two states of a [`DECL_KEYED`] extension, from their
@@ -655,25 +685,88 @@ fn decl_keyed_diff(
     let entries = |s: &Obj| -> Option<(HashMap<Fp, u128>, Vec<u128>)> {
         let mut out = HashMap::new();
         let mut list_fps = Vec::new();
-        if let DeclKeyed::ObjMap = kind {
+        // A `PersistentHashMap` keyed by objects (`obj_key_fp`).
+        let obj_map = |m: &Obj, out: &mut HashMap<Fp, u128>| -> bool {
             let mut ok = true;
-            use lean_types::lean::meta::tactic::aux_lemma::AuxLemmaKey;
-            PersistentHashMap::<AuxLemmaKey, Obj>::cast_ref(s).foldl((), |(), k, v| {
-                match (slean_record::keyed::obj_key_fp(k.as_obj()), fingerprint(v)) {
+            lean_containers::phash_map::foldl_obj::<Obj, Obj, ()>(m, (), |(), k, v| {
+                match (slean_record::keyed::obj_key_fp(k), fingerprint(v)) {
                     (Some(k), Some(f)) => {
                         out.insert(k, f);
                     }
                     _ => ok = false,
                 }
             });
-            return ok.then_some((out, list_fps));
+            ok
+        };
+        // The keys of a tree of names (a `NameSet`), by `obj_key_fp`: present or not.
+        fn set_keys(t: &Obj, out: &mut HashMap<Fp, u128>) -> Option<()> {
+            let Some(c) = t.ctor() else {
+                return Some(());
+            };
+            let [_, k, _, l, r] = c.fields() else {
+                return None;
+            };
+            out.insert(slean_record::keyed::obj_key_fp(k)?, 1);
+            set_keys(l, out)?;
+            set_keys(r, out)
+        }
+        match kind {
+            DeclKeyed::ObjMap => {
+                return obj_map(s, &mut out).then_some((out, list_fps));
+            }
+            DeclKeyed::ClosedTerms => {
+                let c = s.ctor()?;
+                let [map, names, rev_exprs] = c.fields() else {
+                    return None;
+                };
+                if !obj_map(map, &mut out) {
+                    return None;
+                }
+                set_keys(names, &mut out)?;
+                list_fps.push(fingerprint(rev_exprs)?);
+                return Some((out, list_fps));
+            }
+            DeclKeyed::CachePair => {
+                let p = s.ctor()?;
+                let [list, map] = p.fields() else {
+                    return None;
+                };
+                list_fps.push(fingerprint(list)?);
+                return obj_map(map, &mut out).then_some((out, list_fps));
+            }
+            DeclKeyed::SimplePHashByName => {
+                // `PersistentEnvExtensionState`: its `state` is `(entries, map)`.
+                let st = s.ctor()?;
+                let [_, state] = st.fields() else {
+                    return None;
+                };
+                let p = state.ctor()?;
+                let [list, map] = p.fields() else {
+                    return None;
+                };
+                list_fps.push(fingerprint(list)?);
+                let mut ok = true;
+                lean_containers::phash_map::foldl_obj::<Name, Obj, ()>(map, (), |(), k, v| {
+                    match fingerprint(v) {
+                        Some(f) => {
+                            out.insert(keyed::name_fp(k), f);
+                        }
+                        None => ok = false,
+                    }
+                });
+                return ok.then_some((out, list_fps));
+            }
+            _ => {}
         }
         let st = s.ctor()?;
         let [_, state] = st.fields() else {
             return None;
         };
         let set = match kind {
-            DeclKeyed::ObjMap => return None,
+            DeclKeyed::ObjMap
+            | DeclKeyed::ClosedTerms
+            | DeclKeyed::CachePair
+            | DeclKeyed::SimplePHashByName => return None,
             DeclKeyed::Tags | DeclKeyed::SimpleSMap => {
                 let p = state.ctor()?;
                 let [list, set] = p.fields() else {

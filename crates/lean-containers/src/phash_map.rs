@@ -523,7 +523,9 @@ pub(crate) fn erase_obj<K: Key>(root: Obj, k: &K) -> Obj {
     erase_aux(&Static::<K>::OPS, root, k.key_hash(), k.as_obj())
 }
 
-pub(crate) fn foldl_obj<K: Value, V: Value, A>(
+/// `m.foldl f init` over the map object `root`, for a key type without a [`Key`] instance here
+/// (keys and values seen through [`Value`]).
+pub fn foldl_obj<K: Value, V: Value, A>(
     root: &Obj,
     init: A,
     mut f: impl FnMut(A, &K, &V) -> A,

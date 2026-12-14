@@ -1093,6 +1093,7 @@ dependencies = [
  "slean-env",
  "slean-leanobj",
  "slean-meta",
+ "slean-record",
  "slean-rt",
  "slean-rt-core",
  "slean-test-stubs",

@@ -63,16 +63,30 @@ pub fn cache_closed_term_name(env: LeanEnvironment, e: Expr, n: Name) -> LeanEnv
     )
 }
 
+/// `closedTermCacheExt.getState env` for a lookup of `key` only (a closed term, or a constant's
+/// name): spec 030 FR18, recorded as a read of that key when it can be fingerprinted (slean-record's
+/// `keyed::read_obj`), else of the whole state.
+fn state_at(env: LeanEnvironment, key: &Obj) -> ClosedTermCache {
+    let ext_fp = slean_record::keyed::ext_fp(&lean_types::compat::env_ext_name(ext()));
+    if slean_record::keyed::read_obj(ext_fp, key) {
+        slean_record::unrecorded(|| state(env))
+    } else {
+        state(env)
+    }
+}
+
 /// `Lean.getClosedTermName?`: the constant the closed term `e` was extracted to.
 pub fn get_closed_term_name_q(env: LeanEnvironment, e: &Expr) -> LOption<Name> {
-    let s = state(env);
+    let s = state_at(env, e.as_obj());
     let map = PersistentHashMap::<Expr, Name>::cast_ref(s.map());
     LOption::from_option(map.find(e).cloned())
 }
 
 /// `Lean.isClosedTermName`.
 pub fn is_closed_term_name(env: LeanEnvironment, n: &Name) -> bool {
-    state(env).const_names().contains(quick_cmp, n)
+    state_at(env, n.as_obj())
+        .const_names()
+        .contains(quick_cmp, n)
 }
 
 slean_core::static_name! {
