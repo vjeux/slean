@@ -622,17 +622,12 @@ pub fn ext_parents_to_ignore(decl_name: &Name) -> bool {
 /// `addSplitCandidatesForExt arg generation parent?` (private): for each argument position of
 /// `parent` holding `arg`, an equality with the arguments of the same type recorded at that
 /// position of the same function, as an argument split.
-#[allow(unreachable_code)]
 pub fn add_split_candidates_for_ext(
     g: &mut GoalM<'_>,
     arg: Expr,
     generation: Nat,
     parent: LOption<Expr>,
 ) -> Res<()> {
-    // spec 036 FR4: v4.37 changed this function (port-drift); its compiled original runs there.
-    slean_version::if_ge_4_37! {
-        return crate::v437::add_split_candidates_for_ext(g, arg, generation, parent);
-    }
     let Some(parent) = parent.get().cloned() else {
         return Ok(());
     };
@@ -677,12 +672,15 @@ fn add_split_candidates_for_ext_found(
     parent: &Expr,
     generation: &Nat,
 ) -> Res<()> {
-    {
+    let trace = |g: &mut GoalM<'_>| -> Res<()> {
         let (f2, a2) = (f.clone(), arg.clone());
         let si = i.to_string();
         trace_goal(g, CLS_DEBUG_EXT.get(), |_| {
             Ok(m!(f2.clone(), ", ", si.clone(), ", ", a2.clone()))
-        })?;
+        })
+    };
+    slean_version::if_lt_4_37! {
+        trace(g)?;
     }
     let key = Prod::new(f.clone(), Nat::small(i));
     let others: Vec<SplitArg> = g.with_state(|goal| {
@@ -694,6 +692,14 @@ fn add_split_candidates_for_ext_found(
             .map(|l| l.iter().cloned().collect())
             .unwrap_or_default()
     });
+    // v4.37: `arg` is recorded once per `(f, i)`; its candidates were created when it was first
+    // found there.
+    slean_version::if_ge_4_37! {
+        if others.iter().any(|other| arg.ptr_eq(other.arg())) {
+            return Ok(());
+        }
+        trace(g)?;
+    }
     for other in &others {
         if is_def_eq_d(meta(g), ty.clone(), other.r#type().clone())? {
             let u = get_level(meta(g), ty.clone())?;
@@ -761,17 +767,12 @@ pub fn add_split_candidates_for_funext(
 
 /// `internalizeImpl e generation parent?` (private, `lean_grind_internalize`): `e` and its
 /// subterms entered in the E-graph.
-#[allow(unreachable_code)]
 pub fn internalize_impl(
     g: &mut GoalM<'_>,
     e: Expr,
     generation: Nat,
     parent: LOption<Expr>,
 ) -> Res<()> {
-    // spec 036 FR4: v4.37 changed this function (port-drift); its compiled original runs there.
-    slean_version::if_ge_4_37! {
-        return crate::v437::internalize_impl(g, e, generation, parent);
-    }
     with_inc_rec_depth(g, |g| {
         if already_internalized(g, &e)? {
             let e2 = e.clone();
@@ -797,7 +798,15 @@ pub fn internalize_impl(
                 }
             }
             }
-            solvers_internalize(g, e, parent)?;
+            solvers_internalize(g, e.clone(), parent.clone())?;
+            // v4.37: a lambda that occurs as the argument of a second application is also recorded
+            // under that application (function extensionality candidates are indexed by the parent
+            // function symbol and argument position).
+            slean_version::if_ge_4_37! {
+                if matches!(e.view(), ExprView::Lam { .. }) {
+                    add_split_candidates_for_funext(g, e, generation, parent)?;
+                }
+            }
             return Ok(());
         }
         internalize_go(g, &e, &generation, &parent)?;
@@ -915,12 +924,34 @@ fn internalize_go(
             Ok(())
         }
         ExprView::App { .. } => {
-            if is_non_parametric_lit_value(meta(g), e)? {
-                return internalize_non_parametric_literal(g, e.clone(), generation, p());
-            }
-            if is_of_nat_fin_bit_vec_literal(meta(g), e)? {
-                return internalize_of_nat_fin_bit_vec_literal(g, e.clone(), generation, p());
-            }
+            slean_version::if_else_ge_4_37!({
+                {
+                    use crate::lit_kind_v437::LitKind;
+                    match crate::lit_kind_v437::get_lit_kind(meta(g), e)? {
+                        LitKind::NonParametric => {
+                            return internalize_non_parametric_literal(g, e.clone(), generation, p());
+                        }
+                        LitKind::OfNatFinBitVec => {
+                            return internalize_of_nat_fin_bit_vec_literal(
+                                g,
+                                e.clone(),
+                                generation,
+                                p(),
+                            );
+                        }
+                        LitKind::NotLit => {}
+                    }
+                }
+            } else {
+                {
+                    if is_non_parametric_lit_value(meta(g), e)? {
+                        return internalize_non_parametric_literal(g, e.clone(), generation, p());
+                    }
+                    if is_of_nat_fin_bit_vec_literal(meta(g), e)? {
+                        return internalize_of_nat_fin_bit_vec_literal(g, e.clone(), generation, p());
+                    }
+                }
+            });
             if is_app_of_arity(e, MATCH_COND.get(), 1) {
                 internalize_match_cond(g, e.clone(), generation.clone())?;
                 return Ok(());
@@ -949,6 +980,9 @@ fn internalize_go(
             push_propagate_up(g, e.clone())?;
             crate::beta::propagate_beta_for_new_app(g, e.clone())?;
             crate::propagate_inj::mk_inj_eq(g, e.clone())?;
+            slean_version::if_ge_4_37! {
+                propagate_subtype_mk(g, e)?;
+            }
             Ok(())
         }
         _ => Ok(()),
@@ -1368,7 +1402,11 @@ pub fn propagate_eta_struct(g: &mut GoalM<'_>, a: Expr, generation: Nat) -> Res<
         ctor_app = Expr::app(ctor_app, proj);
     }
     let ctor_app = crate::simp::preprocess_light(g, ctor_app)?;
-    internalize_impl(g, ctor_app.clone(), generation, LOption::none())?;
+    // v4.37 (#16101): `ctorApp` is not internalized here (its projections may be strict ancestors of
+    // `a`, still in progress); it is queued with the equality below.
+    slean_version::if_lt_4_37! {
+        internalize_impl(g, ctor_app.clone(), generation.clone(), LOption::none())?;
+    }
     let u = get_level(meta(g), a_type.clone())?;
     let expected_prop = Expr::app(
         Expr::app(
@@ -1387,10 +1425,53 @@ pub fn propagate_eta_struct(g: &mut GoalM<'_>, a: Expr, generation: Nat) -> Res<
         ),
         a.clone(),
     );
-    push_eq(
-        g,
-        a,
-        ctor_app,
-        slean_meta::app_builder::mk_expected_prop_hint(refl, expected_prop),
-    )
+    let proof = slean_meta::app_builder::mk_expected_prop_hint(refl, expected_prop);
+    slean_version::if_else_ge_4_37!({
+        {
+            // `pushInternalizeRhsAddEq a ctorApp proof generation`
+            use lean_types::lean::meta::tactic::grind::types::{
+                ToProcessElement, ToProcessElementApi as _,
+            };
+            let el = ToProcessElement::internalize_rhs_add_eq(a, ctor_app, proof, generation);
+            crate::goal_types::modify_goal_state(g, |gsm| {
+                gsm.modify_field(
+                    crate::goal_types::gs_field::TO_PROCESS,
+                    |s: &lean_types::lean::meta::tactic::grind::types::GoalState| {
+                        lean_obj::Value::as_obj(s.to_process())
+                    },
+                    |tp| {
+                        let tp = <LArray<ToProcessElement> as lean_obj::Value>::from_obj(tp);
+                        lean_obj::Value::into_obj(tp.push(el))
+                    },
+                )
+            });
+            Ok(())
+        }
+    } else {
+        {
+            let _ = generation;
+            push_eq(g, a, ctor_app, proof)
+        }
+    })
+}
+
+slean_version::if_ge_4_37! {
+    name! {
+        SUBTYPE_MK = "Subtype.mk",
+    }
+
+    /// `propagateSubtypeMk e` (private, v4.37): for `e = ⟨v, h⟩ : {x // p x}`, the fact `p v`
+    /// (`h`'s inferred type may be only definitionally equal to it).
+    fn propagate_subtype_mk(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
+        let (h, args) = slean_sym::expr_match::safe::spine(e);
+        let Some([_, p, v, hp]) =
+            slean_sym::expr_match::safe::app_of(&h, &args, SUBTYPE_MK.get(), 4)
+        else {
+            return Ok(());
+        };
+        let prop = slean_data::vocab::expr2::beta(p.clone(), LArray::from_vec(vec![v.clone()]));
+        let proof = slean_meta::app_builder::mk_expected_prop_hint(hp.clone(), prop.clone());
+        let gen_ = crate::goal_types::get_generation(g, e)?;
+        crate::simp::push_new_fact_prime(g, prop, proof, gen_)
+    }
 }

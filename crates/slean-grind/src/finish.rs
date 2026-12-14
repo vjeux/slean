@@ -4,6 +4,8 @@
 //! combination in a loop), built as Lean builds it, from closures over `mkFinish`'s lambdas
 //! (exported Rust entries) and the actions' exported entries; and `solve`, which runs it.
 
+// v4.37 builds leave out this module's functions that only held ports reach (spec 036 FR4).
+#![cfg_attr(slean_non_default_abi, allow(unused_imports, dead_code))]
 use crate::action::{action_loop, action_run, entry_and_then, entry_or_else};
 use crate::handles::Res;
 use lean_obj::{Nat, Obj, Value};

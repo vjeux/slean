@@ -17,7 +17,7 @@ use crate::types_misc::close_goal;
 use crate::types_misc::{propagate_down, propagate_up};
 use crate::types_solvers::{
     pending_solver_propagations_propagate as propagate_pending, solvers_internalize,
-    solvers_merge_terms, solvers_new_diseq, solvers_new_eq,
+    solvers_new_diseq, solvers_new_eq,
 };
 use lean_containers::key::KeyOps;
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt};
@@ -444,7 +444,7 @@ fn add_eq_go(
     let to_propagate_solvers = slean_version::if_else_ge_4_37!({
         crate::solvers_v437::merge_terms(g, rhs_root, lhs_root, heq_proofs)?
     } else {
-        solvers_merge_terms(g, rhs_root, lhs_root)?
+        crate::types_solvers::solvers_merge_terms(g, rhs_root, lhs_root)?
     });
     reset_parents_of(g, lhs_root.self_())?;
     copy_parents_to(g, &parents, rhs_node.root())?;
@@ -878,7 +878,7 @@ fn is_congruent_check(g: &mut GoalM<'_>, e1: &Expr, e2: &Expr) -> Res<bool> {
             if f.ptr_eq(&h) {
                 return Ok(true);
             }
-            if has_same_type(meta(g), f.clone(), h.clone())? {
+            if same_type_for_congr(g, &f, &h)? {
                 return Ok(true);
             }
             x = f;
@@ -897,7 +897,18 @@ fn is_congruent_check(g: &mut GoalM<'_>, e1: &Expr, e2: &Expr) -> Res<bool> {
     if f.ptr_eq(&h) {
         return Ok(true);
     }
-    has_same_type(meta(g), f, h)
+    same_type_for_congr(g, &f, &h)
+}
+
+/// The type comparison of `isCongruentCheck`: `hasSameType` (default transparency) until v4.36,
+/// `hasSameTypeI` from v4.37 (the congruence is missed when the types are definitionally equal only
+/// with `default` transparency).
+fn same_type_for_congr(g: &mut GoalM<'_>, f: &Expr, h: &Expr) -> Res<bool> {
+    slean_version::if_else_ge_4_37!({
+        crate::solvers_v437::has_same_type_i(g, f, h)
+    } else {
+        has_same_type(meta(g), f.clone(), h.clone())
+    })
 }
 
 fn eq_args(e: &Expr) -> Option<(Expr, Expr)> {

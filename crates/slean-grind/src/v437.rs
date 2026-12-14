@@ -6,15 +6,13 @@
 #![forbid(unsafe_code)]
 
 use crate::handles::Res;
-use lean_obj::{LArray, Nat, Obj};
-use lean_types::Option as LOption;
+use lean_obj::{Nat, Obj};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::tactic::grind::order::types::Weight;
 use lean_types::lean::meta::tactic::grind::theorems::{TheoremLike, Theorems};
-use lean_types::lean::meta::tactic::grind::types::SolverExtension;
 use lean_types::lean::meta::tactic::simp::types::Result as SimpResult;
-use lean_types::monad::{GoalM, GrindM, MetaM, OrderM};
+use lean_types::monad::{GoalM, GrindM, OrderM};
 
 type R<T> = core::result::Result<T, Exception>;
 
@@ -25,9 +23,7 @@ lean_obj::import! {
     fn order_add_edge_c(m: &mut OrderM<'_>, u0: Nat, v1: Nat, k2: Weight, h3: Expr) -> R<Obj> = "l_Lean_Meta_Grind_Order_addEdge"(u0, v1, k2, h3, m..11);
     fn linear_propagate_ineq_c(m: &mut GoalM<'_>, e0: Expr, eq_true1: bool) -> R<Obj> = "l_Lean_Meta_Grind_Arith_Linear_propagateIneq"(e0, eq_true1, m..10);
     fn push_eq_heq_c(m: &mut GoalM<'_>, lhs0: Expr, rhs1: Expr, proof2: Expr) -> R<Obj> = "l_Lean_Meta_Grind_pushEqHEq"(lhs0, rhs1, proof2, m..10);
-    fn internalize_impl_c(m: &mut GoalM<'_>, e0: Expr, generation1: Nat, parent2: LOption<Expr>) -> R<Obj> = "lean_grind_internalize"(e0, generation1, parent2, m..10);
     fn solvers_mk_action_core_c() -> core::result::Result<Obj, lean_types::init::system::io_error::Error> = "l_Lean_Meta_Grind_Solvers_mkActionCore";
-    fn is_interpreted_c(m: &mut MetaM<'_>, e0: Expr) -> R<bool> = "l_Lean_Meta_Grind_isInterpreted"(e0, m..4);
     fn preprocess_hypothesis_c(m: &mut GoalM<'_>, e0: Expr) -> R<SimpResult> = "l_Lean_Meta_Grind_preprocessHypothesis"(e0, m..10);
     fn theorems_insert_c(inst1: TheoremLike<Obj>, s2: Theorems<Obj>, thm3: Obj) -> Theorems<Obj> = "l_Lean_Meta_Grind_Theorems_insert"(_, inst1, s2, thm3);
     fn is_morally_iff_c(e0: &Expr) -> bool = "l_Lean_Meta_Grind_isMorallyIff";
@@ -65,10 +61,6 @@ pub fn push_eq_heq(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr) -> Res<
 
 
 
-/// `internalizeImpl e generation parent?`.
-pub fn internalize_impl(g: &mut GoalM<'_>, e: Expr, generation: Nat, parent: LOption<Expr>) -> Res<()> {
-    internalize_impl_c(g, e, generation, parent).map(drop)
-}
 
 
 
@@ -78,10 +70,6 @@ pub fn solvers_mk_action_core() -> core::result::Result<Obj, lean_types::init::s
     solvers_mk_action_core_c()
 }
 
-/// `isInterpreted e`.
-pub fn is_interpreted(m: &mut MetaM<'_>, e: Expr) -> Res<bool> {
-    is_interpreted_c(m, e)
-}
 
 /// `preprocessHypothesis e`.
 pub fn preprocess_hypothesis(g: &mut GoalM<'_>, e: Expr) -> Res<SimpResult> {
@@ -100,7 +88,6 @@ pub fn is_morally_iff(e: &Expr) -> bool {
 
 lean_obj::import! {
     fn order_mk_node_c(m: &mut OrderM<'_>, e0: Expr) -> R<Nat> = "l___private_Lean_Meta_Tactic_Grind_Order_Internalize_0__Lean_Meta_Grind_Order_mkNode"(e0, m..11);
-    fn add_split_candidates_for_ext_c(m: &mut GoalM<'_>, arg0: Expr, generation1: Nat, parent2: LOption<Expr>) -> R<Obj> = "l___private_Lean_Meta_Tactic_Grind_Internalize_0__Lean_Meta_Grind_addSplitCandidatesForExt"(arg0, generation1, parent2, m..10);
     fn is_cast_like_decl_name_c(decl_name0: &lean_types::init::prelude::Name) -> bool = "l_Lean_Meta_Grind_isCastLikeDeclName";
     fn mk_grind_attr_c(attr_name0: lean_types::init::prelude::Name, min_indexable1: bool, show_info2: bool, ext3: Obj, ref4: lean_types::init::prelude::Name) -> core::result::Result<Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_mkGrindAttr";
 }
@@ -110,10 +97,6 @@ pub fn order_mk_node(m: &mut OrderM<'_>, e: Expr) -> Res<Nat> {
     order_mk_node_c(m, e)
 }
 
-/// `addSplitCandidatesForExt arg generation parent?` (private).
-pub fn add_split_candidates_for_ext(g: &mut GoalM<'_>, arg: Expr, generation: Nat, parent: LOption<Expr>) -> Res<()> {
-    add_split_candidates_for_ext_c(g, arg, generation, parent).map(drop)
-}
 
 /// `isCastLikeDeclName declName`.
 pub fn is_cast_like_decl_name(decl_name: &lean_types::init::prelude::Name) -> bool {

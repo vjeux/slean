@@ -15,6 +15,7 @@ pub mod derived;
 slean_version::if_ge_4_37! {
     pub mod v437;
     pub mod solvers_v437;
+    pub mod lit_kind_v437;
 }
 slean_version::abi_non_default_leaf_mod!(pub mod derived = "derived/slean-grind.rs";);
 // spec 036: every port is held on <= v4.35 (ports-compat.txt), the compiled originals run there, and

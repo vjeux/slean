@@ -11,6 +11,8 @@
 //!
 //! Safe code over MetaM and lean-types views; entries from export!.
 
+// v4.37 builds leave out this module's functions that only held ports reach (spec 036 FR4).
+#![cfg_attr(slean_non_default_abi, allow(unused_imports, dead_code))]
 use crate::handles::Res;
 use lean_containers::persistent_array::PersistentArrayExt;
 use lean_containers::phash_map::PersistentHashMapExt;
